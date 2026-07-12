@@ -1,0 +1,67 @@
+import { createBooking, isServiceType, listBookings } from "@/lib/bookings";
+import { getErrorMessage, jsonCreated, jsonError, jsonOk } from "@/lib/api";
+import type { Prisma } from "@prisma/client";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type BookingBody = {
+  type?: string;
+  pickup?: unknown;
+  dropoff?: unknown;
+  total?: number;
+  userName?: string;
+  userEmail?: string;
+  userPhone?: string;
+  aiAgentLog?: unknown;
+};
+
+export async function POST(req: Request) {
+  let body: BookingBody;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
+  }
+
+  const type = body.type?.toUpperCase();
+  if (!type || !isServiceType(type)) {
+    return jsonError("type must be a valid ServiceType", 400);
+  }
+
+  const total = Number(body.total);
+  if (!Number.isFinite(total) || total < 0) {
+    return jsonError("total must be a non-negative number", 400);
+  }
+
+  try {
+    const booking = await createBooking({
+      type,
+      total,
+      userName: body.userName,
+      userEmail: body.userEmail,
+      userPhone: body.userPhone,
+      pickup: body.pickup as Prisma.InputJsonValue | undefined,
+      dropoff: body.dropoff as Prisma.InputJsonValue | undefined,
+      aiAgentLog: body.aiAgentLog as Prisma.InputJsonValue | undefined,
+    });
+    return jsonCreated({ booking });
+  } catch (err) {
+    console.error("[api/bookings]", err);
+    return jsonError(getErrorMessage(err, "Booking failed"), 500);
+  }
+}
+
+export async function GET(req: Request) {
+  const take = Math.min(
+    100,
+    Math.max(1, Number(new URL(req.url).searchParams.get("take") || 40)),
+  );
+
+  try {
+    const bookings = await listBookings(take);
+    return jsonOk({ bookings });
+  } catch (err) {
+    return jsonError(getErrorMessage(err, "Failed to list bookings"), 500);
+  }
+}

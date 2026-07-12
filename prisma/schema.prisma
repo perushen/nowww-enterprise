@@ -1,0 +1,134 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // URL is configured in prisma.config.ts (Prisma 7+)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  phone         String    @unique
+  name          String
+  role          Role      @default(USER)
+  address       Json?
+  supabaseId    String?   @unique
+  createdAt     DateTime  @default(now())
+  orders        Order[]
+  bookings      Booking[]
+  vendorProfile Vendor?
+  driverProfile Driver?
+}
+
+model Vendor {
+  id           String        @id @default(cuid())
+  userId       String        @unique
+  businessName String
+  services     ServiceType[]
+  user         User          @relation(fields: [userId], references: [id])
+  products     Product[]
+}
+
+model Product {
+  // Groceries, rides, etc.
+  id        String  @id @default(cuid())
+  vendorId  String
+  name      String
+  price     Float
+  category  String
+  available Boolean @default(true)
+  vendor    Vendor  @relation(fields: [vendorId], references: [id])
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  userId      String
+  status      OrderStatus @default(PENDING)
+  total       Float
+  items       Json
+  deliveryLat Float?
+  deliveryLng Float?
+  user        User        @relation(fields: [userId], references: [id])
+}
+
+model Driver {
+  id         String       @id @default(cuid())
+  userId     String       @unique
+  vehicle    String
+  status     DriverStatus @default(OFFLINE)
+  currentLat Float?
+  currentLng Float?
+  user       User         @relation(fields: [userId], references: [id])
+  bookings   Booking[]
+}
+
+model Booking {
+  id                    String         @id @default(cuid())
+  userId                String
+  type                  ServiceType // RIDE, DELIVERY, HOTEL, FLIGHT, PHARMACY, etc.
+  status                BookingStatus  @default(PENDING)
+  pickup                Json?
+  dropoff               Json?
+  total                 Float
+  currency              String         @default("zar")
+  paymentStatus         PaymentStatus  @default(UNPAID)
+  stripeSessionId       String?        @unique
+  stripePaymentIntentId String?
+  aiAgentLog            Json? // Agentic reasoning trace
+  driverId              String?
+  createdAt             DateTime       @default(now())
+  user                  User           @relation(fields: [userId], references: [id])
+  driver                Driver?        @relation(fields: [driverId], references: [id])
+}
+
+enum Role {
+  USER
+  VENDOR
+  DRIVER
+  ADMIN
+}
+
+enum ServiceType {
+  DELIVERY
+  RIDE
+  GROCERY
+  HOTEL
+  FLIGHT
+  PHARMACY
+  OTHER
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+enum DriverStatus {
+  OFFLINE
+  ONLINE
+  BUSY
+}
+
+enum BookingStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}

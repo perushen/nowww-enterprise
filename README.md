@@ -1,0 +1,191 @@
+# nowww enterprise
+
+Production-grade super-app platform for South Africa: **web + Expo mobile**, AI (Grok), maps (Mapbox), payments (Stripe), auth (Supabase), and ops admin.
+
+> Anything. Anytime. Anywhere. — product language aligned with [nowww.co.za](https://www.nowww.co.za).
+
+## Stack
+
+| Layer | Tech |
+| --- | --- |
+| Web | Next.js 16 App Router, Tailwind v4, Zustand |
+| AI | xAI Grok via OpenAI-compatible SDK |
+| DB | PostgreSQL + Prisma 7 (`@prisma/adapter-pg`) |
+| Auth | Supabase Auth (`@supabase/ssr`) + demo local session |
+| Pay | Stripe Checkout + webhooks (demo pay without keys) |
+| Maps | Mapbox GL JS + Geocoding |
+| Mobile | Expo Router (iOS / Android) |
+
+## Quick start
+
+```powershell
+cd $env:USERPROFILE\nowww-enterprise
+
+# Terminal 1 – local Postgres
+npx prisma dev
+
+# Terminal 2
+npm install
+npx prisma generate
+npm run db:patch   # optional: apply payment columns if needed
+npm run db:seed
+npm run dev
+```
+
+Open http://localhost:3000
+
+### Production build
+
+```powershell
+npm run build
+npm start
+```
+
+## Environment
+
+Copy `.env.example` → `.env`:
+
+```env
+DATABASE_URL="postgres://postgres:postgres@localhost:51214/template1?sslmode=disable"
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+XAI_API_KEY=
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+STRIPE_SECRET_KEY=
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
+STRIPE_WEBHOOK_SECRET=
+NEXT_PUBLIC_MAPBOX_TOKEN=pk....
+```
+
+| Missing key | Behaviour |
+| --- | --- |
+| Supabase | Local demo sign-in session |
+| Stripe | Demo pay marks booking `PAID` |
+| Mapbox | Map placeholder + plain address fields |
+| XAI | AI routes return clear 503 |
+
+## Product routes
+
+| Route | Purpose |
+| --- | --- |
+| `/` | AI-first home (prompt + intents) |
+| `/feed` | Grocery / meal catalog + cart |
+| `/ride` | Mapbox map, geocoding, book + pay |
+| `/offers` | Promotions |
+| `/orders` | Live bookings, pay, track |
+| `/order` | Universal multi-service booker |
+| `/track/[id]` | Live tracking map for a booking |
+| `/auth/sign-in` | Supabase or demo auth |
+| `/checkout/success` | Stripe / demo success |
+| `/admin` | Live ops dashboard |
+
+## API surface
+
+| Method | Path | Role |
+| --- | --- | --- |
+| POST | `/api/ai/recommend` | Grok recommendations |
+| GET/POST | `/api/bookings` | List / create bookings |
+| GET/PATCH | `/api/bookings/[id]` | Booking detail / status |
+| POST | `/api/checkout` | Stripe session or demo pay |
+| GET | `/api/checkout/confirm` | Confirm Stripe session |
+| POST | `/api/webhooks/stripe` | Stripe events |
+| GET | `/api/drivers/live` | Live driver pins |
+| GET | `/api/stats` | Admin dashboard metrics |
+| GET | `/api/users` | Admin users |
+| GET | `/api/vendors` | Admin vendors |
+| GET | `/api/health` | Liveness + integrations |
+| GET | `/api/auth/callback` | Supabase OAuth |
+| POST | `/api/auth/sync` | Supabase → Prisma user |
+
+## Domain model (Prisma)
+
+`User` · `Vendor` · `Product` · `Order` · `Driver` · `Booking`
+
+Booking includes `paymentStatus`, Stripe ids, `aiAgentLog`, pickup/dropoff JSON.
+
+## Mobile
+
+```powershell
+cd mobile
+npm start
+# a = Android · i = iOS · Expo Go for devices
+```
+
+Set API base for physical devices:
+
+```powershell
+$env:EXPO_PUBLIC_API_URL="http://YOUR_LAN_IP:3000"
+```
+
+## Scripts
+
+| Script | Description |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run build` | Production build |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run db:generate` | Prisma client |
+| `npm run db:seed` | Seed demo data |
+| `npm run db:patch` | SQL patch for payment columns |
+| `npm run mobile` | Expo |
+
+## Architecture notes
+
+- **Server-only secrets** stay in API routes (`XAI_API_KEY`, `STRIPE_SECRET_KEY`).
+- **Prisma 7** uses the `pg` driver adapter (`lib/prisma.ts`).
+- **Booking service layer** lives in `lib/bookings.ts` (shared create/list/stats).
+- **Graceful degradation** when third parties are unconfigured.
+- **Admin** reads live SQL metrics via `/api/stats`.
+
+## Ops docs
+
+See **[docs/OPS.md](./docs/OPS.md)** for:
+
+- Stripe production webhooks  
+- Supabase RLS (`supabase/migrations/001_profiles_rls.sql`)  
+- Admin auth matrix  
+- EAS Android / iOS store builds  
+
+```powershell
+# Store builds (after eas login + eas init in mobile/)
+npm run mobile:build:preview
+npm run mobile:build:android
+```
+
+## Verify everything
+
+```powershell
+npm run typecheck
+npm run build
+npm run env:check
+npm run dev
+# another terminal:
+npm run smoke
+```
+
+Milestone board (live): http://localhost:3000/admin/milestones  
+Checklist: [docs/MILESTONES.md](./docs/MILESTONES.md)
+
+## Deploy
+
+**Vercel**
+
+```powershell
+npx vercel --prod
+# set env vars in Vercel dashboard (DATABASE_URL, XAI, Mapbox, Stripe, Supabase)
+```
+
+**Docker Postgres**
+
+```powershell
+npm run db:up
+# DATABASE_URL=postgresql://nowww:nowww@localhost:5432/nowww
+npx prisma db push
+npm run db:seed
+```
+
+## Status
+
+All **code milestones complete**. `npm run build` passing.  
+Remaining steps are account credentials (Supabase / Stripe / Vercel / EAS / stores) — see `docs/MILESTONES.md`.
+

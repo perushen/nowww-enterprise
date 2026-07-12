@@ -1,0 +1,18 @@
+import { Navbar } from "./navbar";
+import { BottomNav } from "./bottom-nav";
+
+export function AppShell({
+  children,
+  showNav = true,
+}: {
+  children: React.ReactNode;
+  showNav?: boolean;
+}) {
+  return (
+    <div className="flex min-h-[100dvh] flex-col bg-bg text-white">
+      {showNav && <Navbar />}
+      <div className="flex-1 pb-20 md:pb-0">{children}</div>
+      {showNav && <BottomNav />}
+    </div>
+  );
+}
