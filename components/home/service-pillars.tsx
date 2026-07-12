@@ -44,7 +44,7 @@ export function ServicePillars() {
           <section className="relative">
             <div className="mb-6 flex items-end justify-between gap-4 px-1">
               <div>
-                <h2 className="text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl">
+                <h2 className="display-title text-4xl sm:text-5xl md:text-6xl">
                   <span className="text-white">{pillar.verb} </span>
                   <span className="text-primary text-glow">{pillar.adverb}</span>
                 </h2>

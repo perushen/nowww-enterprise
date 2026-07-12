@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Utensils, Car, Tag, ClipboardList } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const tabs = [
   { href: "/", label: "Home", icon: Home, match: (p: string) => p === "/" },
@@ -39,27 +40,33 @@ export function BottomNav() {
   }
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-black/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-      <div className="mx-auto grid max-w-lg grid-cols-5 px-1 py-1.5">
+    <div className="dock-float md:hidden">
+      <nav className="glass-nav mx-auto grid max-w-md grid-cols-5 gap-0.5 rounded-full p-1.5">
         {tabs.map(({ href, label, icon: Icon, match }) => {
           const active = match(pathname);
           return (
             <Link
               key={href}
               href={href}
-              className={[
-                "flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] font-medium transition",
-                active ? "text-primary" : "text-gray-500",
-              ].join(" ")}
+              className={cn(
+                "relative flex flex-col items-center gap-0.5 rounded-full px-1 py-2 text-[10px] font-medium transition",
+                active ? "text-primary" : "text-zinc-500 hover:text-zinc-300",
+              )}
             >
+              {active && (
+                <span
+                  aria-hidden
+                  className="absolute inset-0 rounded-full bg-primary/12"
+                />
+              )}
               <Icon
-                className={["h-5 w-5", active ? "stroke-[2.25]" : ""].join(" ")}
+                className={cn("relative h-5 w-5", active && "stroke-[2.25]")}
               />
-              {label}
+              <span className="relative">{label}</span>
             </Link>
           );
         })}
-      </div>
-    </nav>
+      </nav>
+    </div>
   );
 }

@@ -112,7 +112,7 @@ export function CommandPalette() {
             role="dialog"
             aria-modal
             aria-label="Command palette"
-            className="glass w-full max-w-lg overflow-hidden rounded-2xl shadow-[0_30px_80px_-20px_rgb(0_0_0/0.9)]"
+            className="glass-nav w-full max-w-lg overflow-hidden rounded-3xl shadow-[0_30px_80px_-20px_rgb(0_0_0/0.9)]"
             initial={reduce ? false : { opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduce ? undefined : { opacity: 0, y: 8, scale: 0.98 }}

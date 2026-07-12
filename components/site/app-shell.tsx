@@ -12,7 +12,7 @@ export function AppShell({
   return (
     <div className="flex min-h-[100dvh] flex-col bg-bg text-white">
       {showNav && <Navbar />}
-      <div className="flex-1 pb-20 md:pb-0">{children}</div>
+      <div className="flex-1 pb-24 md:pb-0">{children}</div>
       {showNav && <BottomNav />}
       <CommandPalette />
     </div>

@@ -41,7 +41,7 @@ export function Navbar() {
   }, [session.email]);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -59,16 +59,15 @@ export function Navbar() {
   }
 
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-50 border-b transition duration-300",
-        scrolled
-          ? "border-white/10 bg-[#070708]/92 shadow-[0_8px_40px_-20px_rgb(0_0_0/0.9)] backdrop-blur-xl"
-          : "border-transparent bg-[#070708]/50 backdrop-blur-md",
-      )}
-    >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Logo height={34} />
+    <div className="nav-float-wrap">
+      <header
+        className={cn(
+          "glass-nav mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-full px-3 transition duration-300 sm:h-[3.75rem] sm:px-4",
+          scrolled && "shadow-[0_20px_50px_-24px_rgb(0_0_0/0.95)]",
+        )}
+      >
+        <Logo height={30} className="pl-1" />
+
         <nav className="hidden items-center gap-0.5 md:flex">
           {links.map((l) => {
             const active =
@@ -78,9 +77,9 @@ export function Navbar() {
                 key={l.href}
                 href={l.href}
                 className={cn(
-                  "rounded-full px-3.5 py-1.5 text-sm transition",
+                  "rounded-full px-3.5 py-1.5 text-[13px] font-medium transition",
                   active
-                    ? "bg-primary/15 font-medium text-primary"
+                    ? "bg-primary/15 text-primary"
                     : "text-zinc-400 hover:bg-white/5 hover:text-white",
                 )}
               >
@@ -89,23 +88,22 @@ export function Navbar() {
             );
           })}
         </nav>
-        <div className="flex items-center gap-2">
+
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
-            onClick={() =>
-              window.dispatchEvent(new Event("nowww:open-cmdk"))
-            }
-            className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-500 transition hover:border-white/20 hover:text-zinc-300 lg:inline-flex"
+            onClick={() => window.dispatchEvent(new Event("nowww:open-cmdk"))}
+            className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-black/30 px-2.5 py-1.5 text-[11px] text-zinc-500 transition hover:border-white/20 hover:text-zinc-300 lg:inline-flex"
             title="Open command palette"
           >
             <span>Search</span>
-            <kbd className="rounded border border-white/10 bg-black/40 px-1 font-mono text-[10px]">
+            <kbd className="rounded-md border border-white/10 bg-white/5 px-1 font-mono text-[10px] text-zinc-400">
               ⌘K
             </kbd>
           </button>
           <Link
             href="/order"
-            className="btn-shimmer hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-black shadow-[0_0_24px_-8px_rgb(0_255_159/0.55)] transition hover:bg-[#33ffb2] sm:inline-flex"
+            className="btn-shimmer hidden rounded-full bg-primary px-4 py-2 text-[13px] font-semibold text-black shadow-[0_0_24px_-8px_rgb(0_255_159/0.5)] transition hover:bg-[#33ffb2] sm:inline-flex"
           >
             Order now
           </Link>
@@ -113,7 +111,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => void signOut()}
-              className="max-w-[140px] truncate rounded-full border border-white/12 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/5"
+              className="max-w-[120px] truncate rounded-full border border-white/10 px-3.5 py-2 text-[13px] font-medium text-white transition hover:bg-white/5"
               title={email || session.email}
             >
               Sign out
@@ -121,13 +119,13 @@ export function Navbar() {
           ) : (
             <Link
               href="/join"
-              className="rounded-full border border-white/12 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/5"
+              className="rounded-full border border-white/10 px-3.5 py-2 text-[13px] font-medium text-white transition hover:bg-white/5"
             >
               Join
             </Link>
           )}
         </div>
-      </div>
-    </header>
+      </header>
+    </div>
   );
 }

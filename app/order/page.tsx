@@ -192,12 +192,12 @@ function OrderForm() {
   return (
     <form
       onSubmit={placeOrder}
-      className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1.2fr_0.8fr]"
+      className="container-app grid max-w-6xl gap-8 py-8 sm:py-10 lg:grid-cols-[1.2fr_0.8fr]"
     >
       <div className="space-y-8">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Order</h1>
-          <p className="mt-1 text-gray-400">
+          <h1 className="display-title text-3xl sm:text-4xl">Order</h1>
+          <p className="body-muted mt-2">
             Book anything across the nowww network.
           </p>
         </div>

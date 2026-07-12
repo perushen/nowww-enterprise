@@ -104,9 +104,9 @@ export function LogoLockup({ className }: { className?: string }) {
   return (
     <div className={cn("flex justify-center", className)}>
       <LogoHero
-        className="h-20 w-auto sm:h-24 md:h-28 lg:h-32"
-        width={420}
-        height={140}
+        className="h-14 w-auto sm:h-16 md:h-20"
+        width={360}
+        height={120}
       />
     </div>
   );

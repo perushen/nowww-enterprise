@@ -17,7 +17,6 @@ import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/** Rotating order suggestions (Careem-style destination flip) */
 const orderSuggestions = [
   "Ride to King Shaka Airport",
   "Order sushi for two nearby",
@@ -125,12 +124,11 @@ export function AiCommand() {
   const showFlip = !prompt.trim() && !focused;
 
   return (
-    <div className="mx-auto w-full max-w-xl space-y-4">
-      {/* Location chip - Careem booking bar pattern */}
+    <div className="mx-auto w-full max-w-xl space-y-5">
       <div className="flex justify-center">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-primary/30 hover:text-white"
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-zinc-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] transition hover:border-primary/30 hover:text-white"
         >
           <MapPin className="h-3.5 w-3.5 text-primary" />
           Durban, KZN
@@ -144,7 +142,7 @@ export function AiCommand() {
           e.preventDefault();
           useCurrentSuggestion();
         }}
-        className="glass glow-primary flex items-center gap-2 rounded-full p-1.5 pl-4 shadow-[0_12px_40px_-16px_rgb(0_0_0/0.8)] ring-1 ring-primary/10 transition focus-within:ring-primary/35"
+        className="glass glow-primary flex items-center gap-2 rounded-full p-1.5 pl-5 shadow-[0_16px_48px_-16px_rgb(0_0_0/0.85)] ring-1 ring-primary/15 transition focus-within:ring-primary/40"
       >
         <Sparkles className="h-5 w-5 shrink-0 text-primary" />
         <div className="relative h-12 flex-1">
@@ -154,7 +152,7 @@ export function AiCommand() {
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             placeholder={focused ? "What do you need right now?" : ""}
-            className="absolute inset-0 h-full w-full bg-transparent text-base outline-none placeholder:text-zinc-500"
+            className="absolute inset-0 h-full w-full bg-transparent text-[15px] outline-none placeholder:text-zinc-500 sm:text-base"
             aria-label="Where to or what do you need"
           />
           {showFlip && (
@@ -165,7 +163,7 @@ export function AiCommand() {
               <span
                 key={`${suggestionIndex}-${flipPhase}`}
                 className={cn(
-                  "block truncate text-base text-zinc-500",
+                  "block truncate text-[15px] text-zinc-500 sm:text-base",
                   flipPhase === "in" ? "omnibar-flip-in" : "omnibar-flip-out",
                 )}
               >
@@ -186,7 +184,7 @@ export function AiCommand() {
           type="submit"
           size="icon"
           disabled={loading}
-          className="h-11 w-11 rounded-full"
+          className="h-11 w-11 shrink-0 rounded-full"
         >
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -196,16 +194,15 @@ export function AiCommand() {
         </Button>
       </form>
 
-      {/* Icon service chips - Careem home grid lite */}
       <div className="flex justify-center gap-2 sm:gap-3">
         {quickServices.map(({ label, href, icon: Icon }) => (
           <button
             key={label}
             type="button"
             onClick={() => router.push(href)}
-            className="flex min-w-[72px] flex-col items-center gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-3 py-3 text-xs font-medium text-zinc-300 transition hover:border-primary/30 hover:bg-primary/10 hover:text-white active:scale-[0.98]"
+            className="group flex min-w-[76px] flex-col items-center gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.025] px-3 py-3.5 text-xs font-medium text-zinc-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-primary/[0.08] hover:text-white active:scale-[0.98]"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/12 text-primary transition group-hover:bg-primary group-hover:text-black">
               <Icon className="h-5 w-5" strokeWidth={1.75} />
             </span>
             {label}
@@ -214,8 +211,8 @@ export function AiCommand() {
       </div>
 
       {(result || error) && (
-        <div className="card-surface p-5">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary">
+        <div className="card-surface p-5 sm:p-6">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
             AI recommendations
           </p>
           {error && <p className="text-sm text-red-400">{error}</p>}

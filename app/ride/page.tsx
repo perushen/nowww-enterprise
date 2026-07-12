@@ -77,7 +77,7 @@ export default function RidePage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-lg px-4 py-8 sm:px-6">
+      <div className="container-app max-w-lg py-8 sm:py-10">
         <div className="mb-6">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-primary">
             <Car className="h-6 w-6" />
