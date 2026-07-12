@@ -10,10 +10,11 @@ import { formatZar } from "@/lib/utils";
 
 const nav = [
   { href: "/customer", label: "Home" },
-  { href: "/ride", label: "Book ride" },
+  { href: "/agent", label: "Agent" },
+  { href: "/ride", label: "Ride" },
   { href: "/feed", label: "Feed" },
   { href: "/order", label: "Order" },
-  { href: "/orders", label: "All orders" },
+  { href: "/orders", label: "Orders" },
 ];
 
 export default function CustomerPortalPage() {
@@ -40,10 +41,13 @@ export default function CustomerPortalPage() {
 
   if (!signedIn) {
     return (
-      <div className="mx-auto max-w-md px-4 py-12">
-        <h1 className="mb-2 text-3xl font-bold">Customer signup</h1>
-        <p className="mb-6 text-gray-400">
-          Create your nowww customer account to order and track.
+      <div className="mx-auto max-w-md px-4 py-12 sm:py-16">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+          Customer
+        </p>
+        <h1 className="mb-2 text-3xl font-bold tracking-tight">Sign up</h1>
+        <p className="mb-8 text-sm leading-relaxed text-zinc-500">
+          Create your nowww customer account to order, pay and track.
         </p>
         <RegisterForm role="USER" redirectTo="/customer" />
       </div>
@@ -57,29 +61,32 @@ export default function CustomerPortalPage() {
           <h1 className="text-3xl font-bold tracking-tight">
             Hi {session.name.split(" ")[0] || "there"}
           </h1>
-          <p className="mt-1 text-gray-400">
-            Your personal marketplace home — independent of drivers & merchants.
+          <p className="mt-1 text-sm text-zinc-500">
+            Your personal marketplace - rides, beauty, liquor, cannabis and more.
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Link href="/ride" className="card-surface p-5 hover:border-primary/40">
-            <p className="font-semibold">Book a ride</p>
-            <p className="mt-1 text-xs text-gray-500">Drivers claim independently</p>
-          </Link>
-          <Link href="/feed" className="card-surface p-5 hover:border-primary/40">
-            <p className="font-semibold">Order feed</p>
-            <p className="mt-1 text-xs text-gray-500">Merchant catalogue</p>
-          </Link>
-          <Link href="/order" className="card-surface p-5 hover:border-primary/40">
-            <p className="font-semibold">Universal order</p>
-            <p className="mt-1 text-xs text-gray-500">AI + multi-service</p>
-          </Link>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { href: "/agent", title: "Talk to agent", body: "One message, multi-service" },
+            { href: "/ride", title: "Book a ride", body: "Uber-style pricing" },
+            { href: "/feed", title: "Shop feed", body: "Beauty, liquor, more" },
+            { href: "/order", title: "Universal order", body: "Full catalogue" },
+          ].map((c) => (
+            <Link
+              key={c.href}
+              href={c.href}
+              className="card-surface p-5 transition hover:border-primary/40"
+            >
+              <p className="font-semibold tracking-tight">{c.title}</p>
+              <p className="mt-1 text-xs text-zinc-500">{c.body}</p>
+            </Link>
+          ))}
         </div>
 
         <section>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">My bookings</h2>
+            <h2 className="text-lg font-semibold tracking-tight">My bookings</h2>
             <Button
               size="sm"
               variant="outline"
@@ -93,10 +100,10 @@ export default function CustomerPortalPage() {
             </Button>
           </div>
           {bookings.length === 0 ? (
-            <div className="card-surface p-8 text-center text-gray-500">
+            <div className="card-surface p-8 text-center text-sm text-zinc-500">
               No bookings yet.{" "}
-              <Link href="/ride" className="text-primary">
-                Book a ride
+              <Link href="/agent" className="font-medium text-primary">
+                Talk to the agent
               </Link>
             </div>
           ) : (
@@ -108,12 +115,12 @@ export default function CustomerPortalPage() {
                 >
                   <div>
                     <p className="font-medium">{b.type}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-zinc-500">
                       {b.status} · {b.paymentStatus || "UNPAID"}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-semibold text-primary">
+                    <span className="font-semibold tabular-nums text-primary">
                       {formatZar(b.total)}
                     </span>
                     <Link href={`/track/${b.id}`}>

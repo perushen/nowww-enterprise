@@ -1,10 +1,14 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, ShoppingBag } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { Money } from "@/components/ui/money";
 import { useSession } from "@/lib/store";
+import { cn, formatZar } from "@/lib/utils";
 
 const products = [
   {
@@ -137,45 +141,70 @@ const products = [
   },
 ];
 
+const tabs = [
+  "All",
+  "Food",
+  "Beauty",
+  "Liquor",
+  "Cannabis",
+  "Fashion",
+  "Pharma",
+] as const;
+
 export default function FeedPage() {
   const addToCart = useSession((s) => s.addToCart);
   const cart = useSession((s) => s.cart);
   const total = useSession((s) => s.cartTotal());
+  const [tab, setTab] = useState<(typeof tabs)[number]>("All");
+
+  const filtered = useMemo(
+    () =>
+      tab === "All" ? products : products.filter((p) => p.category === tab),
+    [tab],
+  );
 
   return (
     <AppShell>
       <div className="container-app py-6 sm:py-8 lg:py-10">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
-          <div>
-            <h1 className="type-title">Feed</h1>
-            <p className="type-body mt-1 max-w-md">
-              Groceries, fashion, beauty, pharma, liquor and cannabis near you.
-            </p>
-          </div>
-          {cart.length > 0 && (
-            <Link href="/order?type=GROCERY">
-              <Button>
-                <ShoppingBag className="h-4 w-4" />
-                Checkout R {total.toFixed(2)}
-              </Button>
-            </Link>
-          )}
-        </div>
+        <PageHeader
+          title="Feed"
+          description="Groceries, beauty, liquor, cannabis, fashion and pharma near you."
+          action={
+            cart.length > 0 ? (
+              <Link href="/order?type=GROCERY">
+                <Button>
+                  <ShoppingBag className="h-4 w-4" />
+                  Checkout {formatZar(total)}
+                </Button>
+              </Link>
+            ) : undefined
+          }
+        />
 
-        <div className="mb-5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {["All", "Food", "Fashion", "Beauty", "Pharma", "Liquor", "Cannabis"].map((tab) => (
-            <span
-              key={tab}
-              className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs font-medium text-zinc-400"
+        <div className="mb-6 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {tabs.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={cn(
+                "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition",
+                tab === t
+                  ? "border-primary/40 bg-primary/15 text-primary"
+                  : "border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white",
+              )}
             >
-              {tab}
-            </span>
+              {t}
+            </button>
           ))}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((p) => (
-            <div key={p.id} className="card-surface flex flex-col p-4 sm:p-5">
+          {filtered.map((p) => (
+            <div
+              key={p.id}
+              className="card-surface flex flex-col p-4 sm:p-5"
+            >
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-medium text-zinc-500">
@@ -196,9 +225,7 @@ export default function FeedPage() {
                 </span>
               </div>
               <div className="mt-auto flex items-center justify-between gap-3 pt-2">
-                <p className="text-lg font-bold text-primary">
-                  R {p.price.toFixed(2)}
-                </p>
+                <Money amount={p.price} />
                 <Button
                   size="sm"
                   onClick={() =>
@@ -218,7 +245,13 @@ export default function FeedPage() {
           ))}
         </div>
 
-        <p className="mt-8 text-center text-xs text-zinc-600">
+        {filtered.length === 0 && (
+          <p className="py-12 text-center text-sm text-zinc-500">
+            No products in this category yet.
+          </p>
+        )}
+
+        <p className="mt-10 text-center text-xs text-zinc-600">
           Liquor and cannabis: 18+ only. Licensed partners. Please consume
           responsibly.
         </p>

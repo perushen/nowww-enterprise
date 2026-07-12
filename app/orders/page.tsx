@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Loader2, RefreshCw, CreditCard } from "lucide-react";
+import { ClipboardList, Loader2, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { Button } from "@/components/ui/button";
 import { CheckoutButton } from "@/components/pay/checkout-button";
-import { formatRelative, formatZar, asPlace } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Money } from "@/components/ui/money";
+import { formatRelative, asPlace } from "@/lib/utils";
 
 type Booking = {
   id: string;
@@ -18,22 +22,6 @@ type Booking = {
   pickup?: unknown;
   dropoff?: unknown;
   user?: { name: string; email: string };
-};
-
-const statusStyle: Record<string, string> = {
-  PENDING: "bg-yellow-500/15 text-yellow-400",
-  ASSIGNED: "bg-blue-500/15 text-blue-400",
-  IN_PROGRESS: "bg-primary/15 text-primary",
-  COMPLETED: "bg-emerald-500/15 text-emerald-400",
-  CANCELLED: "bg-red-500/15 text-red-400",
-};
-
-const payStyle: Record<string, string> = {
-  UNPAID: "text-yellow-400",
-  PENDING: "text-blue-400",
-  PAID: "text-primary",
-  FAILED: "text-red-400",
-  REFUNDED: "text-gray-400",
 };
 
 export default function OrdersPage() {
@@ -60,52 +48,90 @@ export default function OrdersPage() {
     void load();
   }, [load]);
 
+  const totals = useMemo(() => {
+    const paid = bookings
+      .filter((b) => b.paymentStatus === "PAID")
+      .reduce((s, b) => s + (b.total || 0), 0);
+    const open = bookings.filter(
+      (b) =>
+        !b.paymentStatus ||
+        b.paymentStatus === "UNPAID" ||
+        b.paymentStatus === "FAILED",
+    ).length;
+    return { paid, open, count: bookings.length };
+  }, [bookings]);
+
   return (
     <AppShell>
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-        <div className="mb-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-              <ClipboardList className="h-6 w-6" />
+      <div className="container-app max-w-3xl py-8 sm:py-10">
+        <PageHeader
+          title="Orders"
+          description="Live bookings, payment status and tracking."
+          icon={<ClipboardList className="h-6 w-6" />}
+          action={
+            <Button variant="outline" size="sm" onClick={() => void load()}>
+              <RefreshCw className="h-4 w-4" />
+              Refresh
+            </Button>
+          }
+        />
+
+        {!loading && !error && bookings.length > 0 && (
+          <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3 text-center sm:px-4">
+              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+                Orders
+              </p>
+              <p className="mt-1 text-lg font-bold tabular-nums sm:text-xl">
+                {totals.count}
+              </p>
             </div>
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Orders</h1>
-              <p className="text-gray-400">Live bookings and payments.</p>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3 text-center sm:px-4">
+              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+                Unpaid
+              </p>
+              <p className="mt-1 text-lg font-bold tabular-nums text-amber-300 sm:text-xl">
+                {totals.open}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3 text-center sm:px-4">
+              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+                Paid GMV
+              </p>
+              <p className="mt-1 text-sm font-bold text-primary sm:text-base">
+                <Money amount={totals.paid} size="sm" />
+              </p>
             </div>
           </div>
-          <Button variant="outline" size="sm" onClick={() => void load()}>
-            <RefreshCw className="h-4 w-4" />
-            Refresh
-          </Button>
-        </div>
+        )}
 
         {loading && (
-          <div className="flex justify-center py-16 text-gray-500">
-            <Loader2 className="h-6 w-6 animate-spin" />
+          <div className="flex justify-center py-20 text-zinc-500">
+            <Loader2 className="h-7 w-7 animate-spin text-primary" />
           </div>
         )}
 
         {error && (
           <div className="card-surface p-6 text-center">
             <p className="text-sm text-red-400">{error}</p>
-            <p className="mt-2 text-xs text-gray-500">
-              Ensure Postgres is running (`npx prisma dev`) and try again.
+            <p className="mt-2 text-xs text-zinc-500">
+              Check database connectivity and try again.
             </p>
+            <Button className="mt-4" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
           </div>
         )}
 
         {!loading && !error && bookings.length === 0 && (
-          <div className="card-surface p-10 text-center">
-            <p className="text-gray-400">No orders yet.</p>
-            <div className="mt-4 flex justify-center gap-3">
-              <Link href="/ride">
-                <Button>Book a ride</Button>
-              </Link>
-              <Link href="/order">
-                <Button variant="outline">Universal order</Button>
-              </Link>
-            </div>
-          </div>
+          <EmptyState
+            title="No orders yet"
+            description="Book a ride, talk to the agent, or place a universal order to see activity here."
+            primaryHref="/agent"
+            primaryLabel="Talk to agent"
+            secondaryHref="/ride"
+            secondaryLabel="Book a ride"
+          />
         )}
 
         <ul className="space-y-3">
@@ -118,64 +144,45 @@ export default function OrdersPage() {
               b.paymentStatus === "FAILED";
 
             return (
-              <li key={b.id} className="card-surface p-5">
+              <li key={b.id} className="card-surface p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="font-mono text-xs text-gray-500">
-                      {b.id.slice(0, 14)}…
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold tracking-tight">{b.type}</p>
+                      <StatusBadge status={b.status} />
+                      {b.paymentStatus && (
+                        <StatusBadge status={b.paymentStatus} />
+                      )}
+                    </div>
+                    <p className="mt-1 font-mono text-[11px] text-zinc-600">
+                      {b.id}
                     </p>
-                    <p className="mt-1 text-lg font-semibold">{b.type}</p>
-                    <p className="mt-1 text-sm text-gray-400">
-                      {pickup?.address ?? "Pickup"} →{" "}
-                      {dropoff?.address ?? "Dropoff"}
+                    <p className="mt-2 text-sm text-zinc-400">
+                      {pickup?.address || "—"}
+                      {dropoff?.address ? ` → ${dropoff.address}` : ""}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-600">
+                      {formatRelative(b.createdAt)}
+                      {b.user?.name ? ` · ${b.user.name}` : ""}
                     </p>
                   </div>
                   <div className="text-right">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${statusStyle[b.status] ?? "bg-white/10"}`}
-                    >
-                      {b.status.replaceAll("_", " ")}
-                    </span>
-                    <p className="mt-2 font-bold text-primary">
-                      {formatZar(Number(b.total))}
-                    </p>
-                    <p
-                      className={`mt-1 text-xs font-medium ${payStyle[b.paymentStatus ?? "UNPAID"] ?? "text-gray-500"}`}
-                    >
-                      {b.paymentStatus ?? "UNPAID"}
-                    </p>
-                    <p className="mt-1 text-xs text-gray-500">
-                      {formatRelative(b.createdAt)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Link href={`/track/${b.id}`}>
-                    <Button size="sm" variant="outline">
-                      Track
-                    </Button>
-                  </Link>
-                  {unpaid && (
-                    <div className="min-w-[160px] flex-1 sm:flex-none">
-                      <CheckoutButton
-                        bookingId={b.id}
-                        className="[&_button]:h-8 [&_button]:text-xs"
-                      />
+                    <Money amount={b.total} />
+                    <div className="mt-3 flex flex-col items-end gap-2">
+                      <Link
+                        href={`/track/${b.id}`}
+                        className="text-xs font-medium text-primary hover:underline"
+                      >
+                        Track
+                      </Link>
+                      {unpaid && <CheckoutButton bookingId={b.id} />}
                     </div>
-                  )}
+                  </div>
                 </div>
               </li>
             );
           })}
         </ul>
-
-        {!loading && bookings.length > 0 && (
-          <p className="mt-6 flex items-center justify-center gap-2 text-xs text-gray-600">
-            <CreditCard className="h-3.5 w-3.5" />
-            Unpaid bookings can be checked out with Stripe or demo pay.
-          </p>
-        )}
       </div>
     </AppShell>
   );

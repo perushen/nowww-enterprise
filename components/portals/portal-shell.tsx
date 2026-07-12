@@ -28,20 +28,20 @@ export function PortalShell({
   }
 
   return (
-    <div className="min-h-[100dvh] bg-bg text-white">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#070708]/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
-          <div className="flex items-center gap-3">
-            <Logo href="/join" height={32} />
+    <div className="min-h-[100dvh] bg-[var(--bg)] text-white">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[var(--bg)]/90 backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <Logo href="/join" height={28} />
             <span
-              className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+              className="truncate rounded-full px-2.5 py-0.5 text-xs font-semibold"
               style={{ background: `${accent}22`, color: accent }}
             >
               {title}
             </span>
           </div>
           <div className="flex items-center gap-2 text-sm">
-            <span className="hidden text-zinc-400 sm:inline">
+            <span className="hidden max-w-[140px] truncate text-zinc-500 sm:inline">
               {session.name || session.email || "Guest"}
             </span>
             <Button size="sm" variant="outline" onClick={signOut}>
@@ -49,7 +49,7 @@ export function PortalShell({
             </Button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-2">
+        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-2.5 sm:px-6 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {nav.map((item) => {
             const active =
               pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -70,7 +70,9 @@ export function PortalShell({
           })}
         </nav>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+        {children}
+      </main>
     </div>
   );
 }

@@ -221,9 +221,15 @@ function OrderForm() {
     >
       <div className="space-y-8">
         <div>
-          <h1 className="display-title text-3xl sm:text-4xl">Order</h1>
-          <p className="body-muted mt-2">
-            Book anything across the nowww network.
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+            Universal checkout
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            Order anything
+          </h1>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-500">
+            Rides, beauty, liquor, cannabis, fashion, pharma and more - one
+            network, ZAR pricing.
           </p>
         </div>
 

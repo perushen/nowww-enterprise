@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppShell } from "@/components/site/app-shell";
 import { Tag, Percent } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
 
 const offers = [
   {
@@ -20,6 +21,14 @@ const offers = [
     badge: "Today",
   },
   {
+    id: "off_beauty",
+    title: "Beauty restock 12% off",
+    detail: "Skincare, makeup and fragrance",
+    service: "Beauty",
+    href: "/order?type=BEAUTY",
+    badge: "Glow",
+  },
+  {
     id: "off_liquor",
     title: "15% off craft spirits",
     detail: "Licensed bottle stores · 18+ ID on delivery",
@@ -34,6 +43,14 @@ const offers = [
     service: "Cannabis",
     href: "/order?type=CANNABIS",
     badge: "18+",
+  },
+  {
+    id: "off_fashion",
+    title: "R80 off fashion over R600",
+    detail: "Streetwear, sneakers and accessories",
+    service: "Fashion",
+    href: "/order?type=FASHION",
+    badge: "Style",
   },
   {
     id: "off_3",
@@ -51,37 +68,17 @@ const offers = [
     href: "/order?type=PHARMACY",
     badge: "Fast",
   },
-  {
-    id: "off_fashion",
-    title: "R80 off fashion over R600",
-    detail: "Streetwear, sneakers and accessories",
-    service: "Fashion",
-    href: "/order?type=FASHION",
-    badge: "Style",
-  },
-  {
-    id: "off_beauty",
-    title: "Beauty restock 12% off",
-    detail: "Skincare, makeup and fragrance",
-    service: "Beauty",
-    href: "/order?type=BEAUTY",
-    badge: "Glow",
-  },
 ];
 
 export default function OffersPage() {
   return (
     <AppShell>
       <div className="container-app py-6 sm:py-8 lg:py-10">
-        <div className="mb-6 flex items-center gap-3 sm:mb-8">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 text-primary sm:h-12 sm:w-12">
-            <Tag className="h-5 w-5 sm:h-6 sm:w-6" />
-          </div>
-          <div>
-            <h1 className="type-title">Offers</h1>
-            <p className="type-body">Deals that stack with AI planning.</p>
-          </div>
-        </div>
+        <PageHeader
+          title="Offers"
+          description="Deals that stack with AI planning across every vertical."
+          icon={<Tag className="h-6 w-6" />}
+        />
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {offers.map((o) => (
@@ -108,7 +105,9 @@ export default function OffersPage() {
                 <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
                   {o.title}
                 </h2>
-                <p className="mt-1 text-sm text-zinc-400">{o.detail}</p>
+                <p className="mt-1 text-sm leading-relaxed text-zinc-400">
+                  {o.detail}
+                </p>
                 <p className="mt-4 text-sm font-medium text-primary">
                   Claim offer →
                 </p>

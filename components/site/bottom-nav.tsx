@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Utensils, Car, Tag, ClipboardList } from "lucide-react";
+import { Home, Utensils, Car, ClipboardList, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const tabs = [
   { href: "/", label: "Home", icon: Home, match: (p: string) => p === "/" },
   {
-    href: "/feed",
-    label: "Feed",
-    icon: Utensils,
-    match: (p: string) => p.startsWith("/feed"),
+    href: "/agent",
+    label: "Agent",
+    icon: MessageCircle,
+    match: (p: string) => p.startsWith("/agent"),
   },
   {
     href: "/ride",
@@ -20,10 +20,10 @@ const tabs = [
     match: (p: string) => p.startsWith("/ride"),
   },
   {
-    href: "/offers",
-    label: "Offers",
-    icon: Tag,
-    match: (p: string) => p.startsWith("/offers"),
+    href: "/feed",
+    label: "Feed",
+    icon: Utensils,
+    match: (p: string) => p.startsWith("/feed"),
   },
   {
     href: "/orders",

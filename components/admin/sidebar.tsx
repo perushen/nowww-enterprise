@@ -26,13 +26,13 @@ export function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-black/90">
+    <aside className="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-[var(--card)]/95 backdrop-blur-xl">
       <div className="flex flex-col gap-1 border-b border-white/10 px-5 py-5">
         <Logo href="/admin" height={32} />
-        <p className="pl-0.5 text-xs text-primary">Enterprise</p>
+        <p className="pl-0.5 text-xs font-medium text-primary">Enterprise</p>
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1 p-3">
+      <nav className="flex flex-1 flex-col gap-0.5 p-3">
         {nav.map(({ href, label, icon: Icon, exact }) => {
           const active = exact
             ? pathname === href
@@ -42,10 +42,10 @@ export function AdminSidebar() {
               key={href}
               href={href}
               className={[
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition",
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition",
                 active
                   ? "bg-primary/15 font-medium text-primary"
-                  : "text-gray-300 hover:bg-white/5 hover:text-primary",
+                  : "text-zinc-400 hover:bg-white/5 hover:text-white",
               ].join(" ")}
             >
               <Icon className="h-4 w-4 shrink-0" />

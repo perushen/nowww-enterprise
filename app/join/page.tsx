@@ -7,7 +7,8 @@ const portals = [
   {
     href: "/customer",
     title: "Customer",
-    blurb: "Order rides, groceries and deliveries. Track and pay in one place.",
+    blurb:
+      "Rides, beauty, liquor, cannabis, fashion and more. Track and pay in one place.",
     icon: ShoppingBag,
     accent: "#00ff9f",
     cta: "Customer signup",
@@ -23,7 +24,8 @@ const portals = [
   {
     href: "/merchant",
     title: "Merchant",
-    blurb: "List products, manage your catalogue and fulfil local demand.",
+    blurb:
+      "List beauty, liquor, cannabis, fashion, food and fulfil local demand.",
     icon: Store,
     accent: "#86efac",
     cta: "Merchant onboarding",
@@ -31,7 +33,7 @@ const portals = [
   {
     href: "/admin",
     title: "Enterprise",
-    blurb: "Ops console for orders, vendors, users and marketplace health.",
+    blurb: "Ops console for GMV, orders, vendors, users and marketplace health.",
     icon: Shield,
     accent: "#a7f3d0",
     cta: "Open admin",

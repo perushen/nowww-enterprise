@@ -89,25 +89,30 @@ function SuccessInner() {
         <h1 className="text-2xl font-bold">
           {status === "pending" ? "Payment processing" : "Payment successful"}
         </h1>
-        <p className="text-sm text-gray-400">{message}</p>
+        <p className="text-sm text-zinc-400">{message}</p>
         {bookingId && (
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-zinc-500">
             Booking{" "}
-            <code className="text-primary">{bookingId.slice(0, 14)}…</code>
+            <code className="font-mono text-primary">
+              {bookingId.slice(0, 14)}…
+            </code>
           </p>
         )}
         <div className="flex flex-wrap justify-center gap-3">
           <Link href="/orders">
             <Button>View orders</Button>
           </Link>
+          <Link href="/agent">
+            <Button variant="outline">Talk to agent</Button>
+          </Link>
           <Link href="/ride">
-            <Button variant="outline">Book another</Button>
+            <Button variant="ghost">Book a ride</Button>
           </Link>
         </div>
       </div>
 
       <div className="mt-6">
-        <p className="mb-3 text-sm text-gray-400">Live tracking</p>
+        <p className="mb-3 text-sm font-medium text-zinc-500">Live tracking</p>
         <LiveMap bookingId={bookingId} height={280} />
       </div>
     </div>

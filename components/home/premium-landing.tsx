@@ -38,7 +38,15 @@ const services = [
 ];
 
 /** Highlighted lifestyle verticals */
-const featured = [
+const featured: Array<{
+  href: string;
+  title: string;
+  body: string;
+  icon: typeof Heart;
+  tone: string;
+  iconTone: string;
+  age?: boolean;
+}> = [
   {
     href: "/order?type=BEAUTY",
     title: "Beauty",
@@ -65,7 +73,7 @@ const featured = [
     iconTone: "bg-primary/12 text-primary",
     age: true,
   },
-] as const;
+];
 
 export function PremiumLanding() {
   const reduce = useReducedMotion();
