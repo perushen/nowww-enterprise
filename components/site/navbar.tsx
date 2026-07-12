@@ -69,7 +69,7 @@ export function Navbar() {
       )}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Logo size={44} />
+        <Logo height={36} />
         <nav className="hidden items-center gap-0.5 md:flex">
           {links.map((l) => {
             const active =

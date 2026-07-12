@@ -223,6 +223,38 @@ body {
   }
 }
 
+/* Omnibar order-suggestion flip */
+.omnibar-flip {
+  transform-style: preserve-3d;
+  perspective: 600px;
+}
+.omnibar-flip-in {
+  animation: omnibarFlipIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.omnibar-flip-out {
+  animation: omnibarFlipOut 0.16s ease-in both;
+}
+@keyframes omnibarFlipIn {
+  from {
+    opacity: 0;
+    transform: rotateX(-75deg) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: rotateX(0deg) translateY(0);
+  }
+}
+@keyframes omnibarFlipOut {
+  from {
+    opacity: 1;
+    transform: rotateX(0deg) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: rotateX(75deg) translateY(-8px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

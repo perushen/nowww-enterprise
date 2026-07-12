@@ -1,11 +1,29 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Mic, Sparkles, ArrowUp, Loader2 } from "lucide-react";
 import { aiIntents } from "@/lib/brand";
 import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+/** Rotating order suggestions shown in the omnibar */
+const orderSuggestions = [
+  "Order sushi for two nearby",
+  "Groceries for the week",
+  "Ride to King Shaka Airport",
+  "Everything for a weekend braai",
+  "Pharmacy essentials delivered",
+  "Plan dinner for 8 with wine",
+  "Book a cab and order groceries",
+  "Movie night snacks and drinks",
+  "Lunch specials near me",
+  "Stock up on weekly essentials",
+] as const;
+
+const FLIP_MS = 2800;
+const FLIP_ANIM_MS = 320;
 
 export function AiCommand() {
   const router = useRouter();
@@ -14,6 +32,28 @@ export function AiCommand() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [suggestionIndex, setSuggestionIndex] = useState(0);
+  const [flipPhase, setFlipPhase] = useState<"in" | "out">("in");
+  const [focused, setFocused] = useState(false);
+
+  // Flip through order suggestions while the field is empty
+  useEffect(() => {
+    if (prompt.trim() || focused) return;
+
+    let mid: number | undefined;
+    const tick = window.setInterval(() => {
+      setFlipPhase("out");
+      mid = window.setTimeout(() => {
+        setSuggestionIndex((i) => (i + 1) % orderSuggestions.length);
+        setFlipPhase("in");
+      }, FLIP_ANIM_MS / 2);
+    }, FLIP_MS);
+
+    return () => {
+      window.clearInterval(tick);
+      if (mid !== undefined) window.clearTimeout(mid);
+    };
+  }, [prompt, focused]);
 
   async function run(text: string) {
     const q = text.trim();
@@ -57,23 +97,57 @@ export function AiCommand() {
     }
   }
 
+  function useCurrentSuggestion() {
+    if (prompt.trim()) {
+      void run(prompt);
+      return;
+    }
+    const suggestion = orderSuggestions[suggestionIndex];
+    setPrompt(suggestion);
+    void run(suggestion);
+  }
+
+  const showFlip = !prompt.trim() && !focused;
+
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5">
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void run(prompt);
+          useCurrentSuggestion();
         }}
         className="glass glow-primary flex items-center gap-2 rounded-2xl p-2 pl-4"
       >
         <Sparkles className="h-5 w-5 shrink-0 text-primary" />
-        <input
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          placeholder="What do you need right now?"
-          className="h-12 flex-1 bg-transparent text-base outline-none placeholder:text-gray-500"
-          aria-label="AI command"
-        />
+        <div className="relative h-12 flex-1">
+          <input
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            placeholder={
+              focused ? "What do you need right now?" : ""
+            }
+            className="absolute inset-0 h-full w-full bg-transparent text-base outline-none placeholder:text-gray-500"
+            aria-label="AI command"
+          />
+          {showFlip && (
+            <div
+              className="omnibar-flip pointer-events-none absolute inset-0 flex items-center overflow-hidden"
+              aria-hidden
+            >
+              <span
+                key={`${suggestionIndex}-${flipPhase}`}
+                className={cn(
+                  "block truncate text-base text-gray-500",
+                  flipPhase === "in" ? "omnibar-flip-in" : "omnibar-flip-out",
+                )}
+              >
+                {orderSuggestions[suggestionIndex]}
+              </span>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           className="flex h-10 w-10 items-center justify-center rounded-xl text-gray-400 transition hover:bg-white/5 hover:text-primary"
@@ -85,7 +159,7 @@ export function AiCommand() {
         <Button
           type="submit"
           size="icon"
-          disabled={loading || !prompt.trim()}
+          disabled={loading}
           className="rounded-xl"
         >
           {loading ? (

@@ -4,10 +4,11 @@ import { cn } from "@/lib/utils";
 
 /**
  * Official brand assets from https://www.nowww.co.za only.
- * - /nowww-logo.png  → hero / lockup (nowww-final-logo)
- * - /nowww-icon.png  → mark / favicon source (nowww-icon)
+ * - /nowww-logo.png  → main logo everywhere (hero, nav, portals, admin)
+ * - /nowww-icon.png  → favicon / app icon only
  */
 
+/** Small square mark — favicon source / tight spaces only */
 export function LogoMark({
   size = 44,
   className,
@@ -29,7 +30,7 @@ export function LogoMark({
   );
 }
 
-/** Full horizontal logo as used in the nowww.co.za hero */
+/** Full horizontal logo (nowww-logo.png) — primary brand mark */
 export function LogoHero({
   className,
   width = 360,
@@ -53,43 +54,52 @@ export function LogoHero({
   );
 }
 
+/**
+ * Main logo for menu bar, portals, admin, etc.
+ * Always uses the same hero file: /nowww-logo.png
+ */
 export function Logo({
-  size = 44,
-  showWordmark = true,
+  /** Visual height in px (navbar ~36, compact ~28) */
+  height = 36,
   href = "/",
   className,
+  /** @deprecated No longer used — full logo always includes wordmark */
+  showWordmark: _showWordmark = true,
+  /** @deprecated Prefer `height` — maps old icon size to logo height */
+  size,
 }: {
-  size?: number;
-  showWordmark?: boolean;
+  height?: number;
   href?: string;
   className?: string;
+  showWordmark?: boolean;
+  size?: number;
 }) {
-  // Nav: official icon + text label (text only for accessibility, not a custom mark)
-  if (showWordmark) {
-    return (
-      <Link
-        href={href}
-        className={cn(
-          "inline-flex items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-xl",
-          className,
-        )}
-      >
-        <LogoMark size={size} priority />
-        <span className="text-2xl font-bold tracking-tighter text-white">
-          nowww
-        </span>
-      </Link>
-    );
-  }
+  const h = size ? Math.round(size * 0.82) : height;
+  const w = Math.round(h * 3.2);
 
   return (
-    <Link href={href} className={cn("inline-flex", className)}>
-      <LogoMark size={size} priority />
+    <Link
+      href={href}
+      className={cn(
+        "inline-flex items-center outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg",
+        className,
+      )}
+      aria-label="nowww home"
+    >
+      <Image
+        src="/nowww-logo.png"
+        alt="nowww"
+        width={w}
+        height={h}
+        className="w-auto object-contain object-left"
+        style={{ height: h }}
+        priority
+      />
     </Link>
   );
 }
 
-/** Hero lockup — exact logo file from www.nowww.co.za (enlarged) */
+/** Hero lockup — large centered logo on landing / join */
 export function LogoLockup({ className }: { className?: string }) {
   return (
     <div className={cn("flex justify-center", className)}>
