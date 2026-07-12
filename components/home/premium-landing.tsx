@@ -20,7 +20,7 @@ import { CommandPalette } from "@/components/wow/command-palette";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
-  { href: "#agent", label: "Agent" },
+  { href: "/agent", label: "Agent" },
   { href: "#services", label: "Services" },
   { href: "/merchant", label: "For Merchants" },
   { href: "/driver", label: "For Drivers" },
@@ -68,7 +68,7 @@ export function PremiumLanding() {
               </Link>
             ))}
             <Link
-              href="/order"
+              href="/agent"
               className="btn-primary rounded-2xl px-6 py-2.5 text-sm lg:px-8 lg:py-3"
             >
               Launch App
@@ -76,7 +76,7 @@ export function PremiumLanding() {
           </div>
 
           <Link
-            href="/order"
+            href="/agent"
             className="btn-primary rounded-2xl px-4 py-2 text-sm md:hidden"
           >
             Launch
@@ -134,7 +134,7 @@ export function PremiumLanding() {
             className="mx-auto mb-10 flex max-w-xl flex-col justify-center gap-3 sm:mb-12 sm:flex-row sm:gap-4"
           >
             <Link
-              href="/order"
+              href="/agent"
               className="btn-primary inline-flex items-center justify-center gap-2 rounded-3xl px-8 py-4 text-base font-semibold sm:px-12 sm:py-5 sm:text-lg"
             >
               Talk to the Agent
@@ -309,7 +309,7 @@ export function PremiumLanding() {
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
-              href="/order"
+              href="/agent"
               className="btn-primary rounded-3xl px-10 py-4 text-base font-semibold"
             >
               Launch App
