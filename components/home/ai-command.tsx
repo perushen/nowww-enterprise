@@ -20,16 +20,16 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const orderSuggestions = [
-  "Ride to King Shaka Airport",
-  "Order sushi for two nearby",
-  "Outfit for a weekend event",
   "Skincare and makeup restock",
-  "Chronic meds refill and vitamins",
   "Craft gin and ice for a party",
   "Legal cannabis essentials tonight",
+  "Ride to King Shaka Airport",
+  "Order sushi for two nearby",
+  "Wine for dinner tonight",
+  "Beauty favourites and fragrance",
   "Everything for a weekend braai",
-  "Book a cab and order groceries",
-  "Stock up on weekly essentials",
+  "Book a cab and groceries for when I arrive",
+  "Outfit for a weekend event",
 ] as const;
 
 const quickServices: Array<{
@@ -38,13 +38,13 @@ const quickServices: Array<{
   icon: typeof Car;
   age?: boolean;
 }> = [
+  { label: "Beauty", href: "/order?type=BEAUTY", icon: Heart },
+  { label: "Liquor", href: "/order?type=LIQUOR", icon: Wine, age: true },
+  { label: "Cannabis", href: "/order?type=CANNABIS", icon: Leaf, age: true },
   { label: "Ride", href: "/ride", icon: Car },
   { label: "Food", href: "/feed", icon: Utensils },
   { label: "Fashion", href: "/order?type=FASHION", icon: Shirt },
-  { label: "Beauty", href: "/order?type=BEAUTY", icon: Heart },
   { label: "Pharma", href: "/order?type=PHARMACY", icon: Pill },
-  { label: "Liquor", href: "/order?type=LIQUOR", icon: Wine, age: true },
-  { label: "Cannabis", href: "/order?type=CANNABIS", icon: Leaf, age: true },
 ];
 
 const FLIP_MS = 2800;

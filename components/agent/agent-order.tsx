@@ -15,11 +15,12 @@ type ChatMessage = {
 };
 
 const suggestions = [
-  "Ride to King Shaka Airport",
+  "Skincare and makeup restock",
+  "Craft gin and ice for a party",
+  "Legal cannabis essentials tonight",
   "Sushi for two + a bottle of wine",
-  "Skincare restock and vitamins",
-  "Outfit for a weekend event",
-  "Book a cab and groceries for when I arrive",
+  "Ride to King Shaka Airport",
+  "Beauty favourites and fragrance",
 ];
 
 export function AgentOrder() {

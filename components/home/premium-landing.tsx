@@ -29,13 +29,43 @@ const navLinks = [
 const services = [
   { href: "/ride", label: "Rides", icon: Car },
   { href: "/feed", label: "Food", icon: Utensils },
-  { href: "/order?type=FASHION", label: "Fashion", icon: Shirt },
   { href: "/order?type=BEAUTY", label: "Beauty", icon: Heart },
-  { href: "/order?type=PHARMACY", label: "Pharma", icon: Pill },
   { href: "/order?type=LIQUOR", label: "Liquor", icon: Wine, age: true },
   { href: "/order?type=CANNABIS", label: "Cannabis", icon: Leaf, age: true },
+  { href: "/order?type=FASHION", label: "Fashion", icon: Shirt },
+  { href: "/order?type=PHARMACY", label: "Pharma", icon: Pill },
   { href: "/merchant", label: "Merchants", icon: Store },
 ];
+
+/** Highlighted lifestyle verticals */
+const featured = [
+  {
+    href: "/order?type=BEAUTY",
+    title: "Beauty",
+    body: "Skincare, makeup and fragrance - restocked to your door.",
+    icon: Heart,
+    tone: "from-rose-500/20 via-transparent to-transparent",
+    iconTone: "bg-rose-400/15 text-rose-300",
+  },
+  {
+    href: "/order?type=LIQUOR",
+    title: "Liquor",
+    body: "Wine, spirits, beer and mixers from licensed stores.",
+    icon: Wine,
+    tone: "from-amber-400/20 via-transparent to-transparent",
+    iconTone: "bg-amber-400/15 text-amber-300",
+    age: true,
+  },
+  {
+    href: "/order?type=CANNABIS",
+    title: "Cannabis",
+    body: "Legal cannabis with discrete delivery and 18+ ID check.",
+    icon: Leaf,
+    tone: "from-emerald-400/20 via-transparent to-transparent",
+    iconTone: "bg-primary/12 text-primary",
+    age: true,
+  },
+] as const;
 
 export function PremiumLanding() {
   const reduce = useReducedMotion();
@@ -124,7 +154,8 @@ export function PremiumLanding() {
             transition={{ duration: 0.65, delay: 0.12 }}
             className="mx-auto mb-8 max-w-2xl text-balance text-lg text-white/70 sm:mb-10 sm:text-xl md:text-2xl"
           >
-            One conversation. One agent. Everything you need - powered by Grok.
+            Rides, food, beauty, liquor, cannabis and more - one conversation,
+            powered by Grok.
           </motion.p>
 
           <motion.div
@@ -198,13 +229,105 @@ export function PremiumLanding() {
 
         <div className="glass rounded-3xl p-8 text-center sm:p-12">
           <p className="mx-auto max-w-3xl text-xl leading-snug text-white/90 sm:text-2xl md:text-3xl">
-            &ldquo;Book me a ride to the airport, order sushi for the flight,
-            reserve a hotel in Cape Town, and add a bottle of wine - all with
-            one message.&rdquo;
+            &ldquo;Book me a ride to the airport, order sushi, grab my skincare
+            restock, and add a bottle of wine - all with one message.&rdquo;
           </p>
           <div className="mt-6 text-[10px] font-medium tracking-[0.22em] text-[var(--accent)] sm:mt-8 sm:text-xs sm:tracking-[0.28em]">
-            POWERED BY GROK · INSTANT · COMPLIANT
+            POWERED BY GROK · INSTANT · 18+ WHERE REQUIRED
           </div>
+        </div>
+      </section>
+
+      {/* Featured: Beauty, Liquor, Cannabis */}
+      <section
+        id="lifestyle"
+        className="relative z-10 mx-auto max-w-6xl border-t border-white/10 px-4 py-16 sm:px-6 sm:py-24"
+      >
+        <div className="mb-10 text-center sm:mb-14">
+          <div className="mb-3 text-xs font-medium tracking-[0.28em] text-[var(--accent)]">
+            LIFESTYLE
+          </div>
+          <h2 className="text-[clamp(1.75rem,4vw,3rem)] font-black tracking-[-0.04em]">
+            Beauty. Liquor. Cannabis.
+          </h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm text-white/55 sm:text-base">
+            Same-day delivery across Durban. Age-gated products need valid ID on
+            delivery.
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          {featured.map(
+            ({ href, title, body, icon: Icon, tone, iconTone, age }) => (
+              <Link
+                key={href}
+                href={href}
+                className={cn(
+                  "card-hover group relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 sm:p-8",
+                  `bg-gradient-to-br ${tone}`,
+                )}
+              >
+                <span
+                  className={cn(
+                    "mb-5 flex h-12 w-12 items-center justify-center rounded-2xl transition group-hover:scale-105",
+                    iconTone,
+                  )}
+                >
+                  <Icon className="h-6 w-6" strokeWidth={1.75} />
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-xl font-bold tracking-tight">{title}</h3>
+                  {age && <span className="age-badge">18+</span>}
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-white/60">
+                  {body}
+                </p>
+                <p className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent)]">
+                  Order now
+                  <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+                </p>
+              </Link>
+            ),
+          )}
+        </div>
+
+        <div className="mt-6 flex flex-wrap justify-center gap-3 text-xs text-white/40">
+          <Link
+            href="/order?type=LIQUOR&prompt=wine"
+            className="rounded-full border border-white/10 px-3 py-1.5 transition hover:border-[var(--accent)]/40 hover:text-white"
+          >
+            Wine
+          </Link>
+          <Link
+            href="/order?type=LIQUOR&prompt=spirits"
+            className="rounded-full border border-white/10 px-3 py-1.5 transition hover:border-[var(--accent)]/40 hover:text-white"
+          >
+            Spirits
+          </Link>
+          <Link
+            href="/order?type=BEAUTY&prompt=skincare"
+            className="rounded-full border border-white/10 px-3 py-1.5 transition hover:border-[var(--accent)]/40 hover:text-white"
+          >
+            Skincare
+          </Link>
+          <Link
+            href="/order?type=BEAUTY&prompt=makeup"
+            className="rounded-full border border-white/10 px-3 py-1.5 transition hover:border-[var(--accent)]/40 hover:text-white"
+          >
+            Makeup
+          </Link>
+          <Link
+            href="/order?type=CANNABIS&prompt=flower"
+            className="rounded-full border border-white/10 px-3 py-1.5 transition hover:border-[var(--accent)]/40 hover:text-white"
+          >
+            Flower
+          </Link>
+          <Link
+            href="/order?type=CANNABIS&prompt=edibles"
+            className="rounded-full border border-white/10 px-3 py-1.5 transition hover:border-[var(--accent)]/40 hover:text-white"
+          >
+            Edibles
+          </Link>
         </div>
       </section>
 
@@ -277,7 +400,7 @@ export function PremiumLanding() {
             {
               href: "/merchant",
               title: "Merchants",
-              body: "List fashion, beauty, pharma, food and more.",
+              body: "List beauty, liquor, cannabis, fashion, food and more.",
             },
           ].map((item) => (
             <Link
@@ -334,12 +457,21 @@ export function PremiumLanding() {
             className="h-7 w-auto opacity-80"
           />
           <p>© {new Date().getFullYear()} nowww. Anything. Anytime. Anywhere.</p>
-          <div className="flex gap-5">
+          <div className="flex flex-wrap justify-center gap-4 sm:justify-end">
+            <Link href="/order?type=BEAUTY" className="hover:text-[var(--accent)]">
+              Beauty
+            </Link>
+            <Link href="/order?type=LIQUOR" className="hover:text-[var(--accent)]">
+              Liquor
+            </Link>
+            <Link
+              href="/order?type=CANNABIS"
+              className="hover:text-[var(--accent)]"
+            >
+              Cannabis
+            </Link>
             <Link href="/ride" className="hover:text-[var(--accent)]">
               Ride
-            </Link>
-            <Link href="/order" className="hover:text-[var(--accent)]">
-              Order
             </Link>
             <Link href="/admin" className="hover:text-[var(--accent)]">
               Enterprise
