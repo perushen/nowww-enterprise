@@ -28,6 +28,7 @@ export async function POST(req: Request) {
     vehicle?: string;
     services?: string[];
     city?: string;
+    onboarding?: Record<string, unknown>;
   };
 
   try {
@@ -110,7 +111,10 @@ export async function POST(req: Request) {
       phone: body.phone,
       role,
       supabaseId,
-      address: body.city ? { city: body.city } : undefined,
+      address: {
+        ...(body.city ? { city: body.city } : {}),
+        ...(body.onboarding ? { onboarding: body.onboarding } : {}),
+      },
     });
 
     let vendor = null;

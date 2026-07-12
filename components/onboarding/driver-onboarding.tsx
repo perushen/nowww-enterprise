@@ -1,0 +1,364 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
+import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
+import { Button } from "@/components/ui/button";
+import { useSession } from "@/lib/store";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
+import {
+  DRIVER_DOC_CHECKLIST,
+  DRIVER_VEHICLE_TYPES,
+  SA_CITIES,
+} from "@/lib/onboarding";
+import { cn } from "@/lib/utils";
+
+const STEPS = ["Why drive", "You", "Vehicle", "Documents", "Launch"];
+
+export function DriverOnboarding() {
+  const router = useRouter();
+  const setProfile = useSession((s) => s.setProfile);
+  const [step, setStep] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [city, setCity] = useState("Durban");
+
+  const [vehicleType, setVehicleType] = useState("go");
+  const [make, setMake] = useState("");
+  const [model, setModel] = useState("");
+  const [year, setYear] = useState("");
+  const [plate, setPlate] = useState("");
+  const [color, setColor] = useState("");
+
+  const [docs, setDocs] = useState<Record<string, boolean>>({
+    id: false,
+    license: false,
+    registration: false,
+    photo: false,
+    pdp: false,
+  });
+  const [safety, setSafety] = useState(false);
+
+  const supabaseReady = isSupabaseConfigured();
+
+  function next() {
+    setError(null);
+    if (step === 1 && (!name.trim() || !email.trim() || !phone.trim())) {
+      setError("Name, email and phone are required");
+      return;
+    }
+    if (step === 2) {
+      if (!make.trim() || !model.trim() || !plate.trim()) {
+        setError("Vehicle make, model and plate are required");
+        return;
+      }
+    }
+    if (step === 3) {
+      const missing = DRIVER_DOC_CHECKLIST.filter(
+        (d) => d.required && !docs[d.id],
+      );
+      if (missing.length) {
+        setError(`Confirm: ${missing.map((m) => m.label).join(", ")}`);
+        return;
+      }
+      if (!safety) {
+        setError("Accept the safety commitment to continue");
+        return;
+      }
+    }
+    setStep((s) => Math.min(s + 1, STEPS.length - 1));
+  }
+
+  async function finish() {
+    setLoading(true);
+    setError(null);
+    try {
+      const vehicle = [
+        make,
+        model,
+        year && `(${year})`,
+        color,
+        "·",
+        plate.toUpperCase(),
+        "·",
+        vehicleType.toUpperCase(),
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          email,
+          phone,
+          password: password || undefined,
+          role: "DRIVER",
+          vehicle,
+          city,
+          onboarding: {
+            type: "driver",
+            vehicleType,
+            make,
+            model,
+            year,
+            plate: plate.toUpperCase(),
+            color,
+            documents: docs,
+            safety,
+            completedAt: new Date().toISOString(),
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Registration failed");
+
+      setProfile({
+        userId: data.user.id,
+        name: data.user.name,
+        email: data.user.email,
+        phone: data.user.phone,
+        role: data.user.role,
+        city,
+        onboarded: true,
+      });
+      router.push("/driver");
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <OnboardingShell
+      roleLabel="Captain"
+      accent="#60a5fa"
+      steps={STEPS}
+      step={step}
+      title={
+        [
+          "Drive & deliver with nowww",
+          "Captain profile",
+          "Your vehicle",
+          "Documents checklist",
+          "Go online ready",
+        ][step]
+      }
+      subtitle={
+        [
+          "Be your own boss. Earn on rides and multi-vertical deliveries - food, beauty, liquor and more. Peak bonuses and flexible hours, Careem/Uber-grade ops for SA.",
+          "We use this for trip matching, support and payouts.",
+          "Choose the product tier you want to serve (Go, Comfort, XL…).",
+          "Demo mode: confirm documents on hand. Production can upload to secure storage.",
+          "Your captain app is ready. Go online and claim jobs.",
+        ][step]
+      }
+      footer={
+        <div className="flex gap-3">
+          {step > 0 && step < STEPS.length - 1 && (
+            <Button variant="outline" className="flex-1" onClick={() => setStep((s) => s - 1)}>
+              Back
+            </Button>
+          )}
+          {step < STEPS.length - 1 && (
+            <Button className="flex-1" onClick={next}>
+              Continue
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
+          {step === STEPS.length - 1 && (
+            <Button className="flex-1" onClick={() => void finish()} disabled={loading}>
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Open captain app
+            </Button>
+          )}
+        </div>
+      }
+    >
+      {step === 0 && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            { t: "Earnings", d: "Keep more of every trip with transparent ZAR fares." },
+            { t: "Flexibility", d: "Go online when you want. No shifts forced." },
+            { t: "More jobs", d: "Rides + multi-vertical deliveries in one app." },
+          ].map((x) => (
+            <div key={x.t} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+              <p className="font-semibold text-sky-300">{x.t}</p>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-500">{x.d}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="space-y-4">
+          <Field label="Full name" value={name} onChange={setName} />
+          <Field label="Email" type="email" value={email} onChange={setEmail} />
+          <Field label="Phone" value={phone} onChange={setPhone} placeholder="+27…" />
+          <label className="block space-y-1.5 text-sm">
+            <span className="text-zinc-400">Home city</span>
+            <select
+              className="input-field appearance-none"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            >
+              {SA_CITIES.map((c) => (
+                <option key={c} value={c} className="bg-black">
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          {supabaseReady && (
+            <Field
+              label="Password"
+              type="password"
+              value={password}
+              onChange={setPassword}
+              placeholder="Min 6 characters"
+            />
+          )}
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="space-y-4">
+          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+            Product tier
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {DRIVER_VEHICLE_TYPES.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setVehicleType(v.id)}
+                className={cn(
+                  "rounded-2xl border p-3 text-left transition",
+                  vehicleType === v.id
+                    ? "border-sky-400/50 bg-sky-400/10"
+                    : "border-white/10 hover:border-white/20",
+                )}
+              >
+                <p className="text-sm font-semibold">{v.label}</p>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  {v.desc} · {v.seats} seats
+                </p>
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Make" value={make} onChange={setMake} placeholder="Toyota" />
+            <Field label="Model" value={model} onChange={setModel} placeholder="Corolla" />
+            <Field label="Year" value={year} onChange={setYear} placeholder="2020" />
+            <Field label="Colour" value={color} onChange={setColor} placeholder="White" />
+          </div>
+          <Field
+            label="Number plate"
+            value={plate}
+            onChange={setPlate}
+            placeholder="ND 123 GP"
+          />
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="space-y-3">
+          {DRIVER_DOC_CHECKLIST.map((d) => (
+            <label
+              key={d.id}
+              className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-3.5"
+            >
+              <input
+                type="checkbox"
+                checked={!!docs[d.id]}
+                onChange={(e) =>
+                  setDocs((prev) => ({ ...prev, [d.id]: e.target.checked }))
+                }
+                className="mt-0.5 accent-primary"
+              />
+              <span className="text-sm">
+                <span className="font-medium text-white">{d.label}</span>
+                {d.required && (
+                  <span className="ml-2 text-[10px] font-semibold uppercase text-amber-300">
+                    Required
+                  </span>
+                )}
+              </span>
+            </label>
+          ))}
+          <label className="flex items-start gap-3 rounded-2xl border border-primary/25 bg-primary/10 p-3.5 text-sm">
+            <input
+              type="checkbox"
+              checked={safety}
+              onChange={(e) => setSafety(e.target.checked)}
+              className="mt-0.5 accent-primary"
+            />
+            <span>
+              I commit to safe driving, valid insurance, and treating riders with
+              respect - the nowww captain standard.
+            </span>
+          </label>
+        </div>
+      )}
+
+      {step === 4 && (
+        <div className="space-y-3 text-sm text-zinc-300">
+          <div className="flex gap-2">
+            <Check className="mt-0.5 h-4 w-4 text-primary" />
+            Profile and vehicle captured
+          </div>
+          <div className="flex gap-2">
+            <Check className="mt-0.5 h-4 w-4 text-primary" />
+            Documents checklist complete
+          </div>
+          <div className="flex gap-2">
+            <Check className="mt-0.5 h-4 w-4 text-primary" />
+            Ready to claim marketplace jobs
+          </div>
+          <p className="pt-2 text-zinc-500">
+            Tip: go online during peak hours for higher demand and better
+            earnings.
+          </p>
+        </div>
+      )}
+
+      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+    </OnboardingShell>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  type = "text",
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: string;
+  placeholder?: string;
+}) {
+  return (
+    <label className="block space-y-1.5 text-sm">
+      <span className="text-zinc-400">{label}</span>
+      <input
+        className="input-field"
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+      />
+    </label>
+  );
+}

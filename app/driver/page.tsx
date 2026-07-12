@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { PortalShell } from "@/components/portals/portal-shell";
-import { RegisterForm } from "@/components/portals/register-form";
 import { Button } from "@/components/ui/button";
 import { useSession, apiFetch } from "@/lib/store";
 import { formatZar } from "@/lib/utils";
@@ -25,6 +25,7 @@ type Job = {
 
 export default function DriverPortalPage() {
   const session = useSession();
+  const router = useRouter();
   const [driver, setDriver] = useState<{
     id: string;
     vehicle: string;
@@ -94,14 +95,14 @@ export default function DriverPortalPage() {
     }
   }
 
+  useEffect(() => {
+    if (!signedIn) router.replace("/onboard/driver");
+  }, [signedIn, router]);
+
   if (!signedIn) {
     return (
-      <div className="mx-auto max-w-md px-4 py-12">
-        <h1 className="mb-2 text-3xl font-bold">Driver onboarding</h1>
-        <p className="mb-6 text-gray-400">
-          Independent driver app: go online and claim marketplace jobs.
-        </p>
-        <RegisterForm role="DRIVER" redirectTo="/driver" />
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-zinc-500">
+        Opening captain onboarding…
       </div>
     );
   }

@@ -1,0 +1,316 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
+import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
+import { Button } from "@/components/ui/button";
+import { useSession } from "@/lib/store";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { CUSTOMER_INTERESTS, SA_CITIES } from "@/lib/onboarding";
+import { cn } from "@/lib/utils";
+
+const STEPS = ["Welcome", "You", "Location", "Interests", "Ready"];
+
+export function CustomerOnboarding() {
+  const router = useRouter();
+  const setProfile = useSession((s) => s.setProfile);
+  const [step, setStep] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [city, setCity] = useState("Durban");
+  const [suburb, setSuburb] = useState("");
+  const [interests, setInterests] = useState<string[]>(["RIDE", "GROCERY"]);
+  const [ageConfirm, setAgeConfirm] = useState(false);
+  const [marketing, setMarketing] = useState(true);
+
+  const supabaseReady = isSupabaseConfigured();
+
+  function toggleInterest(id: string) {
+    setInterests((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
+
+  function next() {
+    setError(null);
+    if (step === 1) {
+      if (!name.trim() || !email.trim()) {
+        setError("Name and email are required");
+        return;
+      }
+    }
+    if (step === 3) {
+      if (interests.length === 0) {
+        setError("Pick at least one interest");
+        return;
+      }
+      const needsAge =
+        interests.includes("LIQUOR") || interests.includes("CANNABIS");
+      if (needsAge && !ageConfirm) {
+        setError("Confirm you are 18+ for liquor or cannabis");
+        return;
+      }
+    }
+    setStep((s) => Math.min(s + 1, STEPS.length - 1));
+  }
+
+  async function finish() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          email,
+          phone,
+          password: password || undefined,
+          role: "USER",
+          city,
+          onboarding: {
+            type: "customer",
+            suburb,
+            interests,
+            ageConfirm,
+            marketing,
+            completedAt: new Date().toISOString(),
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Registration failed");
+
+      setProfile({
+        userId: data.user.id,
+        name: data.user.name,
+        email: data.user.email,
+        phone: data.user.phone,
+        role: data.user.role,
+        city,
+        onboarded: true,
+      });
+      router.push("/customer");
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <OnboardingShell
+      roleLabel="Customer"
+      steps={STEPS}
+      step={step}
+      title={
+        [
+          "Welcome to nowww",
+          "Create your account",
+          "Where should we serve you?",
+          "What do you need most?",
+          "You are ready",
+        ][step]
+      }
+      subtitle={
+        [
+          "One app for rides, food, beauty, liquor, cannabis and more - better than juggling Uber, Careem clones and ten delivery apps.",
+          "Takes under two minutes. No credit card required to start.",
+          "We optimise ETAs, offers and merchant discovery around your city.",
+          "Personalise your feed and agent. Change anytime in settings.",
+          "Your personal super app is live. Place your first order now.",
+        ][step]
+      }
+      footer={
+        <div className="flex gap-3">
+          {step > 0 && step < STEPS.length - 1 && (
+            <Button variant="outline" className="flex-1" onClick={() => setStep((s) => s - 1)}>
+              Back
+            </Button>
+          )}
+          {step < STEPS.length - 1 && (
+            <Button className="flex-1" onClick={next}>
+              Continue
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
+          {step === STEPS.length - 1 && (
+            <Button className="flex-1" onClick={() => void finish()} disabled={loading}>
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Enter nowww
+            </Button>
+          )}
+        </div>
+      }
+    >
+      {step === 0 && (
+        <ul className="space-y-4 text-sm text-zinc-300">
+          {[
+            "One Grok agent for multi-service orders",
+            "Uber-style ride pricing + SA payments (Stripe, Ozow)",
+            "Beauty, liquor & cannabis with proper 18+ controls",
+            "Independent customer, driver and merchant apps",
+          ].map((t) => (
+            <li key={t} className="flex gap-3">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+                <Check className="h-3 w-3" />
+              </span>
+              {t}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {step === 1 && (
+        <div className="space-y-4">
+          <Field label="Full name" value={name} onChange={setName} required />
+          <Field label="Email" type="email" value={email} onChange={setEmail} required />
+          <Field label="Phone" value={phone} onChange={setPhone} placeholder="+27…" />
+          {supabaseReady && (
+            <Field
+              label="Password"
+              type="password"
+              value={password}
+              onChange={setPassword}
+              placeholder="Min 6 characters"
+            />
+          )}
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="space-y-4">
+          <label className="block space-y-1.5 text-sm">
+            <span className="text-zinc-400">City</span>
+            <select
+              className="input-field appearance-none"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            >
+              {SA_CITIES.map((c) => (
+                <option key={c} value={c} className="bg-black">
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Field
+            label="Suburb / area"
+            value={suburb}
+            onChange={setSuburb}
+            placeholder="e.g. Umhlanga Rocks"
+          />
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="space-y-4">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {CUSTOMER_INTERESTS.map((item) => {
+              const on = interests.includes(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => toggleInterest(item.id)}
+                  className={cn(
+                    "rounded-2xl border p-3.5 text-left transition",
+                    on
+                      ? "border-primary bg-primary/10"
+                      : "border-white/10 bg-white/[0.02] hover:border-white/20",
+                  )}
+                >
+                  <p className="text-sm font-semibold">{item.label}</p>
+                  <p className="mt-0.5 text-xs text-zinc-500">{item.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+          {(interests.includes("LIQUOR") || interests.includes("CANNABIS")) && (
+            <label className="flex items-start gap-2.5 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3 text-sm">
+              <input
+                type="checkbox"
+                checked={ageConfirm}
+                onChange={(e) => setAgeConfirm(e.target.checked)}
+                className="mt-0.5 accent-primary"
+              />
+              <span>
+                I confirm I am 18+ for liquor / cannabis. ID will be checked on
+                delivery.
+              </span>
+            </label>
+          )}
+          <label className="flex items-start gap-2.5 text-sm text-zinc-400">
+            <input
+              type="checkbox"
+              checked={marketing}
+              onChange={(e) => setMarketing(e.target.checked)}
+              className="mt-0.5 accent-primary"
+            />
+            Send me offers and agent tips (optional)
+          </label>
+        </div>
+      )}
+
+      {step === 4 && (
+        <div className="space-y-4 text-sm">
+          <div className="rounded-2xl border border-primary/25 bg-primary/10 p-4">
+            <p className="font-semibold text-primary">Account summary</p>
+            <p className="mt-2 text-zinc-300">{name}</p>
+            <p className="text-zinc-500">{email}</p>
+            <p className="mt-1 text-zinc-500">
+              {suburb ? `${suburb}, ` : ""}
+              {city}
+            </p>
+            <p className="mt-2 text-xs text-zinc-500">
+              Interests: {interests.join(", ")}
+            </p>
+          </div>
+          <p className="text-zinc-400">
+            Next: open your home, talk to the agent, or book a ride with live
+            pricing.
+          </p>
+        </div>
+      )}
+
+      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+    </OnboardingShell>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  type = "text",
+  required,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: string;
+  required?: boolean;
+  placeholder?: string;
+}) {
+  return (
+    <label className="block space-y-1.5 text-sm">
+      <span className="text-zinc-400">{label}</span>
+      <input
+        className="input-field"
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required={required}
+        placeholder={placeholder}
+      />
+    </label>
+  );
+}

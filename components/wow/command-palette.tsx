@@ -34,6 +34,9 @@ const items = [
   { label: "Customer portal", href: "/customer", icon: Users, group: "Portals" },
   { label: "Driver portal", href: "/driver", icon: Car, group: "Portals" },
   { label: "Merchant portal", href: "/merchant", icon: Store, group: "Portals" },
+  { label: "Customer onboarding", href: "/onboard/customer", icon: Users, group: "Onboard" },
+  { label: "Captain onboarding", href: "/onboard/driver", icon: Car, group: "Onboard" },
+  { label: "Merchant onboarding", href: "/onboard/merchant", icon: Store, group: "Onboard" },
   { label: "Admin", href: "/admin", icon: LayoutDashboard, group: "Portals" },
   { label: "Join / sign in", href: "/join", icon: LogIn, group: "Account" },
 ] as const;

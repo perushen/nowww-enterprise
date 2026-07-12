@@ -2,11 +2,23 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { PortalShell } from "@/components/portals/portal-shell";
-import { RegisterForm } from "@/components/portals/register-form";
 import { Button } from "@/components/ui/button";
 import { useSession, apiFetch } from "@/lib/store";
 import { formatZar } from "@/lib/utils";
+
+function CustomerOnboardRedirect() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/onboard/customer");
+  }, [router]);
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center text-sm text-zinc-500">
+      Opening customer onboarding…
+    </div>
+  );
+}
 
 const nav = [
   { href: "/customer", label: "Home" },
@@ -40,18 +52,7 @@ export default function CustomerPortalPage() {
   }, [signedIn, session.userId]);
 
   if (!signedIn) {
-    return (
-      <div className="mx-auto max-w-md px-4 py-12 sm:py-16">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
-          Customer
-        </p>
-        <h1 className="mb-2 text-3xl font-bold tracking-tight">Sign up</h1>
-        <p className="mb-8 text-sm leading-relaxed text-zinc-500">
-          Create your nowww customer account to order, pay and track.
-        </p>
-        <RegisterForm role="USER" redirectTo="/customer" />
-      </div>
-    );
+    return <CustomerOnboardRedirect />;
   }
 
   return (

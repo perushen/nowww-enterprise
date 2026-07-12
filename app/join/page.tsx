@@ -1,34 +1,48 @@
 import Link from "next/link";
-import { ShoppingBag, Car, Store, Shield, ArrowRight } from "lucide-react";
+import {
+  ShoppingBag,
+  Car,
+  Store,
+  Shield,
+  ArrowRight,
+  Check,
+  Clock,
+  Wallet,
+  Zap,
+} from "lucide-react";
 import { LogoLockup } from "@/components/site/logo";
 import { AuroraBg } from "@/components/wow/aurora-bg";
 
 const portals = [
   {
-    href: "/customer",
-    title: "Customer",
+    href: "/onboard/customer",
+    title: "Customers",
     blurb:
-      "Rides, beauty, liquor, cannabis, fashion and more. Track and pay in one place.",
+      "Rides, beauty, liquor, cannabis, fashion and more in one app with a Grok agent.",
     icon: ShoppingBag,
     accent: "#00ff9f",
-    cta: "Customer signup",
+    cta: "Start customer onboarding",
+    perks: ["2-minute signup", "Multi-vertical feed", "Agent ordering"],
   },
   {
-    href: "/driver",
-    title: "Driver",
-    blurb: "Go online, accept jobs and complete trips on your schedule.",
-    icon: Car,
-    accent: "#5eead4",
-    cta: "Driver onboarding",
-  },
-  {
-    href: "/merchant",
-    title: "Merchant",
+    href: "/onboard/driver",
+    title: "Captains / Riders",
     blurb:
-      "List beauty, liquor, cannabis, fashion, food and fulfil local demand.",
+      "Uber/Careem-grade captain flow: vehicle, documents, product tiers, go online.",
+    icon: Car,
+    accent: "#60a5fa",
+    cta: "Become a captain",
+    perks: ["Flexible hours", "Rides + deliveries", "Transparent ZAR fares"],
+  },
+  {
+    href: "/onboard/merchant",
+    title: "Merchants",
+    blurb:
+      "List food, beauty, liquor, cannabis and fashion. Compliance built in for 18+.",
     icon: Store,
-    accent: "#86efac",
-    cta: "Merchant onboarding",
+    accent: "#fbbf24",
+    cta: "Partner with nowww",
+    perks: ["Multi-vertical catalogue", "Agent discovery", "Stripe + Ozow"],
   },
   {
     href: "/admin",
@@ -37,29 +51,34 @@ const portals = [
     icon: Shield,
     accent: "#a7f3d0",
     cta: "Open admin",
+    perks: ["Live GMV", "Service mix", "User & vendor ops"],
   },
 ];
 
 export default function JoinPage() {
   return (
-    <div className="relative min-h-[100dvh] overflow-hidden bg-bg text-white">
+    <div className="relative min-h-[100dvh] overflow-hidden bg-[var(--bg)] text-white">
       <AuroraBg />
 
-      <div className="container-app relative py-14 sm:py-20">
-        <div className="mx-auto max-w-2xl text-center">
+      <div className="container-app relative py-12 sm:py-16">
+        <div className="mx-auto max-w-3xl text-center">
           <LogoLockup className="mx-auto mb-8 justify-center" />
-          <h1 className="display-title text-balance text-4xl sm:text-5xl">
-            One platform.{" "}
-            <span className="text-primary">Three independent apps.</span>
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
+            Onboarding
+          </p>
+          <h1 className="text-balance text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl">
+            Built to onboard better than{" "}
+            <span className="text-primary">Uber & Careem</span>
           </h1>
-          <p className="body-muted mx-auto mt-4 max-w-lg text-base">
-            Customers, drivers and merchants each get their own signup and
-            workspace, connected through the same live marketplace.
+          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-zinc-500">
+            Independent apps for customers, captains and merchants - multi-step
+            flows with documents, verticals, 18+ compliance and ZAR-native
+            payments.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
               href="/auth/sign-in"
-              className="btn-shimmer inline-flex h-11 items-center rounded-full bg-primary px-6 text-sm font-semibold text-black transition hover:bg-[#33ffb2]"
+              className="inline-flex h-11 items-center rounded-full bg-primary px-6 text-sm font-semibold text-black transition hover:bg-[#33ffb2]"
             >
               Sign in
             </Link>
@@ -72,8 +91,38 @@ export default function JoinPage() {
           </div>
         </div>
 
-        <div className="stagger mx-auto mt-14 grid max-w-4xl gap-4 sm:grid-cols-2">
-          {portals.map(({ href, title, blurb, icon: Icon, accent, cta }) => (
+        {/* Why superior */}
+        <div className="mx-auto mt-12 grid max-w-4xl gap-3 sm:grid-cols-3">
+          {[
+            {
+              icon: Clock,
+              t: "Minutes, not days",
+              d: "Guided steps with progress, not a blank form.",
+            },
+            {
+              icon: Wallet,
+              t: "SA money stack",
+              d: "Stripe cards + Ozow Instant EFT from day one.",
+            },
+            {
+              icon: Zap,
+              t: "Agent-ready",
+              d: "Customers order multi-service; you supply demand.",
+            },
+          ].map(({ icon: Icon, t, d }) => (
+            <div
+              key={t}
+              className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"
+            >
+              <Icon className="mb-3 h-5 w-5 text-primary" />
+              <p className="font-semibold tracking-tight">{t}</p>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-500">{d}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-2">
+          {portals.map(({ href, title, blurb, icon: Icon, accent, cta, perks }) => (
             <Link
               key={href}
               href={href}
@@ -89,12 +138,54 @@ export default function JoinPage() {
               <p className="mt-2 flex-1 text-sm leading-relaxed text-zinc-500">
                 {blurb}
               </p>
+              <ul className="mt-4 space-y-1.5">
+                {perks.map((p) => (
+                  <li
+                    key={p}
+                    className="flex items-center gap-2 text-xs text-zinc-400"
+                  >
+                    <Check className="h-3.5 w-3.5 text-primary" />
+                    {p}
+                  </li>
+                ))}
+              </ul>
               <p className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
                 {cta}
                 <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
               </p>
             </Link>
           ))}
+        </div>
+
+        {/* Captain-style steps preview */}
+        <div className="mx-auto mt-16 max-w-4xl border-t border-white/10 pt-12">
+          <h2 className="text-center text-2xl font-bold tracking-tight">
+            How captain onboarding works
+          </h2>
+          <ol className="mt-8 grid gap-4 sm:grid-cols-4">
+            {[
+              "Create profile",
+              "Add vehicle + tier",
+              "Confirm documents",
+              "Go online & earn",
+            ].map((label, i) => (
+              <li
+                key={label}
+                className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center"
+              >
+                <p className="text-2xl font-bold text-primary">{i + 1}</p>
+                <p className="mt-2 text-sm font-medium">{label}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-8 text-center">
+            <Link
+              href="/onboard/driver"
+              className="inline-flex h-11 items-center rounded-full bg-sky-400 px-7 text-sm font-semibold text-black transition hover:bg-sky-300"
+            >
+              Start captain signup
+            </Link>
+          </div>
         </div>
       </div>
     </div>

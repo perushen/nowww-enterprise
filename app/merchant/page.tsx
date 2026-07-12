@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { PortalShell } from "@/components/portals/portal-shell";
-import { RegisterForm } from "@/components/portals/register-form";
 import { Button } from "@/components/ui/button";
 import { useSession, apiFetch } from "@/lib/store";
 import { formatZar } from "@/lib/utils";
@@ -22,6 +22,7 @@ type Product = {
 
 export default function MerchantPortalPage() {
   const session = useSession();
+  const router = useRouter();
   const [vendor, setVendor] = useState<{
     id: string;
     businessName: string;
@@ -88,14 +89,14 @@ export default function MerchantPortalPage() {
     await refresh();
   }
 
+  useEffect(() => {
+    if (!signedIn) router.replace("/onboard/merchant");
+  }, [signedIn, router]);
+
   if (!signedIn) {
     return (
-      <div className="mx-auto max-w-md px-4 py-12">
-        <h1 className="mb-2 text-3xl font-bold">Merchant onboarding</h1>
-        <p className="mb-6 text-gray-400">
-          Independent merchant app: list products and serve local demand.
-        </p>
-        <RegisterForm role="VENDOR" redirectTo="/merchant" />
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-zinc-500">
+        Opening merchant onboarding…
       </div>
     );
   }
