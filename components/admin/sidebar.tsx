@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -12,6 +11,7 @@ import {
   Flag,
   ArrowLeft,
 } from "lucide-react";
+import { LogoMark, LogoWordmark } from "@/components/site/logo";
 
 const nav = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -28,16 +28,10 @@ export function AdminSidebar() {
   return (
     <aside className="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-black/90">
       <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
-        <Image
-          src="/nowww-icon.png"
-          alt="nowww"
-          width={36}
-          height={36}
-          className="h-9 w-9 rounded-xl object-cover"
-        />
+        <LogoMark size={36} />
         <div>
-          <p className="text-sm font-bold tracking-tighter">nowww</p>
-          <p className="text-xs text-primary">Enterprise</p>
+          <LogoWordmark size="sm" />
+          <p className="mt-0.5 text-xs text-primary">Enterprise</p>
         </div>
       </div>
 

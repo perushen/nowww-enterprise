@@ -11,11 +11,13 @@ export interface ButtonProps
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  default: "bg-primary text-black hover:bg-primary/90 active:scale-[0.98]",
+  default:
+    "bg-primary text-black shadow-[0_0_0_1px_rgb(0_255_159/0.25),0_8px_24px_-10px_rgb(0_255_159/0.55)] hover:bg-[#33ffb2] hover:shadow-[0_0_28px_-8px_rgb(0_255_159/0.7)] active:scale-[0.98]",
   outline:
-    "border border-white/20 bg-transparent text-white hover:bg-white/10 active:scale-[0.98]",
-  ghost: "bg-transparent text-white hover:bg-white/10 active:scale-[0.98]",
-  secondary: "bg-white/10 text-white hover:bg-white/15 active:scale-[0.98]",
+    "border border-white/15 bg-white/[0.02] text-white hover:bg-white/[0.06] hover:border-white/25 active:scale-[0.98]",
+  ghost: "bg-transparent text-white hover:bg-white/[0.06] active:scale-[0.98]",
+  secondary:
+    "bg-white/10 text-white hover:bg-white/15 active:scale-[0.98]",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -36,9 +38,9 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-black",
-        "disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold tracking-tight transition duration-200",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070708]",
+        "disabled:pointer-events-none disabled:opacity-45",
         variantClasses[variant],
         sizeClasses[size],
         className,

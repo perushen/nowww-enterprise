@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/site/logo";
+import { cn } from "@/lib/utils";
 
 export function PortalShell({
   title,
@@ -28,19 +29,10 @@ export function PortalShell({
 
   return (
     <div className="min-h-[100dvh] bg-bg text-white">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-black/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#070708]/90 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-3">
-            <Link href="/join" className="flex items-center gap-2">
-              <Image
-                src="/nowww-icon.png"
-                alt="nowww"
-                width={28}
-                height={28}
-                className="rounded-lg"
-              />
-              <span className="font-bold tracking-tighter">nowww</span>
-            </Link>
+            <Logo href="/join" size={30} />
             <span
               className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
               style={{ background: `${accent}22`, color: accent }}
@@ -49,7 +41,7 @@ export function PortalShell({
             </span>
           </div>
           <div className="flex items-center gap-2 text-sm">
-            <span className="hidden text-gray-400 sm:inline">
+            <span className="hidden text-zinc-400 sm:inline">
               {session.name || session.email || "Guest"}
             </span>
             <Button size="sm" variant="outline" onClick={signOut}>
@@ -65,12 +57,12 @@ export function PortalShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={[
+                className={cn(
                   "rounded-full px-3 py-1.5 text-sm whitespace-nowrap transition",
                   active
                     ? "bg-primary/15 font-medium text-primary"
-                    : "text-gray-400 hover:text-white",
-                ].join(" ")}
+                    : "text-zinc-500 hover:text-white",
+                )}
               >
                 {item.label}
               </Link>
