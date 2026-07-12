@@ -18,6 +18,7 @@ import { AppShell } from "@/components/site/app-shell";
 import { Button } from "@/components/ui/button";
 import { CheckoutButton } from "@/components/pay/checkout-button";
 import { LiveMap } from "@/components/map/live-map";
+import { SuccessBurst } from "@/components/wow/success-burst";
 import { useSession } from "@/lib/store";
 
 type ServiceKey =
@@ -160,10 +161,13 @@ function OrderForm() {
 
   if (bookingId) {
     return (
-      <div className="mx-auto max-w-lg space-y-6 px-4 py-12 sm:px-6">
+      <div className="relative mx-auto max-w-lg space-y-6 px-4 py-12 sm:px-6">
+        <SuccessBurst active />
         <div className="text-center">
-          <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-primary" />
-          <h2 className="text-2xl font-bold">You&apos;re booked</h2>
+          <div className="success-pulse mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/15">
+            <CheckCircle2 className="h-12 w-12 text-primary" />
+          </div>
+          <h2 className="text-2xl font-bold tracking-tight">You&apos;re booked</h2>
           <p className="mt-2 text-gray-400">
             Ref <code className="text-primary">{bookingId}</code>
           </p>

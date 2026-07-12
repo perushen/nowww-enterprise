@@ -90,9 +90,22 @@ export function Navbar() {
           })}
         </nav>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              window.dispatchEvent(new Event("nowww:open-cmdk"))
+            }
+            className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-500 transition hover:border-white/20 hover:text-zinc-300 lg:inline-flex"
+            title="Open command palette"
+          >
+            <span>Search</span>
+            <kbd className="rounded border border-white/10 bg-black/40 px-1 font-mono text-[10px]">
+              ⌘K
+            </kbd>
+          </button>
           <Link
             href="/order"
-            className="hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-black shadow-[0_0_24px_-8px_rgb(0_255_159/0.55)] transition hover:bg-[#33ffb2] sm:inline-flex"
+            className="btn-shimmer hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-black shadow-[0_0_24px_-8px_rgb(0_255_159/0.55)] transition hover:bg-[#33ffb2] sm:inline-flex"
           >
             Order now
           </Link>

@@ -144,7 +144,7 @@ export function AiCommand() {
           e.preventDefault();
           useCurrentSuggestion();
         }}
-        className="glass glow-primary flex items-center gap-2 rounded-full p-1.5 pl-4 shadow-[0_12px_40px_-16px_rgb(0_0_0/0.8)]"
+        className="glass glow-primary flex items-center gap-2 rounded-full p-1.5 pl-4 shadow-[0_12px_40px_-16px_rgb(0_0_0/0.8)] ring-1 ring-primary/10 transition focus-within:ring-primary/35"
       >
         <Sparkles className="h-5 w-5 shrink-0 text-primary" />
         <div className="relative h-12 flex-1">

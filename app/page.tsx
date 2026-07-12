@@ -11,28 +11,32 @@ import { AiCommand } from "@/components/home/ai-command";
 import { ServicePillars } from "@/components/home/service-pillars";
 import { PromoStrip } from "@/components/home/promo-strip";
 import { LogoLockup } from "@/components/site/logo";
+import { AuroraBg } from "@/components/wow/aurora-bg";
+import { LiveFeed } from "@/components/wow/live-feed";
+import { Reveal, RevealItem, RevealStagger } from "@/components/wow/reveal";
+import { CountUp } from "@/components/wow/count-up";
+import { NetworkPulse } from "@/components/wow/network-pulse";
+import { SpotlightCard } from "@/components/wow/spotlight-card";
 
 export default function HomePage() {
   return (
     <AppShell>
-      {/* Hero - Careem "everything app" booking-first */}
+      {/* Hero */}
       <section className="relative overflow-hidden px-4 pb-10 pt-8 sm:px-6 sm:pt-12">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute left-1/2 top-[-140px] h-[480px] w-[820px] -translate-x-1/2 rounded-full bg-primary/[0.1] blur-[120px]"
-        />
+        <AuroraBg />
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/35 to-transparent"
         />
 
         <div className="relative mx-auto max-w-6xl">
-          <div className="fade-up mb-8 flex flex-col items-center text-center">
-            <LogoLockup className="mb-6 justify-center" />
+          <div className="fade-up mb-6 flex flex-col items-center text-center">
+            <LogoLockup className="mb-5 justify-center" />
+            <LiveFeed className="mb-6" />
             <h1 className="max-w-3xl text-balance text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl">
               The everything app
               <br />
-              <span className="text-primary">for South Africa</span>
+              <span className="gradient-text">for South Africa</span>
             </h1>
             <p className="mt-4 max-w-md text-balance text-base text-zinc-400 sm:text-lg">
               Go, eat, get and pay - rides, food, deliveries and more in one place.
@@ -42,13 +46,34 @@ export default function HomePage() {
           <div className="fade-up">
             <AiCommand />
           </div>
+
+          {/* Live stats strip */}
+          <Reveal className="mx-auto mt-10 grid max-w-2xl grid-cols-3 gap-3">
+            {[
+              { value: 12840, suffix: "+", label: "Orders this week" },
+              { value: 4, suffix: " min", label: "Avg pickup ETA" },
+              { value: 98, suffix: "%", label: "On-time rate" },
+            ].map((s) => (
+              <div
+                key={s.label}
+                className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4 text-center backdrop-blur-sm"
+              >
+                <p className="text-lg font-bold tracking-tight text-white sm:text-2xl">
+                  <CountUp value={s.value} suffix={s.suffix} />
+                </p>
+                <p className="mt-1 text-[10px] text-zinc-500 sm:text-xs">
+                  {s.label}
+                </p>
+              </div>
+            ))}
+          </Reveal>
         </div>
       </section>
 
-      {/* Promos - Careem Plus style horizontal strip */}
+      {/* Promos */}
       <section className="border-t border-white/[0.06] px-4 py-10 sm:px-6">
         <div className="mx-auto max-w-6xl">
-          <div className="mb-5 flex items-center justify-between gap-3">
+          <Reveal className="mb-5 flex items-center justify-between gap-3">
             <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
               Offers for you
             </h2>
@@ -59,81 +84,85 @@ export default function HomePage() {
               View all
               <ArrowRight className="h-4 w-4" />
             </Link>
-          </div>
-          <PromoStrip />
+          </Reveal>
+          <Reveal delay={0.08}>
+            <PromoStrip />
+          </Reveal>
         </div>
       </section>
 
-      {/* Pillars - Go / Eat / Get / Pay */}
+      {/* Pillars */}
       <section className="border-t border-white/[0.06] px-4 py-14 sm:px-6 sm:py-20">
         <div className="mx-auto max-w-6xl">
           <ServicePillars />
         </div>
       </section>
 
-      {/* Partner story cards - Captains / merchants / customers */}
+      {/* Network + partners */}
       <section className="border-t border-white/[0.06] px-4 py-14 sm:px-6">
         <div className="mx-auto max-w-6xl">
-          <h2 className="mb-8 text-2xl font-bold tracking-tight sm:text-3xl">
-            Built with the people who move SA
-          </h2>
-          <div className="grid gap-4 md:grid-cols-3">
-            {[
-              {
-                href: "/customer",
-                title: "Customers",
-                body: "Book, pay and track with Grok planning and live maps.",
-                icon: Users,
-                accent: "bg-primary/15",
-              },
-              {
-                href: "/driver",
-                title: "Drivers",
-                body: "Go online, claim jobs and earn on your schedule.",
-                icon: Car,
-                accent: "bg-emerald-500/15",
-              },
-              {
-                href: "/merchant",
-                title: "Merchants",
-                body: "List products and serve neighbourhood demand.",
-                icon: Store,
-                accent: "bg-teal-400/15",
-              },
-            ].map(({ href, title, body, icon: Icon, accent }) => (
-              <Link
-                key={href}
-                href={href}
-                className="group relative flex min-h-[220px] flex-col justify-end overflow-hidden rounded-3xl border border-white/10 p-6 transition hover:border-primary/30"
-              >
-                <div
-                  aria-hidden
-                  className={`absolute inset-0 ${accent} transition group-hover:scale-105`}
-                />
-                <div
-                  aria-hidden
-                  className="absolute inset-0 bg-gradient-to-t from-[#070708] via-[#070708]/70 to-transparent"
-                />
-                <Icon className="relative mb-4 h-7 w-7 text-primary" />
-                <h3 className="relative text-xl font-bold tracking-tight">
-                  {title}
-                </h3>
-                <p className="relative mt-2 text-sm leading-relaxed text-zinc-400">
-                  {body}
-                </p>
-                <p className="relative mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">
-                  Open portal
-                  <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-                </p>
-              </Link>
-            ))}
+          <Reveal>
+            <h2 className="mb-8 text-2xl font-bold tracking-tight sm:text-3xl">
+              Built with the people who move SA
+            </h2>
+          </Reveal>
+          <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+            <Reveal>
+              <NetworkPulse className="min-h-[280px] h-full" />
+            </Reveal>
+            <RevealStagger className="grid gap-3 sm:grid-cols-1">
+              {[
+                {
+                  href: "/customer",
+                  title: "Customers",
+                  body: "Book, pay and track with Grok planning and live maps.",
+                  icon: Users,
+                },
+                {
+                  href: "/driver",
+                  title: "Drivers",
+                  body: "Go online, claim jobs and earn on your schedule.",
+                  icon: Car,
+                },
+                {
+                  href: "/merchant",
+                  title: "Merchants",
+                  body: "List products and serve neighbourhood demand.",
+                  icon: Store,
+                },
+              ].map(({ href, title, body, icon: Icon }) => (
+                <RevealItem key={href}>
+                  <Link href={href} className="block">
+                    <SpotlightCard className="p-5">
+                      <div className="flex items-start gap-4">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <h3 className="text-lg font-bold tracking-tight">
+                            {title}
+                          </h3>
+                          <p className="mt-1 text-sm leading-relaxed text-zinc-400">
+                            {body}
+                          </p>
+                          <p className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary">
+                            Open portal
+                            <ArrowRight className="h-4 w-4" />
+                          </p>
+                        </div>
+                      </div>
+                    </SpotlightCard>
+                  </Link>
+                </RevealItem>
+              ))}
+            </RevealStagger>
           </div>
         </div>
       </section>
 
-      {/* About strip */}
+      {/* About */}
       <section className="border-t border-white/[0.06] px-4 py-14 sm:px-6">
-        <div className="mx-auto grid max-w-6xl gap-8 rounded-[2rem] border border-white/10 bg-gradient-to-br from-primary/[0.08] via-transparent to-transparent p-8 sm:grid-cols-[1.2fr_1fr] sm:p-12">
+        <Reveal className="mx-auto grid max-w-6xl gap-8 rounded-[2rem] border border-white/10 bg-gradient-to-br from-primary/[0.08] via-transparent to-transparent p-8 sm:grid-cols-[1.2fr_1fr] sm:p-12">
           <div>
             <p className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-primary">
               <Sparkles className="h-4 w-4" />
@@ -148,7 +177,7 @@ export default function HomePage() {
             </p>
             <Link
               href="/join"
-              className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-black transition hover:bg-[#33ffb2]"
+              className="btn-shimmer mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-black transition hover:bg-[#33ffb2]"
             >
               Get started
               <ArrowRight className="h-4 w-4" />
@@ -172,26 +201,29 @@ export default function HomePage() {
               </div>
             ))}
           </div>
-        </div>
+        </Reveal>
       </section>
 
       {/* Final CTA */}
       <section className="border-t border-white/[0.06] px-4 py-14 sm:px-6">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-6 rounded-[2rem] border border-primary/20 bg-gradient-to-b from-primary/[0.12] via-primary/[0.04] to-transparent px-6 py-14 text-center sm:px-12">
+        <Reveal className="mx-auto flex max-w-6xl flex-col items-center gap-6 rounded-[2rem] border border-primary/20 bg-gradient-to-b from-primary/[0.12] via-primary/[0.04] to-transparent px-6 py-14 text-center sm:px-12">
           <LogoLockup />
           <div>
             <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
               Anything. Anytime. Anywhere.
             </h2>
             <p className="mx-auto mt-3 max-w-lg text-zinc-400">
-              Download the flow that matches your day - customer, driver or
-              merchant.
+              Press{" "}
+              <kbd className="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-xs text-primary">
+                ⌘K
+              </kbd>{" "}
+              anytime to jump anywhere in the app.
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-3">
             <Link
               href="/order"
-              className="rounded-full bg-primary px-6 py-3 text-sm font-semibold text-black transition hover:bg-[#33ffb2]"
+              className="btn-shimmer rounded-full bg-primary px-6 py-3 text-sm font-semibold text-black transition hover:bg-[#33ffb2]"
             >
               Order now
             </Link>
@@ -202,7 +234,7 @@ export default function HomePage() {
               Open portals
             </Link>
           </div>
-        </div>
+        </Reveal>
       </section>
 
       <footer className="border-t border-white/[0.06] px-4 py-12 sm:px-6">

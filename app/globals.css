@@ -255,6 +255,85 @@ body {
   }
 }
 
+/* ——— Wow factors ——— */
+.text-glow {
+  text-shadow: 0 0 40px rgb(0 255 159 / 0.35);
+}
+
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgb(255 255 255 / 0.35) 50%,
+    transparent 60%
+  );
+  transform: translateX(-120%);
+  animation: shimmerSlide 3.2s ease-in-out infinite;
+}
+@keyframes shimmerSlide {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+.success-pulse {
+  animation: successPulse 1.6s ease-out 1;
+}
+@keyframes successPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(0 255 159 / 0.55);
+    transform: scale(0.85);
+  }
+  70% {
+    box-shadow: 0 0 0 22px rgb(0 255 159 / 0);
+    transform: scale(1);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(0 255 159 / 0);
+    transform: scale(1);
+  }
+}
+
+.icon-bounce:hover {
+  animation: iconPop 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes iconPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Soft grain overlay (fixed, non-scrolling) */
+body::before {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px;
+  mix-blend-mode: overlay;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,5 +1,6 @@
 import { Navbar } from "./navbar";
 import { BottomNav } from "./bottom-nav";
+import { CommandPalette } from "@/components/wow/command-palette";
 
 export function AppShell({
   children,
@@ -13,6 +14,7 @@ export function AppShell({
       {showNav && <Navbar />}
       <div className="flex-1 pb-20 md:pb-0">{children}</div>
       {showNav && <BottomNav />}
+      <CommandPalette />
     </div>
   );
 }
