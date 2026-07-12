@@ -65,7 +65,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     apiUrl:
       process.env.EXPO_PUBLIC_API_URL ||
       process.env.API_URL ||
-      "http://localhost:3000",
+      "https://nowww-enterprise.vercel.app",
     eas: {
       projectId: process.env.EAS_PROJECT_ID || "replace-with-eas-project-id",
     },

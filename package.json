@@ -18,6 +18,7 @@
     "db:down": "docker compose down",
     "env:check": "npx tsx scripts/validate-env.ts",
     "smoke": "npx tsx scripts/smoke.ts",
+    "smoke:prod": "cross-env SMOKE_BASE_URL=https://nowww-enterprise.vercel.app npx tsx scripts/smoke.ts",
     "ci": "npm run typecheck && npm run build",
     "mobile": "npm --prefix mobile start",
     "mobile:android": "npm --prefix mobile run android",
