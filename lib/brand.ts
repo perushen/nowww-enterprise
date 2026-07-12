@@ -1,7 +1,8 @@
-/** Shared brand tokens for web + mobile (nowww.co.za inspired) */
+/** Shared brand tokens for web + mobile (nowww.co.za + Careem-style super-app IA) */
 export const brand = {
   name: "nowww",
   tagline: "Anything. Anytime. Anywhere.",
+  headline: "The everything app",
   colors: {
     primary: "#00ff9f",
     primaryDim: "#00cc7f",
@@ -113,3 +114,90 @@ export const serviceCatalog = [
     base: 1200,
   },
 ];
+
+/** Careem-style pillars: verb + adverb + horizontal service tiles */
+export const servicePillars = [
+  {
+    id: "go",
+    verb: "Go",
+    adverb: "anywhere",
+    href: "/ride",
+    services: [
+      { label: "Rides", href: "/ride", icon: "car" as const },
+      { label: "Airport", href: "/ride?dest=airport", icon: "plane" as const },
+      { label: "Taxi", href: "/ride", icon: "car" as const },
+      { label: "School", href: "/ride", icon: "users" as const },
+    ],
+  },
+  {
+    id: "eat",
+    verb: "Eat",
+    adverb: "anytime",
+    href: "/feed",
+    services: [
+      { label: "Food", href: "/feed", icon: "utensils" as const },
+      { label: "Groceries", href: "/order?type=GROCERY", icon: "package" as const },
+      { label: "Braai", href: "/order?prompt=braai", icon: "flame" as const },
+      { label: "Coffee", href: "/feed", icon: "coffee" as const },
+    ],
+  },
+  {
+    id: "get",
+    verb: "Get",
+    adverb: "anything",
+    href: "/order",
+    services: [
+      { label: "Delivery", href: "/order?type=DELIVERY", icon: "package" as const },
+      { label: "Pharmacy", href: "/order?type=PHARMACY", icon: "pill" as const },
+      { label: "Stay", href: "/order?type=HOTEL", icon: "hotel" as const },
+      { label: "Fly", href: "/order?type=FLIGHT", icon: "plane" as const },
+    ],
+  },
+  {
+    id: "pay",
+    verb: "Pay",
+    adverb: "anyone",
+    href: "/order",
+    services: [
+      { label: "Checkout", href: "/order", icon: "wallet" as const },
+      { label: "Offers", href: "/offers", icon: "tag" as const },
+      { label: "Orders", href: "/orders", icon: "list" as const },
+      { label: "Ozow", href: "/order", icon: "zap" as const },
+    ],
+  },
+] as const;
+
+export const promoCards = [
+  {
+    id: "rides",
+    badge: "Rides",
+    title: "Airport runs from R65",
+    body: "Book to King Shaka and arrive stress-free.",
+    href: "/ride",
+    tone: "from-emerald-500/25 to-transparent",
+  },
+  {
+    id: "food",
+    badge: "Feed",
+    title: "Free delivery on first order",
+    body: "Groceries and meals planned by AI.",
+    href: "/feed",
+    tone: "from-lime-400/20 to-transparent",
+  },
+  {
+    id: "plus",
+    badge: "nowww+",
+    title: "Save on everyday orders",
+    body: "Priority support and member deals.",
+    href: "/offers",
+    tone: "from-teal-400/20 to-transparent",
+  },
+  {
+    id: "multi",
+    badge: "AI",
+    title: "Ride + groceries in one ask",
+    body: "One prompt. Multiple services.",
+    href: "/order",
+    tone: "from-primary/25 to-transparent",
+  },
+] as const;

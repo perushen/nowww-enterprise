@@ -2,17 +2,26 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Mic, Sparkles, ArrowUp, Loader2 } from "lucide-react";
-import { aiIntents } from "@/lib/brand";
+import {
+  MapPin,
+  Mic,
+  Sparkles,
+  ArrowRight,
+  Loader2,
+  Car,
+  Utensils,
+  Package,
+  Pill,
+} from "lucide-react";
 import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/** Rotating order suggestions shown in the omnibar */
+/** Rotating order suggestions (Careem-style destination flip) */
 const orderSuggestions = [
+  "Ride to King Shaka Airport",
   "Order sushi for two nearby",
   "Groceries for the week",
-  "Ride to King Shaka Airport",
   "Everything for a weekend braai",
   "Pharmacy essentials delivered",
   "Plan dinner for 8 with wine",
@@ -20,6 +29,13 @@ const orderSuggestions = [
   "Movie night snacks and drinks",
   "Lunch specials near me",
   "Stock up on weekly essentials",
+] as const;
+
+const quickServices = [
+  { label: "Ride", href: "/ride", icon: Car },
+  { label: "Food", href: "/feed", icon: Utensils },
+  { label: "Send", href: "/order?type=DELIVERY", icon: Package },
+  { label: "Pharmacy", href: "/order?type=PHARMACY", icon: Pill },
 ] as const;
 
 const FLIP_MS = 2800;
@@ -36,7 +52,6 @@ export function AiCommand() {
   const [flipPhase, setFlipPhase] = useState<"in" | "out">("in");
   const [focused, setFocused] = useState(false);
 
-  // Flip through order suggestions while the field is empty
   useEffect(() => {
     if (prompt.trim() || focused) return;
 
@@ -110,13 +125,26 @@ export function AiCommand() {
   const showFlip = !prompt.trim() && !focused;
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
+    <div className="mx-auto w-full max-w-xl space-y-4">
+      {/* Location chip - Careem booking bar pattern */}
+      <div className="flex justify-center">
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-primary/30 hover:text-white"
+        >
+          <MapPin className="h-3.5 w-3.5 text-primary" />
+          Durban, KZN
+          <span className="text-zinc-600">·</span>
+          <span className="text-zinc-500">Change</span>
+        </button>
+      </div>
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
           useCurrentSuggestion();
         }}
-        className="glass glow-primary flex items-center gap-2 rounded-2xl p-2 pl-4"
+        className="glass glow-primary flex items-center gap-2 rounded-full p-1.5 pl-4 shadow-[0_12px_40px_-16px_rgb(0_0_0/0.8)]"
       >
         <Sparkles className="h-5 w-5 shrink-0 text-primary" />
         <div className="relative h-12 flex-1">
@@ -125,11 +153,9 @@ export function AiCommand() {
             onChange={(e) => setPrompt(e.target.value)}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            placeholder={
-              focused ? "What do you need right now?" : ""
-            }
-            className="absolute inset-0 h-full w-full bg-transparent text-base outline-none placeholder:text-gray-500"
-            aria-label="AI command"
+            placeholder={focused ? "What do you need right now?" : ""}
+            className="absolute inset-0 h-full w-full bg-transparent text-base outline-none placeholder:text-zinc-500"
+            aria-label="Where to or what do you need"
           />
           {showFlip && (
             <div
@@ -139,7 +165,7 @@ export function AiCommand() {
               <span
                 key={`${suggestionIndex}-${flipPhase}`}
                 className={cn(
-                  "block truncate text-base text-gray-500",
+                  "block truncate text-base text-zinc-500",
                   flipPhase === "in" ? "omnibar-flip-in" : "omnibar-flip-out",
                 )}
               >
@@ -150,7 +176,7 @@ export function AiCommand() {
         </div>
         <button
           type="button"
-          className="flex h-10 w-10 items-center justify-center rounded-xl text-gray-400 transition hover:bg-white/5 hover:text-primary"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/5 hover:text-primary"
           title="Voice (coming soon)"
           aria-label="Voice input"
         >
@@ -160,28 +186,29 @@ export function AiCommand() {
           type="submit"
           size="icon"
           disabled={loading}
-          className="rounded-xl"
+          className="h-11 w-11 rounded-full"
         >
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            <ArrowUp className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" />
           )}
         </Button>
       </form>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {aiIntents.slice(0, 5).map((intent) => (
+      {/* Icon service chips - Careem home grid lite */}
+      <div className="flex justify-center gap-2 sm:gap-3">
+        {quickServices.map(({ label, href, icon: Icon }) => (
           <button
-            key={intent.id}
+            key={label}
             type="button"
-            onClick={() => {
-              setPrompt(intent.prompt);
-              void run(intent.prompt);
-            }}
-            className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-2 text-left text-xs text-gray-300 transition hover:border-primary/40 hover:text-white"
+            onClick={() => router.push(href)}
+            className="flex min-w-[72px] flex-col items-center gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-3 py-3 text-xs font-medium text-zinc-300 transition hover:border-primary/30 hover:bg-primary/10 hover:text-white active:scale-[0.98]"
           >
-            {intent.prompt}
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+              <Icon className="h-5 w-5" strokeWidth={1.75} />
+            </span>
+            {label}
           </button>
         ))}
       </div>
@@ -193,7 +220,7 @@ export function AiCommand() {
           </p>
           {error && <p className="text-sm text-red-400">{error}</p>}
           {result && (
-            <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-gray-200">
+            <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-zinc-200">
               {result}
             </pre>
           )}

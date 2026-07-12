@@ -12,11 +12,10 @@ import {
 import { cn } from "@/lib/utils";
 
 const links = [
-  { href: "/feed", label: "Feed" },
-  { href: "/ride", label: "Ride" },
+  { href: "/ride", label: "Rides" },
+  { href: "/feed", label: "Food" },
+  { href: "/order", label: "Get" },
   { href: "/offers", label: "Offers" },
-  { href: "/orders", label: "Orders" },
-  { href: "/join", label: "Portals" },
 ];
 
 export function Navbar() {
@@ -64,12 +63,12 @@ export function Navbar() {
       className={cn(
         "sticky top-0 z-50 border-b transition duration-300",
         scrolled
-          ? "border-white/10 bg-[#070708]/90 shadow-[0_8px_40px_-20px_rgb(0_0_0/0.9)] backdrop-blur-xl"
-          : "border-transparent bg-[#070708]/55 backdrop-blur-md",
+          ? "border-white/10 bg-[#070708]/92 shadow-[0_8px_40px_-20px_rgb(0_0_0/0.9)] backdrop-blur-xl"
+          : "border-transparent bg-[#070708]/50 backdrop-blur-md",
       )}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Logo height={36} />
+        <Logo height={34} />
         <nav className="hidden items-center gap-0.5 md:flex">
           {links.map((l) => {
             const active =
@@ -93,9 +92,9 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           <Link
             href="/order"
-            className="hidden rounded-full bg-primary px-4 py-2 text-sm font-semibold text-black shadow-[0_0_24px_-8px_rgb(0_255_159/0.65)] transition hover:bg-[#33ffb2] sm:inline-flex"
+            className="hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-black shadow-[0_0_24px_-8px_rgb(0_255_159/0.55)] transition hover:bg-[#33ffb2] sm:inline-flex"
           >
-            Order
+            Order now
           </Link>
           {email || session.userId ? (
             <button
