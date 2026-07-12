@@ -103,6 +103,8 @@ enum ServiceType {
   HOTEL
   FLIGHT
   PHARMACY
+  LIQUOR
+  CANNABIS
   OTHER
 }
 

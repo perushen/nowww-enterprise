@@ -59,6 +59,16 @@ export const aiIntents = [
     subtitle: "Smart recommendations based on context",
   },
   {
+    id: "liquor",
+    prompt: "Craft gin and ice for a house party",
+    subtitle: "Licensed liquor delivery, 18+ ID check",
+  },
+  {
+    id: "cannabis",
+    prompt: "Legal cannabis essentials for the evening",
+    subtitle: "Licensed cannabis delivery, 18+ ID check",
+  },
+  {
     id: "essentials",
     prompt: "Stock up on weekly essentials",
     subtitle: "Routine grocery replenishment",
@@ -84,6 +94,20 @@ export const serviceCatalog = [
     href: "/feed",
     description: "Groceries and meals delivered",
     base: 35,
+  },
+  {
+    key: "LIQUOR" as const,
+    label: "Liquor",
+    href: "/order?type=LIQUOR",
+    description: "Wine, spirits and ice (18+)",
+    base: 120,
+  },
+  {
+    key: "CANNABIS" as const,
+    label: "Cannabis",
+    href: "/order?type=CANNABIS",
+    description: "Licensed cannabis delivery (18+)",
+    base: 180,
   },
   {
     key: "DELIVERY" as const,
@@ -115,7 +139,7 @@ export const serviceCatalog = [
   },
 ];
 
-/** Careem-style pillars: verb + adverb + horizontal service tiles */
+/** Careem-style pillars: verb + adverb + horizontal / grid service tiles */
 export const servicePillars = [
   {
     id: "go",
@@ -136,9 +160,69 @@ export const servicePillars = [
     href: "/feed",
     services: [
       { label: "Food", href: "/feed", icon: "utensils" as const },
-      { label: "Groceries", href: "/order?type=GROCERY", icon: "package" as const },
+      {
+        label: "Groceries",
+        href: "/order?type=GROCERY",
+        icon: "package" as const,
+      },
       { label: "Braai", href: "/order?prompt=braai", icon: "flame" as const },
       { label: "Coffee", href: "/feed", icon: "coffee" as const },
+    ],
+  },
+  {
+    id: "sip",
+    verb: "Sip",
+    adverb: "responsibly",
+    href: "/order?type=LIQUOR",
+    services: [
+      {
+        label: "Wine",
+        href: "/order?type=LIQUOR&prompt=wine",
+        icon: "wine" as const,
+      },
+      {
+        label: "Spirits",
+        href: "/order?type=LIQUOR&prompt=spirits",
+        icon: "glass" as const,
+      },
+      {
+        label: "Beer",
+        href: "/order?type=LIQUOR&prompt=beer",
+        icon: "beer" as const,
+      },
+      {
+        label: "Ice & mixers",
+        href: "/order?type=LIQUOR&prompt=ice%20and%20mixers",
+        icon: "droplet" as const,
+      },
+    ],
+  },
+  {
+    id: "chill",
+    verb: "Chill",
+    adverb: "legally",
+    href: "/order?type=CANNABIS",
+    services: [
+      {
+        label: "Flower",
+        href: "/order?type=CANNABIS&prompt=flower",
+        icon: "leaf" as const,
+      },
+      {
+        label: "Edibles",
+        href: "/order?type=CANNABIS&prompt=edibles",
+        icon: "cookie" as const,
+      },
+      {
+        label: "Vapes",
+        href: "/order?type=CANNABIS&prompt=vapes",
+        icon: "wind" as const,
+      },
+      {
+        label: "Accessories",
+        href: "/order?type=CANNABIS&prompt=accessories",
+        icon: "sparkles" as const,
+      },
     ],
   },
   {
@@ -147,8 +231,16 @@ export const servicePillars = [
     adverb: "anything",
     href: "/order",
     services: [
-      { label: "Delivery", href: "/order?type=DELIVERY", icon: "package" as const },
-      { label: "Pharmacy", href: "/order?type=PHARMACY", icon: "pill" as const },
+      {
+        label: "Delivery",
+        href: "/order?type=DELIVERY",
+        icon: "package" as const,
+      },
+      {
+        label: "Pharmacy",
+        href: "/order?type=PHARMACY",
+        icon: "pill" as const,
+      },
       { label: "Stay", href: "/order?type=HOTEL", icon: "hotel" as const },
       { label: "Fly", href: "/order?type=FLIGHT", icon: "plane" as const },
     ],
@@ -185,6 +277,22 @@ export const promoCards = [
     tone: "from-lime-400/20 to-transparent",
   },
   {
+    id: "liquor",
+    badge: "Liquor · 18+",
+    title: "Same-day spirits & wine",
+    body: "Licensed stores. ID checked on delivery.",
+    href: "/order?type=LIQUOR",
+    tone: "from-amber-400/20 to-transparent",
+  },
+  {
+    id: "cannabis",
+    badge: "Cannabis · 18+",
+    title: "Legal cannabis delivered",
+    body: "Licensed partners. Private, discreet, verified.",
+    href: "/order?type=CANNABIS",
+    tone: "from-green-500/25 to-transparent",
+  },
+  {
     id: "plus",
     badge: "nowww+",
     title: "Save on everyday orders",
@@ -195,7 +303,7 @@ export const promoCards = [
   {
     id: "multi",
     badge: "AI",
-    title: "Ride + groceries in one ask",
+    title: "Ride + braai + drinks in one ask",
     body: "One prompt. Multiple services.",
     href: "/order",
     tone: "from-primary/25 to-transparent",

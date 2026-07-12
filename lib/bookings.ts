@@ -7,6 +7,8 @@ export type ServiceType =
   | "HOTEL"
   | "FLIGHT"
   | "PHARMACY"
+  | "LIQUOR"
+  | "CANNABIS"
   | "OTHER";
 
 export const SERVICE_TYPES: ServiceType[] = [
@@ -16,8 +18,17 @@ export const SERVICE_TYPES: ServiceType[] = [
   "HOTEL",
   "FLIGHT",
   "PHARMACY",
+  "LIQUOR",
+  "CANNABIS",
   "OTHER",
 ];
+
+/** 18+ age-gated categories (ID check at delivery) */
+export const AGE_GATED_SERVICES: ServiceType[] = ["LIQUOR", "CANNABIS"];
+
+export function isAgeGated(type: string): boolean {
+  return AGE_GATED_SERVICES.includes(type as ServiceType);
+}
 
 export function isServiceType(value: string): value is ServiceType {
   return SERVICE_TYPES.includes(value as ServiceType);
@@ -39,7 +50,8 @@ export type CreateBookingInput = {
 
 function uniquePhone(seed?: string) {
   const digits = (seed || "").replace(/\D/g, "");
-  if (digits.length >= 9) return `+${digits.startsWith("27") ? digits : `27${digits.slice(-9)}`}`;
+  if (digits.length >= 9)
+    return `+${digits.startsWith("27") ? digits : `27${digits.slice(-9)}`}`;
   return `+27${String(Date.now()).slice(-9)}`;
 }
 
@@ -49,12 +61,10 @@ export async function upsertGuestUser(input: {
   name?: string;
 }) {
   const email =
-    input.email?.trim().toLowerCase() ||
-    `guest+${Date.now()}@nowww.local`;
+    input.email?.trim().toLowerCase() || `guest+${Date.now()}@nowww.local`;
   const name = input.name?.trim() || "Guest User";
   const phone = uniquePhone(input.phone);
 
-  // Prefer email match; avoid unique phone collisions by retrying
   try {
     return await prisma.user.upsert({
       where: { email },
@@ -75,7 +85,11 @@ export async function upsertGuestUser(input: {
       update: { name },
       create: {
         email,
-        phone: `+27${String(Date.now()).slice(-9)}${Math.floor(Math.random() * 90 + 10)}`.slice(0, 13),
+        phone:
+          `+27${String(Date.now()).slice(-9)}${Math.floor(Math.random() * 90 + 10)}`.slice(
+            0,
+            13,
+          ),
         name,
         role: "USER",
       },
@@ -184,7 +198,8 @@ export async function getDashboardStats() {
         : [
             { name: "RIDE", pct: 0 },
             { name: "GROCERY", pct: 0 },
-            { name: "DELIVERY", pct: 0 },
+            { name: "LIQUOR", pct: 0 },
+            { name: "CANNABIS", pct: 0 },
           ],
   };
 }

@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Outfit, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+/** Display + UI sans - geometric, modern, premium */
+const outfit = Outfit({
+  variable: "--font-outfit",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -21,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s | nowww",
   },
   description:
-    "South Africa's AI super app for rides, food, deliveries and more. Customers, drivers and merchants - one marketplace.",
+    "South Africa's AI super app for rides, food, liquor, cannabis, deliveries and more. Customers, drivers and merchants - one marketplace.",
   applicationName: "nowww",
   metadataBase: new URL(siteUrl),
   keywords: [
@@ -31,11 +33,13 @@ export const metadata: Metadata = {
     "rides",
     "delivery",
     "groceries",
+    "liquor delivery",
+    "cannabis delivery",
   ],
   openGraph: {
     title: "nowww | Anything, Anytime, Anywhere",
     description:
-      "AI-powered super app for South Africa. Rides, food, deliveries and more.",
+      "AI-powered super app for South Africa. Rides, food, liquor, cannabis, deliveries and more.",
     siteName: "nowww",
     type: "website",
     url: siteUrl,
@@ -63,10 +67,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#070708",
+  themeColor: "#050506",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  maximumScale: 5,
   viewportFit: "cover",
   colorScheme: "dark",
 };
@@ -79,9 +83,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${outfit.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-[100dvh] flex-col bg-bg text-white">
+      <body className="flex min-h-[100dvh] flex-col bg-bg font-sans text-white">
         {children}
       </body>
     </html>

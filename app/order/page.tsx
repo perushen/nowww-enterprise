@@ -13,6 +13,8 @@ import {
   Sparkles,
   Loader2,
   CheckCircle2,
+  Wine,
+  Leaf,
 } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { Button } from "@/components/ui/button";
@@ -20,12 +22,15 @@ import { CheckoutButton } from "@/components/pay/checkout-button";
 import { LiveMap } from "@/components/map/live-map";
 import { SuccessBurst } from "@/components/wow/success-burst";
 import { useSession } from "@/lib/store";
+import { isAgeGated } from "@/lib/bookings";
 
 type ServiceKey =
   | "RIDE"
   | "DELIVERY"
   | "GROCERY"
   | "PHARMACY"
+  | "LIQUOR"
+  | "CANNABIS"
   | "HOTEL"
   | "FLIGHT";
 
@@ -35,10 +40,13 @@ const services: {
   description: string;
   icon: typeof Car;
   base: number;
+  ageGated?: boolean;
 }[] = [
   { key: "RIDE", label: "Ride", description: "Point to point", icon: Car, base: 65 },
-  { key: "DELIVERY", label: "Delivery", description: "Parcels and food", icon: Package, base: 45 },
   { key: "GROCERY", label: "Feed", description: "Groceries and meals", icon: ShoppingCart, base: 35 },
+  { key: "LIQUOR", label: "Liquor", description: "Wine & spirits · 18+", icon: Wine, base: 120, ageGated: true },
+  { key: "CANNABIS", label: "Cannabis", description: "Licensed · 18+", icon: Leaf, base: 180, ageGated: true },
+  { key: "DELIVERY", label: "Delivery", description: "Parcels and food", icon: Package, base: 45 },
   { key: "PHARMACY", label: "Pharmacy", description: "Scripts and kits", icon: Pill, base: 40 },
   { key: "HOTEL", label: "Stay", description: "Hotels and short stays", icon: Hotel, base: 890 },
   { key: "FLIGHT", label: "Fly", description: "Domestic flights", icon: Plane, base: 1200 },
@@ -69,6 +77,7 @@ function OrderForm() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [bookingId, setBookingId] = useState<string | null>(null);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
 
   useEffect(() => {
     if (services.some((s) => s.key === typeParam)) setService(typeParam);
@@ -78,10 +87,16 @@ function OrderForm() {
     if (promptParam) setNotes(promptParam);
   }, [promptParam]);
 
+  useEffect(() => {
+    setAgeConfirmed(false);
+  }, [service]);
+
   const selected = useMemo(
     () => services.find((s) => s.key === service)!,
     [service],
   );
+
+  const needsAge = isAgeGated(service);
 
   const estimate = useMemo(() => {
     if (service === "GROCERY" && cartTotal > 0) return cartTotal + 35;
@@ -125,6 +140,10 @@ function OrderForm() {
 
   async function placeOrder(e: React.FormEvent) {
     e.preventDefault();
+    if (needsAge && !ageConfirmed) {
+      setSubmitError("Confirm you are 18+ for liquor and cannabis orders.");
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -144,6 +163,7 @@ function OrderForm() {
             notes,
             cart: session.cart,
             aiText,
+            ageConfirmed: needsAge ? ageConfirmed : undefined,
             estimatedAt: new Date().toISOString(),
           },
         }),
@@ -203,9 +223,9 @@ function OrderForm() {
         </div>
 
         <section>
-          <h2 className="mb-3 text-sm font-medium text-gray-400">Service</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {services.map(({ key, label, description, icon: Icon }) => {
+          <h2 className="mb-3 text-sm font-medium text-zinc-400">Service</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+            {services.map(({ key, label, description, icon: Icon, ageGated }) => {
               const active = service === key;
               return (
                 <button
@@ -213,25 +233,49 @@ function OrderForm() {
                   type="button"
                   onClick={() => setService(key)}
                   className={[
-                    "rounded-2xl border p-3 text-left transition",
+                    "relative rounded-2xl border p-3 text-left transition",
                     active
                       ? "border-primary bg-primary/10"
                       : "border-white/10 bg-white/[0.03] hover:border-white/20",
                   ].join(" ")}
                 >
+                  {ageGated && (
+                    <span className="absolute right-2 top-2 age-badge">18+</span>
+                  )}
                   <Icon
                     className={[
                       "mb-2 h-5 w-5",
-                      active ? "text-primary" : "text-gray-400",
+                      active ? "text-primary" : "text-zinc-400",
                     ].join(" ")}
                   />
                   <p className="text-sm font-semibold">{label}</p>
-                  <p className="text-[11px] text-gray-500">{description}</p>
+                  <p className="text-[11px] text-zinc-500">{description}</p>
                 </button>
               );
             })}
           </div>
         </section>
+
+        {needsAge && (
+          <section className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-4">
+            <p className="text-sm font-semibold text-amber-200">
+              Age verification required
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+              Liquor and cannabis are 18+ only. A valid ID must be shown on
+              delivery. Please consume responsibly.
+            </p>
+            <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm text-zinc-200">
+              <input
+                type="checkbox"
+                checked={ageConfirmed}
+                onChange={(e) => setAgeConfirmed(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-white/20 bg-black accent-primary"
+              />
+              <span>I confirm I am 18 years or older</span>
+            </label>
+          </section>
+        )}
 
         <section className="space-y-3">
           <h2 className="text-sm font-medium text-gray-400">Locations</h2>
@@ -332,10 +376,20 @@ function OrderForm() {
               )}
               Ask Grok
             </Button>
-            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={submitting || (needsAge && !ageConfirmed)}
+            >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               Confirm
             </Button>
+            {needsAge && (
+              <p className="text-center text-[11px] text-zinc-500">
+                ID check on delivery · licensed partners only
+              </p>
+            )}
           </div>
           {submitError && (
             <p className="mt-3 text-sm text-red-400">{submitError}</p>

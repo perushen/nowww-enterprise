@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
 const links = [
   { href: "/ride", label: "Rides" },
   { href: "/feed", label: "Food" },
-  { href: "/order", label: "Get" },
+  { href: "/order?type=LIQUOR", label: "Liquor" },
+  { href: "/order?type=CANNABIS", label: "Cannabis" },
   { href: "/offers", label: "Offers" },
 ];
 
@@ -68,16 +69,23 @@ export function Navbar() {
       >
         <Logo height={30} className="pl-1" />
 
-        <nav className="hidden items-center gap-0.5 md:flex">
+        <nav className="hidden items-center gap-0.5 lg:flex">
           {links.map((l) => {
+            const base = l.href.split("?")[0];
             const active =
-              pathname === l.href || pathname.startsWith(`${l.href}/`);
+              l.href === "/ride"
+                ? pathname.startsWith("/ride")
+                : l.href === "/feed"
+                  ? pathname.startsWith("/feed")
+                  : l.href === "/offers"
+                    ? pathname.startsWith("/offers")
+                    : pathname === base;
             return (
               <Link
                 key={l.href}
                 href={l.href}
                 className={cn(
-                  "rounded-full px-3.5 py-1.5 text-[13px] font-medium transition",
+                  "rounded-full px-2.5 py-1.5 text-[12px] font-medium transition xl:px-3.5 xl:text-[13px]",
                   active
                     ? "bg-primary/15 text-primary"
                     : "text-zinc-400 hover:bg-white/5 hover:text-white",

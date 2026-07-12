@@ -10,8 +10,9 @@ import {
   Loader2,
   Car,
   Utensils,
+  Wine,
+  Leaf,
   Package,
-  Pill,
 } from "lucide-react";
 import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
@@ -20,22 +21,28 @@ import { cn } from "@/lib/utils";
 const orderSuggestions = [
   "Ride to King Shaka Airport",
   "Order sushi for two nearby",
-  "Groceries for the week",
+  "Craft gin and ice for a party",
+  "Legal cannabis essentials tonight",
   "Everything for a weekend braai",
-  "Pharmacy essentials delivered",
-  "Plan dinner for 8 with wine",
+  "Wine pairings for dinner for 8",
   "Book a cab and order groceries",
   "Movie night snacks and drinks",
-  "Lunch specials near me",
+  "Pharmacy essentials delivered",
   "Stock up on weekly essentials",
 ] as const;
 
-const quickServices = [
+const quickServices: Array<{
+  label: string;
+  href: string;
+  icon: typeof Car;
+  age?: boolean;
+}> = [
   { label: "Ride", href: "/ride", icon: Car },
   { label: "Food", href: "/feed", icon: Utensils },
+  { label: "Liquor", href: "/order?type=LIQUOR", icon: Wine, age: true },
+  { label: "Cannabis", href: "/order?type=CANNABIS", icon: Leaf, age: true },
   { label: "Send", href: "/order?type=DELIVERY", icon: Package },
-  { label: "Pharmacy", href: "/order?type=PHARMACY", icon: Pill },
-] as const;
+];
 
 const FLIP_MS = 2800;
 const FLIP_ANIM_MS = 320;
@@ -194,16 +201,21 @@ export function AiCommand() {
         </Button>
       </form>
 
-      <div className="flex justify-center gap-2 sm:gap-3">
-        {quickServices.map(({ label, href, icon: Icon }) => (
+      <div className="flex justify-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] sm:gap-2.5 [&::-webkit-scrollbar]:hidden">
+        {quickServices.map(({ label, href, icon: Icon, age }) => (
           <button
             key={label}
             type="button"
             onClick={() => router.push(href)}
-            className="group flex min-w-[76px] flex-col items-center gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.025] px-3 py-3.5 text-xs font-medium text-zinc-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-primary/[0.08] hover:text-white active:scale-[0.98]"
+            className="group flex min-w-[68px] shrink-0 flex-col items-center gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.025] px-2.5 py-3 text-[11px] font-medium text-zinc-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-primary/[0.08] hover:text-white active:scale-[0.98] sm:min-w-[76px] sm:px-3 sm:py-3.5 sm:text-xs"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/12 text-primary transition group-hover:bg-primary group-hover:text-black">
-              <Icon className="h-5 w-5" strokeWidth={1.75} />
+            <span className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/12 text-primary transition group-hover:bg-primary group-hover:text-black sm:h-11 sm:w-11">
+              <Icon className="h-4.5 w-4.5 sm:h-5 sm:w-5" strokeWidth={1.75} />
+              {age && (
+                <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1 text-[7px] font-bold text-black">
+                  18+
+                </span>
+              )}
             </span>
             {label}
           </button>

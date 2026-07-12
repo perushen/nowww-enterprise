@@ -126,6 +126,8 @@ export async function POST(req: Request) {
         | "HOTEL"
         | "FLIGHT"
         | "PHARMACY"
+        | "LIQUOR"
+        | "CANNABIS"
         | "OTHER"
       )[];
 

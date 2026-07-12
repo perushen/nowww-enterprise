@@ -21,6 +21,8 @@ const items = [
   { label: "Home", href: "/", icon: Home, group: "Navigate" },
   { label: "Book a ride", href: "/ride", icon: Car, group: "Services" },
   { label: "Food & groceries", href: "/feed", icon: Utensils, group: "Services" },
+  { label: "Liquor (18+)", href: "/order?type=LIQUOR", icon: Package, group: "Services" },
+  { label: "Cannabis (18+)", href: "/order?type=CANNABIS", icon: Package, group: "Services" },
   { label: "New order", href: "/order", icon: Package, group: "Services" },
   { label: "Offers", href: "/offers", icon: Tag, group: "Services" },
   { label: "My orders", href: "/orders", icon: ClipboardList, group: "Services" },

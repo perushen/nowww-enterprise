@@ -13,6 +13,7 @@ const products = [
     vendor: "FreshMart Umhlanga",
     price: 489,
     tag: "Popular",
+    category: "Food",
   },
   {
     id: "prd_milk_2l",
@@ -20,13 +21,47 @@ const products = [
     vendor: "Daily Basket",
     price: 32.99,
     tag: "Essentials",
+    category: "Food",
   },
   {
     id: "prd_wine_pair",
     name: "Dinner wine pair (red + white)",
     vendor: "Cellar Door CT",
     price: 269,
-    tag: "Pairing",
+    tag: "18+",
+    category: "Liquor",
+  },
+  {
+    id: "prd_gin_craft",
+    name: "Craft gin 750ml + tonic pack",
+    vendor: "Harbour Bottle Store",
+    price: 389,
+    tag: "18+",
+    category: "Liquor",
+  },
+  {
+    id: "prd_beer_case",
+    name: "Local craft beer case (12)",
+    vendor: "Harbour Bottle Store",
+    price: 299,
+    tag: "18+",
+    category: "Liquor",
+  },
+  {
+    id: "prd_canna_flower",
+    name: "Premium flower 3.5g",
+    vendor: "Green Room Licensed",
+    price: 320,
+    tag: "18+",
+    category: "Cannabis",
+  },
+  {
+    id: "prd_canna_edibles",
+    name: "Edibles pack (low dose)",
+    vendor: "Green Room Licensed",
+    price: 180,
+    tag: "18+",
+    category: "Cannabis",
   },
   {
     id: "prd_movie",
@@ -34,6 +69,7 @@ const products = [
     vendor: "Snack Hub",
     price: 159,
     tag: "Tonight",
+    category: "Food",
   },
   {
     id: "prd_veg",
@@ -41,6 +77,7 @@ const products = [
     vendor: "Farm Gate",
     price: 220,
     tag: "Fresh",
+    category: "Food",
   },
   {
     id: "prd_pharma",
@@ -48,6 +85,7 @@ const products = [
     vendor: "Clicks Express",
     price: 145,
     tag: "Pharmacy",
+    category: "Health",
   },
 ];
 
@@ -58,12 +96,13 @@ export default function FeedPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="container-app py-6 sm:py-8 lg:py-10">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Feed</h1>
-            <p className="mt-1 text-gray-400">
-              Groceries, meals and essentials near you.
+            <h1 className="type-title">Feed</h1>
+            <p className="type-body mt-1 max-w-md">
+              Groceries, meals, liquor and cannabis near you. Age-gated items
+              need ID on delivery.
             </p>
           </div>
           {cart.length > 0 && (
@@ -76,27 +115,51 @@ export default function FeedPage() {
           )}
         </div>
 
+        <div className="mb-5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {["All", "Food", "Liquor", "Cannabis", "Health"].map((tab) => (
+            <span
+              key={tab}
+              className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs font-medium text-zinc-400"
+            >
+              {tab}
+            </span>
+          ))}
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((p) => (
-            <article key={p.id} className="card-surface flex flex-col p-5">
-              <span className="mb-3 w-fit rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-medium text-primary">
-                {p.tag}
-              </span>
-              <h2 className="text-lg font-semibold">{p.name}</h2>
-              <p className="mt-1 text-sm text-gray-500">{p.vendor}</p>
-              <div className="mt-auto flex items-center justify-between pt-5">
+            <div key={p.id} className="card-surface flex flex-col p-4 sm:p-5">
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-medium text-zinc-500">
+                    {p.vendor}
+                  </p>
+                  <h2 className="mt-0.5 font-semibold tracking-tight">
+                    {p.name}
+                  </h2>
+                </div>
+                <span
+                  className={
+                    p.tag === "18+"
+                      ? "age-badge shrink-0"
+                      : "shrink-0 rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                  }
+                >
+                  {p.tag}
+                </span>
+              </div>
+              <div className="mt-auto flex items-center justify-between gap-3 pt-2">
                 <p className="text-lg font-bold text-primary">
                   R {p.price.toFixed(2)}
                 </p>
                 <Button
                   size="sm"
-                  variant="outline"
                   onClick={() =>
                     addToCart({
                       id: p.id,
                       name: p.name,
                       price: p.price,
-                      vendor: p.vendor,
+                      qty: 1,
                     })
                   }
                 >
@@ -104,9 +167,14 @@ export default function FeedPage() {
                   Add
                 </Button>
               </div>
-            </article>
+            </div>
           ))}
         </div>
+
+        <p className="mt-8 text-center text-xs text-zinc-600">
+          Liquor and cannabis: 18+ only. Licensed partners. Please consume
+          responsibly.
+        </p>
       </div>
     </AppShell>
   );
