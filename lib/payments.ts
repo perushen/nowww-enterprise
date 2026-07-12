@@ -1,18 +1,17 @@
-import type { Prisma } from "@prisma/client";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { appUrl } from "@/lib/env";
 
 function mergeAgentLog(
-  existing: Prisma.JsonValue | null | undefined,
+  existing: unknown,
   patch: Record<string, unknown>,
-): Prisma.InputJsonValue {
+): object {
   const base =
     existing && typeof existing === "object" && !Array.isArray(existing)
       ? (existing as Record<string, unknown>)
       : {};
-  return { ...base, ...patch } as Prisma.InputJsonValue;
+  return { ...base, ...patch };
 }
 
 /** Mark booking paid (demo or after Stripe confirmation). Idempotent. */

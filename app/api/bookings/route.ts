@@ -1,6 +1,5 @@
 import { createBooking, isServiceType, listBookings } from "@/lib/bookings";
 import { getErrorMessage, jsonCreated, jsonError, jsonOk } from "@/lib/api";
-import type { Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,9 +40,9 @@ export async function POST(req: Request) {
       userName: body.userName,
       userEmail: body.userEmail,
       userPhone: body.userPhone,
-      pickup: body.pickup as Prisma.InputJsonValue | undefined,
-      dropoff: body.dropoff as Prisma.InputJsonValue | undefined,
-      aiAgentLog: body.aiAgentLog as Prisma.InputJsonValue | undefined,
+      pickup: body.pickup as object | undefined,
+      dropoff: body.dropoff as object | undefined,
+      aiAgentLog: body.aiAgentLog as object | undefined,
     });
     return jsonCreated({ booking });
   } catch (err) {

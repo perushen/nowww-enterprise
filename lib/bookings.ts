@@ -1,5 +1,13 @@
-import type { Prisma, ServiceType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+
+export type ServiceType =
+  | "DELIVERY"
+  | "RIDE"
+  | "GROCERY"
+  | "HOTEL"
+  | "FLIGHT"
+  | "PHARMACY"
+  | "OTHER";
 
 export const SERVICE_TYPES: ServiceType[] = [
   "DELIVERY",
@@ -18,9 +26,12 @@ export function isServiceType(value: string): value is ServiceType {
 export type CreateBookingInput = {
   type: ServiceType;
   total: number;
-  pickup?: Prisma.InputJsonValue;
-  dropoff?: Prisma.InputJsonValue;
-  aiAgentLog?: Prisma.InputJsonValue;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  pickup?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  dropoff?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  aiAgentLog?: any;
   userName?: string;
   userEmail?: string;
   userPhone?: string;
