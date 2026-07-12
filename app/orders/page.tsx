@@ -160,7 +160,6 @@ export default function OrdersPage() {
                     <div className="min-w-[160px] flex-1 sm:flex-none">
                       <CheckoutButton
                         bookingId={b.id}
-                        label="Pay now"
                         className="[&_button]:h-8 [&_button]:text-xs"
                       />
                     </div>

@@ -13,33 +13,70 @@ function SuccessInner() {
   const sessionId = params.get("session_id");
   const bookingIdParam = params.get("booking_id");
   const demo = params.get("demo") === "1";
+  const provider = params.get("provider");
+  const ozowRef = params.get("ref");
   const [bookingId, setBookingId] = useState(bookingIdParam);
-  const [status, setStatus] = useState<"loading" | "ok" | "error">(
-    sessionId || bookingIdParam ? "loading" : "ok",
+  const [status, setStatus] = useState<"loading" | "ok" | "error" | "pending">(
+    "loading",
   );
+  const [message, setMessage] = useState("Confirming payment…");
 
   useEffect(() => {
     async function confirm() {
       if (demo && bookingIdParam) {
         setBookingId(bookingIdParam);
         setStatus("ok");
+        setMessage("Demo payment recorded");
         return;
       }
+
+      // Ozow browser return — notify webhook is source of truth
+      if (provider === "ozow" || ozowRef) {
+        try {
+          const res = await fetch(
+            `/api/checkout/ozow/confirm?ref=${encodeURIComponent(ozowRef || "")}`,
+          );
+          const data = await res.json();
+          if (data.bookingId) setBookingId(data.bookingId);
+          if (data.paymentStatus === "PAID") {
+            setStatus("ok");
+            setMessage("Ozow Instant EFT confirmed");
+          } else {
+            setStatus("pending");
+            setMessage(
+              "Payment submitted. Status updates when Ozow notifies our server (usually a few seconds).",
+            );
+          }
+        } catch {
+          setStatus("pending");
+          setMessage("Payment submitted. Check Orders for final status.");
+        }
+        return;
+      }
+
       if (!sessionId) {
         setStatus("ok");
+        setMessage("Payment successful");
         return;
       }
+
       try {
-        const res = await fetch(`/api/checkout/confirm?session_id=${sessionId}`);
+        const res = await fetch(
+          `/api/checkout/confirm?session_id=${sessionId}`,
+        );
         const data = await res.json();
         if (data.bookingId) setBookingId(data.bookingId);
         setStatus(res.ok ? "ok" : "error");
+        setMessage(
+          res.ok ? "Card payment confirmed via Stripe" : "Could not confirm",
+        );
       } catch {
         setStatus("error");
+        setMessage("Could not confirm payment");
       }
     }
     void confirm();
-  }, [sessionId, bookingIdParam, demo]);
+  }, [sessionId, bookingIdParam, demo, provider, ozowRef]);
 
   return (
     <div className="mx-auto max-w-lg px-4 py-12 sm:px-6">
@@ -50,19 +87,21 @@ function SuccessInner() {
           <CheckCircle2 className="mx-auto h-12 w-12 text-primary" />
         )}
         <h1 className="text-2xl font-bold">
-          {demo ? "Payment recorded (demo)" : "Payment successful"}
+          {status === "pending" ? "Payment processing" : "Payment successful"}
         </h1>
-        <p className="text-sm text-gray-400">
-          {bookingId
-            ? `Booking ${bookingId.slice(0, 14)}… is confirmed.`
-            : "Your nowww order is paid."}
-        </p>
+        <p className="text-sm text-gray-400">{message}</p>
+        {bookingId && (
+          <p className="text-sm text-gray-500">
+            Booking{" "}
+            <code className="text-primary">{bookingId.slice(0, 14)}…</code>
+          </p>
+        )}
         <div className="flex flex-wrap justify-center gap-3">
           <Link href="/orders">
             <Button>View orders</Button>
           </Link>
           <Link href="/ride">
-            <Button variant="outline">Track ride</Button>
+            <Button variant="outline">Book another</Button>
           </Link>
         </div>
       </div>

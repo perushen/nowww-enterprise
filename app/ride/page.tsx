@@ -117,7 +117,7 @@ export default function RidePage() {
               {pickup} → {dropoff}
             </p>
             <p className="font-semibold text-primary">R {estimate.toFixed(2)}</p>
-            <CheckoutButton bookingId={bookingId} label="Pay & confirm ride" />
+            <CheckoutButton bookingId={bookingId} />
             <Button
               variant="outline"
               className="w-full"

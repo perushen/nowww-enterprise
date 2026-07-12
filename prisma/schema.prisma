@@ -77,8 +77,11 @@ model Booking {
   total                 Float
   currency              String         @default("zar")
   paymentStatus         PaymentStatus  @default(UNPAID)
+  paymentProvider       String? // stripe | ozow | demo
   stripeSessionId       String?        @unique
   stripePaymentIntentId String?
+  ozowTransactionId     String?        @unique
+  ozowReference         String?        @unique
   aiAgentLog            Json? // Agentic reasoning trace
   driverId              String?
   createdAt             DateTime       @default(now())

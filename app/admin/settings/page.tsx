@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { hasMapbox, hasStripe, hasSupabase } from "@/lib/env";
+import { hasMapbox, hasOzow, hasStripe, hasSupabase } from "@/lib/env";
 
 function Status({ ok, readyLabel = "Connected", waitLabel = "Not configured" }: {
   ok: boolean;
@@ -16,6 +16,7 @@ function Status({ ok, readyLabel = "Connected", waitLabel = "Not configured" }: 
 export default function AdminSettingsPage() {
   const supabase = hasSupabase();
   const stripe = hasStripe();
+  const ozow = hasOzow();
   const mapbox = hasMapbox();
   const grok = Boolean(process.env.XAI_API_KEY);
   const db = Boolean(process.env.DATABASE_URL);
@@ -64,11 +65,19 @@ export default function AdminSettingsPage() {
             <Status ok={db} readyLabel="DATABASE_URL set" />
           </li>
           <li className="flex justify-between border-b border-white/5 pb-3">
-            <span>Stripe Checkout</span>
+            <span>Stripe (cards)</span>
             <Status
               ok={stripe}
               readyLabel="Live"
-              waitLabel="Demo pay without keys"
+              waitLabel="Add STRIPE_SECRET_KEY"
+            />
+          </li>
+          <li className="flex justify-between border-b border-white/5 pb-3">
+            <span>Ozow Instant EFT</span>
+            <Status
+              ok={ozow}
+              readyLabel="Live"
+              waitLabel="Add OZOW_SITE_CODE + PRIVATE_KEY"
             />
           </li>
           <li className="flex justify-between">

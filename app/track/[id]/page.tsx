@@ -145,7 +145,7 @@ export default function TrackPage() {
             {(!booking.paymentStatus ||
               booking.paymentStatus === "UNPAID" ||
               booking.paymentStatus === "FAILED") && (
-              <CheckoutButton bookingId={booking.id} label="Pay & continue" />
+              <CheckoutButton bookingId={booking.id} />
             )}
           </div>
         )}

@@ -172,7 +172,7 @@ function OrderForm() {
           </p>
         </div>
         <LiveMap bookingId={bookingId} height={220} />
-        <CheckoutButton bookingId={bookingId} label="Pay with Stripe" />
+        <CheckoutButton bookingId={bookingId} />
         <div className="flex flex-wrap justify-center gap-3">
           <Button variant="outline" onClick={() => router.push("/orders")}>
             View orders
