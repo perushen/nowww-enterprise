@@ -15,6 +15,7 @@ const links = [
   { href: "/ride", label: "Ride" },
   { href: "/offers", label: "Offers" },
   { href: "/orders", label: "Orders" },
+  { href: "/join", label: "Portals" },
 ];
 
 export function Navbar() {

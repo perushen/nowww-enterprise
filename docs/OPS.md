@@ -14,11 +14,11 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 # copy whsec_… → STRIPE_WEBHOOK_SECRET in .env, restart npm run dev
 ```
 
-## Stripe (production)
+## Stripe (cards)
 
 1. Dashboard → Developers → API keys → set `STRIPE_SECRET_KEY` + `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
 2. Webhooks → Add endpoint  
-   `https://YOUR_DOMAIN/api/webhooks/stripe`
+   `https://nowww-enterprise.vercel.app/api/webhooks/stripe`
 3. Select events:
    - `checkout.session.completed`
    - `checkout.session.expired`
@@ -27,9 +27,31 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
    - `payment_intent.payment_failed`
    - `charge.refunded`
 4. Copy signing secret → `STRIPE_WEBHOOK_SECRET`
-5. Set `NEXT_PUBLIC_APP_URL=https://YOUR_DOMAIN`
 
 **Idempotency:** `markBookingPaid` no-ops if already `PAID`. Checkout reuses open Stripe sessions.
+
+## Ozow Instant EFT (South Africa)
+
+1. Merchant admin: https://merchant.ozow.com  
+2. Create a site → copy **Site Code**, **Private Key**, optional **API Key**  
+3. Env (Vercel + local `.env`):
+   ```env
+   OZOW_SITE_CODE=...
+   OZOW_PRIVATE_KEY=...
+   OZOW_API_KEY=...
+   OZOW_IS_TEST=true
+   ```
+4. Notify URL: `https://nowww-enterprise.vercel.app/api/webhooks/ozow`  
+5. App auto-sets success / cancel / error URLs
+
+**Checkout**
+
+```http
+POST /api/checkout
+{ "bookingId": "...", "provider": "ozow" | "stripe" | "demo" | "auto" }
+```
+
+UI shows **Ozow EFT** and **Card (Stripe)** when both are configured. Prefer Ozow for SA by default when `auto`.
 
 ## Supabase Auth + RLS
 

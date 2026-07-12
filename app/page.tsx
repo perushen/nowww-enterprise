@@ -142,10 +142,10 @@ export default function HomePage() {
           </div>
           <div className="flex flex-wrap justify-center gap-3">
             <Link
-              href="/auth/sign-in"
+              href="/join"
               className="rounded-full bg-primary px-6 py-3 text-sm font-semibold text-black transition hover:bg-primary/90"
             >
-              Sign in
+              Join as customer, driver or merchant
             </Link>
             <Link
               href="/admin"
