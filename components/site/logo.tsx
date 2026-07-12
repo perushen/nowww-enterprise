@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
  */
 
 export function LogoMark({
-  size = 36,
+  size = 44,
   className,
   priority = false,
 }: {
@@ -32,8 +32,8 @@ export function LogoMark({
 /** Full horizontal logo as used in the nowww.co.za hero */
 export function LogoHero({
   className,
-  width = 200,
-  height = 64,
+  width = 360,
+  height = 120,
   priority = true,
 }: {
   className?: string;
@@ -54,7 +54,7 @@ export function LogoHero({
 }
 
 export function Logo({
-  size = 36,
+  size = 44,
   showWordmark = true,
   href = "/",
   className,
@@ -70,12 +70,12 @@ export function Logo({
       <Link
         href={href}
         className={cn(
-          "inline-flex items-center gap-2.5 outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-xl",
+          "inline-flex items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-xl",
           className,
         )}
       >
         <LogoMark size={size} priority />
-        <span className="text-xl font-bold tracking-tighter text-white">
+        <span className="text-2xl font-bold tracking-tighter text-white">
           nowww
         </span>
       </Link>
@@ -89,11 +89,15 @@ export function Logo({
   );
 }
 
-/** Hero lockup — exact logo file from www.nowww.co.za */
+/** Hero lockup — exact logo file from www.nowww.co.za (enlarged) */
 export function LogoLockup({ className }: { className?: string }) {
   return (
     <div className={cn("flex justify-center", className)}>
-      <LogoHero className="h-12 w-auto sm:h-14 md:h-16" width={220} height={72} />
+      <LogoHero
+        className="h-20 w-auto sm:h-24 md:h-28 lg:h-32"
+        width={420}
+        height={140}
+      />
     </div>
   );
 }

@@ -32,7 +32,7 @@ export function PortalShell({
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#070708]/90 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-3">
-            <Logo href="/join" size={30} />
+            <Logo href="/join" size={40} />
             <span
               className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
               style={{ background: `${accent}22`, color: accent }}

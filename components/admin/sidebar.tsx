@@ -28,7 +28,7 @@ export function AdminSidebar() {
   return (
     <aside className="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-black/90">
       <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
-        <LogoMark size={36} />
+        <LogoMark size={44} />
         <div>
           <p className="text-sm font-bold tracking-tighter text-white">nowww</p>
           <p className="text-xs text-primary">Enterprise</p>

@@ -129,9 +129,9 @@ function SignInForm() {
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
           <LogoHero
-            className="mx-auto h-12 w-auto"
-            width={180}
-            height={56}
+            className="mx-auto h-20 w-auto sm:h-24"
+            width={320}
+            height={100}
             priority
           />
           <h1 className="mt-6 text-2xl font-bold tracking-tight">
