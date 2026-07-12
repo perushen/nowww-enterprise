@@ -1,0 +1,94 @@
+import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
+import { quoteAllProducts, quoteProduct } from "@/lib/ride/pricing";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Body = {
+  pickup?: { lat?: number; lng?: number; address?: string };
+  dropoff?: { lat?: number; lng?: number; address?: string };
+  productId?: string;
+};
+
+function validCoord(c?: { lat?: number; lng?: number }) {
+  return (
+    c &&
+    Number.isFinite(c.lat) &&
+    Number.isFinite(c.lng) &&
+    Math.abs(c.lat!) <= 90 &&
+    Math.abs(c.lng!) <= 180
+  );
+}
+
+export async function POST(req: Request) {
+  let body: Body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON", 400);
+  }
+
+  if (!validCoord(body.pickup) || !validCoord(body.dropoff)) {
+    return jsonError("pickup and dropoff lat/lng required", 400);
+  }
+
+  const pickup = { lat: body.pickup!.lat!, lng: body.pickup!.lng! };
+  const dropoff = { lat: body.dropoff!.lat!, lng: body.dropoff!.lng! };
+
+  try {
+    if (body.productId) {
+      const quote = quoteProduct(body.productId, pickup, dropoff);
+      if (!quote) return jsonError("Unknown productId", 400);
+      return jsonOk({
+        quote,
+        metrics: {
+          distanceKm: quote.distanceKm,
+          tripMin: quote.tripMin,
+          surgeMultiplier: quote.fare.surge > 0 ? undefined : 1,
+        },
+      });
+    }
+
+    const { metrics, quotes } = quoteAllProducts(pickup, dropoff);
+    return jsonOk({
+      metrics,
+      quotes: quotes.map((q) => ({
+        productId: q.productId,
+        name: q.product.name,
+        shortName: q.product.shortName,
+        description: q.product.description,
+        capacity: q.product.capacity,
+        badge: q.product.badge,
+        fare: q.fare,
+        fareLow: q.fareLow,
+        fareHigh: q.fareHigh,
+        etaPickupMin: q.etaPickupMin,
+        tripMin: q.tripMin,
+        distanceKm: q.distanceKm,
+      })),
+    });
+  } catch (err) {
+    return jsonError(getErrorMessage(err, "Estimate failed"), 500);
+  }
+}
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const plat = Number(url.searchParams.get("pickupLat"));
+  const plng = Number(url.searchParams.get("pickupLng"));
+  const dlat = Number(url.searchParams.get("dropoffLat"));
+  const dlng = Number(url.searchParams.get("dropoffLng"));
+
+  if (![plat, plng, dlat, dlng].every(Number.isFinite)) {
+    return jsonError(
+      "Query: pickupLat, pickupLng, dropoffLat, dropoffLng required",
+      400,
+    );
+  }
+
+  const { metrics, quotes } = quoteAllProducts(
+    { lat: plat, lng: plng },
+    { lat: dlat, lng: dlng },
+  );
+  return jsonOk({ metrics, quotes });
+}
