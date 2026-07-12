@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/store";
+import { LogoHero } from "@/components/site/logo";
 import {
   createClient,
   isSupabaseConfigured,
@@ -128,12 +128,10 @@ function SignInForm() {
     <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-bg px-4">
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
-          <Image
-            src="/nowww-logo.png"
-            alt="nowww"
-            width={160}
-            height={48}
-            className="mx-auto h-12 w-auto object-contain"
+          <LogoHero
+            className="mx-auto h-12 w-auto"
+            width={180}
+            height={56}
             priority
           />
           <h1 className="mt-6 text-2xl font-bold tracking-tight">

@@ -224,9 +224,7 @@ export default function HomePage() {
       <footer className="border-t border-white/[0.06] px-4 py-10 text-center text-xs text-zinc-600 sm:px-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row sm:text-left">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-white">
-              now<span className="text-primary">ww</span>
-            </span>
+            <span className="font-semibold text-white">nowww</span>
             <span>© {new Date().getFullYear()}</span>
           </div>
           <div className="flex flex-wrap justify-center gap-5">

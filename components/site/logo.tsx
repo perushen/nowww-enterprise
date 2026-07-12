@@ -1,88 +1,55 @@
+import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-/** Official nowww mark + wordmark (SVG — crisp at any size) */
+/**
+ * Official brand assets from https://www.nowww.co.za only.
+ * - /nowww-logo.png  → hero / lockup (nowww-final-logo)
+ * - /nowww-icon.png  → mark / favicon source (nowww-icon)
+ */
+
 export function LogoMark({
   size = 36,
   className,
+  priority = false,
 }: {
   size?: number;
   className?: string;
+  priority?: boolean;
 }) {
   return (
-    <svg
+    <Image
+      src="/nowww-icon.png"
+      alt="nowww"
       width={size}
       height={size}
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={cn("shrink-0", className)}
-      aria-hidden
-    >
-      <defs>
-        <linearGradient
-          id="nowwwMarkG"
-          x1="8"
-          y1="8"
-          x2="56"
-          y2="56"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#5dffc0" />
-          <stop offset="1" stopColor="#00ff9f" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill="#0a0a0a" />
-      <rect
-        x="1.25"
-        y="1.25"
-        width="61.5"
-        height="61.5"
-        rx="14.75"
-        stroke="url(#nowwwMarkG)"
-        strokeWidth="1.5"
-        fill="none"
-        opacity="0.9"
-      />
-      <path
-        d="M16 46 V20 L28 40 L40 20 V46"
-        stroke="url(#nowwwMarkG)"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-      <path
-        d="M46 46 V28"
-        stroke="url(#nowwwMarkG)"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <circle cx="46" cy="21" r="3" fill="#00ff9f" />
-    </svg>
+      className={cn("shrink-0 rounded-[22%] object-cover", className)}
+      priority={priority}
+    />
   );
 }
 
-export function LogoWordmark({
+/** Full horizontal logo as used in the nowww.co.za hero */
+export function LogoHero({
   className,
-  size = "md",
+  width = 200,
+  height = 64,
+  priority = true,
 }: {
   className?: string;
-  size?: "sm" | "md" | "lg";
+  width?: number;
+  height?: number;
+  priority?: boolean;
 }) {
-  const scale =
-    size === "lg" ? "text-3xl" : size === "sm" ? "text-lg" : "text-xl";
   return (
-    <span
-      className={cn(
-        "font-bold tracking-tighter leading-none select-none",
-        scale,
-        className,
-      )}
-    >
-      <span className="text-white">now</span>
-      <span className="text-primary">ww</span>
-    </span>
+    <Image
+      src="/nowww-logo.png"
+      alt="nowww"
+      width={width}
+      height={height}
+      className={cn("h-auto w-auto object-contain", className)}
+      priority={priority}
+    />
   );
 }
 
@@ -97,34 +64,36 @@ export function Logo({
   href?: string;
   className?: string;
 }) {
+  // Nav: official icon + text label (text only for accessibility, not a custom mark)
+  if (showWordmark) {
+    return (
+      <Link
+        href={href}
+        className={cn(
+          "inline-flex items-center gap-2.5 outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-xl",
+          className,
+        )}
+      >
+        <LogoMark size={size} priority />
+        <span className="text-xl font-bold tracking-tighter text-white">
+          nowww
+        </span>
+      </Link>
+    );
+  }
+
   return (
-    <Link
-      href={href}
-      className={cn(
-        "group inline-flex items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
-        className,
-      )}
-    >
-      <LogoMark
-        size={size}
-        className="transition duration-300 group-hover:scale-[1.03] group-hover:shadow-[0_0_24px_-6px_var(--primary)]"
-      />
-      {showWordmark && <LogoWordmark />}
+    <Link href={href} className={cn("inline-flex", className)}>
+      <LogoMark size={size} priority />
     </Link>
   );
 }
 
-/** Full horizontal lockup for heroes */
+/** Hero lockup — exact logo file from www.nowww.co.za */
 export function LogoLockup({ className }: { className?: string }) {
   return (
-    <div className={cn("inline-flex items-center gap-3", className)}>
-      <LogoMark size={48} />
-      <div className="text-left">
-        <LogoWordmark size="lg" />
-        <p className="mt-0.5 text-[11px] font-medium tracking-[0.18em] text-muted uppercase">
-          Anything · Anytime · Anywhere
-        </p>
-      </div>
+    <div className={cn("flex justify-center", className)}>
+      <LogoHero className="h-12 w-auto sm:h-14 md:h-16" width={220} height={72} />
     </div>
   );
 }

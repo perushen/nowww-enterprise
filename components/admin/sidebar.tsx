@@ -11,7 +11,7 @@ import {
   Flag,
   ArrowLeft,
 } from "lucide-react";
-import { LogoMark, LogoWordmark } from "@/components/site/logo";
+import { LogoMark } from "@/components/site/logo";
 
 const nav = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -30,8 +30,8 @@ export function AdminSidebar() {
       <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
         <LogoMark size={36} />
         <div>
-          <LogoWordmark size="sm" />
-          <p className="mt-0.5 text-xs text-primary">Enterprise</p>
+          <p className="text-sm font-bold tracking-tighter text-white">nowww</p>
+          <p className="text-xs text-primary">Enterprise</p>
         </div>
       </div>
 

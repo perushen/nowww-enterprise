@@ -31,8 +31,6 @@ export const metadata: Metadata = {
     "rides",
     "delivery",
     "groceries",
-    "Ozow",
-    "Instant EFT",
   ],
   openGraph: {
     title: "nowww | Anything, Anytime, Anywhere",
@@ -41,19 +39,25 @@ export const metadata: Metadata = {
     siteName: "nowww",
     type: "website",
     url: siteUrl,
-    images: [{ url: "/logo.svg", width: 280, height: 64, alt: "nowww" }],
+    images: [
+      {
+        url: "/nowww-logo.png",
+        width: 1200,
+        height: 400,
+        alt: "nowww",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "nowww",
     description: "Anything. Anytime. Anywhere.",
+    images: ["/nowww-logo.png"],
   },
   icons: {
-    icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/icon.svg", type: "image/svg+xml" },
-    ],
-    apple: "/icon.svg",
+    icon: [{ url: "/nowww-icon.png", type: "image/png" }],
+    apple: "/nowww-icon.png",
+    shortcut: "/nowww-icon.png",
   },
   manifest: "/site.webmanifest",
 };
