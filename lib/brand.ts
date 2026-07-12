@@ -74,6 +74,21 @@ export const aiIntents = [
     subtitle: "Routine grocery replenishment",
   },
   {
+    id: "fashion",
+    prompt: "Outfit for a weekend event in Durban",
+    subtitle: "Fashion delivery from local and brand stores",
+  },
+  {
+    id: "beauty",
+    prompt: "Skincare and makeup restock for the week",
+    subtitle: "Beauty and personal care delivered",
+  },
+  {
+    id: "pharma",
+    prompt: "Chronic meds refill and vitamins",
+    subtitle: "Pharmaceuticals and wellness scripts",
+  },
+  {
     id: "multi",
     prompt: "Book a cab and order groceries for when I arrive",
     subtitle: "Orchestrate multiple services simultaneously",
@@ -110,18 +125,32 @@ export const serviceCatalog = [
     base: 180,
   },
   {
+    key: "FASHION" as const,
+    label: "Fashion",
+    href: "/order?type=FASHION",
+    description: "Apparel, sneakers and accessories",
+    base: 95,
+  },
+  {
+    key: "BEAUTY" as const,
+    label: "Beauty",
+    href: "/order?type=BEAUTY",
+    description: "Skincare, makeup and fragrance",
+    base: 85,
+  },
+  {
+    key: "PHARMACY" as const,
+    label: "Pharma",
+    href: "/order?type=PHARMACY",
+    description: "Scripts, OTC and wellness",
+    base: 40,
+  },
+  {
     key: "DELIVERY" as const,
     label: "Delivery",
     href: "/order?type=DELIVERY",
     description: "Parcels across the city",
     base: 45,
-  },
-  {
-    key: "PHARMACY" as const,
-    label: "Pharmacy",
-    href: "/order?type=PHARMACY",
-    description: "Scripts and essentials",
-    base: 40,
   },
   {
     key: "HOTEL" as const,
@@ -226,6 +255,62 @@ export const servicePillars = [
     ],
   },
   {
+    id: "look",
+    verb: "Look",
+    adverb: "ready",
+    href: "/order?type=FASHION",
+    services: [
+      {
+        label: "Fashion",
+        href: "/order?type=FASHION",
+        icon: "shirt" as const,
+      },
+      {
+        label: "Sneakers",
+        href: "/order?type=FASHION&prompt=sneakers",
+        icon: "footprints" as const,
+      },
+      {
+        label: "Beauty",
+        href: "/order?type=BEAUTY",
+        icon: "heart" as const,
+      },
+      {
+        label: "Fragrance",
+        href: "/order?type=BEAUTY&prompt=fragrance",
+        icon: "flower" as const,
+      },
+    ],
+  },
+  {
+    id: "care",
+    verb: "Care",
+    adverb: "well",
+    href: "/order?type=PHARMACY",
+    services: [
+      {
+        label: "Pharma",
+        href: "/order?type=PHARMACY",
+        icon: "pill" as const,
+      },
+      {
+        label: "Scripts",
+        href: "/order?type=PHARMACY&prompt=prescription",
+        icon: "clipboard" as const,
+      },
+      {
+        label: "Vitamins",
+        href: "/order?type=PHARMACY&prompt=vitamins",
+        icon: "heart" as const,
+      },
+      {
+        label: "Wellness",
+        href: "/order?type=PHARMACY&prompt=wellness",
+        icon: "activity" as const,
+      },
+    ],
+  },
+  {
     id: "get",
     verb: "Get",
     adverb: "anything",
@@ -237,9 +322,9 @@ export const servicePillars = [
         icon: "package" as const,
       },
       {
-        label: "Pharmacy",
-        href: "/order?type=PHARMACY",
-        icon: "pill" as const,
+        label: "Fashion",
+        href: "/order?type=FASHION",
+        icon: "shirt" as const,
       },
       { label: "Stay", href: "/order?type=HOTEL", icon: "hotel" as const },
       { label: "Fly", href: "/order?type=FLIGHT", icon: "plane" as const },
@@ -291,6 +376,30 @@ export const promoCards = [
     body: "Licensed partners. Private, discreet, verified.",
     href: "/order?type=CANNABIS",
     tone: "from-green-500/25 to-transparent",
+  },
+  {
+    id: "fashion",
+    badge: "Fashion",
+    title: "Same-day streetwear & fits",
+    body: "Apparel, sneakers and accessories near you.",
+    href: "/order?type=FASHION",
+    tone: "from-fuchsia-400/20 to-transparent",
+  },
+  {
+    id: "beauty",
+    badge: "Beauty",
+    title: "Skincare & makeup restock",
+    body: "Beauty favourites delivered to your door.",
+    href: "/order?type=BEAUTY",
+    tone: "from-rose-400/20 to-transparent",
+  },
+  {
+    id: "pharma",
+    badge: "Pharma",
+    title: "Scripts & OTC in under an hour",
+    body: "Licensed pharmacies. Chronic refills too.",
+    href: "/order?type=PHARMACY",
+    tone: "from-sky-400/20 to-transparent",
   },
   {
     id: "plus",

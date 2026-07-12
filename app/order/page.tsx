@@ -14,6 +14,8 @@ import {
   CheckCircle2,
   Wine,
   Leaf,
+  Shirt,
+  Heart,
 } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { Button } from "@/components/ui/button";
@@ -30,6 +32,8 @@ type ServiceKey =
   | "PHARMACY"
   | "LIQUOR"
   | "CANNABIS"
+  | "FASHION"
+  | "BEAUTY"
   | "HOTEL"
   | "FLIGHT";
 
@@ -43,10 +47,12 @@ const services: {
 }[] = [
   { key: "RIDE", label: "Ride", description: "Point to point", icon: Car, base: 65 },
   { key: "GROCERY", label: "Feed", description: "Groceries and meals", icon: ShoppingCart, base: 35 },
+  { key: "FASHION", label: "Fashion", description: "Apparel & sneakers", icon: Shirt, base: 95 },
+  { key: "BEAUTY", label: "Beauty", description: "Skincare & makeup", icon: Heart, base: 85 },
+  { key: "PHARMACY", label: "Pharma", description: "Scripts & wellness", icon: Pill, base: 40 },
   { key: "LIQUOR", label: "Liquor", description: "Wine & spirits · 18+", icon: Wine, base: 120, ageGated: true },
   { key: "CANNABIS", label: "Cannabis", description: "Licensed · 18+", icon: Leaf, base: 180, ageGated: true },
   { key: "DELIVERY", label: "Delivery", description: "Parcels and food", icon: Package, base: 45 },
-  { key: "PHARMACY", label: "Pharmacy", description: "Scripts and kits", icon: Pill, base: 40 },
   { key: "HOTEL", label: "Stay", description: "Hotels and short stays", icon: Hotel, base: 890 },
   { key: "FLIGHT", label: "Fly", description: "Domestic flights", icon: Plane, base: 1200 },
 ];

@@ -128,6 +128,8 @@ export async function POST(req: Request) {
         | "PHARMACY"
         | "LIQUOR"
         | "CANNABIS"
+        | "FASHION"
+        | "BEAUTY"
         | "OTHER"
       )[];
 

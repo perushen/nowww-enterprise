@@ -9,6 +9,8 @@ export type ServiceType =
   | "PHARMACY"
   | "LIQUOR"
   | "CANNABIS"
+  | "FASHION"
+  | "BEAUTY"
   | "OTHER";
 
 export const SERVICE_TYPES: ServiceType[] = [
@@ -20,6 +22,8 @@ export const SERVICE_TYPES: ServiceType[] = [
   "PHARMACY",
   "LIQUOR",
   "CANNABIS",
+  "FASHION",
+  "BEAUTY",
   "OTHER",
 ];
 

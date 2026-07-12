@@ -11,7 +11,9 @@ import {
   Utensils,
   Wine,
   Leaf,
-  Package,
+  Shirt,
+  Heart,
+  Pill,
 } from "lucide-react";
 import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
@@ -20,13 +22,13 @@ import { cn } from "@/lib/utils";
 const orderSuggestions = [
   "Ride to King Shaka Airport",
   "Order sushi for two nearby",
+  "Outfit for a weekend event",
+  "Skincare and makeup restock",
+  "Chronic meds refill and vitamins",
   "Craft gin and ice for a party",
   "Legal cannabis essentials tonight",
   "Everything for a weekend braai",
-  "Wine pairings for dinner for 8",
   "Book a cab and order groceries",
-  "Movie night snacks and drinks",
-  "Pharmacy essentials delivered",
   "Stock up on weekly essentials",
 ] as const;
 
@@ -38,9 +40,11 @@ const quickServices: Array<{
 }> = [
   { label: "Ride", href: "/ride", icon: Car },
   { label: "Food", href: "/feed", icon: Utensils },
+  { label: "Fashion", href: "/order?type=FASHION", icon: Shirt },
+  { label: "Beauty", href: "/order?type=BEAUTY", icon: Heart },
+  { label: "Pharma", href: "/order?type=PHARMACY", icon: Pill },
   { label: "Liquor", href: "/order?type=LIQUOR", icon: Wine, age: true },
   { label: "Cannabis", href: "/order?type=CANNABIS", icon: Leaf, age: true },
-  { label: "Send", href: "/order?type=DELIVERY", icon: Package },
 ];
 
 const FLIP_MS = 2800;

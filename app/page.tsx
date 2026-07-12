@@ -10,6 +10,9 @@ import {
   MapPinned,
   Wine,
   Leaf,
+  Shirt,
+  Heart,
+  Pill,
 } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { AiCommand } from "@/components/home/ai-command";
@@ -148,46 +151,72 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 18+ callout strip */}
+      {/* Category callouts */}
       <section className="section-divider">
         <div className="container-app py-8 sm:py-10">
-          <Reveal className="grid gap-3 sm:grid-cols-2">
-            <Link
-              href="/order?type=LIQUOR"
-              className="group surface-panel flex items-center gap-4 p-5 transition hover:border-amber-400/30 sm:p-6"
-            >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
-                <Wine className="h-6 w-6" strokeWidth={1.75} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-bold tracking-tight">Liquor</h3>
-                  <span className="age-badge">18+</span>
+          <Reveal className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              {
+                href: "/order?type=FASHION",
+                title: "Fashion",
+                body: "Apparel, sneakers and accessories same-day.",
+                icon: Shirt,
+                tone: "bg-fuchsia-400/15 text-fuchsia-300 hover:border-fuchsia-400/30",
+              },
+              {
+                href: "/order?type=BEAUTY",
+                title: "Beauty",
+                body: "Skincare, makeup and fragrance restocks.",
+                icon: Heart,
+                tone: "bg-rose-400/15 text-rose-300 hover:border-rose-400/30",
+              },
+              {
+                href: "/order?type=PHARMACY",
+                title: "Pharmaceuticals",
+                body: "Scripts, OTC and wellness from licensed pharmacies.",
+                icon: Pill,
+                tone: "bg-sky-400/15 text-sky-300 hover:border-sky-400/30",
+              },
+              {
+                href: "/order?type=LIQUOR",
+                title: "Liquor",
+                body: "Wine, spirits, beer and mixers from licensed stores.",
+                icon: Wine,
+                tone: "bg-amber-400/15 text-amber-300 hover:border-amber-400/30",
+                age: true,
+              },
+              {
+                href: "/order?type=CANNABIS",
+                title: "Cannabis",
+                body: "Licensed partners. Discrete delivery with ID check.",
+                icon: Leaf,
+                tone: "bg-primary/12 text-primary hover:border-primary/30",
+                age: true,
+              },
+            ].map(({ href, title, body, icon: Icon, tone, age }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`group surface-panel flex items-center gap-4 p-5 transition sm:p-6 ${tone.split(" ").filter((c) => c.startsWith("hover:")).join(" ")}`}
+              >
+                <span
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${tone
+                    .split(" ")
+                    .filter((c) => !c.startsWith("hover:"))
+                    .join(" ")}`}
+                >
+                  <Icon className="h-6 w-6" strokeWidth={1.75} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-bold tracking-tight">{title}</h3>
+                    {age && <span className="age-badge">18+</span>}
+                  </div>
+                  <p className="mt-1 text-sm text-zinc-500">{body}</p>
                 </div>
-                <p className="mt-1 text-sm text-zinc-500">
-                  Wine, spirits, beer and mixers from licensed stores.
-                </p>
-              </div>
-              <ArrowRight className="h-5 w-5 shrink-0 text-zinc-600 transition group-hover:text-primary" />
-            </Link>
-            <Link
-              href="/order?type=CANNABIS"
-              className="group surface-panel flex items-center gap-4 p-5 transition hover:border-primary/30 sm:p-6"
-            >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
-                <Leaf className="h-6 w-6" strokeWidth={1.75} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-bold tracking-tight">Cannabis</h3>
-                  <span className="age-badge">18+</span>
-                </div>
-                <p className="mt-1 text-sm text-zinc-500">
-                  Licensed partners. Discrete delivery with ID verification.
-                </p>
-              </div>
-              <ArrowRight className="h-5 w-5 shrink-0 text-zinc-600 transition group-hover:text-primary" />
-            </Link>
+                <ArrowRight className="h-5 w-5 shrink-0 text-zinc-600 transition group-hover:text-primary" />
+              </Link>
+            ))}
           </Reveal>
         </div>
       </section>
@@ -367,9 +396,11 @@ export default function HomePage() {
               links: [
                 { href: "/ride", label: "Rides" },
                 { href: "/feed", label: "Food & groceries" },
+                { href: "/order?type=FASHION", label: "Fashion" },
+                { href: "/order?type=BEAUTY", label: "Beauty" },
+                { href: "/order?type=PHARMACY", label: "Pharmaceuticals" },
                 { href: "/order?type=LIQUOR", label: "Liquor (18+)" },
                 { href: "/order?type=CANNABIS", label: "Cannabis (18+)" },
-                { href: "/order", label: "Delivery" },
                 { href: "/offers", label: "Offers" },
               ],
             },

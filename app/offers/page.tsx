@@ -45,11 +45,27 @@ const offers = [
   },
   {
     id: "off_4",
-    title: "Pharmacy express",
-    detail: "Under 45 min in major metros",
-    service: "Pharmacy",
+    title: "Pharma express",
+    detail: "Scripts & OTC under 45 min in major metros",
+    service: "Pharma",
     href: "/order?type=PHARMACY",
     badge: "Fast",
+  },
+  {
+    id: "off_fashion",
+    title: "R80 off fashion over R600",
+    detail: "Streetwear, sneakers and accessories",
+    service: "Fashion",
+    href: "/order?type=FASHION",
+    badge: "Style",
+  },
+  {
+    id: "off_beauty",
+    title: "Beauty restock 12% off",
+    detail: "Skincare, makeup and fragrance",
+    service: "Beauty",
+    href: "/order?type=BEAUTY",
+    badge: "Glow",
   },
 ];
 

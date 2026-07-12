@@ -1,18 +1,24 @@
 import Link from "next/link";
 import {
+  Activity,
   ArrowRight,
   Car,
+  ClipboardList,
   Coffee,
   Cookie,
   Droplets,
   Flame,
+  Flower2,
+  Footprints,
   GlassWater,
+  Heart,
   Hotel,
   Leaf,
   ListOrdered,
   Package,
   Pill,
   Plane,
+  Shirt,
   Tag,
   Utensils,
   Users,
@@ -47,6 +53,12 @@ const iconMap: Record<string, LucideIcon> = {
   leaf: Leaf,
   cookie: Cookie,
   wind: Wind,
+  shirt: Shirt,
+  footprints: Footprints,
+  flower: Flower2,
+  clipboard: ClipboardList,
+  heart: Heart,
+  activity: Activity,
 };
 
 export function ServicePillars() {

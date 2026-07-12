@@ -84,8 +84,56 @@ const products = [
     name: "Cold & flu kit",
     vendor: "Clicks Express",
     price: 145,
-    tag: "Pharmacy",
-    category: "Health",
+    tag: "Pharma",
+    category: "Pharma",
+  },
+  {
+    id: "prd_pharma_vitamins",
+    name: "Daily multivitamin (60)",
+    vendor: "Dis-Chem Express",
+    price: 189,
+    tag: "Wellness",
+    category: "Pharma",
+  },
+  {
+    id: "prd_pharma_script",
+    name: "Chronic script refill (slot)",
+    vendor: "Clicks Scripts",
+    price: 95,
+    tag: "Script",
+    category: "Pharma",
+  },
+  {
+    id: "prd_fashion_tee",
+    name: "Premium cotton tee",
+    vendor: "Urban Thread Durban",
+    price: 349,
+    tag: "New",
+    category: "Fashion",
+  },
+  {
+    id: "prd_fashion_sneaker",
+    name: "Street sneakers",
+    vendor: "Kicks Hub Gateway",
+    price: 1299,
+    tag: "Hot",
+    category: "Fashion",
+  },
+  {
+    id: "prd_beauty_serum",
+    name: "Vitamin C serum 30ml",
+    vendor: "Glow Lab",
+    price: 420,
+    tag: "Beauty",
+    category: "Beauty",
+  },
+  {
+    id: "prd_beauty_kit",
+    name: "Everyday makeup kit",
+    vendor: "Beauty Bar Umhlanga",
+    price: 599,
+    tag: "Beauty",
+    category: "Beauty",
   },
 ];
 
@@ -101,8 +149,7 @@ export default function FeedPage() {
           <div>
             <h1 className="type-title">Feed</h1>
             <p className="type-body mt-1 max-w-md">
-              Groceries, meals, liquor and cannabis near you. Age-gated items
-              need ID on delivery.
+              Groceries, fashion, beauty, pharma, liquor and cannabis near you.
             </p>
           </div>
           {cart.length > 0 && (
@@ -116,7 +163,7 @@ export default function FeedPage() {
         </div>
 
         <div className="mb-5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {["All", "Food", "Liquor", "Cannabis", "Health"].map((tab) => (
+          {["All", "Food", "Fashion", "Beauty", "Pharma", "Liquor", "Cannabis"].map((tab) => (
             <span
               key={tab}
               className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs font-medium text-zinc-400"

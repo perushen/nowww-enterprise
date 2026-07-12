@@ -105,6 +105,8 @@ enum ServiceType {
   PHARMACY
   LIQUOR
   CANNABIS
+  FASHION
+  BEAUTY
   OTHER
 }
 
