@@ -13,7 +13,7 @@ import {
   Store,
   LayoutDashboard,
   Search,
-  Sparkles,
+  LogIn,
   Home,
 } from "lucide-react";
 
@@ -30,7 +30,7 @@ const items = [
   { label: "Driver portal", href: "/driver", icon: Car, group: "Portals" },
   { label: "Merchant portal", href: "/merchant", icon: Store, group: "Portals" },
   { label: "Admin", href: "/admin", icon: LayoutDashboard, group: "Portals" },
-  { label: "Join / sign in", href: "/join", icon: Sparkles, group: "Account" },
+  { label: "Join / sign in", href: "/join", icon: LogIn, group: "Account" },
 ] as const;
 
 /** Global Cmd/Ctrl+K command palette */

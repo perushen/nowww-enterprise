@@ -4,8 +4,8 @@ import {
   Car,
   Store,
   Users,
-  Sparkles,
   ShieldCheck,
+  Brain,
   Zap,
   MapPinned,
   Wine,
@@ -212,7 +212,7 @@ export default function HomePage() {
           <RevealStagger className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[
               {
-                icon: Sparkles,
+                icon: Brain,
                 title: "One prompt, many services",
                 body: "Grok plans multi-step jobs across rides, food, liquor and more.",
               },

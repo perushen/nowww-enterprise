@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import {
   MapPin,
   Mic,
-  Sparkles,
   ArrowRight,
   Loader2,
   Car,
@@ -151,7 +150,9 @@ export function AiCommand() {
         }}
         className="glass glow-primary flex items-center gap-2 rounded-full p-1.5 pl-5 shadow-[0_16px_48px_-16px_rgb(0_0_0/0.85)] ring-1 ring-primary/15 transition focus-within:ring-primary/40"
       >
-        <Sparkles className="h-5 w-5 shrink-0 text-primary" />
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+          AI
+        </span>
         <div className="relative h-12 flex-1">
           <input
             value={prompt}

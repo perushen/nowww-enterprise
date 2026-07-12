@@ -10,7 +10,6 @@ import {
   Hotel,
   Pill,
   MapPin,
-  Sparkles,
   Loader2,
   CheckCircle2,
   Wine,
@@ -371,9 +370,7 @@ function OrderForm() {
             >
               {aiLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
-              )}
+              ) : null}
               Ask Grok
             </Button>
             <Button

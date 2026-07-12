@@ -2,17 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Car, Package, ShoppingBag, Sparkles } from "lucide-react";
+import { Car, Package, ShoppingBag, Brain } from "lucide-react";
 
 const events = [
   { icon: Car, text: "Sipho booked a ride to King Shaka", city: "Durban" },
   { icon: ShoppingBag, text: "Amahle ordered weekend braai kit", city: "Umhlanga" },
   { icon: Package, text: "Parcel en route to Ballito", city: "KZN North" },
-  { icon: Sparkles, text: "Grok planned dinner for 6", city: "Westville" },
+  { icon: Brain, text: "Grok planned dinner for 6", city: "Westville" },
   { icon: Car, text: "Lerato is 3 min from pickup", city: "Berea" },
   { icon: Package, text: "Pharmacy script delivered", city: "Musgrave" },
   { icon: ShoppingBag, text: "Weekly essentials cart locked", city: "Hillcrest" },
-  { icon: Sparkles, text: "Multi-service: ride + groceries", city: "Durban" },
+  { icon: Brain, text: "Multi-service: ride + groceries", city: "Durban" },
 ] as const;
 
 /** Live social-proof ticker - cycles realistic network activity */

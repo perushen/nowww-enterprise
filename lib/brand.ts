@@ -221,7 +221,7 @@ export const servicePillars = [
       {
         label: "Accessories",
         href: "/order?type=CANNABIS&prompt=accessories",
-        icon: "sparkles" as const,
+        icon: "package" as const,
       },
     ],
   },

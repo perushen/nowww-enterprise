@@ -13,7 +13,6 @@ import {
   Package,
   Pill,
   Plane,
-  Sparkles,
   Tag,
   Utensils,
   Users,
@@ -48,7 +47,6 @@ const iconMap: Record<string, LucideIcon> = {
   leaf: Leaf,
   cookie: Cookie,
   wind: Wind,
-  sparkles: Sparkles,
 };
 
 export function ServicePillars() {

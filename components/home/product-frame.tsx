@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { Car, MapPin, Sparkles } from "lucide-react";
+import { Car, MapPin } from "lucide-react";
 import Image from "next/image";
 
 /** Premium device mock using real brand assets + live UI language */
@@ -52,7 +52,9 @@ export function ProductFrame() {
 
             {/* Mini omnibar */}
             <div className="mb-3 flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2.5">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-primary/20 text-[7px] font-bold text-primary">
+                AI
+              </span>
               <span className="truncate text-[11px] text-zinc-500">
                 Ride to King Shaka Airport
               </span>
