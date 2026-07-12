@@ -1,42 +1,12 @@
 import { prisma } from "@/lib/prisma";
-
-export type ServiceType =
-  | "DELIVERY"
-  | "RIDE"
-  | "GROCERY"
-  | "HOTEL"
-  | "FLIGHT"
-  | "PHARMACY"
-  | "LIQUOR"
-  | "CANNABIS"
-  | "FASHION"
-  | "BEAUTY"
-  | "OTHER";
-
-export const SERVICE_TYPES: ServiceType[] = [
-  "DELIVERY",
-  "RIDE",
-  "GROCERY",
-  "HOTEL",
-  "FLIGHT",
-  "PHARMACY",
-  "LIQUOR",
-  "CANNABIS",
-  "FASHION",
-  "BEAUTY",
-  "OTHER",
-];
-
-/** 18+ age-gated categories (ID check at delivery) */
-export const AGE_GATED_SERVICES: ServiceType[] = ["LIQUOR", "CANNABIS"];
-
-export function isAgeGated(type: string): boolean {
-  return AGE_GATED_SERVICES.includes(type as ServiceType);
-}
-
-export function isServiceType(value: string): value is ServiceType {
-  return SERVICE_TYPES.includes(value as ServiceType);
-}
+export type { ServiceType } from "@/lib/service-types";
+export {
+  SERVICE_TYPES,
+  AGE_GATED_SERVICES,
+  isAgeGated,
+  isServiceType,
+} from "@/lib/service-types";
+import type { ServiceType } from "@/lib/service-types";
 
 export type CreateBookingInput = {
   type: ServiceType;

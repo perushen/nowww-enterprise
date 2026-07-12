@@ -23,7 +23,7 @@ import { CheckoutButton } from "@/components/pay/checkout-button";
 import { LiveMap } from "@/components/map/live-map";
 import { SuccessBurst } from "@/components/wow/success-burst";
 import { useSession } from "@/lib/store";
-import { isAgeGated } from "@/lib/bookings";
+import { isAgeGated } from "@/lib/service-types";
 
 type ServiceKey =
   | "RIDE"
