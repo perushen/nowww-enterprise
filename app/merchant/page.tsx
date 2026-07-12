@@ -32,9 +32,14 @@ export default function MerchantPortalPage() {
   const [demand, setDemand] = useState<
     Array<{ id: string; type: string; total: number; status: string }>
   >([]);
+  const [metrics, setMetrics] = useState<{
+    productCount: number;
+    weekDemand: number;
+    weekGmvPaid: number;
+  } | null>(null);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [category, setCategory] = useState("Grocery");
+  const [category, setCategory] = useState("Beauty");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -51,6 +56,7 @@ export default function MerchantPortalPage() {
     }
     setVendor(data.vendor);
     setDemand(data.recentDemand || []);
+    setMetrics(data.metrics || null);
   }, [signedIn]);
 
   useEffect(() => {
@@ -105,13 +111,38 @@ export default function MerchantPortalPage() {
     <PortalShell title="Merchant" accent="#fbbf24" nav={nav}>
       <div className="space-y-8">
         <div>
-          <h1 className="text-3xl font-bold">
+          <h1 className="text-3xl font-bold tracking-tight">
             {vendor?.businessName || "Your store"}
           </h1>
-          <p className="mt-1 text-gray-400">
-            Services: {(vendor?.services || []).join(", ") || "—"}
+          <p className="mt-1 text-sm text-zinc-500">
+            Verticals: {(vendor?.services || []).join(", ") || "—"}
           </p>
         </div>
+
+        {metrics && (
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="card-surface p-4 text-center">
+              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+                Products
+              </p>
+              <p className="mt-1 text-xl font-bold">{metrics.productCount}</p>
+            </div>
+            <div className="card-surface p-4 text-center">
+              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+                Demand 7d
+              </p>
+              <p className="mt-1 text-xl font-bold">{metrics.weekDemand}</p>
+            </div>
+            <div className="card-surface p-4 text-center">
+              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+                Paid GMV
+              </p>
+              <p className="mt-1 text-sm font-bold text-primary">
+                {formatZar(metrics.weekGmvPaid)}
+              </p>
+            </div>
+          </div>
+        )}
 
         {error && (
           <p className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-300">
@@ -139,12 +170,26 @@ export default function MerchantPortalPage() {
                 onChange={(e) => setPrice(e.target.value)}
                 required
               />
-              <input
-                className="input-field"
-                placeholder="Category"
+              <select
+                className="input-field appearance-none"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-              />
+              >
+                {[
+                  "Beauty",
+                  "Liquor",
+                  "Cannabis",
+                  "Fashion",
+                  "Food",
+                  "Pharma",
+                  "Grocery",
+                  "Other",
+                ].map((c) => (
+                  <option key={c} value={c} className="bg-black">
+                    {c}
+                  </option>
+                ))}
+              </select>
               <Button type="submit" disabled={busy} className="w-full">
                 Add to catalogue
               </Button>
@@ -152,13 +197,13 @@ export default function MerchantPortalPage() {
           </div>
 
           <div>
-            <h2 className="mb-3 text-lg font-semibold">Marketplace demand</h2>
-            <p className="mb-3 text-xs text-gray-500">
-              Recent grocery/delivery bookings across nowww (read-only signal).
+            <h2 className="mb-3 text-lg font-semibold">Local demand</h2>
+            <p className="mb-3 text-xs text-zinc-500">
+              Recent bookings in your verticals (live marketplace signal).
             </p>
             <ul className="space-y-2">
               {demand.length === 0 && (
-                <li className="text-sm text-gray-500">No recent demand yet.</li>
+                <li className="text-sm text-zinc-500">No recent demand yet.</li>
               )}
               {demand.slice(0, 8).map((d) => (
                 <li
@@ -178,8 +223,8 @@ export default function MerchantPortalPage() {
         <section>
           <h2 className="mb-3 text-lg font-semibold">Your products</h2>
           {(vendor?.products || []).length === 0 ? (
-            <div className="card-surface p-8 text-center text-gray-500">
-              No products yet. Add your first item above.
+            <div className="card-surface p-8 text-center text-sm text-zinc-500">
+              No products yet. Add beauty, liquor, fashion or food items above.
             </div>
           ) : (
             <ul className="space-y-2">
@@ -190,7 +235,7 @@ export default function MerchantPortalPage() {
                 >
                   <div>
                     <p className="font-medium">{p.name}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-zinc-500">
                       {p.category} · {p.available ? "Available" : "Hidden"}
                     </p>
                   </div>

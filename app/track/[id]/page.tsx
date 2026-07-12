@@ -1,14 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Loader2, ArrowLeft } from "lucide-react";
+import {
+  Loader2,
+  ArrowLeft,
+  MapPin,
+  Phone,
+  Check,
+  Circle,
+} from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { LiveMap } from "@/components/map/live-map";
 import { CheckoutButton } from "@/components/pay/checkout-button";
 import { Button } from "@/components/ui/button";
-import { asPlace, formatZar, formatRelative } from "@/lib/utils";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Money } from "@/components/ui/money";
+import { asPlace, formatRelative } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 type Booking = {
   id: string;
@@ -21,18 +31,33 @@ type Booking = {
   dropoff?: unknown;
   driver?: {
     vehicle?: string;
-    user?: { name?: string };
+    user?: { name?: string; phone?: string };
     currentLat?: number | null;
     currentLng?: number | null;
   } | null;
 };
 
+const TIMELINE = [
+  { key: "PENDING", label: "Request received" },
+  { key: "ASSIGNED", label: "Captain assigned" },
+  { key: "IN_PROGRESS", label: "Trip / delivery in progress" },
+  { key: "COMPLETED", label: "Completed" },
+] as const;
+
+function timelineIndex(status: string) {
+  if (status === "CANCELLED") return -1;
+  const i = TIMELINE.findIndex((t) => t.key === status);
+  return i >= 0 ? i : 0;
+}
+
 export default function TrackPage() {
   const params = useParams();
+  const router = useRouter();
   const id = String(params.id || "");
   const [booking, setBooking] = useState<Booking | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -54,22 +79,43 @@ export default function TrackPage() {
     }
 
     void load();
-    const t = setInterval(() => void load(), 8000);
+    const t = setInterval(() => void load(), 5000);
     return () => {
       cancelled = true;
       clearInterval(t);
     };
   }, [id]);
 
+  async function cancelBooking() {
+    if (!booking) return;
+    setCancelling(true);
+    try {
+      const res = await fetch(`/api/bookings/${booking.id}/cancel`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Cancel failed");
+      setBooking(data.booking);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Cancel failed");
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   const pickup = asPlace(booking?.pickup);
   const dropoff = asPlace(booking?.dropoff);
+  const step = booking ? timelineIndex(booking.status) : 0;
+  const canCancel =
+    booking &&
+    !["COMPLETED", "CANCELLED"].includes(booking.status);
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-lg px-4 py-8 sm:px-6">
+      <div className="container-app max-w-lg py-6 sm:py-8">
         <Link
           href="/orders"
-          className="mb-6 inline-flex items-center gap-1.5 text-sm text-gray-400 hover:text-primary"
+          className="mb-6 inline-flex items-center gap-1.5 text-sm text-zinc-500 transition hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
           Orders
@@ -81,13 +127,13 @@ export default function TrackPage() {
           </div>
         )}
 
-        {error && (
+        {error && !booking && (
           <div className="card-surface p-6 text-center text-sm text-red-400">
             {error}
             <div className="mt-4">
-              <Link href="/orders">
-                <Button variant="outline">Back to orders</Button>
-              </Link>
+              <Button variant="outline" onClick={() => router.push("/orders")}>
+                Back to orders
+              </Button>
             </div>
           </div>
         )}
@@ -95,18 +141,61 @@ export default function TrackPage() {
         {booking && (
           <div className="space-y-5">
             <div>
-              <p className="font-mono text-xs text-gray-500">{booking.id}</p>
-              <h1 className="mt-1 text-3xl font-bold tracking-tight">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={booking.status} />
+                {booking.paymentStatus && (
+                  <StatusBadge status={booking.paymentStatus} />
+                )}
+              </div>
+              <h1 className="mt-2 text-3xl font-bold tracking-tight">
                 Track {booking.type}
               </h1>
-              <p className="mt-1 text-gray-400">
-                {booking.status.replaceAll("_", " ")} ·{" "}
-                {booking.paymentStatus ?? "UNPAID"} ·{" "}
-                {formatZar(Number(booking.total))}
+              <p className="mt-1 font-mono text-xs text-zinc-600">{booking.id}</p>
+              <p className="mt-2 text-sm text-zinc-500">
+                <Money amount={Number(booking.total)} size="sm" /> ·{" "}
+                {formatRelative(booking.createdAt)}
               </p>
-              <p className="mt-1 text-xs text-gray-600">
-                Created {formatRelative(booking.createdAt)}
-              </p>
+            </div>
+
+            {/* Uber-style status timeline */}
+            <div className="card-surface p-5">
+              {booking.status === "CANCELLED" ? (
+                <p className="text-sm text-red-300">This booking was cancelled.</p>
+              ) : (
+                <ol className="space-y-4">
+                  {TIMELINE.map((t, i) => {
+                    const done = i <= step;
+                    const active = i === step;
+                    return (
+                      <li key={t.key} className="flex gap-3">
+                        <span className="mt-0.5">
+                          {done ? (
+                            <Check
+                              className={cn(
+                                "h-4 w-4",
+                                active ? "text-primary" : "text-zinc-500",
+                              )}
+                            />
+                          ) : (
+                            <Circle className="h-4 w-4 text-zinc-700" />
+                          )}
+                        </span>
+                        <div>
+                          <p
+                            className={cn(
+                              "text-sm font-medium",
+                              done ? "text-white" : "text-zinc-600",
+                              active && "text-primary",
+                            )}
+                          >
+                            {t.label}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
             </div>
 
             <LiveMap
@@ -121,23 +210,45 @@ export default function TrackPage() {
                 lng: dropoff?.lng,
                 address: dropoff?.address,
               }}
-              height={300}
+              height={280}
             />
 
-            <div className="card-surface space-y-2 p-5 text-sm">
-              <p>
-                <span className="text-gray-500">From </span>
-                {pickup?.address ?? "—"}
+            <div className="card-surface space-y-3 p-5 text-sm">
+              <p className="flex gap-2">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+                <span>
+                  <span className="text-zinc-500">From </span>
+                  {pickup?.address ?? "—"}
+                </span>
               </p>
-              <p>
-                <span className="text-gray-500">To </span>
-                {dropoff?.address ?? "—"}
+              <p className="flex gap-2">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <span>
+                  <span className="text-zinc-500">To </span>
+                  {dropoff?.address ?? "—"}
+                </span>
               </p>
-              {booking.driver && (
-                <p>
-                  <span className="text-gray-500">Driver </span>
-                  {booking.driver.user?.name ?? "Assigned"} ·{" "}
-                  {booking.driver.vehicle}
+              {booking.driver ? (
+                <div className="flex items-center justify-between border-t border-white/10 pt-3">
+                  <div>
+                    <p className="font-medium">
+                      {booking.driver.user?.name ?? "Captain"}
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      {booking.driver.vehicle}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-primary"
+                    aria-label="Call captain"
+                  >
+                    <Phone className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <p className="border-t border-white/10 pt-3 text-zinc-500">
+                  Matching a captain…
                 </p>
               )}
             </div>
@@ -146,6 +257,20 @@ export default function TrackPage() {
               booking.paymentStatus === "UNPAID" ||
               booking.paymentStatus === "FAILED") && (
               <CheckoutButton bookingId={booking.id} />
+            )}
+
+            {canCancel && (
+              <Button
+                variant="outline"
+                className="w-full"
+                disabled={cancelling}
+                onClick={() => void cancelBooking()}
+              >
+                {cancelling ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : null}
+                Cancel booking
+              </Button>
             )}
           </div>
         )}

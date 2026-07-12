@@ -56,6 +56,9 @@ const MOCK_DRIVERS = [
 export default function RidePage() {
   const router = useRouter();
   const profile = useSession();
+  const homePlace = useSession((s) => s.homePlace);
+  const workPlace = useSession((s) => s.workPlace);
+  const setSavedPlace = useSession((s) => s.setSavedPlace);
 
   const [step, setStep] = useState<Step>("where");
   const [pickup, setPickup] = useState<string>(MAP_DEFAULTS.places.umhlanga.label);
@@ -334,9 +337,43 @@ export default function RidePage() {
 
               <div>
                 <p className="mb-2 text-xs font-medium text-zinc-500">
-                  Popular destinations
+                  Saved & popular
                 </p>
                 <div className="flex flex-wrap gap-2">
+                  {homePlace && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDropoff(homePlace.address);
+                        if (homePlace.lat != null && homePlace.lng != null) {
+                          setDropoffCoord({
+                            lat: homePlace.lat,
+                            lng: homePlace.lng,
+                          });
+                        }
+                      }}
+                      className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs text-primary"
+                    >
+                      Home
+                    </button>
+                  )}
+                  {workPlace && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDropoff(workPlace.address);
+                        if (workPlace.lat != null && workPlace.lng != null) {
+                          setDropoffCoord({
+                            lat: workPlace.lat,
+                            lng: workPlace.lng,
+                          });
+                        }
+                      }}
+                      className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs text-primary"
+                    >
+                      Work
+                    </button>
+                  )}
                   {presets.map(({ chip, place }) => (
                     <button
                       key={chip}
@@ -350,6 +387,22 @@ export default function RidePage() {
                       {chip}
                     </button>
                   ))}
+                  {!homePlace && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSavedPlace("home", {
+                          label: "Home",
+                          address: dropoff,
+                          lat: dropoffCoord.lat,
+                          lng: dropoffCoord.lng,
+                        })
+                      }
+                      className="rounded-full border border-dashed border-white/15 px-3 py-1.5 text-xs text-zinc-500"
+                    >
+                      Save dropoff as Home
+                    </button>
+                  )}
                 </div>
               </div>
 

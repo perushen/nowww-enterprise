@@ -13,6 +13,13 @@ export type CartItem = {
   vendor?: string;
 };
 
+export type SavedPlace = {
+  label: string;
+  address: string;
+  lat?: number;
+  lng?: number;
+};
+
 type SessionState = {
   userId: string;
   name: string;
@@ -23,6 +30,8 @@ type SessionState = {
   onboarded: boolean;
   cart: CartItem[];
   lastPrompt: string;
+  homePlace: SavedPlace | null;
+  workPlace: SavedPlace | null;
   setProfile: (
     p: Partial<
       Pick<
@@ -34,10 +43,13 @@ type SessionState = {
         | "city"
         | "role"
         | "onboarded"
+        | "homePlace"
+        | "workPlace"
       >
     >,
   ) => void;
   setLastPrompt: (prompt: string) => void;
+  setSavedPlace: (kind: "home" | "work", place: SavedPlace | null) => void;
   addToCart: (item: Omit<CartItem, "qty"> & { qty?: number }) => void;
   clearCart: () => void;
   cartTotal: () => number;
@@ -55,6 +67,8 @@ const empty = {
   onboarded: false,
   cart: [] as CartItem[],
   lastPrompt: "",
+  homePlace: null as SavedPlace | null,
+  workPlace: null as SavedPlace | null,
 };
 
 export const useSession = create<SessionState>()(
@@ -64,6 +78,8 @@ export const useSession = create<SessionState>()(
       role: "",
       setProfile: (p) => set(p),
       setLastPrompt: (lastPrompt) => set({ lastPrompt }),
+      setSavedPlace: (kind, place) =>
+        set(kind === "home" ? { homePlace: place } : { workPlace: place }),
       addToCart: (item) =>
         set((s) => {
           const existing = s.cart.find((c) => c.id === item.id);
@@ -83,7 +99,14 @@ export const useSession = create<SessionState>()(
       clearCart: () => set({ cart: [] }),
       cartTotal: () =>
         get().cart.reduce((sum, i) => sum + i.price * i.qty, 0),
-      clearSession: () => set({ ...empty, role: "", cart: [] }),
+      clearSession: () =>
+        set({
+          ...empty,
+          role: "",
+          cart: [],
+          homePlace: null,
+          workPlace: null,
+        }),
       authHeaders: () => {
         const s = get();
         const h: Record<string, string> = {

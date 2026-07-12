@@ -31,14 +31,19 @@ export async function GET(req: Request) {
     );
   }
 
-  // Marketplace demand signal: recent grocery/delivery bookings
+  // Demand for verticals this merchant serves (multi-vertical like Careem Quik)
+  const demandTypes =
+    vendor.services.length > 0
+      ? vendor.services
+      : (["GROCERY", "DELIVERY"] as const);
+
   const recentDemand = await prisma.booking.findMany({
     where: {
-      type: { in: ["GROCERY", "DELIVERY"] },
+      type: { in: [...demandTypes] },
       createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
     },
     orderBy: { createdAt: "desc" },
-    take: 20,
+    take: 30,
     select: {
       id: true,
       type: true,
@@ -51,10 +56,20 @@ export async function GET(req: Request) {
     },
   });
 
+  const productCount = vendor._count.products;
+  const weekGmv = recentDemand
+    .filter((d) => d.paymentStatus === "PAID")
+    .reduce((s, d) => s + d.total, 0);
+
   return NextResponse.json({
     vendor,
     onboarded: true,
     recentDemand,
+    metrics: {
+      productCount,
+      weekDemand: recentDemand.length,
+      weekGmvPaid: weekGmv,
+    },
   });
 }
 
@@ -87,6 +102,13 @@ export async function PATCH(req: Request) {
                 | "GROCERY"
                 | "DELIVERY"
                 | "RIDE"
+                | "PHARMACY"
+                | "LIQUOR"
+                | "CANNABIS"
+                | "FASHION"
+                | "BEAUTY"
+                | "HOTEL"
+                | "FLIGHT"
                 | "OTHER"
               )[],
             }
