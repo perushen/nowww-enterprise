@@ -45,7 +45,7 @@ export async function GET() {
     gaps: [
       ...(publicAdmin
         ? [
-            "ADMIN_ALLOW_PUBLIC is open — set ADMIN_REQUIRE_AUTH=true or unset ADMIN_ALLOW_PUBLIC for production",
+            "ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock",
           ]
         : []),
       ...(!stripeWebhook

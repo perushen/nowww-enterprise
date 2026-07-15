@@ -12,12 +12,13 @@ export function adminEmails(): string[] {
 }
 
 export function isPublicAdminAllowed() {
-  // Hard lock
+  // Hard lock always wins
   if (process.env.ADMIN_REQUIRE_AUTH === "true") return false;
 
-  // Production: closed by default (enterprise). Opt-in only via ADMIN_ALLOW_PUBLIC.
+  // Production enterprise: admin is NEVER public unless ENTERPRISE_DEMO=true
+  // (ADMIN_ALLOW_PUBLIC alone is ignored in production — too easy to leave open)
   if (process.env.VERCEL_ENV === "production") {
-    return process.env.ADMIN_ALLOW_PUBLIC === "true";
+    return process.env.ENTERPRISE_DEMO === "true";
   }
 
   // Local / preview without Supabase: open demo console

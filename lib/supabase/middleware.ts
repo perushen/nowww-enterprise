@@ -10,6 +10,10 @@ function adminEmails() {
 
 function requireAdminAuth() {
   if (process.env.ADMIN_REQUIRE_AUTH === "true") return true;
+  // Sales/demo escape hatch only
+  if (process.env.ENTERPRISE_DEMO === "true") return false;
+  // Production always protects admin routes
+  if (process.env.VERCEL_ENV === "production") return true;
   if (process.env.ADMIN_ALLOW_PUBLIC === "true") return false;
   // If Supabase configured, protect admin by default
   return Boolean(

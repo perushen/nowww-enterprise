@@ -66,20 +66,23 @@ export async function GET(req: Request) {
   );
 
   try {
-    const admin = await getAdminSession(req);
-    if (admin.ok) {
+    const identity = await resolveIdentity(req);
+
+    // Signed-in platform admin always sees all (OTP stripped)
+    if (identity?.role === "ADMIN") {
       const bookings = await listBookings(take, { includeOtp: false });
       return jsonOk({ bookings, scope: "admin" });
     }
 
-    const identity = await resolveIdentity(req);
+    // Explicit public-admin demo mode (local / ENTERPRISE_DEMO only)
+    const admin = await getAdminSession(req);
+    if (admin.ok && admin.reason === "public_admin") {
+      const bookings = await listBookings(take, { includeOtp: false });
+      return jsonOk({ bookings, scope: "admin" });
+    }
+
     if (!identity) {
       return jsonOk({ bookings: [], scope: "anonymous" });
-    }
-
-    if (identity.role === "ADMIN") {
-      const bookings = await listBookings(take, { includeOtp: false });
-      return jsonOk({ bookings, scope: "admin" });
     }
 
     const bookings = await listBookings(take, {
