@@ -4,6 +4,7 @@ const tones: Record<string, string> = {
   PENDING: "bg-amber-500/15 text-amber-300 ring-amber-500/20",
   ASSIGNED: "bg-sky-500/15 text-sky-300 ring-sky-500/20",
   IN_PROGRESS: "bg-primary/15 text-primary ring-primary/25",
+  ARRIVED: "bg-violet-500/15 text-violet-300 ring-violet-500/20",
   COMPLETED: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/20",
   CANCELLED: "bg-red-500/15 text-red-300 ring-red-500/20",
   UNPAID: "bg-amber-500/15 text-amber-300 ring-amber-500/20",

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { getErrorMessage } from "@/lib/api";
+import { publicBookingForDriver } from "@/lib/otp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,9 @@ export async function GET(req: Request) {
     include: {
       user: { select: { name: true, email: true, phone: true } },
       bookings: {
-        where: { status: { in: ["ASSIGNED", "IN_PROGRESS"] } },
+        where: {
+          status: { in: ["ASSIGNED", "IN_PROGRESS", "ARRIVED"] },
+        },
         orderBy: { createdAt: "desc" },
         take: 10,
         include: {
@@ -37,7 +40,13 @@ export async function GET(req: Request) {
     );
   }
 
-  return NextResponse.json({ driver, onboarded: true });
+  return NextResponse.json({
+    driver: {
+      ...driver,
+      bookings: driver.bookings.map(publicBookingForDriver),
+    },
+    onboarded: true,
+  });
 }
 
 export async function PATCH(req: Request) {

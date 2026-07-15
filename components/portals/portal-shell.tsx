@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/site/logo";
+import { NotificationBell } from "@/components/site/notification-bell";
 import { cn } from "@/lib/utils";
 
 export function PortalShell({
@@ -41,6 +42,7 @@ export function PortalShell({
             </span>
           </div>
           <div className="flex items-center gap-2 text-sm">
+            <NotificationBell compact />
             <span className="hidden max-w-[140px] truncate text-zinc-500 sm:inline">
               {session.name || session.email || "Guest"}
             </span>

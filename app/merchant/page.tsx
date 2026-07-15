@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Bell } from "lucide-react";
 import { PortalShell } from "@/components/portals/portal-shell";
 import { Button } from "@/components/ui/button";
 import { useSession, apiFetch } from "@/lib/store";
@@ -18,6 +19,15 @@ type Product = {
   price: number;
   category: string;
   available: boolean;
+};
+
+type Notif = {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  read: boolean;
+  createdAt: string;
 };
 
 export default function MerchantPortalPage() {
@@ -37,6 +47,7 @@ export default function MerchantPortalPage() {
     weekDemand: number;
     weekGmvPaid: number;
   } | null>(null);
+  const [orderAlerts, setOrderAlerts] = useState<Notif[]>([]);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [category, setCategory] = useState("Beauty");
@@ -48,7 +59,10 @@ export default function MerchantPortalPage() {
   const refresh = useCallback(async () => {
     if (!signedIn) return;
     setError(null);
-    const res = await apiFetch("/api/vendors/me");
+    const [res, nRes] = await Promise.all([
+      apiFetch("/api/vendors/me"),
+      apiFetch("/api/notifications?take=12"),
+    ]);
     const data = await res.json();
     if (!res.ok) {
       setError(data.error || "Failed");
@@ -57,10 +71,20 @@ export default function MerchantPortalPage() {
     setVendor(data.vendor);
     setDemand(data.recentDemand || []);
     setMetrics(data.metrics || null);
+
+    if (nRes.ok) {
+      const nData = await nRes.json();
+      const list: Notif[] = (nData.notifications || []).filter(
+        (x: Notif) => x.type === "ORDER_PLACED" || !x.read,
+      );
+      setOrderAlerts(list.slice(0, 8));
+    }
   }, [signedIn]);
 
   useEffect(() => {
     void refresh();
+    const t = setInterval(() => void refresh(), 6000);
+    return () => clearInterval(t);
   }, [refresh]);
 
   async function addProduct(e: React.FormEvent) {
@@ -148,6 +172,23 @@ export default function MerchantPortalPage() {
           <p className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-300">
             {error}
           </p>
+        )}
+
+        {orderAlerts.length > 0 && (
+          <section className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-amber-100">
+              <Bell className="h-4 w-4" />
+              Order alerts
+            </h2>
+            <ul className="space-y-2">
+              {orderAlerts.map((a) => (
+                <li key={a.id} className="text-sm text-amber-50/90">
+                  <span className="font-medium">{a.title}</span>
+                  <span className="text-amber-200/70"> — {a.body}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         <section className="grid gap-6 lg:grid-cols-2">

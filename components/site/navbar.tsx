@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "./logo";
+import { NotificationBell } from "./notification-bell";
 import { useSession } from "@/lib/store";
 import {
   createClient,
@@ -109,6 +110,7 @@ export function Navbar() {
               ⌘K
             </kbd>
           </button>
+          <NotificationBell />
           <Link
             href="/order"
             className="btn-shimmer hidden rounded-full bg-primary px-4 py-2 text-[13px] font-semibold text-black shadow-[0_0_24px_-8px_rgb(0_255_159/0.5)] transition hover:bg-[#33ffb2] sm:inline-flex"

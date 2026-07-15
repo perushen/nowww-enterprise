@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { getErrorMessage } from "@/lib/api";
+import { otpMatches, publicBookingForDriver } from "@/lib/otp";
+import { notifyBookingLifecycle } from "@/lib/notifications";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +44,9 @@ export async function GET(req: Request) {
         user: { select: { name: true, phone: true } },
       },
     });
-    return NextResponse.json({ jobs });
+    return NextResponse.json({
+      jobs: jobs.map(publicBookingForDriver),
+    });
   } catch (err) {
     return NextResponse.json(
       { error: getErrorMessage(err) },
@@ -55,7 +59,8 @@ export async function GET(req: Request) {
  * POST actions:
  * - accept: { action: "accept", bookingId }
  * - start: { action: "start", bookingId } → IN_PROGRESS
- * - complete: { action: "complete", bookingId } → COMPLETED, driver ONLINE
+ * - arrive: { action: "arrive", bookingId } → ARRIVED (outside — customer shares OTP)
+ * - complete: { action: "complete", bookingId, otp? } → COMPLETED (OTP required if set)
  * - cancel: { action: "cancel", bookingId } → CANCELLED, driver ONLINE
  */
 export async function POST(req: Request) {
@@ -69,7 +74,8 @@ export async function POST(req: Request) {
 
   let body: {
     bookingId?: string;
-    action?: "accept" | "start" | "complete" | "cancel";
+    action?: "accept" | "start" | "arrive" | "complete" | "cancel";
+    otp?: string;
   };
   try {
     body = await req.json();
@@ -85,6 +91,7 @@ export async function POST(req: Request) {
   try {
     const driver = await prisma.driver.findUnique({
       where: { userId: identity.userId },
+      include: { user: { select: { name: true } } },
     });
     if (!driver) {
       return NextResponse.json(
@@ -99,6 +106,8 @@ export async function POST(req: Request) {
     if (!booking) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
+
+    const driverName = driver.user?.name || "Captain";
 
     if (action === "accept") {
       if (booking.driverId || booking.status !== "PENDING") {
@@ -125,14 +134,21 @@ export async function POST(req: Request) {
         }),
       ]);
 
+      await notifyBookingLifecycle({
+        userId: booking.userId,
+        bookingId: booking.id,
+        event: "ASSIGNED",
+        driverName,
+      });
+
       return NextResponse.json({
-        booking: updatedBooking,
+        booking: publicBookingForDriver(updatedBooking),
         driver: updatedDriver,
         action: "accept",
       });
     }
 
-    // start / complete / cancel require ownership
+    // start / arrive / complete / cancel require ownership
     if (booking.driverId !== driver.id) {
       return NextResponse.json(
         { error: "Not your assignment" },
@@ -152,20 +168,85 @@ export async function POST(req: Request) {
         data: { status: "IN_PROGRESS" },
         include: { user: { select: { name: true, phone: true } } },
       });
-      return NextResponse.json({ booking: updated, action: "start" });
+
+      await notifyBookingLifecycle({
+        userId: booking.userId,
+        bookingId: booking.id,
+        event: "IN_PROGRESS",
+        driverName,
+      });
+
+      return NextResponse.json({
+        booking: publicBookingForDriver(updated),
+        action: "start",
+      });
+    }
+
+    if (action === "arrive") {
+      if (!["ASSIGNED", "IN_PROGRESS", "ARRIVED"].includes(booking.status)) {
+        return NextResponse.json(
+          { error: "Cannot mark arrived for this trip" },
+          { status: 400 },
+        );
+      }
+      const updated = await prisma.booking.update({
+        where: { id: booking.id },
+        data: { status: "ARRIVED" },
+        include: { user: { select: { name: true, phone: true } } },
+      });
+
+      await notifyBookingLifecycle({
+        userId: booking.userId,
+        bookingId: booking.id,
+        event: "ARRIVED",
+        driverName,
+        otpCode: booking.otpCode,
+      });
+
+      return NextResponse.json({
+        booking: publicBookingForDriver(updated),
+        action: "arrive",
+        message: "Customer notified — ask for OTP to complete",
+      });
     }
 
     if (action === "complete") {
-      if (!["ASSIGNED", "IN_PROGRESS"].includes(booking.status)) {
+      if (
+        !["ASSIGNED", "IN_PROGRESS", "ARRIVED"].includes(booking.status)
+      ) {
         return NextResponse.json(
           { error: "Cannot complete this trip" },
           { status: 400 },
         );
       }
+
+      // OTP required when code exists and not yet verified
+      if (booking.otpCode && !booking.otpVerified) {
+        const code = String(body.otp || "").trim();
+        if (!code) {
+          return NextResponse.json(
+            {
+              error: "Customer OTP required to complete",
+              requiresOtp: true,
+            },
+            { status: 400 },
+          );
+        }
+        if (!otpMatches(booking.otpCode, code)) {
+          return NextResponse.json(
+            { error: "Incorrect OTP", requiresOtp: true },
+            { status: 400 },
+          );
+        }
+      }
+
       const [updatedBooking, updatedDriver] = await prisma.$transaction([
         prisma.booking.update({
           where: { id: booking.id },
-          data: { status: "COMPLETED" },
+          data: {
+            status: "COMPLETED",
+            otpVerified: true,
+          },
           include: { user: { select: { name: true, phone: true } } },
         }),
         prisma.driver.update({
@@ -173,8 +254,16 @@ export async function POST(req: Request) {
           data: { status: "ONLINE" },
         }),
       ]);
+
+      await notifyBookingLifecycle({
+        userId: booking.userId,
+        bookingId: booking.id,
+        event: "COMPLETED",
+        driverName,
+      });
+
       return NextResponse.json({
-        booking: updatedBooking,
+        booking: publicBookingForDriver(updatedBooking),
         driver: updatedDriver,
         action: "complete",
         earnings: updatedBooking.total,
@@ -198,8 +287,15 @@ export async function POST(req: Request) {
           data: { status: "ONLINE" },
         }),
       ]);
+
+      await notifyBookingLifecycle({
+        userId: booking.userId,
+        bookingId: booking.id,
+        event: "CANCELLED",
+      });
+
       return NextResponse.json({
-        booking: updatedBooking,
+        booking: publicBookingForDriver(updatedBooking),
         driver: updatedDriver,
         action: "cancel",
       });

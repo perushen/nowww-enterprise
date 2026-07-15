@@ -20,6 +20,8 @@
 | 16 | CI pipeline | **DONE** | `.github/workflows/ci.yml` |
 | 17 | Smoke tests + env validation | **DONE** | `npm run smoke`, `npm run env:check` |
 | 18 | Ops runbooks | **DONE** | `docs/OPS.md` |
+| 19 | Multi-step join/onboarding (customer, captain, merchant) | **DONE** | `/join`, `/onboard/*` |
+| 20 | Trip OTP handover + in-app notifications | **DONE** | `lib/otp.ts`, `lib/notifications.ts`, `smoke:notify` |
 
 ## What still needs *your* accounts (code is ready)
 
@@ -39,6 +41,7 @@ npm run build
 npm run env:check
 # with dev server up:
 npm run smoke
+npm run smoke:notify   # OTP + notifications E2E
 curl http://localhost:3000/api/health
 ```
 

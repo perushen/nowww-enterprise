@@ -76,6 +76,9 @@ NEXT_PUBLIC_MAPBOX_TOKEN=pk....
 | `/order` | Universal multi-service booker |
 | `/track/[id]` | Live tracking map for a booking |
 | `/auth/sign-in` | Supabase or demo auth |
+| `/join` | Portal hub → customer / captain / merchant onboarding |
+| `/onboard/*` | Multi-step Careem/Uber-style onboarding flows |
+| `/customer` · `/driver` · `/merchant` | Role portals (jobs, catalogue, OTP complete) |
 | `/checkout/success` | Stripe / demo success |
 | `/admin` | Live ops dashboard |
 
@@ -86,6 +89,8 @@ NEXT_PUBLIC_MAPBOX_TOKEN=pk....
 | POST | `/api/ai/recommend` | Grok recommendations |
 | GET/POST | `/api/bookings` | List / create bookings |
 | GET/PATCH | `/api/bookings/[id]` | Booking detail / status |
+| POST | `/api/bookings/[id]/otp` | Verify / resend handover OTP |
+| GET/PATCH | `/api/notifications` | In-app alerts (job, order, lifecycle) |
 | POST | `/api/checkout` | Stripe session or demo pay |
 | GET | `/api/checkout/confirm` | Confirm Stripe session |
 | POST | `/api/webhooks/stripe` | Stripe events |
@@ -127,6 +132,8 @@ $env:EXPO_PUBLIC_API_URL="http://YOUR_LAN_IP:3000"
 | `npm run db:generate` | Prisma client |
 | `npm run db:seed` | Seed demo data |
 | `npm run db:patch` | SQL patch for payment columns |
+| `npm run smoke` | API smoke tests |
+| `npm run smoke:notify` | OTP + notification fanout E2E |
 | `npm run mobile` | Expo |
 
 ## Architecture notes

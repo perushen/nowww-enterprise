@@ -43,6 +43,17 @@ export async function POST(req: Request, { params }: Params) {
       return b;
     });
 
+    try {
+      const { notifyBookingLifecycle } = await import("@/lib/notifications");
+      await notifyBookingLifecycle({
+        userId: booking.userId,
+        bookingId: booking.id,
+        event: "CANCELLED",
+      });
+    } catch {
+      /* non-blocking */
+    }
+
     return jsonOk({ booking: updated });
   } catch (err) {
     return jsonError(getErrorMessage(err, "Cancel failed"), 500);

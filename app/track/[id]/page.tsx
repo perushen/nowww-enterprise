@@ -10,6 +10,9 @@ import {
   Phone,
   Check,
   Circle,
+  ShieldCheck,
+  Copy,
+  RefreshCw,
 } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { LiveMap } from "@/components/map/live-map";
@@ -19,6 +22,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Money } from "@/components/ui/money";
 import { asPlace, formatRelative } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { useSession } from "@/lib/store";
 
 type Booking = {
   id: string;
@@ -29,6 +33,8 @@ type Booking = {
   createdAt: string;
   pickup?: unknown;
   dropoff?: unknown;
+  otpCode?: string | null;
+  otpVerified?: boolean;
   driver?: {
     vehicle?: string;
     user?: { name?: string; phone?: string };
@@ -41,6 +47,7 @@ const TIMELINE = [
   { key: "PENDING", label: "Request received" },
   { key: "ASSIGNED", label: "Captain assigned" },
   { key: "IN_PROGRESS", label: "Trip / delivery in progress" },
+  { key: "ARRIVED", label: "Outside — handover OTP" },
   { key: "COMPLETED", label: "Completed" },
 ] as const;
 
@@ -53,11 +60,15 @@ function timelineIndex(status: string) {
 export default function TrackPage() {
   const params = useParams();
   const router = useRouter();
+  const session = useSession();
   const id = String(params.id || "");
   const [booking, setBooking] = useState<Booking | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [outsideBanner, setOutsideBanner] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -68,7 +79,35 @@ export default function TrackPage() {
         const res = await fetch(`/api/bookings/${id}`, { cache: "no-store" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Not found");
-        if (!cancelled) setBooking(data.booking);
+        if (!cancelled) {
+          const b = data.booking as Booking;
+          setBooking((prev) => {
+            if (
+              prev &&
+              prev.status !== "ARRIVED" &&
+              b.status === "ARRIVED"
+            ) {
+              setOutsideBanner(true);
+              if (
+                typeof window !== "undefined" &&
+                "Notification" in window &&
+                Notification.permission === "granted"
+              ) {
+                try {
+                  new Notification("Outside — share your OTP", {
+                    body: b.otpCode
+                      ? `Captain arrived. Code ${b.otpCode}`
+                      : "Your captain is outside.",
+                    tag: `arrived-${b.id}`,
+                  });
+                } catch {
+                  /* ignore */
+                }
+              }
+            }
+            return b;
+          });
+        }
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : "Failed");
@@ -79,7 +118,7 @@ export default function TrackPage() {
     }
 
     void load();
-    const t = setInterval(() => void load(), 5000);
+    const t = setInterval(() => void load(), 4000);
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -103,12 +142,53 @@ export default function TrackPage() {
     }
   }
 
+  async function resendOtp() {
+    if (!booking) return;
+    setOtpBusy(true);
+    try {
+      const res = await fetch(`/api/bookings/${booking.id}/otp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session.userId ? { "X-Nowww-User-Id": session.userId } : {}),
+        },
+        body: JSON.stringify({ action: "resend" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Resend failed");
+      if (data.otpCode) {
+        setBooking((b) =>
+          b ? { ...b, otpCode: data.otpCode, otpVerified: false } : b,
+        );
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Resend failed");
+    } finally {
+      setOtpBusy(false);
+    }
+  }
+
+  async function copyOtp() {
+    if (!booking?.otpCode) return;
+    try {
+      await navigator.clipboard.writeText(booking.otpCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* ignore */
+    }
+  }
+
   const pickup = asPlace(booking?.pickup);
   const dropoff = asPlace(booking?.dropoff);
   const step = booking ? timelineIndex(booking.status) : 0;
   const canCancel =
-    booking &&
+    booking && !["COMPLETED", "CANCELLED"].includes(booking.status);
+  const showOtp =
+    booking?.otpCode &&
+    !booking.otpVerified &&
     !["COMPLETED", "CANCELLED"].includes(booking.status);
+  const isOutside = booking?.status === "ARRIVED";
 
   return (
     <AppShell>
@@ -140,11 +220,27 @@ export default function TrackPage() {
 
         {booking && (
           <div className="space-y-5">
+            {(isOutside || outsideBanner) && (
+              <div className="rounded-2xl border border-violet-400/40 bg-violet-500/15 px-4 py-3 text-sm text-violet-100">
+                <p className="font-semibold">Captain / order is outside</p>
+                <p className="mt-1 text-violet-200/80">
+                  Live tracking shows them at your pin. Share your OTP only when
+                  you meet them face-to-face.
+                </p>
+              </div>
+            )}
+
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={booking.status} />
                 {booking.paymentStatus && (
                   <StatusBadge status={booking.paymentStatus} />
+                )}
+                {booking.otpVerified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/20">
+                    <ShieldCheck className="h-3 w-3" />
+                    OTP verified
+                  </span>
                 )}
               </div>
               <h1 className="mt-2 text-3xl font-bold tracking-tight">
@@ -156,6 +252,53 @@ export default function TrackPage() {
                 {formatRelative(booking.createdAt)}
               </p>
             </div>
+
+            {showOtp && (
+              <div className="card-surface border border-primary/25 bg-primary/5 p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                      Handover OTP
+                    </p>
+                    <p className="mt-1 text-sm text-zinc-400">
+                      Show this code to your captain when they arrive — never
+                      share in chat with strangers.
+                    </p>
+                  </div>
+                  <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
+                </div>
+                <div className="mt-4 flex items-center gap-3">
+                  <p className="font-mono text-4xl font-bold tracking-[0.35em] text-white">
+                    {booking.otpCode}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void copyOtp()}
+                    className="rounded-full border border-white/10 p-2 text-zinc-400 transition hover:text-white"
+                    aria-label="Copy OTP"
+                  >
+                    <Copy className="h-4 w-4" />
+                  </button>
+                </div>
+                {copied && (
+                  <p className="mt-2 text-xs text-primary">Copied</p>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-4"
+                  disabled={otpBusy}
+                  onClick={() => void resendOtp()}
+                >
+                  {otpBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4" />
+                  )}
+                  New code
+                </Button>
+              </div>
+            )}
 
             {/* Uber-style status timeline */}
             <div className="card-surface p-5">
@@ -236,6 +379,7 @@ export default function TrackPage() {
                     </p>
                     <p className="text-xs text-zinc-500">
                       {booking.driver.vehicle}
+                      {isOutside ? " · Outside now" : ""}
                     </p>
                   </div>
                   <button

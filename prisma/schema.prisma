@@ -11,18 +11,19 @@ datasource db {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  phone         String    @unique
+  id            String         @id @default(cuid())
+  email         String         @unique
+  phone         String         @unique
   name          String
-  role          Role      @default(USER)
+  role          Role           @default(USER)
   address       Json?
-  supabaseId    String?   @unique
-  createdAt     DateTime  @default(now())
+  supabaseId    String?        @unique
+  createdAt     DateTime       @default(now())
   orders        Order[]
   bookings      Booking[]
   vendorProfile Vendor?
   driverProfile Driver?
+  notifications Notification[]
 }
 
 model Vendor {
@@ -35,7 +36,6 @@ model Vendor {
 }
 
 model Product {
-  // Groceries, rides, etc.
   id        String  @id @default(cuid())
   vendorId  String
   name      String
@@ -70,23 +70,40 @@ model Driver {
 model Booking {
   id                    String         @id @default(cuid())
   userId                String
-  type                  ServiceType // RIDE, DELIVERY, HOTEL, FLIGHT, PHARMACY, etc.
+  type                  ServiceType
   status                BookingStatus  @default(PENDING)
   pickup                Json?
   dropoff               Json?
   total                 Float
   currency              String         @default("zar")
   paymentStatus         PaymentStatus  @default(UNPAID)
-  paymentProvider       String? // stripe | ozow | demo
+  paymentProvider       String?
   stripeSessionId       String?        @unique
   stripePaymentIntentId String?
   ozowTransactionId     String?        @unique
   ozowReference         String?        @unique
-  aiAgentLog            Json? // Agentic reasoning trace
+  aiAgentLog            Json?
   driverId              String?
+  /** 4-digit trip/order handover OTP (Uber/Careem style) */
+  otpCode               String?
+  otpVerified           Boolean        @default(false)
   createdAt             DateTime       @default(now())
   user                  User           @relation(fields: [userId], references: [id])
   driver                Driver?        @relation(fields: [driverId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  type      String
+  read      Boolean  @default(false)
+  data      Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
 }
 
 enum Role {
@@ -128,6 +145,7 @@ enum BookingStatus {
   PENDING
   ASSIGNED
   IN_PROGRESS
+  ARRIVED
   COMPLETED
   CANCELLED
 }

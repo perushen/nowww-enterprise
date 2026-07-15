@@ -78,7 +78,13 @@ export async function createBooking(input: CreateBookingInput) {
     name: input.userName,
   });
 
-  return prisma.booking.create({
+  // Lazy import to avoid circular deps
+  const { generateOtp } = await import("@/lib/otp");
+  const { fanoutBookingCreated } = await import("@/lib/notifications");
+
+  const otpCode = generateOtp(4);
+
+  const booking = await prisma.booking.create({
     data: {
       userId: user.id,
       type: input.type,
@@ -89,11 +95,24 @@ export async function createBooking(input: CreateBookingInput) {
       pickup: input.pickup ?? undefined,
       dropoff: input.dropoff ?? undefined,
       aiAgentLog: input.aiAgentLog ?? undefined,
+      otpCode,
+      otpVerified: false,
     },
     include: {
       user: { select: { id: true, name: true, email: true, phone: true } },
     },
   });
+
+  const notify = await fanoutBookingCreated({
+    id: booking.id,
+    type: booking.type,
+    total: booking.total,
+    userId: booking.userId,
+    pickup: booking.pickup,
+    otpCode: booking.otpCode,
+  });
+
+  return Object.assign(booking, { notify });
 }
 
 export async function listBookings(take = 50) {

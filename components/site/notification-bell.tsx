@@ -1,0 +1,228 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Bell, CheckCheck, Loader2 } from "lucide-react";
+import { useSession, apiFetch } from "@/lib/store";
+import { cn, formatRelative } from "@/lib/utils";
+
+type Notif = {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  read: boolean;
+  createdAt: string;
+  data?: { bookingId?: string } | null;
+};
+
+export function NotificationBell({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
+  const session = useSession();
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<Notif[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const seenRef = useRef<Set<string>>(new Set());
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const signedIn = Boolean(session.userId);
+
+  const load = useCallback(async () => {
+    if (!signedIn) return;
+    try {
+      const res = await apiFetch("/api/notifications?take=15");
+      if (!res.ok) return;
+      const data = await res.json();
+      const list: Notif[] = data.notifications || [];
+      setItems(list);
+      setUnread(data.unreadCount ?? list.filter((n) => !n.read).length);
+
+      // Browser push-style toast for brand-new unread alerts
+      if (typeof window !== "undefined" && "Notification" in window) {
+        for (const n of list) {
+          if (n.read || seenRef.current.has(n.id)) continue;
+          seenRef.current.add(n.id);
+          if (Notification.permission === "granted") {
+            try {
+              new Notification(n.title, {
+                body: n.body,
+                tag: n.id,
+                icon: "/nowww-icon.png",
+              });
+            } catch {
+              /* ignore */
+            }
+          }
+        }
+      }
+    } catch {
+      /* quiet */
+    }
+  }, [signedIn]);
+
+  useEffect(() => {
+    void load();
+    if (!signedIn) return;
+    const t = setInterval(() => void load(), 8000);
+    return () => clearInterval(t);
+  }, [load, signedIn]);
+
+  useEffect(() => {
+    function onDoc(e: MouseEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    if (open) document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  async function requestPush() {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission === "default") {
+      await Notification.requestPermission();
+    }
+  }
+
+  async function markAllRead() {
+    setLoading(true);
+    try {
+      await apiFetch("/api/notifications", {
+        method: "PATCH",
+        body: JSON.stringify({ all: true }),
+      });
+      setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+      setUnread(0);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function markOne(id: string) {
+    await apiFetch("/api/notifications", {
+      method: "PATCH",
+      body: JSON.stringify({ id }),
+    });
+    setItems((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
+    );
+    setUnread((u) => Math.max(0, u - 1));
+  }
+
+  if (!signedIn) return null;
+
+  return (
+    <div ref={rootRef} className={cn("relative", className)}>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen((o) => !o);
+          void requestPush();
+        }}
+        className={cn(
+          "relative flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/30 text-zinc-300 transition hover:border-white/20 hover:text-white",
+          compact && "h-8 w-8",
+        )}
+        aria-label="Notifications"
+      >
+        <Bell className="h-4 w-4" />
+        {unread > 0 && (
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-black">
+            {unread > 9 ? "9+" : unread}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 shadow-2xl backdrop-blur-xl">
+          <div className="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
+            <p className="text-sm font-semibold">Alerts</p>
+            <button
+              type="button"
+              disabled={loading || unread === 0}
+              onClick={() => void markAllRead()}
+              className="inline-flex items-center gap-1 text-[11px] text-zinc-500 transition hover:text-primary disabled:opacity-40"
+            >
+              {loading ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <CheckCheck className="h-3 w-3" />
+              )}
+              Mark all read
+            </button>
+          </div>
+          <ul className="max-h-80 overflow-y-auto">
+            {items.length === 0 ? (
+              <li className="px-4 py-8 text-center text-sm text-zinc-500">
+                No alerts yet
+              </li>
+            ) : (
+              items.map((n) => {
+                const bookingId =
+                  n.data &&
+                  typeof n.data === "object" &&
+                  "bookingId" in n.data
+                    ? String(
+                        (n.data as { bookingId?: string }).bookingId || "",
+                      )
+                    : "";
+                const inner = (
+                  <div className="min-w-0">
+                    <p
+                      className={cn(
+                        "text-sm font-medium",
+                        n.read ? "text-zinc-400" : "text-white",
+                      )}
+                    >
+                      {n.title}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-xs text-zinc-500">
+                      {n.body}
+                    </p>
+                    <p className="mt-1 text-[10px] text-zinc-600">
+                      {formatRelative(n.createdAt)} · {n.type}
+                    </p>
+                  </div>
+                );
+                return (
+                  <li
+                    key={n.id}
+                    className={cn(
+                      "border-b border-white/5 px-3 py-2.5 transition hover:bg-white/5",
+                      !n.read && "bg-primary/5",
+                    )}
+                  >
+                    {bookingId ? (
+                      <Link
+                        href={`/track/${bookingId}`}
+                        onClick={() => {
+                          void markOne(n.id);
+                          setOpen(false);
+                        }}
+                        className="block"
+                      >
+                        {inner}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        className="w-full text-left"
+                        onClick={() => void markOne(n.id)}
+                      >
+                        {inner}
+                      </button>
+                    )}
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}

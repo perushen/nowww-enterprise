@@ -10,6 +10,8 @@ import {
   Play,
   Wallet,
   Loader2,
+  MapPinned,
+  Bell,
 } from "lucide-react";
 import { PortalShell } from "@/components/portals/portal-shell";
 import { Button } from "@/components/ui/button";
@@ -31,6 +33,7 @@ type Job = {
   paymentStatus?: string;
   pickup?: unknown;
   dropoff?: unknown;
+  otpVerified?: boolean;
   user?: { name: string; phone: string };
 };
 
@@ -39,6 +42,15 @@ type Earnings = {
   week: { trips: number; gross: number; net: number };
   allTime: { trips: number; gross: number; net: number };
   keepRate: number;
+};
+
+type Notif = {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  read: boolean;
+  createdAt: string;
 };
 
 export default function DriverPortalPage() {
@@ -52,8 +64,10 @@ export default function DriverPortalPage() {
   } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [earnings, setEarnings] = useState<Earnings | null>(null);
+  const [alerts, setAlerts] = useState<Notif[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
 
   const signedIn = Boolean(session.userId && session.role === "DRIVER");
 
@@ -61,10 +75,11 @@ export default function DriverPortalPage() {
     if (!signedIn) return;
     setError(null);
     try {
-      const [me, j, e] = await Promise.all([
+      const [me, j, e, n] = await Promise.all([
         apiFetch("/api/drivers/me"),
         apiFetch("/api/drivers/jobs"),
         apiFetch("/api/drivers/earnings"),
+        apiFetch("/api/notifications?take=8"),
       ]);
       const meData = await me.json();
       if (me.ok) setDriver(meData.driver);
@@ -75,6 +90,14 @@ export default function DriverPortalPage() {
 
       const eData = await e.json();
       if (e.ok) setEarnings(eData.earnings);
+
+      const nData = await n.json();
+      if (n.ok) {
+        const list: Notif[] = (nData.notifications || []).filter(
+          (x: Notif) => x.type === "JOB_REQUEST" || !x.read,
+        );
+        setAlerts(list.slice(0, 6));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed");
     }
@@ -82,7 +105,7 @@ export default function DriverPortalPage() {
 
   useEffect(() => {
     void refresh();
-    const t = setInterval(() => void refresh(), 6000);
+    const t = setInterval(() => void refresh(), 5000);
     return () => clearInterval(t);
   }, [refresh]);
 
@@ -109,17 +132,29 @@ export default function DriverPortalPage() {
 
   async function jobAction(
     bookingId: string,
-    action: "accept" | "start" | "complete" | "cancel",
+    action: "accept" | "start" | "arrive" | "complete" | "cancel",
+    otp?: string,
   ) {
     setBusy(true);
     setError(null);
     try {
       const res = await apiFetch("/api/drivers/jobs", {
         method: "POST",
-        body: JSON.stringify({ bookingId, action }),
+        body: JSON.stringify({
+          bookingId,
+          action,
+          ...(otp ? { otp } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Action failed");
+      if (action === "complete") {
+        setOtpInputs((s) => {
+          const next = { ...s };
+          delete next[bookingId];
+          return next;
+        });
+      }
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
@@ -170,6 +205,24 @@ export default function DriverPortalPage() {
             </Button>
           </div>
         </div>
+
+        {/* Job request alerts */}
+        {alerts.length > 0 && (
+          <section className="rounded-2xl border border-sky-400/25 bg-sky-400/10 p-4">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-sky-100">
+              <Bell className="h-4 w-4" />
+              Live job alerts
+            </h2>
+            <ul className="space-y-2">
+              {alerts.map((a) => (
+                <li key={a.id} className="text-sm text-sky-50/90">
+                  <span className="font-medium">{a.title}</span>
+                  <span className="text-sky-200/70"> — {a.body}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* Earnings - Careem/Uber style */}
         {earnings && (
@@ -237,6 +290,9 @@ export default function DriverPortalPage() {
               {(driver?.bookings || []).map((j) => {
                 const pickup = asPlace(j.pickup);
                 const dropoff = asPlace(j.dropoff);
+                const needsOtp = ["ARRIVED", "IN_PROGRESS", "ASSIGNED"].includes(
+                  j.status,
+                );
                 return (
                   <li key={j.id} className="card-surface space-y-4 p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -261,6 +317,27 @@ export default function DriverPortalPage() {
                         {dropoff?.address || "Dropoff"}
                       </p>
                     </div>
+
+                    {needsOtp && (
+                      <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+                        <p className="mb-2 text-xs text-zinc-500">
+                          Enter customer handover OTP to complete
+                        </p>
+                        <input
+                          className="input-field font-mono tracking-[0.3em]"
+                          placeholder="····"
+                          maxLength={6}
+                          value={otpInputs[j.id] || ""}
+                          onChange={(e) =>
+                            setOtpInputs((s) => ({
+                              ...s,
+                              [j.id]: e.target.value.replace(/\D/g, ""),
+                            }))
+                          }
+                        />
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap gap-2">
                       {j.status === "ASSIGNED" && (
                         <Button
@@ -275,11 +352,35 @@ export default function DriverPortalPage() {
                       {["ASSIGNED", "IN_PROGRESS"].includes(j.status) && (
                         <Button
                           size="sm"
+                          variant="outline"
                           disabled={busy}
-                          onClick={() => void jobAction(j.id, "complete")}
+                          onClick={() => void jobAction(j.id, "arrive")}
+                        >
+                          <MapPinned className="h-4 w-4" />
+                          I&apos;m outside
+                        </Button>
+                      )}
+                      {["ASSIGNED", "IN_PROGRESS", "ARRIVED"].includes(
+                        j.status,
+                      ) && (
+                        <Button
+                          size="sm"
+                          disabled={
+                            busy ||
+                            (needsOtp &&
+                              !j.otpVerified &&
+                              (otpInputs[j.id] || "").length < 4)
+                          }
+                          onClick={() =>
+                            void jobAction(
+                              j.id,
+                              "complete",
+                              otpInputs[j.id],
+                            )
+                          }
                         >
                           <CheckCircle2 className="h-4 w-4" />
-                          Complete
+                          Complete + OTP
                         </Button>
                       )}
                       <Button

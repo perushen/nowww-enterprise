@@ -1,0 +1,79 @@
+import { prisma } from "@/lib/prisma";
+import { resolveIdentity } from "@/lib/auth/identity";
+import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/** List in-app notifications for the signed-in user */
+export async function GET(req: Request) {
+  const identity = await resolveIdentity(req);
+  if (!identity) return jsonError("Unauthorized", 401);
+
+  const url = new URL(req.url);
+  const take = Math.min(
+    50,
+    Math.max(1, Number(url.searchParams.get("take") || 20)),
+  );
+  const unreadOnly = url.searchParams.get("unread") === "1";
+
+  try {
+    const where = {
+      userId: identity.userId,
+      ...(unreadOnly ? { read: false } : {}),
+    };
+
+    const [notifications, unreadCount] = await Promise.all([
+      prisma.notification.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take,
+      }),
+      prisma.notification.count({
+        where: { userId: identity.userId, read: false },
+      }),
+    ]);
+
+    return jsonOk({ notifications, unreadCount });
+  } catch (err) {
+    return jsonError(getErrorMessage(err, "Failed to load notifications"), 500);
+  }
+}
+
+/** Mark notification(s) as read — body: { id? } or { all: true } */
+export async function PATCH(req: Request) {
+  const identity = await resolveIdentity(req);
+  if (!identity) return jsonError("Unauthorized", 401);
+
+  let body: { id?: string; all?: boolean };
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON", 400);
+  }
+
+  try {
+    if (body.all) {
+      const result = await prisma.notification.updateMany({
+        where: { userId: identity.userId, read: false },
+        data: { read: true },
+      });
+      return jsonOk({ updated: result.count });
+    }
+
+    if (!body.id) return jsonError("id or all required", 400);
+
+    const n = await prisma.notification.findFirst({
+      where: { id: body.id, userId: identity.userId },
+    });
+    if (!n) return jsonError("Not found", 404);
+
+    const updated = await prisma.notification.update({
+      where: { id: n.id },
+      data: { read: true },
+    });
+    return jsonOk({ notification: updated });
+  } catch (err) {
+    return jsonError(getErrorMessage(err, "Update failed"), 500);
+  }
+}
