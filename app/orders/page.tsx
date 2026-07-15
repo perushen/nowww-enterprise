@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Money } from "@/components/ui/money";
 import { formatRelative, asPlace } from "@/lib/utils";
+import { apiFetch, useSession } from "@/lib/store";
 
 type Booking = {
   id: string;
@@ -25,6 +26,7 @@ type Booking = {
 };
 
 export default function OrdersPage() {
+  const session = useSession();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +35,8 @@ export default function OrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/bookings?take=40", { cache: "no-store" });
+      // apiFetch attaches demo identity headers when signed in
+      const res = await apiFetch("/api/bookings?take=40");
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load");
       setBookings(data.bookings ?? []);
@@ -46,7 +49,7 @@ export default function OrdersPage() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, session.userId]);
 
   const totals = useMemo(() => {
     const paid = bookings

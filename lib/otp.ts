@@ -33,3 +33,19 @@ export function publicBookingsForDriver<T extends { otpCode?: string | null }>(
 ): Array<Omit<T, "otpCode"> & { otpCode?: undefined }> {
   return bookings.map(publicBookingForDriver);
 }
+
+/** Never expose OTP in list/admin bulk responses */
+export function stripOtpFields<T extends { otpCode?: string | null }>(
+  booking: T,
+): Omit<T, "otpCode"> & { otpCode?: null } {
+  if (!booking || typeof booking !== "object") return booking as never;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { otpCode: _otp, ...rest } = booking;
+  return { ...rest, otpCode: null } as Omit<T, "otpCode"> & { otpCode?: null };
+}
+
+export function stripOtpFromList<T extends { otpCode?: string | null }>(
+  bookings: T[],
+) {
+  return bookings.map(stripOtpFields);
+}

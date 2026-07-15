@@ -87,10 +87,21 @@ App bookings still use Prisma Postgres; Supabase holds identity (`profiles`). `/
 
 | Config | Behaviour |
 | --- | --- |
-| No Supabase | Admin open (local demo) |
+| No Supabase (local) | Admin open (local demo) |
 | Supabase + default | Admin requires login + `ADMIN_EMAILS` |
-| `ADMIN_ALLOW_PUBLIC=true` | Admin open even with Supabase |
-| `ADMIN_REQUIRE_AUTH=true` | Always require auth for `/admin` |
+| `ADMIN_ALLOW_PUBLIC=true` | Admin open even with Supabase (**not for production enterprise**) |
+| `ADMIN_REQUIRE_AUTH=true` | Always require auth for `/admin` + `/api/stats|users|vendors` |
+| `VERCEL_ENV=production` | Public admin only if `ADMIN_ALLOW_PUBLIC=true` |
+
+### Production enterprise checklist
+
+1. Unset `ADMIN_ALLOW_PUBLIC` (or set `ADMIN_REQUIRE_AUTH=true`)
+2. Set `ADMIN_EMAILS` to ops emails
+3. Set `STRIPE_WEBHOOK_SECRET` + webhook → `/api/webhooks/stripe`
+4. Optional: Ozow Instant EFT keys for SA EFT
+5. Confirm `/api/health` → `enterprise.ready: true` and `enterprise.gaps: []`
+
+**Data isolation:** `GET /api/bookings` returns only the caller's bookings (or all for admin). OTP codes are stripped from list/admin bulk responses; customers see OTP on create + track.
 
 ## Mapbox
 

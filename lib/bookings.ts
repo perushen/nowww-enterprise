@@ -115,8 +115,12 @@ export async function createBooking(input: CreateBookingInput) {
   return Object.assign(booking, { notify });
 }
 
-export async function listBookings(take = 50) {
-  return prisma.booking.findMany({
+export async function listBookings(
+  take = 50,
+  opts?: { userId?: string; includeOtp?: boolean },
+) {
+  const rows = await prisma.booking.findMany({
+    where: opts?.userId ? { userId: opts.userId } : undefined,
     orderBy: { createdAt: "desc" },
     take,
     include: {
@@ -133,6 +137,12 @@ export async function listBookings(take = 50) {
       },
     },
   });
+
+  if (opts?.includeOtp) return rows;
+
+  // Enterprise: never leak handover OTP in list/admin bulk payloads
+  const { stripOtpFromList } = await import("@/lib/otp");
+  return stripOtpFromList(rows);
 }
 
 export async function getDashboardStats() {

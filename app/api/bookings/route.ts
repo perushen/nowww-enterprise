@@ -1,5 +1,7 @@
 import { createBooking, isServiceType, listBookings } from "@/lib/bookings";
 import { getErrorMessage, jsonCreated, jsonError, jsonOk } from "@/lib/api";
+import { resolveIdentity } from "@/lib/auth/identity";
+import { getAdminSession } from "@/lib/auth/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,6 +53,12 @@ export async function POST(req: Request) {
   }
 }
 
+/**
+ * List bookings (enterprise-scoped):
+ * - Admin / public-admin: all bookings (OTP stripped)
+ * - Signed-in user: own bookings only (OTP kept for active handover)
+ * - Anonymous: empty list
+ */
 export async function GET(req: Request) {
   const take = Math.min(
     100,
@@ -58,8 +66,27 @@ export async function GET(req: Request) {
   );
 
   try {
-    const bookings = await listBookings(take);
-    return jsonOk({ bookings });
+    const admin = await getAdminSession(req);
+    if (admin.ok) {
+      const bookings = await listBookings(take, { includeOtp: false });
+      return jsonOk({ bookings, scope: "admin" });
+    }
+
+    const identity = await resolveIdentity(req);
+    if (!identity) {
+      return jsonOk({ bookings: [], scope: "anonymous" });
+    }
+
+    if (identity.role === "ADMIN") {
+      const bookings = await listBookings(take, { includeOtp: false });
+      return jsonOk({ bookings, scope: "admin" });
+    }
+
+    const bookings = await listBookings(take, {
+      userId: identity.userId,
+      includeOtp: true,
+    });
+    return jsonOk({ bookings, scope: "self" });
   } catch (err) {
     return jsonError(getErrorMessage(err, "Failed to list bookings"), 500);
   }

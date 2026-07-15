@@ -93,15 +93,45 @@ async function main() {
       if (!res.ok) throw new Error(`status ${res.status}`);
       const data = await res.json();
       if (!Array.isArray(data.bookings)) throw new Error("no bookings array");
+      // Anonymous scope is empty (enterprise isolation)
+      if (data.scope === "anonymous" && data.bookings.length > 0) {
+        throw new Error("anonymous list must be empty");
+      }
+      // Bulk lists must never expose OTP
+      for (const b of data.bookings) {
+        if (b.otpCode) throw new Error("otpCode leaked in list");
+      }
     }),
   );
 
   results.push(
     await check("GET /api/stats", async () => {
       const res = await fetch(`${base}/api/stats`);
+      // 200 when ADMIN_ALLOW_PUBLIC / local demo; 401 when enterprise-locked
+      if (res.status === 401 || res.status === 403) {
+        console.log("  stats locked (enterprise auth) — ok");
+        return;
+      }
       if (!res.ok) throw new Error(`status ${res.status}`);
       const data = await res.json();
       if (!data.stats) throw new Error("no stats");
+      for (const b of data.recentBookings || []) {
+        if (b.otpCode) throw new Error("otpCode leaked in stats");
+      }
+    }),
+  );
+
+  results.push(
+    await check("GET /api/users locked or admin", async () => {
+      const res = await fetch(`${base}/api/users`);
+      if (res.status === 401 || res.status === 403) {
+        console.log("  users locked (enterprise) — ok");
+        return;
+      }
+      if (!res.ok) throw new Error(`status ${res.status}`);
+      // Public admin demo mode only
+      const data = await res.json();
+      if (!Array.isArray(data.users)) throw new Error("no users array");
     }),
   );
 

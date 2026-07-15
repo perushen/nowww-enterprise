@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { integrationFlags, milestoneReport, validateEnv } from "@/lib/env";
+import { isPublicAdminAllowed } from "@/lib/auth/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +28,35 @@ export async function GET() {
   const done = milestones.filter((m) => m.status === "done").length;
   const total = milestones.length;
 
+  const publicAdmin = isPublicAdminAllowed();
+  const stripeWebhook = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim());
+  const enterprise = {
+    adminLocked: !publicAdmin,
+    otpStrippedFromLists: true,
+    bookingsScopedByIdentity: true,
+    stripeWebhookConfigured: stripeWebhook,
+    ozowConfigured: flags.ozow,
+    ready:
+      db === "up" &&
+      flags.database &&
+      flags.stripe &&
+      !publicAdmin &&
+      stripeWebhook,
+    gaps: [
+      ...(publicAdmin
+        ? [
+            "ADMIN_ALLOW_PUBLIC is open — set ADMIN_REQUIRE_AUTH=true or unset ADMIN_ALLOW_PUBLIC for production",
+          ]
+        : []),
+      ...(!stripeWebhook
+        ? ["STRIPE_WEBHOOK_SECRET missing — card payments may not auto-confirm"]
+        : []),
+      ...(!flags.ozow
+        ? ["Ozow Instant EFT not configured (optional for SA EFT)"]
+        : []),
+    ],
+  };
+
   return NextResponse.json({
     ok: db === "up",
     service: "nowww-enterprise",
@@ -34,6 +64,7 @@ export async function GET() {
     db,
     dbError,
     integrations: flags,
+    enterprise,
     env: {
       ok: env.ok,
       missingRequired: env.missingRequired,

@@ -51,8 +51,12 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
+  // Admin console + sensitive bulk APIs (not vendor self-service /api/vendors/me)
   const isAdminRoute =
-    path.startsWith("/admin") || path.startsWith("/api/stats");
+    path.startsWith("/admin") ||
+    path === "/api/stats" ||
+    path === "/api/users" ||
+    path === "/api/vendors";
 
   if (isAdminRoute && requireAdminAuth()) {
     if (!user) {
