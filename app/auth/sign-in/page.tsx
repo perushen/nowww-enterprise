@@ -59,12 +59,23 @@ function SignInForm() {
         if (signUpError) throw signUpError;
 
         if (data.session) {
-          setProfile({ name, email, phone, city: "Durban" });
-          await fetch("/api/auth/sync", {
+          const syncRes = await fetch("/api/auth/sync", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ name, email, phone }),
           }).catch(() => null);
+          const syncData = syncRes
+            ? await syncRes.json().catch(() => null)
+            : null;
+          setProfile({
+            userId: syncData?.user?.id || "",
+            name: syncData?.user?.name || name,
+            email,
+            phone: syncData?.user?.phone || phone,
+            role: syncData?.user?.role || "USER",
+            city: "Durban",
+            onboarded: true,
+          });
           router.push(nextPath.startsWith("/") ? nextPath : "/");
           router.refresh();
           return;
@@ -81,17 +92,22 @@ function SignInForm() {
       });
       if (signInError) throw signInError;
 
-      setProfile({
-        name: name || email.split("@")[0],
-        email,
-        phone,
-        city: "Durban",
-      });
-      await fetch("/api/auth/sync", {
+      const syncRes = await fetch("/api/auth/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, email, phone }),
       }).catch(() => null);
+      const syncData = syncRes ? await syncRes.json().catch(() => null) : null;
+
+      setProfile({
+        userId: syncData?.user?.id || "",
+        name: syncData?.user?.name || name || email.split("@")[0],
+        email,
+        phone: syncData?.user?.phone || phone,
+        role: syncData?.user?.role || "USER",
+        city: "Durban",
+        onboarded: true,
+      });
 
       router.push(nextPath.startsWith("/") ? nextPath : "/");
       router.refresh();
@@ -142,6 +158,14 @@ function SignInForm() {
               ? "Secure auth powered by Supabase"
               : "Demo mode: local session (add Supabase keys for real auth)"}
           </p>
+          {nextPath.startsWith("/admin") && (
+            <p className="mt-3 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs leading-relaxed text-primary">
+              Enterprise admin requires a Supabase account whose email is listed
+              in <span className="font-semibold">ADMIN_EMAILS</span> (default{" "}
+              <span className="font-mono">admin@nowww.app</span>). After sign-in
+              you&apos;ll land on the ops console.
+            </p>
+          )}
         </div>
 
         <form onSubmit={onSubmit} className="card-surface space-y-4 p-6">

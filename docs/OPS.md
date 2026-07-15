@@ -102,6 +102,25 @@ App bookings still use Prisma Postgres; Supabase holds identity (`profiles`). `/
 4. Optional: Ozow Instant EFT keys for SA EFT
 5. Confirm `/api/health` → `enterprise.ready: true` and `enterprise.gaps: []`
 
+### Bootstrap admin (production)
+
+1. Open https://nowww-enterprise.vercel.app/auth/sign-in?next=/admin  
+2. **Sign up** with an email in `ADMIN_EMAILS` (default `admin@nowww.app`)  
+3. Confirm email if Supabase requires it, then sign in  
+4. `/api/auth/sync` promotes allowlisted emails to Prisma `ADMIN`  
+5. You should land on `/admin` with live GMV / users / vendors  
+
+### Stripe webhook (production)
+
+Endpoint (already created for test mode):
+
+`https://nowww-enterprise.vercel.app/api/webhooks/stripe`
+
+Events: `checkout.session.completed`, `checkout.session.expired`,  
+`checkout.session.async_payment_*`, `payment_intent.payment_failed`, `charge.refunded`.
+
+Signing secret → Vercel env `STRIPE_WEBHOOK_SECRET` (then redeploy).
+
 **Data isolation:** `GET /api/bookings` returns only the caller's bookings (or all for admin). OTP codes are stripped from list/admin bulk responses; customers see OTP on create + track.
 
 ## Mapbox
