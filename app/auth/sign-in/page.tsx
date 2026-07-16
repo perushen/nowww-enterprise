@@ -18,10 +18,13 @@ function SignInForm() {
   const nextPath = params.get("next") || "/";
   const setProfile = useSession((s) => s.setProfile);
   const supabaseReady = isSupabaseConfigured();
+  const isAdminNext = nextPath.startsWith("/admin");
 
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "magic">("magic");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(
+    isAdminNext ? "om3gaholdings@gmail.com" : "",
+  );
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
@@ -29,6 +32,33 @@ function SignInForm() {
     params.get("error") === "auth" ? "Authentication failed. Try again." : null,
   );
   const [info, setInfo] = useState<string | null>(null);
+
+  async function applySession(opts: {
+    email: string;
+    name?: string;
+    phone?: string;
+  }) {
+    const syncRes = await fetch("/api/auth/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: opts.name,
+        email: opts.email,
+        phone: opts.phone,
+      }),
+    }).catch(() => null);
+    const syncData = syncRes ? await syncRes.json().catch(() => null) : null;
+
+    setProfile({
+      userId: syncData?.user?.id || "",
+      name: syncData?.user?.name || opts.name || opts.email.split("@")[0],
+      email: opts.email,
+      phone: syncData?.user?.phone || opts.phone || "",
+      role: syncData?.user?.role || "USER",
+      city: "Durban",
+      onboarded: true,
+    });
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -38,7 +68,14 @@ function SignInForm() {
 
     // Demo local session when Supabase env is missing
     if (!supabaseReady) {
-      setProfile({ name: name || email.split("@")[0], email, phone, city: "Durban" });
+      setProfile({
+        name: name || email.split("@")[0],
+        email,
+        phone,
+        role: "ADMIN",
+        city: "Durban",
+        onboarded: true,
+      });
       router.push(nextPath.startsWith("/") ? nextPath : "/");
       router.refresh();
       return;
@@ -46,96 +83,66 @@ function SignInForm() {
 
     try {
       const supabase = createClient();
+      const redirectNext = nextPath.startsWith("/") ? nextPath : "/";
+      const emailRedirectTo = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(redirectNext)}`;
+
+      // Passwordless magic link (recommended — works without existing password)
+      if (mode === "magic") {
+        const { error: otpError } = await supabase.auth.signInWithOtp({
+          email: email.trim().toLowerCase(),
+          options: {
+            emailRedirectTo,
+            shouldCreateUser: true,
+          },
+        });
+        if (otpError) throw otpError;
+        setInfo(
+          `Magic link sent to ${email.trim().toLowerCase()}. Open it on this device to finish signing in.`,
+        );
+        return;
+      }
 
       if (mode === "signup") {
         const { data, error: signUpError } = await supabase.auth.signUp({
-          email,
+          email: email.trim().toLowerCase(),
           password,
           options: {
             data: { full_name: name, phone },
-            emailRedirectTo: `${window.location.origin}/api/auth/callback`,
+            emailRedirectTo,
           },
         });
         if (signUpError) throw signUpError;
 
         if (data.session) {
-          const syncRes = await fetch("/api/auth/sync", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, email, phone }),
-          }).catch(() => null);
-          const syncData = syncRes
-            ? await syncRes.json().catch(() => null)
-            : null;
-          setProfile({
-            userId: syncData?.user?.id || "",
-            name: syncData?.user?.name || name,
-            email,
-            phone: syncData?.user?.phone || phone,
-            role: syncData?.user?.role || "USER",
-            city: "Durban",
-            onboarded: true,
-          });
-          router.push(nextPath.startsWith("/") ? nextPath : "/");
+          await applySession({ email: email.trim().toLowerCase(), name, phone });
+          router.push(redirectNext);
           router.refresh();
           return;
         }
 
-        setInfo("Check your email to confirm your account, then sign in.");
+        setInfo(
+          "Check your email to confirm your account (or use Magic link), then sign in.",
+        );
         setMode("signin");
         return;
       }
 
       const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim().toLowerCase(),
         password,
       });
       if (signInError) throw signInError;
 
-      const syncRes = await fetch("/api/auth/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, phone }),
-      }).catch(() => null);
-      const syncData = syncRes ? await syncRes.json().catch(() => null) : null;
-
-      setProfile({
-        userId: syncData?.user?.id || "",
-        name: syncData?.user?.name || name || email.split("@")[0],
-        email,
-        phone: syncData?.user?.phone || phone,
-        role: syncData?.user?.role || "USER",
-        city: "Durban",
-        onboarded: true,
+      await applySession({
+        email: email.trim().toLowerCase(),
+        name,
+        phone,
       });
-
-      router.push(nextPath.startsWith("/") ? nextPath : "/");
+      router.push(redirectNext);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Auth failed");
     } finally {
-      setLoading(false);
-    }
-  }
-
-  async function signInWithGoogle() {
-    if (!supabaseReady) {
-      setError("Add Supabase env vars to enable Google sign-in.");
-      return;
-    }
-    setLoading(true);
-    try {
-      const supabase = createClient();
-      const redirectNext = nextPath.startsWith("/") ? nextPath : "/";
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(redirectNext)}`,
-        },
-      });
-      if (oauthError) throw oauthError;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "OAuth failed");
       setLoading(false);
     }
   }
@@ -151,22 +158,57 @@ function SignInForm() {
             priority
           />
           <h1 className="mt-6 text-2xl font-bold tracking-tight">
-            {mode === "signin" ? "Sign in" : "Create account"}
+            {mode === "signup"
+              ? "Create account"
+              : mode === "magic"
+                ? "Sign in with email"
+                : "Sign in"}
           </h1>
           <p className="mt-2 text-sm text-gray-400">
             {supabaseReady
-              ? "Secure auth powered by Supabase"
+              ? mode === "magic"
+                ? "We'll email you a one-tap magic link — no password needed"
+                : "Secure auth powered by Supabase"
               : "Demo mode: local session (add Supabase keys for real auth)"}
           </p>
-          {nextPath.startsWith("/admin") && (
+          {isAdminNext && (
             <p className="mt-3 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs leading-relaxed text-primary">
-              Enterprise admin requires a Supabase account whose email is listed
-              in <span className="font-semibold">ADMIN_EMAILS</span> (default{" "}
-              <span className="font-mono">admin@nowww.app</span>). After sign-in
-              you&apos;ll land on the ops console.
+              Enterprise admin allowlist:{" "}
+              <span className="font-mono">om3gaholdings@gmail.com</span>,{" "}
+              <span className="font-mono">admin@nowww.app</span>. Use a magic
+              link or password for those emails to open the ops console.
             </p>
           )}
         </div>
+
+        {supabaseReady && (
+          <div className="flex rounded-full border border-white/10 bg-white/[0.03] p-1 text-xs font-medium">
+            {(
+              [
+                ["magic", "Magic link"],
+                ["signin", "Password"],
+                ["signup", "Sign up"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setMode(id);
+                  setError(null);
+                  setInfo(null);
+                }}
+                className={
+                  mode === id
+                    ? "flex-1 rounded-full bg-primary px-3 py-2 text-black"
+                    : "flex-1 rounded-full px-3 py-2 text-zinc-400 transition hover:text-white"
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <form onSubmit={onSubmit} className="card-surface space-y-4 p-6">
           {(mode === "signup" || !supabaseReady) && (
@@ -190,9 +232,24 @@ function SignInForm() {
               onChange={(e) => setEmail(e.target.value)}
               required
               placeholder="you@email.com"
+              autoComplete="email"
             />
           </label>
-          {supabaseReady && (
+          {isAdminNext && (
+            <div className="flex flex-wrap gap-2">
+              {["om3gaholdings@gmail.com", "admin@nowww.app"].map((addr) => (
+                <button
+                  key={addr}
+                  type="button"
+                  onClick={() => setEmail(addr)}
+                  className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 transition hover:border-primary/40 hover:text-primary"
+                >
+                  {addr}
+                </button>
+              ))}
+            </div>
+          )}
+          {supabaseReady && mode !== "magic" && (
             <label className="block space-y-2 text-sm">
               <span className="text-gray-400">Password</span>
               <input
@@ -203,6 +260,9 @@ function SignInForm() {
                 required
                 minLength={6}
                 placeholder="••••••••"
+                autoComplete={
+                  mode === "signup" ? "new-password" : "current-password"
+                }
               />
             </label>
           )}
@@ -224,62 +284,26 @@ function SignInForm() {
           <Button type="submit" size="lg" className="w-full" disabled={loading}>
             {loading
               ? "Please wait…"
-              : mode === "signin"
-                ? "Sign in"
-                : "Create account"}
+              : mode === "magic"
+                ? "Email magic link"
+                : mode === "signin"
+                  ? "Sign in"
+                  : "Create account"}
           </Button>
-
-          {supabaseReady && (
-            <>
-              <div className="relative py-2 text-center text-xs text-gray-500">
-                <span className="bg-[var(--surface)] px-2 relative z-10">or</span>
-                <div className="absolute inset-x-0 top-1/2 h-px bg-white/10" />
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={signInWithGoogle}
-                disabled={loading}
-              >
-                Continue with Google
-              </Button>
-            </>
-          )}
         </form>
-
-        {supabaseReady && (
-          <p className="text-center text-sm text-gray-500">
-            {mode === "signin" ? (
-              <>
-                No account?{" "}
-                <button
-                  type="button"
-                  className="text-primary hover:underline"
-                  onClick={() => setMode("signup")}
-                >
-                  Sign up
-                </button>
-              </>
-            ) : (
-              <>
-                Already have an account?{" "}
-                <button
-                  type="button"
-                  className="text-primary hover:underline"
-                  onClick={() => setMode("signin")}
-                >
-                  Sign in
-                </button>
-              </>
-            )}
-          </p>
-        )}
 
         <p className="text-center text-sm text-gray-500">
           <Link href="/" className="text-primary hover:underline">
             Back to home
           </Link>
+          {isAdminNext && (
+            <>
+              {" · "}
+              <Link href="/join" className="text-primary hover:underline">
+                Portals
+              </Link>
+            </>
+          )}
         </p>
       </div>
     </div>
