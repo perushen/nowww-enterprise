@@ -166,7 +166,7 @@ export default function DriverPortalPage() {
   if (!signedIn) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-zinc-500">
-        Opening captain onboarding…
+        Opening General onboarding…
       </div>
     );
   }
@@ -175,12 +175,12 @@ export default function DriverPortalPage() {
   const busyStatus = driver?.status === "BUSY";
 
   return (
-    <PortalShell title="Captain" accent="#60a5fa" nav={nav}>
+    <PortalShell title="General" accent="#60a5fa" nav={nav}>
       <div className="space-y-8">
-        {/* Status bar - Uber driver home */}
+        {/* Status bar - General home */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Captain</h1>
+            <h1 className="text-3xl font-bold tracking-tight">General</h1>
             <p className="mt-1 text-sm text-zinc-500">
               {driver?.vehicle || "Vehicle"} ·{" "}
               <span className="font-medium text-primary">
@@ -224,7 +224,7 @@ export default function DriverPortalPage() {
           </section>
         )}
 
-        {/* Earnings - Careem/Uber style */}
+        {/* Earnings summary */}
         {earnings && (
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <div className="card-surface p-4 text-center">

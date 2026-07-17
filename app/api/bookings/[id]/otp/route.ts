@@ -55,7 +55,7 @@ export async function POST(req: Request, { params }: Params) {
       await notifyCustomer({
         userId: booking.userId,
         title: "New handover OTP",
-        body: `Your new code is ${otpCode}. Share only when the captain/order is with you.`,
+        body: `Your new code is ${otpCode}. Share only when your General is with you.`,
         type: "OTP_RESEND",
         bookingId: booking.id,
       });

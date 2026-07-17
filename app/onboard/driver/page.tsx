@@ -1,7 +1,7 @@
 import { DriverOnboarding } from "@/components/onboarding/driver-onboarding";
 
 export const metadata = {
-  title: "Captain onboarding",
+  title: "General onboarding",
   description: "Drive and deliver with nowww - flexible earnings across SA.",
 };
 

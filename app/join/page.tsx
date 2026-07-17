@@ -18,27 +18,27 @@ const portals = [
     href: "/onboard/customer",
     title: "Customers",
     blurb:
-      "Rides, beauty, liquor, cannabis, fashion and more in one app with a Grok agent.",
+      "Rides, meals, beauty, liquor, cannabis, fashion and more - one app, one agent.",
     icon: ShoppingBag,
     accent: "#00ff9f",
-    cta: "Start customer onboarding",
-    perks: ["2-minute signup", "Multi-vertical feed", "Agent ordering"],
+    cta: "Start as a customer",
+    perks: ["Under 2 minutes", "Multi-service feed", "Agent ordering"],
   },
   {
     href: "/onboard/driver",
-    title: "Captains / Riders",
+    title: "Generals",
     blurb:
-      "Uber/Careem-grade captain flow: vehicle, documents, product tiers, go online.",
+      "Earn on rides and multi-vertical deliveries. Vehicle, documents, tiers, then go online.",
     icon: Car,
     accent: "#60a5fa",
-    cta: "Become a captain",
+    cta: "Become a General",
     perks: ["Flexible hours", "Rides + deliveries", "Transparent ZAR fares"],
   },
   {
     href: "/onboard/merchant",
     title: "Merchants",
     blurb:
-      "List food, beauty, liquor, cannabis and fashion. Compliance built in for 18+.",
+      "List food, beauty, liquor, cannabis and fashion. 18+ compliance built into the flow.",
     icon: Store,
     accent: "#fbbf24",
     cta: "Partner with nowww",
@@ -64,16 +64,15 @@ export default function JoinPage() {
         <div className="mx-auto max-w-3xl text-center">
           <LogoLockup className="mx-auto mb-8 justify-center" />
           <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
-            Onboarding
+            Join the network
           </p>
           <h1 className="text-balance text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl">
-            Built to onboard better than{" "}
-            <span className="text-primary">Uber & Careem</span>
+            Built for how South Africa{" "}
+            <span className="text-primary">actually moves</span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-zinc-500">
-            Independent apps for customers, captains and merchants - multi-step
-            flows with documents, verticals, 18+ compliance and ZAR-native
-            payments.
+            Guided onboarding for customers, Generals and merchants - documents,
+            verticals, 18+ compliance and ZAR-native payments in one flow.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
@@ -91,23 +90,22 @@ export default function JoinPage() {
           </div>
         </div>
 
-        {/* Why superior */}
         <div className="mx-auto mt-12 grid max-w-4xl gap-3 sm:grid-cols-3">
           {[
             {
               icon: Clock,
               t: "Minutes, not days",
-              d: "Guided steps with progress, not a blank form.",
+              d: "Guided steps with progress - not a blank form dump.",
             },
             {
               icon: Wallet,
               t: "SA money stack",
-              d: "Stripe cards + Ozow Instant EFT from day one.",
+              d: "Stripe cards and Ozow Instant EFT from day one.",
             },
             {
               icon: Zap,
-              t: "Agent-ready",
-              d: "Customers order multi-service; you supply demand.",
+              t: "Agent-ready demand",
+              d: "Customers order multi-service; you supply the network.",
             },
           ].map(({ icon: Icon, t, d }) => (
             <div
@@ -122,45 +120,46 @@ export default function JoinPage() {
         </div>
 
         <div className="mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-2">
-          {portals.map(({ href, title, blurb, icon: Icon, accent, cta, perks }) => (
-            <Link
-              key={href}
-              href={href}
-              className="card-surface group flex flex-col p-6 sm:p-7"
-            >
-              <div
-                className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl transition duration-300 group-hover:scale-105"
-                style={{ background: `${accent}22`, color: accent }}
+          {portals.map(
+            ({ href, title, blurb, icon: Icon, accent, cta, perks }) => (
+              <Link
+                key={href}
+                href={href}
+                className="card-surface group flex flex-col p-6 sm:p-7"
               >
-                <Icon className="h-6 w-6" strokeWidth={1.75} />
-              </div>
-              <h2 className="text-xl font-bold tracking-tight">{title}</h2>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-zinc-500">
-                {blurb}
-              </p>
-              <ul className="mt-4 space-y-1.5">
-                {perks.map((p) => (
-                  <li
-                    key={p}
-                    className="flex items-center gap-2 text-xs text-zinc-400"
-                  >
-                    <Check className="h-3.5 w-3.5 text-primary" />
-                    {p}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
-                {cta}
-                <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-              </p>
-            </Link>
-          ))}
+                <div
+                  className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl transition duration-300 group-hover:scale-105"
+                  style={{ background: `${accent}22`, color: accent }}
+                >
+                  <Icon className="h-6 w-6" strokeWidth={1.75} />
+                </div>
+                <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+                <p className="mt-2 flex-1 text-sm leading-relaxed text-zinc-500">
+                  {blurb}
+                </p>
+                <ul className="mt-4 space-y-1.5">
+                  {perks.map((p) => (
+                    <li
+                      key={p}
+                      className="flex items-center gap-2 text-xs text-zinc-400"
+                    >
+                      <Check className="h-3.5 w-3.5 text-primary" />
+                      {p}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                  {cta}
+                  <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+                </p>
+              </Link>
+            ),
+          )}
         </div>
 
-        {/* Captain-style steps preview */}
         <div className="mx-auto mt-16 max-w-4xl border-t border-white/10 pt-12">
           <h2 className="text-center text-2xl font-bold tracking-tight">
-            How captain onboarding works
+            How General onboarding works
           </h2>
           <ol className="mt-8 grid gap-4 sm:grid-cols-4">
             {[
@@ -183,7 +182,7 @@ export default function JoinPage() {
               href="/onboard/driver"
               className="inline-flex h-11 items-center rounded-full bg-sky-400 px-7 text-sm font-semibold text-black transition hover:bg-sky-300"
             >
-              Start captain signup
+              Start General signup
             </Link>
           </div>
         </div>

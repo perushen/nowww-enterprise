@@ -50,7 +50,7 @@ export async function createNotifications(
   }
 }
 
-/** Alert all ONLINE / BUSY captains of a new claimable job */
+/** Alert all ONLINE / BUSY Generals of a new claimable job */
 export async function notifyOnlineDrivers(opts: {
   bookingId: string;
   type: ServiceType | string;
@@ -66,7 +66,7 @@ export async function notifyOnlineDrivers(opts: {
     drivers.map((d) => d.userId),
     {
       title: "New job available",
-      body: `${opts.type} · R ${opts.total.toFixed(0)}${pickup}. Open captain app to accept.`,
+      body: `${opts.type} · R ${opts.total.toFixed(0)}${pickup}. Open General app to accept.`,
       type: "JOB_REQUEST",
       data: { bookingId: opts.bookingId, bookingType: opts.type },
     },
@@ -184,7 +184,7 @@ export async function fanoutBookingCreated(booking: {
   };
 }
 
-/** Lifecycle alerts for assigned captain trips / deliveries */
+/** Lifecycle alerts for assigned General trips / deliveries */
 export async function notifyBookingLifecycle(opts: {
   userId: string;
   bookingId: string;
@@ -192,13 +192,13 @@ export async function notifyBookingLifecycle(opts: {
   driverName?: string;
   otpCode?: string | null;
 }) {
-  const name = opts.driverName || "Your captain";
+  const name = opts.driverName || "Your General";
   const map: Record<
     typeof opts.event,
     { title: string; body: string; type: string }
   > = {
     ASSIGNED: {
-      title: "Captain on the way",
+      title: "General on the way",
       body: `${name} accepted your request. Live tracking is on.`,
       type: "DRIVER_ASSIGNED",
     },

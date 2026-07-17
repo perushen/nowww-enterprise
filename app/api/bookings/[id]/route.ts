@@ -25,7 +25,7 @@ export async function GET(req: Request, { params }: Params) {
     if (!booking) return jsonError("Booking not found", 404);
 
     // Reveal OTP only to the booking customer (or open demo / admin).
-    // Captains must collect the code verbally at handover.
+    // Generals must collect the code verbally at handover.
     const identity = await resolveIdentity(req);
     const canSeeOtp =
       !identity ||

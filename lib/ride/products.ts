@@ -1,6 +1,6 @@
 /**
- * Uber-style ride products for nowww (SA / ZAR).
- * Pricing mirrors Uber-style components: base + per-km + per-min + booking fee + min.
+ * ride products for nowww (SA / ZAR).
+ * Pricing mirrors components: base + per-km + per-min + booking fee + min.
  */
 
 export type RideProductId =

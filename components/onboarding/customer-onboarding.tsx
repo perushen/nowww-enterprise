@@ -121,7 +121,7 @@ export function CustomerOnboarding() {
       }
       subtitle={
         [
-          "One app for rides, food, beauty, liquor, cannabis and more - better than juggling Uber, Careem clones and ten delivery apps.",
+          "One app for rides, food, beauty, liquor, cannabis and more - one app for every errand, without juggling five others.",
           "Takes under two minutes. No credit card required to start.",
           "We optimise ETAs, offers and merchant discovery around your city.",
           "Personalise your feed and agent. Change anytime in settings.",
@@ -154,7 +154,7 @@ export function CustomerOnboarding() {
         <ul className="space-y-4 text-sm text-zinc-300">
           {[
             "One Grok agent for multi-service orders",
-            "Uber-style ride pricing + SA payments (Stripe, Ozow)",
+            "Live ride quotes with SA-ready payments \(Stripe, Ozow\)",
             "Beauty, liquor & cannabis with proper 18+ controls",
             "Independent customer, driver and merchant apps",
           ].map((t) => (

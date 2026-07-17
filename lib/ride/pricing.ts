@@ -26,7 +26,7 @@ export type RideQuote = {
   productId: RideProductId;
   product: RideProduct;
   fare: FareBreakdown;
-  /** Display range Uber-style low–high */
+  /** Display range low–high */
   fareLow: number;
   fareHigh: number;
   etaPickupMin: number;
@@ -41,7 +41,7 @@ export type TripMetrics = {
   surgeReason?: string;
 };
 
-/** Time-of-day + weekend demand model (Uber-style surge simulation) */
+/** Time-of-day + weekend demand model (surge simulation) */
 export function computeSurgeMultiplier(now = new Date()): {
   multiplier: number;
   reason?: string;
@@ -139,7 +139,7 @@ export function quoteAllProducts(
 
   const quotes: RideQuote[] = RIDE_PRODUCTS.map((product) => {
     const fare = calculateFare(product, metrics);
-    // Uber-style fare range (±7%)
+    // fare range (±7%)
     const fareLow = round2(fare.total * 0.93);
     const fareHigh = round2(fare.total * 1.07);
     const etaPickupMin = Math.max(
@@ -158,7 +158,7 @@ export function quoteAllProducts(
     };
   });
 
-  // Sort by price ascending (Uber list order often Go first)
+  // Sort by price ascending (Go-first product list)
   quotes.sort((a, b) => a.fare.total - b.fare.total);
 
   return { metrics, quotes };

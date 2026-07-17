@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** Customer cancel - Uber-style cancel before completion */
+/** Customer cancel - Customer cancel before completion */
 export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   if (!id) return jsonError("id required", 400);

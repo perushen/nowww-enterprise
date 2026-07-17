@@ -6,7 +6,7 @@ import { getErrorMessage } from "@/lib/api";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Captain earnings - completed jobs + today/week totals (Uber/Careem style) */
+/** General earnings - completed jobs + today/week totals (transparent earnings) */
 export async function GET(req: Request) {
   const identity = await resolveIdentity(req);
   if (!identity) {
@@ -69,7 +69,7 @@ export async function GET(req: Request) {
       }),
     ]);
 
-    // Platform take simulation (captain keeps ~80% - transparent like Uber breakdown)
+    // Platform take simulation (General keeps ~80% - transparent fare split)
     const grossToday = todayAgg._sum.total ?? 0;
     const grossWeek = weekAgg._sum.total ?? 0;
     const grossAll = allAgg._sum.total ?? 0;

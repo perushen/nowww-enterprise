@@ -299,7 +299,7 @@ export default function RidePage() {
               <div>
                 <h1 className="type-title text-[1.75rem]">Where to?</h1>
                 <p className="mt-1 text-sm text-zinc-500">
-                  Uber-style pricing across nowww ride products
+                  Transparent ZAR pricing across nowww ride products
                 </p>
               </div>
 

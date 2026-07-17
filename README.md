@@ -76,8 +76,8 @@ NEXT_PUBLIC_MAPBOX_TOKEN=pk....
 | `/order` | Universal multi-service booker |
 | `/track/[id]` | Live tracking map for a booking |
 | `/auth/sign-in` | Supabase or demo auth |
-| `/join` | Portal hub → customer / captain / merchant onboarding |
-| `/onboard/*` | Multi-step Careem/Uber-style onboarding flows |
+| `/join` | Portal hub → customer / General / merchant onboarding |
+| `/onboard/*` | Multi-step Careem/onboarding flows |
 | `/customer` · `/driver` · `/merchant` | Role portals (jobs, catalogue, OTP complete) |
 | `/checkout/success` | Stripe / demo success |
 | `/admin` | Live ops dashboard |

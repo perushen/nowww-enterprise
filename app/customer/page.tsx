@@ -70,7 +70,7 @@ export default function CustomerPortalPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { href: "/agent", title: "Talk to agent", body: "One message, multi-service" },
-            { href: "/ride", title: "Book a ride", body: "Uber-style pricing" },
+            { href: "/ride", title: "Book a ride", body: "Transparent ZAR pricing" },
             { href: "/feed", title: "Shop feed", body: "Beauty, liquor, more" },
             { href: "/order", title: "Universal order", body: "Full catalogue" },
           ].map((c) => (

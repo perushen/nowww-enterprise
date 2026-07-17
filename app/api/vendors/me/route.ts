@@ -31,7 +31,7 @@ export async function GET(req: Request) {
     );
   }
 
-  // Demand for verticals this merchant serves (multi-vertical like Careem Quik)
+  // Demand for verticals this merchant serves (multi-vertical demand)
   const demandTypes =
     vendor.services.length > 0
       ? vendor.services

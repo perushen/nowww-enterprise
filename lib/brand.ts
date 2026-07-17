@@ -1,4 +1,4 @@
-/** Shared brand tokens for web + mobile (nowww.co.za + Careem-style super-app IA) */
+/** Shared brand tokens for web + mobile (nowww.co.za + super-app IA) */
 export const brand = {
   name: "nowww",
   tagline: "Anything. Anytime. Anywhere.",
@@ -168,7 +168,7 @@ export const serviceCatalog = [
   },
 ];
 
-/** Careem-style pillars: verb + adverb + horizontal / grid service tiles */
+/** pillars: verb + adverb + horizontal / grid service tiles */
 export const servicePillars = [
   {
     id: "go",

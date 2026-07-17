@@ -140,14 +140,14 @@ export function DriverOnboarding() {
 
   return (
     <OnboardingShell
-      roleLabel="Captain"
+      roleLabel="General"
       accent="#60a5fa"
       steps={STEPS}
       step={step}
       title={
         [
           "Drive & deliver with nowww",
-          "Captain profile",
+          "General profile",
           "Your vehicle",
           "Documents checklist",
           "Go online ready",
@@ -155,11 +155,11 @@ export function DriverOnboarding() {
       }
       subtitle={
         [
-          "Be your own boss. Earn on rides and multi-vertical deliveries - food, beauty, liquor and more. Peak bonuses and flexible hours, Careem/Uber-grade ops for SA.",
+          "Be your own boss. Earn on rides and multi-vertical deliveries - food, beauty, liquor and more. Peak bonuses and flexible hours, ops for SA.",
           "We use this for trip matching, support and payouts.",
           "Choose the product tier you want to serve (Go, Comfort, XL…).",
           "Demo mode: confirm documents on hand. Production can upload to secure storage.",
-          "Your captain app is ready. Go online and claim jobs.",
+          "Your General portal is ready. Go online and claim jobs.",
         ][step]
       }
       footer={
@@ -178,7 +178,7 @@ export function DriverOnboarding() {
           {step === STEPS.length - 1 && (
             <Button className="flex-1" onClick={() => void finish()} disabled={loading}>
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Open captain app
+              Open General app
             </Button>
           )}
         </div>
@@ -304,7 +304,7 @@ export function DriverOnboarding() {
             />
             <span>
               I commit to safe driving, valid insurance, and treating riders with
-              respect - the nowww captain standard.
+              respect - the nowww General standard.
             </span>
           </label>
         </div>

@@ -1,4 +1,4 @@
-/** Onboarding config - Careem/Uber-inspired, SA-first, multi-vertical */
+/** Onboarding config - SA-first, multi-vertical */
 
 export const SA_CITIES = [
   "Durban",

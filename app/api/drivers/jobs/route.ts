@@ -8,7 +8,7 @@ import { notifyBookingLifecycle } from "@/lib/notifications";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Marketplace job types captains can claim (Careem/Uber multi-vertical) */
+/** Marketplace job types Generals can claim (multi-vertical) */
 const CLAIMABLE_TYPES = [
   "RIDE",
   "DELIVERY",
@@ -107,7 +107,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
 
-    const driverName = driver.user?.name || "Captain";
+    const driverName = driver.user?.name || "General";
 
     if (action === "accept") {
       if (booking.driverId || booking.status !== "PENDING") {

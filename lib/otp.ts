@@ -1,4 +1,4 @@
-/** Trip / order handover OTP (Uber PIN / Careem-style) */
+/** Trip / order handover OTP (handover PIN) */
 
 export function generateOtp(length = 4): string {
   let code = "";
@@ -15,8 +15,8 @@ export function otpMatches(expected: string | null | undefined, input: string) {
 }
 
 /**
- * Strip handover OTP from captain-facing booking payloads.
- * Captains must collect the code from the customer at handover.
+ * Strip handover OTP from General-facing booking payloads.
+ * Generals must collect the code from the customer at handover.
  * Keeps `otpVerified` so the UI can show verification state.
  */
 export function publicBookingForDriver<T extends { otpCode?: string | null }>(

@@ -45,9 +45,9 @@ type Booking = {
 
 const TIMELINE = [
   { key: "PENDING", label: "Request received" },
-  { key: "ASSIGNED", label: "Captain assigned" },
+  { key: "ASSIGNED", label: "General assigned" },
   { key: "IN_PROGRESS", label: "Trip / delivery in progress" },
-  { key: "ARRIVED", label: "Outside — handover OTP" },
+  { key: "ARRIVED", label: "Outside - handover OTP" },
   { key: "COMPLETED", label: "Completed" },
 ] as const;
 
@@ -94,10 +94,10 @@ export default function TrackPage() {
                 Notification.permission === "granted"
               ) {
                 try {
-                  new Notification("Outside — share your OTP", {
+                  new Notification("Outside - share your OTP", {
                     body: b.otpCode
-                      ? `Captain arrived. Code ${b.otpCode}`
-                      : "Your captain is outside.",
+                      ? `General arrived. Code ${b.otpCode}`
+                      : "Your General is outside.",
                     tag: `arrived-${b.id}`,
                   });
                 } catch {
@@ -222,7 +222,7 @@ export default function TrackPage() {
           <div className="space-y-5">
             {(isOutside || outsideBanner) && (
               <div className="rounded-2xl border border-violet-400/40 bg-violet-500/15 px-4 py-3 text-sm text-violet-100">
-                <p className="font-semibold">Captain / order is outside</p>
+                <p className="font-semibold">General is outside</p>
                 <p className="mt-1 text-violet-200/80">
                   Live tracking shows them at your pin. Share your OTP only when
                   you meet them face-to-face.
@@ -261,7 +261,7 @@ export default function TrackPage() {
                       Handover OTP
                     </p>
                     <p className="mt-1 text-sm text-zinc-400">
-                      Show this code to your captain when they arrive — never
+                      Show this code to your General when they arrive - never
                       share in chat with strangers.
                     </p>
                   </div>
@@ -300,7 +300,7 @@ export default function TrackPage() {
               </div>
             )}
 
-            {/* Uber-style status timeline */}
+            {/* Trip status timeline */}
             <div className="card-surface p-5">
               {booking.status === "CANCELLED" ? (
                 <p className="text-sm text-red-300">This booking was cancelled.</p>
@@ -361,21 +361,21 @@ export default function TrackPage() {
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
                 <span>
                   <span className="text-zinc-500">From </span>
-                  {pickup?.address ?? "—"}
+                  {pickup?.address ?? "-"}
                 </span>
               </p>
               <p className="flex gap-2">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <span>
                   <span className="text-zinc-500">To </span>
-                  {dropoff?.address ?? "—"}
+                  {dropoff?.address ?? "-"}
                 </span>
               </p>
               {booking.driver ? (
                 <div className="flex items-center justify-between border-t border-white/10 pt-3">
                   <div>
                     <p className="font-medium">
-                      {booking.driver.user?.name ?? "Captain"}
+                      {booking.driver.user?.name ?? "General"}
                     </p>
                     <p className="text-xs text-zinc-500">
                       {booking.driver.vehicle}
@@ -385,14 +385,14 @@ export default function TrackPage() {
                   <button
                     type="button"
                     className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-primary"
-                    aria-label="Call captain"
+                    aria-label="Call General"
                   >
                     <Phone className="h-4 w-4" />
                   </button>
                 </div>
               ) : (
                 <p className="border-t border-white/10 pt-3 text-zinc-500">
-                  Matching a captain…
+                  Matching a General…
                 </p>
               )}
             </div>
