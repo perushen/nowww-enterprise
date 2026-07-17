@@ -20,10 +20,11 @@ import { CommandPalette } from "@/components/wow/command-palette";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
-  { href: "/agent", label: "Agent" },
+  { href: "/agent", label: "Noah" },
   { href: "#services", label: "Services" },
-  { href: "/merchant", label: "For Merchants" },
-  { href: "/driver", label: "For Drivers" },
+  { href: "/join", label: "Join" },
+  { href: "/onboard/merchant", label: "Stores" },
+  { href: "/onboard/driver", label: "Generals" },
 ];
 
 const services = [
@@ -138,9 +139,9 @@ export function PremiumLanding() {
             initial={reduce ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
-            className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-white/70 sm:mb-8 sm:text-xs sm:tracking-[0.28em]"
+            className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-primary sm:mb-8 sm:text-xs sm:tracking-[0.28em]"
           >
-            South Africa&apos;s AI Super App
+            Live · customers · stores · Generals
           </motion.div>
 
           <motion.h1
@@ -162,8 +163,8 @@ export function PremiumLanding() {
             transition={{ duration: 0.65, delay: 0.12 }}
             className="mx-auto mb-8 max-w-2xl text-balance text-lg text-white/70 sm:mb-10 sm:text-xl md:text-2xl"
           >
-            Rides, food, beauty, liquor, cannabis and more - one conversation,
-            powered by Grok.
+            Rides, food, beauty, liquor, cannabis and more — one conversation
+            with Noah. Live alerts keep customers, stores and Generals in sync.
           </motion.p>
 
           <motion.div
@@ -176,14 +177,14 @@ export function PremiumLanding() {
               href="/agent"
               className="btn-primary inline-flex items-center justify-center gap-2 rounded-3xl px-8 py-4 text-base font-semibold sm:px-12 sm:py-5 sm:text-lg"
             >
-              Talk to the Agent
+              Talk to Noah
               <ArrowRight className="h-5 w-5" />
             </Link>
             <Link
-              href="#agent"
+              href="/join"
               className="inline-flex items-center justify-center rounded-3xl border border-white/30 px-8 py-4 text-base font-semibold transition hover:bg-white/5 sm:px-10 sm:py-5 sm:text-lg"
             >
-              See how it works
+              Onboard now
             </Link>
           </motion.div>
 

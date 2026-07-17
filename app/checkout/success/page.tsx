@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2, MapPin, Radio } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { Button } from "@/components/ui/button";
 import { LiveMap } from "@/components/map/live-map";
@@ -26,7 +26,7 @@ function SuccessInner() {
       if (demo && bookingIdParam) {
         setBookingId(bookingIdParam);
         setStatus("ok");
-        setMessage("Demo payment recorded");
+        setMessage("Demo payment recorded — Generals and stores were notified");
         return;
       }
 
@@ -40,7 +40,9 @@ function SuccessInner() {
           if (data.bookingId) setBookingId(data.bookingId);
           if (data.paymentStatus === "PAID") {
             setStatus("ok");
-            setMessage("Ozow Instant EFT confirmed");
+            setMessage(
+              "Ozow Instant EFT confirmed — live alerts sent across the network",
+            );
           } else {
             setStatus("pending");
             setMessage(
@@ -56,7 +58,7 @@ function SuccessInner() {
 
       if (!sessionId) {
         setStatus("ok");
-        setMessage("Payment successful");
+        setMessage("Payment successful — tracking is live");
         return;
       }
 
@@ -68,7 +70,9 @@ function SuccessInner() {
         if (data.bookingId) setBookingId(data.bookingId);
         setStatus(res.ok ? "ok" : "error");
         setMessage(
-          res.ok ? "Card payment confirmed via Stripe" : "Could not confirm",
+          res.ok
+            ? "Card payment confirmed — customer, store and General alerts are live"
+            : "Could not confirm",
         );
       } catch {
         setStatus("error");
@@ -83,11 +87,25 @@ function SuccessInner() {
       <div className="card-surface space-y-5 p-8 text-center">
         {status === "loading" ? (
           <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+        ) : status === "error" ? (
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-red-500/30 bg-red-500/10 text-red-400">
+            !
+          </div>
         ) : (
           <CheckCircle2 className="mx-auto h-12 w-12 text-primary" />
         )}
+        <div className="flex justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-[11px] font-medium text-primary">
+            <Radio className="h-3 w-3" />
+            Live network
+          </span>
+        </div>
         <h1 className="text-2xl font-bold">
-          {status === "pending" ? "Payment processing" : "Payment successful"}
+          {status === "pending"
+            ? "Payment processing"
+            : status === "error"
+              ? "Confirmation issue"
+              : "Payment successful"}
         </h1>
         <p className="text-sm text-zinc-400">{message}</p>
         {bookingId && (
@@ -99,14 +117,21 @@ function SuccessInner() {
           </p>
         )}
         <div className="flex flex-wrap justify-center gap-3">
+          {bookingId && (
+            <Link href={`/track/${bookingId}`}>
+              <Button>
+                <MapPin className="h-4 w-4" />
+                Track live
+              </Button>
+            </Link>
+          )}
           <Link href="/orders">
-            <Button>View orders</Button>
+            <Button variant={bookingId ? "outline" : "default"}>
+              View orders
+            </Button>
           </Link>
-          <Link href="/agent">
-            <Button variant="outline">Talk to Noah</Button>
-          </Link>
-          <Link href="/ride">
-            <Button variant="ghost">Book a ride</Button>
+          <Link href="/customer">
+            <Button variant="ghost">Customer hub</Button>
           </Link>
         </div>
       </div>

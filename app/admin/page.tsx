@@ -57,23 +57,29 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function load() {
-    setLoading(true);
-    setError(null);
+  async function load(opts?: { silent?: boolean }) {
+    if (!opts?.silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await fetch("/api/stats", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to load stats");
       setData(json);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
+      if (!opts?.silent) {
+        setError(e instanceof Error ? e.message : "Failed");
+      }
     } finally {
-      setLoading(false);
+      if (!opts?.silent) setLoading(false);
     }
   }
 
   useEffect(() => {
     void load();
+    const t = setInterval(() => void load({ silent: true }), 8000);
+    return () => clearInterval(t);
   }, []);
 
   const s = data?.stats;

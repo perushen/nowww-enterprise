@@ -36,6 +36,27 @@ export async function GET() {
     bookingsScopedByIdentity: true,
     stripeWebhookConfigured: stripeWebhook,
     ozowConfigured: flags.ozow,
+    liveNotifications: {
+      inAppPolling: true,
+      toastFanout: true,
+      paymentAlerts: true,
+      merchantAck: true,
+      lifecycle: [
+        "BOOKING_CREATED",
+        "ORDER_PLACED",
+        "JOB_REQUEST",
+        "PAYMENT_RECEIVED",
+        "ORDER_PAID",
+        "JOB_PAID",
+        "MERCHANT_ACCEPTED",
+        "DRIVER_ASSIGNED",
+        "TRIP_STARTED",
+        "DRIVER_ARRIVED",
+        "TRIP_COMPLETED",
+        "BOOKING_CANCELLED",
+      ],
+      ecosystems: ["CUSTOMER", "MERCHANT", "GENERAL"],
+    },
     ready:
       db === "up" &&
       flags.database &&
@@ -54,6 +75,7 @@ export async function GET() {
       ...(!flags.ozow
         ? ["Ozow Instant EFT not configured (optional for SA EFT)"]
         : []),
+      "SMS / FCM push is optional — in-app + browser notifications are live",
     ],
   };
 

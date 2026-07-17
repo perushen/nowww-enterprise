@@ -341,3 +341,81 @@ export async function notifyMerchantAccepted(opts: {
     bookingId: opts.bookingId,
   });
 }
+
+/**
+ * After Stripe / Ozow / demo payment settles — alert all three ecosystems.
+ * Generals get a "paid job" bump; merchants get prepare-now; customer gets receipt.
+ */
+export async function notifyPaymentReceived(opts: {
+  bookingId: string;
+  userId: string;
+  type: string;
+  total: number;
+  provider?: string | null;
+}) {
+  const providerLabel =
+    opts.provider === "ozow"
+      ? "Ozow Instant EFT"
+      : opts.provider === "stripe"
+        ? "card"
+        : opts.provider === "demo"
+          ? "demo"
+          : "payment";
+
+  await notifyCustomer({
+    userId: opts.userId,
+    title: "Payment confirmed",
+    body: `R ${opts.total.toFixed(0)} received via ${providerLabel}. Tracking is live.`,
+    type: "PAYMENT_RECEIVED",
+    bookingId: opts.bookingId,
+  });
+
+  const isTripLike = TRIP_TYPES.includes(opts.type);
+  const isCommerce = COMMERCE_TYPES.includes(opts.type);
+
+  if (isTripLike) {
+    const drivers = await prisma.driver.findMany({
+      where: { status: { in: ["ONLINE", "BUSY"] } },
+      select: { userId: true },
+    });
+    if (drivers.length) {
+      await createNotifications(
+        drivers.map((d) => d.userId),
+        {
+          title: "Paid job available",
+          body: `${opts.type} · R ${opts.total.toFixed(0)} paid. Open General app to accept.`,
+          type: "JOB_PAID",
+          data: {
+            bookingId: opts.bookingId,
+            bookingType: opts.type,
+            href: "/driver",
+            audience: "GENERAL",
+          },
+        },
+      );
+    }
+  }
+
+  if (isCommerce) {
+    const vendors = await prisma.vendor.findMany({
+      where: { services: { has: opts.type as never } },
+      select: { userId: true },
+    });
+    if (vendors.length) {
+      await createNotifications(
+        vendors.map((v) => v.userId),
+        {
+          title: "Order paid — prepare now",
+          body: `${opts.type} · R ${opts.total.toFixed(0)}. Customer is waiting.`,
+          type: "ORDER_PAID",
+          data: {
+            bookingId: opts.bookingId,
+            bookingType: opts.type,
+            href: "/merchant",
+            audience: "MERCHANT",
+          },
+        },
+      );
+    }
+  }
+}

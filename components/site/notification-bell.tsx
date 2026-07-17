@@ -162,10 +162,17 @@ export function NotificationBell({
                   else href = "/orders";
                 }
                 // Role-aware deep links
-                if (n.type === "JOB_REQUEST" || n.type === "JOB_ACCEPTED") {
+                if (
+                  n.type === "JOB_REQUEST" ||
+                  n.type === "JOB_ACCEPTED" ||
+                  n.type === "JOB_PAID" ||
+                  n.type === "JOB_CANCELLED" ||
+                  n.type === "JOB_COMPLETED"
+                ) {
                   href = "/driver";
                 } else if (
                   n.type === "ORDER_PLACED" ||
+                  n.type === "ORDER_PAID" ||
                   n.type.startsWith("MERCHANT_")
                 ) {
                   href = "/merchant";

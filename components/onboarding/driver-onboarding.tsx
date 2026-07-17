@@ -159,7 +159,7 @@ export function DriverOnboarding() {
           "We use this for trip matching, support and payouts.",
           "Choose the product tier you want to serve (Go, Comfort, XL…).",
           "Demo mode: confirm documents on hand. Production can upload to secure storage.",
-          "Your General portal is ready. Go online and claim jobs.",
+          "Your General portal is ready. Go online — paid jobs ping you live.",
         ][step]
       }
       footer={
@@ -189,7 +189,7 @@ export function DriverOnboarding() {
           {[
             { t: "Earnings", d: "Keep more of every trip with transparent ZAR fares." },
             { t: "Flexibility", d: "Go online when you want. No shifts forced." },
-            { t: "More jobs", d: "Rides + multi-vertical deliveries in one app." },
+            { t: "Live jobs", d: "Paid requests alert you in seconds across rides and verticals." },
           ].map((x) => (
             <div key={x.t} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
               <p className="font-semibold text-sky-300">{x.t}</p>

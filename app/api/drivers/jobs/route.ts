@@ -38,14 +38,25 @@ export async function GET(req: Request) {
         type: { in: [...CLAIMABLE_TYPES] },
         paymentStatus: { in: ["PAID", "UNPAID", "PENDING"] },
       },
-      orderBy: { createdAt: "desc" },
+      // Paid first, then newest — Generals prioritize confirmed revenue
+      orderBy: [{ paymentStatus: "desc" }, { createdAt: "desc" }],
       take: 40,
       include: {
         user: { select: { name: true, phone: true } },
       },
     });
+    // Stable paid-first sort (Prisma enum order is not guaranteed PAID-first)
+    const ranked = [...jobs].sort((a, b) => {
+      const score = (p: string | null | undefined) =>
+        p === "PAID" ? 0 : p === "PENDING" ? 1 : 2;
+      const d = score(a.paymentStatus) - score(b.paymentStatus);
+      if (d !== 0) return d;
+      return (
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+    });
     return NextResponse.json({
-      jobs: jobs.map(publicBookingForDriver),
+      jobs: ranked.map(publicBookingForDriver),
     });
   } catch (err) {
     return NextResponse.json(

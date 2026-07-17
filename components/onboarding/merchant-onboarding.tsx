@@ -351,7 +351,8 @@ function MerchantOnboardingInner() {
           </div>
           <p className="text-zinc-400">
             Next: add products, toggle availability, and watch local demand in
-            your merchant console.
+            your merchant console. New and paid orders ping you live — Accept
+            &amp; prepare notifies the customer instantly.
           </p>
         </div>
       )}

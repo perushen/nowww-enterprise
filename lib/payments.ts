@@ -45,7 +45,7 @@ export function resolveProvider(
   return "demo";
 }
 
-/** Mark booking paid. Idempotent. */
+/** Mark booking paid. Idempotent. Does not steal lifecycle status (keeps PENDING so Generals can still claim). */
 export async function markBookingPaid(opts: {
   bookingId: string;
   stripeSessionId?: string;
@@ -61,7 +61,7 @@ export async function markBookingPaid(opts: {
   if (!booking) return null;
   if (booking.paymentStatus === "PAID") return booking;
 
-  return prisma.booking.update({
+  const updated = await prisma.booking.update({
     where: { id: opts.bookingId },
     data: {
       paymentStatus: "PAID",
@@ -70,10 +70,7 @@ export async function markBookingPaid(opts: {
         opts.mode ||
         booking.paymentProvider ||
         "demo",
-      status:
-        booking.status === "PENDING" || booking.status === "ASSIGNED"
-          ? "ASSIGNED"
-          : booking.status,
+      // Keep PENDING / ASSIGNED / etc. Payment is orthogonal to dispatch lifecycle.
       stripeSessionId: opts.stripeSessionId ?? booking.stripeSessionId,
       stripePaymentIntentId:
         opts.stripePaymentIntentId ?? booking.stripePaymentIntentId,
@@ -91,13 +88,50 @@ export async function markBookingPaid(opts: {
       }),
     },
   });
+
+  // Fan-out: customer + stores + Generals
+  try {
+    const { notifyPaymentReceived } = await import("@/lib/notifications");
+    await notifyPaymentReceived({
+      bookingId: updated.id,
+      userId: updated.userId,
+      type: updated.type,
+      total: updated.total,
+      provider: updated.paymentProvider || opts.provider || opts.mode,
+    });
+  } catch (e) {
+    console.error("[markBookingPaid.notify]", e);
+  }
+
+  return updated;
 }
 
 export async function markBookingPaymentFailed(bookingId: string) {
-  return prisma.booking.updateMany({
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+  });
+  const result = await prisma.booking.updateMany({
     where: { id: bookingId, paymentStatus: "PENDING" },
     data: { paymentStatus: "FAILED" },
   });
+
+  if (result.count > 0 && booking) {
+    try {
+      const { notifyCustomer } = await import("@/lib/notifications");
+      await notifyCustomer({
+        userId: booking.userId,
+        title: "Payment failed",
+        body: "Your payment did not go through. Open Orders to try again.",
+        type: "PAYMENT_FAILED",
+        bookingId,
+        href: "/orders",
+      });
+    } catch (e) {
+      console.error("[markBookingPaymentFailed.notify]", e);
+    }
+  }
+
+  return result;
 }
 
 export async function createStripeCheckout(bookingId: string) {

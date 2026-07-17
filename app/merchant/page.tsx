@@ -81,7 +81,10 @@ export default function MerchantPortalPage() {
     if (nRes.ok) {
       const nData = await nRes.json();
       const list: Notif[] = (nData.notifications || []).filter(
-        (x: Notif) => x.type === "ORDER_PLACED" || !x.read,
+        (x: Notif) =>
+          x.type === "ORDER_PLACED" ||
+          x.type === "ORDER_PAID" ||
+          !x.read,
       );
       setOrderAlerts(list.slice(0, 8));
     }

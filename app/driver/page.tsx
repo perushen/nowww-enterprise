@@ -94,7 +94,10 @@ export default function DriverPortalPage() {
       const nData = await n.json();
       if (n.ok) {
         const list: Notif[] = (nData.notifications || []).filter(
-          (x: Notif) => x.type === "JOB_REQUEST" || !x.read,
+          (x: Notif) =>
+            x.type === "JOB_REQUEST" ||
+            x.type === "JOB_PAID" ||
+            !x.read,
         );
         setAlerts(list.slice(0, 6));
       }
@@ -446,7 +449,12 @@ export default function DriverPortalPage() {
                         {dropoff?.address || "Dropoff"}
                       </p>
                       <p className="text-xs text-zinc-600">
-                        {j.paymentStatus} ·{" "}
+                        {j.paymentStatus === "PAID" ? (
+                          <span className="font-medium text-primary">PAID</span>
+                        ) : (
+                          j.paymentStatus
+                        )}{" "}
+                        ·{" "}
                         <span className="text-primary">
                           {formatNet(j.total)}
                         </span>{" "}

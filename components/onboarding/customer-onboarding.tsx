@@ -274,8 +274,8 @@ export function CustomerOnboarding() {
             </p>
           </div>
           <p className="text-zinc-400">
-            Next: open your home, talk to the agent, or book a ride with live
-            pricing.
+            Next: open your home, talk to Noah, or book a ride. Live alerts
+            track Generals and store preparation in real time.
           </p>
         </div>
       )}
