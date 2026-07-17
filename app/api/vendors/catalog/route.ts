@@ -1,0 +1,69 @@
+import { prisma } from "@/lib/prisma";
+import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
+import { isServiceType, type ServiceType } from "@/lib/service-types";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * Public merchant catalogue by vertical.
+ * GET /api/vendors/catalog?service=LIQUOR
+ */
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const serviceRaw = (url.searchParams.get("service") || "").toUpperCase();
+  const take = Math.min(
+    60,
+    Math.max(1, Number(url.searchParams.get("take") || 40)),
+  );
+
+  try {
+    if (serviceRaw && !isServiceType(serviceRaw)) {
+      return jsonError("Invalid service type", 400);
+    }
+
+    const service = (serviceRaw || null) as ServiceType | null;
+
+    const rows = await prisma.vendor.findMany({
+      where: service ? { services: { has: service } } : undefined,
+      take,
+      orderBy: { businessName: "asc" },
+      include: {
+        user: { select: { name: true, address: true } },
+        products: {
+          where: { available: true },
+          take: 6,
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, price: true, category: true },
+        },
+        _count: { select: { products: true } },
+      },
+    });
+
+    const merchants = rows.map((v) => {
+      const address =
+        v.user.address &&
+        typeof v.user.address === "object" &&
+        v.user.address !== null
+          ? (v.user.address as { city?: string })
+          : {};
+      return {
+        id: v.id,
+        businessName: v.businessName,
+        services: v.services,
+        productCount: v._count.products,
+        products: v.products,
+        city: address.city || null,
+        ownerName: v.user.name,
+      };
+    });
+
+    return jsonOk({
+      service,
+      count: merchants.length,
+      merchants,
+    });
+  } catch (err) {
+    return jsonError(getErrorMessage(err, "Catalogue unavailable"), 500);
+  }
+}

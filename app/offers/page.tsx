@@ -25,7 +25,7 @@ const offers = [
     title: "Beauty restock 12% off",
     detail: "Skincare, makeup and fragrance",
     service: "Beauty",
-    href: "/order?type=BEAUTY",
+    href: "/category/beauty",
     badge: "Glow",
   },
   {
@@ -33,7 +33,7 @@ const offers = [
     title: "15% off craft spirits",
     detail: "Licensed bottle stores · 18+ ID on delivery",
     service: "Liquor",
-    href: "/order?type=LIQUOR",
+    href: "/category/liquor",
     badge: "18+",
   },
   {
@@ -41,7 +41,7 @@ const offers = [
     title: "First cannabis order R40 off",
     detail: "Licensed partners only · 18+ verification",
     service: "Cannabis",
-    href: "/order?type=CANNABIS",
+    href: "/category/cannabis",
     badge: "18+",
   },
   {
@@ -49,7 +49,7 @@ const offers = [
     title: "R80 off fashion over R600",
     detail: "Streetwear, sneakers and accessories",
     service: "Fashion",
-    href: "/order?type=FASHION",
+    href: "/category/fashion",
     badge: "Style",
   },
   {
@@ -65,7 +65,7 @@ const offers = [
     title: "Pharma express",
     detail: "Scripts & OTC under 45 min in major metros",
     service: "Pharma",
-    href: "/order?type=PHARMACY",
+    href: "/category/pharmacy",
     badge: "Fast",
   },
 ];

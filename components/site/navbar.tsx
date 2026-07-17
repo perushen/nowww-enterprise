@@ -15,8 +15,9 @@ import { cn } from "@/lib/utils";
 const links = [
   { href: "/ride", label: "Rides" },
   { href: "/feed", label: "Food" },
-  { href: "/order?type=LIQUOR", label: "Liquor" },
-  { href: "/order?type=CANNABIS", label: "Cannabis" },
+  { href: "/category/liquor", label: "Liquor" },
+  { href: "/category/cannabis", label: "Cannabis" },
+  { href: "/category/fashion", label: "Fashion" },
   { href: "/offers", label: "Offers" },
 ];
 

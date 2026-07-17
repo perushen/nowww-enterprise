@@ -65,13 +65,19 @@ function OrderForm() {
 
   const typeParam = (search.get("type") || "RIDE").toUpperCase() as ServiceKey;
   const promptParam = search.get("prompt") || session.lastPrompt || "";
+  const merchantName = search.get("merchant") || "";
+  const vendorId = search.get("vendor") || "";
 
   const [service, setService] = useState<ServiceKey>(
     services.some((s) => s.key === typeParam) ? typeParam : "RIDE",
   );
   const [pickup, setPickup] = useState("Umhlanga Rocks");
   const [dropoff, setDropoff] = useState("Durban CBD");
-  const [notes, setNotes] = useState(promptParam);
+  const [notes, setNotes] = useState(
+    merchantName
+      ? `Order from ${merchantName}${promptParam ? ` - ${promptParam}` : ""}`
+      : promptParam,
+  );
   const [name, setName] = useState(session.name);
   const [email, setEmail] = useState(session.email);
   const [phone, setPhone] = useState(session.phone);
@@ -231,6 +237,14 @@ function OrderForm() {
             Rides, beauty, liquor, cannabis, fashion, pharma and more - one
             network, ZAR pricing.
           </p>
+          {merchantName && (
+            <p className="mt-3 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-sm text-primary">
+              Ordering from <strong>{merchantName}</strong>
+              {vendorId ? (
+                <span className="text-primary/70"> · merchant on nowww</span>
+              ) : null}
+            </p>
+          )}
         </div>
 
         <section>

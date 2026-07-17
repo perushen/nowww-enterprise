@@ -40,13 +40,13 @@ const quickServices: Array<{
   icon: typeof Car;
   age?: boolean;
 }> = [
-  { label: "Beauty", href: "/order?type=BEAUTY", icon: Heart },
-  { label: "Liquor", href: "/order?type=LIQUOR", icon: Wine, age: true },
-  { label: "Cannabis", href: "/order?type=CANNABIS", icon: Leaf, age: true },
+  { label: "Beauty", href: "/category/beauty", icon: Heart },
+  { label: "Liquor", href: "/category/liquor", icon: Wine, age: true },
+  { label: "Cannabis", href: "/category/cannabis", icon: Leaf, age: true },
   { label: "Ride", href: "/ride", icon: Car },
   { label: "Food", href: "/feed", icon: Utensils },
-  { label: "Fashion", href: "/order?type=FASHION", icon: Shirt },
-  { label: "Pharma", href: "/order?type=PHARMACY", icon: Pill },
+  { label: "Fashion", href: "/category/fashion", icon: Shirt },
+  { label: "Pharma", href: "/category/pharmacy", icon: Pill },
 ];
 
 const FLIP_MS = 2800;
