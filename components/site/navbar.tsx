@@ -18,6 +18,7 @@ const links = [
   { href: "/category/liquor", label: "Liquor" },
   { href: "/category/cannabis", label: "Cannabis" },
   { href: "/category/fashion", label: "Fashion" },
+  { href: "/category/beauty", label: "Beauty" },
   { href: "/offers", label: "Offers" },
 ];
 

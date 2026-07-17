@@ -13,6 +13,11 @@ import {
   Heart,
   Pill,
   Wallet,
+  ShoppingBag,
+  Package,
+  Hotel,
+  Plane,
+  Sparkles,
 } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { AiCommand } from "@/components/home/ai-command";
@@ -152,66 +157,111 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Verticals - asymmetric grid, not 3 equal cards */}
+      {/* Full offerings grid - aligned with nowww.co.za */}
       <section className="section-divider section-y">
         <div className="container-app">
-          <Reveal className="mb-8 max-w-lg">
-            <h2 className="type-title">Every errand. One network.</h2>
+          <Reveal className="mb-8 max-w-xl">
+            <h2 className="type-title">Everything on nowww</h2>
             <p className="mt-2 text-sm leading-relaxed text-zinc-500">
-              From airport rides to late-night restocks - licensed where it
-              matters, fast where it counts.
+              The full suite from nowww.co.za - mobility, meals, licensed goods,
+              fashion, care, parcels, stay and fly. Merchant verticals show
+              onboarded stores; empty categories invite you to list a business.
             </p>
           </Reveal>
 
-          <Reveal className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <Reveal className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {[
               {
-                href: "/category/fashion",
-                title: "Fashion",
-                body: "Browse onboarded fashion merchants - or list your store.",
-                icon: Shirt,
-                tone: "bg-fuchsia-400/15 text-fuchsia-300",
-                span: "lg:col-span-2",
-              },
-              {
-                href: "/category/beauty",
-                title: "Beauty",
-                body: "Skincare, makeup and fragrance from listed merchants.",
-                icon: Heart,
-                tone: "bg-rose-400/15 text-rose-300",
-                span: "lg:col-span-2",
-              },
-              {
-                href: "/category/pharmacy",
-                title: "Pharmacy",
-                body: "Scripts, OTC and wellness from licensed partners.",
-                icon: Pill,
+                href: "/ride",
+                title: "Rides",
+                body: "Go anywhere - airport, taxi, school runs.",
+                icon: Car,
                 tone: "bg-sky-400/15 text-sky-300",
-                span: "lg:col-span-2",
+              },
+              {
+                href: "/feed",
+                title: "Feed",
+                body: "Food, groceries, braai and coffee.",
+                icon: ShoppingBag,
+                tone: "bg-lime-400/15 text-lime-300",
               },
               {
                 href: "/category/liquor",
                 title: "Liquor",
-                body: "Licensed bottle stores on the network. 18+.",
+                body: "Wine, spirits, beer, ice & mixers.",
                 icon: Wine,
                 tone: "bg-amber-400/15 text-amber-300",
-                span: "lg:col-span-3",
                 age: true,
               },
               {
                 href: "/category/cannabis",
                 title: "Cannabis",
-                body: "Licensed partners only. Discrete delivery with ID check.",
+                body: "Flower, edibles, vapes - licensed 18+.",
                 icon: Leaf,
                 tone: "bg-primary/12 text-primary",
-                span: "lg:col-span-3",
                 age: true,
               },
-            ].map(({ href, title, body, icon: Icon, tone, span, age }) => (
+              {
+                href: "/category/fashion",
+                title: "Fashion",
+                body: "Apparel, sneakers and streetwear.",
+                icon: Shirt,
+                tone: "bg-fuchsia-400/15 text-fuchsia-300",
+              },
+              {
+                href: "/category/beauty",
+                title: "Beauty",
+                body: "Skincare, makeup and fragrance.",
+                icon: Heart,
+                tone: "bg-rose-400/15 text-rose-300",
+              },
+              {
+                href: "/category/pharmacy",
+                title: "Pharma",
+                body: "Scripts, OTC, vitamins and wellness.",
+                icon: Pill,
+                tone: "bg-sky-400/15 text-sky-300",
+              },
+              {
+                href: "/category/delivery",
+                title: "Delivery & errands",
+                body: "Parcels, collect, buy & bring.",
+                icon: Package,
+                tone: "bg-zinc-400/15 text-zinc-300",
+              },
+              {
+                href: "/order?type=HOTEL",
+                title: "Stay",
+                body: "Hotels and short stays.",
+                icon: Hotel,
+                tone: "bg-violet-400/15 text-violet-300",
+              },
+              {
+                href: "/order?type=FLIGHT",
+                title: "Fly",
+                body: "Domestic SA flights.",
+                icon: Plane,
+                tone: "bg-cyan-400/15 text-cyan-300",
+              },
+              {
+                href: "/agent",
+                title: "Noah",
+                body: "Personal concierge - multi-service in one ask.",
+                icon: Sparkles,
+                tone: "bg-primary/12 text-primary",
+              },
+              {
+                href: "/onboard/merchant",
+                title: "List a business",
+                body: "Merchants: onboard and appear in categories.",
+                icon: Store,
+                tone: "bg-amber-400/15 text-amber-200",
+              },
+            ].map(({ href, title, body, icon: Icon, tone, age }) => (
               <Link
-                key={href}
+                key={href + title}
                 href={href}
-                className={`group surface-panel flex items-center gap-4 p-5 transition hover:border-white/15 sm:p-6 ${span}`}
+                className="group surface-panel flex items-center gap-4 p-5 transition hover:border-white/15 sm:p-6"
               >
                 <span
                   className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${tone}`}
@@ -410,11 +460,15 @@ export default function HomePage() {
               links: [
                 { href: "/ride", label: "Rides" },
                 { href: "/feed", label: "Food & groceries" },
+                { href: "/category/liquor", label: "Liquor (18+)" },
+                { href: "/category/cannabis", label: "Cannabis (18+)" },
                 { href: "/category/fashion", label: "Fashion" },
                 { href: "/category/beauty", label: "Beauty" },
                 { href: "/category/pharmacy", label: "Pharmacy" },
-                { href: "/category/liquor", label: "Liquor (18+)" },
-                { href: "/category/cannabis", label: "Cannabis (18+)" },
+                { href: "/category/delivery", label: "Delivery & errands" },
+                { href: "/order?type=HOTEL", label: "Stay" },
+                { href: "/order?type=FLIGHT", label: "Fly" },
+                { href: "/agent", label: "Noah" },
                 { href: "/offers", label: "Offers" },
               ],
             },

@@ -120,11 +120,13 @@ export function categoryPath(type: ServiceType | string) {
   return `/category/${String(type).toLowerCase()}`;
 }
 
-/** Switcher chips (primary retail verticals) */
+/** Switcher chips - full merchant verticals as on nowww.co.za */
 export const CATEGORY_NAV = [
+  "GROCERY",
   "LIQUOR",
   "CANNABIS",
   "FASHION",
   "BEAUTY",
   "PHARMACY",
+  "DELIVERY",
 ] as const;
