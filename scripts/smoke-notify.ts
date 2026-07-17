@@ -34,11 +34,11 @@ async function main() {
   // --- Ensure online driver + merchant exist ---
   const driverUser = await prisma.user.upsert({
     where: { email: "captain.smoke@nowww.local" },
-    update: { role: "DRIVER", name: "Smoke Captain" },
+    update: { role: "DRIVER", name: "Smoke General" },
     create: {
       email: "captain.smoke@nowww.local",
       phone: `+2782${String(stamp).slice(-7)}`,
-      name: "Smoke Captain",
+      name: "Smoke General",
       role: "DRIVER",
     },
   });
