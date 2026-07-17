@@ -38,7 +38,7 @@ export default function GlobalError({
           <Button variant="outline">Go home</Button>
         </Link>
         <Link href="/agent">
-          <Button variant="ghost">Talk to agent</Button>
+          <Button variant="ghost">Talk to Noah</Button>
         </Link>
       </div>
     </div>

@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Loader2, MapPin, Send } from "lucide-react";
+import { ArrowRight, Loader2, MapPin, Send, Sparkles } from "lucide-react";
 import { Logo } from "@/components/site/logo";
 import { cn } from "@/lib/utils";
+import { NOAH } from "@/lib/noah";
 
 type ChatMessage = {
   role: "user" | "agent";
@@ -18,7 +19,7 @@ const suggestions = [
   "Skincare and makeup restock",
   "Craft gin and ice for a party",
   "Legal cannabis essentials tonight",
-  "Sushi for two + a bottle of wine",
+  "Sushi for two and a bottle of wine",
   "Ride to King Shaka Airport",
   "Beauty favourites and fragrance",
 ];
@@ -30,8 +31,7 @@ export function AgentOrder() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "agent",
-      content:
-        "Hi! I am your nowww agent in Durban. Ask for rides, food, fashion, beauty, pharma, liquor, hotels - one message is enough.",
+      content: NOAH.greeting("Durban"),
     },
   ]);
   const [loading, setLoading] = useState(false);
@@ -69,13 +69,13 @@ export function AgentOrder() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Agent failed");
+      if (!res.ok) throw new Error(data.error || "Noah could not complete that");
 
       setMessages((prev) => [
         ...prev,
         {
           role: "agent",
-          content: data.reply || "Done.",
+          content: data.reply || "All set.",
           bookingId: data.bookingId,
           bookingIds: data.bookingIds,
         },
@@ -87,8 +87,7 @@ export function AgentOrder() {
         ...prev,
         {
           role: "agent",
-          content:
-            "I hit a snag processing that. Try again in a moment, or open Order to book manually.",
+          content: NOAH.error,
         },
       ]);
     } finally {
@@ -101,33 +100,59 @@ export function AgentOrder() {
       <header className="glass fixed top-0 z-40 w-full border-b border-white/10">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4 sm:h-20 sm:px-6">
           <Logo height={30} />
-          <div className="flex items-center gap-2 text-xs text-white/50 sm:text-sm">
-            <MapPin className="h-3.5 w-3.5 text-[var(--accent)]" />
-            Durban
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary ring-1 ring-primary/25">
+              N
+            </span>
+            <div className="hidden text-left sm:block">
+              <p className="text-sm font-semibold leading-none text-white">
+                {NOAH.name}
+              </p>
+              <p className="mt-0.5 text-[11px] text-zinc-500">{NOAH.role}</p>
+            </div>
           </div>
-          <Link
-            href="/orders"
-            className="text-sm font-medium text-white/70 transition hover:text-[var(--accent)]"
-          >
-            Orders
-          </Link>
+          <div className="flex items-center gap-3">
+            <span className="hidden items-center gap-1 text-xs text-white/45 sm:inline-flex">
+              <MapPin className="h-3.5 w-3.5 text-primary" />
+              Durban
+            </span>
+            <Link
+              href="/orders"
+              className="text-sm font-medium text-white/70 transition hover:text-primary"
+            >
+              Orders
+            </Link>
+          </div>
         </div>
       </header>
 
       <div className="mx-auto max-w-3xl px-4 pb-8 pt-24 sm:px-6 sm:pt-28">
         <div className="mb-6 text-center sm:mb-8">
-          <p className="mb-2 text-[10px] font-medium tracking-[0.28em] text-[var(--accent)] sm:text-xs">
-            AGENTIC ORDERING
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/12 text-lg font-bold text-primary ring-1 ring-primary/25">
+            N
+          </div>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-primary sm:text-[11px]">
+            Personal concierge
           </p>
-          <h1 className="text-3xl font-black tracking-[-0.04em] sm:text-4xl">
-            Talk to the agent
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            Talk to {NOAH.name}
           </h1>
-          <p className="mt-2 text-sm text-white/55 sm:text-base">
-            One message. Multi-service bookings powered by Grok.
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-white/55 sm:text-base">
+            {NOAH.fullTitle} - {NOAH.tagline}
           </p>
         </div>
 
         <div className="glass flex h-[min(70vh,640px)] flex-col rounded-3xl p-4 sm:p-6 md:p-8">
+          <div className="mb-3 flex items-center gap-2 border-b border-white/10 pb-3">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+            </span>
+            <p className="text-xs font-medium text-zinc-400">
+              {NOAH.name} is online · nowww concierge
+            </p>
+          </div>
+
           <div className="flex-1 space-y-4 overflow-y-auto pr-1 sm:space-y-5 sm:pr-2">
             {messages.map((m, i) => (
               <motion.div
@@ -136,10 +161,15 @@ export function AgentOrder() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25 }}
                 className={cn(
-                  "flex",
+                  "flex gap-2",
                   m.role === "user" ? "justify-end" : "justify-start",
                 )}
               >
+                {m.role === "agent" && (
+                  <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-bold text-primary">
+                    N
+                  </span>
+                )}
                 <div
                   className={cn(
                     "max-w-[88%] whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-relaxed sm:max-w-[80%] sm:px-6 sm:py-4 sm:text-base",
@@ -152,8 +182,8 @@ export function AgentOrder() {
                   {m.bookingId && (
                     <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
                       <Link
-                        href={`/orders`}
-                        className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)]/15 px-3 py-1 text-xs font-semibold text-[var(--accent)]"
+                        href="/orders"
+                        className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary"
                       >
                         View orders
                         <ArrowRight className="h-3 w-3" />
@@ -170,9 +200,9 @@ export function AgentOrder() {
               </motion.div>
             ))}
             {loading && (
-              <div className="flex items-center gap-2 text-sm text-[var(--accent)]">
+              <div className="flex items-center gap-2 pl-10 text-sm text-primary">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Agent is thinking…
+                {NOAH.thinking}
               </div>
             )}
             <div ref={bottomRef} />
@@ -185,7 +215,7 @@ export function AgentOrder() {
                   key={s}
                   type="button"
                   onClick={() => void sendMessage(s)}
-                  className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-left text-xs text-white/70 transition hover:border-[var(--accent)]/40 hover:text-white"
+                  className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-left text-xs text-white/70 transition hover:border-primary/40 hover:text-white"
                 >
                   {s}
                 </button>
@@ -207,10 +237,10 @@ export function AgentOrder() {
                   void sendMessage();
                 }
               }}
-              placeholder="Order anything… (e.g. sushi + ride + hotel)"
-              className="flex-1 rounded-2xl border border-white/20 bg-black px-4 py-3 text-base outline-none transition placeholder:text-white/30 focus:border-[var(--accent)] sm:px-6 sm:py-4 sm:text-lg"
+              placeholder="Message Noah… (e.g. sushi + ride home)"
+              className="flex-1 rounded-2xl border border-white/20 bg-black px-4 py-3 text-base outline-none transition placeholder:text-white/30 focus:border-primary sm:px-6 sm:py-4 sm:text-lg"
               disabled={loading}
-              aria-label="Message the agent"
+              aria-label="Message Noah"
             />
             <button
               type="button"
@@ -231,8 +261,10 @@ export function AgentOrder() {
         </div>
 
         <p className="mt-4 text-center text-xs text-white/35">
-          Liquor and cannabis require 18+ ID on delivery.{" "}
-          <Link href="/order" className="text-white/55 hover:text-[var(--accent)]">
+          <Sparkles className="mr-1 inline h-3 w-3 text-primary" />
+          Noah arranges multi-service bookings. Liquor and cannabis need 18+ ID
+          on delivery.{" "}
+          <Link href="/order" className="text-white/55 hover:text-primary">
             Manual order form
           </Link>
         </p>

@@ -13,7 +13,7 @@ export default function NotFound() {
         Page not found
       </h1>
       <p className="mt-3 max-w-sm text-sm leading-relaxed text-zinc-500">
-        That route does not exist on nowww. Try the agent or a core service.
+        That route does not exist on nowww. Try Noah or a core service.
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Link href="/">

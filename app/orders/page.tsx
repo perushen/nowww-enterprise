@@ -129,9 +129,9 @@ export default function OrdersPage() {
         {!loading && !error && bookings.length === 0 && (
           <EmptyState
             title="No orders yet"
-            description="Book a ride, talk to the agent, or place a universal order to see activity here."
+            description="Book a ride, talk to Noah, or place a universal order to see activity here."
             primaryHref="/agent"
-            primaryLabel="Talk to agent"
+            primaryLabel="Talk to Noah"
             secondaryHref="/ride"
             secondaryLabel="Book a ride"
           />

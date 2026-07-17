@@ -18,7 +18,7 @@ const portals = [
     href: "/onboard/customer",
     title: "Customers",
     blurb:
-      "Rides, meals, beauty, liquor, cannabis, fashion and more - one app, one agent.",
+      "Rides, meals, beauty, liquor, cannabis, fashion and more - with Noah as your concierge.",
     icon: ShoppingBag,
     accent: "#00ff9f",
     cta: "Start as a customer",

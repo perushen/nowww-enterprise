@@ -22,7 +22,7 @@ function CustomerOnboardRedirect() {
 
 const nav = [
   { href: "/customer", label: "Home" },
-  { href: "/agent", label: "Agent" },
+  { href: "/agent", label: "Noah" },
   { href: "/ride", label: "Ride" },
   { href: "/feed", label: "Feed" },
   { href: "/order", label: "Order" },
@@ -69,7 +69,7 @@ export default function CustomerPortalPage() {
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { href: "/agent", title: "Talk to agent", body: "One message, multi-service" },
+            { href: "/agent", title: "Talk to Noah", body: "Your personal concierge" },
             { href: "/ride", title: "Book a ride", body: "Transparent ZAR pricing" },
             { href: "/feed", title: "Shop feed", body: "Beauty, liquor, more" },
             { href: "/order", title: "Universal order", body: "Full catalogue" },
@@ -104,7 +104,7 @@ export default function CustomerPortalPage() {
             <div className="card-surface p-8 text-center text-sm text-zinc-500">
               No bookings yet.{" "}
               <Link href="/agent" className="font-medium text-primary">
-                Talk to the agent
+                Talk to Noah
               </Link>
             </div>
           ) : (

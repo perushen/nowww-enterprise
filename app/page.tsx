@@ -73,7 +73,7 @@ export default function HomePage() {
 
               <p className="type-body mx-auto mt-5 max-w-md md:mx-0">
                 Rides, food, liquor, cannabis, beauty and parcels - one network
-                for how South Africa moves.
+                for how South Africa moves. Noah is your personal concierge.
               </p>
 
               <div className="mt-7 sm:mt-8">
@@ -113,7 +113,7 @@ export default function HomePage() {
               Infrastructure behind every order
             </p>
             <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 sm:gap-x-10">
-              {["Grok", "Mapbox", "Stripe", "Ozow", "Supabase", "Neon"].map(
+              {["Noah", "Mapbox", "Stripe", "Ozow", "Supabase", "Neon"].map(
                 (name) => (
                   <span
                     key={name}
@@ -254,7 +254,7 @@ export default function HomePage() {
               {
                 icon: Brain,
                 title: "One prompt, many services",
-                body: "Grok plans multi-step jobs across rides, food, liquor and more.",
+                body: "Noah plans multi-step jobs across rides, food, liquor and more.",
               },
               {
                 icon: MapPinned,
@@ -308,7 +308,7 @@ export default function HomePage() {
                 {
                   href: "/onboard/customer",
                   title: "Customers",
-                  body: "Book, pay and track with Grok planning and live maps.",
+                  body: "Book, pay and track with Noah as your concierge and live maps.",
                   icon: Users,
                   cta: "Start ordering",
                 },

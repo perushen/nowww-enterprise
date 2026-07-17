@@ -3,6 +3,7 @@ import { createBooking, isServiceType, type ServiceType } from "@/lib/bookings";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { quoteProduct } from "@/lib/ride/pricing";
 import { MAP_DEFAULTS } from "@/lib/mapbox";
+import { NOAH } from "@/lib/noah";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -111,8 +112,7 @@ function fallbackPlan(message: string): AgentPlan {
 
   if (actions.length === 0) {
     return {
-      reply:
-        "I can book rides, food, fashion, beauty, pharma, liquor, hotels and more. Tell me what you need - for example: “ride to the airport and sushi for two”.",
+      reply: NOAH.clarify,
       actions: [],
       needsClarification: true,
     };
@@ -120,7 +120,7 @@ function fallbackPlan(message: string): AgentPlan {
 
   const list = actions.map((a) => `• ${a.title}`).join("\n");
   return {
-    reply: `Got it. I will handle:\n${list}\n\nConfirming and creating bookings now…`,
+    reply: `Perfect - I will arrange:\n${list}\n\nCreating your bookings now…`,
     actions,
   };
 }
@@ -146,26 +146,7 @@ async function planWithGrok(
     messages: [
       {
         role: "system",
-        content: `You are the nowww AI ordering agent for South Africa (focus city: ${city}).
-You orchestrate multi-service orders: RIDE, GROCERY, DELIVERY, PHARMACY, LIQUOR, CANNABIS, FASHION, BEAUTY, HOTEL, FLIGHT, OTHER.
-Rules:
-- Be concise, warm, practical.
-- Liquor and cannabis are 18+ only; mention ID check when relevant.
-- Prefer creating bookings when the user intent is clear.
-- Return ONLY valid JSON:
-{
-  "reply": string,
-  "needsClarification": boolean,
-  "actions": [
-    {
-      "type": "RIDE"|"GROCERY"|"DELIVERY"|"PHARMACY"|"LIQUOR"|"CANNABIS"|"FASHION"|"BEAUTY"|"HOTEL"|"FLIGHT"|"OTHER",
-      "title": string,
-      "notes": string,
-      "estimatedTotal": number,
-      "createBooking": boolean
-    }
-  ]
-}`,
+        content: NOAH.systemPersona(city),
       },
       {
         role: "user",
@@ -285,11 +266,12 @@ export async function POST(req: Request) {
             `• ${c.title} (${c.type}) - R ${c.total.toFixed(0)} · ref ${c.id.slice(0, 10)}…`,
         )
         .join("\n");
-      reply += `\n\nBookings created:\n${lines}\n\nYou can pay or track them in Orders.`;
+      reply += `\n\nI have created:\n${lines}\n\nYou can pay or track everything in Orders - I am Noah if you need anything else.`;
     }
 
     return jsonOk({
       reply,
+      agent: NOAH.name,
       bookingId: bookingIds[0] ?? null,
       bookingIds,
       bookings: created,
@@ -299,6 +281,6 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     console.error("[api/agent/order]", err);
-    return jsonError(getErrorMessage(err, "Agent failed"), 500);
+    return jsonError(getErrorMessage(err, "Noah failed"), 500);
   }
 }

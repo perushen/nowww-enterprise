@@ -1,8 +1,9 @@
 import { AgentOrder } from "@/components/agent/agent-order";
 
 export const metadata = {
-  title: "Agent",
-  description: "Talk to the nowww AI agent to order anything in one message.",
+  title: "Talk to Noah | nowww",
+  description:
+    "Noah from nowww - your personal concierge. Rides, food, beauty, liquor and more in one conversation.",
 };
 
 export default function AgentPage() {

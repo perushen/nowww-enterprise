@@ -9,7 +9,7 @@ const tabs = [
   { href: "/", label: "Home", icon: Home, match: (p: string) => p === "/" },
   {
     href: "/agent",
-    label: "Agent",
+    label: "Noah",
     icon: MessageCircle,
     match: (p: string) => p.startsWith("/agent"),
   },

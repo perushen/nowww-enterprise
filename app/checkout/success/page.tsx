@@ -103,7 +103,7 @@ function SuccessInner() {
             <Button>View orders</Button>
           </Link>
           <Link href="/agent">
-            <Button variant="outline">Talk to agent</Button>
+            <Button variant="outline">Talk to Noah</Button>
           </Link>
           <Link href="/ride">
             <Button variant="ghost">Book a ride</Button>

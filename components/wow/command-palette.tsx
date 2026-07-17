@@ -20,7 +20,7 @@ import {
 
 const items = [
   { label: "Home", href: "/", icon: Home, group: "Navigate" },
-  { label: "Talk to agent", href: "/agent", icon: MessageCircle, group: "Navigate" },
+  { label: "Talk to Noah", href: "/agent", icon: MessageCircle, group: "Navigate" },
   { label: "Book a ride", href: "/ride", icon: Car, group: "Services" },
   { label: "Food & groceries", href: "/feed", icon: Utensils, group: "Services" },
   { label: "Fashion", href: "/order?type=FASHION", icon: Package, group: "Services" },

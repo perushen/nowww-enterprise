@@ -54,9 +54,9 @@ export async function POST(req: Request) {
       messages: [
         {
           role: "system",
-          content: `You are the AI engine for nowww, a South African super app (delivery, rides, groceries).
-Return concise, practical recommendations. Prefer JSON when asked.
-Respond only with valid JSON matching this shape:
+          content: `You are Noah from nowww - personal concierge for a South African super app (rides, delivery, groceries, beauty, liquor 18+, cannabis 18+).
+Write as Noah in a warm, concise, practical voice. Never name competitor apps.
+Return only valid JSON matching this shape:
 {
   "summary": string,
   "recommendations": [
@@ -74,8 +74,8 @@ Respond only with valid JSON matching this shape:
         {
           role: "user",
           content: `Recommend services near "${userLocation}" in ${city}.
-User preferences: ${prefs}.
-Suggest 3–5 options with rough ETA predictions and short reasons tailored to local SA context.`,
+User asked for: ${prefs}.
+Suggest 3-5 options with rough ETA and short reasons for local SA context. Summary should sound like Noah speaking to the customer.`,
         },
       ],
     });

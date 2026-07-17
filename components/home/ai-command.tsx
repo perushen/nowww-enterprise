@@ -18,6 +18,8 @@ import {
 import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { NOAH } from "@/lib/noah";
+import Link from "next/link";
 
 const orderSuggestions = [
   "Skincare and makeup restock",
@@ -135,17 +137,28 @@ export function AiCommand() {
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-5">
-      <div className="flex justify-center">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
           className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-zinc-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] transition hover:border-primary/30 hover:text-white"
         >
           <MapPin className="h-3.5 w-3.5 text-primary" />
           Durban, KZN
-          <span className="text-zinc-600">·</span>
-          <span className="text-zinc-500">Change</span>
         </button>
+        <Link
+          href="/agent"
+          className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/20"
+        >
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/20 text-[9px] font-bold">
+            N
+          </span>
+          Talk to {NOAH.name}
+        </Link>
       </div>
+
+      <p className="text-center text-xs text-zinc-500">
+        {NOAH.fullTitle} · {NOAH.role}
+      </p>
 
       <form
         onSubmit={(e) => {
@@ -154,8 +167,11 @@ export function AiCommand() {
         }}
         className="glass glow-primary flex items-center gap-2 rounded-full p-1.5 pl-5 shadow-[0_16px_48px_-16px_rgb(0_0_0/0.85)] ring-1 ring-primary/15 transition focus-within:ring-primary/40"
       >
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
-          AI
+        <span
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary"
+          title={NOAH.fullTitle}
+        >
+          N
         </span>
         <div className="relative h-12 flex-1">
           <input
@@ -163,9 +179,9 @@ export function AiCommand() {
             onChange={(e) => setPrompt(e.target.value)}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            placeholder={focused ? "What do you need right now?" : ""}
+            placeholder={focused ? "Tell Noah what you need…" : ""}
             className="absolute inset-0 h-full w-full bg-transparent text-[15px] outline-none placeholder:text-zinc-500 sm:text-base"
-            aria-label="Where to or what do you need"
+            aria-label="Tell Noah what you need"
           />
           {showFlip && (
             <div
@@ -229,9 +245,15 @@ export function AiCommand() {
 
       {(result || error) && (
         <div className="card-surface p-5 sm:p-6">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-            AI recommendations
-          </p>
+          <div className="mb-3 flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+              N
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-white">{NOAH.name}</p>
+              <p className="text-[11px] text-zinc-500">{NOAH.role}</p>
+            </div>
+          </div>
           {error && <p className="text-sm text-red-400">{error}</p>}
           {result && (
             <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-zinc-200">
@@ -239,8 +261,11 @@ export function AiCommand() {
             </pre>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => router.push("/order")}>
-              Continue to order
+            <Button size="sm" onClick={() => router.push("/agent")}>
+              Continue with Noah
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => router.push("/order")}>
+              Order form
             </Button>
             <Button
               size="sm"
