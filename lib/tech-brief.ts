@@ -119,8 +119,20 @@ export const CODE_MILESTONES: CodeMilestone[] = [
   {
     id: 17,
     title: "Stripe Checkout (ZAR cards)",
-    status: "partial",
-    evidence: "Code ready; merchant keys not configured",
+    status: "done",
+    evidence: "Keys + webhook live; demo fallback; Ozow removed",
+  },
+  {
+    id: 18,
+    title: "Live multi-ecosystem notifications",
+    status: "done",
+    evidence: "Customer / merchant / General fanout + LiveToasts; e2e + pilot:ready",
+  },
+  {
+    id: 19,
+    title: "Soft pilot readiness (closed cohort)",
+    status: "done",
+    evidence: "enterprise.ready + full E2E path on production",
   },
 ];
 
