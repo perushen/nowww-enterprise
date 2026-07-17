@@ -326,7 +326,7 @@ export default function CategoryPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex items-end justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-zinc-500">
                   <span className="font-semibold text-white">
                     {merchants.length}
@@ -334,12 +334,22 @@ export default function CategoryPage() {
                   onboarded merchant
                   {merchants.length === 1 ? "" : "s"}
                 </p>
-                <Link
-                  href={onboardHref}
-                  className="text-xs font-medium text-primary hover:underline"
-                >
-                  List your business
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link href={onboardHref}>
+                    <Button
+                      size="sm"
+                      className="rounded-full"
+                      style={{ background: meta.accent, color: "#0a0a0a" }}
+                    >
+                      Onboard now
+                    </Button>
+                  </Link>
+                  <Link href={onboardHref}>
+                    <Button size="sm" variant="outline" className="rounded-full">
+                      List your business
+                    </Button>
+                  </Link>
+                </div>
               </div>
               <ul className="space-y-3">
                 {merchants.map((m) => (
@@ -426,8 +436,9 @@ export default function CategoryPage() {
             </div>
           )}
 
-          {/* Footer actions */}
-          <div className="mt-10 space-y-4 border-t border-white/10 pt-8">
+          {/* Footer actions — merchant CTAs always shown on every category */}
+          <div className="mt-10 space-y-4 border-t border-white/10 pt-8 pb-24">
+            <MerchantCta meta={meta} compact />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
               <Link
                 href={`/order?type=${meta.type}`}
@@ -450,9 +461,35 @@ export default function CategoryPage() {
                 All portals
               </Link>
             </div>
-            {!loading && merchants.length > 0 && (
-              <MerchantCta meta={meta} compact />
-            )}
+          </div>
+        </div>
+
+        {/* Sticky merchant actions on every category (above mobile dock) */}
+        <div className="fixed inset-x-0 bottom-[4.75rem] z-30 border-t border-white/10 bg-black/90 px-4 py-3 backdrop-blur-xl md:bottom-0">
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
+            <p className="hidden text-xs text-zinc-500 sm:block">
+              Sell in {meta.title}? Join the network.
+            </p>
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
+              <Link href={onboardHref} className="min-w-0 flex-1 sm:flex-none">
+                <Button
+                  size="sm"
+                  className="w-full rounded-full sm:w-auto"
+                  style={{ background: meta.accent, color: "#0a0a0a" }}
+                >
+                  Onboard now
+                </Button>
+              </Link>
+              <Link href={onboardHref} className="min-w-0 flex-1 sm:flex-none">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full rounded-full sm:w-auto"
+                >
+                  List your business
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
       </div>

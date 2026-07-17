@@ -184,6 +184,8 @@ export default function HomePage() {
                 body: "Food, groceries, braai and coffee.",
                 icon: ShoppingBag,
                 tone: "bg-lime-400/15 text-lime-300",
+                merchant: true,
+                vertical: "GROCERY",
               },
               {
                 href: "/category/liquor",
@@ -192,6 +194,8 @@ export default function HomePage() {
                 icon: Wine,
                 tone: "bg-amber-400/15 text-amber-300",
                 age: true,
+                merchant: true,
+                vertical: "LIQUOR",
               },
               {
                 href: "/category/cannabis",
@@ -200,6 +204,8 @@ export default function HomePage() {
                 icon: Leaf,
                 tone: "bg-primary/12 text-primary",
                 age: true,
+                merchant: true,
+                vertical: "CANNABIS",
               },
               {
                 href: "/category/fashion",
@@ -207,6 +213,8 @@ export default function HomePage() {
                 body: "Apparel, sneakers and streetwear.",
                 icon: Shirt,
                 tone: "bg-fuchsia-400/15 text-fuchsia-300",
+                merchant: true,
+                vertical: "FASHION",
               },
               {
                 href: "/category/beauty",
@@ -214,6 +222,8 @@ export default function HomePage() {
                 body: "Skincare, makeup and fragrance.",
                 icon: Heart,
                 tone: "bg-rose-400/15 text-rose-300",
+                merchant: true,
+                vertical: "BEAUTY",
               },
               {
                 href: "/category/pharmacy",
@@ -221,6 +231,8 @@ export default function HomePage() {
                 body: "Scripts, OTC, vitamins and wellness.",
                 icon: Pill,
                 tone: "bg-sky-400/15 text-sky-300",
+                merchant: true,
+                vertical: "PHARMACY",
               },
               {
                 href: "/category/delivery",
@@ -228,6 +240,17 @@ export default function HomePage() {
                 body: "Parcels, collect, buy & bring.",
                 icon: Package,
                 tone: "bg-zinc-400/15 text-zinc-300",
+                merchant: true,
+                vertical: "DELIVERY",
+              },
+              {
+                href: "/category/grocery",
+                title: "Groceries",
+                body: "Essentials and weekly stock-ups.",
+                icon: ShoppingBag,
+                tone: "bg-lime-400/15 text-lime-200",
+                merchant: true,
+                vertical: "GROCERY",
               },
               {
                 href: "/order?type=HOTEL",
@@ -250,33 +273,46 @@ export default function HomePage() {
                 icon: Sparkles,
                 tone: "bg-primary/12 text-primary",
               },
-              {
-                href: "/onboard/merchant",
-                title: "List a business",
-                body: "Merchants: onboard and appear in categories.",
-                icon: Store,
-                tone: "bg-amber-400/15 text-amber-200",
-              },
-            ].map(({ href, title, body, icon: Icon, tone, age }) => (
-              <Link
+            ].map(({ href, title, body, icon: Icon, tone, age, merchant, vertical }) => (
+              <div
                 key={href + title}
-                href={href}
-                className="group surface-panel flex items-center gap-4 p-5 transition hover:border-white/15 sm:p-6"
+                className="surface-panel flex flex-col gap-3 p-5 sm:p-6"
               >
-                <span
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${tone}`}
+                <Link
+                  href={href}
+                  className="group flex items-center gap-4 transition"
                 >
-                  <Icon className="h-6 w-6" strokeWidth={1.75} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-bold tracking-tight">{title}</h3>
-                    {age && <span className="age-badge">18+</span>}
+                  <span
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${tone}`}
+                  >
+                    <Icon className="h-6 w-6" strokeWidth={1.75} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold tracking-tight">{title}</h3>
+                      {age && <span className="age-badge">18+</span>}
+                    </div>
+                    <p className="mt-1 text-sm text-zinc-500">{body}</p>
                   </div>
-                  <p className="mt-1 text-sm text-zinc-500">{body}</p>
-                </div>
-                <ArrowRight className="h-5 w-5 shrink-0 text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-primary" />
-              </Link>
+                  <ArrowRight className="h-5 w-5 shrink-0 text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-primary" />
+                </Link>
+                {merchant && vertical && (
+                  <div className="flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                    <Link
+                      href={`/onboard/merchant?vertical=${vertical}`}
+                      className="inline-flex h-8 items-center rounded-full bg-primary px-3 text-[11px] font-semibold text-black transition hover:bg-[#33ffb2]"
+                    >
+                      Onboard now
+                    </Link>
+                    <Link
+                      href={`/onboard/merchant?vertical=${vertical}`}
+                      className="inline-flex h-8 items-center rounded-full border border-white/15 px-3 text-[11px] font-semibold text-zinc-300 transition hover:border-primary/40 hover:text-primary"
+                    >
+                      List your business
+                    </Link>
+                  </div>
+                )}
+              </div>
             ))}
           </Reveal>
         </div>
