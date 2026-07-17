@@ -31,9 +31,11 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       // apiFetch attaches demo identity headers when signed in
       const res = await apiFetch("/api/bookings?take=40");
@@ -41,14 +43,20 @@ export default function OrdersPage() {
       if (!res.ok) throw new Error(data.error || "Failed to load");
       setBookings(data.bookings ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load");
+      if (!opts?.silent) {
+        setError(e instanceof Error ? e.message : "Failed to load");
+      }
     } finally {
-      setLoading(false);
+      if (!opts?.silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
+    // Live refresh while signed in so status / payment updates land without manual refresh
+    if (!session.userId) return;
+    const t = setInterval(() => void load({ silent: true }), 5000);
+    return () => clearInterval(t);
   }, [load, session.userId]);
 
   const totals = useMemo(() => {

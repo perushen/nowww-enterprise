@@ -40,7 +40,13 @@ export default function MerchantPortalPage() {
     products?: Product[];
   } | null>(null);
   const [demand, setDemand] = useState<
-    Array<{ id: string; type: string; total: number; status: string }>
+    Array<{
+      id: string;
+      type: string;
+      total: number;
+      status: string;
+      paymentStatus?: string;
+    }>
   >([]);
   const [metrics, setMetrics] = useState<{
     productCount: number;
@@ -83,7 +89,7 @@ export default function MerchantPortalPage() {
 
   useEffect(() => {
     void refresh();
-    const t = setInterval(() => void refresh(), 6000);
+    const t = setInterval(() => void refresh(), 4000);
     return () => clearInterval(t);
   }, [refresh]);
 
@@ -119,6 +125,24 @@ export default function MerchantPortalPage() {
     await refresh();
   }
 
+  async function acceptOrder(bookingId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await apiFetch("/api/vendors/orders/ack", {
+        method: "POST",
+        body: JSON.stringify({ bookingId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not accept order");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   useEffect(() => {
     if (!signedIn) router.replace("/onboard/merchant");
   }, [signedIn, router]);
@@ -134,13 +158,24 @@ export default function MerchantPortalPage() {
   return (
     <PortalShell title="Merchant" accent="#fbbf24" nav={nav}>
       <div className="space-y-8">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            {vendor?.businessName || "Your store"}
-          </h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Verticals: {(vendor?.services || []).join(", ") || "—"}
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="mb-1 flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+              </span>
+              <span className="text-[11px] font-medium text-primary">
+                Live · stores ecosystem
+              </span>
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight">
+              {vendor?.businessName || "Your store"}
+            </h1>
+            <p className="mt-1 text-sm text-zinc-500">
+              Verticals: {(vendor?.services || []).join(", ") || "—"}
+            </p>
+          </div>
         </div>
 
         {metrics && (
@@ -178,13 +213,13 @@ export default function MerchantPortalPage() {
           <section className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-amber-100">
               <Bell className="h-4 w-4" />
-              Order alerts
+              Live order alerts
             </h2>
             <ul className="space-y-2">
               {orderAlerts.map((a) => (
                 <li key={a.id} className="text-sm text-amber-50/90">
                   <span className="font-medium">{a.title}</span>
-                  <span className="text-amber-200/70"> — {a.body}</span>
+                  <span className="text-amber-200/70"> - {a.body}</span>
                 </li>
               ))}
             </ul>
@@ -238,23 +273,45 @@ export default function MerchantPortalPage() {
           </div>
 
           <div>
-            <h2 className="mb-3 text-lg font-semibold">Local demand</h2>
+            <h2 className="mb-3 text-lg font-semibold">Live demand</h2>
             <p className="mb-3 text-xs text-zinc-500">
-              Recent bookings in your verticals (live marketplace signal).
+              Orders in your verticals. Accept to notify the customer that your
+              store is preparing.
             </p>
             <ul className="space-y-2">
               {demand.length === 0 && (
-                <li className="text-sm text-zinc-500">No recent demand yet.</li>
+                <li className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-zinc-500">
+                  No recent demand yet. Ensure your verticals are set and
+                  products are listed.
+                </li>
               )}
-              {demand.slice(0, 8).map((d) => (
+              {demand.slice(0, 10).map((d) => (
                 <li
                   key={d.id}
-                  className="flex justify-between rounded-xl border border-white/10 px-3 py-2 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm"
                 >
-                  <span>
-                    {d.type} · {d.status}
-                  </span>
-                  <span className="text-primary">{formatZar(d.total)}</span>
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {d.type} · {d.status}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      {d.paymentStatus || "UNPAID"} · {d.id.slice(0, 10)}…
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-primary">
+                      {formatZar(d.total)}
+                    </span>
+                    {["PENDING", "ASSIGNED"].includes(d.status) && (
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void acceptOrder(d.id)}
+                      >
+                        Accept & prepare
+                      </Button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

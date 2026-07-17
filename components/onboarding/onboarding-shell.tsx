@@ -97,6 +97,11 @@ export function OnboardingShell({
         <div className="card-surface p-5 sm:p-7">{children}</div>
 
         {footer && <div className="mt-6">{footer}</div>}
+
+        <p className="mt-8 text-center text-[11px] leading-relaxed text-zinc-600">
+          After you finish, live alerts connect customers, stores and Generals —
+          order placed, job accepted, store preparing, outside OTP, completed.
+        </p>
       </div>
     </div>
   );

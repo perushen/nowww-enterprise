@@ -68,7 +68,12 @@ export async function notifyOnlineDrivers(opts: {
       title: "New job available",
       body: `${opts.type} · R ${opts.total.toFixed(0)}${pickup}. Open General app to accept.`,
       type: "JOB_REQUEST",
-      data: { bookingId: opts.bookingId, bookingType: opts.type },
+      data: {
+        bookingId: opts.bookingId,
+        bookingType: opts.type,
+        href: "/driver",
+        audience: "GENERAL",
+      },
     },
   );
 }
@@ -78,6 +83,7 @@ export async function notifyMerchantsForOrder(opts: {
   bookingId: string;
   type: ServiceType | string;
   total: number;
+  merchantName?: string;
 }) {
   const vendors = await prisma.vendor.findMany({
     where: {
@@ -86,27 +92,48 @@ export async function notifyMerchantsForOrder(opts: {
     select: { userId: true, businessName: true },
   });
 
-  // Always also ping all merchants if none match type (demo discovery)
-  const targets =
-    vendors.length > 0
-      ? vendors
-      : await prisma.vendor.findMany({
-          take: 50,
-          select: { userId: true, businessName: true },
-        });
+  // Production: only matching verticals (no spam-all fallback)
+  if (!vendors.length) return [];
 
   return createNotifications(
-    targets.map((v) => v.userId),
+    vendors.map((v) => v.userId),
     {
       title: "New marketplace order",
-      body: `${opts.type} order · R ${opts.total.toFixed(0)}. Check merchant demand.`,
+      body: `${opts.type} · R ${opts.total.toFixed(0)}. Open merchant portal to prepare.`,
       type: "ORDER_PLACED",
-      data: { bookingId: opts.bookingId, bookingType: opts.type },
+      data: {
+        bookingId: opts.bookingId,
+        bookingType: opts.type,
+        href: "/merchant",
+        audience: "MERCHANT",
+      },
     },
   );
 }
 
 export async function notifyCustomer(opts: {
+  userId: string;
+  title: string;
+  body: string;
+  type: string;
+  bookingId?: string;
+  href?: string;
+}) {
+  return createNotification({
+    userId: opts.userId,
+    title: opts.title,
+    body: opts.body,
+    type: opts.type,
+    data: {
+      ...(opts.bookingId ? { bookingId: opts.bookingId } : {}),
+      href: opts.href || (opts.bookingId ? `/track/${opts.bookingId}` : "/orders"),
+      audience: "CUSTOMER",
+    },
+  });
+}
+
+/** Notify a specific General (e.g. after accept) */
+export async function notifyDriverUser(opts: {
   userId: string;
   title: string;
   body: string;
@@ -118,11 +145,27 @@ export async function notifyCustomer(opts: {
     title: opts.title,
     body: opts.body,
     type: opts.type,
-    data: opts.bookingId ? { bookingId: opts.bookingId } : undefined,
+    data: {
+      bookingId: opts.bookingId,
+      href: "/driver",
+      audience: "GENERAL",
+    },
   });
 }
 
-/** Fan-out after a booking is created */
+const COMMERCE_TYPES = [
+  "GROCERY",
+  "DELIVERY",
+  "LIQUOR",
+  "CANNABIS",
+  "FASHION",
+  "BEAUTY",
+  "PHARMACY",
+];
+
+const TRIP_TYPES = ["RIDE", "DELIVERY", "GROCERY", "LIQUOR", "CANNABIS", "FASHION", "BEAUTY", "PHARMACY"];
+
+/** Fan-out after a booking is created - customers + Generals + stores */
 export async function fanoutBookingCreated(booking: {
   id: string;
   type: string;
@@ -139,40 +182,33 @@ export async function fanoutBookingCreated(booking: {
       ? String((booking.pickup as { address?: string }).address || "")
       : "";
 
-  const isTripLike = ["RIDE", "DELIVERY", "GROCERY"].includes(booking.type);
-  const isCommerce = [
-    "GROCERY",
-    "DELIVERY",
-    "LIQUOR",
-    "CANNABIS",
-    "FASHION",
-    "BEAUTY",
-    "PHARMACY",
-  ].includes(booking.type);
+  const isTripLike = TRIP_TYPES.includes(booking.type);
+  const isCommerce = COMMERCE_TYPES.includes(booking.type);
 
-  const driverIds = isTripLike
-    ? await notifyOnlineDrivers({
-        bookingId: booking.id,
-        type: booking.type,
-        total: booking.total,
-        pickupLabel: pickup,
-      })
-    : [];
-
-  const merchantIds = isCommerce
-    ? await notifyMerchantsForOrder({
-        bookingId: booking.id,
-        type: booking.type,
-        total: booking.total,
-      })
-    : [];
+  const [driverIds, merchantIds] = await Promise.all([
+    isTripLike
+      ? notifyOnlineDrivers({
+          bookingId: booking.id,
+          type: booking.type,
+          total: booking.total,
+          pickupLabel: pickup,
+        })
+      : Promise.resolve([] as string[]),
+    isCommerce
+      ? notifyMerchantsForOrder({
+          bookingId: booking.id,
+          type: booking.type,
+          total: booking.total,
+        })
+      : Promise.resolve([] as string[]),
+  ]);
 
   await notifyCustomer({
     userId: booking.userId,
-    title: "Booking confirmed",
+    title: "Order confirmed",
     body: booking.otpCode
-      ? `${booking.type} created. Your handover OTP is ${booking.otpCode}. Keep it private until delivery.`
-      : `${booking.type} created. Tracking is live.`,
+      ? `${booking.type} is live. Your handover OTP is ${booking.otpCode}. Share only at delivery.`
+      : `${booking.type} is live. Tracking is available.`,
     type: "BOOKING_CREATED",
     bookingId: booking.id,
   });
@@ -184,13 +220,15 @@ export async function fanoutBookingCreated(booking: {
   };
 }
 
-/** Lifecycle alerts for assigned General trips / deliveries */
+/** Lifecycle alerts for customers (+ merchants on commerce jobs) */
 export async function notifyBookingLifecycle(opts: {
   userId: string;
   bookingId: string;
   event: "ASSIGNED" | "IN_PROGRESS" | "ARRIVED" | "COMPLETED" | "CANCELLED";
   driverName?: string;
   otpCode?: string | null;
+  bookingType?: string;
+  driverUserId?: string;
 }) {
   const name = opts.driverName || "Your General";
   const map: Record<
@@ -198,17 +236,17 @@ export async function notifyBookingLifecycle(opts: {
     { title: string; body: string; type: string }
   > = {
     ASSIGNED: {
-      title: "General on the way",
+      title: "General assigned",
       body: `${name} accepted your request. Live tracking is on.`,
       type: "DRIVER_ASSIGNED",
     },
     IN_PROGRESS: {
-      title: "Trip started",
+      title: "On the move",
       body: `${name} is en route with you / your order.`,
       type: "TRIP_STARTED",
     },
     ARRIVED: {
-      title: "Outside — share your OTP",
+      title: "Outside - share your OTP",
       body: opts.otpCode
         ? `${name} has arrived. Give them code ${opts.otpCode} only when you meet.`
         : `${name} is outside. Open tracking to confirm handover.`,
@@ -216,7 +254,7 @@ export async function notifyBookingLifecycle(opts: {
     },
     COMPLETED: {
       title: "Completed",
-      body: "Thanks for riding with nowww. Rate your experience anytime.",
+      body: "Thanks for using nowww. Rate your experience anytime.",
       type: "TRIP_COMPLETED",
     },
     CANCELLED: {
@@ -227,11 +265,79 @@ export async function notifyBookingLifecycle(opts: {
   };
 
   const payload = map[opts.event];
-  return notifyCustomer({
+  await notifyCustomer({
     userId: opts.userId,
     title: payload.title,
     body: payload.body,
     type: payload.type,
+    bookingId: opts.bookingId,
+  });
+
+  // Keep stores in the loop on commerce lifecycle
+  if (opts.bookingType && COMMERCE_TYPES.includes(opts.bookingType)) {
+    const vendors = await prisma.vendor.findMany({
+      where: { services: { has: opts.bookingType as never } },
+      select: { userId: true },
+      take: 40,
+    });
+    if (vendors.length) {
+      await createNotifications(
+        vendors.map((v) => v.userId),
+        {
+          title: `Order ${opts.event.toLowerCase().replace("_", " ")}`,
+          body: `Booking ${opts.bookingId.slice(0, 8)}… · ${opts.event}`,
+          type: `MERCHANT_${opts.event}`,
+          data: {
+            bookingId: opts.bookingId,
+            href: "/merchant",
+            audience: "MERCHANT",
+          },
+        },
+      );
+    }
+  }
+
+  // Keep the assigned General in the loop
+  if (opts.driverUserId) {
+    if (opts.event === "ASSIGNED") {
+      await notifyDriverUser({
+        userId: opts.driverUserId,
+        title: "Job accepted",
+        body: "Navigate to pickup. Mark arrived, then collect OTP to complete.",
+        type: "JOB_ACCEPTED",
+        bookingId: opts.bookingId,
+      });
+    } else if (opts.event === "CANCELLED") {
+      await notifyDriverUser({
+        userId: opts.driverUserId,
+        title: "Job cancelled",
+        body: "The customer cancelled this booking. You are free for new jobs.",
+        type: "JOB_CANCELLED",
+        bookingId: opts.bookingId,
+      });
+    } else if (opts.event === "COMPLETED") {
+      await notifyDriverUser({
+        userId: opts.driverUserId,
+        title: "Trip completed",
+        body: "Earnings updated. Stay online for the next request.",
+        type: "JOB_COMPLETED",
+        bookingId: opts.bookingId,
+      });
+    }
+  }
+}
+
+/** Merchant acknowledges they are preparing an order */
+export async function notifyMerchantAccepted(opts: {
+  customerUserId: string;
+  bookingId: string;
+  businessName: string;
+}) {
+  return notifyCustomer({
+    userId: opts.customerUserId,
+    title: "Store preparing your order",
+    body: `${opts.businessName} accepted your order and is preparing it.`,
+    type: "MERCHANT_ACCEPTED",
     bookingId: opts.bookingId,
   });
 }

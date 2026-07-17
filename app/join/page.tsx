@@ -64,15 +64,16 @@ export default function JoinPage() {
         <div className="mx-auto max-w-3xl text-center">
           <LogoLockup className="mx-auto mb-8 justify-center" />
           <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
-            Join the network
+            Join the live network
           </p>
           <h1 className="text-balance text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl">
             Built for how South Africa{" "}
             <span className="text-primary">actually moves</span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-zinc-500">
-            Guided onboarding for customers, Generals and merchants - documents,
-            verticals, 18+ compliance and ZAR-native payments in one flow.
+            Real stores, real Generals, real customers — guided onboarding with
+            live alerts across every ecosystem. Documents, verticals, 18+
+            compliance and ZAR-native payments in one flow.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
@@ -104,8 +105,8 @@ export default function JoinPage() {
             },
             {
               icon: Zap,
-              t: "Agent-ready demand",
-              d: "Customers order multi-service; you supply the network.",
+              t: "Live across ecosystems",
+              d: "Orders, job requests and arrivals fan out in seconds to customers, stores and Generals.",
             },
           ].map(({ icon: Icon, t, d }) => (
             <div

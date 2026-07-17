@@ -105,7 +105,7 @@ export default function DriverPortalPage() {
 
   useEffect(() => {
     void refresh();
-    const t = setInterval(() => void refresh(), 5000);
+    const t = setInterval(() => void refresh(), 4000);
     return () => clearInterval(t);
   }, [refresh]);
 
@@ -180,6 +180,15 @@ export default function DriverPortalPage() {
         {/* Status bar - General home */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
+            <div className="mb-1 flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-50" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-sky-400" />
+              </span>
+              <span className="text-[11px] font-medium text-sky-300">
+                Live · Generals ecosystem
+              </span>
+            </div>
             <h1 className="text-3xl font-bold tracking-tight">General</h1>
             <p className="mt-1 text-sm text-zinc-500">
               {driver?.vehicle || "Vehicle"} ·{" "}

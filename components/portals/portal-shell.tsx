@@ -6,6 +6,7 @@ import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/site/logo";
 import { NotificationBell } from "@/components/site/notification-bell";
+import { LiveToasts } from "@/components/site/live-toasts";
 import { cn } from "@/lib/utils";
 
 export function PortalShell({
@@ -75,6 +76,7 @@ export function PortalShell({
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
         {children}
       </main>
+      <LiveToasts />
     </div>
   );
 }

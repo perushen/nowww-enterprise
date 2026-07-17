@@ -139,6 +139,8 @@ export async function POST(req: Request) {
         bookingId: booking.id,
         event: "ASSIGNED",
         driverName,
+        bookingType: booking.type,
+        driverUserId: identity.userId,
       });
 
       return NextResponse.json({
@@ -174,6 +176,7 @@ export async function POST(req: Request) {
         bookingId: booking.id,
         event: "IN_PROGRESS",
         driverName,
+        bookingType: booking.type,
       });
 
       return NextResponse.json({
@@ -201,6 +204,7 @@ export async function POST(req: Request) {
         event: "ARRIVED",
         driverName,
         otpCode: booking.otpCode,
+        bookingType: booking.type,
       });
 
       return NextResponse.json({
@@ -260,6 +264,8 @@ export async function POST(req: Request) {
         bookingId: booking.id,
         event: "COMPLETED",
         driverName,
+        bookingType: booking.type,
+        driverUserId: identity.userId,
       });
 
       return NextResponse.json({
@@ -292,6 +298,8 @@ export async function POST(req: Request) {
         userId: booking.userId,
         bookingId: booking.id,
         event: "CANCELLED",
+        bookingType: booking.type,
+        driverUserId: identity.userId,
       });
 
       return NextResponse.json({

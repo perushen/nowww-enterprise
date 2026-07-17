@@ -28,7 +28,6 @@ export function NotificationBell({
   const [items, setItems] = useState<Notif[]>([]);
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(false);
-  const seenRef = useRef<Set<string>>(new Set());
   const rootRef = useRef<HTMLDivElement>(null);
 
   const signedIn = Boolean(session.userId);
@@ -36,31 +35,13 @@ export function NotificationBell({
   const load = useCallback(async () => {
     if (!signedIn) return;
     try {
-      const res = await apiFetch("/api/notifications?take=15");
+      const res = await apiFetch("/api/notifications?take=20");
       if (!res.ok) return;
       const data = await res.json();
       const list: Notif[] = data.notifications || [];
       setItems(list);
       setUnread(data.unreadCount ?? list.filter((n) => !n.read).length);
-
-      // Browser push-style toast for brand-new unread alerts
-      if (typeof window !== "undefined" && "Notification" in window) {
-        for (const n of list) {
-          if (n.read || seenRef.current.has(n.id)) continue;
-          seenRef.current.add(n.id);
-          if (Notification.permission === "granted") {
-            try {
-              new Notification(n.title, {
-                body: n.body,
-                tag: n.id,
-                icon: "/nowww-icon.png",
-              });
-            } catch {
-              /* ignore */
-            }
-          }
-        }
-      }
+      // Browser / in-app toast popups are handled solely by LiveToasts
     } catch {
       /* quiet */
     }
@@ -69,7 +50,7 @@ export function NotificationBell({
   useEffect(() => {
     void load();
     if (!signedIn) return;
-    const t = setInterval(() => void load(), 8000);
+    const t = setInterval(() => void load(), 3500);
     return () => clearInterval(t);
   }, [load, signedIn]);
 
@@ -162,14 +143,34 @@ export function NotificationBell({
               </li>
             ) : (
               items.map((n) => {
-                const bookingId =
-                  n.data &&
-                  typeof n.data === "object" &&
-                  "bookingId" in n.data
-                    ? String(
-                        (n.data as { bookingId?: string }).bookingId || "",
-                      )
-                    : "";
+                const data =
+                  n.data && typeof n.data === "object"
+                    ? (n.data as {
+                        bookingId?: string;
+                        href?: string;
+                        audience?: string;
+                      })
+                    : {};
+                const bookingId = data.bookingId || "";
+                const role = session.role;
+                let href =
+                  data.href ||
+                  (bookingId ? `/track/${bookingId}` : "");
+                if (!href) {
+                  if (role === "DRIVER") href = "/driver";
+                  else if (role === "VENDOR") href = "/merchant";
+                  else href = "/orders";
+                }
+                // Role-aware deep links
+                if (n.type === "JOB_REQUEST" || n.type === "JOB_ACCEPTED") {
+                  href = "/driver";
+                } else if (
+                  n.type === "ORDER_PLACED" ||
+                  n.type.startsWith("MERCHANT_")
+                ) {
+                  href = "/merchant";
+                }
+
                 const inner = (
                   <div className="min-w-0">
                     <p
@@ -184,7 +185,7 @@ export function NotificationBell({
                       {n.body}
                     </p>
                     <p className="mt-1 text-[10px] text-zinc-600">
-                      {formatRelative(n.createdAt)} · {n.type}
+                      {formatRelative(n.createdAt)} · live
                     </p>
                   </div>
                 );
@@ -196,26 +197,16 @@ export function NotificationBell({
                       !n.read && "bg-primary/5",
                     )}
                   >
-                    {bookingId ? (
-                      <Link
-                        href={`/track/${bookingId}`}
-                        onClick={() => {
-                          void markOne(n.id);
-                          setOpen(false);
-                        }}
-                        className="block"
-                      >
-                        {inner}
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        className="w-full text-left"
-                        onClick={() => void markOne(n.id)}
-                      >
-                        {inner}
-                      </button>
-                    )}
+                    <Link
+                      href={href}
+                      onClick={() => {
+                        void markOne(n.id);
+                        setOpen(false);
+                      }}
+                      className="block"
+                    >
+                      {inner}
+                    </Link>
                   </li>
                 );
               })

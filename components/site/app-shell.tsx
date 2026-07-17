@@ -1,6 +1,7 @@
 import { Navbar } from "./navbar";
 import { BottomNav } from "./bottom-nav";
 import { CommandPalette } from "@/components/wow/command-palette";
+import { LiveToasts } from "@/components/site/live-toasts";
 
 export function AppShell({
   children,
@@ -15,6 +16,7 @@ export function AppShell({
       <div className="flex-1 pb-24 md:pb-0">{children}</div>
       {showNav && <BottomNav />}
       <CommandPalette />
+      <LiveToasts />
     </div>
   );
 }

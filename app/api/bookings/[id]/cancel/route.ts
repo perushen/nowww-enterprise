@@ -45,10 +45,20 @@ export async function POST(req: Request, { params }: Params) {
 
     try {
       const { notifyBookingLifecycle } = await import("@/lib/notifications");
+      let driverUserId: string | undefined;
+      if (booking.driverId) {
+        const d = await prisma.driver.findUnique({
+          where: { id: booking.driverId },
+          select: { userId: true },
+        });
+        driverUserId = d?.userId;
+      }
       await notifyBookingLifecycle({
         userId: booking.userId,
         bookingId: booking.id,
         event: "CANCELLED",
+        bookingType: booking.type,
+        driverUserId,
       });
     } catch {
       /* non-blocking */
