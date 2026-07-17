@@ -20,6 +20,8 @@
     "smoke": "npx tsx scripts/smoke.ts",
     "smoke:notify": "npx tsx scripts/smoke-notify.ts",
     "smoke:prod": "npx tsx scripts/smoke.ts",
+    "e2e": "npx tsx scripts/e2e-platform.ts",
+    "e2e:prod": "npx tsx scripts/e2e-platform.ts",
     "ci": "npm run typecheck && npm run build",
     "mobile": "npm --prefix mobile start",
     "mobile:android": "npm --prefix mobile run android",
