@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { Button } from "@/components/ui/button";
@@ -12,12 +13,19 @@ import {
   MERCHANT_VERTICALS,
   SA_CITIES,
 } from "@/lib/onboarding";
+import { isMerchantCategory } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Partner", "Business", "Catalogue", "Compliance", "Live"];
 
-export function MerchantOnboarding() {
+function MerchantOnboardingInner() {
   const router = useRouter();
+  const search = useSearchParams();
+  const verticalParam = (search.get("vertical") || "").toUpperCase();
+  const preselected = isMerchantCategory(verticalParam)
+    ? [verticalParam]
+    : ["GROCERY"];
+
   const setProfile = useSession((s) => s.setProfile);
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -31,7 +39,7 @@ export function MerchantOnboarding() {
 
   const [businessName, setBusinessName] = useState("");
   const [storefront, setStorefront] = useState("");
-  const [services, setServices] = useState<string[]>(["GROCERY"]);
+  const [services, setServices] = useState<string[]>(preselected);
   const [hours, setHours] = useState("08:00-20:00");
   const [bankRef, setBankRef] = useState("");
 
@@ -186,7 +194,7 @@ export function MerchantOnboarding() {
         <ul className="space-y-3 text-sm text-zinc-300">
           {[
             "Multi-vertical demand (not just food)",
-            "Agent-driven discovery - customers ask Grok, you sell",
+            "Agent-driven discovery - customers ask Noah, you sell",
             "Stripe + Ozow ready checkout",
             "Independent merchant portal - your catalogue, your prices",
           ].map((t) => (
@@ -377,5 +385,19 @@ function Field({
         placeholder={placeholder}
       />
     </label>
+  );
+}
+
+export function MerchantOnboarding() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--bg)] text-zinc-500">
+          Loading…
+        </div>
+      }
+    >
+      <MerchantOnboardingInner />
+    </Suspense>
   );
 }
