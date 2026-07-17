@@ -343,7 +343,7 @@ export async function notifyMerchantAccepted(opts: {
 }
 
 /**
- * After Stripe / Ozow / demo payment settles — alert all three ecosystems.
+ * After Stripe / demo payment settles — alert all three ecosystems.
  * Generals get a "paid job" bump; merchants get prepare-now; customer gets receipt.
  */
 export async function notifyPaymentReceived(opts: {
@@ -354,13 +354,11 @@ export async function notifyPaymentReceived(opts: {
   provider?: string | null;
 }) {
   const providerLabel =
-    opts.provider === "ozow"
-      ? "Ozow Instant EFT"
-      : opts.provider === "stripe"
-        ? "card"
-        : opts.provider === "demo"
-          ? "demo"
-          : "payment";
+    opts.provider === "stripe"
+      ? "card"
+      : opts.provider === "demo"
+        ? "demo"
+        : "payment";
 
   await notifyCustomer({
     userId: opts.userId,

@@ -42,7 +42,7 @@ const portals = [
     icon: Store,
     accent: "#fbbf24",
     cta: "Partner with nowww",
-    perks: ["Multi-vertical catalogue", "Agent discovery", "Stripe + Ozow"],
+    perks: ["Multi-vertical catalogue", "Agent discovery", "Stripe ZAR cards"],
   },
   {
     href: "/admin",
@@ -101,7 +101,7 @@ export default function JoinPage() {
             {
               icon: Wallet,
               t: "SA money stack",
-              d: "Stripe cards and Ozow Instant EFT from day one.",
+              d: "Stripe cards in ZAR from day one.",
             },
             {
               icon: Zap,

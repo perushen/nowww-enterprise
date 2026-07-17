@@ -118,7 +118,7 @@ export const CODE_MILESTONES: CodeMilestone[] = [
   },
   {
     id: 17,
-    title: "Ozow Instant EFT (optional SA rail)",
+    title: "Stripe Checkout (ZAR cards)",
     status: "partial",
     evidence: "Code ready; merchant keys not configured",
   },
@@ -130,7 +130,7 @@ export const ARCHITECTURE = {
     { layer: "AI", tech: "xAI Grok (OpenAI-compatible SDK)" },
     { layer: "Database", tech: "PostgreSQL (Neon) + Prisma 7 (pg adapter)" },
     { layer: "Auth", tech: "Supabase Auth (magic link / password) + demo headers" },
-    { layer: "Payments", tech: "Stripe Checkout + webhooks; Ozow Instant EFT (optional)" },
+    { layer: "Payments", tech: "Stripe Checkout + webhooks (ZAR cards)" },
     { layer: "Maps", tech: "Mapbox GL + Geocoding" },
     { layer: "Mobile", tech: "Expo Router (iOS / Android), EAS profiles" },
     { layer: "Deploy", tech: "Vercel (web) + Docker Compose (local Postgres option)" },
@@ -140,7 +140,7 @@ export const ARCHITECTURE = {
     "Vendor + Product catalogue",
     "Driver profile + ONLINE / BUSY / OFFLINE",
     "Booking lifecycle: PENDING → ASSIGNED → IN_PROGRESS → ARRIVED → COMPLETED",
-    "PaymentStatus + dual rails (Stripe / Ozow / demo)",
+    "PaymentStatus + Stripe / demo rails",
     "Notification inbox + trip OTP (otpCode, otpVerified)",
   ],
   security: [
@@ -181,7 +181,6 @@ export const IMPLEMENTATION_PLAN = {
         "Admin review queue for IDs, licences, CIPC, vehicle disc",
         "SMS or push for job requests (field Generals offline browser)",
         "Reassignment path when General cancels mid-trip",
-        "Ozow if card conversion is weak on South Coast",
         "Mobile preview builds for Generals (EAS)",
       ],
       engineering: [

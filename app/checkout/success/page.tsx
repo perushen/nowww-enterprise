@@ -13,8 +13,6 @@ function SuccessInner() {
   const sessionId = params.get("session_id");
   const bookingIdParam = params.get("booking_id");
   const demo = params.get("demo") === "1";
-  const provider = params.get("provider");
-  const ozowRef = params.get("ref");
   const [bookingId, setBookingId] = useState(bookingIdParam);
   const [status, setStatus] = useState<"loading" | "ok" | "error" | "pending">(
     "loading",
@@ -27,32 +25,6 @@ function SuccessInner() {
         setBookingId(bookingIdParam);
         setStatus("ok");
         setMessage("Demo payment recorded — Generals and stores were notified");
-        return;
-      }
-
-      // Ozow browser return — notify webhook is source of truth
-      if (provider === "ozow" || ozowRef) {
-        try {
-          const res = await fetch(
-            `/api/checkout/ozow/confirm?ref=${encodeURIComponent(ozowRef || "")}`,
-          );
-          const data = await res.json();
-          if (data.bookingId) setBookingId(data.bookingId);
-          if (data.paymentStatus === "PAID") {
-            setStatus("ok");
-            setMessage(
-              "Ozow Instant EFT confirmed — live alerts sent across the network",
-            );
-          } else {
-            setStatus("pending");
-            setMessage(
-              "Payment submitted. Status updates when Ozow notifies our server (usually a few seconds).",
-            );
-          }
-        } catch {
-          setStatus("pending");
-          setMessage("Payment submitted. Check Orders for final status.");
-        }
         return;
       }
 
@@ -80,7 +52,7 @@ function SuccessInner() {
       }
     }
     void confirm();
-  }, [sessionId, bookingIdParam, demo, provider, ozowRef]);
+  }, [sessionId, bookingIdParam, demo]);
 
   return (
     <div className="mx-auto max-w-lg px-4 py-12 sm:px-6">

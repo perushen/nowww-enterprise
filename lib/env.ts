@@ -3,7 +3,6 @@ export type IntegrationFlags = {
   ai: boolean;
   supabase: boolean;
   stripe: boolean;
-  ozow: boolean;
   mapbox: boolean;
 };
 
@@ -21,13 +20,6 @@ export function hasStripe() {
 export function hasMapbox() {
   const t = process.env.NEXT_PUBLIC_MAPBOX_TOKEN?.trim();
   return Boolean(t && t.startsWith("pk."));
-}
-
-export function hasOzow() {
-  return Boolean(
-    process.env.OZOW_SITE_CODE?.trim() &&
-      process.env.OZOW_PRIVATE_KEY?.trim(),
-  );
 }
 
 export function hasAi() {
@@ -55,7 +47,6 @@ export function integrationFlags(): IntegrationFlags {
     ai: hasAi(),
     supabase: hasSupabase(),
     stripe: hasStripe(),
-    ozow: hasOzow(),
     mapbox: hasMapbox(),
   };
 }
@@ -112,14 +103,6 @@ export function milestoneReport(): Milestone[] {
         : "Demo pay works without keys",
     },
     {
-      id: "ozow",
-      title: "Ozow Instant EFT (SA)",
-      status: f.ozow ? "done" : "partial",
-      detail: f.ozow
-        ? "Ozow site code + private key configured"
-        : "Set OZOW_SITE_CODE + OZOW_PRIVATE_KEY (+ optional API key)",
-    },
-    {
       id: "supabase",
       title: "Supabase Auth + RLS",
       status: f.supabase ? "done" : "partial",
@@ -162,10 +145,6 @@ export function validateEnv(strict = false): {
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
     "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
-    "OZOW_SITE_CODE",
-    "OZOW_PRIVATE_KEY",
-    "OZOW_API_KEY",
-    "OZOW_IS_TEST",
     "NEXT_PUBLIC_SUPABASE_URL",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     "NEXT_PUBLIC_APP_URL",

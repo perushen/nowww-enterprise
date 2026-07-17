@@ -4,7 +4,6 @@ import { appUrl } from "@/lib/env";
 import { getErrorMessage } from "@/lib/api";
 import {
   availablePaymentProviders,
-  createOzowCheckout,
   createStripeCheckout,
   markBookingPaid,
   resolveProvider,
@@ -15,11 +14,10 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/checkout
- * body: { bookingId: string, provider?: "stripe" | "ozow" | "demo" | "auto" }
+ * body: { bookingId: string, provider?: "stripe" | "demo" | "auto" }
  *
  * Returns:
  *  - stripe: { mode: "stripe", url }
- *  - ozow:   { mode: "ozow", form: { action, method, fields } }
  *  - demo:   { mode: "demo", url }
  */
 export async function POST(req: Request) {
@@ -46,11 +44,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Already paid" }, { status: 400 });
     }
 
+    // Reject retired Ozow provider
+    if (body.provider?.toLowerCase() === "ozow") {
+      return NextResponse.json(
+        {
+          error: "Ozow is no longer supported. Use stripe or demo.",
+          available: availablePaymentProviders(),
+        },
+        { status: 400 },
+      );
+    }
+
     const provider = resolveProvider(body.provider);
     const available = availablePaymentProviders();
 
     if (body.provider && body.provider !== "auto" && body.provider !== "demo") {
-      if (!available.includes(body.provider as "stripe" | "ozow")) {
+      if (!available.includes(body.provider as "stripe")) {
         return NextResponse.json(
           {
             error: `${body.provider} is not configured`,
@@ -76,34 +85,20 @@ export async function POST(req: Request) {
       });
     }
 
-    if (provider === "stripe") {
-      const { session, reused } = await createStripeCheckout(bookingId);
-      if (!session.url) {
-        return NextResponse.json(
-          { error: "Stripe did not return a checkout URL" },
-          { status: 502 },
-        );
-      }
-      return NextResponse.json({
-        mode: "stripe",
-        provider: "stripe",
-        reused,
-        available,
-        url: session.url,
-        sessionId: session.id,
-      });
+    const { session, reused } = await createStripeCheckout(bookingId);
+    if (!session.url) {
+      return NextResponse.json(
+        { error: "Stripe did not return a checkout URL" },
+        { status: 502 },
+      );
     }
-
-    // ozow
-    const { form, reference } = await createOzowCheckout(bookingId);
     return NextResponse.json({
-      mode: "ozow",
-      provider: "ozow",
+      mode: "stripe",
+      provider: "stripe",
+      reused,
       available,
-      reference,
-      form,
-      // convenience for clients that can only redirect with GET form page
-      redirectPage: `${appUrl()}/checkout/ozow?bookingId=${bookingId}&ref=${encodeURIComponent(reference)}`,
+      url: session.url,
+      sessionId: session.id,
     });
   } catch (err) {
     const message = getErrorMessage(err, "Checkout failed");

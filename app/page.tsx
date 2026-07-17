@@ -118,7 +118,7 @@ export default function HomePage() {
               Infrastructure behind every order
             </p>
             <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 sm:gap-x-10">
-              {["Noah", "Mapbox", "Stripe", "Ozow", "Supabase", "Neon"].map(
+              {["Noah", "Mapbox", "Stripe", "Supabase", "Neon"].map(
                 (name) => (
                   <span
                     key={name}
@@ -355,7 +355,7 @@ export default function HomePage() {
               {
                 icon: Wallet,
                 title: "SA-ready checkout",
-                body: "Stripe cards and Ozow Instant EFT in the same payment flow.",
+                body: "Stripe cards in ZAR — checkout and webhooks built in.",
                 className: "sm:col-span-2 lg:col-span-3",
               },
             ].map(({ icon: Icon, title, body, className }) => (

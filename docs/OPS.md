@@ -30,28 +30,14 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 
 **Idempotency:** `markBookingPaid` no-ops if already `PAID`. Checkout reuses open Stripe sessions.
 
-## Ozow Instant EFT (South Africa)
-
-1. Merchant admin: https://merchant.ozow.com  
-2. Create a site → copy **Site Code**, **Private Key**, optional **API Key**  
-3. Env (Vercel + local `.env`):
-   ```env
-   OZOW_SITE_CODE=...
-   OZOW_PRIVATE_KEY=...
-   OZOW_API_KEY=...
-   OZOW_IS_TEST=true
-   ```
-4. Notify URL: `https://nowww-enterprise.vercel.app/api/webhooks/ozow`  
-5. App auto-sets success / cancel / error URLs
-
 **Checkout**
 
 ```http
 POST /api/checkout
-{ "bookingId": "...", "provider": "ozow" | "stripe" | "demo" | "auto" }
+{ "bookingId": "...", "provider": "stripe" | "demo" | "auto" }
 ```
 
-UI shows **Ozow EFT** and **Card (Stripe)** when both are configured. Prefer Ozow for SA by default when `auto`.
+UI uses **Stripe cards (ZAR)** when configured; otherwise demo pay.
 
 ## Supabase Auth + RLS
 
@@ -99,8 +85,7 @@ App bookings still use Prisma Postgres; Supabase holds identity (`profiles`). `/
 1. Ensure `ENTERPRISE_DEMO` is **unset** (production locks admin automatically)
 2. Set `ADMIN_EMAILS` to ops emails (must match Supabase sign-in)
 3. Set `STRIPE_WEBHOOK_SECRET` + webhook → `/api/webhooks/stripe`
-4. Optional: Ozow Instant EFT keys for SA EFT
-5. Confirm `/api/health` → `enterprise.ready: true` and `enterprise.gaps: []`
+4. Confirm `/api/health` → `enterprise.ready: true` and `enterprise.gaps: []`
 
 ### Bootstrap admin (production)
 

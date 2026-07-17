@@ -346,7 +346,7 @@ export const servicePillars = [
       { label: "Checkout", href: "/order", icon: "wallet" as const },
       { label: "Offers", href: "/offers", icon: "tag" as const },
       { label: "Orders", href: "/orders", icon: "list" as const },
-      { label: "Ozow", href: "/order", icon: "zap" as const },
+      { label: "Stripe", href: "/order", icon: "zap" as const },
     ],
   },
 ] as const;

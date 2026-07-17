@@ -154,7 +154,7 @@ export function CustomerOnboarding() {
         <ul className="space-y-4 text-sm text-zinc-300">
           {[
             "One Grok agent for multi-service orders",
-            "Live ride quotes with SA-ready payments \(Stripe, Ozow\)",
+            "Live ride quotes with SA-ready Stripe card payments",
             "Beauty, liquor & cannabis with proper 18+ controls",
             "Independent customer, driver and merchant apps",
           ].map((t) => (

@@ -195,7 +195,7 @@ function MerchantOnboardingInner() {
           {[
             "Multi-vertical demand (not just food)",
             "Agent-driven discovery - customers ask Noah, you sell",
-            "Stripe + Ozow ready checkout",
+            "Stripe ZAR card checkout",
             "Independent merchant portal - your catalogue, your prices",
           ].map((t) => (
             <li key={t} className="flex gap-3">

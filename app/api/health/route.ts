@@ -35,7 +35,6 @@ export async function GET() {
     otpStrippedFromLists: true,
     bookingsScopedByIdentity: true,
     stripeWebhookConfigured: stripeWebhook,
-    ozowConfigured: flags.ozow,
     liveNotifications: {
       inAppPolling: true,
       toastFanout: true,
@@ -71,9 +70,6 @@ export async function GET() {
         : []),
       ...(!stripeWebhook
         ? ["STRIPE_WEBHOOK_SECRET missing — card payments may not auto-confirm"]
-        : []),
-      ...(!flags.ozow
-        ? ["Ozow Instant EFT not configured (optional for SA EFT)"]
         : []),
       "SMS / FCM push is optional — in-app + browser notifications are live",
     ],
