@@ -1,12 +1,12 @@
 /**
- * Temporary internal tech brief (admin-only).
- * Remove `/admin/tech-brief` and this module when no longer needed.
+ * Temporary public tech brief.
+ * Remove `/tech-brief` and this module when no longer needed.
  */
 
 export const TECH_BRIEF_META = {
   title: "nowww technical brief",
-  version: "1.0",
-  classification: "Internal - authorised personnel only",
+  version: "1.1",
+  classification: "Public temporary document",
   corridor: "KZN South Coast: Umkomaas to Transkei border",
   temporary: true,
   updated: "2026-07-17",
@@ -346,12 +346,10 @@ export const PILOT_MOTIVATION = {
 };
 
 export const ACCESS_CONTROL = {
-  path: "/admin/tech-brief",
+  path: "/tech-brief",
   firewall: [
-    "Route lives under /admin - production middleware requires Supabase session",
-    "Email must be listed in ADMIN_EMAILS (currently admin@nowww.app + om3gaholdings@gmail.com)",
-    "Non-allowlisted signed-in users receive 403 / redirect away from admin",
-    "Anonymous users redirected to /auth/sign-in?next=/admin/tech-brief",
-    "Document is temporary: remove nav item + page + lib/tech-brief.ts when brief is archived",
+    "Public route - no authentication required",
+    "Ops admin console at /admin remains locked to ADMIN_EMAILS",
+    "Document is temporary: remove /tech-brief + lib/tech-brief.ts when archived",
   ],
 };

@@ -20,9 +20,9 @@ const nav = [
   { href: "/admin/vendors", label: "Vendors", icon: Store },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/milestones", label: "Milestones", icon: Flag },
-  /** TEMP: remove when tech brief is archived */
+  /** TEMP: public brief (no admin lock) - remove when archived */
   {
-    href: "/admin/tech-brief",
+    href: "/tech-brief",
     label: "Tech brief",
     icon: FileText,
     temp: true,
