@@ -55,6 +55,10 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
+  // Public tech brief redirect under /admin/tech-brief must not be blocked
+  if (path === "/admin/tech-brief" || path.startsWith("/admin/tech-brief/")) {
+    return supabaseResponse;
+  }
   // Admin console + sensitive bulk APIs (not vendor self-service /api/vendors/me)
   const isAdminRoute =
     path.startsWith("/admin") ||
