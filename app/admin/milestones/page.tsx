@@ -49,7 +49,12 @@ export default function MilestonesPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Milestones</h1>
           <p className="mt-1 text-gray-400">
-            Platform completion status from live health checks.
+            Platform completion status from live health checks. Full technical
+            brief (implementation, funding, South Coast pilot) lives under{" "}
+            <a href="/admin/tech-brief" className="text-primary hover:underline">
+              Tech brief
+            </a>{" "}
+            (temporary, authorised only).
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()}>

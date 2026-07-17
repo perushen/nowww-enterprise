@@ -10,6 +10,7 @@ import {
   Settings,
   Flag,
   ArrowLeft,
+  FileText,
 } from "lucide-react";
 import { Logo } from "@/components/site/logo";
 
@@ -19,6 +20,13 @@ const nav = [
   { href: "/admin/vendors", label: "Vendors", icon: Store },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/milestones", label: "Milestones", icon: Flag },
+  /** TEMP: remove when tech brief is archived */
+  {
+    href: "/admin/tech-brief",
+    label: "Tech brief",
+    icon: FileText,
+    temp: true,
+  },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
@@ -33,7 +41,7 @@ export function AdminSidebar() {
       </div>
 
       <nav className="flex flex-1 flex-col gap-0.5 p-3">
-        {nav.map(({ href, label, icon: Icon, exact }) => {
+        {nav.map(({ href, label, icon: Icon, exact, temp }) => {
           const active = exact
             ? pathname === href
             : pathname === href || pathname.startsWith(`${href}/`);
@@ -49,7 +57,12 @@ export function AdminSidebar() {
               ].join(" ")}
             >
               <Icon className="h-4 w-4 shrink-0" />
-              {label}
+              <span className="flex-1">{label}</span>
+              {temp ? (
+                <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300">
+                  Temp
+                </span>
+              ) : null}
             </Link>
           );
         })}
