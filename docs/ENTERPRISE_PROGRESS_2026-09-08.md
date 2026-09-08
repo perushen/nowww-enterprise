@@ -1,6 +1,6 @@
 # Enterprise development update — 8 September 2026
 
-Status: implementation advanced; not certified production-ready. This change is prepared for review separately from the currently deployed release. No new database migration, live order, payment, merchant fixture or provider credential change was made.
+Status: implementation advanced; not certified production-ready. Deployed on 8 September 2026 with the mobile cache-recovery fix (source commit 46cc527; deployment dpl_AhPhk5iwS7BYyNmGKbY7TrFiYmWq). No new database migration, live order, payment, merchant fixture or provider credential change was made.
 
 ## Implemented
 
@@ -32,3 +32,7 @@ Production build and TypeScript passed; focused lint and the final recovery-cont
 7. Finish monitoring, operational support/escalation, backups/restore drill and launch rollback process.
 
 The earlier HANDOVER.md retains historical deployment details. This document supersedes its test failures and items implemented above, not its unresolved provider/financial/operational checks.
+
+## Mobile frontend recovery deployment
+
+Both custom domains were verified in a mobile-sized browser: current home copy, latest Apple sign-in entry, /refresh redirect and non-cacheable worker-retirement responses. /refresh clears cached app resources while preserving cookies and profile storage. A simulated legacy-worker test confirmed that worker replacement exits the obsolete frontend. An actual affected user device was not available for testing. SSO provider activation remains unverified.
