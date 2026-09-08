@@ -47,10 +47,11 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
   if (destination) {
     const { validPlace, roadRoute, transportFare, testTransportMode } = await import("@/lib/transport");
     const vendor = await prisma.vendor.findUnique({where:{id:first.vendorId},include:{user:{select:{address:true}}}});
-    const pickup = vendor?.user.address;
-    if (!validPlace(pickup)) throw new Error("This merchant has not configured a delivery pickup address.");
+    const savedPickup = vendor?.user.address;
+    if (!validPlace(savedPickup)) throw new Error("This merchant has not configured a delivery pickup address.");
+    const pickup = { address: savedPickup.address, lat: savedPickup.lat, lng: savedPickup.lng };
     const route = await roadRoute(pickup,destination);
-    const deliveryCents = transportFare(route,"go");
+    const deliveryCents = transportFare(route,"go","DELIVERY");
     return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode:testTransportMode(),items,totalCents:totalCents+deliveryCents};
   }
   return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, type: commerceType(first.category)!, fulfillment: "collection", items, totalCents };
@@ -90,7 +91,8 @@ export async function confirmQuote(quote: CommerceQuote) {
     const { validPlace, nearbyDrivers, testTransportMode } = await import("@/lib/transport");
     if (!validPlace(quote.pickup) || !validPlace(quote.dropoff) || quote.testMode !== testTransportMode()) throw new Error("Request a new delivery quote.");
     const merchant = await prisma.vendor.findUnique({where:{id:quote.vendorId},include:{user:{select:{address:true}}}});
-    if (JSON.stringify(merchant?.user.address) !== JSON.stringify(quote.pickup)) throw new Error("Merchant pickup address changed. Request a new quote.");
+    const currentPickup = merchant?.user.address;
+    if (!validPlace(currentPickup) || currentPickup.address !== quote.pickup.address || currentPickup.lat !== quote.pickup.lat || currentPickup.lng !== quote.pickup.lng) throw new Error("Merchant pickup address changed. Request a new quote.");
     if (!(await nearbyDrivers(quote.pickup)).length) throw new Error("No nearby General is available for delivery. Try again shortly.");
   }
   // The signed quote ID is also the booking key: concurrent retries cannot create duplicate orders.

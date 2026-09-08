@@ -1,137 +1,39 @@
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
-import { getErrorMessage } from "@/lib/api";
-
+import { jsonError, jsonOk } from "@/lib/api";
+import { validateProduct } from "@/lib/merchant-validation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const identity = await resolveIdentity(req);
-  if (!identity) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const vendor = await prisma.vendor.findUnique({
-    where: { userId: identity.userId },
-  });
-  if (!vendor) {
-    return NextResponse.json({ products: [] });
-  }
-
-  const products = await prisma.product.findMany({
-    where: { vendorId: vendor.id },
-    orderBy: { name: "asc" },
-  });
-  return NextResponse.json({ products, vendorId: vendor.id });
+  const actor = await resolveIdentity(req);
+  if (!actor) return jsonError("Unauthorized", 401);
+  if (!requireRole(actor, ["VENDOR"])) return jsonError("Merchants only", 403);
+  const vendor = await prisma.vendor.findUnique({ where: { userId: actor.userId } });
+  if (!vendor) return jsonError("Complete merchant onboarding first", 404);
+  return jsonOk({ products: await prisma.product.findMany({ where: { vendorId: vendor.id }, orderBy: { name: "asc" } }), vendorId: vendor.id });
 }
-
-export async function POST(req: Request) {
-  const identity = await resolveIdentity(req);
-  if (!identity) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (!requireRole(identity, ["VENDOR"])) {
-    return NextResponse.json({ error: "Merchants only" }, { status: 403 });
-  }
-
-  let body: {
-    name?: string;
-    price?: number;
-    category?: string;
-    available?: boolean;
-  };
+async function save(req: Request, partial: boolean) {
+  const actor = await resolveIdentity(req);
+  if (!actor) return jsonError("Unauthorized", 401);
+  if (!requireRole(actor, ["VENDOR"])) return jsonError("Merchants only", 403);
+  let body;
+  try { body = await req.json(); } catch { return jsonError("Invalid JSON", 400); }
+  const vendor = await prisma.vendor.findUnique({ where: { userId: actor.userId } });
+  if (!vendor) return jsonError("Complete merchant onboarding first", 404);
+  let data;
   try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  if (!body.name?.trim() || !Number.isFinite(Number(body.price))) {
-    return NextResponse.json(
-      { error: "name and price required" },
-      { status: 400 },
-    );
-  }
-
+    data = validateProduct(body, vendor.services, partial);
+    if (partial && (typeof body.id !== "string" || !body.id || body.id.length > 100)) throw Error("Product ID required");
+  } catch (e) { return jsonError(e instanceof Error ? e.message : "Invalid product", 400); }
   try {
-    const vendor = await prisma.vendor.findUnique({
-      where: { userId: identity.userId },
-    });
-    if (!vendor) {
-      return NextResponse.json(
-        { error: "Onboard merchant first" },
-        { status: 400 },
-      );
+    if (partial) {
+      const result = await prisma.product.updateMany({ where: { id: body.id, vendorId: vendor.id }, data });
+      return result.count ? jsonOk({ updated: result.count }) : jsonError("Product not found in your store", 404);
     }
-
-    const product = await prisma.product.create({
-      data: {
-        vendorId: vendor.id,
-        name: body.name.trim(),
-        price: Number(body.price),
-        category: body.category?.trim() || "General",
-        available: body.available ?? true,
-      },
-    });
-    return NextResponse.json({ product }, { status: 201 });
-  } catch (err) {
-    return NextResponse.json(
-      { error: getErrorMessage(err) },
-      { status: 500 },
-    );
-  }
+    const product = await prisma.product.create({ data: { vendorId: vendor.id, name: data.name!, price: data.price!, category: data.category!, available: data.available! } });
+    return Response.json({ product }, { status: 201 });
+  } catch { return jsonError("Could not save product. Please try again.", 500); }
 }
-
-export async function PATCH(req: Request) {
-  const identity = await resolveIdentity(req);
-  if (!identity) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (!requireRole(identity, ["VENDOR"])) {
-    return NextResponse.json({ error: "Merchants only" }, { status: 403 });
-  }
-
-  let body: {
-    id?: string;
-    name?: string;
-    price?: number;
-    category?: string;
-    available?: boolean;
-  };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-  if (!body.id) {
-    return NextResponse.json({ error: "id required" }, { status: 400 });
-  }
-
-  try {
-    const vendor = await prisma.vendor.findUnique({
-      where: { userId: identity.userId },
-    });
-    if (!vendor) {
-      return NextResponse.json({ error: "No vendor" }, { status: 400 });
-    }
-
-    const product = await prisma.product.updateMany({
-      where: { id: body.id, vendorId: vendor.id },
-      data: {
-        ...(body.name ? { name: body.name } : {}),
-        ...(typeof body.price === "number" ? { price: body.price } : {}),
-        ...(body.category ? { category: body.category } : {}),
-        ...(typeof body.available === "boolean"
-          ? { available: body.available }
-          : {}),
-      },
-    });
-    return NextResponse.json({ updated: product.count });
-  } catch (err) {
-    return NextResponse.json(
-      { error: getErrorMessage(err) },
-      { status: 500 },
-    );
-  }
-}
+export const POST = (req: Request) => save(req, false);
+export const PATCH = (req: Request) => save(req, true);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AddressSearch } from "@/components/map/address-search";
 import type { Place } from "@/lib/transport";
@@ -8,6 +8,7 @@ import { Bell } from "lucide-react";
 import { PortalShell } from "@/components/portals/portal-shell";
 import { Button } from "@/components/ui/button";
 import { useSession, apiFetch } from "@/lib/store";
+import { MERCHANT_CATEGORIES } from "@/lib/merchant-validation";
 import { formatZar } from "@/lib/utils";
 
 const nav = [
@@ -34,6 +35,11 @@ type Notif = {
 
 export default function MerchantPortalPage() {
   const session = useSession();
+  const hydrated = useSyncExternalStore(
+    useCallback(notify => useSession.persist.onFinishHydration(notify), []),
+    () => useSession.persist.hasHydrated(),
+    () => false,
+  );
   const router = useRouter();
   const [pickupAddress,setPickupAddress]=useState("");
   const [pickupPlace,setPickupPlace]=useState<Place|null>(null);
@@ -61,7 +67,10 @@ export default function MerchantPortalPage() {
   const [orderAlerts, setOrderAlerts] = useState<Notif[]>([]);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [category, setCategory] = useState("Beauty");
+  const [category, setCategory] = useState("Grocery");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [available, setAvailable] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -69,7 +78,6 @@ export default function MerchantPortalPage() {
 
   const refresh = useCallback(async () => {
     if (!signedIn) return;
-    setError(null);
     const [res, nRes] = await Promise.all([
       apiFetch("/api/vendors/me"),
       apiFetch("/api/notifications?take=12"),
@@ -96,27 +104,34 @@ export default function MerchantPortalPage() {
   }, [signedIn]);
 
   useEffect(() => {
-    const initial = setTimeout(() => void refresh(), 0);
-    const t = setInterval(() => void refresh(), 4000);
+    const initial = setTimeout(() => void refresh().catch(() => setError("Could not load your store. Please refresh.")), 0);
+    const t = setInterval(() => void refresh().catch(() => setError("Connection lost. Reconnecting to your store…")), 4000);
     return () => { clearTimeout(initial); clearInterval(t); };
   }, [refresh]);
 
   async function addProduct(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setError(null);
+    setNotice("");
     try {
       const res = await apiFetch("/api/vendors/products", {
-        method: "POST",
+        method: editingId ? "PATCH" : "POST",
         body: JSON.stringify({
+          ...(editingId ? { id: editingId } : {}),
           name,
           price: Number(price),
           category,
+          available,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
       setName("");
       setPrice("");
+      setEditingId(null);
+      setAvailable(false);
+      setNotice("Product saved. Hidden products are not offered to customers.");
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed");
@@ -126,11 +141,18 @@ export default function MerchantPortalPage() {
   }
 
   async function toggleProduct(p: Product) {
-    await apiFetch("/api/vendors/products", {
-      method: "PATCH",
-      body: JSON.stringify({ id: p.id, available: !p.available }),
-    });
-    await refresh();
+    setBusy(true); setError(null);
+    try {
+      const res = await apiFetch("/api/vendors/products", { method: "PATCH", body: JSON.stringify({ id: p.id, available: !p.available }) });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || "Could not update availability");
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not update availability"); }
+    finally { setBusy(false); }
+  }
+  function editProduct(p: Product) {
+    setEditingId(p.id); setName(p.name); setPrice(String(p.price)); setCategory(p.category); setAvailable(p.available);
+    document.getElementById("product-editor")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   async function savePickup(){if(!pickupPlace)return;setBusy(true);setError(null);try{const res=await apiFetch("/api/vendors/me",{method:"PATCH",body:JSON.stringify({pickup:pickupPlace})});const data=await res.json();if(!res.ok)throw new Error(data.error);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not save pickup");}finally{setBusy(false);}}
@@ -154,10 +176,10 @@ export default function MerchantPortalPage() {
   }
 
   useEffect(() => {
-    if (!signedIn) router.replace("/onboard/merchant");
-  }, [signedIn, router]);
+    if (hydrated && !signedIn) router.replace("/onboard/merchant");
+  }, [hydrated, signedIn, router]);
 
-  if (!signedIn) {
+  if (!hydrated || !signedIn) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted">
         Opening merchant onboarding…
@@ -167,7 +189,21 @@ export default function MerchantPortalPage() {
 
   return (
     <PortalShell title="Merchant" accent="#fbbf24" nav={nav}>
-      <div className="space-y-8"><section className="card-surface p-5"><h2 className="text-lg mb-3">Delivery pickup address</h2><p className="text-sm text-muted mb-3">{vendor?.user?.address?.address || "Set your store address before customers can request delivery."}</p><AddressSearch label="Store pickup" value={pickupAddress} onChange={v=>{setPickupAddress(v);setPickupPlace(null);}} onSelect={setPickupPlace} placeholder="Choose your store address"/><button className="action-primary mt-3" disabled={!pickupPlace||busy} onClick={()=>void savePickup()}>Save pickup address</button></section>
+      <div className="space-y-8">
+        <section className="card-surface p-5" aria-label="Store setup checklist">
+          <h2 className="text-lg font-semibold">Prepare your store for the pilot</h2>
+          <p className="mt-2 text-sm text-muted">Save your pickup, review your products and complete an operator-supervised test order before accepting customers.</p>
+          <ul className="mt-3 space-y-2 text-sm">
+            <li>{vendor?.businessName ? "✓ Store account created" : "Store account pending"}</li>
+            <li>{vendor?.user?.address?.address ? "✓ Pickup address saved" : "Pickup address required below"}</li>
+            <li>{vendor?.products?.length ? `✓ ${vendor.products.length} products saved` : "Add your approved product list below"}</li>
+            <li>{vendor?.products?.filter(p => p.available).length || 0} products visible to customers</li>
+            <li>Operational approval and test delivery: confirm with your NOWWW operator.</li>
+          </ul>
+          <p className="mt-3 text-sm text-muted">New products start hidden. Publish only after checking names, prices and availability.</p>
+        </section>
+        {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
+        <section className="card-surface p-5"><h2 className="text-lg mb-3">Delivery pickup address</h2><p className="text-sm text-muted mb-3">{vendor?.user?.address?.address || "Set your store address before customers can request delivery."}</p><AddressSearch label="Store pickup" value={pickupAddress} onChange={v=>{setPickupAddress(v);setPickupPlace(null);}} onSelect={setPickupPlace} placeholder="Choose your store address"/><button className="action-primary mt-3" disabled={!pickupPlace||busy} onClick={()=>void savePickup()}>Save pickup address</button></section>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="mb-1 flex items-center gap-2">
@@ -238,10 +274,12 @@ export default function MerchantPortalPage() {
 
         <section className="grid gap-6 lg:grid-cols-2">
           <div>
-            <h2 className="mb-3 text-lg font-semibold">Add product</h2>
+            <h2 id="product-editor" className="mb-3 text-lg font-semibold">{editingId ? "Edit product" : "Add product"}</h2>
             <form onSubmit={addProduct} className="card-surface space-y-3 p-5">
               <input
                 className="input-field"
+                aria-label="Product name"
+                maxLength={160}
                 placeholder="Product name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -249,6 +287,8 @@ export default function MerchantPortalPage() {
               />
               <input
                 className="input-field"
+                aria-label="Price (ZAR)"
+                min="0.50" max="100000"
                 placeholder="Price (ZAR)"
                 type="number"
                 step="0.01"
@@ -258,25 +298,20 @@ export default function MerchantPortalPage() {
               />
               <select
                 className="input-field appearance-none"
+                aria-label="Product category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
-                {[
-                  "Beauty",
-                  "Liquor",
-                  "Fashion",
-                  "Food",
-                  "Pharma",
-                  "Grocery",
-                  "Other",
-                ].map((c) => (
+                {Object.keys(MERCHANT_CATEGORIES).filter(c => vendor?.services.includes(MERCHANT_CATEGORIES[c as keyof typeof MERCHANT_CATEGORIES])).map((c) => (
                   <option key={c} value={c} className="bg-background">
                     {c}
                   </option>
                 ))}
               </select>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />Make available to customers</label>
+              {editingId && <button type="button" className="text-sm underline" onClick={() => { setEditingId(null); setName(""); setPrice(""); setAvailable(false); }}>Cancel editing</button>}
               <Button type="submit" disabled={busy} className="w-full">
-                Add to catalogue
+                {editingId ? "Save changes" : "Save product"}
               </Button>
             </form>
           </div>
@@ -334,7 +369,7 @@ export default function MerchantPortalPage() {
           <h2 className="mb-3 text-lg font-semibold">Your products</h2>
           {(vendor?.products || []).length === 0 ? (
             <div className="card-surface p-8 text-center text-sm text-muted">
-              No products yet. Add beauty, liquor, fashion or food items above.
+              No products yet. Add your approved food or grocery catalogue above.
             </div>
           ) : (
             <ul className="space-y-2">
@@ -353,9 +388,11 @@ export default function MerchantPortalPage() {
                     <span className="font-semibold text-primary">
                       {formatZar(p.price)}
                     </span>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => editProduct(p)}>Edit</Button>
                     <Button
                       size="sm"
                       variant="outline"
+                      disabled={busy}
                       onClick={() => void toggleProduct(p)}
                     >
                       {p.available ? "Hide" : "Show"}

@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     const service = (serviceRaw || null) as ServiceType | null;
 
     const rows = await prisma.vendor.findMany({
-      where: service ? { services: { has: service } } : undefined,
+      where: { ...(service ? { services: { has: service } } : {}), products: { some: { available: true } } },
       take,
       orderBy: { businessName: "asc" },
       include: {
@@ -36,7 +36,7 @@ export async function GET(req: Request) {
           orderBy: { name: "asc" },
           select: { id: true, name: true, price: true, category: true },
         },
-        _count: { select: { products: true } },
+        _count: { select: { products: { where: { available: true } } } },
       },
     });
 

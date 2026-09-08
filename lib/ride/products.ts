@@ -1,6 +1,6 @@
 /**
  * ride products for nowww (SA / ZAR).
- * Pricing mirrors components: base + per-km + per-min + booking fee + min.
+ * Interim NOWWW tariff: max(minimum, base + road kilometres). No time fee or surge.
  */
 
 export type RideProductId =
@@ -42,8 +42,8 @@ export const RIDE_PRODUCTS: RideProduct[] = [
     pricing: {
       base: 12,
       perKm: 9.5,
-      perMin: 1.15,
-      bookingFee: 5,
+      perMin: 0,
+      bookingFee: 0,
       minimum: 35,
     },
   },
@@ -54,12 +54,12 @@ export const RIDE_PRODUCTS: RideProduct[] = [
     description: "Newer cars, extra legroom",
     capacity: 4,
     etaOffset: 1,
-    surgeWeight: 1.05,
+    surgeWeight: 1,
     pricing: {
       base: 18,
       perKm: 12.5,
-      perMin: 1.45,
-      bookingFee: 6,
+      perMin: 0,
+      bookingFee: 0,
       minimum: 48,
     },
     badge: "Popular",
@@ -71,12 +71,12 @@ export const RIDE_PRODUCTS: RideProduct[] = [
     description: "Vans for up to 6",
     capacity: 6,
     etaOffset: 3,
-    surgeWeight: 1.1,
+    surgeWeight: 1,
     pricing: {
       base: 28,
       perKm: 15.5,
-      perMin: 1.75,
-      bookingFee: 8,
+      perMin: 0,
+      bookingFee: 0,
       minimum: 75,
     },
   },
@@ -87,12 +87,12 @@ export const RIDE_PRODUCTS: RideProduct[] = [
     description: "Premium black cars",
     capacity: 4,
     etaOffset: 4,
-    surgeWeight: 1.15,
+    surgeWeight: 1,
     pricing: {
       base: 45,
       perKm: 22,
-      perMin: 2.4,
-      bookingFee: 12,
+      perMin: 0,
+      bookingFee: 0,
       minimum: 140,
     },
     badge: "Premium",
@@ -104,12 +104,12 @@ export const RIDE_PRODUCTS: RideProduct[] = [
     description: "Fast bikes for one",
     capacity: 1,
     etaOffset: -1,
-    surgeWeight: 0.9,
+    surgeWeight: 1,
     pricing: {
       base: 8,
       perKm: 6.5,
-      perMin: 0.85,
-      bookingFee: 3,
+      perMin: 0,
+      bookingFee: 0,
       minimum: 25,
     },
   },

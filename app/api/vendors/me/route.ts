@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
-import { getErrorMessage } from "@/lib/api";
+import { validateMerchantProfile } from "@/lib/merchant-validation";
+import type { Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -84,49 +85,19 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Merchants only" }, { status: 403 });
   }
 
-  let body: { businessName?: string; services?: string[]; pickup?: unknown };
+  let data;
+  try { data = validateMerchantProfile(await req.json()); }
+  catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Invalid store details" }, { status: 400 }); }
   try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  try {
-    if(body.pickup){
-      const {validPlace}=await import("@/lib/transport");
-      if(!validPlace(body.pickup))return NextResponse.json({error:"Select a valid merchant pickup address"},{status:400});
-      await prisma.user.update({where:{id:identity.userId},data:{address:body.pickup}});
-    }
-    const vendor = await prisma.vendor.update({
-      where: { userId: identity.userId },
-      data: {
-        ...(body.businessName
-          ? { businessName: body.businessName.trim() }
-          : {}),
-        ...(body.services
-          ? {
-              services: body.services as (
-                | "GROCERY"
-                | "DELIVERY"
-                | "RIDE"
-                | "PHARMACY"
-                | "LIQUOR"
-                | "CANNABIS"
-                | "FASHION"
-                | "BEAUTY"
-                | "HOTEL"
-                | "FLIGHT"
-                | "OTHER"
-              )[],
-            }
-          : {}),
-      },
+    const vendor = await prisma.$transaction(async tx => {
+      const current = await tx.vendor.findUnique({ where: { userId: identity.userId }, include: { user: { select: { address: true } } } });
+      if (!current) throw Error("Complete merchant onboarding first");
+      if (data.pickup) {
+        const previous = current.user.address && typeof current.user.address === "object" && !Array.isArray(current.user.address) ? current.user.address : {};
+        await tx.user.update({ where: { id: identity.userId }, data: { address: { ...previous, ...data.pickup } as Prisma.InputJsonObject } });
+      }
+      return tx.vendor.update({ where: { userId: identity.userId }, data: { ...(data.businessName ? { businessName: data.businessName } : {}), ...(data.services ? { services: data.services } : {}) } });
     });
     return NextResponse.json({ vendor });
-  } catch (err) {
-    return NextResponse.json(
-      { error: getErrorMessage(err) },
-      { status: 500 },
-    );
-  }
+  } catch { return NextResponse.json({ error: "Could not save store details. Complete onboarding and try again." }, { status: 409 }); }
 }
