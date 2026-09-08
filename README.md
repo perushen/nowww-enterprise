@@ -1,3 +1,7 @@
+# Continue development
+
+See [the current engineering handover](HANDOVER.md) for the deployed state, setup, known failures and completion acceptance criteria.
+
 # nowww enterprise
 
 Production-grade super-app platform for South Africa: **web + Expo mobile**, AI (Grok), maps (Mapbox), payments (Stripe), auth (Supabase), and ops admin.
