@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
@@ -30,6 +31,27 @@ export function CustomerOnboarding() {
   const [marketing, setMarketing] = useState(false);
 
   const supabaseReady = isSupabaseConfigured();
+
+  useEffect(()=>{
+    let active=true;
+    void (async()=>{
+      try{
+        const response=await fetch("/api/profile");const current=response.ok?(await response.json()).user:null;
+        const raw=localStorage.getItem("nowww-onboarding-customer");const saved=raw?JSON.parse(raw):null;
+        const draft=saved&&Date.now()-saved.savedAt<86400000&&(!current||current.email===saved.email)?saved:null;
+        if(!active)return;
+        if(draft){if(draft.name !== undefined) setName(draft.name);
+if(draft.email !== undefined) setEmail(draft.email);
+if(draft.phone !== undefined) setPhone(draft.phone);
+if(draft.city !== undefined) setCity(draft.city);
+if(draft.suburb !== undefined) setSuburb(draft.suburb);
+if(draft.interests !== undefined) setInterests(draft.interests);}
+        if(current){setEmail(current.email);setName(current.name);setPhone(current.phone.startsWith("pending:")?"":current.phone);if(current.address?.city)setCity(current.address.city);}
+      }catch{/* Storage may be disabled; the form remains usable. */}
+    })();return()=>{active=false;};
+  },[]);
+  function saveDraft(){try{localStorage.setItem("nowww-onboarding-customer",JSON.stringify({name,email,phone,city,suburb,interests,savedAt:Date.now()}));}catch{/* optional recovery */}}
+
 
   function toggleInterest(id: string) {
     setInterests((prev) =>
@@ -61,6 +83,7 @@ export function CustomerOnboarding() {
   }
 
   async function finish() {
+    saveDraft();
     setLoading(true);
     setError(null);
     try {
@@ -91,6 +114,7 @@ export function CustomerOnboarding() {
       }
       if (!res.ok) throw new Error(data.error || "Registration failed");
 
+      try{localStorage.removeItem("nowww-onboarding-customer");}catch{/* optional recovery */}
       setProfile({
         userId: data.user.id,
         name: data.user.name,
@@ -154,10 +178,11 @@ export function CustomerOnboarding() {
         </div>
       }
     >
+      {step === 0 && <p className="mb-6 text-sm">Already have an account, or prefer Google, Apple or company SSO? <Link className="text-primary underline" href="/auth/sign-in?next=%2Fonboard%2Fcustomer" onClick={saveDraft}>Sign in to continue</Link>.</p>}
       {step === 0 && (
         <ul className="space-y-4 text-sm text-muted">
           {[
-            "One Grok agent for multi-service orders",
+            "Ask Noah to help plan your request",
             "Live ride quotes with SA-ready Stripe card payments",
             "Beauty, liquor with proper 18+ controls",
             "Independent customer, driver and merchant apps",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 Object.assign(process.env,{NODE_ENV:"test",ENTERPRISE_DEMO:"true",STRIPE_SECRET_KEY:"sk_test_isolated_no_network"});
 delete process.env.NEXT_PUBLIC_SUPABASE_URL; delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const order = {id:"noah_test",userId:"customer",type:"GROCERY",status:"PENDING",paymentStatus:"PAID",total:220,currency:"zar",stripeSessionId:null as string|null,aiAgentLog:{source:"noah-commerce",vendorId:"merchant",fulfillment:"collection"},user:{email:"customer@test.invalid"}};
+const order = {id:"noah_test",userId:"customer",type:"GROCERY",status:"PENDING",vendorId:"merchant",merchantStatus:"PENDING",fulfillment:"collection",dispatchReady:false,paymentStatus:"PAID",total:220,currency:"zar",stripeSessionId:null as string|null,aiAgentLog:{source:"noah-commerce",vendorId:"merchant",fulfillment:"collection"},user:{email:"customer@test.invalid"}};
 const notices: Array<{userId:string}>=[];
 let driverCalls=0;
 Object.assign(globalThis,{prisma:{
@@ -10,8 +10,11 @@ Object.assign(globalThis,{prisma:{
   vendor:{findUnique:async({where}:{where:{id?:string;userId?:string}})=>({id:where.userId==="other-vendor"?"other":"merchant",userId:"vendor",businessName:"Market",services:["GROCERY"]})},
   booking:{
     findUnique:async()=>({...order}),
-    updateMany:async({where,data}:{where:{status?:string;paymentStatus?:string|{in:string[]}};data:object})=>{
-      if(where.status && where.status!==order.status) return {count:0};
+    updateMany:async({where,data}:{where:{vendorId?:string;merchantStatus?:string;status?:string|{notIn:string[]};paymentStatus?:string|{in:string[]}};data:object})=>{
+      if(typeof where.status==="string" && where.status!==order.status) return {count:0};
+      if(typeof where.status==="object" && where.status.notIn.includes(order.status))return {count:0};
+      if(where.vendorId && where.vendorId!==order.vendorId)return {count:0};
+      if(where.merchantStatus && where.merchantStatus!==order.merchantStatus)return {count:0};
       if(typeof where.paymentStatus==="string" && where.paymentStatus!==order.paymentStatus) return {count:0};
       if(typeof where.paymentStatus==="object" && !where.paymentStatus.in.includes(order.paymentStatus)) return {count:0};
       Object.assign(order,data);return {count:1};

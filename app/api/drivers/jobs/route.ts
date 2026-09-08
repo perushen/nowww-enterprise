@@ -4,9 +4,9 @@ import { jsonError,jsonOk } from "@/lib/api";
 import { publicBookingForDriver,otpMatches } from "@/lib/otp";
 import { notifyBookingLifecycle,notifyCustomer } from "@/lib/notifications";
 import { haversineKm } from "@/lib/ride/geo";
+import { freshLocation as fresh } from "@/lib/dispatch";
 import { validPlace } from "@/lib/transport";
 export const runtime="nodejs";
-const fresh=(d:{currentLat:number|null;currentLng:number|null;locationUpdatedAt:Date|null;locationAccuracy:number|null})=>d.currentLat!=null&&d.currentLng!=null&&!!d.locationUpdatedAt&&Date.now()-d.locationUpdatedAt.getTime()<90000&&(d.locationAccuracy??9999)<=200;
 export async function GET(req:Request){
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);if(!requireRole(actor,["DRIVER"]))return jsonError("Drivers only",403);
  const driver=await prisma.driver.findUnique({where:{userId:actor.userId}});
@@ -28,7 +28,7 @@ export async function POST(req:Request){
     if(!fresh(driver)||!validPlace(booking.pickup)||haversineKm(booking.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})>15)return jsonError("A fresh nearby GPS location is required",409);
     if(booking.type==="RIDE"&&(booking.aiAgentLog as {productId?:string})?.productId!==driver.rideProduct)return jsonError("This ride requires another vehicle category",409);
     const updated=await prisma.$transaction(async tx=>{
-      const locked=await tx.driver.updateMany({where:{id:driver.id,status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}}},data:{status:"BUSY"}});
+      const locked=await tx.driver.updateMany({where:{id:driver.id,status:"ONLINE",locationUpdatedAt:driver.locationUpdatedAt,rideProduct:driver.rideProduct,bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}}},data:{status:"BUSY"}});
       if(!locked.count)throw new Error("You already have an active job, or are offline");
       const claimed=await tx.booking.updateMany({where:{id:booking.id,status:"PENDING",paymentStatus:"PAID",driverId:null,dispatchReady:true,fulfillment:"delivery"},data:{status:"ASSIGNED",driverId:driver.id,lifecycleUpdatedAt:new Date()}});
       if(!claimed.count)throw new Error("Another General accepted this job, or it is no longer available");
@@ -64,7 +64,7 @@ export async function POST(req:Request){
   }
   const status=action==="start"?"IN_PROGRESS":action==="arrive"?"ARRIVED":"COMPLETED";
   const updated=await prisma.$transaction(async tx=>{
-    const result=await tx.booking.updateMany({where:{id:booking.id,driverId:driver.id,status:expected,paymentStatus:"PAID",...(requiresCode?{otpAttempts:{lt:5}}:{})},data:{status,lifecycleUpdatedAt:new Date(),...(action==="start"?{pickupVerified:true,otpAttempts:0,...(booking.type==="RIDE"?{otpVerified:true}:{})}:{}),...(action==="complete"?{otpVerified:true}:{})}});
+    const result=await tx.booking.updateMany({where:{id:booking.id,driverId:driver.id,status:expected,paymentStatus:"PAID",...(requiresCode?{otpAttempts:{lt:5},...(action==="start"&&booking.type!=="RIDE"?{pickupCode:booking.pickupCode}:{otpCode:booking.otpCode})}:{})},data:{status,lifecycleUpdatedAt:new Date(),...(action==="start"?{pickupVerified:true,otpAttempts:0,...(booking.type==="RIDE"?{otpVerified:true}:{})}:{}),...(action==="complete"?{otpVerified:true}:{})}});
     if(!result.count)throw new Error("Job status changed. Refresh before continuing.");
     if(action==="complete")await tx.driver.update({where:{id:driver.id},data:{status:"ONLINE"}});
     return tx.booking.findUniqueOrThrow({where:{id:booking.id}});

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     const constrained = /allerg|gluten.free|vegan|vegetarian|halal|kosher|nut.free/i.test(context);
     const products = constrained ? [] : matches.filter(p => !budgetCents || p.priceCents <= budgetCents).slice(0,6);
     let reply = products.length
-      ? (alternative ? "I don’t have an exact match, but these grocery options are listed." : "I found these catalogue options.") + " Add items to your basket, adjust quantities, then review the total. This checkout is for collection; check collection arrangements with the merchant."
+      ? (alternative ? "I don’t have an exact match, but these grocery options are listed." : "I found these catalogue options.") + " Add items to your basket, adjust quantities, then review the total. This checkout is for delivery or collection; check collection arrangements with the merchant."
       : constrained ? "The catalogue doesn’t include verified dietary or allergen information. Please confirm your requirements with the merchant before choosing a product."
       : matches.length && budgetCents ? "No matching product fits that budget. Try a different item or adjust your budget."
       : actions.length ? "I can help you plan that service through the option below. Product checkout here is for catalogue purchases."

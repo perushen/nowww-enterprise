@@ -134,6 +134,7 @@ export default function MerchantPortalPage() {
   }
 
   async function savePickup(){if(!pickupPlace)return;setBusy(true);setError(null);try{const res=await apiFetch("/api/vendors/me",{method:"PATCH",body:JSON.stringify({pickup:pickupPlace})});const data=await res.json();if(!res.ok)throw new Error(data.error);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not save pickup");}finally{setBusy(false);}}
+  async function renewPickup(bookingId:string){setBusy(true);setError(null);try{const r=await apiFetch("/api/bookings/"+bookingId+"/otp",{method:"POST",body:JSON.stringify({action:"resend",stage:"pickup"})});const d=await r.json();if(!r.ok)throw Error(d.error);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not renew pickup code");}finally{setBusy(false);}}
   async function acceptOrder(bookingId: string, action = "prepare") {
     setBusy(true);
     setError(null);
@@ -304,7 +305,7 @@ export default function MerchantPortalPage() {
                     </p>
                     <p className="text-[11px] text-muted">
                       {d.paymentStatus || "UNPAID"} · {d.id.slice(0, 10)}…
-                      {d.fulfillment==="delivery" && d.merchantStatus==="READY" && d.pickupCode && <span className="block">Pickup code: {d.pickupCode}. Share only with your assigned General at handover.</span>}
+                      {d.fulfillment==="delivery" && d.merchantStatus==="READY" && d.pickupCode && <span className="block">Pickup code: {d.pickupCode}. Share only with your assigned General at handover. <button type="button" disabled={busy} className="underline" onClick={()=>void renewPickup(d.id)}>Refresh pickup code</button></span>}
 {d.aiAgentLog?.items?.map((item, i) => <span className="block" key={i}>{item.quantity} × {item.name}</span>)}
                     </p>
                   </div>

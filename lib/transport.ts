@@ -1,3 +1,4 @@
+import { freshLocation, nearPickup } from "@/lib/dispatch";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getMapboxToken } from "@/lib/mapbox";
@@ -41,8 +42,8 @@ export function transportFare(route: RoadRoute, productId: string) {
   return Math.max(Math.round(p.minimum*100),Math.round(p.base*100)+Math.round(p.perKm*100*route.distanceKm)+Math.round(p.perMin*100*route.durationMin)+Math.round(p.bookingFee*100));
 }
 export async function nearbyDrivers(pickup: Place, productId?: string) {
-  const drivers=await prisma.driver.findMany({where:{status:"ONLINE",locationUpdatedAt:{gte:new Date(Date.now()-90000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true}});
-  return drivers.filter(d=>d.currentLat!=null && d.currentLng!=null && (d.locationAccuracy??9999)<=200 && haversineKm(pickup,{lat:d.currentLat,lng:d.currentLng})<=15);
+  const drivers=await prisma.driver.findMany({where:{status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-90000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true}});
+  return drivers.filter(d=>freshLocation(d) && nearPickup(d,pickup));
 }
 export async function prepareTransport(userId:string, body:{pickup?:unknown;dropoff?:unknown;service?:unknown;productId?:unknown}):Promise<TransportQuote> {
   if (!validPlace(body.pickup)||!validPlace(body.dropoff)) throw new Error("Choose pickup and destination from the address suggestions.");

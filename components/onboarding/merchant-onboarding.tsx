@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
@@ -52,6 +53,29 @@ function MerchantOnboardingInner() {
   const [terms, setTerms] = useState(false);
 
   const supabaseReady = isSupabaseConfigured();
+
+  useEffect(()=>{
+    let active=true;
+    void (async()=>{
+      try{
+        const response=await fetch("/api/profile");const current=response.ok?(await response.json()).user:null;
+        const raw=localStorage.getItem("nowww-onboarding-merchant");const saved=raw?JSON.parse(raw):null;
+        const draft=saved&&Date.now()-saved.savedAt<86400000&&(!current||current.email===saved.email)?saved:null;
+        if(!active)return;
+        if(draft){if(draft.name !== undefined) setName(draft.name);
+if(draft.email !== undefined) setEmail(draft.email);
+if(draft.phone !== undefined) setPhone(draft.phone);
+if(draft.city !== undefined) setCity(draft.city);
+if(draft.businessName !== undefined) setBusinessName(draft.businessName);
+if(draft.storefront !== undefined) setStorefront(draft.storefront);
+if(draft.services !== undefined) setServices(draft.services);
+if(draft.hours !== undefined) setHours(draft.hours);}
+        if(current){setEmail(current.email);setName(current.name);setPhone(current.phone.startsWith("pending:")?"":current.phone);if(current.address?.city)setCity(current.address.city);}
+      }catch{/* Storage may be disabled; the form remains usable. */}
+    })();return()=>{active=false;};
+  },[]);
+  function saveDraft(){try{localStorage.setItem("nowww-onboarding-merchant",JSON.stringify({name,email,phone,city,businessName,storefront,services,hours,savedAt:Date.now()}));}catch{/* optional recovery */}}
+
   const sellsAgeGated =
     services.includes("LIQUOR");
 
@@ -93,6 +117,7 @@ function MerchantOnboardingInner() {
   }
 
   async function finish() {
+    saveDraft();
     setLoading(true);
     setError(null);
     try {
@@ -127,6 +152,7 @@ function MerchantOnboardingInner() {
       }
       if (!res.ok) throw new Error(data.error || "Registration failed");
 
+      try{localStorage.removeItem("nowww-onboarding-merchant");}catch{/* optional recovery */}
       setProfile({
         userId: data.user.id,
         name: data.user.name,
@@ -191,6 +217,7 @@ function MerchantOnboardingInner() {
         </div>
       }
     >
+      {step === 0 && <p className="mb-6 text-sm">Already have an account, or prefer Google, Apple or company SSO? <Link className="text-primary underline" href="/auth/sign-in?next=%2Fonboard%2Fmerchant" onClick={saveDraft}>Sign in to continue</Link>.</p>}
       {step === 0 && (
         <ul className="space-y-3 text-sm text-muted">
           {[

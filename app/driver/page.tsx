@@ -119,8 +119,9 @@ export default function DriverPortalPage() {
     if (!signedIn) router.replace("/onboard/driver");
   }, [signedIn, router]);
 
+  const driverStatus=driver?.status;
   useEffect(()=>{
-    if(!signedIn || !driver || !["ONLINE","BUSY"].includes(driver.status))return;
+    if(!signedIn || !driverStatus || !["ONLINE","BUSY"].includes(driverStatus))return;
     if(!navigator.geolocation)return;
     const watcher=navigator.geolocation.watchPosition(position=>{
       if(Date.now()-gpsLastSent.current<5000)return;
@@ -128,7 +129,7 @@ export default function DriverPortalPage() {
       void apiFetch("/api/drivers/me",{method:"PATCH",body:JSON.stringify({currentLat:position.coords.latitude,currentLng:position.coords.longitude,accuracy:position.coords.accuracy})}).then(res=>setGpsStatus(res.ok?"Sharing your current GPS location.":"GPS update rejected. Check location accuracy.")).catch(()=>setGpsStatus("Location update failed. Check connectivity."));
     },()=>setGpsStatus("GPS unavailable. Allow location access and keep this page open."),{enableHighAccuracy:true,maximumAge:0,timeout:15000});
     return ()=>navigator.geolocation.clearWatch(watcher);
-  },[signedIn,driver?.status]);
+  },[signedIn,driverStatus]);
   async function setStatus(status: "ONLINE" | "OFFLINE") {
     setBusy(true);
     try {

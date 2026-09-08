@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/site/app-shell";
 import { AddressSearch } from "@/components/map/address-search";
@@ -13,7 +13,10 @@ export function TransportRequest({service}:{service:"RIDE"|"DELIVERY"}){
  const [product,setProduct]=useState("go"),[review,setReview]=useState<{quote:TransportQuote;token:string}|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[login,setLogin]=useState(false),[approved,setApproved]=useState(false),[bookingId,setBookingId]=useState("");
  function reset(){setReview(null);setApproved(false);setBookingId("");setError("");}
+ useEffect(()=>{const timer=setTimeout(()=>{try{const raw=sessionStorage.getItem("nowww-route-"+service);if(!raw)return;const draft=JSON.parse(raw);if(Date.now()-draft.savedAt>3600000)return;if(draft.from&&draft.to){setFrom(draft.from);setTo(draft.to);setPickup(draft.from.address);setDestination(draft.to.address);if(["go","comfort","xl","black","moto"].includes(draft.product))setProduct(draft.product);}}catch{/* Optional draft recovery */}},0);return()=>clearTimeout(timer);},[service]);
+ function saveRoute(){try{sessionStorage.setItem("nowww-route-"+service,JSON.stringify({from,to,product,savedAt:Date.now()}));}catch{/* Optional draft recovery */}}
  async function request(path:string,body:object){
+  saveRoute();
   const res=await apiFetch(path,{method:"POST",body:JSON.stringify(body)});const data=await res.json();
   if(!res.ok){if(res.status===401)setLogin(true);throw new Error(data.error||"Please try again.");}return data;
  }
@@ -35,7 +38,7 @@ export function TransportRequest({service}:{service:"RIDE"|"DELIVERY"}){
  {service==="DELIVERY"&&<p className="text-sm text-muted">For ordinary parcels only. The sender provides a pickup code; the recipient provides a delivery code. Arrange for both to be available.</p>}
  <button className="action-primary w-full" disabled={!from||!to||busy} onClick={()=>void quote()}>{busy?"Working…":"Get route & fare"}</button>
  {review&&<div className="noah-review"><h2 className="text-xl">{review.quote.testMode?"Test fare":"Confirmed fare"} {formatZar(review.quote.totalCents/100)}</h2><p>{review.quote.route.distanceKm.toFixed(1)} km · Road travel estimate {Math.ceil(review.quote.route.durationMin)} min</p><p>{review.quote.availableDrivers} nearby available General{review.quote.availableDrivers===1?"":"s"}. Assignment is confirmed only when a General accepts.</p>{!review.quote.availableDrivers&&<p className="text-sm text-muted">No nearby General is currently available. Refresh your quote after a General goes online.</p>}<p className="text-sm">Quote valid for 10 minutes. {review.quote.testMode?"Test payments and test tariff configuration; not a live commercial fare.":""}</p><label className="noah-confirm"><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/>I approve this route and fare and want to request {service==="RIDE"?"a ride":"parcel delivery"}.</label><button className="action-primary w-full" disabled={!approved||busy||!review.quote.availableDrivers} onClick={()=>void confirm()}>{busy?"Opening checkout…":bookingId?"Retry payment":"Confirm & continue to payment"}</button></div>}
- {error&&<p role="alert" className="text-danger text-sm">{error}</p>}{login&&<Link className="text-link" href={`/auth/sign-in?next=${service==="RIDE"?"/ride":"/delivery"}`}>Sign in to continue</Link>}{bookingId&&<Link className="text-link" href={`/track/${bookingId}`}>View your request and payment status</Link>}
+ {error&&<p role="alert" className="text-danger text-sm">{error}</p>}{login&&<Link onClick={saveRoute} className="text-link" href={`/auth/sign-in?next=${service==="RIDE"?"/ride":"/delivery"}`}>Sign in to continue</Link>}{bookingId&&<Link className="text-link" href={`/track/${bookingId}`}>View your request and payment status</Link>}
  </div></section><aside><LiveMap pickup={from||undefined} dropoff={to||undefined} routeCoords={review?.quote.route.geometry.coordinates} height={460}/><p className="text-sm text-muted mt-4">Track actual driver location and order status after assignment. GPS updates require the General’s device to stay connected.</p></aside></div></main></AppShell>;
 }
 

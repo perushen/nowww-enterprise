@@ -1,3 +1,4 @@
+import { nearPickup } from "@/lib/dispatch";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { ServiceType } from "@/lib/service-types";
@@ -50,23 +51,28 @@ export async function createNotifications(
   }
 }
 
-/** Alert all ONLINE / BUSY Generals of a new claimable job */
+/** Notify only drivers currently eligible to claim this paid, ready job. */
 export async function notifyOnlineDrivers(opts: {
   bookingId: string;
   type: ServiceType | string;
   total: number;
   pickupLabel?: string;
 }) {
-  const drivers = await prisma.driver.findMany({
-    where: { status: { in: ["ONLINE", "BUSY"] } },
-    select: { userId: true },
-  });
+  const booking=await prisma.booking.findUnique({where:{id:opts.bookingId}});
+  if(!booking || booking.status!=="PENDING" || booking.paymentStatus!=="PAID" || !booking.dispatchReady || booking.driverId || booking.fulfillment!=="delivery")return [];
+  const point=booking.pickup as {lat?:number;lng?:number}|null;
+  if(typeof point?.lat!=="number"||typeof point.lng!=="number"||!Number.isFinite(point.lat)||!Number.isFinite(point.lng))return [];
+  const meta=booking.aiAgentLog as {productId?:string;transportCents?:number}|null;
+  const drivers = (await prisma.driver.findMany({
+    where:{status:"ONLINE",locationUpdatedAt:{gte:new Date(Date.now()-90000)},bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},...(booking.type==="RIDE"?{rideProduct:meta?.productId||"go"}:{})},
+    select:{userId:true,currentLat:true,currentLng:true,locationUpdatedAt:true,locationAccuracy:true},
+  })).filter(d=>nearPickup(d,{lat:point.lat!,lng:point.lng!}));
   const pickup = opts.pickupLabel ? ` · ${opts.pickupLabel}` : "";
   return createNotifications(
     drivers.map((d) => d.userId),
     {
       title: "New job available",
-      body: `${opts.type} · R ${opts.total.toFixed(0)}${pickup}. Open General app to accept.`,
+      body: `${booking.type}${pickup}. Open General app to review the route and accept.`,
       type: "JOB_REQUEST",
       data: {
         bookingId: opts.bookingId,
@@ -275,11 +281,12 @@ export async function notifyBookingLifecycle(opts: {
 
   // Keep stores in the loop on commerce lifecycle
   if (opts.bookingType && COMMERCE_TYPES.includes(opts.bookingType)) {
-    const vendors = await prisma.vendor.findMany({
-      where: { id: ((await prisma.booking.findUnique({ where: { id: opts.bookingId } }))?.aiAgentLog as { vendorId?: string } | null)?.vendorId || "__unassigned__" },
+    const merchantId=(await prisma.booking.findUnique({where:{id:opts.bookingId}}))?.vendorId;
+    const vendors = merchantId ? await prisma.vendor.findMany({
+      where: { id: merchantId },
       select: { userId: true },
-      take: 40,
-    });
+      take: 1,
+    }) : [];
     if (vendors.length) {
       await createNotifications(
         vendors.map((v) => v.userId),
