@@ -5,7 +5,8 @@ import type { CommerceProduct } from "@/lib/agent-commerce";
 import { NoahMark } from "@/components/site/noah-mark";
 import { useRotatingSuggestion } from "@/components/agent/use-rotating-suggestion";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { parseRideIntent, rideIntentHref } from "@/lib/ride/intent";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, ArrowRight, Plus, Loader2, RotateCcw, ShoppingBag, Check, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { useSession } from "@/lib/store";
@@ -13,6 +14,7 @@ type Action = { type: string; title: string; notes?: string; estimatedTotal?: nu
 type Message = { role: "user" | "agent"; content: string; actions?: Action[]; products?: CommerceProduct[] };
 export function AgentOrder() {
   const search = useSearchParams();
+  const router = useRouter();
   const [input, setInput] = useState(search.get("prompt") || "");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
@@ -28,6 +30,8 @@ export function AgentOrder() {
   async function send(text = input, retry = false) {
     if (!text.trim() || loading) return;
     const value = text.trim();
+    const ride = parseRideIntent(value);
+    if(ride){router.push(rideIntentHref(ride));return;}
     setLastAttempt(value); setError(""); setLoading(true); setInput("");
     if (!retry) setMessages((items) => [...items, { role: "user", content: value }]);
     try {

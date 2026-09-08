@@ -36,3 +36,7 @@ The earlier HANDOVER.md retains historical deployment details. This document sup
 ## Mobile frontend recovery deployment
 
 Both custom domains were verified in a mobile-sized browser: current home copy, latest Apple sign-in entry, /refresh redirect and non-cacheable worker-retirement responses. /refresh clears cached app resources while preserving cookies and profile storage. A simulated legacy-worker test confirmed that worker replacement exits the obsolete frontend. An actual affected user device was not available for testing. SSO provider activation remains unverified.
+
+## Omnibar ride initiation
+
+Ride prompts and street/airport destinations now open /ride with destination and optional pickup text. Home, global search and Noah chat share the parser. Mapbox suggestions load for carried addresses; the user selects the exact place, confirms pickup and reviews the fare. No booking is created by prompt submission. Parser regression suite: four new tests, full suite 50 passing. Production build and focused lint passed. Mobile home prompt through fare review passed with isolated geocoding/quote responses; desktop global search passed. Actual driver availability and payment remain governed by the existing confirmed transport flow.
