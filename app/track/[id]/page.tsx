@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -33,7 +33,8 @@ type Booking = {
   createdAt: string;
   pickup?: unknown;
   dropoff?: unknown;
-  otpCode?: string | null;
+  otpCode?: string | null; pickupCode?:string|null; vendorId?:string|null; merchantStatus?:string;
+  aiAgentLog?:{route?:{geometry?:{coordinates:[number,number][]}}};
   otpVerified?: boolean;
   driver?: {
     vehicle?: string;
@@ -68,6 +69,8 @@ export default function TrackPage() {
   const [cancelling, setCancelling] = useState(false);
   const [otpBusy, setOtpBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const lastStatus = useRef("");
+  const [updated, setUpdated] = useState("");
   const [outsideBanner, setOutsideBanner] = useState(false);
 
   useEffect(() => {
@@ -81,36 +84,13 @@ export default function TrackPage() {
         if (!res.ok) throw new Error(data.error || "Not found");
         if (!cancelled) {
           const b = data.booking as Booking;
-          setBooking((prev) => {
-            if (
-              prev &&
-              prev.status !== "ARRIVED" &&
-              b.status === "ARRIVED"
-            ) {
-              setOutsideBanner(true);
-              if (
-                typeof window !== "undefined" &&
-                "Notification" in window &&
-                Notification.permission === "granted"
-              ) {
-                try {
-                  new Notification("Outside - share your OTP", {
-                    body: b.otpCode
-                      ? `General arrived. Code ${b.otpCode}`
-                      : "Your General is outside.",
-                    tag: `arrived-${b.id}`,
-                  });
-                } catch {
-                  /* ignore */
-                }
-              }
-            }
-            return b;
-          });
+          if (lastStatus.current && lastStatus.current !== "ARRIVED" && b.status === "ARRIVED") setOutsideBanner(true);
+          lastStatus.current = b.status;
+          setBooking(b); setError(null); setUpdated(new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
         }
-      } catch (e) {
+      } catch {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : "Failed");
+          setBooking(null); setError("This request is unavailable. Sign in with the account that placed it, or try again later.");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -192,10 +172,12 @@ export default function TrackPage() {
 
   return (
     <AppShell>
-      <div className="container-app max-w-lg py-6 sm:py-8">
+      <div id="main-content" className="container-app max-w-2xl py-6 sm:py-8">
+        <h1 className="text-3xl my-5">Your request</h1>
+        {updated && booking && <p className="text-xs text-muted mb-5">Status last checked at {updated}. Location freshness is shown separately on the map.</p>}
         <Link
           href="/orders"
-          className="mb-6 inline-flex items-center gap-1.5 text-sm text-zinc-500 transition hover:text-primary"
+          className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
           Orders
@@ -208,7 +190,7 @@ export default function TrackPage() {
         )}
 
         {error && !booking && (
-          <div className="card-surface p-6 text-center text-sm text-red-400">
+          <div className="card-surface p-6 text-center text-sm text-danger">
             {error}
             <div className="mt-4">
               <Button variant="outline" onClick={() => router.push("/orders")}>
@@ -224,7 +206,7 @@ export default function TrackPage() {
               <div className="rounded-2xl border border-violet-400/40 bg-violet-500/15 px-4 py-3 text-sm text-violet-100">
                 <p className="font-semibold">General is outside</p>
                 <p className="mt-1 text-violet-200/80">
-                  Live tracking shows them at your pin. Share your OTP only when
+                  Your General marked arrival. Share your code only when
                   you meet them face-to-face.
                 </p>
               </div>
@@ -246,8 +228,8 @@ export default function TrackPage() {
               <h1 className="mt-2 text-3xl font-bold tracking-tight">
                 Track {booking.type}
               </h1>
-              <p className="mt-1 font-mono text-xs text-zinc-600">{booking.id}</p>
-              <p className="mt-2 text-sm text-zinc-500">
+              <p className="mt-1 font-mono text-xs text-muted">{booking.id}</p>
+              <p className="mt-2 text-sm text-muted">
                 <Money amount={Number(booking.total)} size="sm" /> ·{" "}
                 {formatRelative(booking.createdAt)}
               </p>
@@ -260,7 +242,7 @@ export default function TrackPage() {
                     <p className="text-xs font-semibold uppercase tracking-wider text-primary">
                       Handover OTP
                     </p>
-                    <p className="mt-1 text-sm text-zinc-400">
+                    <p className="mt-1 text-sm text-muted">
                       Show this code to your General when they arrive - never
                       share in chat with strangers.
                     </p>
@@ -268,13 +250,13 @@ export default function TrackPage() {
                   <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
                 </div>
                 <div className="mt-4 flex items-center gap-3">
-                  <p className="font-mono text-4xl font-bold tracking-[0.35em] text-white">
+                  <p className="font-mono text-4xl font-bold tracking-[0.35em] text-foreground">
                     {booking.otpCode}
                   </p>
                   <button
                     type="button"
                     onClick={() => void copyOtp()}
-                    className="rounded-full border border-white/10 p-2 text-zinc-400 transition hover:text-white"
+                    className="rounded-full border border-foreground/10 p-2 text-muted transition hover:text-foreground"
                     aria-label="Copy OTP"
                   >
                     <Copy className="h-4 w-4" />
@@ -300,10 +282,11 @@ export default function TrackPage() {
               </div>
             )}
 
-            {/* Trip status timeline */}
+            {booking.vendorId && <div className="card-surface p-5"><h2>Merchant preparation</h2><p>{booking.merchantStatus==="PENDING"?"Awaiting merchant acceptance":booking.merchantStatus==="PREPARING"?"Preparing your order":booking.merchantStatus==="READY"?"Ready for the General to collect":"Awaiting payment"}</p></div>}{booking.type==="DELIVERY"&&!booking.vendorId&&booking.pickupCode&&<div className="card-surface p-5"><h2>Sender pickup code</h2><p className="font-mono text-2xl">{booking.pickupCode}</p><p>Share with the General only when the parcel is collected. The recipient uses the separate handover code.</p></div>}
+{/* Trip status timeline */}
             <div className="card-surface p-5">
               {booking.status === "CANCELLED" ? (
-                <p className="text-sm text-red-300">This booking was cancelled.</p>
+                <p className="text-sm text-danger">This booking was cancelled.</p>
               ) : (
                 <ol className="space-y-4">
                   {TIMELINE.map((t, i) => {
@@ -316,7 +299,7 @@ export default function TrackPage() {
                             <Check
                               className={cn(
                                 "h-4 w-4",
-                                active ? "text-primary" : "text-zinc-500",
+                                active ? "text-primary" : "text-muted",
                               )}
                             />
                           ) : (
@@ -327,7 +310,7 @@ export default function TrackPage() {
                           <p
                             className={cn(
                               "text-sm font-medium",
-                              done ? "text-white" : "text-zinc-600",
+                              done ? "text-foreground" : "text-muted",
                               active && "text-primary",
                             )}
                           >
@@ -343,6 +326,7 @@ export default function TrackPage() {
 
             <LiveMap
               bookingId={booking.id}
+              routeCoords={booking.aiAgentLog?.route?.geometry?.coordinates}
               pickup={{
                 lat: pickup?.lat,
                 lng: pickup?.lng,
@@ -360,44 +344,46 @@ export default function TrackPage() {
               <p className="flex gap-2">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
                 <span>
-                  <span className="text-zinc-500">From </span>
+                  <span className="text-muted">From </span>
                   {pickup?.address ?? "-"}
                 </span>
               </p>
               <p className="flex gap-2">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <span>
-                  <span className="text-zinc-500">To </span>
+                  <span className="text-muted">To </span>
                   {dropoff?.address ?? "-"}
                 </span>
               </p>
               {booking.driver ? (
-                <div className="flex items-center justify-between border-t border-white/10 pt-3">
+                <div className="flex items-center justify-between border-t border-foreground/10 pt-3">
                   <div>
                     <p className="font-medium">
                       {booking.driver.user?.name ?? "General"}
                     </p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-muted">
                       {booking.driver.vehicle}
                       {isOutside ? " · Outside now" : ""}
                     </p>
                   </div>
                   <button
                     type="button"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-primary"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-foreground/10 bg-foreground/5 text-primary"
+                    disabled={!booking.driver.user?.phone}
+                    onClick={() => { if (booking.driver?.user?.phone) window.location.href = `tel:${booking.driver.user.phone.replace(/[^+0-9]/g, "")}`; }}
                     aria-label="Call General"
                   >
                     <Phone className="h-4 w-4" />
                   </button>
                 </div>
               ) : (
-                <p className="border-t border-white/10 pt-3 text-zinc-500">
-                  Matching a General…
+                <p className="border-t border-foreground/10 pt-3 text-muted">
+                  No General has been assigned yet.
                 </p>
               )}
             </div>
 
-            {(!booking.paymentStatus ||
+            {canCancel && (!booking.paymentStatus ||
               booking.paymentStatus === "UNPAID" ||
               booking.paymentStatus === "FAILED") && (
               <CheckoutButton bookingId={booking.id} />
@@ -418,6 +404,7 @@ export default function TrackPage() {
             )}
           </div>
         )}
+        <p className="text-sm text-muted mt-8">Need help? Keep your request reference when contacting your merchant or assigned General. <Link className="text-primary underline" href="/orders">Return to your orders</Link>.</p>
       </div>
     </AppShell>
   );

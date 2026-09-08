@@ -1,3 +1,4 @@
+import { resolveIdentity } from "@/lib/auth/identity";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { appUrl } from "@/lib/env";
@@ -34,11 +35,16 @@ export async function POST(req: Request) {
   }
 
   try {
+    const identity = await resolveIdentity(req);
+    if (!identity) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
     });
-    if (!booking) {
+    if (!booking || booking.userId !== identity.userId) {
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+    }
+    if (["CANCELLED", "COMPLETED"].includes(booking.status) || booking.paymentStatus === "REFUNDED") {
+      return NextResponse.json({ error: "Booking is closed" }, { status: 409 });
     }
     if (booking.paymentStatus === "PAID") {
       return NextResponse.json({ error: "Already paid" }, { status: 400 });

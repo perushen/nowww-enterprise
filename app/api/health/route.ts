@@ -8,13 +8,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   let db: "up" | "down" = "down";
-  let dbError: string | undefined;
   try {
     await prisma.$queryRaw`SELECT 1`;
     db = "up";
   } catch (e) {
     db = "down";
-    dbError = e instanceof Error ? e.message : "db error";
+    console.error("[health] database unavailable", e instanceof Error ? e.name : "error");
   }
 
   const env = validateEnv(false);
@@ -56,12 +55,9 @@ export async function GET() {
       ],
       ecosystems: ["CUSTOMER", "MERCHANT", "GENERAL"],
     },
-    ready:
-      db === "up" &&
-      flags.database &&
-      flags.stripe &&
-      !publicAdmin &&
-      stripeWebhook,
+    // Configuration and connectivity do not prove a safe release.
+    ready: false,
+    readinessStatus: "NOT_VERIFIED",
     gaps: [
       ...(publicAdmin
         ? [
@@ -80,7 +76,6 @@ export async function GET() {
     service: "nowww-enterprise",
     version: process.env.npm_package_version || "0.1.0",
     db,
-    dbError,
     integrations: flags,
     enterprise,
     env: {

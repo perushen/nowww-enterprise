@@ -1,3 +1,4 @@
+import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import { prisma } from "@/lib/prisma";
 import { hasSupabase } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -26,10 +27,10 @@ export async function resolveIdentity(req: Request): Promise<Identity | null> {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (user?.email) {
+      if (user?.email && user.email_confirmed_at) {
         const record = await prisma.user.findFirst({
           where: {
-            OR: [{ supabaseId: user.id }, { email: user.email.toLowerCase() }],
+            supabaseId: user.id,
           },
         });
         if (record) {
@@ -44,11 +45,13 @@ export async function resolveIdentity(req: Request): Promise<Identity | null> {
         }
       }
     } catch {
-      /* fall through to demo */
+      return null; // Authentication failures must never become demo sessions.
     }
   }
 
-  // 2) Demo identity headers
+  if (hasSupabase() || !isLocalDemoAllowed()) return null;
+
+  // 2) Explicit local demo identity headers
   const userId = req.headers.get("x-nowww-user-id")?.trim();
   const email = req.headers.get("x-nowww-email")?.trim().toLowerCase();
 
@@ -109,20 +112,10 @@ export async function registerUser(input: {
   const name = input.name.trim() || email.split("@")[0];
   const role = (input.role || "USER") as AppRole;
 
-  const user = await prisma.user.upsert({
-    where: { email },
-    update: {
-      name,
-      phone,
-      role: role as "USER" | "VENDOR" | "DRIVER" | "ADMIN",
-      ...(input.supabaseId ? { supabaseId: input.supabaseId } : {}),
-      ...(input.address ? { address: input.address } : {}),
-    },
-    create: {
-      email,
-      phone,
-      name,
-      role: role as "USER" | "VENDOR" | "DRIVER" | "ADMIN",
+  // Registration creates a new account; it cannot overwrite an existing actor.
+  const user = await prisma.user.create({
+    data: {
+      email, phone, name, role,
       supabaseId: input.supabaseId,
       address: input.address,
     },

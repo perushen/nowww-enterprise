@@ -1,25 +1,17 @@
+import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 function adminEmails() {
-  return (process.env.ADMIN_EMAILS || "admin@nowww.app")
+  return (process.env.ADMIN_EMAILS || "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 }
 
 function requireAdminAuth() {
-  if (process.env.ADMIN_REQUIRE_AUTH === "true") return true;
-  // Sales/demo escape hatch only
-  if (process.env.ENTERPRISE_DEMO === "true") return false;
-  // Production always protects admin routes
-  if (process.env.VERCEL_ENV === "production") return true;
-  if (process.env.ADMIN_ALLOW_PUBLIC === "true") return false;
-  // If Supabase configured, protect admin by default
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  );
+  return process.env.ADMIN_REQUIRE_AUTH === "true" || !isLocalDemoAllowed() ||
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 }
 
 export async function updateSession(request: NextRequest) {
@@ -28,7 +20,14 @@ export async function updateSession(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  // No Supabase → pass through (demo mode)
+  const requestedPath = request.nextUrl.pathname;
+  const protectsAdmin = requestedPath.startsWith("/admin") &&
+    requestedPath !== "/admin/tech-brief" && !requestedPath.startsWith("/admin/tech-brief/");
+  if ((!url || !key) && protectsAdmin && requireAdminAuth()) {
+    return NextResponse.json({ error: "Authentication unavailable" }, { status: 503 });
+  }
+
+  // Public routes remain available if auth configuration is missing.
   if (!url || !key) {
     return supabaseResponse;
   }
@@ -67,7 +66,7 @@ export async function updateSession(request: NextRequest) {
     path === "/api/vendors";
 
   if (isAdminRoute && requireAdminAuth()) {
-    if (!user) {
+    if (!user || !user.email_confirmed_at) {
       if (path.startsWith("/api/")) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
@@ -79,7 +78,7 @@ export async function updateSession(request: NextRequest) {
 
     const email = user.email?.toLowerCase() ?? "";
     const allowed = adminEmails();
-    if (allowed.length && email && !allowed.includes(email)) {
+    if (!email || !allowed.includes(email)) {
       if (path.startsWith("/api/")) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }

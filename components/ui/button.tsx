@@ -12,12 +12,12 @@ export interface ButtonProps
 
 const variantClasses: Record<ButtonVariant, string> = {
   default:
-    "bg-primary text-black shadow-[0_0_0_1px_rgb(0_255_159/0.2),0_10px_28px_-10px_rgb(0_255_159/0.55)] hover:bg-[#33ffb2] hover:shadow-[0_0_32px_-8px_rgb(0_255_159/0.65)] active:scale-[0.98]",
+    "bg-primary text-primary-foreground hover:opacity-90 active:scale-[0.98]",
   outline:
-    "border border-white/12 bg-white/[0.03] text-white hover:bg-white/[0.07] hover:border-white/20 active:scale-[0.98]",
-  ghost: "bg-transparent text-white hover:bg-white/[0.06] active:scale-[0.98]",
+    "border border-foreground/12 bg-foreground/[0.03] text-foreground hover:bg-foreground/[0.07] hover:border-foreground/20 active:scale-[0.98]",
+  ghost: "bg-transparent text-foreground hover:bg-foreground/[0.06] active:scale-[0.98]",
   secondary:
-    "bg-white/[0.08] text-white hover:bg-white/[0.12] active:scale-[0.98]",
+    "bg-foreground/[0.08] text-foreground hover:bg-foreground/[0.12] active:scale-[0.98]",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -39,7 +39,7 @@ export function Button({
       type={type}
       className={cn(
         "inline-flex items-center justify-center gap-2 rounded-full font-semibold tracking-tight transition duration-200",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050506]",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         "disabled:pointer-events-none disabled:opacity-45",
         variantClasses[variant],
         sizeClasses[size],

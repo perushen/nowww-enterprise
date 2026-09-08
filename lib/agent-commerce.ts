@@ -1,0 +1,106 @@
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import type { Place, RoadRoute } from "@/lib/transport";
+import { generateOtp } from "@/lib/otp";
+import { prisma } from "@/lib/prisma";
+
+export type CommerceProduct = { id: string; name: string; priceCents: number; vendorId: string; merchant: string; category: string };
+export type BasketItem = { productId: string; quantity: number };
+export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number };
+const categories: Record<string, CommerceQuote["type"]> = { grocery: "GROCERY", groceries: "GROCERY", food: "GROCERY", beauty: "BEAUTY", fashion: "FASHION" };
+export function commerceType(category: string) { return categories[category.trim().toLowerCase()]; }
+export function moneyCents(price: number) {
+  const cents = Math.round(price * 100);
+  if (!Number.isFinite(price) || !Number.isSafeInteger(cents) || cents < 50 || cents > 10000000) throw new Error("Invalid catalogue price");
+  return cents;
+}
+export async function commerceCatalogue(): Promise<CommerceProduct[]> {
+  const products = await prisma.product.findMany({ where: { available: true }, take: 250, orderBy: { name: "asc" }, include: { vendor: true } });
+  return products.filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
+    .filter(p => !/^(e2e|smoke|pilot)\b/i.test(p.vendor.businessName))
+    .flatMap(p => {
+      try { return [{ id: p.id, name: p.name, priceCents: moneyCents(p.price), category: p.category, vendorId: p.vendorId, merchant: p.vendor.businessName }]; }
+      catch { return []; }
+    });
+}
+export function validateBasket(value: unknown): BasketItem[] {
+  if (!Array.isArray(value) || !value.length || value.length > 20) throw new Error("Choose 1–20 products");
+  const seen = new Set<string>();
+  return value.map(item => {
+    if (!item || typeof item.productId !== "string" || item.productId.length > 100 || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20 || seen.has(item.productId)) throw new Error("Invalid basket quantities");
+    seen.add(item.productId);
+    return { productId: item.productId, quantity: item.quantity };
+  });
+}
+export async function prepareQuote(userId: string, input: unknown, destination?: Place): Promise<CommerceQuote> {
+  const basket = validateBasket(input);
+  const catalogue = await commerceCatalogue();
+  const selected = basket.map(item => {
+    const product = catalogue.find(p => p.id === item.productId);
+    if (!product) throw new Error("A product is no longer available. Update your basket.");
+    return { ...item, product };
+  });
+  const first = selected[0].product;
+  if (selected.some(i => i.product.vendorId !== first.vendorId || commerceType(i.product.category) !== commerceType(first.category))) throw new Error("Checkout supports one merchant and category at a time.");
+  const items = selected.map(i => ({ productId: i.productId, quantity: i.quantity, name: i.product.name, unitCents: i.product.priceCents }));
+  const totalCents = items.reduce((sum, item) => sum + item.quantity * item.unitCents, 0);
+  if (totalCents > 10000000) throw new Error("Basket exceeds checkout limit");
+  if (destination) {
+    const { validPlace, roadRoute, transportFare, testTransportMode } = await import("@/lib/transport");
+    const vendor = await prisma.vendor.findUnique({where:{id:first.vendorId},include:{user:{select:{address:true}}}});
+    const pickup = vendor?.user.address;
+    if (!validPlace(pickup)) throw new Error("This merchant has not configured a delivery pickup address.");
+    const route = await roadRoute(pickup,destination);
+    const deliveryCents = transportFare(route,"go");
+    return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode:testTransportMode(),items,totalCents:totalCents+deliveryCents};
+  }
+  return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, type: commerceType(first.category)!, fulfillment: "collection", items, totalCents };
+}
+function quoteKey() {
+  const key = process.env.NOAH_QUOTE_SECRET;
+  if (!key || key.length < 32) throw new Error("Secure checkout is not configured");
+  return key;
+}
+export function signQuote(quote: CommerceQuote) {
+  const payload = Buffer.from(JSON.stringify(quote)).toString("base64url");
+  return payload + "." + createHmac("sha256", quoteKey()).update(payload).digest("base64url");
+}
+export function verifyQuote(token: unknown, userId: string): CommerceQuote {
+  if (typeof token !== "string" || token.length > 16000) throw new Error("Invalid quote");
+  const [payload, signature, extra] = token.split(".");
+  if (!payload || !signature || extra) throw new Error("Invalid quote");
+  const expected = createHmac("sha256", quoteKey()).update(payload).digest();
+  const actual = Buffer.from(signature, "base64url");
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) throw new Error("Invalid quote");
+  const quote = JSON.parse(Buffer.from(payload, "base64url").toString()) as CommerceQuote;
+  if (quote.userId !== userId) throw new Error("This quote belongs to another account");
+  if (quote.expiresAt <= Date.now()) throw new Error("Quote expired. Review your basket again.");
+  return quote;
+}
+export async function confirmQuote(quote: CommerceQuote) {
+  const id = "noah_" + quote.id;
+  const existing = await prisma.booking.findUnique({ where: { id } });
+  if (existing) {
+    if (existing.userId !== quote.userId) throw new Error("Order unavailable");
+    if (["CANCELLED", "COMPLETED"].includes(existing.status)) throw new Error("Order is closed");
+    return existing;
+  }
+  const fresh = await prepareQuote(quote.userId, quote.items);
+  if (fresh.vendorId !== quote.vendorId || fresh.type !== quote.type || JSON.stringify(fresh.items) !== JSON.stringify(quote.items) || fresh.totalCents + (quote.deliveryCents || 0) !== quote.totalCents) throw new Error("Catalogue changed. Review the updated prices before ordering.");
+  if (quote.fulfillment === "delivery") {
+    const { validPlace, nearbyDrivers, testTransportMode } = await import("@/lib/transport");
+    if (!validPlace(quote.pickup) || !validPlace(quote.dropoff) || quote.testMode !== testTransportMode()) throw new Error("Request a new delivery quote.");
+    const merchant = await prisma.vendor.findUnique({where:{id:quote.vendorId},include:{user:{select:{address:true}}}});
+    if (JSON.stringify(merchant?.user.address) !== JSON.stringify(quote.pickup)) throw new Error("Merchant pickup address changed. Request a new quote.");
+    if (!(await nearbyDrivers(quote.pickup)).length) throw new Error("No nearby General is available for delivery. Try again shortly.");
+  }
+  // The signed quote ID is also the booking key: concurrent retries cannot create duplicate orders.
+  return prisma.booking.upsert({
+    where: { id }, update: {}, create: {
+      id, userId: quote.userId, type: quote.type, total: quote.totalCents / 100, currency: "zar",
+      vendorId:quote.vendorId,fulfillment:quote.fulfillment,merchantStatus:"AWAITING_PAYMENT",dispatchReady:false,otpCode:quote.fulfillment==="delivery"?generateOtp(6):null,pickupCode:quote.fulfillment==="delivery"?generateOtp(6):null,
+      pickup: quote.pickup || { address: quote.merchant, fulfillment: "collection" },dropoff:quote.dropoff,
+      aiAgentLog: { source: "noah-commerce", vendorId: quote.vendorId, fulfillment: quote.fulfillment, transportCents:quote.deliveryCents||0, route:quote.route||null, testMode:quote.testMode||false, quoteId: quote.id, items: quote.items, totalCents: quote.totalCents, approvedAt: new Date().toISOString() },
+    },
+  });
+}
+

@@ -48,6 +48,10 @@ export function RegisterForm({
         }),
       });
       const data = await res.json();
+      if (data.requiresEmailVerification) {
+        setError("Check your email to verify your account, then sign in to continue onboarding.");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "Registration failed");
 
       setProfile({
@@ -71,7 +75,7 @@ export function RegisterForm({
   return (
     <form onSubmit={onSubmit} className="card-surface space-y-4 p-6">
       <label className="block space-y-1.5 text-sm">
-        <span className="text-gray-400">Full name</span>
+        <span className="text-muted">Full name</span>
         <input
           className="input-field"
           value={name}
@@ -80,7 +84,7 @@ export function RegisterForm({
         />
       </label>
       <label className="block space-y-1.5 text-sm">
-        <span className="text-gray-400">Email</span>
+        <span className="text-muted">Email</span>
         <input
           type="email"
           className="input-field"
@@ -90,7 +94,7 @@ export function RegisterForm({
         />
       </label>
       <label className="block space-y-1.5 text-sm">
-        <span className="text-gray-400">Phone</span>
+        <span className="text-muted">Phone</span>
         <input
           className="input-field"
           value={phone}
@@ -99,7 +103,7 @@ export function RegisterForm({
         />
       </label>
       <label className="block space-y-1.5 text-sm">
-        <span className="text-gray-400">City</span>
+        <span className="text-muted">City</span>
         <input
           className="input-field"
           value={city}
@@ -108,7 +112,7 @@ export function RegisterForm({
       </label>
       {supabaseReady && (
         <label className="block space-y-1.5 text-sm">
-          <span className="text-gray-400">Password</span>
+          <span className="text-muted">Password</span>
           <input
             type="password"
             className="input-field"
@@ -121,7 +125,7 @@ export function RegisterForm({
       )}
       {role === "VENDOR" && (
         <label className="block space-y-1.5 text-sm">
-          <span className="text-gray-400">Business name</span>
+          <span className="text-muted">Business name</span>
           <input
             className="input-field"
             value={businessName}
@@ -133,7 +137,7 @@ export function RegisterForm({
       )}
       {role === "DRIVER" && (
         <label className="block space-y-1.5 text-sm">
-          <span className="text-gray-400">Vehicle</span>
+          <span className="text-muted">Vehicle</span>
           <input
             className="input-field"
             value={vehicle}
@@ -143,11 +147,11 @@ export function RegisterForm({
           />
         </label>
       )}
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={loading}>
         {loading ? "Creating account…" : "Create account & continue"}
       </Button>
-      <p className="text-center text-xs text-gray-500">
+      <p className="text-center text-xs text-muted">
         {supabaseReady
           ? "Secured with Supabase when password is set"
           : "Demo mode: account stored in Postgres (no password)"}

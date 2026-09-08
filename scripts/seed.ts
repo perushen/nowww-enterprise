@@ -2,6 +2,11 @@
  * Seed demo data: npx tsx scripts/seed.ts
  */
 import "dotenv/config";
+// Fixture writers must be explicitly enabled against an isolated test environment.
+if (process.env.ALLOW_MOCK_DATA !== "true" || process.env.NODE_ENV === "production") {
+  throw new Error("Mock data is disabled. Use an isolated test environment with ALLOW_MOCK_DATA=true.");
+}
+
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
@@ -19,17 +24,6 @@ async function main() {
       phone: "+27100000001",
       name: "nowww Admin",
       role: "ADMIN",
-    },
-  });
-
-  const vendorUser = await prisma.user.upsert({
-    where: { email: "ops@freshmart.co.za" },
-    update: {},
-    create: {
-      email: "ops@freshmart.co.za",
-      phone: "+27110002001",
-      name: "FreshMart Ops",
-      role: "VENDOR",
     },
   });
 
@@ -53,30 +47,6 @@ async function main() {
       name: "Thabo Mokoena",
       role: "USER",
       address: { city: "Durban", suburb: "Umhlanga" },
-    },
-  });
-
-  await prisma.vendor.upsert({
-    where: { userId: vendorUser.id },
-    update: {},
-    create: {
-      userId: vendorUser.id,
-      businessName: "FreshMart Umhlanga",
-      services: ["GROCERY", "DELIVERY"],
-      products: {
-        create: [
-          {
-            name: "Braai pack for 6",
-            price: 489,
-            category: "Grocery",
-          },
-          {
-            name: "Weekly veg box",
-            price: 220,
-            category: "Grocery",
-          },
-        ],
-      },
     },
   });
 
@@ -106,7 +76,6 @@ async function main() {
 
   console.log("Seeded users:", {
     admin: admin.email,
-    vendor: vendorUser.email,
     driver: driverUser.email,
     customer: customer.email,
   });

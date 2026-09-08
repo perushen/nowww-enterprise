@@ -1,0 +1,41 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { AppShell } from "@/components/site/app-shell";
+import { AddressSearch } from "@/components/map/address-search";
+import { LiveMap } from "@/components/map/live-map";
+import { apiFetch } from "@/lib/store";
+import type { Place,TransportQuote } from "@/lib/transport";
+import { formatZar } from "@/lib/utils";
+export function TransportRequest({service}:{service:"RIDE"|"DELIVERY"}){
+ const [pickup,setPickup]=useState(""),[destination,setDestination]=useState("");
+ const [from,setFrom]=useState<Place|null>(null),[to,setTo]=useState<Place|null>(null);
+ const [product,setProduct]=useState("go"),[review,setReview]=useState<{quote:TransportQuote;token:string}|null>(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[login,setLogin]=useState(false),[approved,setApproved]=useState(false),[bookingId,setBookingId]=useState("");
+ function reset(){setReview(null);setApproved(false);setBookingId("");setError("");}
+ async function request(path:string,body:object){
+  const res=await apiFetch(path,{method:"POST",body:JSON.stringify(body)});const data=await res.json();
+  if(!res.ok){if(res.status===401)setLogin(true);throw new Error(data.error||"Please try again.");}return data;
+ }
+ async function quote(){setBusy(true);setError("");setLogin(false);try{setReview(await request("/api/transport/quote",{service,productId:product,pickup:from,dropoff:to}));setApproved(false);}catch(e){setError(e instanceof Error?e.message:"Quote unavailable");}finally{setBusy(false);}}
+ async function confirm(){
+  if(!review||!approved||busy)return;setBusy(true);setError("");
+  try{
+   const result=bookingId?{bookingId,paymentStatus:"UNPAID"}:await request("/api/transport/confirm",{token:review.token,confirmed:true});setBookingId(result.bookingId);
+   if(result.paymentStatus==="PAID"){window.location.assign("/track/"+result.bookingId);return;}
+   const payment=await request("/api/checkout",{bookingId:result.bookingId,provider:"stripe"});
+   const url=new URL(payment.url);if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com")throw new Error("Checkout unavailable. Continue from Orders.");
+   window.location.assign(url.href);
+  }catch(e){setError(e instanceof Error?e.message:"Request failed");}finally{setBusy(false);}
+ }
+ return <AppShell><main id="main-content" className="container-app pb-24"><div className="page-intro"><span className="eyebrow">{service==="RIDE"?"YOUR NEXT JOURNEY":"FROM HERE TO THERE"}</span><h1>{service==="RIDE"?"Where to next?":"Send a parcel."}</h1><p>Choose your route. Review the fare. Follow your General from pickup to arrival.</p></div><div className="ride-layout"><section className="surface-panel p-6 sm:p-8"><div className="space-y-5">
+ <AddressSearch label="Pickup" value={pickup} onChange={v=>{setPickup(v);setFrom(null);reset();}} onSelect={p=>{setFrom(p);reset();}} placeholder="Choose a pickup address"/>
+ <AddressSearch label="Destination" value={destination} onChange={v=>{setDestination(v);setTo(null);reset();}} onSelect={p=>{setTo(p);reset();}} placeholder="Choose a destination"/>
+ {service==="RIDE"&&<label className="block text-sm">Ride option<select className="input-field mt-2" value={product} onChange={e=>{setProduct(e.target.value);reset();}}>{["go","comfort","xl","black","moto"].map(id=><option key={id} value={id}>{id==="xl"?"XL":id[0].toUpperCase()+id.slice(1)}</option>)}</select></label>}
+ {service==="DELIVERY"&&<p className="text-sm text-muted">For ordinary parcels only. The sender provides a pickup code; the recipient provides a delivery code. Arrange for both to be available.</p>}
+ <button className="action-primary w-full" disabled={!from||!to||busy} onClick={()=>void quote()}>{busy?"Working…":"Get route & fare"}</button>
+ {review&&<div className="noah-review"><h2 className="text-xl">{review.quote.testMode?"Test fare":"Confirmed fare"} {formatZar(review.quote.totalCents/100)}</h2><p>{review.quote.route.distanceKm.toFixed(1)} km · Road travel estimate {Math.ceil(review.quote.route.durationMin)} min</p><p>{review.quote.availableDrivers} nearby available General{review.quote.availableDrivers===1?"":"s"}. Assignment is confirmed only when a General accepts.</p>{!review.quote.availableDrivers&&<p className="text-sm text-muted">No nearby General is currently available. Refresh your quote after a General goes online.</p>}<p className="text-sm">Quote valid for 10 minutes. {review.quote.testMode?"Test payments and test tariff configuration; not a live commercial fare.":""}</p><label className="noah-confirm"><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/>I approve this route and fare and want to request {service==="RIDE"?"a ride":"parcel delivery"}.</label><button className="action-primary w-full" disabled={!approved||busy||!review.quote.availableDrivers} onClick={()=>void confirm()}>{busy?"Opening checkout…":bookingId?"Retry payment":"Confirm & continue to payment"}</button></div>}
+ {error&&<p role="alert" className="text-danger text-sm">{error}</p>}{login&&<Link className="text-link" href={`/auth/sign-in?next=${service==="RIDE"?"/ride":"/delivery"}`}>Sign in to continue</Link>}{bookingId&&<Link className="text-link" href={`/track/${bookingId}`}>View your request and payment status</Link>}
+ </div></section><aside><LiveMap pickup={from||undefined} dropoff={to||undefined} routeCoords={review?.quote.route.geometry.coordinates} height={460}/><p className="text-sm text-muted mt-4">Track actual driver location and order status after assignment. GPS updates require the General’s device to stay connected.</p></aside></div></main></AppShell>;
+}
+

@@ -1,11 +1,4 @@
+import { Suspense } from "react";
 import { AgentOrder } from "@/components/agent/agent-order";
-
-export const metadata = {
-  title: "Talk to Noah | nowww",
-  description:
-    "Noah from nowww - your personal concierge. Rides, food, beauty, liquor and more in one conversation.",
-};
-
-export default function AgentPage() {
-  return <AgentOrder />;
-}
+export const metadata = { title: "Ask Noah", description: "Work through your everyday plans with Noah, your personal NOWWW assistant." };
+export default function AgentPage() { return <Suspense fallback={<div className="loading-page">Opening Noah…</div>}><AgentOrder /></Suspense>; }

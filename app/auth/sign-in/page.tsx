@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
+import { AppShell } from "@/components/site/app-shell";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/store";
 import { LogoHero } from "@/components/site/logo";
@@ -23,7 +24,7 @@ function SignInForm() {
   const [mode, setMode] = useState<"signin" | "signup" | "magic">("magic");
   const [name, setName] = useState("");
   const [email, setEmail] = useState(
-    isAdminNext ? "om3gaholdings@gmail.com" : "",
+    "",
   );
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
@@ -49,6 +50,8 @@ function SignInForm() {
     }).catch(() => null);
     const syncData = syncRes ? await syncRes.json().catch(() => null) : null;
 
+    if (!syncRes?.ok || !syncData?.user?.id) throw new Error("Could not load your account. Please try again.");
+
     setProfile({
       userId: syncData?.user?.id || "",
       name: syncData?.user?.name || opts.name || opts.email.split("@")[0],
@@ -66,18 +69,9 @@ function SignInForm() {
     setError(null);
     setInfo(null);
 
-    // Demo local session when Supabase env is missing
     if (!supabaseReady) {
-      setProfile({
-        name: name || email.split("@")[0],
-        email,
-        phone,
-        role: "ADMIN",
-        city: "Durban",
-        onboarded: true,
-      });
-      router.push(nextPath.startsWith("/") ? nextPath : "/");
-      router.refresh();
+      setError("Sign-in is temporarily unavailable. Please try again later.");
+      setLoading(false);
       return;
     }
 
@@ -164,7 +158,7 @@ function SignInForm() {
                 ? "Sign in with email"
                 : "Sign in"}
           </h1>
-          <p className="mt-2 text-sm text-gray-400">
+          <p className="mt-2 text-sm text-muted">
             {supabaseReady
               ? mode === "magic"
                 ? "We'll email you a one-tap magic link — no password needed"
@@ -182,7 +176,7 @@ function SignInForm() {
         </div>
 
         {supabaseReady && (
-          <div className="flex rounded-full border border-white/10 bg-white/[0.03] p-1 text-xs font-medium">
+          <div className="flex rounded-full border border-foreground/10 bg-foreground/[0.03] p-1 text-xs font-medium">
             {(
               [
                 ["magic", "Magic link"],
@@ -200,8 +194,8 @@ function SignInForm() {
                 }}
                 className={
                   mode === id
-                    ? "flex-1 rounded-full bg-primary px-3 py-2 text-black"
-                    : "flex-1 rounded-full px-3 py-2 text-zinc-400 transition hover:text-white"
+                    ? "flex-1 rounded-full bg-primary px-3 py-2 text-primary-foreground"
+                    : "flex-1 rounded-full px-3 py-2 text-muted transition hover:text-foreground"
                 }
               >
                 {label}
@@ -213,7 +207,7 @@ function SignInForm() {
         <form onSubmit={onSubmit} className="card-surface space-y-4 p-6">
           {(mode === "signup" || !supabaseReady) && (
             <label className="block space-y-2 text-sm">
-              <span className="text-gray-400">Name</span>
+              <span className="text-muted">Name</span>
               <input
                 className="input-field"
                 value={name}
@@ -224,7 +218,7 @@ function SignInForm() {
             </label>
           )}
           <label className="block space-y-2 text-sm">
-            <span className="text-gray-400">Email</span>
+            <span className="text-muted">Email</span>
             <input
               type="email"
               className="input-field"
@@ -242,7 +236,7 @@ function SignInForm() {
                   key={addr}
                   type="button"
                   onClick={() => setEmail(addr)}
-                  className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 transition hover:border-primary/40 hover:text-primary"
+                  className="rounded-full border border-foreground/10 px-2.5 py-1 text-[11px] text-muted transition hover:border-primary/40 hover:text-primary"
                 >
                   {addr}
                 </button>
@@ -251,7 +245,7 @@ function SignInForm() {
           )}
           {supabaseReady && mode !== "magic" && (
             <label className="block space-y-2 text-sm">
-              <span className="text-gray-400">Password</span>
+              <span className="text-muted">Password</span>
               <input
                 type="password"
                 className="input-field"
@@ -268,7 +262,7 @@ function SignInForm() {
           )}
           {(mode === "signup" || !supabaseReady) && (
             <label className="block space-y-2 text-sm">
-              <span className="text-gray-400">Phone</span>
+              <span className="text-muted">Phone</span>
               <input
                 className="input-field"
                 value={phone}
@@ -278,7 +272,7 @@ function SignInForm() {
             </label>
           )}
 
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
           {info && <p className="text-sm text-primary">{info}</p>}
 
           <Button type="submit" size="lg" className="w-full" disabled={loading}>
@@ -292,7 +286,7 @@ function SignInForm() {
           </Button>
         </form>
 
-        <p className="text-center text-sm text-gray-500">
+        <p className="text-center text-sm text-muted">
           <Link href="/" className="text-primary hover:underline">
             Back to home
           </Link>
@@ -312,14 +306,14 @@ function SignInForm() {
 
 export default function SignInPage() {
   return (
-    <Suspense
+    <AppShell><div id="main-content"><Suspense
       fallback={
-        <div className="flex min-h-[100dvh] items-center justify-center bg-bg text-gray-400">
+        <div className="flex min-h-[100dvh] items-center justify-center bg-bg text-muted">
           Loading…
         </div>
       }
     >
       <SignInForm />
-    </Suspense>
+    </Suspense></div></AppShell>
   );
 }

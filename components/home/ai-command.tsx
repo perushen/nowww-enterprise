@@ -10,10 +10,9 @@ import {
   Car,
   Utensils,
   Wine,
-  Leaf,
   Shirt,
   Heart,
-  Pill,
+  Package,
 } from "lucide-react";
 import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
@@ -24,7 +23,6 @@ import Link from "next/link";
 const orderSuggestions = [
   "Skincare and makeup restock",
   "Craft gin and ice for a party",
-  "Legal cannabis essentials tonight",
   "Ride to King Shaka Airport",
   "Order sushi for two nearby",
   "Wine for dinner tonight",
@@ -34,6 +32,11 @@ const orderSuggestions = [
   "Outfit for a weekend event",
 ] as const;
 
+/**
+ * General offerings only. Regulated verticals (liquor, pharmacy)
+ * are not mixed in here - they sit behind the single "Licensed" chip below,
+ * which routes to the age-gated /licensed surface.
+ */
 const quickServices: Array<{
   label: string;
   href: string;
@@ -42,11 +45,9 @@ const quickServices: Array<{
 }> = [
   { label: "Ride", href: "/ride", icon: Car },
   { label: "Food", href: "/feed", icon: Utensils },
-  { label: "Liquor", href: "/category/liquor", icon: Wine, age: true },
-  { label: "Cannabis", href: "/category/cannabis", icon: Leaf, age: true },
   { label: "Fashion", href: "/category/fashion", icon: Shirt },
   { label: "Beauty", href: "/category/beauty", icon: Heart },
-  { label: "Pharma", href: "/category/pharmacy", icon: Pill },
+  { label: "Parcels", href: "/category/delivery", icon: Package },
 ];
 
 const FLIP_MS = 2800;
@@ -140,10 +141,10 @@ export function AiCommand() {
       <div className="flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-zinc-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] transition hover:border-primary/30 hover:text-white"
+          className="inline-flex items-center gap-1.5 rounded-full border border-foreground/10 bg-foreground/[0.04] px-3.5 py-1.5 text-xs font-medium text-muted shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] transition hover:border-primary/30 hover:text-foreground"
         >
           <MapPin className="h-3.5 w-3.5 text-primary" />
-          Durban, KZN
+          Choose your location
         </button>
         <Link
           href="/agent"
@@ -156,7 +157,7 @@ export function AiCommand() {
         </Link>
       </div>
 
-      <p className="text-center text-xs text-zinc-500">
+      <p className="text-center text-xs text-muted">
         {NOAH.fullTitle} · {NOAH.role}
       </p>
 
@@ -180,7 +181,7 @@ export function AiCommand() {
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             placeholder={focused ? "Tell Noah what you need…" : ""}
-            className="absolute inset-0 h-full w-full bg-transparent text-[15px] outline-none placeholder:text-zinc-500 sm:text-base"
+            className="absolute inset-0 h-full w-full bg-transparent text-[15px] outline-none placeholder:text-muted sm:text-base"
             aria-label="Tell Noah what you need"
           />
           {showFlip && (
@@ -191,7 +192,7 @@ export function AiCommand() {
               <span
                 key={`${suggestionIndex}-${flipPhase}`}
                 className={cn(
-                  "block truncate text-[15px] text-zinc-500 sm:text-base",
+                  "block truncate text-[15px] text-muted sm:text-base",
                   flipPhase === "in" ? "omnibar-flip-in" : "omnibar-flip-out",
                 )}
               >
@@ -202,7 +203,7 @@ export function AiCommand() {
         </div>
         <button
           type="button"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/5 hover:text-primary"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-foreground/5 hover:text-primary"
           title="Voice (coming soon)"
           aria-label="Voice input"
         >
@@ -228,12 +229,12 @@ export function AiCommand() {
             key={label}
             type="button"
             onClick={() => router.push(href)}
-            className="group flex min-w-[68px] shrink-0 flex-col items-center gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.025] px-2.5 py-3 text-[11px] font-medium text-zinc-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-primary/[0.08] hover:text-white active:scale-[0.98] sm:min-w-[76px] sm:px-3 sm:py-3.5 sm:text-xs"
+            className="group flex min-w-[68px] shrink-0 flex-col items-center gap-2 rounded-2xl border border-foreground/[0.06] bg-foreground/[0.025] px-2.5 py-3 text-[11px] font-medium text-muted shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-primary/[0.08] hover:text-foreground active:scale-[0.98] sm:min-w-[76px] sm:px-3 sm:py-3.5 sm:text-xs"
           >
-            <span className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/12 text-primary transition group-hover:bg-primary group-hover:text-black sm:h-11 sm:w-11">
+            <span className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/12 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground sm:h-11 sm:w-11">
               <Icon className="h-4.5 w-4.5 sm:h-5 sm:w-5" strokeWidth={1.75} />
               {age && (
-                <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1 text-[7px] font-bold text-black">
+                <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1 text-[7px] font-bold text-primary-foreground">
                   18+
                 </span>
               )}
@@ -241,6 +242,22 @@ export function AiCommand() {
             {label}
           </button>
         ))}
+
+        {/* Regulated goods live on their own surface, not inline with general */}
+        <button
+          type="button"
+          onClick={() => router.push("/licensed")}
+          aria-label="Licensed 18 plus store - liquor and pharmacy"
+          className="group flex min-w-[68px] shrink-0 flex-col items-center gap-2 rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] px-2.5 py-3 text-[11px] font-medium text-warning/90 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-amber-400/50 hover:bg-amber-400/[0.12] hover:text-foreground active:scale-[0.98] sm:min-w-[76px] sm:px-3 sm:py-3.5 sm:text-xs"
+        >
+          <span className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-400/15 text-warning transition group-hover:bg-amber-400 group-hover:text-primary-foreground sm:h-11 sm:w-11">
+            <Wine className="h-4.5 w-4.5 sm:h-5 sm:w-5" strokeWidth={1.75} />
+            <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1 text-[7px] font-bold text-primary-foreground">
+              18+
+            </span>
+          </span>
+          Licensed
+        </button>
       </div>
 
       {(result || error) && (
@@ -250,13 +267,13 @@ export function AiCommand() {
               N
             </span>
             <div>
-              <p className="text-sm font-semibold text-white">{NOAH.name}</p>
-              <p className="text-[11px] text-zinc-500">{NOAH.role}</p>
+              <p className="text-sm font-semibold text-foreground">{NOAH.name}</p>
+              <p className="text-[11px] text-muted">{NOAH.role}</p>
             </div>
           </div>
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
           {result && (
-            <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-zinc-200">
+            <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-foreground">
               {result}
             </pre>
           )}

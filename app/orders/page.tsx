@@ -1,200 +1,30 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Loader2, RefreshCw } from "lucide-react";
+import { ArrowUpRight, ListChecks, RefreshCw, LockKeyhole, ArrowRight } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
-import { Button } from "@/components/ui/button";
-import { CheckoutButton } from "@/components/pay/checkout-button";
-import { PageHeader } from "@/components/ui/page-header";
-import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Money } from "@/components/ui/money";
-import { formatRelative, asPlace } from "@/lib/utils";
-import { apiFetch, useSession } from "@/lib/store";
-
-type Booking = {
-  id: string;
-  type: string;
-  status: string;
-  total: number;
-  paymentStatus?: string;
-  createdAt: string;
-  pickup?: unknown;
-  dropoff?: unknown;
-  user?: { name: string; email: string };
-};
-
+import { CheckoutButton } from "@/components/pay/checkout-button";
+import { formatZar, asPlace, formatRelative } from "@/lib/utils";
+type Booking = { id: string; type: string; status: string; total: number; paymentStatus: string; createdAt: string; pickup?: unknown; dropoff?: unknown; aiAgentLog?: { fulfillment?: string; items?: Array<{ name: string; quantity: number }> } };
 export default function OrdersPage() {
-  const session = useSession();
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [scope, setScope] = useState("");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async (opts?: { silent?: boolean }) => {
-    if (!opts?.silent) {
-      setLoading(true);
-      setError(null);
-    }
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [tab, setTab] = useState("active");
+  useEffect(() => { let active = true; async function load() { try { const res = await fetch("/api/bookings?take=40", { cache: "no-store" }); const data = await res.json(); if (res.status === 401) { if (active) { setScope("anonymous"); setBookings([]); setError(""); } return; } if (!res.ok) throw new Error(); if (active) { setBookings(data.bookings || []); setScope(data.scope || "self"); setError(""); } } catch { if (active) setError("Your orders couldn’t be refreshed. Please try again."); } finally { if (active) setLoading(false); } } void load(); const timer = setInterval(() => void load(), 10000); return () => { active = false; clearInterval(timer); }; }, [attempt]);
+  async function confirmCollected(id: string) {
     try {
-      // apiFetch attaches demo identity headers when signed in
-      const res = await apiFetch("/api/bookings?take=40");
+      const res = await fetch("/api/agent/collected", { method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bookingId:id,confirmed:true}) });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load");
-      setBookings(data.bookings ?? []);
-    } catch (e) {
-      if (!opts?.silent) {
-        setError(e instanceof Error ? e.message : "Failed to load");
-      }
-    } finally {
-      if (!opts?.silent) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-    // Live refresh while signed in so status / payment updates land without manual refresh
-    if (!session.userId) return;
-    const t = setInterval(() => void load({ silent: true }), 5000);
-    return () => clearInterval(t);
-  }, [load, session.userId]);
-
-  const totals = useMemo(() => {
-    const paid = bookings
-      .filter((b) => b.paymentStatus === "PAID")
-      .reduce((s, b) => s + (b.total || 0), 0);
-    const open = bookings.filter(
-      (b) =>
-        !b.paymentStatus ||
-        b.paymentStatus === "UNPAID" ||
-        b.paymentStatus === "FAILED",
-    ).length;
-    return { paid, open, count: bookings.length };
-  }, [bookings]);
-
-  return (
-    <AppShell>
-      <div className="container-app max-w-3xl py-8 sm:py-10">
-        <PageHeader
-          title="Orders"
-          description="Live bookings, payment status and tracking."
-          icon={<ClipboardList className="h-6 w-6" />}
-          action={
-            <Button variant="outline" size="sm" onClick={() => void load()}>
-              <RefreshCw className="h-4 w-4" />
-              Refresh
-            </Button>
-          }
-        />
-
-        {!loading && !error && bookings.length > 0 && (
-          <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3 text-center sm:px-4">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
-                Orders
-              </p>
-              <p className="mt-1 text-lg font-bold tabular-nums sm:text-xl">
-                {totals.count}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3 text-center sm:px-4">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
-                Unpaid
-              </p>
-              <p className="mt-1 text-lg font-bold tabular-nums text-amber-300 sm:text-xl">
-                {totals.open}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3 text-center sm:px-4">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
-                Paid GMV
-              </p>
-              <p className="mt-1 text-sm font-bold text-primary sm:text-base">
-                <Money amount={totals.paid} size="sm" />
-              </p>
-            </div>
-          </div>
-        )}
-
-        {loading && (
-          <div className="flex justify-center py-20 text-zinc-500">
-            <Loader2 className="h-7 w-7 animate-spin text-primary" />
-          </div>
-        )}
-
-        {error && (
-          <div className="card-surface p-6 text-center">
-            <p className="text-sm text-red-400">{error}</p>
-            <p className="mt-2 text-xs text-zinc-500">
-              Check database connectivity and try again.
-            </p>
-            <Button className="mt-4" size="sm" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
-        )}
-
-        {!loading && !error && bookings.length === 0 && (
-          <EmptyState
-            title="No orders yet"
-            description="Book a ride, talk to Noah, or place a universal order to see activity here."
-            primaryHref="/agent"
-            primaryLabel="Talk to Noah"
-            secondaryHref="/ride"
-            secondaryLabel="Book a ride"
-          />
-        )}
-
-        <ul className="space-y-3">
-          {bookings.map((b) => {
-            const pickup = asPlace(b.pickup);
-            const dropoff = asPlace(b.dropoff);
-            const unpaid =
-              !b.paymentStatus ||
-              b.paymentStatus === "UNPAID" ||
-              b.paymentStatus === "FAILED";
-
-            return (
-              <li key={b.id} className="card-surface p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold tracking-tight">{b.type}</p>
-                      <StatusBadge status={b.status} />
-                      {b.paymentStatus && (
-                        <StatusBadge status={b.paymentStatus} />
-                      )}
-                    </div>
-                    <p className="mt-1 font-mono text-[11px] text-zinc-600">
-                      {b.id}
-                    </p>
-                    <p className="mt-2 text-sm text-zinc-400">
-                      {pickup?.address || "—"}
-                      {dropoff?.address ? ` → ${dropoff.address}` : ""}
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-600">
-                      {formatRelative(b.createdAt)}
-                      {b.user?.name ? ` · ${b.user.name}` : ""}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <Money amount={b.total} />
-                    <div className="mt-3 flex flex-col items-end gap-2">
-                      <Link
-                        href={`/track/${b.id}`}
-                        className="text-xs font-medium text-primary hover:underline"
-                      >
-                        Track
-                      </Link>
-                      {unpaid && <CheckoutButton bookingId={b.id} />}
-                    </div>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </AppShell>
-  );
+      if (!res.ok) throw new Error(data.error);
+      setAttempt(value=>value+1);
+    } catch(e) { setError(e instanceof Error ? e.message : "Could not confirm collection"); }
+  }
+  const closed = (booking: Booking) => ["COMPLETED", "CANCELLED"].includes(booking.status);
+  const shown = bookings.filter((booking) => tab === "history" ? closed(booking) : !closed(booking));
+  return <AppShell><main id="main-content" className="container-app max-w-4xl pb-24"><div className="page-intro"><span className="eyebrow">EVERYTHING, IN ONE PLACE</span><h1>Your orders.</h1><p>See where things stand and what happens next.</p></div><div className="page-toolbar"><nav className="category-tabs mb-0" aria-label="Order history"><button aria-pressed={tab === "active"} onClick={() => setTab("active")}>In progress</button><button aria-pressed={tab === "history"} onClick={() => setTab("history")}>History</button></nav><button className="action-secondary" onClick={() => { setLoading(true); setAttempt(attempt + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Refresh</button></div>
+    {loading ? <div className="empty-panel" role="status"><RefreshCw size={24} className="animate-spin" /><p>Loading your orders…</p></div> : error ? <div className="empty-panel" role="alert"><h2>A moment, please.</h2><p>{error}</p></div> : scope === "anonymous" ? <div className="empty-panel"><LockKeyhole size={38} strokeWidth={1.3} /><h2>Your day belongs to you.</h2><p>Sign in to see your requests, payment status and delivery updates.</p><Link className="action-primary" href="/auth/sign-in?next=%2Forders">Sign in to view orders <ArrowUpRight size={16} /></Link></div> : !shown.length ? <div className="empty-panel"><ListChecks size={38} strokeWidth={1.3} /><h2>{tab === "active" ? "Nothing in motion just yet." : "A fresh start."}</h2><p>{tab === "active" ? "Your next request will appear here. Explore the marketplace or work through an idea with Noah." : "Completed and cancelled requests will appear here."}</p><Link className="action-primary" href="/feed">Explore marketplace <ArrowUpRight size={16} /></Link></div> : <ul className="order-list">{shown.map((booking) => <li className="order-item" key={booking.id}><header><div><span className="eyebrow">{booking.type === "CANNABIS" ? "Order" : booking.type}</span><h2>{asPlace(booking.dropoff)?.address || asPlace(booking.pickup)?.address || "Your request"}</h2><p>{formatRelative(booking.createdAt)} · Ref {booking.id.slice(0, 10)}</p></div><span>{formatZar(booking.total)}</span></header><div className="order-item-status">{booking.aiAgentLog?.fulfillment === "collection" && booking.status === "ARRIVED" ? <span>Ready for collection</span> : <StatusBadge status={booking.status} />}<StatusBadge status={booking.paymentStatus} /></div><footer>{booking.aiAgentLog?.fulfillment === "collection" && booking.status === "ARRIVED" && <button className="action-primary" onClick={() => void confirmCollected(booking.id)}>I have collected my order</button>}<Link href={`/track/${booking.id}`} className="text-link">View request <ArrowRight size={16} /></Link>{!closed(booking) && ["UNPAID", "FAILED"].includes(booking.paymentStatus) && <CheckoutButton bookingId={booking.id} />}</footer></li>)}</ul>}</main></AppShell>;
 }

@@ -33,7 +33,8 @@ export default function AdminVendorsPage() {
   }
 
   useEffect(() => {
-    void load();
+    const initial = setTimeout(() => void load(), 0);
+    return () => clearTimeout(initial);
   }, []);
 
   return (
@@ -41,7 +42,7 @@ export default function AdminVendorsPage() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Vendors</h1>
-          <p className="mt-1 text-gray-400">Partner businesses (live)</p>
+          <p className="mt-1 text-muted">Partner businesses (live)</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()}>
           <RefreshCw className="h-4 w-4" />
@@ -54,10 +55,10 @@ export default function AdminVendorsPage() {
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
         </div>
       )}
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
 
       {!loading && vendors.length === 0 && (
-        <div className="card-surface p-10 text-center text-gray-500">
+        <div className="card-surface p-10 text-center text-muted">
           No vendors yet. Run <code className="text-primary">npm run db:seed</code>
         </div>
       )}
@@ -66,24 +67,24 @@ export default function AdminVendorsPage() {
         {vendors.map((v) => (
           <article
             key={v.id}
-            className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 transition hover:border-primary/30"
+            className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-6 transition hover:border-primary/30"
           >
-            <p className="font-mono text-xs text-gray-500">{v.id.slice(0, 12)}…</p>
+            <p className="font-mono text-xs text-muted">{v.id.slice(0, 12)}…</p>
             <h2 className="mt-1 text-lg font-semibold">{v.businessName}</h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-muted">
               {v.user?.name} · {v.user?.email}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {v.services.map((s) => (
                 <span
                   key={s}
-                  className="rounded-md border border-white/10 bg-black/40 px-2 py-0.5 text-xs text-gray-300"
+                  className="rounded-md border border-foreground/10 bg-background/40 px-2 py-0.5 text-xs text-muted"
                 >
                   {s}
                 </span>
               ))}
             </div>
-            <p className="mt-3 text-sm text-gray-400">
+            <p className="mt-3 text-sm text-muted">
               {v._count?.products ?? 0} products listed
             </p>
           </article>

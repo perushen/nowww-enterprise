@@ -48,10 +48,10 @@ export function NotificationBell({
   }, [signedIn]);
 
   useEffect(() => {
-    void load();
-    if (!signedIn) return;
+    const initial = setTimeout(() => void load(), 0);
+    if (!signedIn) return () => clearTimeout(initial);
     const t = setInterval(() => void load(), 3500);
-    return () => clearInterval(t);
+    return () => { clearTimeout(initial); clearInterval(t); };
   }, [load, signedIn]);
 
   useEffect(() => {
@@ -105,28 +105,28 @@ export function NotificationBell({
           void requestPush();
         }}
         className={cn(
-          "relative flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/30 text-zinc-300 transition hover:border-white/20 hover:text-white",
+          "relative flex h-9 w-9 items-center justify-center rounded-full border border-foreground/10 bg-background/30 text-muted transition hover:border-foreground/20 hover:text-foreground",
           compact && "h-8 w-8",
         )}
         aria-label="Notifications"
       >
         <Bell className="h-4 w-4" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-black">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 shadow-2xl backdrop-blur-xl">
-          <div className="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
+        <div className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-2xl border border-foreground/10 bg-surface-elevated shadow-2xl backdrop-blur-xl">
+          <div className="flex items-center justify-between border-b border-foreground/10 px-3 py-2.5">
             <p className="text-sm font-semibold">Alerts</p>
             <button
               type="button"
               disabled={loading || unread === 0}
               onClick={() => void markAllRead()}
-              className="inline-flex items-center gap-1 text-[11px] text-zinc-500 transition hover:text-primary disabled:opacity-40"
+              className="inline-flex items-center gap-1 text-[11px] text-muted transition hover:text-primary disabled:opacity-40"
             >
               {loading ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -138,7 +138,7 @@ export function NotificationBell({
           </div>
           <ul className="max-h-80 overflow-y-auto">
             {items.length === 0 ? (
-              <li className="px-4 py-8 text-center text-sm text-zinc-500">
+              <li className="px-4 py-8 text-center text-sm text-muted">
                 No alerts yet
               </li>
             ) : (
@@ -183,15 +183,15 @@ export function NotificationBell({
                     <p
                       className={cn(
                         "text-sm font-medium",
-                        n.read ? "text-zinc-400" : "text-white",
+                        n.read ? "text-muted" : "text-foreground",
                       )}
                     >
                       {n.title}
                     </p>
-                    <p className="mt-0.5 line-clamp-2 text-xs text-zinc-500">
+                    <p className="mt-0.5 line-clamp-2 text-xs text-muted">
                       {n.body}
                     </p>
-                    <p className="mt-1 text-[10px] text-zinc-600">
+                    <p className="mt-1 text-[10px] text-muted">
                       {formatRelative(n.createdAt)} · live
                     </p>
                   </div>
@@ -200,7 +200,7 @@ export function NotificationBell({
                   <li
                     key={n.id}
                     className={cn(
-                      "border-b border-white/5 px-3 py-2.5 transition hover:bg-white/5",
+                      "border-b border-foreground/5 px-3 py-2.5 transition hover:bg-foreground/5",
                       !n.read && "bg-primary/5",
                     )}
                   >

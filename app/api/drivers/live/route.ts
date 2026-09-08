@@ -1,90 +1,49 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { resolveIdentity } from "@/lib/auth/identity";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-/** Live driver positions for map tracking (DB + simulated motion) */
+/** Tracking is limited to an authorized active booking, using stored telemetry only. */
 export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const bookingId = searchParams.get("bookingId");
-
   try {
-    let drivers = await prisma.driver.findMany({
-      where: { status: { in: ["ONLINE", "BUSY"] } },
-      take: 20,
-      include: {
-        user: { select: { name: true } },
+    const identity = await resolveIdentity(req);
+    if (!identity) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const bookingId = new URL(req.url).searchParams.get("bookingId");
+    if (!bookingId) return NextResponse.json({ drivers: [], booking: null, simulated: false });
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        id: true, userId: true, status: true, pickup:true, dropoff:true,
+        driver: { select: {
+          id: true, userId: true, vehicle: true, status: true, currentLat: true, currentLng: true, locationUpdatedAt:true, locationAccuracy:true,
+          user: { select: { name: true } },
+        } },
       },
     });
-
-    // Seed demo positions if none
-    if (drivers.length === 0) {
-      const t = Date.now() / 1000;
-      return NextResponse.json({
-        drivers: [
-          {
-            id: "sim_1",
-            vehicle: "Toyota Corolla · ND 482",
-            status: "ONLINE",
-            currentLat: -29.725 + Math.sin(t / 40) * 0.01,
-            currentLng: 31.065 + Math.cos(t / 35) * 0.012,
-            user: { name: "Sipho D." },
-          },
-          {
-            id: "sim_2",
-            vehicle: "VW Polo · CA 991",
-            status: "BUSY",
-            currentLat: -29.74 + Math.cos(t / 50) * 0.008,
-            currentLng: 31.05 + Math.sin(t / 45) * 0.01,
-            user: { name: "Aisha K." },
-          },
-        ],
-        booking: null,
-        simulated: true,
-      });
+    if (!booking || (booking.userId !== identity.userId && identity.role !== "ADMIN" &&
+      !(identity.role === "DRIVER" && booking.driver?.userId === identity.userId))) {
+      return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     }
-
-    // Nudge coords slightly so the map feels live
-    const t = Date.now() / 60000;
-    drivers = drivers.map((d, i) => ({
-      ...d,
-      currentLat:
-        (d.currentLat ?? -29.73) + Math.sin(t + i) * 0.0008,
-      currentLng:
-        (d.currentLng ?? 31.06) + Math.cos(t + i * 1.3) * 0.0008,
-    }));
-
-    let booking = null;
-    if (bookingId) {
-      booking = await prisma.booking.findUnique({
-        where: { id: bookingId },
-        include: {
-          driver: {
-            include: { user: { select: { name: true } } },
-          },
-        },
-      });
-    }
-
-    return NextResponse.json({ drivers, booking, simulated: false });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed";
-    // Fallback simulation when DB down
-    const t = Date.now() / 1000;
+    const driver = booking.driver;
+    const active = ["ASSIGNED", "IN_PROGRESS", "ARRIVED"].includes(booking.status);
+    const coordinatesValid = driver?.currentLat != null && driver.currentLng != null &&
+      Number.isFinite(driver.currentLat) && Number.isFinite(driver.currentLng) &&
+      Math.abs(driver.currentLat) <= 90 && Math.abs(driver.currentLng) <= 180;
+    const ageMs = driver?.locationUpdatedAt ? Date.now()-driver.locationUpdatedAt.getTime() : null;
+    const drivers = active && driver && coordinatesValid ? [{
+      id: driver.id, vehicle: driver.vehicle, status: driver.status,
+      currentLat: driver.currentLat, currentLng: driver.currentLng, user: driver.user, locationUpdatedAt:driver.locationUpdatedAt, accuracy:driver.locationAccuracy,
+    }] : [];
+    let etaMin:number|null=null;
+    if(active && driver && coordinatesValid && ageMs!=null && ageMs<90000){try{const {roadRoute,validPlace}=await import("@/lib/transport");const target=booking.status==="ASSIGNED"?booking.pickup:booking.dropoff;if(validPlace(target)){const route=await roadRoute({address:"General location",lat:driver.currentLat!,lng:driver.currentLng!},target);etaMin=Math.ceil(route.durationMin);}}catch{}}
     return NextResponse.json({
-      drivers: [
-        {
-          id: "sim_fallback",
-          vehicle: "Simulated driver",
-          status: "ONLINE",
-          currentLat: -29.73 + Math.sin(t / 30) * 0.012,
-          currentLng: 31.06 + Math.cos(t / 28) * 0.012,
-          user: { name: "Demo Driver" },
-        },
-      ],
-      booking: null,
-      simulated: true,
-      warning: message,
+      etaMin, drivers, booking: { id: booking.id, status: booking.status }, simulated: false,
+      // A location timestamp is required before freshness can be established.
+      freshness: !active ? "inactive" : ageMs==null ? "unknown" : ageMs>90000 ? "stale" : "fresh", ageSeconds:ageMs==null?null:Math.floor(ageMs/1000),
     });
+  } catch {
+    return NextResponse.json({ error: "Tracking unavailable" }, { status: 503 });
   }
 }

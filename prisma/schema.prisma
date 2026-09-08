@@ -33,6 +33,7 @@ model Vendor {
   services     ServiceType[]
   user         User          @relation(fields: [userId], references: [id])
   products     Product[]
+  bookings     Booking[]
 }
 
 model Product {
@@ -63,6 +64,9 @@ model Driver {
   status     DriverStatus @default(OFFLINE)
   currentLat Float?
   currentLng Float?
+  locationUpdatedAt DateTime?
+  locationAccuracy Float?
+  rideProduct String @default("go")
   user       User         @relation(fields: [userId], references: [id])
   bookings   Booking[]
 }
@@ -84,6 +88,15 @@ model Booking {
   ozowReference         String?        @unique
   aiAgentLog            Json?
   driverId              String?
+  vendorId              String?
+  vendor                Vendor? @relation(fields: [vendorId], references: [id])
+  fulfillment           String @default("delivery")
+  merchantStatus        String @default("NOT_REQUIRED")
+  dispatchReady         Boolean @default(false)
+  pickupVerified        Boolean @default(false)
+  pickupCode            String?
+  otpAttempts           Int @default(0)
+  lifecycleUpdatedAt    DateTime @default(now())
   /** 4-digit trip/order handover OTP (Uber/Careem style) */
   otpCode               String?
   otpVerified           Boolean        @default(false)

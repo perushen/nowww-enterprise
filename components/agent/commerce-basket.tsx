@@ -1,0 +1,74 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { AddressSearch } from "@/components/map/address-search";
+import type { Place } from "@/lib/transport";
+import { apiFetch } from "@/lib/store";
+import type { CommerceProduct, CommerceQuote } from "@/lib/agent-commerce";
+type Line = CommerceProduct & { quantity: number };
+const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
+export function CommerceBasket({ products }: { products: CommerceProduct[] }) {
+  const [fulfillment,setFulfillment]=useState<"delivery"|"collection">("delivery");
+  const [address,setAddress]=useState("");
+  const [destination,setDestination]=useState<Place|null>(null);
+  const [items, setItems] = useState<Line[]>([]);
+  const [review, setReview] = useState<{ quote: CommerceQuote; token: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [signIn, setSignIn] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [bookingId, setBookingId] = useState("");
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("noah-basket-draft") || "[]");
+      sessionStorage.removeItem("noah-basket-draft");
+      if (Array.isArray(saved)) queueMicrotask(() => setItems(saved.filter(p => p && typeof p.id === "string" && typeof p.name === "string" && Number.isInteger(p.quantity) && p.quantity > 0 && p.quantity <= 20)));
+    } catch { /* Invalid browser drafts are discarded. */ }
+  }, []);
+  const unique = [...new Map(products.map(p => [p.id,p])).values()];
+  const total = items.reduce((sum,p) => sum + p.priceCents * p.quantity,0);
+  function change(product: CommerceProduct, quantity: number) {
+    setError(""); setReview(null); setConfirmed(false); setBookingId("");
+    if (items.length && items[0].vendorId !== product.vendorId) { setError("Finish or clear your current basket before choosing another merchant."); return; }
+    setItems(previous => {
+      const rest = previous.filter(p => p.id !== product.id);
+      return quantity > 0 ? [...rest, { ...product, quantity: Math.min(quantity,20) }] : rest;
+    });
+  }
+  async function request(path: string, body: object) {
+    const response = await apiFetch(path,{ method: "POST", body: JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) { if (response.status === 401) setSignIn(true); throw new Error(data.error || "Please try again."); }
+    return data;
+  }
+  async function quote() {
+    setBusy(true); setError(""); setSignIn(false);
+    try { setReview(await request("/api/agent/quote",{ items: items.map(p => ({ productId:p.id,quantity:p.quantity })), fulfillment, destination })); setConfirmed(false); }
+    catch(e) { setError(e instanceof Error ? e.message : "Could not review basket."); }
+    finally { setBusy(false); }
+  }
+  async function checkout() {
+    if (!review || !confirmed || busy) return;
+    setBusy(true); setError("");
+    try {
+      const result = bookingId ? { bookingId, paymentStatus: "UNPAID" } : await request("/api/agent/confirm",{ token:review.token, confirmed:true });
+      setBookingId(result.bookingId);
+      if (result.paymentStatus === "PAID") { window.location.assign("/orders"); return; }
+      const payment = await request("/api/checkout",{ bookingId:result.bookingId, provider:"stripe" });
+      const url = new URL(payment.url);
+      if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com") throw new Error("Checkout returned an unexpected address. Open Orders to continue.");
+      window.location.assign(url.href);
+    } catch(e) { setError(e instanceof Error ? e.message : "Checkout could not start."); }
+    finally { setBusy(false); }
+  }
+  if (!unique.length && !items.length) return null;
+  return <section className="noah-commerce" aria-label="Noah shopping basket">
+    <h3>From the catalogue</h3>
+    <p className="text-sm text-muted">Listed prices · Delivery or collection</p>
+    <div className="noah-product-list">{unique.map(product => <div key={product.id} className="noah-product"><div><strong>{product.name}</strong><small>{product.merchant}</small><span>{money(product.priceCents)}</span></div><button type="button" className="action-secondary" disabled={busy || !!bookingId} onClick={() => change(product,(items.find(i=>i.id===product.id)?.quantity || 0)+1)}>Add<span className="sr-only"> {product.name}</span></button></div>)}</div>
+    {!!items.length && <div className="noah-basket"><h3>Your basket</h3><label className="block text-sm">How would you like it?<select className="input-field" disabled={busy||!!bookingId} value={fulfillment} onChange={e=>{setFulfillment(e.target.value as "delivery"|"collection");setReview(null);setConfirmed(false);}}><option value="delivery">Deliver to me</option><option value="collection">Collect from merchant</option></select></label>{fulfillment==="delivery"&&<AddressSearch label="Delivery address" value={address} onChange={v=>{setAddress(v);setDestination(null);setReview(null);setConfirmed(false);}} onSelect={p=>{setDestination(p);setReview(null);setConfirmed(false);}} placeholder="Choose your delivery address"/>}{items.map(product => <div className="noah-product" key={product.id}><div><strong>{product.name}</strong><small>{money(product.priceCents * product.quantity)}</small></div><label className="text-sm">Qty<input className="input-field" type="number" aria-label={`Quantity for ${product.name}`} min={0} max={20} value={product.quantity} disabled={busy || !!bookingId} onChange={e=>change(product,Number(e.target.value))}/></label></div>)}<p><strong>Subtotal {money(total)}</strong></p><button className="action-secondary" type="button" disabled={busy || !!bookingId} onClick={()=>{setItems([]);setReview(null);setError("");}}>Clear basket</button>{" "}<button className="action-primary" type="button" disabled={busy || !!bookingId} onClick={()=>void quote()}>{busy ? "Working…" : "Review order"}</button></div>}
+    {review && <div className="noah-review"><h3>Review before checkout</h3><p>{review.quote.merchant} · {review.quote.fulfillment==="delivery"?"Delivery":"Collection"}</p>{review.quote.items.map(i=><p key={i.productId}>{i.quantity} × {i.name} <strong>{money(i.unitCents*i.quantity)}</strong></p>)}{review.quote.deliveryCents!=null&&<p>Delivery {money(review.quote.deliveryCents)} · {review.quote.dropoff?.address}</p>}<p><strong>Total {money(review.quote.totalCents)}</strong></p><p className="text-sm">{review.quote.fulfillment==="delivery"?"Delivery follows merchant preparation and driver assignment. Track every stage in Orders.":"No delivery is included. Confirm collection arrangements with the merchant."} The quote expires after 10 minutes; payment happens on the secure card checkout page. {review.quote.testMode?"Test fare and test payment mode.":""}</p><label className="noah-confirm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>I have reviewed the items and total, and want to place this order.</label><button type="button" className="action-primary" disabled={!confirmed || busy} onClick={()=>void checkout()}>{busy ? "Opening checkout…" : bookingId ? "Retry card checkout" : "Confirm & continue to payment"}</button></div>}
+    {error && <div role="alert" className="message-error"><p>{error}</p>{signIn && <Link onClick={() => sessionStorage.setItem("noah-basket-draft", JSON.stringify(items))} href="/auth/sign-in?next=/agent">Sign in to continue</Link>}{bookingId && <Link href="/orders">Your order is saved. View it in Orders.</Link>}</div>}
+  </section>;
+}
+

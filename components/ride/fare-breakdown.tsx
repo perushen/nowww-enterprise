@@ -43,19 +43,19 @@ export function FareBreakdown({
   return (
     <div className="space-y-3">
       {productName && (
-        <p className="text-sm font-semibold text-white">{productName}</p>
+        <p className="text-sm font-semibold text-foreground">{productName}</p>
       )}
       <dl className="space-y-2 text-sm">
         {rows.map((r) => (
           <div key={r.label} className="flex justify-between gap-4">
-            <dt className="text-zinc-500">{r.label}</dt>
-            <dd className="tabular-nums text-zinc-200">R {r.value.toFixed(2)}</dd>
+            <dt className="text-muted">{r.label}</dt>
+            <dd className="tabular-nums text-foreground">R {r.value.toFixed(2)}</dd>
           </div>
         ))}
         {fare.minimumApplied && (
-          <p className="text-[11px] text-amber-300/90">Minimum fare applied</p>
+          <p className="text-[11px] text-warning/90">Minimum fare applied</p>
         )}
-        <div className="flex justify-between border-t border-white/10 pt-2 text-base font-bold">
+        <div className="flex justify-between border-t border-foreground/10 pt-2 text-base font-bold">
           <dt>Total</dt>
           <dd className="text-primary">R {fare.total.toFixed(2)}</dd>
         </div>

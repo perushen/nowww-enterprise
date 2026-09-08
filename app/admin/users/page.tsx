@@ -14,8 +14,8 @@ type UserRow = {
 };
 
 const roleStyle: Record<string, string> = {
-  USER: "bg-white/10 text-gray-300",
-  VENDOR: "bg-blue-500/15 text-blue-400",
+  USER: "bg-foreground/10 text-muted",
+  VENDOR: "bg-blue-500/15 text-primary",
   DRIVER: "bg-primary/15 text-primary",
   ADMIN: "bg-purple-500/15 text-purple-300",
 };
@@ -41,7 +41,8 @@ export default function AdminUsersPage() {
   }
 
   useEffect(() => {
-    void load();
+    const initial = setTimeout(() => void load(), 0);
+    return () => clearTimeout(initial);
   }, []);
 
   return (
@@ -49,7 +50,7 @@ export default function AdminUsersPage() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Users</h1>
-          <p className="mt-1 text-gray-400">Live accounts from PostgreSQL</p>
+          <p className="mt-1 text-muted">Live accounts from PostgreSQL</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()}>
           <RefreshCw className="h-4 w-4" />
@@ -62,13 +63,13 @@ export default function AdminUsersPage() {
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
         </div>
       )}
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
 
       {!loading && (
-        <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+        <div className="overflow-hidden rounded-2xl border border-foreground/10 bg-foreground/[0.03]">
           <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase tracking-wider text-gray-500">
-              <tr className="border-b border-white/10">
+            <thead className="text-xs uppercase tracking-wider text-muted">
+              <tr className="border-b border-foreground/10">
                 <th className="px-6 py-3 font-medium">Name</th>
                 <th className="px-6 py-3 font-medium">Email</th>
                 <th className="px-6 py-3 font-medium">Phone</th>
@@ -79,7 +80,7 @@ export default function AdminUsersPage() {
             <tbody>
               {users.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-10 text-center text-gray-500">
+                  <td colSpan={5} className="px-6 py-10 text-center text-muted">
                     No users yet. Run <code className="text-primary">npm run db:seed</code>
                   </td>
                 </tr>
@@ -87,19 +88,19 @@ export default function AdminUsersPage() {
               {users.map((u) => (
                 <tr
                   key={u.id}
-                  className="border-b border-white/5 last:border-0 hover:bg-white/[0.02]"
+                  className="border-b border-foreground/5 last:border-0 hover:bg-foreground/[0.02]"
                 >
                   <td className="px-6 py-3 font-medium">{u.name}</td>
-                  <td className="px-6 py-3 text-gray-400">{u.email}</td>
-                  <td className="px-6 py-3 text-gray-400">{u.phone}</td>
+                  <td className="px-6 py-3 text-muted">{u.email}</td>
+                  <td className="px-6 py-3 text-muted">{u.phone}</td>
                   <td className="px-6 py-3">
                     <span
-                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${roleStyle[u.role] ?? "bg-white/10"}`}
+                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${roleStyle[u.role] ?? "bg-foreground/10"}`}
                     >
                       {u.role}
                     </span>
                   </td>
-                  <td className="px-6 py-3 text-right text-gray-400">
+                  <td className="px-6 py-3 text-right text-muted">
                     {u._count?.bookings ?? 0}
                   </td>
                 </tr>

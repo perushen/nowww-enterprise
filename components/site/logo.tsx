@@ -1,113 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-
-/**
- * Official brand assets from https://www.nowww.co.za only.
- * - /nowww-logo.png  → main logo everywhere (hero, nav, portals, admin)
- * - /nowww-icon.png  → favicon / app icon only
- */
-
-/** Small square mark — favicon source / tight spaces only */
-export function LogoMark({
-  size = 44,
-  className,
-  priority = false,
-}: {
-  size?: number;
-  className?: string;
-  priority?: boolean;
-}) {
-  return (
-    <Image
-      src="/nowww-icon.png"
-      alt="nowww"
-      width={size}
-      height={size}
-      className={cn("shrink-0 rounded-[22%] object-cover", className)}
-      priority={priority}
-    />
-  );
+// Crop the transparent padding with CSS; keep the original official logo asset.
+function Wordmark({ height, className }: { height: number; className?: string }) {
+  return <span role="img" aria-label="nowww" className={cn("inline-block shrink-0 bg-foreground", className)} style={{ width: height * 1199 / 180, height, maskImage: "url(/nowww-logo.png)", maskRepeat: "no-repeat", maskSize: `${height * 1250 / 180}px ${height * 1250 / 180}px`, maskPosition: `${-height * 30 / 180}px ${-height * 532 / 180}px` }} />;
 }
-
-/** Full horizontal logo (nowww-logo.png) — primary brand mark */
-export function LogoHero({
-  className,
-  width = 360,
-  height = 120,
-  priority = true,
-}: {
-  className?: string;
-  width?: number;
-  height?: number;
-  priority?: boolean;
-}) {
-  return (
-    <Image
-      src="/nowww-logo.png"
-      alt="nowww"
-      width={width}
-      height={height}
-      className={cn("h-auto w-auto object-contain", className)}
-      priority={priority}
-    />
-  );
+export function Logo({ height = 24, href = "/", className, size }: { height?: number; href?: string; className?: string; showWordmark?: boolean; size?: number }) {
+  return <Link href={href} className={cn("inline-flex items-center rounded-lg", className)} aria-label="nowww home"><Wordmark height={Math.min(size || height, 24)} /></Link>;
 }
-
-/**
- * Main logo for menu bar, portals, admin, etc.
- * Always uses the same hero file: /nowww-logo.png
- */
-export function Logo({
-  /** Visual height in px (navbar ~36, compact ~28) */
-  height = 36,
-  href = "/",
-  className,
-  /** @deprecated No longer used — full logo always includes wordmark */
-  showWordmark: _showWordmark = true,
-  /** @deprecated Prefer `height` — maps old icon size to logo height */
-  size,
-}: {
-  height?: number;
-  href?: string;
-  className?: string;
-  showWordmark?: boolean;
-  size?: number;
-}) {
-  const h = size ? Math.round(size * 0.82) : height;
-  const w = Math.round(h * 3.2);
-
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "inline-flex items-center outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg",
-        className,
-      )}
-      aria-label="nowww home"
-    >
-      <Image
-        src="/nowww-logo.png"
-        alt="nowww"
-        width={w}
-        height={h}
-        className="w-auto object-contain object-left"
-        style={{ height: h }}
-        priority
-      />
-    </Link>
-  );
-}
-
-/** Hero lockup — large centered logo on landing / join */
-export function LogoLockup({ className }: { className?: string }) {
-  return (
-    <div className={cn("flex justify-center", className)}>
-      <LogoHero
-        className="h-14 w-auto sm:h-16 md:h-20"
-        width={360}
-        height={120}
-      />
-    </div>
-  );
-}
+export function LogoHero({ className, height = 50 }: { className?: string; width?: number; height?: number; priority?: boolean }) { return <Wordmark height={Math.min(height, 50)} className={className} />; }
+export function LogoMark({ size = 44, className, priority = false }: { size?: number; className?: string; priority?: boolean }) { return <Image src="/nowww-icon.png" alt="nowww" width={size} height={size} className={cn("shrink-0 rounded-[22%] object-cover", className)} priority={priority}/>; }
+export function LogoLockup({ className }: { className?: string }) { return <div className={cn("flex justify-center",className)}><Wordmark height={36}/></div>; }

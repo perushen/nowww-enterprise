@@ -1,274 +1,50 @@
 "use client";
-
 import { useEffect, useRef, useState } from "react";
+import { CommerceBasket } from "@/components/agent/commerce-basket";
+import type { CommerceProduct } from "@/lib/agent-commerce";
+import { NoahMark } from "@/components/site/noah-mark";
+import { useRotatingSuggestion } from "@/components/agent/use-rotating-suggestion";
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Loader2, MapPin, Send, Sparkles } from "lucide-react";
-import { Logo } from "@/components/site/logo";
-import { cn } from "@/lib/utils";
-import { NOAH } from "@/lib/noah";
-
-type ChatMessage = {
-  role: "user" | "agent";
-  content: string;
-  bookingId?: string | null;
-  bookingIds?: string[];
-};
-
-const suggestions = [
-  "Skincare and makeup restock",
-  "Craft gin and ice for a party",
-  "Legal cannabis essentials tonight",
-  "Sushi for two and a bottle of wine",
-  "Ride to King Shaka Airport",
-  "Beauty favourites and fragrance",
-];
-
+import { useSearchParams } from "next/navigation";
+import { ArrowUpRight, ArrowRight, Plus, Loader2, RotateCcw, ShoppingBag, Check, SlidersHorizontal } from "lucide-react";
+import { AppShell } from "@/components/site/app-shell";
+import { useSession } from "@/lib/store";
+type Action = { type: string; title: string; notes?: string; estimatedTotal?: number };
+type Message = { role: "user" | "agent"; content: string; actions?: Action[]; products?: CommerceProduct[] };
 export function AgentOrder() {
-  const reduce = useReducedMotion();
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "agent",
-      content: NOAH.greeting("Durban"),
-    },
-  ]);
+  const search = useSearchParams();
+  const [input, setInput] = useState(search.get("prompt") || "");
+  const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
-
-  async function sendMessage(text?: string) {
-    const value = (text ?? input).trim();
-    if (!value || loading) return;
-
-    setError(null);
-    setMessages((prev) => [...prev, { role: "user", content: value }]);
-    setInput("");
-    setLoading(true);
-
+  const [error, setError] = useState("");
+  const [budget, setBudget] = useState("");
+  const [preferences, setPreferences] = useState(false);
+  const [lastAttempt, setLastAttempt] = useState("");
+  const [composerFocused, setComposerFocused] = useState(false);
+  const suggestion = useRotatingSuggestion(composerFocused || input.length > 0 || loading);
+  const city = useSession((s) => s.city);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (messages.length) end.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); }, [messages, loading]);
+  async function send(text = input, retry = false) {
+    if (!text.trim() || loading) return;
+    const value = text.trim();
+    setLastAttempt(value); setError(""); setLoading(true); setInput("");
+    if (!retry) setMessages((items) => [...items, { role: "user", content: value }]);
     try {
-      const history = [...messages, { role: "user", content: value }].map(
-        (m) => ({
-          role: m.role,
-          content: m.content,
-        }),
-      );
-
-      const res = await fetch("/api/agent/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: value,
-          location: { lat: -29.8587, lng: 31.0218, city: "Durban" },
-          history,
-        }),
-      });
-
+      const res = await fetch("/api/agent/order", { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(45000), body: JSON.stringify({ message: budget ? `${value}\nMy budget is R${budget}.` : value, location: city ? { city } : undefined, history: messages.map((m) => ({ role: m.role, content: m.content })) }) });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Noah could not complete that");
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "agent",
-          content: data.reply || "All set.",
-          bookingId: data.bookingId,
-          bookingIds: data.bookingIds,
-        },
-      ]);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "Something went wrong";
-      setError(msg);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "agent",
-          content: NOAH.error,
-        },
-      ]);
-    } finally {
-      setLoading(false);
-    }
+      if (!res.ok) throw new Error("Noah is unavailable right now. Please try again or explore the marketplace.");
+      const actions = Array.isArray(data.actions) ? data.actions.filter((a: Action) => a && typeof a.title === "string" && a.type !== "CANNABIS") : [];
+      setMessages((items) => [...items, { role: "agent", content: data.reply || "Tell me a little more about what you need.", actions, products: Array.isArray(data.products) ? data.products : [] }]);
+    } catch { setError("Noah is unavailable right now. Your request has not been booked. You can retry or browse directly."); }
+    finally { setLoading(false); }
   }
-
-  return (
-    <div className="min-h-[100dvh] bg-[var(--bg)] text-[var(--text)]">
-      <header className="glass fixed top-0 z-40 w-full border-b border-white/10">
-        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4 sm:h-20 sm:px-6">
-          <Logo height={30} />
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary ring-1 ring-primary/25">
-              N
-            </span>
-            <div className="hidden text-left sm:block">
-              <p className="text-sm font-semibold leading-none text-white">
-                {NOAH.name}
-              </p>
-              <p className="mt-0.5 text-[11px] text-zinc-500">{NOAH.role}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1 text-xs text-white/45 sm:inline-flex">
-              <MapPin className="h-3.5 w-3.5 text-primary" />
-              Durban
-            </span>
-            <Link
-              href="/orders"
-              className="text-sm font-medium text-white/70 transition hover:text-primary"
-            >
-              Orders
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-3xl px-4 pb-8 pt-24 sm:px-6 sm:pt-28">
-        <div className="mb-6 text-center sm:mb-8">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/12 text-lg font-bold text-primary ring-1 ring-primary/25">
-            N
-          </div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-primary sm:text-[11px]">
-            Personal concierge
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Talk to {NOAH.name}
-          </h1>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-white/55 sm:text-base">
-            {NOAH.fullTitle} - {NOAH.tagline}
-          </p>
-        </div>
-
-        <div className="glass flex h-[min(70vh,640px)] flex-col rounded-3xl p-4 sm:p-6 md:p-8">
-          <div className="mb-3 flex items-center gap-2 border-b border-white/10 pb-3">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-            </span>
-            <p className="text-xs font-medium text-zinc-400">
-              {NOAH.name} is online · nowww concierge
-            </p>
-          </div>
-
-          <div className="flex-1 space-y-4 overflow-y-auto pr-1 sm:space-y-5 sm:pr-2">
-            {messages.map((m, i) => (
-              <motion.div
-                key={`${i}-${m.role}`}
-                initial={reduce ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25 }}
-                className={cn(
-                  "flex gap-2",
-                  m.role === "user" ? "justify-end" : "justify-start",
-                )}
-              >
-                {m.role === "agent" && (
-                  <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-bold text-primary">
-                    N
-                  </span>
-                )}
-                <div
-                  className={cn(
-                    "max-w-[88%] whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-relaxed sm:max-w-[80%] sm:px-6 sm:py-4 sm:text-base",
-                    m.role === "user"
-                      ? "bg-white font-medium text-black"
-                      : "border border-[var(--border)] bg-white/[0.04] text-white/90",
-                  )}
-                >
-                  {m.content}
-                  {m.bookingId && (
-                    <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
-                      <Link
-                        href="/orders"
-                        className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary"
-                      >
-                        View orders
-                        <ArrowRight className="h-3 w-3" />
-                      </Link>
-                      <Link
-                        href={`/track/${m.bookingId}`}
-                        className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 text-xs font-medium text-white/70"
-                      >
-                        Track latest
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            ))}
-            {loading && (
-              <div className="flex items-center gap-2 pl-10 text-sm text-primary">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {NOAH.thinking}
-              </div>
-            )}
-            <div ref={bottomRef} />
-          </div>
-
-          {messages.length <= 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-3 pt-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {suggestions.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => void sendMessage(s)}
-                  className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-left text-xs text-white/70 transition hover:border-primary/40 hover:text-white"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {error && (
-            <p className="pb-2 text-center text-xs text-red-400">{error}</p>
-          )}
-
-          <div className="flex gap-2 border-t border-white/10 pt-4 sm:gap-3 sm:pt-6">
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void sendMessage();
-                }
-              }}
-              placeholder="Message Noah… (e.g. sushi + ride home)"
-              className="flex-1 rounded-2xl border border-white/20 bg-black px-4 py-3 text-base outline-none transition placeholder:text-white/30 focus:border-primary sm:px-6 sm:py-4 sm:text-lg"
-              disabled={loading}
-              aria-label="Message Noah"
-            />
-            <button
-              type="button"
-              onClick={() => void sendMessage()}
-              disabled={loading || !input.trim()}
-              className="btn-primary inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 disabled:opacity-50 sm:px-8 sm:py-4"
-            >
-              {loading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <>
-                  <span className="hidden sm:inline">Send</span>
-                  <Send className="h-5 w-5 sm:hidden" />
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        <p className="mt-4 text-center text-xs text-white/35">
-          <Sparkles className="mr-1 inline h-3 w-3 text-primary" />
-          Noah arranges multi-service bookings. Liquor and cannabis need 18+ ID
-          on delivery.{" "}
-          <Link href="/order" className="text-white/55 hover:text-primary">
-            Manual order form
-          </Link>
-        </p>
-      </div>
-    </div>
-  );
+  return <AppShell><main id="main-content" className="agent-workspace container-app"><aside className="agent-sidebar"><span className="eyebrow">YOUR PERSONAL ASSISTANT</span><h1>Room for<br />possibility.</h1><p>A little clarity for whatever comes next.</p><button className="action-secondary" onClick={() => { setMessages([]); setInput(""); setError(""); }} disabled={loading}><Plus size={17} /> New conversation</button><div className="agent-side-note"><span className="noah-symbol"><NoahMark size={24} /></span><h2>Plan with Noah.<br />Decide for yourself.</h2><p>Find listed products, build your basket, and review the total before checkout.</p><Link href="/feed" className="text-link">Explore on your own <ArrowRight size={16} /></Link></div></aside>
+    <section className="conversation-panel" aria-label="Noah conversation"><header className="conversation-header"><div className="agent-identity"><span className="noah-symbol small"><NoahMark size={20} /></span><div><strong>Noah</strong><span>Let&apos;s think it through.</span></div></div><span className="quiet-badge">SHOP WITH NOAH</span><button className="conversation-new" aria-label="New conversation" title="New conversation" disabled={loading} onClick={() => { setMessages([]); setInput(""); setError(""); }}><Plus size={19} /></button></header>
+      <div className="conversation-scroll" role="log" aria-live="polite" aria-label="Conversation messages">{!messages.length && <div className="conversation-welcome"><span className="noah-orb"><NoahMark size={35} strokeWidth={1.2} /></span><h2>Big plans.<br />Small everyday things.</h2><p>Tell me what you need. We&apos;ll work out a plan, together.</p><div className="conversation-starters">{["Plan dinner for two", "Help me plan a ride", "Send a parcel"].map((text) => <button key={text} onClick={() => setInput(text)}>{text}<ArrowUpRight size={15} /></button>)}</div></div>}
+      {messages.map((message, index) => <div className={`message message-${message.role}`} key={index}><span className="message-label">{message.role === "user" ? "YOU" : "NOAH"}</span><p>{message.content}</p>{!!message.actions?.length && <div className="proposal-list"><div className="proposal-heading"><Check size={15} /> Suggestions to review</div>{message.actions.map((action, i) => <div className="proposal-item" key={i}><span className="idea-icon"><ShoppingBag size={19} /></span><div><h3>{action.title}</h3>{action.notes && <p>{action.notes}</p>}<small>Price and availability to be confirmed</small></div><Link aria-label={`Explore options for ${action.title}`} href={action.type === "RIDE" ? "/ride" : action.type === "DELIVERY" ? "/delivery" : "/feed"}><ArrowUpRight size={20} /></Link></div>)}</div>}</div>)}
+      <CommerceBasket products={messages.flatMap(m => m.products || [])} />{loading && <div className="agent-loading" role="status"><Loader2 className="animate-spin" size={18} /> Preparing suggestions…</div>}<div ref={end} /></div>
+      {error && <div className="message-error" role="alert"><p>{error}</p><button onClick={() => void send(lastAttempt, true)} disabled={loading}><RotateCcw size={15} /> Retry</button><Link href="/feed">Explore marketplace</Link></div>}
+      <form className="conversation-composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>{preferences && <label className="budget-field">Budget (optional, ZAR)<input type="number" min="1" max="100000" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 350" /></label>}<label htmlFor="noah-input" className="sr-only">Message Noah</label><textarea id="noah-input" placeholder={suggestion} onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)} rows={2} value={input} onChange={(e) => setInput(e.target.value)} maxLength={2000} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} /><div className="composer-actions"><button className="preferences-button" type="button" onClick={() => setPreferences(!preferences)} aria-expanded={preferences}><SlidersHorizontal size={16} /> Preferences{budget ? ` · R${budget}` : ""}</button><button className="send-button" disabled={loading || !input.trim()} aria-label="Send message">{loading ? <Loader2 size={21} className="animate-spin" /> : <ArrowUpRight size={23} />}</button></div></form><p className="conversation-disclaimer">Review your basket and confirm before any order is created. Payment opens separately.</p>
+    </section></main></AppShell>;
 }

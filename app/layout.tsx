@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Outfit, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { ThemeProvider } from "@/components/theme/theme-provider";
+import { OfflineStatus } from "@/components/site/offline-status";
 
 /** Display + UI sans - geometric, modern, premium */
 const outfit = Outfit({
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s | nowww",
   },
   description:
-    "South Africa's AI super app for rides, food, liquor, cannabis, deliveries and more. Customers, drivers and merchants - one marketplace.",
+    "South Africa's AI super app for rides, food, liquor, deliveries and more. Customers, drivers and merchants - one marketplace.",
   applicationName: "nowww",
   metadataBase: new URL(siteUrl),
   keywords: [
@@ -34,12 +36,11 @@ export const metadata: Metadata = {
     "delivery",
     "groceries",
     "liquor delivery",
-    "cannabis delivery",
   ],
   openGraph: {
     title: "nowww | Anything, Anytime, Anywhere",
     description:
-      "AI-powered super app for South Africa. Rides, food, liquor, cannabis, deliveries and more.",
+      "AI-powered super app for South Africa. Rides, food, liquor, deliveries and more.",
     siteName: "nowww",
     type: "website",
     url: siteUrl,
@@ -67,12 +68,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#050506",
+  themeColor: "#f4f6f2",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  colorScheme: "dark",
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({
@@ -82,11 +83,12 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="en" suppressHydrationWarning
       className={`${outfit.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-[100dvh] flex-col bg-bg font-sans text-white">
-        {children}
+      <head><script dangerouslySetInnerHTML={{ __html: `(function(){try{var p=localStorage.getItem("nowww-theme");var t=p==="dark"||p==="light"?p:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t}catch(e){}})()` }} /></head>
+      <body className="flex min-h-[100dvh] flex-col bg-bg font-sans text-foreground">
+        <ThemeProvider><a className="skip-link" href="#main-content">Skip to content</a><OfflineStatus />{children}</ThemeProvider>
       </body>
     </html>
   );

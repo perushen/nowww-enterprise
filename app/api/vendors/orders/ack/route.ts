@@ -1,88 +1,24 @@
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { resolveIdentity, requireRole } from "@/lib/auth/identity";
-import { getErrorMessage } from "@/lib/api";
-import { notifyMerchantAccepted } from "@/lib/notifications";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-/**
- * Merchant accepts / starts preparing an order.
- * POST { bookingId }
- */
-export async function POST(req: Request) {
-  const identity = await resolveIdentity(req);
-  if (!identity) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (!requireRole(identity, ["VENDOR"])) {
-    return NextResponse.json({ error: "Merchants only" }, { status: 403 });
-  }
-
-  let body: { bookingId?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  if (!body.bookingId) {
-    return NextResponse.json({ error: "bookingId required" }, { status: 400 });
-  }
-
-  try {
-    const vendor = await prisma.vendor.findUnique({
-      where: { userId: identity.userId },
-    });
-    if (!vendor) {
-      return NextResponse.json(
-        { error: "Complete merchant onboarding first" },
-        { status: 404 },
-      );
-    }
-
-    const booking = await prisma.booking.findUnique({
-      where: { id: body.bookingId },
-    });
-    if (!booking) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
-    }
-
-    if (
-      vendor.services.length &&
-      !vendor.services.includes(booking.type as never)
-    ) {
-      return NextResponse.json(
-        { error: "Order vertical does not match your store" },
-        { status: 403 },
-      );
-    }
-
-    // Mark in progress if still pending
-    const updated =
-      booking.status === "PENDING"
-        ? await prisma.booking.update({
-            where: { id: booking.id },
-            data: { status: "IN_PROGRESS" },
-          })
-        : booking;
-
-    await notifyMerchantAccepted({
-      customerUserId: booking.userId,
-      bookingId: booking.id,
-      businessName: vendor.businessName,
-    });
-
-    return NextResponse.json({
-      ok: true,
-      booking: updated,
-      message: "Customer notified - store preparing",
-    });
-  } catch (err) {
-    return NextResponse.json(
-      { error: getErrorMessage(err, "Could not acknowledge order") },
-      { status: 500 },
-    );
-  }
+import { resolveIdentity,requireRole } from "@/lib/auth/identity";
+import { jsonError,jsonOk } from "@/lib/api";
+import { notifyCustomer,notifyOnlineDrivers } from "@/lib/notifications";
+export const runtime="nodejs";
+export async function POST(req:Request){
+ const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);if(!requireRole(actor,["VENDOR"]))return jsonError("Merchants only",403);
+ try{
+  const body=await req.json();
+  if(typeof body?.bookingId!=="string"||body.action&&!["prepare","ready"].includes(body.action))return jsonError("Invalid order action",400);
+  const vendor=await prisma.vendor.findUnique({where:{userId:actor.userId}});
+  const booking=await prisma.booking.findUnique({where:{id:body.bookingId}});
+  if(!vendor||!booking||booking.vendorId!==vendor.id)return jsonError("Order not found",404);
+  const ready=body.action==="ready",from=ready?"PREPARING":"PENDING",to=ready?"READY":"PREPARING";
+  if(booking.merchantStatus===to)return jsonOk({ok:true});
+  const collection=booking.fulfillment==="collection";
+  const changed=await prisma.booking.updateMany({where:{id:booking.id,vendorId:vendor.id,paymentStatus:"PAID",merchantStatus:from,status:{notIn:["CANCELLED","COMPLETED"]}},data:{merchantStatus:to,dispatchReady:ready&&!collection,lifecycleUpdatedAt:new Date(),...(collection?{status:ready?"ARRIVED":"IN_PROGRESS"}:{})}});
+  if(!changed.count)return jsonError("Payment or order status changed. Refresh and try again.",409);
+  await notifyCustomer({userId:booking.userId,bookingId:booking.id,href:"/orders",title:ready?(collection?"Ready for collection":"Order ready for pickup"):"Store preparing your order",body:ready?(collection?"Your order is ready to collect.":"Your merchant is ready. A nearby General can now accept the delivery."):`${vendor.businessName} is preparing your items.`,type:ready?"MERCHANT_READY":"MERCHANT_ACCEPTED"});
+  if(ready&&!collection)await notifyOnlineDrivers({bookingId:booking.id,type:booking.type,total:booking.total});
+  return jsonOk({ok:true});
+ }catch{return jsonError("Could not update order",400);}
 }
+

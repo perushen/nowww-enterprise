@@ -1,133 +1,22 @@
 "use client";
-
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, Loader2, MapPin, Radio } from "lucide-react";
+import { Check, Clock, ShieldCheck, ArrowRight, Loader2 } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
-import { Button } from "@/components/ui/button";
-import { LiveMap } from "@/components/map/live-map";
-
-function SuccessInner() {
+function Confirmation() {
   const params = useSearchParams();
   const sessionId = params.get("session_id");
-  const bookingIdParam = params.get("booking_id");
-  const demo = params.get("demo") === "1";
-  const [bookingId, setBookingId] = useState(bookingIdParam);
-  const [status, setStatus] = useState<"loading" | "ok" | "error" | "pending">(
-    "loading",
-  );
-  const [message, setMessage] = useState("Confirming payment…");
-
-  useEffect(() => {
-    async function confirm() {
-      if (demo && bookingIdParam) {
-        setBookingId(bookingIdParam);
-        setStatus("ok");
-        setMessage("Demo payment recorded — Generals and stores were notified");
-        return;
-      }
-
-      if (!sessionId) {
-        setStatus("ok");
-        setMessage("Payment successful — tracking is live");
-        return;
-      }
-
-      try {
-        const res = await fetch(
-          `/api/checkout/confirm?session_id=${sessionId}`,
-        );
-        const data = await res.json();
-        if (data.bookingId) setBookingId(data.bookingId);
-        setStatus(res.ok ? "ok" : "error");
-        setMessage(
-          res.ok
-            ? "Card payment confirmed — customer, store and General alerts are live"
-            : "Could not confirm",
-        );
-      } catch {
-        setStatus("error");
-        setMessage("Could not confirm payment");
-      }
-    }
-    void confirm();
-  }, [sessionId, bookingIdParam, demo]);
-
-  return (
-    <div className="mx-auto max-w-lg px-4 py-12 sm:px-6">
-      <div className="card-surface space-y-5 p-8 text-center">
-        {status === "loading" ? (
-          <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
-        ) : status === "error" ? (
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-red-500/30 bg-red-500/10 text-red-400">
-            !
-          </div>
-        ) : (
-          <CheckCircle2 className="mx-auto h-12 w-12 text-primary" />
-        )}
-        <div className="flex justify-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-[11px] font-medium text-primary">
-            <Radio className="h-3 w-3" />
-            Live network
-          </span>
-        </div>
-        <h1 className="text-2xl font-bold">
-          {status === "pending"
-            ? "Payment processing"
-            : status === "error"
-              ? "Confirmation issue"
-              : "Payment successful"}
-        </h1>
-        <p className="text-sm text-zinc-400">{message}</p>
-        {bookingId && (
-          <p className="text-sm text-zinc-500">
-            Booking{" "}
-            <code className="font-mono text-primary">
-              {bookingId.slice(0, 14)}…
-            </code>
-          </p>
-        )}
-        <div className="flex flex-wrap justify-center gap-3">
-          {bookingId && (
-            <Link href={`/track/${bookingId}`}>
-              <Button>
-                <MapPin className="h-4 w-4" />
-                Track live
-              </Button>
-            </Link>
-          )}
-          <Link href="/orders">
-            <Button variant={bookingId ? "outline" : "default"}>
-              View orders
-            </Button>
-          </Link>
-          <Link href="/customer">
-            <Button variant="ghost">Customer hub</Button>
-          </Link>
-        </div>
-      </div>
-
-      <div className="mt-6">
-        <p className="mb-3 text-sm font-medium text-zinc-500">Live tracking</p>
-        <LiveMap bookingId={bookingId} height={280} />
-      </div>
-    </div>
-  );
+  const requestedId = params.get("booking_id");
+  const [result, setResult] = useState<{ status: "checking" | "paid" | "pending" | "unverified"; id?: string }>({ status: "checking" });
+  useEffect(() => { let active = true; async function verify() { try {
+    if (!sessionId && !requestedId) { if (active) setResult({ status: "unverified" }); return; }
+    const res = await fetch(sessionId ? `/api/checkout/confirm?session_id=${encodeURIComponent(sessionId)}` : `/api/bookings/${encodeURIComponent(requestedId!)}`);
+    const data = await res.json(); if (!res.ok) throw new Error();
+    const paid = sessionId ? data.paymentStatus === "paid" : data.booking?.paymentStatus === "PAID";
+    if (active) setResult({ status: paid ? "paid" : "pending", id: data.bookingId || data.booking?.id });
+  } catch { if (active) setResult({ status: "unverified" }); } } void verify(); return () => { active = false; }; }, [sessionId, requestedId]);
+  const title = { checking: "Checking your payment…", paid: "Payment confirmed.", pending: "Your payment is pending.", unverified: "Payment not confirmed." }[result.status];
+  return <AppShell><main id="main-content" className="container-narrow py-16"><div className="confirmation-panel surface-panel"><span className="noah-orb">{result.status === "checking" ? <Loader2 className="animate-spin" size={30} /> : result.status === "paid" ? <Check size={30} /> : <Clock size={30} />}</span><span className="eyebrow"><ShieldCheck size={14} /> PAYMENT STATUS</span><h1>{title}</h1><p>{result.status === "paid" ? "Your payment has been recorded. Check your request for the latest fulfilment status." : result.status === "pending" ? "We haven’t received a successful payment confirmation yet. Check your orders for updates before trying again." : result.status === "unverified" ? "We couldn’t verify a successful payment. Sign in and check your order before making another payment." : "Waiting for a verified status from the payment service."}</p><Link href={result.id ? `/track/${result.id}` : "/orders"} className="action-primary">{result.id ? "View request" : "View orders"} <ArrowRight size={16} /></Link></div></main></AppShell>;
 }
-
-export default function CheckoutSuccessPage() {
-  return (
-    <AppShell>
-      <Suspense
-        fallback={
-          <div className="flex justify-center py-20">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-          </div>
-        }
-      >
-        <SuccessInner />
-      </Suspense>
-    </AppShell>
-  );
-}
+export default function CheckoutSuccessPage() { return <Suspense fallback={<div className="loading-page">Checking payment…</div>}><Confirmation /></Suspense>; }

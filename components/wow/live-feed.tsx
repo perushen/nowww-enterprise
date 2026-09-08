@@ -33,7 +33,7 @@ export function LiveFeed({ className = "" }: { className?: string }) {
 
   return (
     <div
-      className={`mx-auto flex h-10 max-w-md items-center justify-center overflow-hidden rounded-full border border-white/10 bg-white/[0.04] px-4 backdrop-blur-md ${className}`}
+      className={`mx-auto flex h-10 max-w-md items-center justify-center overflow-hidden rounded-full border border-foreground/10 bg-foreground/[0.04] px-4 backdrop-blur-md ${className}`}
       aria-live="polite"
     >
       <span className="relative mr-2.5 flex h-2 w-2">
@@ -48,13 +48,13 @@ export function LiveFeed({ className = "" }: { className?: string }) {
             animate={{ y: 0, opacity: 1 }}
             exit={reduce ? undefined : { y: -14, opacity: 0 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute inset-x-0 flex items-center gap-2 text-xs text-zinc-300 sm:text-sm"
+            className="absolute inset-x-0 flex items-center gap-2 text-xs text-muted sm:text-sm"
           >
             <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
             <span className="truncate">
-              <span className="text-white">{event.text}</span>
-              <span className="text-zinc-600"> · </span>
-              <span className="text-zinc-500">{event.city}</span>
+              <span className="text-foreground">{event.text}</span>
+              <span className="text-muted"> · </span>
+              <span className="text-muted">{event.city}</span>
             </span>
           </motion.div>
         </AnimatePresence>

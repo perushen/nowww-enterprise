@@ -9,7 +9,7 @@ export function PromoStrip() {
         <Link
           key={card.id}
           href={card.href}
-          className={`group snap-start relative flex min-h-[168px] w-[min(84vw,320px)] shrink-0 flex-col justify-between overflow-hidden rounded-[1.75rem] border border-white/[0.08] bg-gradient-to-br ${card.tone} p-6 transition duration-300 hover:-translate-y-0.5 hover:border-primary/35 active:scale-[0.99]`}
+          className={`group snap-start relative flex min-h-[168px] w-[min(84vw,320px)] shrink-0 flex-col justify-between overflow-hidden rounded-[1.75rem] border border-foreground/[0.08] bg-gradient-to-br ${card.tone} p-6 transition duration-300 hover:-translate-y-0.5 hover:border-primary/35 active:scale-[0.99]`}
         >
           <div
             aria-hidden
@@ -26,15 +26,15 @@ export function PromoStrip() {
             <p className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
               {card.badge}
             </p>
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-black/20 text-zinc-400 transition group-hover:border-primary/30 group-hover:text-primary">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-foreground/10 bg-background/20 text-muted transition group-hover:border-primary/30 group-hover:text-primary">
               <ArrowUpRight className="h-4 w-4" />
             </span>
           </div>
           <div className="relative">
-            <p className="text-xl font-bold tracking-tight text-white">
+            <p className="text-xl font-bold tracking-tight text-foreground">
               {card.title}
             </p>
-            <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+            <p className="mt-2 text-sm leading-relaxed text-muted">
               {card.body}
             </p>
           </div>

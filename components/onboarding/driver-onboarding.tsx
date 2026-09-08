@@ -118,6 +118,10 @@ export function DriverOnboarding() {
         }),
       });
       const data = await res.json();
+      if (data.requiresEmailVerification) {
+        setError("Check your email to verify your account, then sign in to continue onboarding.");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "Registration failed");
 
       setProfile({
@@ -191,9 +195,9 @@ export function DriverOnboarding() {
             { t: "Flexibility", d: "Go online when you want. No shifts forced." },
             { t: "Live jobs", d: "Paid requests alert you in seconds across rides and verticals." },
           ].map((x) => (
-            <div key={x.t} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="font-semibold text-sky-300">{x.t}</p>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-500">{x.d}</p>
+            <div key={x.t} className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-4">
+              <p className="font-semibold text-primary">{x.t}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">{x.d}</p>
             </div>
           ))}
         </div>
@@ -205,14 +209,14 @@ export function DriverOnboarding() {
           <Field label="Email" type="email" value={email} onChange={setEmail} />
           <Field label="Phone" value={phone} onChange={setPhone} placeholder="+27…" />
           <label className="block space-y-1.5 text-sm">
-            <span className="text-zinc-400">Home city</span>
+            <span className="text-muted">Home city</span>
             <select
               className="input-field appearance-none"
               value={city}
               onChange={(e) => setCity(e.target.value)}
             >
               {SA_CITIES.map((c) => (
-                <option key={c} value={c} className="bg-black">
+                <option key={c} value={c} className="bg-background">
                   {c}
                 </option>
               ))}
@@ -232,7 +236,7 @@ export function DriverOnboarding() {
 
       {step === 2 && (
         <div className="space-y-4">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Product tier
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -245,11 +249,11 @@ export function DriverOnboarding() {
                   "rounded-2xl border p-3 text-left transition",
                   vehicleType === v.id
                     ? "border-sky-400/50 bg-sky-400/10"
-                    : "border-white/10 hover:border-white/20",
+                    : "border-foreground/10 hover:border-foreground/20",
                 )}
               >
                 <p className="text-sm font-semibold">{v.label}</p>
-                <p className="mt-0.5 text-xs text-zinc-500">
+                <p className="mt-0.5 text-xs text-muted">
                   {v.desc} · {v.seats} seats
                 </p>
               </button>
@@ -275,7 +279,7 @@ export function DriverOnboarding() {
           {DRIVER_DOC_CHECKLIST.map((d) => (
             <label
               key={d.id}
-              className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-3.5"
+              className="flex cursor-pointer items-start gap-3 rounded-2xl border border-foreground/10 bg-foreground/[0.02] p-3.5"
             >
               <input
                 type="checkbox"
@@ -286,9 +290,9 @@ export function DriverOnboarding() {
                 className="mt-0.5 accent-primary"
               />
               <span className="text-sm">
-                <span className="font-medium text-white">{d.label}</span>
+                <span className="font-medium text-foreground">{d.label}</span>
                 {d.required && (
-                  <span className="ml-2 text-[10px] font-semibold uppercase text-amber-300">
+                  <span className="ml-2 text-[10px] font-semibold uppercase text-warning">
                     Required
                   </span>
                 )}
@@ -311,7 +315,7 @@ export function DriverOnboarding() {
       )}
 
       {step === 4 && (
-        <div className="space-y-3 text-sm text-zinc-300">
+        <div className="space-y-3 text-sm text-muted">
           <div className="flex gap-2">
             <Check className="mt-0.5 h-4 w-4 text-primary" />
             Profile and vehicle captured
@@ -324,14 +328,14 @@ export function DriverOnboarding() {
             <Check className="mt-0.5 h-4 w-4 text-primary" />
             Ready to claim marketplace jobs
           </div>
-          <p className="pt-2 text-zinc-500">
+          <p className="pt-2 text-muted">
             Tip: go online during peak hours for higher demand and better
             earnings.
           </p>
         </div>
       )}
 
-      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
     </OnboardingShell>
   );
 }
@@ -351,7 +355,7 @@ function Field({
 }) {
   return (
     <label className="block space-y-1.5 text-sm">
-      <span className="text-zinc-400">{label}</span>
+      <span className="text-muted">{label}</span>
       <input
         className="input-field"
         type={type}

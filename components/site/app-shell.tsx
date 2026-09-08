@@ -11,7 +11,7 @@ export function AppShell({
   showNav?: boolean;
 }) {
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-bg text-white">
+    <div className="flex min-h-[100dvh] flex-col bg-bg text-foreground">
       {showNav && <Navbar />}
       <div className="flex-1 pb-24 md:pb-0">{children}</div>
       {showNav && <BottomNav />}

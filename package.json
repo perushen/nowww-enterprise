@@ -29,7 +29,8 @@
     "mobile:ios": "npm --prefix mobile run ios",
     "mobile:build:android": "npm --prefix mobile exec eas build -p android --profile production",
     "mobile:build:ios": "npm --prefix mobile exec eas build -p ios --profile production",
-    "mobile:build:preview": "npm --prefix mobile exec eas build -p all --profile preview"
+    "mobile:build:preview": "npm --prefix mobile exec eas build -p all --profile preview",
+    "test:security": "tsx --test tests/security-regression.mts"
   },
   "dependencies": {
     "@mapbox/search-js-react": "^1.5.1",

@@ -26,10 +26,10 @@ export function EmptyState({
         className,
       )}
     >
-      <div className="mb-4 h-12 w-12 rounded-2xl border border-dashed border-white/15 bg-white/[0.03]" />
-      <h2 className="text-lg font-semibold tracking-tight text-white">{title}</h2>
+      <div className="mb-4 h-12 w-12 rounded-2xl border border-dashed border-foreground/15 bg-foreground/[0.03]" />
+      <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
       {description && (
-        <p className="mt-2 max-w-sm text-sm leading-relaxed text-zinc-500">
+        <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">
           {description}
         </p>
       )}

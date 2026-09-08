@@ -24,7 +24,7 @@ export function PageHeader({
     >
       <div className="flex items-start gap-3 sm:gap-4">
         {icon && (
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-primary/10 text-primary">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-foreground/10 bg-primary/10 text-primary">
             {icon}
           </div>
         )}
@@ -38,7 +38,7 @@ export function PageHeader({
             {title}
           </h1>
           {description && (
-            <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-zinc-500 sm:text-base">
+            <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted sm:text-base">
               {description}
             </p>
           )}

@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { registerUser, type AppRole } from "@/lib/auth/identity";
@@ -28,7 +30,7 @@ export async function POST(req: Request) {
     vehicle?: string;
     services?: string[];
     city?: string;
-    onboarding?: Record<string, unknown>;
+    onboarding?: Prisma.InputJsonObject;
   };
 
   try {
@@ -71,51 +73,54 @@ export async function POST(req: Request) {
     let supabaseId: string | undefined;
     let mode: "supabase" | "demo" = "demo";
 
-    // Optional Supabase account
-    if (hasSupabase() && body.password) {
-      try {
-        const supabase = await createClient();
+    if (hasSupabase()) {
+      const supabase = await createClient();
+      const { data: current } = await supabase.auth.getUser();
+      if (current.user?.email_confirmed_at && current.user.email?.toLowerCase() === email) {
+        // A verified actor may finish onboarding after following the email link.
+        supabaseId = current.user.id;
+      } else {
+        if (!body.password) {
+          return NextResponse.json({ error: "Password required" }, { status: 400 });
+        }
         const { data, error } = await supabase.auth.signUp({
-          email,
-          password: body.password,
-          options: {
-            data: {
-              full_name: name,
-              phone: body.phone,
-              role,
-            },
-          },
+          email, password: body.password,
+          options: { data: { full_name: name, phone: body.phone } },
         });
         if (error) {
-          // If already registered, try sign-in
-          const signIn = await supabase.auth.signInWithPassword({
-            email,
-            password: body.password,
-          });
-          if (signIn.error) throw error;
-          supabaseId = signIn.data.user?.id;
-        } else {
-          supabaseId = data.user?.id;
+          return NextResponse.json({ error: "Registration could not be completed" }, { status: 400 });
         }
-        mode = "supabase";
-      } catch (e) {
-        // Fall back to demo account if Supabase signup fails
-        console.warn("[register] supabase fallback", e);
-        mode = "demo";
+        if (!data.session || !data.user?.email_confirmed_at) {
+          return NextResponse.json({
+            ok: true, mode: "supabase", requiresEmailVerification: true,
+            onboarded: false, message: "Check your email to verify your account, then sign in.",
+          }, { status: 202 });
+        }
+        supabaseId = data.user.id;
       }
+      mode = "supabase";
+    } else if (!isLocalDemoAllowed()) {
+      return NextResponse.json({ error: "Authentication unavailable" }, { status: 503 });
     }
 
-    const user = await registerUser({
-      email,
-      name,
-      phone: body.phone,
-      role,
-      supabaseId,
-      address: {
-        ...(body.city ? { city: body.city } : {}),
-        ...(body.onboarding ? { onboarding: body.onboarding } : {}),
-      },
-    });
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing && (!supabaseId || existing.supabaseId !== supabaseId ||
+      (existing.role !== "USER" && existing.role !== role))) {
+      return NextResponse.json({ error: "Account exists; sign in to manage your profile" }, { status: 409 });
+    }
+    const address = {
+      ...(existing?.address && typeof existing.address === "object" && !Array.isArray(existing.address)
+        ? existing.address : {}),
+      ...(body.city ? { city: body.city } : {}),
+      ...(body.onboarding ? { onboarding: body.onboarding } : {}),
+    };
+    const user = existing
+      ? await prisma.user.update({
+          // Retain the verified subject and role precondition in the write predicate.
+          where: { id: existing.id, supabaseId, role: existing.role },
+          data: { name, ...(body.phone?.trim() ? { phone: body.phone.trim() } : {}), role, address },
+        })
+      : await registerUser({ email, name, phone: body.phone, role, supabaseId, address });
 
     let vendor = null;
     let driver = null;

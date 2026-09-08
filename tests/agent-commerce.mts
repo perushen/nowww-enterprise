@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+Object.assign(process.env, { NODE_ENV: "test", ENTERPRISE_DEMO: "true", NOAH_QUOTE_SECRET: "isolated-test-secret-never-used-outside-tests" });
+delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+let price = 220;
+let available = true;
+let writes = 0;
+const saved = new Map<string, { id: string; userId: string; status: string }>();
+const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", services: ["GROCERY"] } });
+Object.assign(globalThis, { prisma: {
+  product: { findMany: async () => available ? [product()] : [] },
+  user: { findUnique: async ({where}: {where:{id:string}}) => where.id === "owner" ? {id:"owner",email:"owner@test.invalid",name:"Owner",phone:"1",role:"USER"} : null },
+  booking: {
+    findUnique: async ({where}: {where:{id:string}}) => saved.get(where.id) || null,
+    upsert: async ({where,create}: {where:{id:string};create:{id:string;userId:string}}) => { if (!saved.has(where.id)) { writes++; saved.set(where.id,{...create,status:"PENDING"}); } return saved.get(where.id); },
+  },
+}});
+const commerce = await import("../lib/agent-commerce");
+const quoteRoute = await import("../app/api/agent/quote/route");
+const confirmRoute = await import("../app/api/agent/confirm/route");
+const agent = await import("../app/api/agent/order/route");
+const request = (body: unknown, actor?: string) => new Request("http://localhost/api/agent/test", {method:"POST",headers:{"content-type":"application/json",...(actor ? {"x-nowww-user-id":actor} : {})},body:JSON.stringify(body)});
+test("anonymous users cannot quote or confirm orders",async()=>{
+  assert.equal((await quoteRoute.POST(request({items:[{productId:"veg",quantity:1}]}))).status,401);
+  assert.equal((await confirmRoute.POST(request({confirmed:true}))).status,401);
+  assert.equal(writes,0);
+});
+test("rejects malformed quantities and duplicate products",()=>{
+  for(const quantity of [0,-1,1.5,21,"2",null]) assert.throws(()=>commerce.validateBasket([{productId:"veg",quantity}]));
+  assert.throws(()=>commerce.validateBasket([{productId:"veg",quantity:1},{productId:"veg",quantity:1}]));
+});
+test("prices and names are loaded from catalogue, never client totals",async()=>{
+  const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:2,unitCents:1,total:0}]);
+  assert.equal(q.totalCents,44000); assert.equal(q.items[0].name,"Weekly veg box"); assert.equal(writes,0);
+});
+test("signed quotes reject tampering, wrong owner and expiration",async()=>{
+  const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
+  const token=commerce.signQuote(q);
+  assert.equal(commerce.verifyQuote(token,"owner").totalCents,22000);
+  assert.throws(()=>commerce.verifyQuote(token,"other"));
+  assert.throws(()=>commerce.verifyQuote(token.slice(0,-5)+"aaaaa","owner"));
+  assert.throws(()=>commerce.verifyQuote(commerce.signQuote({...q,expiresAt:0}),"owner"));
+});
+test("confirmation rejects price changes and unavailable products",async()=>{
+  const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
+  price=230; await assert.rejects(commerce.confirmQuote(q),/Catalogue changed/);
+  price=220; available=false; await assert.rejects(commerce.confirmQuote(q),/no longer available/);
+  available=true; assert.equal(writes,0);
+});
+test("explicit confirmation and configured payments are required",async()=>{
+  assert.equal((await confirmRoute.POST(request({},"owner"))).status,400);
+  delete process.env.STRIPE_SECRET_KEY;
+  assert.equal((await confirmRoute.POST(request({confirmed:true},"owner"))).status,503);
+  assert.equal(writes,0);
+});
+test("duplicate and concurrent confirmation create only one order",async()=>{
+  const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
+  const results=await Promise.all([commerce.confirmQuote(q),commerce.confirmQuote(q)]);
+  assert.equal(results[0]!.id,results[1]!.id); assert.equal(writes,1);
+});
+test("Noah returns real catalogue products without creating an order",async()=>{
+  const before=writes;
+  const response=await agent.POST(request({message:"groceries under R250"}));
+  const data=await response.json();
+  assert.equal(data.products[0].id,"veg"); assert.equal(data.products[0].priceCents,22000);
+  assert.equal(writes,before);
+});
+test("budget and dietary constraints are respected",async()=>{
+  const budget=await (await agent.POST(request({message:"groceries under R100"}))).json();
+  assert.equal(budget.products.length,0);
+  const dietary=await (await agent.POST(request({message:"gluten-free dinner"}))).json();
+  assert.equal(dietary.products.length,0);
+});
+
+test("legacy booking endpoint cannot forge Noah merchant assignment or quote provenance",async()=>{
+  const legacy=await import("../app/api/bookings/route");
+  const response=await legacy.POST(request({type:"GROCERY",total:0,aiAgentLog:{source:"noah-commerce",vendorId:"merchant"}},"owner"));
+  assert.equal(response.status,400);
+});

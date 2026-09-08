@@ -1,103 +1,14 @@
 "use client";
-
 import { useEffect, useState } from "react";
-import { Loader2, CreditCard } from "lucide-react";
+import { CreditCard, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
 type Provider = "stripe" | "demo";
-
-export function CheckoutButton({
-  bookingId,
-  className = "",
-  defaultProvider,
-}: {
-  bookingId: string;
-  className?: string;
-  /** Force a provider; otherwise auto from available */
-  defaultProvider?: Provider | "auto";
-}) {
-  const [available, setAvailable] = useState<Provider[]>(["demo"]);
-  const [provider, setProvider] = useState<Provider>("demo");
+export function CheckoutButton({ bookingId, className = "", defaultProvider }: { bookingId: string; className?: string; defaultProvider?: Provider | "auto" }) {
+  const [provider, setProvider] = useState<Provider | null>(null);
+  const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/checkout")
-      .then((r) => r.json())
-      .then((data) => {
-        if (cancelled) return;
-        const list = (data.available || ["demo"]) as Provider[];
-        setAvailable(list);
-        if (
-          defaultProvider &&
-          defaultProvider !== "auto" &&
-          list.includes(defaultProvider)
-        ) {
-          setProvider(defaultProvider);
-        } else if (list.includes("stripe")) {
-          setProvider("stripe");
-        } else {
-          setProvider("demo");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setAvailable(["demo"]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [defaultProvider]);
-
-  async function pay() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId, provider }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Checkout failed");
-
-      if (data.url) {
-        window.location.href = data.url;
-        return;
-      }
-
-      throw new Error("No checkout URL returned");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Payment failed");
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className={`space-y-3 ${className}`}>
-      {available.includes("demo") && !available.includes("stripe") && (
-        <p className="text-center text-xs text-gray-500">
-          Demo pay (add Stripe keys for live card payments)
-        </p>
-      )}
-
-      <Button
-        type="button"
-        size="lg"
-        className="w-full"
-        onClick={pay}
-        disabled={loading}
-      >
-        {loading ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <CreditCard className="h-4 w-4" />
-        )}
-        {provider === "stripe" ? "Pay with card" : "Pay now (demo)"}
-      </Button>
-      {error && (
-        <p className="text-center text-xs text-red-400">{error}</p>
-      )}
-    </div>
-  );
+  const [error, setError] = useState("");
+  useEffect(() => { let active = true; fetch("/api/checkout").then(async (res) => { if (!res.ok) throw new Error(); return res.json(); }).then((data) => { if (!active) return; const providers: Provider[] = Array.isArray(data.available) ? data.available.filter((p: string) => p === "stripe" || p === "demo") : []; setProvider(defaultProvider && defaultProvider !== "auto" && providers.includes(defaultProvider) ? defaultProvider : providers.includes("stripe") ? "stripe" : providers.includes("demo") ? "demo" : null); }).catch(() => { if (active) setError("Payment options could not be loaded. Please refresh to try again."); }).finally(() => { if (active) setChecking(false); }); return () => { active = false; }; }, [defaultProvider]);
+  async function pay() { if (!provider || loading) return; setLoading(true); setError(""); try { const res = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingId, provider }) }); const data = await res.json(); if (!res.ok || !data.url) throw new Error(data.error || "Checkout could not be opened."); window.location.assign(data.url); } catch (e) { setError(e instanceof Error ? e.message : "Payment failed"); setLoading(false); } }
+  return <div className={`space-y-3 ${className}`}><Button size="lg" className="w-full" onClick={() => void pay()} disabled={checking || loading || !provider}>{checking || loading ? <Loader2 className="animate-spin" size={17} /> : <CreditCard size={17} />}{checking ? "Checking payment options…" : loading ? "Opening secure checkout…" : provider === "stripe" ? "Continue to card payment" : provider === "demo" ? "Simulate payment (local demo)" : "Payment unavailable"}</Button>{!provider && !checking && !error && <p className="text-xs text-muted text-center">Payments are not available at the moment. Your request remains unpaid.</p>}{error && <p role="alert" className="text-sm text-danger">{error}</p>}</div>;
 }

@@ -13,6 +13,8 @@ export async function GET(req: Request, { params }: Params) {
   if (!id) return jsonError("id required", 400);
 
   try {
+    const identity = await resolveIdentity(req);
+    if (!identity) return jsonError("Unauthorized", 401);
     const booking = await prisma.booking.findUnique({
       where: { id },
       include: {
@@ -24,13 +26,11 @@ export async function GET(req: Request, { params }: Params) {
     });
     if (!booking) return jsonError("Booking not found", 404);
 
-    // Reveal OTP only to the booking customer (or open demo / admin).
-    // Generals must collect the code verbally at handover.
-    const identity = await resolveIdentity(req);
-    const canSeeOtp =
-      !identity ||
-      identity.userId === booking.userId ||
-      identity.role === "ADMIN";
+    const isOwner = identity.userId === booking.userId;
+    const isAdmin = identity.role === "ADMIN";
+    const isAssigned = identity.role === "DRIVER" && booking.driver?.userId === identity.userId;
+    if (!isOwner && !isAdmin && !isAssigned) return jsonError("Booking not found", 404);
+    const canSeeOtp = isOwner || isAdmin;
 
     return jsonOk({
       booking: canSeeOtp ? booking : publicBookingForDriver(booking),
@@ -40,48 +40,7 @@ export async function GET(req: Request, { params }: Params) {
   }
 }
 
-export async function PATCH(req: Request, { params }: Params) {
-  const { id } = await params;
-  let body: { status?: string; paymentStatus?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return jsonError("Invalid JSON", 400);
-  }
-
-  const allowedStatus = [
-    "PENDING",
-    "ASSIGNED",
-    "IN_PROGRESS",
-    "ARRIVED",
-    "COMPLETED",
-    "CANCELLED",
-  ] as const;
-
-  try {
-    const booking = await prisma.booking.update({
-      where: { id },
-      data: {
-        ...(body.status &&
-        allowedStatus.includes(body.status as (typeof allowedStatus)[number])
-          ? {
-              status: body.status as (typeof allowedStatus)[number],
-            }
-          : {}),
-        ...(body.paymentStatus
-          ? {
-              paymentStatus: body.paymentStatus as
-                | "UNPAID"
-                | "PENDING"
-                | "PAID"
-                | "FAILED"
-                | "REFUNDED",
-            }
-          : {}),
-      },
-    });
-    return jsonOk({ booking });
-  } catch (err) {
-    return jsonError(getErrorMessage(err, "Update failed"), 500);
-  }
+/** Lifecycle updates use the scoped cancellation and General workflow endpoints. */
+export async function PATCH() {
+  return jsonError("Use the dedicated workflow endpoint; direct status edits are disabled", 405);
 }

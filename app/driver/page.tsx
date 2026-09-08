@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -26,6 +26,7 @@ const nav = [
 ];
 
 type Job = {
+  pickupVerified?: boolean;
   id: string;
   type: string;
   status: string;
@@ -69,6 +70,8 @@ export default function DriverPortalPage() {
   const [busy, setBusy] = useState(false);
   const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
 
+  const gpsLastSent=useRef(0);
+  const [gpsStatus,setGpsStatus]=useState("Location sharing is off.");
   const signedIn = Boolean(session.userId && session.role === "DRIVER");
 
   const refresh = useCallback(async () => {
@@ -107,28 +110,39 @@ export default function DriverPortalPage() {
   }, [signedIn]);
 
   useEffect(() => {
-    void refresh();
+    const initial = setTimeout(() => void refresh(), 0);
     const t = setInterval(() => void refresh(), 4000);
-    return () => clearInterval(t);
+    return () => { clearTimeout(initial); clearInterval(t); };
   }, [refresh]);
 
   useEffect(() => {
     if (!signedIn) router.replace("/onboard/driver");
   }, [signedIn, router]);
 
+  useEffect(()=>{
+    if(!signedIn || !driver || !["ONLINE","BUSY"].includes(driver.status))return;
+    if(!navigator.geolocation)return;
+    const watcher=navigator.geolocation.watchPosition(position=>{
+      if(Date.now()-gpsLastSent.current<5000)return;
+      gpsLastSent.current=Date.now();
+      void apiFetch("/api/drivers/me",{method:"PATCH",body:JSON.stringify({currentLat:position.coords.latitude,currentLng:position.coords.longitude,accuracy:position.coords.accuracy})}).then(res=>setGpsStatus(res.ok?"Sharing your current GPS location.":"GPS update rejected. Check location accuracy.")).catch(()=>setGpsStatus("Location update failed. Check connectivity."));
+    },()=>setGpsStatus("GPS unavailable. Allow location access and keep this page open."),{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+    return ()=>navigator.geolocation.clearWatch(watcher);
+  },[signedIn,driver?.status]);
   async function setStatus(status: "ONLINE" | "OFFLINE") {
     setBusy(true);
     try {
-      await apiFetch("/api/drivers/me", {
-        method: "PATCH",
-        body: JSON.stringify({
-          status,
-          currentLat: -29.85 + Math.random() * 0.05,
-          currentLng: 31.02 + Math.random() * 0.05,
-        }),
-      });
+      setError(null);
+      let location = {};
+      if (status === "ONLINE") {
+        if (!navigator.geolocation) throw new Error("Location is unavailable on this device.");
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
+        location = { currentLat: position.coords.latitude, currentLng: position.coords.longitude, accuracy: position.coords.accuracy };
+      }
+      const response = await apiFetch("/api/drivers/me", { method: "PATCH", body: JSON.stringify({ status, ...location }) });
+      if (!response.ok) throw new Error("Your availability could not be updated. Please try again.");
       await refresh();
-    } finally {
+    } catch (err) { setError(err instanceof Error ? err.message : "Allow location access to go online."); } finally {
       setBusy(false);
     }
   }
@@ -146,12 +160,12 @@ export default function DriverPortalPage() {
         body: JSON.stringify({
           bookingId,
           action,
-          ...(otp ? { otp } : {}),
+          ...(otp || otpInputs[bookingId] ? { otp:otp || otpInputs[bookingId] } : {}),
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Action failed");
-      if (action === "complete") {
+      if (action === "complete" || action === "start") {
         setOtpInputs((s) => {
           const next = { ...s };
           delete next[bookingId];
@@ -168,7 +182,7 @@ export default function DriverPortalPage() {
 
   if (!signedIn) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-sm text-zinc-500">
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted">
         Opening General onboarding…
       </div>
     );
@@ -180,6 +194,7 @@ export default function DriverPortalPage() {
   return (
     <PortalShell title="General" accent="#60a5fa" nav={nav}>
       <div className="space-y-8">
+        <p className="text-sm text-muted" role="status">{gpsStatus} Keep this page open during your trip; background browser tracking is not guaranteed.</p>
         {/* Status bar - General home */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -188,12 +203,12 @@ export default function DriverPortalPage() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-50" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-sky-400" />
               </span>
-              <span className="text-[11px] font-medium text-sky-300">
+              <span className="text-[11px] font-medium text-primary">
                 Live · Generals ecosystem
               </span>
             </div>
             <h1 className="text-3xl font-bold tracking-tight">General</h1>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-muted">
               {driver?.vehicle || "Vehicle"} ·{" "}
               <span className="font-medium text-primary">
                 {driver?.status || "…"}
@@ -221,15 +236,15 @@ export default function DriverPortalPage() {
         {/* Job request alerts */}
         {alerts.length > 0 && (
           <section className="rounded-2xl border border-sky-400/25 bg-sky-400/10 p-4">
-            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-sky-100">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-primary">
               <Bell className="h-4 w-4" />
               Live job alerts
             </h2>
             <ul className="space-y-2">
               {alerts.map((a) => (
-                <li key={a.id} className="text-sm text-sky-50/90">
+                <li key={a.id} className="text-sm text-primary">
                   <span className="font-medium">{a.title}</span>
-                  <span className="text-sky-200/70"> — {a.body}</span>
+                  <span className="text-primary"> — {a.body}</span>
                 </li>
               ))}
             </ul>
@@ -240,35 +255,35 @@ export default function DriverPortalPage() {
         {earnings && (
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <div className="card-surface p-4 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
                 Today
               </p>
               <p className="mt-1">
                 <Money amount={earnings.today.net} size="md" />
               </p>
-              <p className="mt-0.5 text-xs text-zinc-600">
+              <p className="mt-0.5 text-xs text-muted">
                 {earnings.today.trips} trips
               </p>
             </div>
             <div className="card-surface p-4 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
                 7 days
               </p>
               <p className="mt-1">
                 <Money amount={earnings.week.net} size="md" />
               </p>
-              <p className="mt-0.5 text-xs text-zinc-600">
+              <p className="mt-0.5 text-xs text-muted">
                 {earnings.week.trips} trips
               </p>
             </div>
             <div className="card-surface p-4 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
                 All time
               </p>
               <p className="mt-1">
                 <Money amount={earnings.allTime.net} size="md" />
               </p>
-              <p className="mt-0.5 text-xs text-zinc-600">
+              <p className="mt-0.5 text-xs text-muted">
                 Keep {Math.round(earnings.keepRate * 100)}%
               </p>
             </div>
@@ -276,13 +291,13 @@ export default function DriverPortalPage() {
         )}
 
         {error && (
-          <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+          <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-danger">
             {error}
           </p>
         )}
 
         {!online && !busyStatus && (
-          <div className="rounded-2xl border border-sky-400/25 bg-sky-400/10 px-4 py-3 text-sm text-sky-100">
+          <div className="rounded-2xl border border-sky-400/25 bg-sky-400/10 px-4 py-3 text-sm text-primary">
             You are offline. Go online to receive ride and delivery requests.
           </div>
         )}
@@ -294,7 +309,7 @@ export default function DriverPortalPage() {
             Active trip
           </h2>
           {(driver?.bookings || []).length === 0 ? (
-            <div className="card-surface p-6 text-center text-sm text-zinc-500">
+            <div className="card-surface p-6 text-center text-sm text-muted">
               No active assignment. Accept a job below.
             </div>
           ) : (
@@ -313,7 +328,7 @@ export default function DriverPortalPage() {
                           <p className="font-semibold">{j.type}</p>
                           <StatusBadge status={j.status} />
                         </div>
-                        <p className="mt-1 text-sm text-zinc-400">
+                        <p className="mt-1 text-sm text-muted">
                           {j.user?.name} · {j.user?.phone}
                         </p>
                       </div>
@@ -321,7 +336,7 @@ export default function DriverPortalPage() {
                     </div>
                     <div className="space-y-2 text-sm">
                       <p className="flex gap-2">
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                         {pickup?.address || "Pickup"}
                       </p>
                       <p className="flex gap-2">
@@ -331,13 +346,13 @@ export default function DriverPortalPage() {
                     </div>
 
                     {needsOtp && (
-                      <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                        <p className="mb-2 text-xs text-zinc-500">
-                          Enter customer handover OTP to complete
+                      <div className="rounded-xl border border-foreground/10 bg-background/30 p-3">
+                        <p className="mb-2 text-xs text-muted">
+                          {j.status==="ASSIGNED"?(j.type==="RIDE"?"Enter the passenger pickup code":"Enter the sender or merchant pickup code"):"Enter the recipient delivery code"}
                         </p>
                         <input
                           className="input-field font-mono tracking-[0.3em]"
-                          placeholder="····"
+                          placeholder="6-digit code" aria-label="Handover code"
                           maxLength={6}
                           value={otpInputs[j.id] || ""}
                           onChange={(e) =>
@@ -358,10 +373,10 @@ export default function DriverPortalPage() {
                           onClick={() => void jobAction(j.id, "start")}
                         >
                           <Play className="h-4 w-4" />
-                          Start trip
+                          Verify pickup & start
                         </Button>
                       )}
-                      {["ASSIGNED", "IN_PROGRESS"].includes(j.status) && (
+                      {j.status==="IN_PROGRESS" && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -372,9 +387,7 @@ export default function DriverPortalPage() {
                           I&apos;m outside
                         </Button>
                       )}
-                      {["ASSIGNED", "IN_PROGRESS", "ARRIVED"].includes(
-                        j.status,
-                      ) && (
+                      {j.status==="ARRIVED" && (
                         <Button
                           size="sm"
                           disabled={
@@ -392,7 +405,7 @@ export default function DriverPortalPage() {
                           }
                         >
                           <CheckCircle2 className="h-4 w-4" />
-                          Complete + OTP
+                          {j.type==="RIDE"?"Complete ride":"Verify delivery & complete"}
                         </Button>
                       )}
                       <Button
@@ -423,7 +436,7 @@ export default function DriverPortalPage() {
             Nearby requests
           </h2>
           {jobs.length === 0 ? (
-            <div className="card-surface p-8 text-center text-sm text-zinc-500">
+            <div className="card-surface p-8 text-center text-sm text-muted">
               {busy ? (
                 <Loader2 className="mx-auto h-5 w-5 animate-spin" />
               ) : (
@@ -444,11 +457,11 @@ export default function DriverPortalPage() {
                       <p className="font-semibold">
                         {j.type} · {j.user?.name}
                       </p>
-                      <p className="text-sm text-zinc-400">
+                      <p className="text-sm text-muted">
                         {pickup?.address || "Pickup"} →{" "}
                         {dropoff?.address || "Dropoff"}
                       </p>
-                      <p className="text-xs text-zinc-600">
+                      <p className="text-xs text-muted">
                         {j.paymentStatus === "PAID" ? (
                           <span className="font-medium text-primary">PAID</span>
                         ) : (

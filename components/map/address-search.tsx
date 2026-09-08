@@ -56,7 +56,7 @@ export function AddressSearch({
 
   return (
     <label className="relative block space-y-2 text-sm">
-      <span className="text-gray-400">{label}</span>
+      <span className="text-muted">{label}</span>
       <input
         className="input-field"
         value={value}
@@ -69,13 +69,13 @@ export function AddressSearch({
       {suggestions.length > 0 && (
         <ul
           id={listId}
-          className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-white/10 bg-[#1a1a1a] shadow-xl"
+          className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-foreground/10 bg-surface-elevated shadow-xl"
         >
           {suggestions.map((s) => (
             <li key={s.id}>
               <button
                 type="button"
-                className="w-full px-3 py-2.5 text-left text-sm text-gray-200 hover:bg-primary/10 hover:text-primary"
+                className="w-full px-3 py-2.5 text-left text-sm text-foreground hover:bg-primary/10 hover:text-primary"
                 onClick={() => {
                   onChange(s.place_name);
                   onSelect?.({
@@ -93,8 +93,8 @@ export function AddressSearch({
         </ul>
       )}
       {!isMapboxConfigured() && (
-        <span className="text-[11px] text-gray-600">
-          Plain text (add Mapbox token for autocomplete)
+        <span className="text-[11px] text-muted">
+          Address suggestions are currently unavailable.
         </span>
       )}
     </label>

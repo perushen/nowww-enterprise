@@ -11,23 +11,23 @@ export const metadata = {
 
 export default function TechBriefPage() {
   return (
-    <div className="min-h-[100dvh] bg-[var(--bg)] text-white">
-      <header className="border-b border-white/10">
+    <div className="min-h-[100dvh] bg-[var(--bg)] text-foreground">
+      <header className="border-b border-foreground/10">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:h-16 sm:px-6">
           <Logo height={28} href="/" />
           <div className="flex items-center gap-3 text-sm">
-            <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">
+            <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warning">
               Temp
             </span>
             <Link
               href="/"
-              className="text-zinc-500 transition hover:text-primary"
+              className="text-muted transition hover:text-primary"
             >
               Home
             </Link>
             <Link
               href="/join"
-              className="text-zinc-500 transition hover:text-primary"
+              className="text-muted transition hover:text-primary"
             >
               Join
             </Link>

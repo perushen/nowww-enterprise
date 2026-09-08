@@ -1,0 +1,23 @@
+import { prisma } from "@/lib/prisma";
+import { resolveIdentity } from "@/lib/auth/identity";
+import { jsonError, jsonOk } from "@/lib/api";
+import { createNotification } from "@/lib/notifications";
+export const runtime = "nodejs";
+export async function POST(req: Request) {
+  const identity = await resolveIdentity(req);
+  if (!identity) return jsonError("Unauthorized",401);
+  try {
+    const body = await req.json();
+    if (typeof body?.bookingId !== "string" || body.confirmed !== true) return jsonError("Confirm that you have collected this order",400);
+    const booking = await prisma.booking.findUnique({where:{id:body.bookingId}});
+    const commerce = booking?.aiAgentLog as {source?:string;vendorId?:string;fulfillment?:string} | null;
+    if (!booking || booking.userId !== identity.userId || commerce?.source !== "noah-commerce" || commerce.fulfillment !== "collection") return jsonError("Order not found",404);
+    if (booking.status === "COMPLETED") return jsonOk({ok:true});
+    const result = await prisma.booking.updateMany({where:{id:booking.id,userId:identity.userId,status:"ARRIVED",paymentStatus:"PAID"},data:{status:"COMPLETED"}});
+    if (!result.count) return jsonError("This order is not ready for collection",409);
+    const vendor = commerce.vendorId ? await prisma.vendor.findUnique({where:{id:commerce.vendorId}}) : null;
+    if (vendor) await createNotification({userId:vendor.userId,title:"Collection confirmed",body:"The customer confirmed receipt of their order.",type:"COLLECTION_COMPLETED",data:{bookingId:booking.id,href:"/merchant"}});
+    return jsonOk({ok:true});
+  } catch { return jsonError("Could not confirm collection",400); }
+}
+

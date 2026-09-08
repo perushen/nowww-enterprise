@@ -17,7 +17,6 @@ export const CUSTOMER_INTERESTS = [
   { id: "GROCERY", label: "Food & groceries", desc: "Meals and essentials" },
   { id: "BEAUTY", label: "Beauty", desc: "Skincare & makeup" },
   { id: "LIQUOR", label: "Liquor", desc: "18+ licensed delivery" },
-  { id: "CANNABIS", label: "Cannabis", desc: "18+ licensed delivery" },
   { id: "FASHION", label: "Fashion", desc: "Apparel & sneakers" },
   { id: "PHARMACY", label: "Pharma", desc: "Scripts & wellness" },
   { id: "DELIVERY", label: "Parcels", desc: "Send anything" },
@@ -35,7 +34,6 @@ export const MERCHANT_VERTICALS = [
   { id: "GROCERY", label: "Food & groceries" },
   { id: "BEAUTY", label: "Beauty & wellness" },
   { id: "LIQUOR", label: "Liquor (licensed)" },
-  { id: "CANNABIS", label: "Cannabis (licensed)" },
   { id: "FASHION", label: "Fashion & apparel" },
   { id: "PHARMACY", label: "Pharmacy" },
   { id: "DELIVERY", label: "General retail / parcels" },
@@ -54,5 +52,4 @@ export const MERCHANT_DOC_CHECKLIST = [
   { id: "id", label: "Owner SA ID", required: true },
   { id: "bank", label: "Business bank account", required: true },
   { id: "liquor", label: "Liquor licence (if selling alcohol)", required: false },
-  { id: "cannabis", label: "Cannabis licence (if applicable)", required: false },
 ] as const;

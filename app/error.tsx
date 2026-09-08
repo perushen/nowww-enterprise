@@ -17,18 +17,18 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[var(--bg)] px-6 text-center text-white">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[var(--bg)] px-6 text-center text-foreground">
       <Logo height={36} className="mb-10" />
       <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
         System
       </p>
       <h1 className="text-3xl font-bold tracking-tight">Something went wrong</h1>
-      <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-500">
+      <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
         {error.message ||
           "Please try again. If it keeps happening, check API, auth and database connectivity."}
       </p>
       {error.digest && (
-        <p className="mt-2 font-mono text-[11px] text-zinc-600">
+        <p className="mt-2 font-mono text-[11px] text-muted">
           ref {error.digest}
         </p>
       )}

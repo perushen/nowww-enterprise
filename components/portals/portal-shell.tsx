@@ -1,5 +1,7 @@
 "use client";
 
+import { ThemeSelector } from "@/components/theme/theme-provider";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/store";
@@ -20,31 +22,33 @@ export function PortalShell({
   nav: Array<{ href: string; label: string }>;
   children: React.ReactNode;
 }) {
+  void accent;
   const pathname = usePathname();
   const router = useRouter();
   const session = useSession();
 
-  function signOut() {
+  async function signOut() {
+    if (isSupabaseConfigured()) await createClient().auth.signOut();
     session.clearSession();
     router.push("/join");
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--bg)] text-white">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[var(--bg)]/90 backdrop-blur-xl">
+    <div className="min-h-[100dvh] bg-[var(--bg)] text-foreground">
+      <header className="sticky top-0 z-40 border-b border-foreground/10 bg-[var(--bg)]/90 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Logo href="/join" height={28} />
             <span
               className="truncate rounded-full px-2.5 py-0.5 text-xs font-semibold"
-              style={{ background: `${accent}22`, color: accent }}
+              style={{ background: "var(--intent)", color: "var(--accent)" }}
             >
               {title}
             </span>
           </div>
           <div className="flex items-center gap-2 text-sm">
-            <NotificationBell compact />
-            <span className="hidden max-w-[140px] truncate text-zinc-500 sm:inline">
+            <ThemeSelector /><NotificationBell compact />
+            <span className="hidden max-w-[140px] truncate text-muted sm:inline">
               {session.name || session.email || "Guest"}
             </span>
             <Button size="sm" variant="outline" onClick={signOut}>
@@ -64,7 +68,7 @@ export function PortalShell({
                   "rounded-full px-3 py-1.5 text-sm whitespace-nowrap transition",
                   active
                     ? "bg-primary/15 font-medium text-primary"
-                    : "text-zinc-500 hover:text-white",
+                    : "text-muted hover:text-foreground",
                 )}
               >
                 {item.label}
@@ -73,7 +77,7 @@ export function PortalShell({
           })}
         </nav>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+      <main id="main-content" className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
         {children}
       </main>
       <LiveToasts />

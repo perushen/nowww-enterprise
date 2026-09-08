@@ -1,0 +1,74 @@
+import { randomUUID } from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import { getMapboxToken } from "@/lib/mapbox";
+import { getRideProduct } from "@/lib/ride/products";
+import { haversineKm } from "@/lib/ride/geo";
+import { signQuote, verifyQuote } from "@/lib/agent-commerce";
+import { generateOtp } from "@/lib/otp";
+export type Place = { address: string; lat: number; lng: number };
+export type RoadRoute = { distanceKm: number; durationMin: number; geometry: { type: "LineString"; coordinates: [number,number][] } };
+export type TransportQuote = { kind: "transport"; id: string; userId: string; expiresAt: number; service: "RIDE" | "DELIVERY"; productId: string; pickup: Place; dropoff: Place; route: RoadRoute; totalCents: number; testMode: boolean; availableDrivers: number };
+export function validPlace(value: unknown): value is Place {
+  const p = value as Place | null;
+  return !!p && typeof p.address === "string" && p.address.trim().length >= 3 && p.address.length <= 300 && typeof p.lat === "number" && Number.isFinite(p.lat) && Math.abs(p.lat)<=90 && typeof p.lng === "number" && Number.isFinite(p.lng) && Math.abs(p.lng)<=180;
+}
+export function testTransportMode() {
+  if (process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_")) return true;
+  if (process.env.NOWWW_LIVE_TRANSPORT !== "true") throw new Error("Live transport is not enabled. Pilot area and fares must be approved first.");
+  return false;
+}
+export async function roadRoute(pickup: Place, dropoff: Place): Promise<RoadRoute> {
+  if (!validPlace(pickup) || !validPlace(dropoff)) throw new Error("Select valid pickup and destination addresses.");
+  if (haversineKm(pickup,dropoff)<0.05) throw new Error("Pickup and destination must be different.");
+  const token = getMapboxToken();
+  if (!token) throw new Error("Routing is unavailable. No fare has been issued.");
+  const url = new URL(`https://api.mapbox.com/directions/v5/mapbox/driving/${pickup.lng},${pickup.lat};${dropoff.lng},${dropoff.lat}`);
+  url.searchParams.set("geometries","geojson");url.searchParams.set("overview","full");url.searchParams.set("access_token",token);
+  const res = await fetch(url,{signal:AbortSignal.timeout(12000)});
+  if (!res.ok) throw new Error("Road routing is unavailable. Please try again.");
+  const data = await res.json();
+  const route = data.routes?.[0];
+  if (!route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration) || route.distance<=0 || route.duration<=0 || !Array.isArray(route.geometry?.coordinates)) throw new Error("No drivable route was found.");
+  const distanceKm=route.distance/1000;
+  if (distanceKm>Number(process.env.NOWWW_MAX_TRIP_KM || 50)) throw new Error("This trip is outside the configured service distance.");
+  return {distanceKm,durationMin:route.duration/60,geometry:route.geometry};
+}
+export function transportFare(route: RoadRoute, productId: string) {
+  const product=getRideProduct(productId);
+  if (!product) throw new Error("Unknown ride option");
+  const p=product.pricing;
+  // Existing tariff is used as test configuration. No simulated demand or pickup ETA.
+  return Math.max(Math.round(p.minimum*100),Math.round(p.base*100)+Math.round(p.perKm*100*route.distanceKm)+Math.round(p.perMin*100*route.durationMin)+Math.round(p.bookingFee*100));
+}
+export async function nearbyDrivers(pickup: Place, productId?: string) {
+  const drivers=await prisma.driver.findMany({where:{status:"ONLINE",locationUpdatedAt:{gte:new Date(Date.now()-90000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true}});
+  return drivers.filter(d=>d.currentLat!=null && d.currentLng!=null && (d.locationAccuracy??9999)<=200 && haversineKm(pickup,{lat:d.currentLat,lng:d.currentLng})<=15);
+}
+export async function prepareTransport(userId:string, body:{pickup?:unknown;dropoff?:unknown;service?:unknown;productId?:unknown}):Promise<TransportQuote> {
+  if (!validPlace(body.pickup)||!validPlace(body.dropoff)) throw new Error("Choose pickup and destination from the address suggestions.");
+  if (!["RIDE","DELIVERY"].includes(String(body.service))) throw new Error("Choose a ride or parcel delivery.");
+  const service=body.service as "RIDE"|"DELIVERY";
+  const productId=service==="DELIVERY"?"go":String(body.productId||"go");
+  const testMode=testTransportMode();
+  const route=await roadRoute(body.pickup,body.dropoff);
+  const drivers=await nearbyDrivers(body.pickup,service==="RIDE"?productId:undefined);
+  return {kind:"transport",id:randomUUID(),userId,expiresAt:Date.now()+600000,service,productId,pickup:body.pickup,dropoff:body.dropoff,route,totalCents:transportFare(route,productId),testMode,availableDrivers:drivers.length};
+}
+export const signTransport=(quote:TransportQuote)=>signQuote(quote as never);
+export function verifyTransport(token:unknown,userId:string) {
+  const quote=verifyQuote(token,userId) as unknown as TransportQuote;
+  if (quote.kind!=="transport"||!["RIDE","DELIVERY"].includes(quote.service)||!validPlace(quote.pickup)||!validPlace(quote.dropoff)) throw new Error("Invalid transport quote");
+  return quote;
+}
+export async function confirmTransport(quote:TransportQuote) {
+  if (quote.testMode!==testTransportMode()) throw new Error("Payment mode changed. Request a new quote.");
+  const id="trip_"+quote.id;
+  const existing=await prisma.booking.findUnique({where:{id}});
+  if(existing){if(existing.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(existing.status))throw new Error("Order closed");return existing;}
+  if (!(await nearbyDrivers(quote.pickup,quote.service==="RIDE"?quote.productId:undefined)).length) throw new Error("No nearby General is available. No request has been created.");
+  return prisma.booking.upsert({where:{id},update:{},create:{
+    id,userId:quote.userId,type:quote.service,total:quote.totalCents/100,currency:"zar",pickup:quote.pickup,dropoff:quote.dropoff,fulfillment:"delivery",dispatchReady:true,otpCode:generateOtp(6),pickupCode:quote.service==="DELIVERY"?generateOtp(6):null,
+    aiAgentLog:{source:"transport",productId:quote.productId,route:quote.route,totalCents:quote.totalCents,transportCents:quote.totalCents,testMode:quote.testMode,approvedAt:new Date().toISOString()},
+  }});
+}
+

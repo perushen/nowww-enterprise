@@ -1,7 +1,9 @@
+import { resolveIdentity } from "@/lib/auth/identity";
+import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
 import { hasStripe } from "@/lib/env";
-import { markBookingPaid } from "@/lib/payments";
+import { markBookingPaid, validatePaidSession } from "@/lib/payments";
 import { getErrorMessage } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -15,17 +17,22 @@ export async function GET(req: Request) {
   }
 
   if (!hasStripe()) {
-    return NextResponse.json({ ok: true, mode: "demo" });
+    return NextResponse.json({ error: "Payment provider unavailable" }, { status: 503 });
   }
 
   try {
+    const identity = await resolveIdentity(req);
+    if (!identity) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const session = await getStripe().checkout.sessions.retrieve(sessionId);
     const bookingId = session.metadata?.bookingId;
+    const booking = bookingId ? await prisma.booking.findUnique({ where: { id: bookingId } }) : null;
+    if (!booking || booking.userId !== identity.userId) return NextResponse.json({ error: "Booking not found" }, { status: 404 });
 
     if (
-      (session.payment_status === "paid" || session.status === "complete") &&
+      session.payment_status === "paid" &&
       bookingId
     ) {
+      await validatePaidSession(session, bookingId);
       const pi =
         typeof session.payment_intent === "string"
           ? session.payment_intent

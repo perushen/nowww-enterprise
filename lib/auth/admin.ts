@@ -1,3 +1,4 @@
+import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabase } from "@/lib/env";
@@ -5,25 +6,15 @@ import { resolveIdentity } from "@/lib/auth/identity";
 
 /** Comma-separated admin emails, e.g. admin@nowww.app,ops@nowww.app */
 export function adminEmails(): string[] {
-  return (process.env.ADMIN_EMAILS || "admin@nowww.app")
+  return (process.env.ADMIN_EMAILS || "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 }
 
 export function isPublicAdminAllowed() {
-  // Hard lock always wins
-  if (process.env.ADMIN_REQUIRE_AUTH === "true") return false;
-
-  // Production enterprise: admin is NEVER public unless ENTERPRISE_DEMO=true
-  // (ADMIN_ALLOW_PUBLIC alone is ignored in production — too easy to leave open)
-  if (process.env.VERCEL_ENV === "production") {
-    return process.env.ENTERPRISE_DEMO === "true";
-  }
-
-  // Local / preview without Supabase: open demo console
-  if (!hasSupabase()) return true;
-  return process.env.ADMIN_ALLOW_PUBLIC === "true";
+  return process.env.ADMIN_REQUIRE_AUTH !== "true" &&
+    !hasSupabase() && isLocalDemoAllowed();
 }
 
 export async function getAdminSession(req?: Request): Promise<{
@@ -53,13 +44,13 @@ export async function getAdminSession(req?: Request): Promise<{
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (!user?.email) {
+    if (!user?.email || !user.email_confirmed_at) {
       return { ok: false, reason: "unauthenticated" };
     }
 
     const email = user.email.toLowerCase();
     const allowed = adminEmails();
-    if (allowed.length && !allowed.includes(email)) {
+    if (!allowed.includes(email)) {
       return { ok: false, reason: "not_admin", email };
     }
 

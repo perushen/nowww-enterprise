@@ -16,7 +16,7 @@ function CustomerOnboardRedirect() {
     router.replace("/onboard/customer");
   }, [router]);
   return (
-    <div className="flex min-h-[40vh] items-center justify-center text-sm text-zinc-500">
+    <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted">
       Opening customer onboarding…
     </div>
   );
@@ -82,10 +82,10 @@ export default function CustomerPortalPage() {
   }, [signedIn]);
 
   useEffect(() => {
-    void refresh();
-    if (!signedIn) return;
+    const initial = setTimeout(() => void refresh(), 0);
+    if (!signedIn) return () => clearTimeout(initial);
     const t = setInterval(() => void refresh(), 4000);
-    return () => clearInterval(t);
+    return () => { clearTimeout(initial); clearInterval(t); };
   }, [refresh, signedIn]);
 
   if (!signedIn) {
@@ -113,8 +113,8 @@ export default function CustomerPortalPage() {
             <h1 className="text-3xl font-bold tracking-tight">
               Hi {session.name.split(" ")[0] || "there"}
             </h1>
-            <p className="mt-1 text-sm text-zinc-500">
-              Rides, beauty, liquor, cannabis and more — updates hit this portal
+            <p className="mt-1 text-sm text-muted">
+              Rides, beauty, liquor and more — updates hit this portal
               in real time.
             </p>
           </div>
@@ -143,10 +143,10 @@ export default function CustomerPortalPage() {
                   <li key={a.id}>
                     <Link
                       href={href}
-                      className="block text-sm text-white/90 transition hover:text-primary"
+                      className="block text-sm text-foreground/90 transition hover:text-primary"
                     >
                       <span className="font-medium">{a.title}</span>
-                      <span className="text-zinc-400"> — {a.body}</span>
+                      <span className="text-muted"> — {a.body}</span>
                     </Link>
                   </li>
                 );
@@ -184,7 +184,7 @@ export default function CustomerPortalPage() {
               className="card-surface p-5 transition hover:border-primary/40"
             >
               <p className="font-semibold tracking-tight">{c.title}</p>
-              <p className="mt-1 text-xs text-zinc-500">{c.body}</p>
+              <p className="mt-1 text-xs text-muted">{c.body}</p>
             </Link>
           ))}
         </div>
@@ -197,7 +197,7 @@ export default function CustomerPortalPage() {
             </Button>
           </div>
           {bookings.length === 0 ? (
-            <div className="card-surface p-8 text-center text-sm text-zinc-500">
+            <div className="card-surface p-8 text-center text-sm text-muted">
               No bookings yet.{" "}
               <Link href="/agent" className="font-medium text-primary">
                 Talk to Noah
@@ -220,7 +220,7 @@ export default function CustomerPortalPage() {
                       <p className="font-medium">{b.type}</p>
                       <StatusBadge status={b.status} />
                     </div>
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <p className="mt-1 text-xs text-muted">
                       {b.paymentStatus || "UNPAID"} · {b.id.slice(0, 8)}…
                     </p>
                   </div>
@@ -239,7 +239,7 @@ export default function CustomerPortalPage() {
             </ul>
           )}
           {liveTick > 0 && (
-            <p className="mt-2 text-[10px] text-zinc-600">
+            <p className="mt-2 text-[10px] text-muted">
               Synced live · poll {liveTick}
             </p>
           )}

@@ -276,7 +276,7 @@ export async function notifyBookingLifecycle(opts: {
   // Keep stores in the loop on commerce lifecycle
   if (opts.bookingType && COMMERCE_TYPES.includes(opts.bookingType)) {
     const vendors = await prisma.vendor.findMany({
-      where: { services: { has: opts.bookingType as never } },
+      where: { id: ((await prisma.booking.findUnique({ where: { id: opts.bookingId } }))?.aiAgentLog as { vendorId?: string } | null)?.vendorId || "__unassigned__" },
       select: { userId: true },
       take: 40,
     });
@@ -352,7 +352,20 @@ export async function notifyPaymentReceived(opts: {
   type: string;
   total: number;
   provider?: string | null;
+  commerce?: unknown;
 }) {
+  const commerce = opts.commerce as { source?: string; vendorId?: string; fulfillment?: string } | null;
+  if (commerce?.source === "noah-commerce") {
+    const vendor = commerce.vendorId ? await prisma.vendor.findUnique({ where: { id: commerce.vendorId }, select: { userId: true } }) : null;
+    await notifyCustomer({ userId: opts.userId, title: "Order paid", body: "Payment received. Follow merchant preparation and fulfilment in Orders.", type: "PAYMENT_RECEIVED", bookingId: opts.bookingId, href: "/orders" });
+    if (vendor) await createNotification({ userId: vendor.userId, title: "Paid order", body: "A customer has paid. Open your merchant portal to prepare their items.", type: "ORDER_PAID", data: { bookingId: opts.bookingId, href: "/merchant" } });
+    return;
+  }
+  if(commerce?.source==="transport"){
+    await notifyCustomer({userId:opts.userId,bookingId:opts.bookingId,title:"Payment confirmed",body:"Your transport request is available to nearby Generals. Follow assignment in Orders.",type:"PAYMENT_RECEIVED"});
+    await notifyOnlineDrivers({bookingId:opts.bookingId,type:opts.type,total:opts.total});
+    return;
+  }
   const providerLabel =
     opts.provider === "stripe"
       ? "card"

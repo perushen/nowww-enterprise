@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   }
 
   if (!hasSupabase()) {
-    return NextResponse.json({ ok: true, mode: "demo" });
+    return NextResponse.json({ error: "Authentication unavailable" }, { status: 503 });
   }
 
   try {
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (!user?.email) {
+    if (!user?.email || !user.email_confirmed_at) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 

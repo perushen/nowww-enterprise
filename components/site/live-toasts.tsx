@@ -89,10 +89,10 @@ export function LiveToasts() {
   useEffect(() => {
     primed.current = false;
     seen.current = new Set();
-    void poll();
-    if (!signedIn) return;
+    const initial = setTimeout(() => void poll(), 0);
+    if (!signedIn) return () => clearTimeout(initial);
     const t = setInterval(() => void poll(), 3500);
-    return () => clearInterval(t);
+    return () => { clearTimeout(initial); clearInterval(t); };
   }, [poll, signedIn]);
 
   if (!toasts.length) return null;
@@ -102,21 +102,21 @@ export function LiveToasts() {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className="pointer-events-auto animate-in fade-in slide-in-from-right-4 rounded-2xl border border-primary/25 bg-zinc-950/95 p-3 shadow-2xl backdrop-blur-xl"
+          className="pointer-events-auto animate-in fade-in slide-in-from-right-4 rounded-2xl border border-primary/25 bg-surface-elevated p-3 shadow-2xl backdrop-blur-xl"
         >
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               {t.href ? (
                 <Link href={t.href} className="block" onClick={() => setToasts((p) => p.filter((x) => x.id !== t.id))}>
-                  <p className="text-sm font-semibold text-white">{t.title}</p>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-zinc-400">
+                  <p className="text-sm font-semibold text-foreground">{t.title}</p>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-muted">
                     {t.body}
                   </p>
                 </Link>
               ) : (
                 <>
-                  <p className="text-sm font-semibold text-white">{t.title}</p>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-zinc-400">
+                  <p className="text-sm font-semibold text-foreground">{t.title}</p>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-muted">
                     {t.body}
                   </p>
                 </>
@@ -124,7 +124,7 @@ export function LiveToasts() {
             </div>
             <button
               type="button"
-              className="rounded-full p-1 text-zinc-500 hover:bg-white/10 hover:text-white"
+              className="rounded-full p-1 text-muted hover:bg-foreground/10 hover:text-foreground"
               onClick={() => setToasts((p) => p.filter((x) => x.id !== t.id))}
               aria-label="Dismiss"
             >

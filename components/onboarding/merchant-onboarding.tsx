@@ -48,13 +48,12 @@ function MerchantOnboardingInner() {
     id: false,
     bank: false,
     liquor: false,
-    cannabis: false,
   });
   const [terms, setTerms] = useState(false);
 
   const supabaseReady = isSupabaseConfigured();
   const sellsAgeGated =
-    services.includes("LIQUOR") || services.includes("CANNABIS");
+    services.includes("LIQUOR");
 
   function toggleService(id: string) {
     setServices((prev) =>
@@ -79,8 +78,6 @@ function MerchantOnboardingInner() {
     if (step === 3) {
       const missing = MERCHANT_DOC_CHECKLIST.filter((d) => {
         if (d.id === "liquor") return services.includes("LIQUOR") && !docs.liquor;
-        if (d.id === "cannabis")
-          return services.includes("CANNABIS") && !docs.cannabis;
         return d.required && !docs[d.id];
       });
       if (missing.length) {
@@ -124,6 +121,10 @@ function MerchantOnboardingInner() {
         }),
       });
       const data = await res.json();
+      if (data.requiresEmailVerification) {
+        setError("Check your email to verify your account, then sign in to continue onboarding.");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "Registration failed");
 
       setProfile({
@@ -161,7 +162,7 @@ function MerchantOnboardingInner() {
       }
       subtitle={
         [
-          "Reach customers who order food, beauty, liquor, cannabis, fashion and more - one demand network, one payouts story.",
+          "Reach customers who order food, beauty, liquor, fashion and more - one demand network, one payouts story.",
           "Store profile powering discovery and agent recommendations.",
           "Select every vertical you are licensed to sell.",
           "Age-gated verticals need the right licences. We keep the marketplace clean.",
@@ -191,7 +192,7 @@ function MerchantOnboardingInner() {
       }
     >
       {step === 0 && (
-        <ul className="space-y-3 text-sm text-zinc-300">
+        <ul className="space-y-3 text-sm text-muted">
           {[
             "Multi-vertical demand (not just food)",
             "Agent-driven discovery - customers ask Noah, you sell",
@@ -199,7 +200,7 @@ function MerchantOnboardingInner() {
             "Independent merchant portal - your catalogue, your prices",
           ].map((t) => (
             <li key={t} className="flex gap-3">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
               {t}
             </li>
           ))}
@@ -224,14 +225,14 @@ function MerchantOnboardingInner() {
             placeholder="Shop 12, Gateway…"
           />
           <label className="block space-y-1.5 text-sm">
-            <span className="text-zinc-400">City</span>
+            <span className="text-muted">City</span>
             <select
               className="input-field appearance-none"
               value={city}
               onChange={(e) => setCity(e.target.value)}
             >
               {SA_CITIES.map((c) => (
-                <option key={c} value={c} className="bg-black">
+                <option key={c} value={c} className="bg-background">
                   {c}
                 </option>
               ))}
@@ -263,7 +264,7 @@ function MerchantOnboardingInner() {
                     "rounded-2xl border p-3.5 text-left transition",
                     on
                       ? "border-amber-400/50 bg-amber-400/10"
-                      : "border-white/10 hover:border-white/20",
+                      : "border-foreground/10 hover:border-foreground/20",
                   )}
                 >
                   <p className="text-sm font-semibold">{v.label}</p>
@@ -291,18 +292,16 @@ function MerchantOnboardingInner() {
           {MERCHANT_DOC_CHECKLIST.map((d) => {
             const required =
               d.required ||
-              (d.id === "liquor" && services.includes("LIQUOR")) ||
-              (d.id === "cannabis" && services.includes("CANNABIS"));
+              (d.id === "liquor" && services.includes("LIQUOR"));
             if (
-              (d.id === "liquor" && !services.includes("LIQUOR")) ||
-              (d.id === "cannabis" && !services.includes("CANNABIS"))
+              (d.id === "liquor" && !services.includes("LIQUOR"))
             ) {
               return null;
             }
             return (
               <label
                 key={d.id}
-                className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-3.5"
+                className="flex cursor-pointer items-start gap-3 rounded-2xl border border-foreground/10 bg-foreground/[0.02] p-3.5"
               >
                 <input
                   type="checkbox"
@@ -315,7 +314,7 @@ function MerchantOnboardingInner() {
                 <span className="text-sm">
                   <span className="font-medium">{d.label}</span>
                   {required && (
-                    <span className="ml-2 text-[10px] font-semibold uppercase text-amber-300">
+                    <span className="ml-2 text-[10px] font-semibold uppercase text-warning">
                       Required
                     </span>
                   )}
@@ -341,15 +340,15 @@ function MerchantOnboardingInner() {
       {step === 4 && (
         <div className="space-y-3 text-sm">
           <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4">
-            <p className="font-semibold text-amber-200">{businessName}</p>
-            <p className="mt-1 text-zinc-400">
+            <p className="font-semibold text-warning">{businessName}</p>
+            <p className="mt-1 text-muted">
               Verticals: {services.join(", ")}
             </p>
-            <p className="mt-1 text-zinc-500">
+            <p className="mt-1 text-muted">
               {storefront || "Storefront TBD"} · {city}
             </p>
           </div>
-          <p className="text-zinc-400">
+          <p className="text-muted">
             Next: add products, toggle availability, and watch local demand in
             your merchant console. New and paid orders ping you live — Accept
             &amp; prepare notifies the customer instantly.
@@ -357,7 +356,7 @@ function MerchantOnboardingInner() {
         </div>
       )}
 
-      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
     </OnboardingShell>
   );
 }
@@ -377,7 +376,7 @@ function Field({
 }) {
   return (
     <label className="block space-y-1.5 text-sm">
-      <span className="text-zinc-400">{label}</span>
+      <span className="text-muted">{label}</span>
       <input
         className="input-field"
         type={type}
@@ -393,7 +392,7 @@ export function MerchantOnboarding() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--bg)] text-zinc-500">
+        <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--bg)] text-muted">
           Loading…
         </div>
       }

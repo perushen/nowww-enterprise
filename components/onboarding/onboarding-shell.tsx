@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeSelector } from "@/components/theme/theme-provider";
 import Link from "next/link";
 import { ArrowLeft, Check } from "lucide-react";
 import { Logo } from "@/components/site/logo";
@@ -7,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 export function OnboardingShell({
   roleLabel,
-  accent = "#00ff9f",
+  accent = "var(--accent)",
   steps,
   step,
   title,
@@ -24,36 +25,37 @@ export function OnboardingShell({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  void accent;
   const progress = ((step + 1) / steps.length) * 100;
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--bg)] text-white">
-      <header className="border-b border-white/10">
+    <div className="min-h-[100dvh] bg-[var(--bg)] text-foreground">
+      <header className="border-b border-foreground/10">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4 sm:h-16 sm:px-6">
           <Link
             href="/join"
-            className="inline-flex items-center gap-1.5 text-sm text-zinc-500 transition hover:text-white"
+            className="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
             Portals
           </Link>
-          <Logo height={28} href="/" />
+          <Logo height={28} href="/" /><ThemeSelector />
           <span
-            className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-            style={{ background: `${accent}22`, color: accent }}
+            className="hidden sm:inline rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+            style={{ background: "var(--intent)", color: "var(--accent)" }}
           >
             {roleLabel}
           </span>
         </div>
-        <div className="h-1 w-full bg-white/5">
+        <div className="h-1 w-full bg-foreground/5">
           <div
             className="h-full transition-all duration-300 ease-out"
-            style={{ width: `${progress}%`, background: accent }}
+            style={{ width: `${progress}%`, background: "var(--accent)" }}
           />
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
+      <div id="main-content" className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
         {/* Step pills */}
         <div className="mb-8 flex flex-wrap gap-2">
           {steps.map((label, i) => {
@@ -65,8 +67,8 @@ export function OnboardingShell({
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
                   done && "bg-primary/15 text-primary",
-                  active && "bg-white/10 text-white",
-                  !done && !active && "bg-white/[0.03] text-zinc-600",
+                  active && "bg-foreground/10 text-foreground",
+                  !done && !active && "bg-foreground/[0.03] text-muted",
                 )}
               >
                 {done ? (
@@ -88,7 +90,7 @@ export function OnboardingShell({
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-zinc-500 sm:text-base">
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted sm:text-base">
               {subtitle}
             </p>
           )}
@@ -98,9 +100,8 @@ export function OnboardingShell({
 
         {footer && <div className="mt-6">{footer}</div>}
 
-        <p className="mt-8 text-center text-[11px] leading-relaxed text-zinc-600">
-          After you finish, live alerts connect customers, stores and Generals —
-          order placed, job accepted, store preparing, outside OTP, completed.
+        <p className="mt-8 text-center text-[11px] leading-relaxed text-muted">
+          Review your details before finishing. Availability and approval depend on your account and location.
         </p>
       </div>
     </div>

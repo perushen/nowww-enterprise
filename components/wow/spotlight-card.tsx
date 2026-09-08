@@ -36,7 +36,7 @@ export function SpotlightCard({
   };
 
   const classes = cn(
-    "group relative overflow-hidden rounded-3xl border border-white/10 transition duration-200",
+    "group relative overflow-hidden rounded-3xl border border-foreground/10 transition duration-200",
     "hover:border-primary/35",
     className,
   );

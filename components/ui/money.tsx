@@ -20,7 +20,7 @@ export function Money({
         size === "sm" && "text-sm font-semibold",
         size === "md" && "text-base font-bold",
         size === "lg" && "text-2xl font-bold sm:text-3xl",
-        muted ? "text-zinc-400" : "text-primary",
+        muted ? "text-muted" : "text-primary",
         className,
       )}
     >

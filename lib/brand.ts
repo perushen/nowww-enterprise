@@ -64,11 +64,6 @@ export const aiIntents = [
     subtitle: "Licensed liquor delivery, 18+ ID check",
   },
   {
-    id: "cannabis",
-    prompt: "Legal cannabis essentials for the evening",
-    subtitle: "Licensed cannabis delivery, 18+ ID check",
-  },
-  {
     id: "essentials",
     prompt: "Stock up on weekly essentials",
     subtitle: "Routine grocery replenishment",
@@ -116,13 +111,6 @@ export const serviceCatalog = [
     href: "/category/liquor",
     description: "Wine, spirits and ice (18+)",
     base: 120,
-  },
-  {
-    key: "CANNABIS" as const,
-    label: "Cannabis",
-    href: "/category/cannabis",
-    description: "Licensed cannabis delivery (18+)",
-    base: 180,
   },
   {
     key: "FASHION" as const,
@@ -230,34 +218,6 @@ export const servicePillars = [
         label: "Ice & mixers",
         href: "/category/liquor",
         icon: "droplet" as const,
-      },
-    ],
-  },
-  {
-    id: "chill",
-    verb: "Chill",
-    adverb: "legally",
-    href: "/category/cannabis",
-    services: [
-      {
-        label: "Flower",
-        href: "/category/cannabis",
-        icon: "leaf" as const,
-      },
-      {
-        label: "Edibles",
-        href: "/category/cannabis",
-        icon: "cookie" as const,
-      },
-      {
-        label: "Vapes",
-        href: "/category/cannabis",
-        icon: "wind" as const,
-      },
-      {
-        label: "Accessories",
-        href: "/category/cannabis",
-        icon: "package" as const,
       },
     ],
   },
@@ -375,14 +335,6 @@ export const promoCards = [
     body: "Licensed stores. ID checked on delivery.",
     href: "/category/liquor",
     tone: "from-amber-400/20 to-transparent",
-  },
-  {
-    id: "cannabis",
-    badge: "Cannabis · 18+",
-    title: "Legal cannabis delivered",
-    body: "Licensed partners. Private, discreet, verified.",
-    href: "/category/cannabis",
-    tone: "from-green-500/25 to-transparent",
   },
   {
     id: "fashion",

@@ -25,6 +25,11 @@ export async function POST(req: Request) {
     return jsonError("Invalid JSON body", 400);
   }
 
+  // Commerce provenance and merchant assignment are written only by the signed-quote flow.
+  const log = body.aiAgentLog;
+  if (log && typeof log === "object" && ["source", "vendorId", "fulfillment", "items", "totalCents", "quoteId", "approvedAt"].some(key => key in log)) {
+    return jsonError("Use the reviewed catalogue checkout for commerce orders", 400);
+  }
   const type = body.type?.toUpperCase();
   if (!type || !isServiceType(type)) {
     return jsonError("type must be a valid ServiceType", 400);
@@ -36,12 +41,14 @@ export async function POST(req: Request) {
   }
 
   try {
+    const identity = await resolveIdentity(req);
+    if (!identity) return jsonError("Unauthorized", 401);
     const booking = await createBooking({
       type,
       total,
-      userName: body.userName,
-      userEmail: body.userEmail,
-      userPhone: body.userPhone,
+      userName: identity.name,
+      userEmail: identity.email,
+      userPhone: identity.phone,
       pickup: body.pickup as object | undefined,
       dropoff: body.dropoff as object | undefined,
       aiAgentLog: body.aiAgentLog as object | undefined,

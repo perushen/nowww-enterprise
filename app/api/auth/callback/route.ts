@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     try {
       const supabase = await createClient();
       const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-      if (!error && data.user) {
+      if (!error && data.user?.email && data.user.email_confirmed_at) {
         const email = (
           data.user.email ?? `user+${data.user.id}@nowww.local`
         ).toLowerCase();

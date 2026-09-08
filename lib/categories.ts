@@ -4,7 +4,6 @@ import { isAgeGated } from "@/lib/service-types";
 /** Verticals shown as merchant marketplaces (not rides/hotels) */
 export const MERCHANT_CATEGORY_TYPES = [
   "LIQUOR",
-  "CANNABIS",
   "FASHION",
   "BEAUTY",
   "PHARMACY",
@@ -40,16 +39,6 @@ const META: Record<
       "No liquor merchants on the network here yet. Be the first licensed store to list.",
     accent: "#fbbf24",
     accentSoft: "rgba(251, 191, 36, 0.14)",
-  },
-  CANNABIS: {
-    title: "Cannabis",
-    headline: "Licensed cannabis partners",
-    description:
-      "Discrete delivery from partners on the network. 18+ ID check on every order.",
-    emptyLead:
-      "No cannabis merchants listed yet. Licensed operators can join the network now.",
-    accent: "#00ff9f",
-    accentSoft: "rgba(0, 255, 159, 0.12)",
   },
   FASHION: {
     title: "Fashion",
@@ -124,9 +113,32 @@ export function categoryPath(type: ServiceType | string) {
 export const CATEGORY_NAV = [
   "GROCERY",
   "LIQUOR",
-  "CANNABIS",
   "FASHION",
   "BEAUTY",
   "PHARMACY",
   "DELIVERY",
 ] as const;
+
+/**
+ * Regulated verticals kept on their own surface (/licensed) rather than mixed
+ * into the general storefront: licence-holding merchants only, and liquor +
+ * cannabis additionally require an 18+ ID check on delivery.
+ */
+export const RESTRICTED_CATEGORY_NAV = [
+  "LIQUOR",
+  "PHARMACY",
+] as const;
+
+/** Everything a shopper sees by default. */
+export const GENERAL_CATEGORY_NAV = [
+  "GROCERY",
+  "FASHION",
+  "BEAUTY",
+  "DELIVERY",
+] as const;
+
+export function isRestrictedCategory(value: string): boolean {
+  return (RESTRICTED_CATEGORY_NAV as readonly string[]).includes(
+    value.toUpperCase(),
+  );
+}

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AddressSearch } from "@/components/map/address-search";
+import type { Place } from "@/lib/transport";
 import { Bell } from "lucide-react";
 import { PortalShell } from "@/components/portals/portal-shell";
 import { Button } from "@/components/ui/button";
@@ -33,11 +35,13 @@ type Notif = {
 export default function MerchantPortalPage() {
   const session = useSession();
   const router = useRouter();
+  const [pickupAddress,setPickupAddress]=useState("");
+  const [pickupPlace,setPickupPlace]=useState<Place|null>(null);
   const [vendor, setVendor] = useState<{
     id: string;
     businessName: string;
     services: string[];
-    products?: Product[];
+    products?: Product[]; user?: { address?: Place };
   } | null>(null);
   const [demand, setDemand] = useState<
     Array<{
@@ -45,7 +49,8 @@ export default function MerchantPortalPage() {
       type: string;
       total: number;
       status: string;
-      paymentStatus?: string;
+      paymentStatus?: string; merchantStatus?:string; fulfillment?:string; pickupCode?:string;
+      aiAgentLog?: { fulfillment?: string; items?: Array<{ name: string; quantity: number }> };
     }>
   >([]);
   const [metrics, setMetrics] = useState<{
@@ -91,9 +96,9 @@ export default function MerchantPortalPage() {
   }, [signedIn]);
 
   useEffect(() => {
-    void refresh();
+    const initial = setTimeout(() => void refresh(), 0);
     const t = setInterval(() => void refresh(), 4000);
-    return () => clearInterval(t);
+    return () => { clearTimeout(initial); clearInterval(t); };
   }, [refresh]);
 
   async function addProduct(e: React.FormEvent) {
@@ -128,13 +133,14 @@ export default function MerchantPortalPage() {
     await refresh();
   }
 
-  async function acceptOrder(bookingId: string) {
+  async function savePickup(){if(!pickupPlace)return;setBusy(true);setError(null);try{const res=await apiFetch("/api/vendors/me",{method:"PATCH",body:JSON.stringify({pickup:pickupPlace})});const data=await res.json();if(!res.ok)throw new Error(data.error);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not save pickup");}finally{setBusy(false);}}
+  async function acceptOrder(bookingId: string, action = "prepare") {
     setBusy(true);
     setError(null);
     try {
       const res = await apiFetch("/api/vendors/orders/ack", {
         method: "POST",
-        body: JSON.stringify({ bookingId }),
+        body: JSON.stringify({ bookingId, action }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not accept order");
@@ -152,7 +158,7 @@ export default function MerchantPortalPage() {
 
   if (!signedIn) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-sm text-zinc-500">
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted">
         Opening merchant onboarding…
       </div>
     );
@@ -160,7 +166,7 @@ export default function MerchantPortalPage() {
 
   return (
     <PortalShell title="Merchant" accent="#fbbf24" nav={nav}>
-      <div className="space-y-8">
+      <div className="space-y-8"><section className="card-surface p-5"><h2 className="text-lg mb-3">Delivery pickup address</h2><p className="text-sm text-muted mb-3">{vendor?.user?.address?.address || "Set your store address before customers can request delivery."}</p><AddressSearch label="Store pickup" value={pickupAddress} onChange={v=>{setPickupAddress(v);setPickupPlace(null);}} onSelect={setPickupPlace} placeholder="Choose your store address"/><button className="action-primary mt-3" disabled={!pickupPlace||busy} onClick={()=>void savePickup()}>Save pickup address</button></section>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="mb-1 flex items-center gap-2">
@@ -175,7 +181,7 @@ export default function MerchantPortalPage() {
             <h1 className="text-3xl font-bold tracking-tight">
               {vendor?.businessName || "Your store"}
             </h1>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-muted">
               Verticals: {(vendor?.services || []).join(", ") || "—"}
             </p>
           </div>
@@ -184,19 +190,19 @@ export default function MerchantPortalPage() {
         {metrics && (
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <div className="card-surface p-4 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
                 Products
               </p>
               <p className="mt-1 text-xl font-bold">{metrics.productCount}</p>
             </div>
             <div className="card-surface p-4 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
                 Demand 7d
               </p>
               <p className="mt-1 text-xl font-bold">{metrics.weekDemand}</p>
             </div>
             <div className="card-surface p-4 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
                 Paid GMV
               </p>
               <p className="mt-1 text-sm font-bold text-primary">
@@ -207,7 +213,7 @@ export default function MerchantPortalPage() {
         )}
 
         {error && (
-          <p className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-300">
+          <p className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-warning">
             {error}
           </p>
         )}
@@ -222,7 +228,7 @@ export default function MerchantPortalPage() {
               {orderAlerts.map((a) => (
                 <li key={a.id} className="text-sm text-amber-50/90">
                   <span className="font-medium">{a.title}</span>
-                  <span className="text-amber-200/70"> - {a.body}</span>
+                  <span className="text-warning/70"> - {a.body}</span>
                 </li>
               ))}
             </ul>
@@ -257,14 +263,13 @@ export default function MerchantPortalPage() {
                 {[
                   "Beauty",
                   "Liquor",
-                  "Cannabis",
                   "Fashion",
                   "Food",
                   "Pharma",
                   "Grocery",
                   "Other",
                 ].map((c) => (
-                  <option key={c} value={c} className="bg-black">
+                  <option key={c} value={c} className="bg-background">
                     {c}
                   </option>
                 ))}
@@ -277,13 +282,13 @@ export default function MerchantPortalPage() {
 
           <div>
             <h2 className="mb-3 text-lg font-semibold">Live demand</h2>
-            <p className="mb-3 text-xs text-zinc-500">
-              Orders in your verticals. Accept to notify the customer that your
+            <p className="mb-3 text-xs text-muted">
+              Orders assigned to your store. Accept to notify the customer that your
               store is preparing.
             </p>
             <ul className="space-y-2">
               {demand.length === 0 && (
-                <li className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-zinc-500">
+                <li className="rounded-xl border border-dashed border-foreground/10 px-4 py-6 text-center text-sm text-muted">
                   No recent demand yet. Ensure your verticals are set and
                   products are listed.
                 </li>
@@ -291,21 +296,24 @@ export default function MerchantPortalPage() {
               {demand.slice(0, 10).map((d) => (
                 <li
                   key={d.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-foreground/10 bg-foreground/[0.02] px-3 py-2.5 text-sm"
                 >
                   <div className="min-w-0">
                     <p className="font-medium">
-                      {d.type} · {d.status}
+                      {d.type} · {d.merchantStatus || d.status}
                     </p>
-                    <p className="text-[11px] text-zinc-500">
+                    <p className="text-[11px] text-muted">
                       {d.paymentStatus || "UNPAID"} · {d.id.slice(0, 10)}…
+                      {d.fulfillment==="delivery" && d.merchantStatus==="READY" && d.pickupCode && <span className="block">Pickup code: {d.pickupCode}. Share only with your assigned General at handover.</span>}
+{d.aiAgentLog?.items?.map((item, i) => <span className="block" key={i}>{item.quantity} × {item.name}</span>)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
+                    {d.merchantStatus === "PREPARING" && <Button size="sm" disabled={busy} onClick={() => void acceptOrder(d.id, "ready")}>Ready for pickup</Button>}
                     <span className="font-semibold text-primary">
                       {formatZar(d.total)}
                     </span>
-                    {["PENDING", "ASSIGNED"].includes(d.status) && (
+                    {d.paymentStatus === "PAID" && d.merchantStatus === "PENDING" && (
                       <Button
                         size="sm"
                         disabled={busy}
@@ -324,7 +332,7 @@ export default function MerchantPortalPage() {
         <section>
           <h2 className="mb-3 text-lg font-semibold">Your products</h2>
           {(vendor?.products || []).length === 0 ? (
-            <div className="card-surface p-8 text-center text-sm text-zinc-500">
+            <div className="card-surface p-8 text-center text-sm text-muted">
               No products yet. Add beauty, liquor, fashion or food items above.
             </div>
           ) : (
@@ -336,7 +344,7 @@ export default function MerchantPortalPage() {
                 >
                   <div>
                     <p className="font-medium">{p.name}</p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-muted">
                       {p.category} · {p.available ? "Available" : "Hidden"}
                     </p>
                   </div>

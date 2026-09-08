@@ -1,286 +1,39 @@
-import { getXaiClient, XAI_MODEL } from "@/lib/ai/xai";
-import { createBooking, isServiceType, type ServiceType } from "@/lib/bookings";
-import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
-import { quoteProduct } from "@/lib/ride/pricing";
-import { MAP_DEFAULTS } from "@/lib/mapbox";
-import { NOAH } from "@/lib/noah";
-
+import { commerceCatalogue } from "@/lib/agent-commerce";
+import { jsonError, jsonOk } from "@/lib/api";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-type AgentBody = {
-  message?: string;
-  location?: { lat?: number; lng?: number; city?: string };
-  history?: Array<{ role?: string; content?: string }>;
-};
-
-type AgentPlan = {
-  reply: string;
-  actions: Array<{
-    type: ServiceType | string;
-    title: string;
-    notes?: string;
-    estimatedTotal?: number;
-    createBooking?: boolean;
-  }>;
-  needsClarification?: boolean;
-};
-
-const BASE_FARES: Partial<Record<ServiceType, number>> = {
-  RIDE: 89,
-  GROCERY: 120,
-  DELIVERY: 55,
-  PHARMACY: 95,
-  LIQUOR: 180,
-  CANNABIS: 220,
-  FASHION: 250,
-  BEAUTY: 190,
-  HOTEL: 1200,
-  FLIGHT: 1500,
-  OTHER: 75,
-};
-
-function fallbackPlan(message: string): AgentPlan {
-  const lower = message.toLowerCase();
-  const actions: AgentPlan["actions"] = [];
-
-  if (/ride|taxi|airport|uber|lift|cab/.test(lower)) {
-    actions.push({
-      type: "RIDE",
-      title: "Ride booking",
-      notes: "Pickup to dropoff",
-      estimatedTotal: 89,
-      createBooking: true,
-    });
-  }
-  if (/sushi|food|grocery|braai|meal|restaurant|eat/.test(lower)) {
-    actions.push({
-      type: "GROCERY",
-      title: "Food / grocery order",
-      estimatedTotal: 185,
-      createBooking: true,
-    });
-  }
-  if (/hotel|stay|accommodation|cape town|room/.test(lower)) {
-    actions.push({
-      type: "HOTEL",
-      title: "Hotel reservation",
-      estimatedTotal: 1200,
-      createBooking: true,
-    });
-  }
-  if (/wine|liquor|gin|beer|spirit|bottle/.test(lower)) {
-    actions.push({
-      type: "LIQUOR",
-      title: "Liquor delivery (18+)",
-      estimatedTotal: 280,
-      createBooking: true,
-    });
-  }
-  if (/fashion|sneaker|outfit|clothes|shirt/.test(lower)) {
-    actions.push({
-      type: "FASHION",
-      title: "Fashion order",
-      estimatedTotal: 450,
-      createBooking: true,
-    });
-  }
-  if (/beauty|makeup|skincare|serum|fragrance/.test(lower)) {
-    actions.push({
-      type: "BEAUTY",
-      title: "Beauty order",
-      estimatedTotal: 320,
-      createBooking: true,
-    });
-  }
-  if (/pharmacy|pharma|script|medicine|vitamin|meds/.test(lower)) {
-    actions.push({
-      type: "PHARMACY",
-      title: "Pharmacy order",
-      estimatedTotal: 145,
-      createBooking: true,
-    });
-  }
-  if (/cannabis|weed|edible/.test(lower)) {
-    actions.push({
-      type: "CANNABIS",
-      title: "Cannabis order (18+)",
-      estimatedTotal: 280,
-      createBooking: true,
-    });
-  }
-
-  if (actions.length === 0) {
-    return {
-      reply: NOAH.clarify,
-      actions: [],
-      needsClarification: true,
-    };
-  }
-
-  const list = actions.map((a) => `• ${a.title}`).join("\n");
-  return {
-    reply: `Perfect - I will arrange:\n${list}\n\nCreating your bookings now…`,
-    actions,
-  };
-}
-
-async function planWithGrok(
-  message: string,
-  city: string,
-  history: AgentBody["history"],
-): Promise<AgentPlan> {
-  if (!process.env.XAI_API_KEY) {
-    return fallbackPlan(message);
-  }
-
-  const grok = getXaiClient();
-  const historyText = (history ?? [])
-    .slice(-6)
-    .map((h) => `${h.role ?? "user"}: ${h.content ?? ""}`)
-    .join("\n");
-
-  const completion = await grok.chat.completions.create({
-    model: XAI_MODEL,
-    temperature: 0.4,
-    messages: [
-      {
-        role: "system",
-        content: NOAH.systemPersona(city),
-      },
-      {
-        role: "user",
-        content: `Conversation:\n${historyText}\n\nLatest message: ${message}\nCity: ${city}\nPlan actions and reply.`,
-      },
-    ],
-  });
-
-  const content = completion.choices[0]?.message?.content ?? "";
-  try {
-    const cleaned = content
-      .replace(/^```json\s*/i, "")
-      .replace(/^```\s*/i, "")
-      .replace(/\s*```$/i, "")
-      .trim();
-    const parsed = JSON.parse(cleaned) as AgentPlan;
-    if (!parsed.reply) throw new Error("missing reply");
-    return {
-      reply: parsed.reply,
-      needsClarification: Boolean(parsed.needsClarification),
-      actions: Array.isArray(parsed.actions) ? parsed.actions : [],
-    };
-  } catch {
-    return {
-      reply: content || "I can help with that. Could you add a bit more detail?",
-      actions: fallbackPlan(message).actions,
-    };
-  }
-}
-
 export async function POST(req: Request) {
-  let body: AgentBody;
+  let body;
+  try { body = await req.json(); } catch { return jsonError("Invalid JSON", 400); }
+  if (!body || typeof body.message !== "string" || !body.message.trim() || body.message.length > 2000) return jsonError("Enter a request of up to 2,000 characters.", 400);
+  const message = body.message.trim();
+  const history: string[] = Array.isArray(body.history) ? body.history.slice(-6).filter((h: {role?:unknown;content?:unknown}) => h?.role === "user" && typeof h.content === "string").map((h: {content:string}) => h.content.slice(0,2000)) : [];
+  const context = [...history, message].join(" ");
+  const budgetMatches = [...context.matchAll(/(?:budget(?:\s+is)?\s*(?:R|ZAR)?|under\s*(?:R|ZAR)?|R)\s*(\d+(?:\.\d{1,2})?)/gi)];
+  const budgetCents = budgetMatches.length ? Math.round(Number(budgetMatches.at(-1)![1]) * 100) : undefined;
+  const actions = [];
+  if (/ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", createBooking: false });
+  if (/parcel|courier|deliver a package/i.test(message)) actions.push({ type: "DELIVERY", title: "Plan a parcel delivery", notes: "Parcel pricing and dispatch need to be arranged separately.", createBooking: false });
   try {
-    body = await req.json();
+    const catalogue = await commerceCatalogue();
+    const words = context.toLowerCase().match(/[a-z]{3,}/g) || [];
+    const food = /dinner|meal|food|groc|eat|vegetable|braai/i.test(context);
+    const scored = catalogue.map(p => ({ product: p, score: words.filter(w => (p.name + " " + p.category).toLowerCase().includes(w)).length }));
+    let matches = scored.filter(p => p.score > 0).sort((a,b) => b.score - a.score).map(p => p.product);
+    let alternative = false;
+    if (!matches.length && food) { matches = catalogue.filter(p => /groc|food/i.test(p.category)); alternative = true; }
+    const constrained = /allerg|gluten.free|vegan|vegetarian|halal|kosher|nut.free/i.test(context);
+    const products = constrained ? [] : matches.filter(p => !budgetCents || p.priceCents <= budgetCents).slice(0,6);
+    let reply = products.length
+      ? (alternative ? "I don’t have an exact match, but these grocery options are listed." : "I found these catalogue options.") + " Add items to your basket, adjust quantities, then review the total. This checkout is for collection; check collection arrangements with the merchant."
+      : constrained ? "The catalogue doesn’t include verified dietary or allergen information. Please confirm your requirements with the merchant before choosing a product."
+      : matches.length && budgetCents ? "No matching product fits that budget. Try a different item or adjust your budget."
+      : actions.length ? "I can help you plan that service through the option below. Product checkout here is for catalogue purchases."
+      : "I couldn’t find a matching product. Try a product name, groceries, beauty or fashion. I can only offer products currently listed.";
+    if (!catalogue.length) reply = "There are no eligible products listed for checkout yet. Please try again after merchants add their products.";
+    return jsonOk({ reply, products, actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: !products.length, catalogueAvailable: true });
   } catch {
-    return jsonError("Invalid JSON", 400);
-  }
-
-  const message = body.message?.trim();
-  if (!message) return jsonError("message is required", 400);
-
-  const city = body.location?.city?.trim() || "Durban";
-  const lat = body.location?.lat ?? MAP_DEFAULTS.center.lat;
-  const lng = body.location?.lng ?? MAP_DEFAULTS.center.lng;
-
-  try {
-    const plan = await planWithGrok(message, city, body.history);
-    const bookingIds: string[] = [];
-    const created: Array<{
-      id: string;
-      type: string;
-      title: string;
-      total: number;
-    }> = [];
-
-    for (const action of plan.actions) {
-      if (!action.createBooking) continue;
-      const typeRaw = String(action.type || "OTHER").toUpperCase();
-      const type: ServiceType = isServiceType(typeRaw) ? typeRaw : "OTHER";
-
-      let total =
-        Number(action.estimatedTotal) || BASE_FARES[type] || BASE_FARES.OTHER!;
-
-      if (type === "RIDE") {
-        const quote = quoteProduct(
-          "go",
-          { lat, lng },
-          {
-            lat: MAP_DEFAULTS.places.airport.lat,
-            lng: MAP_DEFAULTS.places.airport.lng,
-          },
-        );
-        if (quote) total = quote.fare.total;
-      }
-
-      const booking = await createBooking({
-        type,
-        total,
-        pickup: {
-          address: city,
-          city,
-          lat,
-          lng,
-        },
-        dropoff:
-          type === "RIDE"
-            ? {
-                address: MAP_DEFAULTS.places.airport.label,
-                city,
-                lat: MAP_DEFAULTS.places.airport.lat,
-                lng: MAP_DEFAULTS.places.airport.lng,
-              }
-            : { address: city, city, lat, lng },
-        aiAgentLog: {
-          source: "agent-order",
-          message,
-          title: action.title,
-          notes: action.notes,
-          planReply: plan.reply,
-        },
-      });
-
-      bookingIds.push(booking.id);
-      created.push({
-        id: booking.id,
-        type,
-        title: action.title,
-        total,
-      });
-    }
-
-    let reply = plan.reply;
-    if (created.length > 0) {
-      const lines = created
-        .map(
-          (c) =>
-            `• ${c.title} (${c.type}) - R ${c.total.toFixed(0)} · ref ${c.id.slice(0, 10)}…`,
-        )
-        .join("\n");
-      reply += `\n\nI have created:\n${lines}\n\nYou can pay or track everything in Orders - I am Noah if you need anything else.`;
-    }
-
-    return jsonOk({
-      reply,
-      agent: NOAH.name,
-      bookingId: bookingIds[0] ?? null,
-      bookingIds,
-      bookings: created,
-      actions: plan.actions,
-      needsClarification: plan.needsClarification ?? false,
-      model: process.env.XAI_API_KEY ? XAI_MODEL : "fallback",
-    });
-  } catch (err) {
-    console.error("[api/agent/order]", err);
-    return jsonError(getErrorMessage(err, "Noah failed"), 500);
+    return jsonOk({ reply: "The catalogue is unavailable right now. Please try again shortly; I haven’t created an order.", products: [], actions, bookingIds: [], model: "catalogue-search", catalogueAvailable: false });
   }
 }
+

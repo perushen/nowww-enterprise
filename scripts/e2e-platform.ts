@@ -7,6 +7,11 @@
  * Optional DATABASE_URL enables DB-backed notification assertions.
  */
 import "dotenv/config";
+// Fixture writers must be explicitly enabled against an isolated test environment.
+if (process.env.ALLOW_MOCK_DATA !== "true" || process.env.NODE_ENV === "production") {
+  throw new Error("Mock data is disabled. Use an isolated test environment with ALLOW_MOCK_DATA=true.");
+}
+
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 

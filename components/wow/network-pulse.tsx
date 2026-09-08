@@ -25,7 +25,7 @@ export function NetworkPulse({ className = "" }: { className?: string }) {
 
   return (
     <div
-      className={`relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-primary/10 via-black/40 to-transparent ${className}`}
+      className={`relative overflow-hidden rounded-3xl border border-foreground/10 bg-gradient-to-br from-primary/10 via-black/40 to-transparent ${className}`}
     >
       <svg
         viewBox="0 0 100 80"
@@ -108,8 +108,8 @@ export function NetworkPulse({ className = "" }: { className?: string }) {
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">
           Live network
         </p>
-        <p className="mt-1 text-sm text-zinc-300">
-          Drivers, merchants and orders syncing across KZN
+        <p className="mt-1 text-sm text-muted">
+          View the latest available order updates
         </p>
       </div>
     </div>

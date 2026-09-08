@@ -27,7 +27,7 @@ export function CustomerOnboarding() {
   const [suburb, setSuburb] = useState("");
   const [interests, setInterests] = useState<string[]>(["RIDE", "GROCERY"]);
   const [ageConfirm, setAgeConfirm] = useState(false);
-  const [marketing, setMarketing] = useState(true);
+  const [marketing, setMarketing] = useState(false);
 
   const supabaseReady = isSupabaseConfigured();
 
@@ -51,9 +51,9 @@ export function CustomerOnboarding() {
         return;
       }
       const needsAge =
-        interests.includes("LIQUOR") || interests.includes("CANNABIS");
+        interests.includes("LIQUOR");
       if (needsAge && !ageConfirm) {
-        setError("Confirm you are 18+ for liquor or cannabis");
+        setError("Confirm you are 18+ for liquor");
         return;
       }
     }
@@ -85,6 +85,10 @@ export function CustomerOnboarding() {
         }),
       });
       const data = await res.json();
+      if (data.requiresEmailVerification) {
+        setError("Check your email to verify your account, then sign in to continue onboarding.");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "Registration failed");
 
       setProfile({
@@ -121,11 +125,11 @@ export function CustomerOnboarding() {
       }
       subtitle={
         [
-          "One app for rides, food, beauty, liquor, cannabis and more - one app for every errand, without juggling five others.",
+          "One app for rides, food, beauty, liquor and more - one app for every errand, without juggling five others.",
           "Takes under two minutes. No credit card required to start.",
           "We optimise ETAs, offers and merchant discovery around your city.",
           "Personalise your feed and agent. Change anytime in settings.",
-          "Your personal super app is live. Place your first order now.",
+          "Review your details, then finish creating your account.",
         ][step]
       }
       footer={
@@ -151,11 +155,11 @@ export function CustomerOnboarding() {
       }
     >
       {step === 0 && (
-        <ul className="space-y-4 text-sm text-zinc-300">
+        <ul className="space-y-4 text-sm text-muted">
           {[
             "One Grok agent for multi-service orders",
             "Live ride quotes with SA-ready Stripe card payments",
-            "Beauty, liquor & cannabis with proper 18+ controls",
+            "Beauty, liquor with proper 18+ controls",
             "Independent customer, driver and merchant apps",
           ].map((t) => (
             <li key={t} className="flex gap-3">
@@ -188,14 +192,14 @@ export function CustomerOnboarding() {
       {step === 2 && (
         <div className="space-y-4">
           <label className="block space-y-1.5 text-sm">
-            <span className="text-zinc-400">City</span>
+            <span className="text-muted">City</span>
             <select
               className="input-field appearance-none"
               value={city}
               onChange={(e) => setCity(e.target.value)}
             >
               {SA_CITIES.map((c) => (
-                <option key={c} value={c} className="bg-black">
+                <option key={c} value={c} className="bg-background">
                   {c}
                 </option>
               ))}
@@ -224,16 +228,16 @@ export function CustomerOnboarding() {
                     "rounded-2xl border p-3.5 text-left transition",
                     on
                       ? "border-primary bg-primary/10"
-                      : "border-white/10 bg-white/[0.02] hover:border-white/20",
+                      : "border-foreground/10 bg-foreground/[0.02] hover:border-foreground/20",
                   )}
                 >
                   <p className="text-sm font-semibold">{item.label}</p>
-                  <p className="mt-0.5 text-xs text-zinc-500">{item.desc}</p>
+                  <p className="mt-0.5 text-xs text-muted">{item.desc}</p>
                 </button>
               );
             })}
           </div>
-          {(interests.includes("LIQUOR") || interests.includes("CANNABIS")) && (
+          {(interests.includes("LIQUOR")) && (
             <label className="flex items-start gap-2.5 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3 text-sm">
               <input
                 type="checkbox"
@@ -242,12 +246,12 @@ export function CustomerOnboarding() {
                 className="mt-0.5 accent-primary"
               />
               <span>
-                I confirm I am 18+ for liquor / cannabis. ID will be checked on
+                I confirm I am 18+ for liquor. ID will be checked on
                 delivery.
               </span>
             </label>
           )}
-          <label className="flex items-start gap-2.5 text-sm text-zinc-400">
+          <label className="flex items-start gap-2.5 text-sm text-muted">
             <input
               type="checkbox"
               checked={marketing}
@@ -263,24 +267,24 @@ export function CustomerOnboarding() {
         <div className="space-y-4 text-sm">
           <div className="rounded-2xl border border-primary/25 bg-primary/10 p-4">
             <p className="font-semibold text-primary">Account summary</p>
-            <p className="mt-2 text-zinc-300">{name}</p>
-            <p className="text-zinc-500">{email}</p>
-            <p className="mt-1 text-zinc-500">
+            <p className="mt-2 text-muted">{name}</p>
+            <p className="text-muted">{email}</p>
+            <p className="mt-1 text-muted">
               {suburb ? `${suburb}, ` : ""}
               {city}
             </p>
-            <p className="mt-2 text-xs text-zinc-500">
+            <p className="mt-2 text-xs text-muted">
               Interests: {interests.join(", ")}
             </p>
           </div>
-          <p className="text-zinc-400">
+          <p className="text-muted">
             Next: open your home, talk to Noah, or book a ride. Live alerts
             track Generals and store preparation in real time.
           </p>
         </div>
       )}
 
-      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
     </OnboardingShell>
   );
 }
@@ -302,7 +306,7 @@ function Field({
 }) {
   return (
     <label className="block space-y-1.5 text-sm">
-      <span className="text-zinc-400">{label}</span>
+      <span className="text-muted">{label}</span>
       <input
         className="input-field"
         type={type}

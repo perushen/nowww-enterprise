@@ -62,7 +62,7 @@ const empty = {
   name: "",
   email: "",
   phone: "",
-  city: "Durban",
+  city: "",
   role: "" as const,
   onboarded: false,
   cart: [] as CartItem[],

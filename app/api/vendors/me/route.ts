@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const vendor = await prisma.vendor.findUnique({
     where: { userId: identity.userId },
     include: {
-      user: { select: { name: true, email: true, phone: true } },
+      user: { select: { name: true, email: true, phone: true, address:true } },
       products: { orderBy: { name: "asc" } },
       _count: { select: { products: true } },
     },
@@ -40,6 +40,7 @@ export async function GET(req: Request) {
   const recentDemand = await prisma.booking.findMany({
     where: {
       type: { in: [...demandTypes] },
+      vendorId:vendor.id,
       createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
     },
     orderBy: { createdAt: "desc" },
@@ -53,6 +54,7 @@ export async function GET(req: Request) {
       createdAt: true,
       pickup: true,
       dropoff: true,
+      aiAgentLog: true, merchantStatus:true, fulfillment:true, pickupCode:true,
     },
   });
 
@@ -82,7 +84,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Merchants only" }, { status: 403 });
   }
 
-  let body: { businessName?: string; services?: string[] };
+  let body: { businessName?: string; services?: string[]; pickup?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -90,6 +92,11 @@ export async function PATCH(req: Request) {
   }
 
   try {
+    if(body.pickup){
+      const {validPlace}=await import("@/lib/transport");
+      if(!validPlace(body.pickup))return NextResponse.json({error:"Select a valid merchant pickup address"},{status:400});
+      await prisma.user.update({where:{id:identity.userId},data:{address:body.pickup}});
+    }
     const vendor = await prisma.vendor.update({
       where: { userId: identity.userId },
       data: {

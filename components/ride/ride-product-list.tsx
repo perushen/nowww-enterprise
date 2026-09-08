@@ -49,22 +49,22 @@ export function RideProductList({
               "flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3.5 text-left transition sm:gap-4 sm:px-4",
               active
                 ? "border-primary bg-primary/10 shadow-[0_0_0_1px_rgb(0_255_159/0.25)]"
-                : "border-white/10 bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.05]",
+                : "border-foreground/10 bg-foreground/[0.03] hover:border-foreground/20 hover:bg-foreground/[0.05]",
             )}
           >
             <div
               className={cn(
                 "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-sm font-bold",
                 active
-                  ? "bg-primary text-black"
-                  : "bg-white/8 text-primary",
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-foreground/8 text-primary",
               )}
             >
               {q.shortName.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="font-semibold tracking-tight text-white">
+                <p className="font-semibold tracking-tight text-foreground">
                   {q.name}
                 </p>
                 {q.badge && (
@@ -73,10 +73,10 @@ export function RideProductList({
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 truncate text-xs text-zinc-500">
+              <p className="mt-0.5 truncate text-xs text-muted">
                 {q.description}
               </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
+              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-muted">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" />
                   {q.etaPickupMin} min away
@@ -92,7 +92,7 @@ export function RideProductList({
               <p className="text-base font-bold text-primary sm:text-lg">
                 R {q.fare.total.toFixed(0)}
               </p>
-              <p className="text-[10px] text-zinc-500">
+              <p className="text-[10px] text-muted">
                 R {q.fareLow.toFixed(0)}–{q.fareHigh.toFixed(0)}
               </p>
             </div>
