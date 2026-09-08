@@ -87,3 +87,5 @@ Tests: tests/merchant-setup.mts, tests/interim-tariffs.mts and existing suites.
 Run: npx tsc --noEmit; npx tsx --test tests/*.mts; npm run build. Tests use isolated adapters; do not run the legacy fixture-writing e2e/pilot-ready scripts against production.
 
 Final local validation: production build and focused lint passed. Mobile browser checks passed for hidden product creation, price editing, publishing, dashboard reload, no horizontal overflow and no runtime errors. API responses in the browser test were isolated; no production merchant or product was created. The dashboard now waits for saved session hydration before deciding whether to redirect. Stores with only hidden products are excluded from public discovery.
+
+Deployment: source commit 05867cc pushed to codex/enterprise-onboarding-transport and deployed as dpl_8QyFGpRiMi5gBzJULUREMMx19rYA. Both nowww.co.za and www.nowww.co.za returned the updated merchant UI in mobile browser verification with isolated session/data responses. No actual provider login or paid order is established by this check.
