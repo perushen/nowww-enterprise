@@ -23,14 +23,15 @@
     "e2e": "npx tsx scripts/e2e-platform.ts",
     "e2e:prod": "npx tsx scripts/e2e-platform.ts",
     "pilot:ready": "npx tsx scripts/pilot-ready.ts",
-    "ci": "npm run typecheck && npm run build",
+    "ci": "npm run typecheck && npm run typecheck:mobile && npm run build",
     "mobile": "npm --prefix mobile start",
     "mobile:android": "npm --prefix mobile run android",
     "mobile:ios": "npm --prefix mobile run ios",
     "mobile:build:android": "npm --prefix mobile exec eas build -p android --profile production",
     "mobile:build:ios": "npm --prefix mobile exec eas build -p ios --profile production",
     "mobile:build:preview": "npm --prefix mobile exec eas build -p all --profile preview",
-    "test:security": "tsx --test tests/security-regression.mts"
+    "test:security": "tsx --test tests/security-regression.mts",
+    "typecheck:mobile": "npm --prefix mobile exec -- tsc --noEmit"
   },
   "dependencies": {
     "@mapbox/search-js-react": "^1.5.1",

@@ -13,14 +13,14 @@ if (process.env.ALLOW_MOCK_DATA !== "true" || process.env.NODE_ENV === "producti
   throw new Error("Mock data is disabled. Use an isolated test environment with ALLOW_MOCK_DATA=true.");
 }
 
+import { fixtureBaseUrl, assertFixtureDatabase } from "./fixture-target";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
-const base = (
-  process.env.SMOKE_BASE_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  "https://nowww-enterprise.vercel.app"
-).replace(/\/$/, "");
+// The destination is vetted separately from the intent: ALLOW_MOCK_DATA says
+// fabricated data is wanted, these say where it is allowed to go.
+const base = fixtureBaseUrl();
+assertFixtureDatabase();
 
 type Gate = {
   id: string;
@@ -74,12 +74,6 @@ async function main() {
   const flags = (health.integrations || {}) as Record<string, boolean>;
   const live = (ent.liveNotifications || {}) as Record<string, unknown>;
   const gaps = (ent.gaps as string[]) || [];
-  const envInfo = (health.env || {}) as {
-    ok?: boolean;
-    missingRequired?: string[];
-    missingOptional?: string[];
-  };
-
   gate(
     "health.http",
     "blocker",

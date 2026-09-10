@@ -13,6 +13,16 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
+  {
+    // The Expo app is React Native, not the DOM. Metro resolves static assets
+    // through require(), and jsx-a11y targets HTML elements that do not exist
+    // here. Every other rule still applies to mobile/.
+    files: ["mobile/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+      "jsx-a11y/alt-text": "off",
+    },
+  },
 ]);
 
 export default eslintConfig;

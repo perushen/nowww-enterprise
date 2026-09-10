@@ -1,30 +1,31 @@
 /**
- * Full platform E2E against a running base URL (default production).
+ * Platform smoke checks against a running server.
+ *
+ * This script used to fabricate priced orders and drive them through the whole
+ * lifecycle. It cannot any more, and should not: an order is now created from a
+ * server-priced signed quote, which needs a real road route and a real payment.
+ * A script that could still do it would be a script that could still be wrong
+ * about what customers are charged.
+ *
+ * So this checks what can honestly be checked without inventing money:
+ * surfaces respond, retired routes stay gone, the fabrication paths refuse, and
+ * the locked things are locked. The transactional lifecycle is covered by the
+ * isolated suites (`npx tsx --test tests/*.mts`) and, for real, by
+ * PILOT_DRY_RUN.md.
  *
  * Usage:
- *   SMOKE_BASE_URL=https://nowww-enterprise.vercel.app npx tsx scripts/e2e-platform.ts
- *
- * Optional DATABASE_URL enables DB-backed notification assertions.
+ *   npx tsx scripts/e2e-platform.ts                  # localhost:3000
+ *   SMOKE_BASE_URL=http://127.0.0.1:3109 npx tsx scripts/e2e-platform.ts
  */
 import "dotenv/config";
-// Fixture writers must be explicitly enabled against an isolated test environment.
-if (process.env.ALLOW_MOCK_DATA !== "true" || process.env.NODE_ENV === "production") {
-  throw new Error("Mock data is disabled. Use an isolated test environment with ALLOW_MOCK_DATA=true.");
-}
+import { fixtureBaseUrl } from "./fixture-target";
 
-import { PrismaClient } from "@prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
-
-const base = (
-  process.env.SMOKE_BASE_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  "https://nowww-enterprise.vercel.app"
-).replace(/\/$/, "");
+// The destination is vetted separately from any intent flag: production is
+// refused outright, and anywhere remote needs a deliberate second decision.
+const base = fixtureBaseUrl();
 
 type Result = { name: string; ok: boolean; detail?: string; ms?: number };
-
 const results: Result[] = [];
-const stamp = Date.now();
 
 function log(msg: string) {
   console.log(msg);
@@ -34,12 +35,7 @@ async function run(name: string, fn: () => Promise<string | void>) {
   const t0 = Date.now();
   try {
     const detail = await fn();
-    results.push({
-      name,
-      ok: true,
-      detail: detail || undefined,
-      ms: Date.now() - t0,
-    });
+    results.push({ name, ok: true, detail: detail || undefined, ms: Date.now() - t0 });
     log(`  ✓ ${name}${detail ? ` — ${detail}` : ""} (${Date.now() - t0}ms)`);
   } catch (e) {
     const detail = e instanceof Error ? e.message : String(e);
@@ -52,19 +48,13 @@ function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-async function jsonFetch(
-  path: string,
-  init?: RequestInit & { headers?: Record<string, string> },
-) {
+async function jsonFetch(path: string, init?: RequestInit & { headers?: Record<string, string> }) {
   const res = await fetch(`${base}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers || {}),
-    },
+    headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
   });
-  let data: Record<string, unknown> = {};
   const text = await res.text();
+  let data: Record<string, unknown> = {};
   try {
     data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
   } catch {
@@ -74,527 +64,149 @@ async function jsonFetch(
 }
 
 async function main() {
-  log(`\n═══ nowww platform E2E ═══`);
-  log(`base: ${base}`);
-  log(`stamp: ${stamp}\n`);
+  log(`\n═══ nowww platform smoke ═══`);
+  log(`base: ${base}\n`);
 
-  // ─── A. Surface / health ─────────────────────────────────
-  log("A) Public surfaces & health");
+  log("A) Health and configuration");
 
   await run("GET /api/health", async () => {
     const { res, data } = await jsonFetch("/api/health");
     assert(res.ok, `status ${res.status}`);
-    assert(data.ok === true, "health not ok");
     assert(data.db === "up", `db=${data.db}`);
     const ent = data.enterprise as Record<string, unknown> | undefined;
-    assert(ent?.ready === true, `enterprise.ready=${ent?.ready}`);
+    // readinessStatus is deliberately NOT_VERIFIED: configuration and
+    // connectivity are not evidence of a safe release, and health says so.
+    assert(ent?.ready === false, "health must not claim readiness");
     assert(ent?.adminLocked === true, "admin should be locked");
-    const live = ent?.liveNotifications as Record<string, unknown> | undefined;
-    assert(live?.paymentAlerts === true, "liveNotifications.paymentAlerts missing");
-    // Ozow must be gone from health surface
-    assert(ent?.ozowConfigured === undefined, "ozowConfigured still present");
     const gaps = (ent?.gaps as string[]) || [];
-    assert(
-      !gaps.some((g) => /ozow/i.test(g)),
-      `health still mentions ozow: ${gaps.join("; ")}`,
-    );
-    return `ready · db up · gaps=${gaps.length}`;
+    return `db up · ${gaps.length} gap${gaps.length === 1 ? "" : "s"} reported`;
   });
 
-  const pages = [
-    "/",
-    "/join",
-    "/ride",
-    "/feed",
-    "/order",
-    "/orders",
-    "/offers",
-    "/agent",
-    "/auth/sign-in",
-    "/onboard/customer",
-    "/onboard/driver",
-    "/onboard/merchant",
-    "/tech-brief",
-    "/category/liquor",
-    "/category/beauty",
-    "/category/cannabis",
-    "/category/fashion",
-    "/checkout/success",
-  ];
+  await run("Health reports the pilot limits in force", async () => {
+    const { data } = await jsonFetch("/api/health");
+    const pilot = data.pilot as Record<string, unknown> | undefined;
+    assert(pilot, "no pilot config reported");
+    for (const key of ["offerTtlSeconds", "dispatchMaxSeconds", "dispatchRadiusKm"]) {
+      assert(typeof pilot[key] === "number", `missing ${key}`);
+    }
+    return `offer ${pilot.offerTtlSeconds}s · dispatch ${pilot.dispatchMaxSeconds}s · ${pilot.dispatchRadiusKm}km`;
+  });
 
+  log("\nB) Public surfaces");
+
+  const pages = [
+    "/", "/join", "/ride", "/feed", "/order", "/orders", "/offers", "/agent",
+    "/support", "/auth/sign-in", "/onboard/customer", "/onboard/driver",
+    "/onboard/merchant", "/checkout/success",
+  ];
   for (const p of pages) {
     await run(`GET ${p}`, async () => {
       const res = await fetch(`${base}${p}`, { redirect: "manual" });
-      // 200 OK, or redirect to auth/onboard is acceptable
-      assert(
-        res.status === 200 ||
-          res.status === 307 ||
-          res.status === 308 ||
-          res.status === 302,
-        `status ${res.status}`,
-      );
+      assert([200, 302, 307, 308].includes(res.status), `status ${res.status}`);
       return String(res.status);
     });
   }
 
-  // Retired Ozow routes must 404
-  for (const p of [
-    "/checkout/ozow",
-    "/api/webhooks/ozow",
-    "/api/checkout/ozow/confirm",
-  ]) {
-    await run(`GONE ${p}`, async () => {
-      const res = await fetch(`${base}${p}`, { method: p.startsWith("/api") ? "POST" : "GET" });
-      assert(res.status === 404 || res.status === 405, `expected 404, got ${res.status}`);
-      return String(res.status);
-    });
-  }
-
-  // ─── B. Payments API ─────────────────────────────────────
-  log("\nB) Payments API");
-
-  await run("GET /api/checkout available", async () => {
-    const { res, data } = await jsonFetch("/api/checkout");
+  await run("Push worker is served and stays registered", async () => {
+    const res = await fetch(`${base}/push-worker.js`);
     assert(res.ok, `status ${res.status}`);
-    const available = data.available as string[];
-    assert(Array.isArray(available), "no available array");
-    assert(!available.includes("ozow"), "ozow still listed");
-    assert(
-      available.includes("stripe") || available.includes("demo"),
-      `unexpected: ${available.join(",")}`,
-    );
-    return available.join(", ");
+    const body = await res.text();
+    assert(body.includes("addEventListener('push'"), "no push handler");
+    // /sw.js and /service-worker.js are deliberate tombstones that unregister
+    // themselves; this one must not.
+    assert(!body.includes("registration.unregister"), "push worker unregisters itself");
+    return "ok";
   });
 
-  await run("POST checkout rejects ozow", async () => {
-    const { res, data } = await jsonFetch("/api/checkout", {
+  for (const p of ["/checkout/ozow", "/api/webhooks/ozow", "/api/checkout/ozow/confirm"]) {
+    await run(`GONE ${p}`, async () => {
+      const res = await fetch(`${base}${p}`, { method: p.startsWith("/api") ? "POST" : "GET" });
+      assert(res.status === 404 || res.status === 405, `expected gone, got ${res.status}`);
+      return String(res.status);
+    });
+  }
+
+  log("\nC) Money cannot be invented");
+
+  await run("Orders cannot be created at a client-chosen price", async () => {
+    const { res, data } = await jsonFetch("/api/bookings", {
+      method: "POST",
+      body: JSON.stringify({ type: "RIDE", total: 1, pickup: {}, dropoff: {} }),
+    });
+    assert(res.status === 405, `expected 405, got ${res.status}`);
+    assert(String(data.error || "").includes("quote"), `unexpected message: ${data.error}`);
+    return "refused";
+  });
+
+  await run("A quote requires a signed-in customer", async () => {
+    for (const path of ["/api/transport/quote", "/api/agent/quote"]) {
+      const { res } = await jsonFetch(path, { method: "POST", body: JSON.stringify({}) });
+      assert(res.status === 401, `${path} returned ${res.status}`);
+    }
+    return "401 on both";
+  });
+
+  await run("Checkout requires a signed-in owner", async () => {
+    const { res } = await jsonFetch("/api/checkout", {
+      method: "POST",
+      body: JSON.stringify({ bookingId: "anything", provider: "demo" }),
+    });
+    assert(res.status === 401, `expected 401, got ${res.status}`);
+    return "401";
+  });
+
+  await run("Retired payment rail stays rejected", async () => {
+    const { res } = await jsonFetch("/api/checkout", {
       method: "POST",
       body: JSON.stringify({ bookingId: "fake", provider: "ozow" }),
     });
-    // 400 ozow rejected, or 404 booking not found after ozow check — accept either if message mentions ozow
-    assert(res.status === 400 || res.status === 404, `status ${res.status}`);
-    if (res.status === 400) {
-      assert(
-        String(data.error || "").toLowerCase().includes("ozow") ||
-          String(data.error || "").includes("not supported"),
-        `unexpected error: ${data.error}`,
-      );
-    }
+    assert([400, 401, 404].includes(res.status), `status ${res.status}`);
     return String(res.status);
   });
 
-  // ─── C. Register three roles ─────────────────────────────
-  log("\nC) Onboard register (customer · general · merchant)");
+  log("\nD) Locked things are locked");
 
-  const customerEmail = `e2e.customer+${stamp}@nowww.local`;
-  const driverEmail = `e2e.general+${stamp}@nowww.local`;
-  const merchantEmail = `e2e.merchant+${stamp}@nowww.local`;
-
-  let customerId = "";
-  let driverUserId = "";
-  let merchantUserId = "";
-
-  await run("Register customer", async () => {
-    const { res, data } = await jsonFetch("/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify({
-        name: "E2E Customer",
-        email: customerEmail,
-        phone: `+2781${String(stamp).slice(-7)}`,
-        role: "USER",
-        city: "Durban",
-      }),
+  const locked = [
+    "/api/stats", "/api/users", "/api/notifications", "/api/customer/bookings",
+    "/api/drivers/jobs", "/api/drivers/me", "/api/drivers/earnings", "/api/devices",
+    "/api/support", "/api/vendors/products", "/api/vendors/me",
+    "/api/admin/approvals", "/api/admin/payments", "/api/admin/audit",
+    "/api/admin/operations", "/api/admin/support", "/api/admin/analytics",
+    "/api/cron/recovery",
+  ];
+  for (const path of locked) {
+    await run(`LOCKED ${path}`, async () => {
+      const { res } = await jsonFetch(path);
+      assert(res.status === 401 || res.status === 403, `expected lock, got ${res.status}`);
+      return String(res.status);
     });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    const user = data.user as { id: string };
-    assert(user?.id, "no user id");
-    customerId = user.id;
-    return customerId.slice(0, 10);
-  });
+  }
 
-  await run("Register General", async () => {
-    const { res, data } = await jsonFetch("/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify({
-        name: "E2E General",
-        email: driverEmail,
-        phone: `+2782${String(stamp).slice(-7)}`,
-        role: "DRIVER",
-        city: "Durban",
-        vehicle: "Toyota E2E · ND 999",
-        vehicleType: "go",
-      }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    const user = data.user as { id: string };
-    assert(user?.id, "no user id");
-    driverUserId = user.id;
-    return driverUserId.slice(0, 10);
-  });
-
-  await run("Register merchant", async () => {
-    const { res, data } = await jsonFetch("/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify({
-        name: "E2E Owner",
-        email: merchantEmail,
-        phone: `+2783${String(stamp).slice(-7)}`,
-        role: "VENDOR",
-        businessName: `E2E Liquor ${stamp}`,
-        city: "Durban",
-        services: ["LIQUOR", "GROCERY", "DELIVERY"],
-      }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    const user = data.user as { id: string };
-    assert(user?.id, "no user id");
-    merchantUserId = user.id;
-    return merchantUserId.slice(0, 10);
-  });
-
-  const driverHeaders = {
-    "X-Nowww-User-Id": driverUserId,
-    "X-Nowww-Email": driverEmail,
-  };
-  const merchantHeaders = {
-    "X-Nowww-User-Id": merchantUserId,
-    "X-Nowww-Email": merchantEmail,
-  };
-  const customerHeaders = {
-    "X-Nowww-User-Id": customerId,
-    "X-Nowww-Email": customerEmail,
-  };
-
-  await run("General go ONLINE", async () => {
-    const { res, data } = await jsonFetch("/api/drivers/me", {
-      method: "PATCH",
-      headers: driverHeaders,
-      body: JSON.stringify({
-        status: "ONLINE",
-        currentLat: -29.73,
-        currentLng: 31.06,
-      }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    return "ONLINE";
-  });
-
-  await run("Merchant add product", async () => {
-    const { res, data } = await jsonFetch("/api/vendors/products", {
-      method: "POST",
-      headers: merchantHeaders,
-      body: JSON.stringify({
-        name: "E2E Dry Gin 750ml",
-        price: 249,
-        category: "Liquor",
-      }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    return "product added";
-  });
-
-  // ─── D. Ride booking lifecycle ───────────────────────────
-  log("\nD) Ride booking → pay → assign → arrive → OTP complete");
-
-  let rideId = "";
-  let rideOtp = "";
-
-  await run("Create RIDE booking", async () => {
-    const { res, data } = await jsonFetch("/api/bookings", {
-      method: "POST",
-      body: JSON.stringify({
-        type: "RIDE",
-        total: 165,
-        userName: "E2E Rider",
-        userEmail: customerEmail,
-        userPhone: `+2781${String(stamp).slice(-7)}`,
-        pickup: { address: "Umhlanga Ridge", lat: -29.725, lng: 31.065 },
-        dropoff: { address: "King Shaka Airport", lat: -29.614, lng: 31.119 },
-        aiAgentLog: { source: "e2e-platform" },
-      }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    const booking = data.booking as {
-      id: string;
-      otpCode?: string;
-      userId?: string;
-      notify?: { driversNotified?: number };
-    };
-    assert(booking?.id, "no booking id");
-    rideId = booking.id;
-    rideOtp = booking.otpCode || "";
-    assert(rideOtp && rideOtp.length === 4, `bad otp: ${rideOtp}`);
-    return `${rideId.slice(0, 10)}… otp=${rideOtp} drivers=${booking.notify?.driversNotified ?? "?"}`;
-  });
-
-  await run("Demo pay ride", async () => {
-    const { res, data } = await jsonFetch("/api/checkout", {
-      method: "POST",
-      body: JSON.stringify({ bookingId: rideId, provider: "demo" }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    assert(data.mode === "demo", `mode=${data.mode}`);
-    assert(data.url, "no success url");
-    return "PAID (demo)";
-  });
-
-  await run("Ride stays claimable (PENDING)", async () => {
-    const { res, data } = await jsonFetch(`/api/bookings/${rideId}`);
-    assert(res.ok, `status ${res.status}`);
-    const booking = data.booking as { status: string; paymentStatus: string };
-    assert(booking.paymentStatus === "PAID", `payment=${booking.paymentStatus}`);
-    // Critical: must NOT jump to ASSIGNED without a General
-    assert(
-      booking.status === "PENDING" || booking.status === "ASSIGNED",
-      `status=${booking.status}`,
-    );
-    // If ASSIGNED only ok if driver attached — paid alone should be PENDING
-    if (booking.status === "ASSIGNED") {
-      const b = data.booking as { driverId?: string | null };
-      assert(b.driverId, "ASSIGNED without driverId");
-    } else {
-      assert(booking.status === "PENDING", "expected PENDING after pay");
-    }
-    return `${booking.status}/${booking.paymentStatus}`;
-  });
-
-  await run("General sees open jobs", async () => {
-    const { res, data } = await jsonFetch("/api/drivers/jobs", {
-      headers: driverHeaders,
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    const jobs = data.jobs as Array<{ id: string; paymentStatus?: string }>;
-    assert(Array.isArray(jobs), "no jobs array");
-    const found = jobs.find((j) => j.id === rideId);
-    assert(found, `ride ${rideId.slice(0, 8)} not in open jobs`);
-    assert(found.paymentStatus === "PAID", `job payment=${found.paymentStatus}`);
-    return `open=${jobs.length} paid first ok`;
-  });
-
-  await run("General accept ride", async () => {
-    const { res, data } = await jsonFetch("/api/drivers/jobs", {
-      method: "POST",
-      headers: driverHeaders,
-      body: JSON.stringify({ action: "accept", bookingId: rideId }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    const booking = data.booking as { status: string };
-    assert(booking.status === "ASSIGNED", `status=${booking.status}`);
-    return "ASSIGNED";
-  });
-
-  await run("General start trip", async () => {
-    const { res, data } = await jsonFetch("/api/drivers/jobs", {
-      method: "POST",
-      headers: driverHeaders,
-      body: JSON.stringify({ action: "start", bookingId: rideId }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    assert((data.booking as { status: string }).status === "IN_PROGRESS", "not IN_PROGRESS");
-    return "IN_PROGRESS";
-  });
-
-  await run("General mark outside (ARRIVED)", async () => {
-    const { res, data } = await jsonFetch("/api/drivers/jobs", {
-      method: "POST",
-      headers: driverHeaders,
-      body: JSON.stringify({ action: "arrive", bookingId: rideId }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    assert((data.booking as { status: string }).status === "ARRIVED", "not ARRIVED");
-    return "ARRIVED";
-  });
-
-  await run("Complete without OTP fails", async () => {
-    const { res, data } = await jsonFetch("/api/drivers/jobs", {
-      method: "POST",
-      headers: driverHeaders,
-      body: JSON.stringify({ action: "complete", bookingId: rideId }),
-    });
-    assert(res.status === 400, `expected 400 got ${res.status}`);
-    assert(data.requiresOtp === true || String(data.error || "").includes("OTP"), "should require OTP");
-    return "blocked";
-  });
-
-  await run("Complete with OTP", async () => {
-    const { res, data } = await jsonFetch("/api/drivers/jobs", {
-      method: "POST",
-      headers: driverHeaders,
-      body: JSON.stringify({
-        action: "complete",
-        bookingId: rideId,
-        otp: rideOtp,
-      }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    assert((data.booking as { status: string }).status === "COMPLETED", "not COMPLETED");
-    return "COMPLETED";
-  });
-
-  await run("Track page live", async () => {
-    const res = await fetch(`${base}/track/${rideId}`);
-    assert(res.ok, `status ${res.status}`);
-    return "200";
-  });
-
-  await run("Live tracking API", async () => {
-    const { res, data } = await jsonFetch(`/api/drivers/live?bookingId=${rideId}`);
-    assert(res.ok, `status ${res.status}`);
-    assert(Array.isArray(data.drivers), "no drivers array");
-    return `pins=${(data.drivers as unknown[]).length}`;
-  });
-
-  // ─── E. Commerce order + merchant ack ────────────────────
-  log("\nE) Liquor order → merchant prepare → customer alerts");
-
-  let orderId = "";
-  let orderOtp = "";
-
-  await run("Create LIQUOR order", async () => {
-    const { res, data } = await jsonFetch("/api/bookings", {
-      method: "POST",
-      body: JSON.stringify({
-        type: "LIQUOR",
-        total: 320,
-        userName: "E2E Shopper",
-        userEmail: customerEmail,
-        pickup: { address: "Merchant pick", lat: -29.74, lng: 31.05 },
-        dropoff: { address: "Home Durban North", lat: -29.78, lng: 31.04 },
-      }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    const booking = data.booking as {
-      id: string;
-      otpCode?: string;
-      notify?: { merchantsNotified?: number; driversNotified?: number };
-    };
-    assert(booking?.id, "no order id");
-    orderId = booking.id;
-    orderOtp = booking.otpCode || "";
-    return `${orderId.slice(0, 10)}… merchants=${booking.notify?.merchantsNotified ?? "?"}`;
-  });
-
-  await run("Demo pay liquor order", async () => {
-    const { res, data } = await jsonFetch("/api/checkout", {
-      method: "POST",
-      body: JSON.stringify({ bookingId: orderId, provider: "demo" }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    return "PAID";
-  });
-
-  await run("Merchant demand includes order", async () => {
-    const { res, data } = await jsonFetch("/api/vendors/me", {
-      headers: merchantHeaders,
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    const demand = (data.recentDemand || []) as Array<{ id: string }>;
-    // may or may not include depending on services match — try ack either way
-    const found = demand.some((d) => d.id === orderId);
-    return found ? "in demand" : `demand=${demand.length} (ack still attempted)`;
-  });
-
-  await run("Merchant Accept & prepare", async () => {
-    const { res, data } = await jsonFetch("/api/vendors/orders/ack", {
-      method: "POST",
-      headers: merchantHeaders,
-      body: JSON.stringify({ bookingId: orderId }),
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    return String(data.message || "ok");
-  });
-
-  await run("Customer bookings list", async () => {
-    const { res, data } = await jsonFetch("/api/customer/bookings", {
-      headers: customerHeaders,
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    const bookings = data.bookings as Array<{ id: string }>;
-    assert(Array.isArray(bookings), "no bookings");
-    // guest email may map to same user as register — soft check
-    return `count=${bookings.length}`;
-  });
-
-  // ─── F. Notifications ────────────────────────────────────
-  log("\nF) Notifications API (role fanout)");
-
-  await run("Customer notifications", async () => {
-    const { res, data } = await jsonFetch("/api/notifications?take=20", {
-      headers: customerHeaders,
-    });
-    assert(res.ok, `${res.status} ${data.error || ""}`);
-    const list = data.notifications as Array<{ type: string; title: string }>;
-    assert(Array.isArray(list), "no notifications");
-    // Prefer seeing payment or booking types if user linked
-    return `count=${list.length} unread=${data.unreadCount}`;
-  });
-
-  await run("General notifications", async () => {
-    const { res, data } = await jsonFetch("/api/notifications?take=20", {
-      headers: driverHeaders,
-    });
-    assert(res.ok, `${res.status}`);
-    const list = data.notifications as Array<{ type: string }>;
-    const types = list.map((n) => n.type);
-    const hasJob =
-      types.includes("JOB_REQUEST") ||
-      types.includes("JOB_PAID") ||
-      types.includes("JOB_ACCEPTED") ||
-      types.includes("JOB_COMPLETED");
-    // Soft: online general should have received something during run
-    return `count=${list.length} jobish=${hasJob}`;
-  });
-
-  await run("Merchant notifications", async () => {
-    const { res, data } = await jsonFetch("/api/notifications?take=20", {
-      headers: merchantHeaders,
-    });
-    assert(res.ok, `${res.status}`);
-    const list = data.notifications as Array<{ type: string }>;
-    const types = list.map((n) => n.type);
-    const hasOrder =
-      types.includes("ORDER_PLACED") ||
-      types.includes("ORDER_PAID") ||
-      types.some((t) => t.startsWith("MERCHANT_"));
-    return `count=${list.length} orderish=${hasOrder}`;
-  });
-
-  // ─── G. Security / isolation ─────────────────────────────
-  log("\nG) Security & isolation");
-
-  await run("Anonymous bookings empty", async () => {
+  await run("Anonymous order list is empty and carries no handover codes", async () => {
     const { res, data } = await jsonFetch("/api/bookings?take=5");
     assert(res.ok, `status ${res.status}`);
-    const bookings = data.bookings as unknown[];
-    assert(Array.isArray(bookings), "no array");
-    if (data.scope === "anonymous") {
-      assert(bookings.length === 0, "anonymous list not empty");
-    }
-    for (const b of bookings as Array<{ otpCode?: string }>) {
-      assert(!b.otpCode, "otp leaked in list");
-    }
-    return `scope=${data.scope || "n/a"}`;
+    const bookings = (data.bookings || []) as Array<{ otpCode?: string }>;
+    if (data.scope === "anonymous") assert(bookings.length === 0, "anonymous list not empty");
+    for (const b of bookings) assert(!b.otpCode, "handover code leaked in a list");
+    return `scope=${data.scope}`;
   });
 
-  await run("Admin stats locked", async () => {
-    const { res } = await jsonFetch("/api/stats");
-    assert(res.status === 401 || res.status === 403, `expected lock got ${res.status}`);
-    return String(res.status);
-  });
-
-  await run("Admin users locked", async () => {
-    const { res } = await jsonFetch("/api/users");
-    assert(res.status === 401 || res.status === 403, `expected lock got ${res.status}`);
-    return String(res.status);
-  });
-
-  await run("Public catalog", async () => {
-    const { res, data } = await jsonFetch("/api/vendors/catalog");
+  await run("Public catalogue responds and is rate limited", async () => {
+    const { res } = await jsonFetch("/api/vendors/catalog");
     assert(res.ok, `status ${res.status}`);
-    return `ok`;
+    // Spend the allowance from one address and confirm the limiter engages.
+    let refused = 0;
+    for (let i = 0; i < 75; i++) {
+      const probe = await fetch(`${base}/api/vendors/catalog`, {
+        headers: { "x-forwarded-for": "203.0.113.250" },
+      });
+      if (probe.status === 429) refused++;
+    }
+    assert(refused > 0, "the public catalogue accepted 75 rapid requests unthrottled");
+    return `${refused} refused after the allowance`;
   });
 
-  await run("Ride estimate", async () => {
+  await run("Legacy ride estimate is marked non-bookable", async () => {
     const { res, data } = await jsonFetch("/api/ride/estimate", {
       method: "POST",
       body: JSON.stringify({
@@ -602,102 +214,20 @@ async function main() {
         dropoff: { lat: -29.614, lng: 31.119 },
       }),
     });
-    // Some envs return products list; accept 200
     assert(res.ok, `${res.status} ${data.error || ""}`);
-    return "ok";
+    assert(data.bookable === false, "a planning estimate must say it is not bookable");
+    return "bookable=false";
   });
 
-  // ─── H. Optional DB deep assertions ──────────────────────
-  if (process.env.DATABASE_URL) {
-    log("\nH) DB deep assertions (DATABASE_URL)");
-    const adapter = new PrismaPg({
-      connectionString: process.env.DATABASE_URL,
-    });
-    const prisma = new PrismaClient({ adapter });
-    try {
-      await run("DB: ride COMPLETED + PAID", async () => {
-        const b = await prisma.booking.findUnique({ where: { id: rideId } });
-        assert(b, "ride missing");
-        assert(b.status === "COMPLETED", `status=${b.status}`);
-        assert(b.paymentStatus === "PAID", `pay=${b.paymentStatus}`);
-        assert(b.otpVerified === true, "otp not verified");
-        return "ok";
-      });
-
-      await run("DB: customer PAYMENT_RECEIVED", async () => {
-        // booking may have created guest user with same email
-        const users = await prisma.user.findMany({
-          where: { email: customerEmail },
-        });
-        assert(users.length >= 1, "customer user missing");
-        const notifs = await prisma.notification.findMany({
-          where: {
-            userId: { in: users.map((u) => u.id) },
-            type: { in: ["PAYMENT_RECEIVED", "BOOKING_CREATED", "MERCHANT_ACCEPTED"] },
-          },
-          take: 20,
-        });
-        assert(notifs.length > 0, "no customer lifecycle notifs");
-        return `types=${[...new Set(notifs.map((n) => n.type))].join(",")}`;
-      });
-
-      await run("DB: general JOB_PAID or JOB_REQUEST", async () => {
-        const notifs = await prisma.notification.findMany({
-          where: {
-            userId: driverUserId,
-            type: { in: ["JOB_REQUEST", "JOB_PAID", "JOB_ACCEPTED", "JOB_COMPLETED"] },
-            createdAt: { gte: new Date(stamp - 60_000) },
-          },
-        });
-        assert(notifs.length > 0, "general got no job notifs");
-        return notifs.map((n) => n.type).join(",");
-      });
-
-      await run("DB: merchant ORDER_PAID or ORDER_PLACED", async () => {
-        const notifs = await prisma.notification.findMany({
-          where: {
-            userId: merchantUserId,
-            type: { in: ["ORDER_PLACED", "ORDER_PAID"] },
-            createdAt: { gte: new Date(stamp - 60_000) },
-          },
-        });
-        assert(notifs.length > 0, "merchant got no order notifs");
-        return notifs.map((n) => n.type).join(",");
-      });
-
-      await run("DB: liquor order after merchant ack", async () => {
-        const b = await prisma.booking.findUnique({ where: { id: orderId } });
-        assert(b, "order missing");
-        assert(b.paymentStatus === "PAID", `pay=${b.paymentStatus}`);
-        // merchant ack may set IN_PROGRESS from PENDING
-        assert(
-          ["PENDING", "IN_PROGRESS", "ASSIGNED"].includes(b.status),
-          `status=${b.status}`,
-        );
-        return `${b.status}/${b.paymentStatus}`;
-      });
-    } finally {
-      await prisma.$disconnect();
-    }
-  } else {
-    log("\nH) Skipped DB deep assertions (no DATABASE_URL)");
-  }
-
-  // ─── Summary ─────────────────────────────────────────────
   log("\n═══ RESULTS ═══");
   const failed = results.filter((r) => !r.ok);
-  const passed = results.filter((r) => r.ok);
-  for (const r of results) {
-    if (!r.ok) log(`FAIL  ${r.name}: ${r.detail}`);
-  }
+  for (const r of failed) log(`FAIL  ${r.name}: ${r.detail}`);
+  log(`\n${results.length - failed.length} passed · ${failed.length} failed · ${results.length} total`);
   log(
-    `\n${passed.length} passed · ${failed.length} failed · ${results.length} total`,
+    "\nNot covered here: payment, dispatch, handover and tracking. Those need a" +
+      "\nreal card, a real handset and two people. See PILOT_DRY_RUN.md.",
   );
-  if (failed.length) {
-    process.exit(1);
-  }
-  log("\nALL PLATFORM E2E CHECKS PASSED");
-  process.exit(0);
+  process.exit(failed.length ? 1 : 0);
 }
 
 main().catch((e) => {

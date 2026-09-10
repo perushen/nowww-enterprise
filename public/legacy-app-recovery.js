@@ -13,7 +13,7 @@
       sessionStorage.setItem('nowww-cache-recovered', '20260908');
       location.reload();
     }
-  } catch (_) {
+  } catch {
     if (manual) document.getElementById('recovery-status').textContent = 'Automatic refresh could not finish. Close this tab and reopen nowww.co.za.';
   }
 })();
