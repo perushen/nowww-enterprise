@@ -1,0 +1,183 @@
+README.md:14:| Auth | Supabase Auth (`@supabase/ssr`) + demo local session |
+README.md:15:| Pay | Stripe Checkout + webhooks (demo pay without keys) |
+README.md:62:| Supabase | Local demo sign-in session |
+README.md:63:| Stripe | Demo pay marks booking `PAID` |
+README.md:64:| Mapbox | Map placeholder + plain address fields |
+README.md:78:| `/auth/sign-in` | Supabase or demo auth |
+README.md:82:| `/checkout/success` | Stripe / demo success |
+README.md:94:| POST | `/api/checkout` | Stripe session or demo pay |
+README.md:133:| `npm run db:seed` | Seed demo data |
+docs\CURRENT_STATE_AUDIT.md:13:  API --> Auth[Supabase auth + unsafe demo fallback]
+docs\CURRENT_STATE_AUDIT.md:15:  API --> Pay[Stripe Checkout and webhooks / demo payments]
+docs\CURRENT_STATE_AUDIT.md:40:| Cart / checkout | BROKEN | `/api/bookings` trusts client totals; checkout accepts demo settlement |
+docs\CURRENT_STATE_AUDIT.md:45:| Tracking | MOCKED | Driver endpoint simulates motion and exposes positions/booking without auth |
+docs\CURRENT_STATE_AUDIT.md:50:| Admin / enterprise | BROKEN | Demo bypass and default email allowlist; unsafe identity impacts authorization |
+docs\CURRENT_STATE_AUDIT.md:60:| AUTH-01 | Critical / P0 | `lib/auth/identity.ts`, `lib/auth/admin.ts`, Supabase middleware | Fail closed; require verified session; disable deployed demo identities/admin bypass |
+docs\CURRENT_STATE_AUDIT.md:63:| PAY-01 | Critical / P0 | checkout, payments, confirm | Disable deployed demo settlement; validate actor, provider paid status, amount, currency, booking linkage |
+docs\CURRENT_STATE_AUDIT.md:74:The baseline typecheck ran successfully. Baseline lint failed with 32 errors and 19 warnings. Build, authenticated integration, migrations, provider settlement, tenant isolation, backups and real delivery have not yet been verified. Existing `scripts/e2e-platform.ts` defaults to production and creates demo actors and transactions; it cannot establish production readiness safely as written.
+docs\OPS.md:37:{ "bookingId": "...", "provider": "stripe" | "demo" | "auto" }
+docs\OPS.md:40:UI uses **Stripe cards (ZAR)** when configured; otherwise demo pay.
+docs\OPS.md:76:| No Supabase (local) | Admin open (local demo) |
+docs\OPS.md:79:| `ENTERPRISE_DEMO=true` | Open admin even on production (sales demos only) |
+docs\OPS.md:85:1. Ensure `ENTERPRISE_DEMO` is **unset** (production locks admin automatically)
+lib\env.ts:87:      detail: f.ai ? "XAI_API_KEY live" : "Demo UI works; set XAI_API_KEY for real AI",
+lib\env.ts:103:        : "Demo pay works without keys",
+lib\env.ts:111:        : "Demo local session; set Supabase URL + anon key",
+scripts\smoke.ts:110:      // 200 when ADMIN_ALLOW_PUBLIC / local demo; 401 when enterprise-locked
+scripts\smoke.ts:132:      // Public admin demo mode only
+mobile\app\track.tsx:62:      if (data.mode === "demo") {
+mobile\app\track.tsx:63:        Alert.alert("Paid (demo)", "Booking marked paid");
+mobile\app\track.tsx:84:        placeholder="Booking id"
+mobile\app\track.tsx:85:        placeholderTextColor={colors.muted}
+mobile\app\index.tsx:72:            placeholder="What do you need right now?"
+mobile\app\index.tsx:73:            placeholderTextColor={colors.muted}
+scripts\go-live.md:9:- Demo pay / demo auth
+mobile\app\ride.tsx:50:        placeholderTextColor={colors.muted}
+mobile\app\ride.tsx:57:        placeholderTextColor={colors.muted}
+lib\tech-brief.ts:123:    evidence: "Keys + webhook live; demo fallback; Ozow removed",
+lib\tech-brief.ts:144:    { layer: "Auth", tech: "Supabase Auth (magic link / password) + demo headers" },
+lib\tech-brief.ts:155:    "PaymentStatus + Stripe / demo rails",
+components\wow\command-palette.tsx:146:                placeholder="Search rides, food, portals…"
+components\wow\command-palette.tsx:147:                className="h-9 flex-1 bg-transparent text-sm outline-none placeholder:text-zinc-500"
+docs\PLATFORM_TECHNICAL_DOCUMENT.md:40:- Stripe card checkout (demo fallback for non-card testing)
+docs\PLATFORM_TECHNICAL_DOCUMENT.md:71:| Payments | Stripe Checkout + signed webhooks (ZAR cards); demo pay for pilot drills |
+docs\PLATFORM_TECHNICAL_DOCUMENT.md:105:- Enterprise demo open-admin flag must remain unset in production  
+lib\supabase\middleware.ts:1:import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
+lib\supabase\middleware.ts:13:  return process.env.ADMIN_REQUIRE_AUTH === "true" || !isLocalDemoAllowed() ||
+lib\store.ts:124:/** Authenticated fetch with demo identity headers */
+scripts\seed.ts:2: * Seed demo data: npx tsx scripts/seed.ts
+lib\auth\identity.ts:1:import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
+lib\auth\identity.ts:14:  mode: "supabase" | "demo";
+lib\auth\identity.ts:18: * Resolve the current actor from Supabase session or demo headers.
+lib\auth\identity.ts:19: * Demo headers (set by client portals when Supabase is off):
+lib\auth\identity.ts:48:      return null; // Authentication failures must never become demo sessions.
+lib\auth\identity.ts:52:  if (hasSupabase() || !isLocalDemoAllowed()) return null;
+lib\auth\identity.ts:54:  // 2) Explicit local demo identity headers
+lib\auth\identity.ts:67:        mode: "demo",
+lib\auth\identity.ts:81:        mode: "demo",
+lib\auth\demo-policy.ts:1:/** Demo identities and payments are opt-in and local only. */
+lib\auth\demo-policy.ts:2:export function isLocalDemoAllowed() {
+lib\auth\demo-policy.ts:6:    process.env.ENTERPRISE_DEMO === "true"
+lib\auth\admin.ts:1:import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
+lib\auth\admin.ts:17:    !hasSupabase() && isLocalDemoAllowed();
+lib\auth\admin.ts:29:  // Demo header identity with ADMIN role (local / smoke)
+lib\payments.ts:1:import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
+lib\payments.ts:7:export type PaymentProvider = "stripe" | "demo" | "auto";
+lib\payments.ts:20:export function availablePaymentProviders(): Array<"stripe" | "demo"> {
+lib\payments.ts:21:  const list: Array<"stripe" | "demo"> = [];
+lib\payments.ts:23:  if (isLocalDemoAllowed()) list.push("demo");
+lib\payments.ts:29:): "stripe" | "demo" {
+lib\payments.ts:33:  if ((r === "stripe" || r === "demo") && available.includes(r)) return r;
+lib\payments.ts:42:  mode: "demo" | "stripe" | "webhook";
+lib\payments.ts:45:  if (opts.mode === "demo" && !isLocalDemoAllowed()) throw new Error("Demo payments disabled");
+lib\payments.ts:60:        "demo",
+app\api\health\route.ts:64:            "ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock",
+app\api\checkout\route.ts:18: * body: { bookingId: string, provider?: "stripe" | "demo" | "auto" }
+app\api\checkout\route.ts:22: *  - demo:   { mode: "demo", url }
+app\api\checkout\route.ts:57:          error: "Ozow is no longer supported. Use stripe or demo.",
+app\api\checkout\route.ts:67:    if (body.provider && body.provider !== "auto" && body.provider !== "demo") {
+app\api\checkout\route.ts:79:    if (provider === "demo") {
+app\api\checkout\route.ts:82:        mode: "demo",
+app\api\checkout\route.ts:83:        provider: "demo",
+app\api\checkout\route.ts:86:        mode: "demo",
+app\api\checkout\route.ts:87:        provider: "demo",
+app\api\checkout\route.ts:90:        url: `${appUrl()}/checkout/success?booking_id=${bookingId}&demo=1&provider=demo`,
+app\api\bookings\[id]\otp\route.ts:17: * - resend: regenerate OTP and notify customer (demo)
+app\api\bookings\[id]\otp\route.ts:51:      // Customer or open demo: allow resend for active trips
+app\api\bookings\[id]\otp\route.ts:69:      // Only return full OTP to the customer (or demo without identity)
+lib\notifications.ts:346: * After Stripe / demo payment settles — alert all three ecosystems.
+lib\notifications.ts:359:      : opts.provider === "demo"
+lib\notifications.ts:360:        ? "demo"
+app\api\bookings\route.ts:79:    // Explicit public-admin demo mode (local / ENTERPRISE_DEMO only)
+app\api\auth\register\route.ts:1:import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
+app\api\auth\register\route.ts:16: * Works with Supabase (when configured) or pure demo Prisma accounts.
+app\api\auth\register\route.ts:73:    let mode: "supabase" | "demo" = "demo";
+app\api\auth\register\route.ts:101:    } else if (!isLocalDemoAllowed()) {
+scripts\pilot-ready.ts:341:      body: JSON.stringify({ bookingId, provider: "demo" }),
+scripts\pilot-ready.ts:346:      "Demo payment settles",
+scripts\pilot-ready.ts:347:      res.ok && data.mode === "demo",
+scripts\pilot-ready.ts:490:      body: JSON.stringify({ bookingId: orderId, provider: "demo" }),
+components\agent\agent-order.tsx:240:              placeholder="Message Noah… (e.g. sushi + ride home)"
+components\agent\agent-order.tsx:241:              className="flex-1 rounded-2xl border border-white/20 bg-black px-4 py-3 text-base outline-none transition placeholder:text-white/30 focus:border-primary sm:px-6 sm:py-4 sm:text-lg"
+components\admin\sidebar.tsx:23:  /** TEMP: public brief (no admin lock) - remove when archived */
+components\admin\sidebar.tsx:28:    temp: true,
+components\admin\sidebar.tsx:44:        {nav.map(({ href, label, icon: Icon, exact, temp }) => {
+components\admin\sidebar.tsx:61:              {temp ? (
+components\admin\sidebar.tsx:63:                  Temp
+components\pay\checkout-button.tsx:7:type Provider = "stripe" | "demo";
+components\pay\checkout-button.tsx:19:  const [available, setAvailable] = useState<Provider[]>(["demo"]);
+components\pay\checkout-button.tsx:20:  const [provider, setProvider] = useState<Provider>("demo");
+components\pay\checkout-button.tsx:30:        const list = (data.available || ["demo"]) as Provider[];
+components\pay\checkout-button.tsx:41:          setProvider("demo");
+components\pay\checkout-button.tsx:45:        if (!cancelled) setAvailable(["demo"]);
+components\pay\checkout-button.tsx:78:      {available.includes("demo") && !available.includes("stripe") && (
+components\pay\checkout-button.tsx:80:          Demo pay (add Stripe keys for live card payments)
+components\pay\checkout-button.tsx:96:        {provider === "stripe" ? "Pay with card" : "Pay now (demo)"}
+app\auth\sign-in\page.tsx:165:              : "Demo mode: local session (add Supabase keys for real auth)"}
+app\auth\sign-in\page.tsx:215:                placeholder="Thabo Mokoena"
+app\auth\sign-in\page.tsx:227:              placeholder="you@email.com"
+app\auth\sign-in\page.tsx:255:                placeholder="••••••••"
+app\auth\sign-in\page.tsx:269:                placeholder="+27 82 000 0000"
+app\checkout\success\page.tsx:15:  const demo = params.get("demo") === "1";
+app\checkout\success\page.tsx:24:      if (demo && bookingIdParam) {
+app\checkout\success\page.tsx:27:        setMessage("Demo payment recorded — Generals and stores were notified");
+app\checkout\success\page.tsx:55:  }, [sessionId, bookingIdParam, demo]);
+scripts\e2e-platform.ts:158:      available.includes("stripe") || available.includes("demo"),
+scripts\e2e-platform.ts:167:      body: JSON.stringify({ bookingId: "fake", provider: "ozow" }),
+scripts\e2e-platform.ts:325:  await run("Demo pay ride", async () => {
+scripts\e2e-platform.ts:328:      body: JSON.stringify({ bookingId: rideId, provider: "demo" }),
+scripts\e2e-platform.ts:331:    assert(data.mode === "demo", `mode=${data.mode}`);
+scripts\e2e-platform.ts:333:    return "PAID (demo)";
+scripts\e2e-platform.ts:472:  await run("Demo pay liquor order", async () => {
+scripts\e2e-platform.ts:475:      body: JSON.stringify({ bookingId: orderId, provider: "demo" }),
+app\tech-brief\page.tsx:20:              Temp
+app\driver\page.tsx:340:                          placeholder="····"
+app\merchant\page.tsx:238:                placeholder="Product name"
+app\merchant\page.tsx:245:                placeholder="Price (ZAR)"
+components\onboarding\merchant-onboarding.tsx:217:          <Field label="Phone" value={phone} onChange={setPhone} placeholder="+27…" />
+components\onboarding\merchant-onboarding.tsx:222:            placeholder="Glow Lab Umhlanga"
+components\onboarding\merchant-onboarding.tsx:228:            placeholder="Shop 12, Gateway…"
+components\onboarding\merchant-onboarding.tsx:250:              placeholder="Min 6 characters"
+components\onboarding\merchant-onboarding.tsx:282:            placeholder="08:00-20:00"
+components\onboarding\merchant-onboarding.tsx:288:            placeholder="FNB Business · nowww payouts"
+components\onboarding\merchant-onboarding.tsx:374:  placeholder,
+components\onboarding\merchant-onboarding.tsx:380:  placeholder?: string;
+components\onboarding\merchant-onboarding.tsx:390:        placeholder={placeholder}
+components\map\address-search.tsx:15:  placeholder?: string;
+components\map\address-search.tsx:33:  placeholder,
+components\map\address-search.tsx:64:        placeholder={placeholder}
+components\portals\register-form.tsx:102:          placeholder="+27…"
+components\portals\register-form.tsx:122:            placeholder="Min 6 characters"
+components\portals\register-form.tsx:134:            placeholder="FreshMart Umhlanga"
+components\portals\register-form.tsx:146:            placeholder="Toyota Corolla · ND 123 GP"
+components\portals\register-form.tsx:157:          : "Demo mode: account stored in Postgres (no password)"}
+components\onboarding\driver-onboarding.tsx:165:          "Demo mode: confirm documents on hand. Production can upload to secure storage.",
+components\onboarding\driver-onboarding.tsx:210:          <Field label="Phone" value={phone} onChange={setPhone} placeholder="+27…" />
+components\onboarding\driver-onboarding.tsx:231:              placeholder="Min 6 characters"
+components\onboarding\driver-onboarding.tsx:263:            <Field label="Make" value={make} onChange={setMake} placeholder="Toyota" />
+components\onboarding\driver-onboarding.tsx:264:            <Field label="Model" value={model} onChange={setModel} placeholder="Corolla" />
+components\onboarding\driver-onboarding.tsx:265:            <Field label="Year" value={year} onChange={setYear} placeholder="2020" />
+components\onboarding\driver-onboarding.tsx:266:            <Field label="Colour" value={color} onChange={setColor} placeholder="White" />
+components\onboarding\driver-onboarding.tsx:272:            placeholder="ND 123 GP"
+components\onboarding\driver-onboarding.tsx:348:  placeholder,
+components\onboarding\driver-onboarding.tsx:354:  placeholder?: string;
+components\onboarding\driver-onboarding.tsx:364:        placeholder={placeholder}
+components\onboarding\customer-onboarding.tsx:179:          <Field label="Phone" value={phone} onChange={setPhone} placeholder="+27…" />
+components\onboarding\customer-onboarding.tsx:186:              placeholder="Min 6 characters"
+components\onboarding\customer-onboarding.tsx:212:            placeholder="e.g. Umhlanga Rocks"
+components\onboarding\customer-onboarding.tsx:298:  placeholder,
+components\onboarding\customer-onboarding.tsx:305:  placeholder?: string;
+components\onboarding\customer-onboarding.tsx:316:        placeholder={placeholder}
+app\globals.css:320:.input-field::placeholder {
+components\home\product-frame.tsx:7:/** Premium device mock using real brand assets + live UI language */
+components\home\product-frame.tsx:110:              {/* Fake map strip */}
+app\orders\page.tsx:40:      // apiFetch attaches demo identity headers when signed in
+components\home\ai-command.tsx:184:            placeholder={focused ? "Tell Noah what you need…" : ""}
+components\home\ai-command.tsx:185:            className="absolute inset-0 h-full w-full bg-transparent text-[15px] outline-none placeholder:text-zinc-500 sm:text-base"
+app\order\page.tsx:336:              placeholder="What do you need?"
+app\ride\page.tsx:50:const MOCK_DRIVERS = [
+app\ride\page.tsx:84:  const [driver, setDriver] = useState<(typeof MOCK_DRIVERS)[0] | null>(null);
+app\ride\page.tsx:202:  // Matching animation → assign mock driver
+app\ride\page.tsx:213:        setDriver(MOCK_DRIVERS[Math.floor(Math.random() * MOCK_DRIVERS.length)]);
+app\ride\page.tsx:322:                      placeholder="Pickup location"
+app\ride\page.tsx:332:                      placeholder="Where to?"
