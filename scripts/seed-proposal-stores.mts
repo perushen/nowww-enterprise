@@ -230,7 +230,8 @@ async function main() {
     console.log(vendor.businessName + ": " + store.items.length + " items across " + aisles.join(", "));
   }
 
-  console.log("\nevery price above is indicative and was not supplied by the merchant");
+  console.log("
+not one price above is confirmed by the store it is listed under");
   console.log("pickup points are Umkomaas town centre, not the shop door - confirm before dispatch");
 }
 
