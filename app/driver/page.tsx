@@ -61,6 +61,8 @@ export default function DriverPortalPage() {
     id: string;
     vehicle: string;
     status: string;
+    approvalStatus?: string;
+    approvalNote?: string | null;
     bookings?: Job[];
   } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -195,6 +197,16 @@ export default function DriverPortalPage() {
   return (
     <PortalShell title="General" accent="#60a5fa" nav={nav}>
       <div className="space-y-8">
+        {driver && driver.approvalStatus !== "APPROVED" && (
+          <p className="card-surface p-4 text-sm" role="status">
+            {driver.approvalStatus === "SUSPENDED"
+              ? "Your account is suspended. You cannot go online or accept jobs. Contact NOWWW support."
+              : driver.approvalStatus === "REJECTED"
+                ? "Your application was not approved. Contact NOWWW support."
+                : "Application submitted — awaiting NOWWW approval. You cannot go online or receive jobs yet."}
+            {driver.approvalNote ? " Operator note: " + driver.approvalNote : ""}
+          </p>
+        )}
         <p className="text-sm text-muted" role="status">{gpsStatus} Keep this page open during your trip; background browser tracking is not guaranteed.</p>
         {/* Status bar - General home */}
         <div className="flex flex-wrap items-start justify-between gap-4">

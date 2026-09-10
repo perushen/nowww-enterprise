@@ -47,6 +47,8 @@ export default function MerchantPortalPage() {
     id: string;
     businessName: string;
     services: string[];
+    approvalStatus?: string;
+    approvalNote?: string | null;
     products?: Product[]; user?: { address?: Place };
   } | null>(null);
   const [demand, setDemand] = useState<
@@ -198,8 +200,19 @@ export default function MerchantPortalPage() {
             <li>{vendor?.user?.address?.address ? "✓ Pickup address saved" : "Pickup address required below"}</li>
             <li>{vendor?.products?.length ? `✓ ${vendor.products.length} products saved` : "Add your approved product list below"}</li>
             <li>{vendor?.products?.filter(p => p.available).length || 0} products visible to customers</li>
-            <li>Operational approval and test delivery: confirm with your NOWWW operator.</li>
+            <li>
+              {vendor?.approvalStatus === "APPROVED"
+                ? "✓ Approved by NOWWW — your catalogue is live"
+                : vendor?.approvalStatus === "SUSPENDED"
+                  ? "Account suspended. Contact your NOWWW operator."
+                  : vendor?.approvalStatus === "REJECTED"
+                    ? "Application not approved. Contact your NOWWW operator."
+                    : "Application submitted — awaiting NOWWW approval. Your catalogue is not yet visible to customers."}
+            </li>
           </ul>
+          {vendor?.approvalNote && (
+            <p className="mt-3 text-sm text-muted">Operator note: {vendor.approvalNote}</p>
+          )}
           <p className="mt-3 text-sm text-muted">New products start hidden. Publish only after checking names, prices and availability.</p>
         </section>
         {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
