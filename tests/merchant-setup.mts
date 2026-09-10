@@ -43,11 +43,11 @@ test("merchant pickup preserves onboarding metadata and rejects protected fields
  assert.equal((owner.address as unknown as {address:string}).address,"Store entrance");
 });
 
-test("public merchant discovery excludes stores with only hidden drafts",async()=>{
+test("public merchant discovery excludes unapproved stores and hidden drafts",async()=>{
  let query: Record<string,unknown> = {};
  Object.assign(db.vendor,{findMany:async(args:Record<string,unknown>)=>{query=args;return [];}});
  const {GET}=await import("../app/api/vendors/catalog/route");
  const result=await GET(new Request("https://nowww.invalid/api/vendors/catalog?service=GROCERY"));
  assert.equal(result.status,200);
- assert.deepEqual(query.where,{services:{has:"GROCERY"},products:{some:{available:true}}});
+ assert.deepEqual(query.where,{approvalStatus:"APPROVED",services:{has:"GROCERY"},products:{some:{available:true}}});
 });
