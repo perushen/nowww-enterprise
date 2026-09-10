@@ -126,7 +126,7 @@ async function main() {
   gate(
     "health.ai",
     "pilot",
-    "Grok / Noah AI",
+    "Vertex AI suggestions",
     flags.ai === true,
     `ai=${flags.ai}`,
   );

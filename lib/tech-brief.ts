@@ -46,7 +46,7 @@ export const CODE_MILESTONES: CodeMilestone[] = [
   },
   {
     id: 5,
-    title: "Universal order + Grok AI",
+    title: "Universal order + Vertex AI",
     status: "done",
     evidence: "/order, /api/ai/recommend, /api/agent/order",
   },
@@ -139,7 +139,7 @@ export const CODE_MILESTONES: CodeMilestone[] = [
 export const ARCHITECTURE = {
   stack: [
     { layer: "Web", tech: "Next.js App Router, Tailwind v4, Zustand" },
-    { layer: "AI", tech: "xAI Grok (OpenAI-compatible SDK)" },
+    { layer: "AI", tech: "Google Vertex AI (Gemini), Application Default Credentials" },
     { layer: "Database", tech: "PostgreSQL (Neon) + Prisma 7 (pg adapter)" },
     { layer: "Auth", tech: "Supabase Auth (magic link / password) + demo headers" },
     { layer: "Payments", tech: "Stripe Checkout + webhooks (ZAR cards)" },
@@ -160,7 +160,7 @@ export const ARCHITECTURE = {
     "Bulk APIs (/api/stats, /api/users, /api/vendors) require admin session",
     "GET /api/bookings scoped by identity (anonymous empty; self vs admin)",
     "OTP stripped from list/admin bulk payloads; revealed only to booking customer",
-    "Server secrets never shipped to client (Stripe, XAI, webhook signing)",
+    "Server secrets never shipped to client (Stripe, webhook signing); AI uses ADC, not a stored key",
   ],
 };
 
@@ -258,7 +258,7 @@ export const FUNDING = {
     {
       category: "Cloud, maps, AI, payments fees",
       base: 180_000,
-      notes: "Vercel, Neon, Mapbox, Grok, Stripe fees buffer, SMS",
+      notes: "Vercel, Neon, Mapbox, Vertex AI, Stripe fees buffer, SMS",
     },
     {
       category: "Ops base (South Coast)",

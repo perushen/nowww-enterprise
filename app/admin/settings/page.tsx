@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { hasMapbox, hasStripe, hasSupabase } from "@/lib/env";
+import { credentialSource, vertexConfigured } from "@/lib/ai/vertex";
 
 function Status({ ok, readyLabel = "Connected", waitLabel = "Not configured" }: {
   ok: boolean;
@@ -17,7 +18,8 @@ export default function AdminSettingsPage() {
   const supabase = hasSupabase();
   const stripe = hasStripe();
   const mapbox = hasMapbox();
-  const grok = Boolean(process.env.XAI_API_KEY);
+  const vertex = vertexConfigured();
+  const vertexAuth = credentialSource();
   const db = Boolean(process.env.DATABASE_URL);
 
   return (
@@ -52,8 +54,8 @@ export default function AdminSettingsPage() {
         <h2 className="font-semibold">Integrations</h2>
         <ul className="space-y-3 text-sm text-muted">
           <li className="flex justify-between border-b border-foreground/5 pb-3">
-            <span>Grok / SpaceXAI</span>
-            <Status ok={grok} readyLabel="Live" waitLabel="Missing XAI_API_KEY" />
+            <span>Vertex AI ({vertexAuth})</span>
+            <Status ok={vertex} readyLabel="Configured" waitLabel="Set GOOGLE_CLOUD_PROJECT + ADC" />
           </li>
           <li className="flex justify-between border-b border-foreground/5 pb-3">
             <span>Supabase Auth</span>

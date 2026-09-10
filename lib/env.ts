@@ -22,8 +22,20 @@ export function hasMapbox() {
   return Boolean(t && t.startsWith("pk."));
 }
 
+/**
+ * Vertex AI is reachable: a project to bill, and some credential to try.
+ *
+ * Ambient Application Default Credentials cannot be confirmed without asking
+ * Google for a token, so a true here means configured, not proven working.
+ */
 export function hasAi() {
-  return Boolean(process.env.XAI_API_KEY?.trim());
+  const project = process.env.GOOGLE_CLOUD_PROJECT?.trim() || process.env.GCP_PROJECT_ID?.trim();
+  if (!project) return false;
+  return Boolean(
+    process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON?.trim() ||
+      process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim() ||
+      project,
+  );
 }
 
 export function hasDatabase() {
@@ -82,9 +94,11 @@ export function milestoneReport(): Milestone[] {
     },
     {
       id: "ai",
-      title: "Grok AI recommendations",
+      title: "Vertex AI recommendations",
       status: f.ai ? "done" : "partial",
-      detail: f.ai ? "XAI_API_KEY live" : "Demo UI works; set XAI_API_KEY for real AI",
+      detail: f.ai
+        ? "GOOGLE_CLOUD_PROJECT set; credentials resolved through ADC"
+        : "Set GOOGLE_CLOUD_PROJECT and give the runtime Application Default Credentials",
     },
     {
       id: "mapbox",
@@ -169,7 +183,7 @@ export function validateEnv(strict = false): {
 } {
   const required = ["DATABASE_URL"];
   const optional = [
-    "XAI_API_KEY",
+    "GOOGLE_CLOUD_PROJECT",
     "NEXT_PUBLIC_MAPBOX_TOKEN",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",

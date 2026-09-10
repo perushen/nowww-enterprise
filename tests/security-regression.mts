@@ -130,7 +130,7 @@ test('partial refund is not recorded as full refund and is queued for an operato
   assert.equal(writes, 0);
 });
 test('Noah fallback proposes actions without creating bookings', async () => {
-  delete process.env.XAI_API_KEY;
+  delete process.env.GOOGLE_CLOUD_PROJECT;
   const res = await agent.POST(request(undefined, { message: 'Get groceries' }));
   assert.equal(res.status, 200);
   const body = await res.json();

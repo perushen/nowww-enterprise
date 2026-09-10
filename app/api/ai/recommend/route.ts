@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { getXaiClient, XAI_MODEL } from "@/lib/ai/xai";
+import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { enforce } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
 /**
- * Suggestions from an external model.
+ * Suggestions from an external model, served by Google Cloud Vertex AI.
  *
  * This endpoint was open to the internet, unlimited, and billed per call
  * against a configured key — so anyone could drain the account. It also
@@ -17,7 +17,8 @@ export const runtime = "nodejs";
  * It now requires a signed-in caller, is rate limited, and will not send
  * anything outside NOWWW unless the transfer has been explicitly enabled. The
  * default is off: sending someone's location to a third party should be a
- * decision that was made, not one that happened.
+ * decision that was made, not one that happened. Google is a third party here
+ * the same as any other, so moving to Vertex does not retire the gate.
  *
  * Noah's own suggestions do not use this. `/api/agent/order` matches the
  * catalogue locally and never leaves the platform.
@@ -28,6 +29,23 @@ type RecommendBody = {
   preferences?: string[] | string;
   city?: string;
 };
+
+const SYSTEM_INSTRUCTION = `You are Noah from nowww - personal concierge for a South African super app (rides, delivery, groceries, beauty, liquor 18+).
+Write as Noah in a warm, concise, practical voice. Never name competitor apps.
+Return only valid JSON matching this shape:
+{
+  "summary": string,
+  "recommendations": [
+    {
+      "service": "DELIVERY" | "RIDE" | "GROCERY" | "OTHER",
+      "title": string,
+      "reason": string,
+      "etaMinutes": number,
+      "priority": "high" | "medium" | "low"
+    }
+  ],
+  "tips": string[]
+}`;
 
 /** Off unless someone has decided otherwise, and recorded that decision. */
 function externalAiAllowed() {
@@ -78,49 +96,29 @@ export async function POST(req: Request) {
   const city = body.city?.trim().slice(0, 100) || "South Africa";
   const prefs = preferencesToText(body.preferences).slice(0, 500);
 
-  if (!process.env.XAI_API_KEY) {
-    // Configuration state, not a hint at where to get a key.
+  if (!vertexConfigured()) {
+    // Configuration state, not a hint at how to obtain a credential.
     return NextResponse.json({ error: "Suggestions are unavailable" }, { status: 503 });
   }
 
   try {
-    const grok = getXaiClient();
+    const vertex = getVertexClient();
 
-    const completion = await grok.chat.completions.create({
-      model: XAI_MODEL,
-      temperature: 0.6,
-      messages: [
-        {
-          role: "system",
-          content: `You are Noah from nowww - personal concierge for a South African super app (rides, delivery, groceries, beauty, liquor 18+).
-Write as Noah in a warm, concise, practical voice. Never name competitor apps.
-Return only valid JSON matching this shape:
-{
-  "summary": string,
-  "recommendations": [
-    {
-      "service": "DELIVERY" | "RIDE" | "GROCERY" | "OTHER",
-      "title": string,
-      "reason": string,
-      "etaMinutes": number,
-      "priority": "high" | "medium" | "low"
-    }
-  ],
-  "tips": string[]
-}`,
-        },
-        {
-          role: "user",
-          // Only what the caller typed. No account, catalogue, order history or
-          // stored address is ever included.
-          content: `Recommend services near "${userLocation}" in ${city}.
+    const response = await vertex.models.generateContent({
+      model: VERTEX_MODEL,
+      // Only what the caller typed. No account, catalogue, order history or
+      // stored address is ever included.
+      contents: `Recommend services near "${userLocation}" in ${city}.
 User asked for: ${prefs}.
 Suggest 3-5 options with rough ETA and short reasons for local SA context. Summary should sound like Noah speaking to the customer.`,
-        },
-      ],
+      config: {
+        systemInstruction: SYSTEM_INSTRUCTION,
+        temperature: 0.6,
+        responseMimeType: "application/json",
+      },
     });
 
-    const content = completion.choices[0]?.message?.content ?? "";
+    const content = response.text ?? "";
     let parsed: unknown = null;
 
     try {
@@ -135,15 +133,15 @@ Suggest 3-5 options with rough ETA and short reasons for local SA context. Summa
     }
 
     return NextResponse.json({
-      model: XAI_MODEL,
+      model: VERTEX_MODEL,
       recommendations: parsed ?? content,
       raw: parsed ? undefined : content,
       // Said plainly, because the customer's words left the platform.
-      externalProvider: "xai",
+      externalProvider: "google-vertex-ai",
     });
   } catch (err) {
-    // The provider's own error can disclose account and key state, so it is
-    // logged rather than returned.
+    // The provider's own error can disclose project and credential state, so it
+    // is logged rather than returned.
     console.error("[api/ai/recommend]", err instanceof Error ? err.message : "AI request failed");
     return NextResponse.json({ error: "Suggestions are unavailable right now" }, { status: 502 });
   }

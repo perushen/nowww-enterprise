@@ -3,12 +3,20 @@ import test from "node:test";
 
 // Isolated: the provider is stubbed, so nothing leaves this machine.
 //
-// This endpoint was open to the internet, unlimited, and billed per call against
-// a configured key — so anyone could drain the account — and it forwarded a
+// This endpoint was open to the internet, unlimited, and billed per call to a
+// configured provider account — so anyone could drain it — and it forwarded a
 // caller's location to a third-party AI with no consent gate. These assert it
 // cannot do either again, and that the stub is genuinely reached rather than the
 // real provider.
-Object.assign(process.env, { NODE_ENV: "test", ENTERPRISE_DEMO: "true", XAI_API_KEY: "xai-test-key" });
+Object.assign(process.env, {
+  NODE_ENV: "test",
+  ENTERPRISE_DEMO: "true",
+  GOOGLE_CLOUD_PROJECT: "nowww-pilot-test",
+  GOOGLE_APPLICATION_CREDENTIALS_JSON: JSON.stringify({
+    client_email: "vertex@nowww-pilot-test.iam.gserviceaccount.com",
+    private_key: "not-a-real-key",
+  }),
+});
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 delete process.env.VERCEL_ENV;
@@ -26,19 +34,21 @@ Object.assign(globalThis, {
   prisma: { user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null } },
 });
 
-// The provider, stubbed through the seam in lib/ai/xai.ts. Without this the
+// The provider, stubbed through the seam in lib/ai/vertex.ts. Without this the
 // suite makes real outbound calls to a third party during npm test.
 let sentPrompts: string[] = [];
 let providerFails = true;
 Object.assign(globalThis, {
-  xaiClient: {
-    chat: {
-      completions: {
-        create: async ({ messages }: { messages: Array<{ role: string; content: string }> }) => {
-          sentPrompts.push(messages.map((m) => m.content).join(" "));
-          if (providerFails) throw new Error("Incorrect API key provided. Obtain one from https://console.x.ai.");
-          return { choices: [{ message: { content: JSON.stringify({ summary: "ok", recommendations: [], tips: [] }) } }] };
-        },
+  vertexClient: {
+    models: {
+      generateContent: async ({ contents, config }: { contents: string; config?: { systemInstruction?: string } }) => {
+        sentPrompts.push([config?.systemInstruction ?? "", contents].join(" "));
+        if (providerFails) {
+          throw new Error(
+            "Permission denied on resource project nowww-pilot-test. Enable aiplatform.googleapis.com and grant roles/aiplatform.user.",
+          );
+        }
+        return { text: JSON.stringify({ summary: "ok", recommendations: [], tips: [] }) };
       },
     },
   },
@@ -91,7 +101,11 @@ test("only what the caller typed is sent, never their account or orders", async 
     try {
       const res = await recommend.POST(req(ACTOR));
       assert.equal(res.status, 200);
-      assert.equal((await res.json()).externalProvider, "xai", "the caller is told their words left the platform");
+      assert.equal(
+        (await res.json()).externalProvider,
+        "google-vertex-ai",
+        "the caller is told their words left the platform",
+      );
 
       const sent = sentPrompts.join(" ");
       assert.match(sent, /Umhlanga Ridge/, "the typed location is what was asked about");
@@ -154,19 +168,28 @@ test("a provider failure does not leak its message to the caller", async () => {
     assert.equal(res.status, 502);
     const payload = await res.json();
     assert.equal(payload.error, "Suggestions are unavailable right now");
-    assert.equal(/xai|api[- ]?key|billing|credit/i.test(JSON.stringify(payload)), false);
+    assert.equal(
+      /nowww-pilot-test|aiplatform|gserviceaccount|roles\/|permission denied/i.test(JSON.stringify(payload)),
+      false,
+      "a provider error names the project and the missing grant",
+    );
   });
 });
 
-test("the endpoint never hints at where to obtain a key", async () => {
+test("with no project configured nothing is attempted, and no hint is given", async () => {
   await withExternalAi(true, async () => {
     resetRateLimits();
-    const key = process.env.XAI_API_KEY;
-    delete process.env.XAI_API_KEY;
-    const res = await recommend.POST(req(ACTOR));
-    const payload = await res.json();
-    assert.equal(res.status, 503);
-    assert.equal(/console\.x\.ai|XAI_API_KEY/.test(JSON.stringify(payload)), false);
-    process.env.XAI_API_KEY = key;
+    sentPrompts = [];
+    const project = process.env.GOOGLE_CLOUD_PROJECT;
+    delete process.env.GOOGLE_CLOUD_PROJECT;
+    try {
+      const res = await recommend.POST(req(ACTOR));
+      assert.equal(res.status, 503);
+      assert.deepEqual(sentPrompts, [], "no project means no call");
+      const payload = JSON.stringify(await res.json());
+      assert.equal(/GOOGLE_CLOUD_PROJECT|gserviceaccount|ADC/.test(payload), false);
+    } finally {
+      process.env.GOOGLE_CLOUD_PROJECT = project;
+    }
   });
 });
