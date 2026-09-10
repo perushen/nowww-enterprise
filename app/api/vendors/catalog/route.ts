@@ -18,6 +18,9 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const serviceRaw = (url.searchParams.get("service") || "").toUpperCase();
+  // One merchant's own storefront needs its whole shelf, not the six-item
+  // preview the browse list shows. Bounded, and only for a single merchant.
+  const merchantId = url.searchParams.get("merchant")?.trim().slice(0, 100) || null;
   const take = Math.min(
     60,
     Math.max(1, Number(url.searchParams.get("take") || 40)),
@@ -33,6 +36,7 @@ export async function GET(req: Request) {
     const rows = await prisma.vendor.findMany({
       where: {
         approvalStatus: "APPROVED",
+        ...(merchantId ? { id: merchantId } : {}),
         ...(service ? { services: { has: service } } : {}),
         products: { some: { available: true } },
       },
@@ -42,7 +46,7 @@ export async function GET(req: Request) {
         user: { select: { name: true, address: true } },
         products: {
           where: { available: true },
-          take: 40,
+          take: merchantId ? 300 : 40,
           orderBy: { name: "asc" },
           select: { id: true, name: true, price: true, category: true, servedHot: true, priceConfirmed: true, description: true, imageUrl: true, aisle: true },
         },

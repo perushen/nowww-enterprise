@@ -9,12 +9,21 @@ import type { Aisle } from "../lib/aisles";
  * is what stops a card being charged against any of them.
  *
  * Unlike FreshStop — which has its own script because its catalogue was taken
- * verbatim from freshstop.co.za — NONE of the items or prices here come from the
- * merchant. Their menus are not published anywhere I could read: KFC's site
- * refuses connections, and Copper Chimney has no menu online. So every row is
- * indicative, carries priceConfirmed false, and the storefront says so above the
- * products. Replace them with real shelf prices before showing any owner their
- * own store.
+ * verbatim from freshstop.co.za — Copper Chimney and Engen publish no menu I
+ * could read, so every row on those two is invented and indicative.
+ *
+ * KFC is now a different case, and worth stating precisely. The item names,
+ * prices and descriptions below were read off KFC's own published Uber Eats
+ * storefront — so they are real KFC South Africa menu lines at real KFC prices,
+ * not numbers I made up. But that storefront is KFC PRIMROSE in Gauteng, not
+ * this branch: they are the right chain's prices from the wrong shop, and
+ * nothing here has been checked against the Umkomaas till. The remaining rows
+ * (burgers, wings, Krushers, sides, drinks) are well-known KFC SA lines priced
+ * plausibly in the same style, not taken from any listing.
+ *
+ * So every row here still carries priceConfirmed false and the storefront says
+ * so above the products. Replace them with the branch's own till prices before
+ * showing any owner their own store.
  *
  * Pickup coordinates are Umkomaas town centre, not the shop door. Confirm each
  * before a driver navigates to it.
@@ -33,6 +42,8 @@ type Store = {
   address: string;
   lat: number;
   lng: number;
+  /** Where the prices came from. Different per store, so it is said per store. */
+  priceProvenance: string;
   items: Item[];
 };
 
@@ -48,6 +59,7 @@ const STORES: Store[] = [
     phone: "+27000000002",
     address: "Copper Chimney, Umkomaas, KwaZulu-Natal, 4170",
     ...TOWN,
+    priceProvenance: "Copper Chimney publishes no menu, so every item and price here is an estimate and was not supplied by the merchant.",
     items: [
       { id: "cc_umk_mutton_curry", name: "Mutton curry & rice", price: 129, aisle: "Fast food", description: "Served with rice and sambals.", hot: true },
       { id: "cc_umk_chicken_curry", name: "Chicken curry & rice", price: 109, aisle: "Fast food", description: "Served with rice and sambals.", hot: true },
@@ -69,6 +81,7 @@ const STORES: Store[] = [
     phone: "+27000000003",
     address: "Engen Ally's Garage, Umkomaas, KwaZulu-Natal, 4170",
     ...TOWN,
+    priceProvenance: "This forecourt publishes no shelf prices, so every item and price here is an estimate and was not supplied by the merchant.",
     items: [
       { id: "eng_umk_coke_500", name: "Coca-Cola 500ml", price: 18, aisle: "Beverages" },
       { id: "eng_umk_coke_2l", name: "Coca-Cola 2L", price: 39, aisle: "Beverages" },
@@ -97,23 +110,61 @@ const STORES: Store[] = [
     phone: "+27000000004",
     address: "KFC, Umkomaas, KwaZulu-Natal, 4170",
     ...TOWN,
+    priceProvenance: "Menu lines and prices were read off KFC's own published storefront for the Primrose branch in Gauteng, not this branch, and have not been checked against the Umkomaas till.",
     items: [
-      { id: "kfc_umk_streetwise_2", name: "Streetwise 2", price: 55, aisle: "Fast food", hot: true },
-      { id: "kfc_umk_streetwise_5", name: "Streetwise 5", price: 125, aisle: "Fast food", hot: true },
-      { id: "kfc_umk_zinger_burger", name: "Zinger burger", price: 65, aisle: "Fast food", hot: true },
-      { id: "kfc_umk_dunked_wings", name: "Dunked wings (6)", price: 79, aisle: "Fast food", hot: true },
-      { id: "kfc_umk_bucket_9", name: "9 piece bucket", price: 199, aisle: "Fast food", hot: true },
-      { id: "kfc_umk_chips_reg", name: "Regular chips", price: 29, aisle: "Fast food", hot: true },
-      { id: "kfc_umk_coleslaw", name: "Coleslaw", price: 29, aisle: "Fast food" },
-      { id: "kfc_umk_soft_drink", name: "Soft drink 440ml", price: 25, aisle: "Beverages" },
+      // --- Read off the KFC Primrose Uber Eats storefront. Real names, real
+      // prices, wrong branch. Descriptions are as listed, truncated where the
+      // listing itself truncated them.
+      { id: "kfc_umk_streetwise_two_pap", name: "Streetwise Two with Regular Pap", price: 52.90, aisle: "Fast food", description: "Enjoy 2 Pieces of Original Recipe Chicken...", hot: true },
+      { id: "kfc_umk_streetwise_two_chips", name: "Streetwise Two with Chips", price: 52.90, aisle: "Fast food", description: "Enjoy 2 Pieces of Original Recipe Chicken...", hot: true },
+      { id: "kfc_umk_streetwise_three_chips", name: "Streetwise Three with Chips", price: 74.90, aisle: "Fast food", description: "Enjoy three pieces of Original Recipe...", hot: true },
+      { id: "kfc_umk_streetwise_bucket_1", name: "Streetwise Bucket For 1", price: 56.90, aisle: "Fast food", description: "Get yourself 1 Piece, 2 Zinger Wings, and 1...", hot: true },
+      { id: "kfc_umk_jalapeno_loaded_fries", name: "Jalapeno Loaded Fries", price: 38.90, aisle: "Fast food", description: "Enjoy KFC's new Jalapeno loaded fries...", hot: true },
+      { id: "kfc_umk_bucket_9", name: "9 Piece Bucket", price: 189.90, aisle: "Fast food", description: "Enjoy a 9 Pieces of delicious golden...", hot: true },
+      { id: "kfc_umk_bucket_1_strips_piece", name: "Bucket For 1 Strips & Chicken Piece", price: 62.90, aisle: "Fast food", description: "Get yourself a 1 Piece chicken, 2 Original...", hot: true },
+      { id: "kfc_umk_strips_2", name: "2 Strips", price: 24.90, aisle: "Fast food", description: "Enjoy 2 Original Recipe Chicken Strips.", hot: true },
+      { id: "kfc_umk_strips_4_dip", name: "4 Strips & Dip", price: 49.90, aisle: "Fast food", description: "Enjoy 4 Original Recipe Chicken Strips with a...", hot: true },
+      { id: "kfc_umk_mega_strips_dip_box", name: "Mega Strips Dip Box", price: 201.90, aisle: "Fast food", description: "10 Original Recipe Strips, 2 Large Chips,...", hot: true },
+
+      // --- Known KFC SA lines, priced indicatively. Not read off any listing.
+      { id: "kfc_umk_streetwise_two", name: "Streetwise Two", price: 44.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_streetwise_five", name: "Streetwise Five", price: 129.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_bucket_15", name: "15 Piece Bucket", price: 309.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_zinger_burger", name: "Zinger Burger", price: 64.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_zinger_burger_meal", name: "Zinger Burger Meal", price: 89.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_colonel_burger", name: "Colonel Burger", price: 49.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_colonel_burger_meal", name: "Colonel Burger Meal", price: 74.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_double_crunch_burger", name: "Double Crunch Burger", price: 59.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_crunch_burger", name: "Crunch Burger", price: 36.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_twister", name: "Twister", price: 54.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_zinger_wrap", name: "Zinger Wrap", price: 44.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_dunked_wings_6", name: "6 Dunked Wings", price: 79.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_dunked_wings_3", name: "3 Dunked Wings", price: 44.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_hot_wings_6", name: "6 Hot Wings", price: 64.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_original_2_piece", name: "2 Piece Original Recipe Chicken", price: 54.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_popcorn_regular", name: "Popcorn Chicken Regular", price: 39.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_popcorn_large", name: "Popcorn Chicken Large", price: 59.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_chips_regular", name: "Regular Chips", price: 24.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_chips_large", name: "Large Chips", price: 34.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_pap_regular", name: "Regular Pap", price: 19.90, aisle: "Fast food", hot: true },
+      { id: "kfc_umk_coleslaw_regular", name: "Regular Coleslaw", price: 24.90, aisle: "Fast food" },
+      { id: "kfc_umk_bread_roll", name: "Bread Roll", price: 6.90, aisle: "Fast food" },
+      { id: "kfc_umk_sauce_sweet_chilli", name: "Sweet Chilli Sauce", price: 8.90, aisle: "Fast food" },
+      { id: "kfc_umk_sauce_creamy_cheese", name: "Creamy Cheese Sauce", price: 8.90, aisle: "Fast food" },
+      { id: "kfc_umk_krusher_bar_one", name: "Bar One Krusher", price: 39.90, aisle: "Chilled treats" },
+      { id: "kfc_umk_krusher_oreo", name: "Oreo Krusher", price: 42.90, aisle: "Chilled treats" },
+      { id: "kfc_umk_sundae_chocolate", name: "Chocolate Sundae", price: 24.90, aisle: "Chilled treats" },
+      { id: "kfc_umk_coke_440", name: "Coca-Cola 440ml", price: 24.90, aisle: "Beverages" },
+      { id: "kfc_umk_fanta_440", name: "Fanta Orange 440ml", price: 24.90, aisle: "Beverages" },
+      { id: "kfc_umk_water_500", name: "Still Water 500ml", price: 16.90, aisle: "Beverages" },
     ],
   },
 ];
 
-function noteFor(businessName: string) {
+function noteFor(store: Store) {
   return (
-    "Proposal storefront for " + businessName + ". The store has not agreed to supply and no card may be " +
-    "charged. Items and prices are INDICATIVE and were not supplied by the merchant."
+    "Proposal storefront for " + store.businessName + ". The store has not agreed to supply and no card may " +
+    "be charged. " + store.priceProvenance
   );
 }
 
@@ -140,7 +191,7 @@ async function main() {
         businessName: store.businessName,
         proposalOnly: true,
         approvalStatus: "APPROVED",
-        proposalNote: noteFor(store.businessName),
+        proposalNote: noteFor(store),
       },
       create: {
         id: store.id,
@@ -151,7 +202,7 @@ async function main() {
         approvalStatus: "APPROVED",
         approvalNote: "Proposal storefront, approved for demonstration only.",
         proposalOnly: true,
-        proposalNote: noteFor(store.businessName),
+        proposalNote: noteFor(store),
       },
     });
 

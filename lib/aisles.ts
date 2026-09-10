@@ -10,15 +10,21 @@
  * same town do not end up with "Cool drinks" and "Beverages" side by side.
  */
 
+// Shop order, roughly the walk from the hot counter to the till.
 export const AISLES = [
   "Fast food",
+  "Ready meals",
   "Bakery",
   "Fresh produce",
   "Beverages",
   "Snacks",
-  "Groceries",
+  "Sweets & chocolate",
+  "Chilled treats",
   "Frozen",
+  "Pantry",
+  "Groceries",
   "Household",
+  "Personal care",
   "Health & beauty",
   "Tobacco",
 ] as const;
