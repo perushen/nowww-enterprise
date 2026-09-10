@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { ExternalAccountClient } from "google-auth-library";
+import { getVercelOidcToken, getVercelOidcTokenSync } from "@vercel/functions/oidc";
 
 /**
  * Google Cloud Vertex AI, authenticated with Application Default Credentials.
@@ -85,11 +86,24 @@ export function federationReady() {
  * Returns null when there is no token or the federation is not configured, so
  * the caller falls back to whatever ADC can find.
  */
+function vercelOidcToken(): string | null {
+  // Vercel does not always expose this as a plain variable — the first attempt
+  // at federation failed for exactly that reason, falling through to ADC and
+  // logging "could not load the default credentials". The helper reads it
+  // wherever the runtime actually put it; the variable is the fallback.
+  try {
+    const token = getVercelOidcTokenSync();
+    if (token) return token;
+  } catch {
+    /* Not running on Vercel, or no token issued for this deployment. */
+  }
+  return process.env.VERCEL_OIDC_TOKEN?.trim() || null;
+}
+
 function federatedClient() {
   const audience = process.env.GOOGLE_WORKLOAD_IDENTITY_AUDIENCE?.trim();
   const serviceAccount = process.env.GOOGLE_IMPERSONATE_SERVICE_ACCOUNT?.trim();
-  // Vercel injects this per deployment and rotates it; it is never stored.
-  const token = process.env.VERCEL_OIDC_TOKEN?.trim();
+  const token = vercelOidcToken();
   if (!audience || !serviceAccount || !token) return null;
 
   return ExternalAccountClient.fromJSON({
@@ -102,7 +116,7 @@ function federatedClient() {
     subject_token_supplier: {
       // Read at call time, not at module load: the token is refreshed while the
       // function is warm, and a cached copy would expire in place.
-      getSubjectToken: async () => process.env.VERCEL_OIDC_TOKEN?.trim() ?? "",
+      getSubjectToken: async () => (await getVercelOidcToken().catch(() => null)) ?? vercelOidcToken() ?? "",
     },
   });
 }

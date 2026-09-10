@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { integrationFlags, milestoneReport, stripeMode, validateEnv } from "@/lib/env";
+import { credentialSource } from "@/lib/ai/vertex";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
 import { pilotConfig } from "@/lib/pilot-config";
 import { deliveryHealth } from "@/lib/push/queue";
@@ -70,6 +71,8 @@ export async function GET() {
     // Whether production is taking real money. Derived from the key prefix; no
     // part of any key is returned.
     stripeMode: stripeMode(),
+    // How Vertex authenticates. An enum, never a credential.
+    vertexCredentialSource: credentialSource(),
     gaps: [
       // Unsafe configuration outranks missing configuration: it can destroy data.
       ...env.hazards,
