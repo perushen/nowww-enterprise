@@ -33,7 +33,7 @@ const products: Row[] = [
 
 const vendorFor = (id: string) => ({
   id,
-  businessName: id === VENDOR ? "FreshStop at Caltex Umkomaas" : "Another Shop",
+  businessName: id === VENDOR ? "FreshStop at Astron Umkomaas" : "Another Shop",
   services: ["GROCERY"],
   approvalStatus: "APPROVED",
   proposalOnly: id === VENDOR,

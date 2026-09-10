@@ -2,7 +2,7 @@ import { prisma } from "../lib/prisma";
 import type { Aisle } from "../lib/aisles";
 
 /**
- * FreshStop at Caltex Umkomaas, as a PROPOSAL storefront.
+ * FreshStop at Astron Umkomaas, as a PROPOSAL storefront.
  *
  * The store has not agreed to supply anything. It is listed so the business can
  * be shown its own storefront, its own orders and its own dispatch. proposalOnly
@@ -22,12 +22,14 @@ import type { Aisle } from "../lib/aisles";
  *   npx tsx --env-file=.env scripts/seed-proposal-store.mts
  */
 
+/** Astron Energy is the South African forecourt brand that replaced Caltex. */
+const BUSINESS_NAME = "FreshStop at Astron Umkomaas";
 const VENDOR_ID = "vendor_freshstop_umkomaas";
 const USER_ID = "user_freshstop_umkomaas";
 
 /** Geocoded from 117 Craigieburn Drive, Umkomaas 4170. Confirm before drivers navigate to it. */
 const PICKUP = {
-  address: "FreshStop at Caltex, 117 Craigieburn Drive, Umkomaas, KwaZulu-Natal, 4170",
+  address: "FreshStop at Astron, 117 Craigieburn Drive, Umkomaas, KwaZulu-Natal, 4170",
   city: "Umkomaas",
   lat: -30.209745,
   lng: 30.760615,
@@ -129,16 +131,16 @@ const PRODUCTS: Item[] = [
 ];
 
 const NOTE =
-  "Proposal storefront for FreshStop at Caltex Umkomaas. The store has not agreed to supply. No card may be charged. Items and prices are taken from freshstop.co.za and are the brand's published prices, not this store's till prices.";
+  "Proposal storefront for FreshStop at Astron Umkomaas. The store has not agreed to supply. No card may be charged. Items and prices are taken from freshstop.co.za and are the brand's published prices, not this store's till prices.";
 
 async function main() {
   await prisma.user.upsert({
     where: { id: USER_ID },
-    update: { name: "FreshStop at Caltex Umkomaas", address: PICKUP },
+    update: { name: BUSINESS_NAME, address: PICKUP },
     create: {
       id: USER_ID,
       email: "freshstop.umkomaas@proposal.nowww.invalid",
-      name: "FreshStop at Caltex Umkomaas",
+      name: BUSINESS_NAME,
       phone: "+27000000001",
       role: "VENDOR",
       address: PICKUP,
@@ -148,6 +150,9 @@ async function main() {
   const vendor = await prisma.vendor.upsert({
     where: { id: VENDOR_ID },
     update: {
+      // Included so a rename actually reaches the live row; without it the
+      // storefront kept its old trading name however often this was run.
+      businessName: BUSINESS_NAME,
       proposalOnly: true,
       // Restores a storefront that was withdrawn from the catalogue. Only run
       // this against a deployment that has the proposal payment guard.
@@ -157,7 +162,7 @@ async function main() {
     create: {
       id: VENDOR_ID,
       userId: USER_ID,
-      businessName: "FreshStop at Caltex Umkomaas",
+      businessName: BUSINESS_NAME,
       services: ["GROCERY", "DELIVERY"],
       approvalStatus: "APPROVED",
       approvalNote: "Proposal storefront, approved for demonstration only.",

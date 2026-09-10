@@ -59,7 +59,7 @@ const payments = await import("../lib/payments");
 
 function seed(proposalOnly: boolean) {
   vendors = {
-    v1: { id: "v1", businessName: "FreshStop at Caltex Umkomaas", proposalOnly, approvalStatus: "APPROVED" },
+    v1: { id: "v1", businessName: "FreshStop at Astron Umkomaas", proposalOnly, approvalStatus: "APPROVED" },
   };
   bookings = {
     b1: {
@@ -96,7 +96,7 @@ test("the customer is told plainly that nothing will be delivered", async () => 
   seed(true);
   const payload = await (await checkout.POST(req())).json();
   assert.match(payload.notice, /nothing will be delivered/i);
-  assert.match(payload.notice, /FreshStop at Caltex Umkomaas/);
+  assert.match(payload.notice, /FreshStop at Astron Umkomaas/);
   assert.deepEqual(payload.available, [], "no payment provider is offered at all");
 });
 

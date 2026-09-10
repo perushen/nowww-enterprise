@@ -21,7 +21,7 @@ const VENDOR_ID = "vendor_freshstop_umkomaas";
 
 /** Kept identical to the seed: the merchant's pickup point moves with the account. */
 const PICKUP = {
-  address: "FreshStop at Caltex, 117 Craigieburn Drive, Umkomaas, KwaZulu-Natal, 4170",
+  address: "FreshStop at Astron, 117 Craigieburn Drive, Umkomaas, KwaZulu-Natal, 4170",
   city: "Umkomaas",
   lat: -30.209745,
   lng: 30.760615,

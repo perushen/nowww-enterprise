@@ -1,4 +1,4 @@
-# Caltex Freshstop Umkomaas — first merchant pilot
+# Astron Freshstop Umkomaas — first merchant pilot
 
 Updated 8 September 2026. Onboarding meeting: 9 September 2026. Target pilot week: 14–20 September 2026.
 
@@ -6,7 +6,7 @@ Updated 8 September 2026. Onboarding meeting: 9 September 2026. Target pilot wee
 
 Merchant setup and catalogue preparation can proceed. Public paid delivery is NOT yet signed off. A working screen, configured integration or passing isolated test is not evidence of a settled payment or completed physical delivery. This document supersedes older readiness summaries for the changes described here.
 
-No Caltex/Freshstop merchant account, product, contract acceptance or branding permission has been invented or published. The proposed merchant name comes from the owner. Its authorised contact, exact pickup entrance, catalogue, hours, service radius and driver supply are pending confirmation.
+No Astron/Freshstop merchant account, product, contract acceptance or branding permission has been invented or published. The proposed merchant name comes from the owner. Its authorised contact, exact pickup entrance, catalogue, hours, service radius and driver supply are pending confirmation.
 
 ## Tomorrow's onboarding session
 
