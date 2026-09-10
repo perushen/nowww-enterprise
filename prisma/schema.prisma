@@ -42,12 +42,16 @@ model Vendor {
   /// agreed to supply anything. Such a listing cannot take a real payment.
   proposalOnly      Boolean        @default(false)
   proposalNote      String?
+  /// An operator's editorial choice about placement, not a claim about the
+  /// merchant. Featured merchants lead the browse list.
+  featured          Boolean        @default(false)
   user         User          @relation(fields: [userId], references: [id])
   products     Product[]
   bookings     Booking[]
 
   @@index([approvalStatus])
   @@index([proposalOnly])
+  @@index([featured])
 }
 
 model Product {

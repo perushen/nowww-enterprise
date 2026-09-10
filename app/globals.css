@@ -240,3 +240,6 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
   .shelf-rail{grid-auto-columns:minmax(146px,146px);gap:11px}
   .aisle-heading h2{font-size:18px}
 }
+
+/* An operator's placement choice, said plainly. Not a rating, not a ranking. */
+.featured-tag{display:inline-block;vertical-align:middle;margin-left:10px;padding:4px 10px;border-radius:999px;background:var(--intent);color:var(--accent);font-size:10px;font-weight:500;letter-spacing:.07em;text-transform:uppercase}

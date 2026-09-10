@@ -154,6 +154,9 @@ async function main() {
       // storefront kept its old trading name however often this was run.
       businessName: BUSINESS_NAME,
       proposalOnly: true,
+      // The pilot merchant, so it leads the browse list. An operator choice
+      // about placement, not a claim about the shop.
+      featured: true,
       // Restores a storefront that was withdrawn from the catalogue. Only run
       // this against a deployment that has the proposal payment guard.
       approvalStatus: "APPROVED",
@@ -167,6 +170,9 @@ async function main() {
       approvalStatus: "APPROVED",
       approvalNote: "Proposal storefront, approved for demonstration only.",
       proposalOnly: true,
+      // The pilot merchant, so it leads the browse list. An operator choice
+      // about placement, not a claim about the shop.
+      featured: true,
       proposalNote: NOTE,
     },
   });

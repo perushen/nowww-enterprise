@@ -226,6 +226,17 @@ async function main() {
       });
     }
 
+    // Anything this store used to sell and no longer lists is withdrawn. Without
+    // this, replacing a catalogue leaves the old rows on the shelf beside the new
+    // ones, and nobody can tell which is which — which is how six invented KFC
+    // products outlived the catalogue that replaced them.
+    const listed = store.items.map((i) => i.id);
+    const orphaned = await prisma.product.updateMany({
+      where: { vendorId: vendor.id, id: { notIn: listed }, available: true },
+      data: { available: false },
+    });
+    if (orphaned.count) console.log("  withdrew " + orphaned.count + " item(s) no longer listed");
+
     const aisles = [...new Set(store.items.map((i) => i.aisle))];
     console.log(vendor.businessName + ": " + store.items.length + " items across " + aisles.join(", "));
   }

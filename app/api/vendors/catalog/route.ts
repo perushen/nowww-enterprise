@@ -41,7 +41,8 @@ export async function GET(req: Request) {
         products: { some: { available: true } },
       },
       take,
-      orderBy: { businessName: "asc" },
+      // Featured merchants lead, then alphabetical so the rest is stable.
+      orderBy: [{ featured: "desc" }, { businessName: "asc" }],
       include: {
         user: { select: { name: true, address: true } },
         products: {
@@ -68,6 +69,7 @@ export async function GET(req: Request) {
         // A shopper must be able to see that this business has not agreed to
         // supply anything before they look at its prices, not after.
         proposalOnly: v.proposalOnly,
+        featured: v.featured,
         productCount: v._count.products,
         products: v.products,
         city: address.city || null,

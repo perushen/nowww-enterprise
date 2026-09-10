@@ -43,6 +43,7 @@ type Merchant = {
   products: Product[];
   productCount: number;
   proposalOnly?: boolean;
+  featured?: boolean;
 };
 
 function slug(aisle: string) {
@@ -139,7 +140,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
       <header className="storefront-hero">
         <div>
           <p className="eyebrow">THE NOWWW MARKETPLACE</p>
-          <h1>{merchant.businessName}</h1>
+          <h1>{merchant.businessName}{merchant.featured && <span className="featured-tag">Featured</span>}</h1>
           <p className="storefront-meta">
             <MapPin size={13} aria-hidden /> {merchant.city || "Location to be confirmed"}
             <span aria-hidden> · </span>
