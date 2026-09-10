@@ -66,7 +66,12 @@ model Product {
   description String?
   /// Referenced, not copied: the imagery belongs to the merchant.
   imageUrl String?
+  /// How a shopper navigates the store. Not category, which decides what a
+  /// basket is and must stay one of the commerce types.
+  aisle String?
   vendor    Vendor  @relation(fields: [vendorId], references: [id])
+
+  @@index([aisle])
 }
 
 model Order {

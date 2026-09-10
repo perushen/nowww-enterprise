@@ -44,7 +44,7 @@ export async function GET(req: Request) {
           where: { available: true },
           take: 40,
           orderBy: { name: "asc" },
-          select: { id: true, name: true, price: true, category: true, servedHot: true, priceConfirmed: true, description: true, imageUrl: true },
+          select: { id: true, name: true, price: true, category: true, servedHot: true, priceConfirmed: true, description: true, imageUrl: true, aisle: true },
         },
         _count: { select: { products: { where: { available: true } } } },
       },

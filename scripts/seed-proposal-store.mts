@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma";
+import type { Aisle } from "../lib/aisles";
 
 /**
  * FreshStop at Caltex Umkomaas, as a PROPOSAL storefront.
@@ -38,7 +39,7 @@ const ART = {
   crispy: CDN + "/2025/09/01100912/Chrispy-Chicken-Logo_Colour-768x466.webp",
 };
 
-type Item = { id: string; name: string; price: number; description?: string; image: string; hot?: boolean };
+type Item = { id: string; name: string; price: number; description?: string; image: string; hot?: boolean; aisle?: Aisle };
 
 /** Grill to Go — All-Day Breakfast. */
 const BREAKFAST: Item[] = [
@@ -110,20 +111,21 @@ const DAILY_DEALS: Item[] = [
  * a bare category word. Where the menu gives an item its own wording, both are
  * shown: the section it sits under, then their description of it.
  */
-function inSection(section: string, items: Item[]) {
+function inSection(section: string, aisle: Aisle, items: Item[]) {
   return items.map((item) => ({
     ...item,
+    aisle,
     description: item.description ? section + " · " + item.description : section,
   }));
 }
 
 const PRODUCTS: Item[] = [
-  ...inSection("Grill to Go · All-Day Breakfast", BREAKFAST),
-  ...inSection("Grill to Go · Flame Grilled Chicken", CHICKEN),
-  ...inSection("Grill to Go · Grilled Burgers & Wraps", BURGERS),
-  ...inSection("Grill to Go · Combos", COMBOS),
-  ...inSection("Grill to Go", SIDES),
-  ...inSection("Crispy Chicken · Daily Deals", DAILY_DEALS),
+  ...inSection("Grill to Go · All-Day Breakfast", "Fast food", BREAKFAST),
+  ...inSection("Grill to Go · Flame Grilled Chicken", "Fast food", CHICKEN),
+  ...inSection("Grill to Go · Grilled Burgers & Wraps", "Fast food", BURGERS),
+  ...inSection("Grill to Go · Combos", "Fast food", COMBOS),
+  ...inSection("Grill to Go", "Fast food", SIDES),
+  ...inSection("Crispy Chicken · Daily Deals", "Fast food", DAILY_DEALS),
 ];
 
 const NOTE =
@@ -170,6 +172,7 @@ async function main() {
       price: p.price,
       description: p.description ?? null,
       imageUrl: p.image,
+      aisle: p.aisle ?? "Fast food",
       servedHot: Boolean(p.hot),
       priceConfirmed: false,
       available: true,
