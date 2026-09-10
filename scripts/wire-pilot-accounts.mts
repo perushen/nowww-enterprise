@@ -54,6 +54,22 @@ async function report() {
     );
   }
 
+  // A pin nobody has stood at is a guess, and a driver will trust it anyway.
+  const stores = await prisma.vendor.findMany({
+    select: { businessName: true, pickupVerified: true, user: { select: { address: true } } },
+    orderBy: { businessName: "asc" },
+  });
+  console.log("\nPICKUP POINTS");
+  for (const store of stores) {
+    const place = store.user.address as { address?: string; lat?: number; lng?: number } | null;
+    const where = place?.lat != null ? place.lat + ", " + place.lng : "no coordinates";
+    console.log("  " + (store.pickupVerified ? "[confirmed]   " : "[UNCONFIRMED] ") + store.businessName + "  " + where);
+  }
+  const unconfirmed = stores.filter((s) => !s.pickupVerified).length;
+  if (unconfirmed) {
+    console.log("  " + unconfirmed + " store(s) sit on a pickup point nobody has confirmed - do not send a driver to one");
+  }
+
   console.log("\nDRIVERS");
   if (!drivers.length) console.log("  none");
   for (const d of drivers) {

@@ -45,6 +45,9 @@ model Vendor {
   /// An operator's editorial choice about placement, not a claim about the
   /// merchant. Featured merchants lead the browse list.
   featured          Boolean        @default(false)
+  /// False until a person has confirmed the pickup point is the shop door.
+  /// A geocode nobody has stood at is a guess, however precise it looks.
+  pickupVerified    Boolean        @default(false)
   user         User          @relation(fields: [userId], references: [id])
   products     Product[]
   bookings     Booking[]
