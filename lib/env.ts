@@ -132,10 +132,39 @@ export function milestoneReport(): Milestone[] {
 }
 
 /** Soft validation for ops scripts (does not throw on optional secrets). */
+/**
+ * Configuration that is not merely incomplete but actively unsafe.
+ *
+ * Prisma treats the shadow database as disposable and resets it during
+ * `migrate dev`, so pointing it at the real database would destroy live data.
+ * These are reported separately from missing keys because they must block a
+ * release rather than degrade a feature.
+ */
+export function configHazards(): string[] {
+  const hazards: string[] = [];
+  const database = process.env.DATABASE_URL?.trim();
+  const shadow = process.env.SHADOW_DATABASE_URL?.trim();
+  if (database && shadow && database === shadow) {
+    hazards.push(
+      "SHADOW_DATABASE_URL points at DATABASE_URL. Prisma resets the shadow database, so this would destroy live data.",
+    );
+  }
+  const quoteSecret = process.env.NOAH_QUOTE_SECRET?.trim();
+  if (quoteSecret && quoteSecret.length < 32) {
+    hazards.push("NOAH_QUOTE_SECRET is shorter than 32 characters. Signed quotes are weakly protected.");
+  }
+  const origin = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const localOrigin = Boolean(origin) && (origin!.includes("localhost") || origin!.includes("127.0.0.1"));
+  if (process.env.VERCEL_ENV === "production" && localOrigin) {
+    hazards.push("NEXT_PUBLIC_APP_URL is a local address in production. Payment redirects would leave the deployment.");
+  }
+  return hazards;
+}
 export function validateEnv(strict = false): {
   ok: boolean;
   missingRequired: string[];
   missingOptional: string[];
+  hazards: string[];
   flags: IntegrationFlags;
 } {
   const required = ["DATABASE_URL"];
@@ -152,17 +181,22 @@ export function validateEnv(strict = false): {
 
   const missingRequired = required.filter((k) => !process.env[k]?.trim());
   const missingOptional = optional.filter((k) => !process.env[k]?.trim());
+  const hazards = configHazards();
 
   if (strict && missingRequired.length) {
     throw new Error(
       `Missing required env: ${missingRequired.join(", ")}`,
     );
   }
+  if (strict && hazards.length) {
+    throw new Error(`Unsafe configuration: ${hazards.join(" ")}`);
+  }
 
   return {
-    ok: missingRequired.length === 0,
+    ok: missingRequired.length === 0 && hazards.length === 0,
     missingRequired,
     missingOptional,
+    hazards,
     flags: integrationFlags(),
   };
 }

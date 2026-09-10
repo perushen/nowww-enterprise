@@ -6,114 +6,13 @@ export {
   isAgeGated,
   isServiceType,
 } from "@/lib/service-types";
-import type { ServiceType } from "@/lib/service-types";
 
-export type CreateBookingInput = {
-  type: ServiceType;
-  total: number;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  pickup?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  dropoff?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  aiAgentLog?: any;
-  userName?: string;
-  userEmail?: string;
-  userPhone?: string;
-};
-
-function uniquePhone(seed?: string) {
-  const digits = (seed || "").replace(/\D/g, "");
-  if (digits.length >= 9)
-    return `+${digits.startsWith("27") ? digits : `27${digits.slice(-9)}`}`;
-  return `+27${String(Date.now()).slice(-9)}`;
-}
-
-export async function upsertGuestUser(input: {
-  email?: string;
-  phone?: string;
-  name?: string;
-}) {
-  const email =
-    input.email?.trim().toLowerCase() || `guest+${Date.now()}@nowww.local`;
-  const name = input.name?.trim() || "Guest User";
-  const phone = uniquePhone(input.phone);
-
-  try {
-    return await prisma.user.upsert({
-      where: { email },
-      update: {
-        name,
-        ...(input.phone ? { phone } : {}),
-      },
-      create: {
-        email,
-        phone,
-        name,
-        role: "USER",
-      },
-    });
-  } catch {
-    return prisma.user.upsert({
-      where: { email },
-      update: { name },
-      create: {
-        email,
-        phone:
-          `+27${String(Date.now()).slice(-9)}${Math.floor(Math.random() * 90 + 10)}`.slice(
-            0,
-            13,
-          ),
-        name,
-        role: "USER",
-      },
-    });
-  }
-}
-
-export async function createBooking(input: CreateBookingInput) {
-  const user = await upsertGuestUser({
-    email: input.userEmail,
-    phone: input.userPhone,
-    name: input.userName,
-  });
-
-  // Lazy import to avoid circular deps
-  const { generateOtp } = await import("@/lib/otp");
-  const { fanoutBookingCreated } = await import("@/lib/notifications");
-
-  const otpCode = generateOtp(4);
-
-  const booking = await prisma.booking.create({
-    data: {
-      userId: user.id,
-      type: input.type,
-      status: "PENDING",
-      paymentStatus: "UNPAID",
-      currency: "zar",
-      total: input.total,
-      pickup: input.pickup ?? undefined,
-      dropoff: input.dropoff ?? undefined,
-      aiAgentLog: input.aiAgentLog ?? undefined,
-      otpCode,
-      otpVerified: false,
-    },
-    include: {
-      user: { select: { id: true, name: true, email: true, phone: true } },
-    },
-  });
-
-  const notify = await fanoutBookingCreated({
-    id: booking.id,
-    type: booking.type,
-    total: booking.total,
-    userId: booking.userId,
-    pickup: booking.pickup,
-    otpCode: booking.otpCode,
-  });
-
-  return Object.assign(booking, { notify });
-}
+// upsertGuestUser and createBooking were removed with POST /api/bookings.
+//
+// createBooking took the order total from the caller, and upsertGuestUser
+// created or updated an account from caller-supplied contact details. Both
+// only existed to serve that endpoint. Orders are now created from a signed,
+// server-priced quote, and accounts from verified registration.
 
 export async function listBookings(
   take = 50,

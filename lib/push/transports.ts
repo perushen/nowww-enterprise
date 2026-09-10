@@ -1,0 +1,145 @@
+import { endpointFingerprint, vapidConfigured, vapidPublicKey, vapidToken } from "@/lib/push/vapid";
+
+/**
+ * The two ways a device can be reached, behind one shape.
+ *
+ * Every send returns the same verdict so the queue can treat a dead token and a
+ * temporary outage differently: one should retire the device, the other should
+ * be retried.
+ */
+
+export type SendVerdict = {
+  ok: boolean;
+  /** True when the device itself is gone: unsubscribed, uninstalled, expired. */
+  deviceGone: boolean;
+  /** True when the failure looks temporary and is worth another attempt. */
+  retryable: boolean;
+  detail?: string;
+};
+
+const TIMEOUT_MS = 10_000;
+
+const sent = (): SendVerdict => ({ ok: true, deviceGone: false, retryable: false });
+const gone = (detail: string): SendVerdict => ({ ok: false, deviceGone: true, retryable: false, detail });
+const retry = (detail: string): SendVerdict => ({ ok: false, deviceGone: false, retryable: true, detail });
+const permanent = (detail: string): SendVerdict => ({ ok: false, deviceGone: false, retryable: false, detail });
+
+export function expoConfigured() {
+  // Expo's push service needs no key for unauthenticated sends. An access token
+  // is only required once the project enforces one, so its absence is not a
+  // misconfiguration.
+  return true;
+}
+
+export function webPushConfigured() {
+  return vapidConfigured();
+}
+
+/**
+ * Wake a browser's service worker.
+ *
+ * No payload is sent — see lib/push/vapid.ts. The worker fetches the content
+ * over the session it already holds.
+ */
+export async function sendWebPush(endpoint: string): Promise<SendVerdict> {
+  if (!vapidConfigured()) return permanent("Web push is not configured");
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        TTL: "120",
+        Urgency: "high",
+        Authorization: `vapid t=${vapidToken(endpoint)}, k=${vapidPublicKey()}`,
+        "Content-Length": "0",
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (e) {
+    return retry(e instanceof Error ? e.message : "Push service unreachable");
+  }
+
+  if (response.ok || response.status === 201 || response.status === 202) return sent();
+  // The push service is telling us this subscription no longer exists.
+  if (response.status === 404 || response.status === 410) {
+    return gone(`Subscription ${endpointFingerprint(endpoint)} is gone (${response.status})`);
+  }
+  if (response.status === 429 || response.status >= 500) {
+    return retry(`Push service returned ${response.status}`);
+  }
+  return permanent(`Push service rejected the request (${response.status})`);
+}
+
+type ExpoTicket = {
+  status?: string;
+  message?: string;
+  details?: { error?: string };
+};
+
+/** Tokens Expo hands out look like ExponentPushToken[...] or ExpoPushToken[...]. */
+export function isExpoToken(token: string) {
+  return /^Expo(nent)?PushToken\[[^\]]+\]$/.test(token);
+}
+
+/**
+ * Send to an Expo device.
+ *
+ * Unlike web push this does carry a title and body, because the OS needs them
+ * to draw the notification while the app is closed. Only the headline goes —
+ * never a handover code, an address or an amount.
+ */
+export async function sendExpoPush(token: string, message: {
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+}): Promise<SendVerdict> {
+  if (!isExpoToken(token)) return permanent("Not an Expo push token");
+
+  let response: Response;
+  try {
+    response = await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(process.env.EXPO_ACCESS_TOKEN?.trim()
+          ? { Authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN.trim()}` }
+          : {}),
+      },
+      body: JSON.stringify([{
+        to: token,
+        title: message.title,
+        body: message.body,
+        data: message.data ?? {},
+        sound: "default",
+        priority: "high",
+        // A job offer that arrives after it lapsed is worse than none at all.
+        ttl: 120,
+      }]),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (e) {
+    return retry(e instanceof Error ? e.message : "Expo push unreachable");
+  }
+
+  if (response.status === 429 || response.status >= 500) {
+    return retry(`Expo returned ${response.status}`);
+  }
+  if (!response.ok) return permanent(`Expo rejected the request (${response.status})`);
+
+  let ticket: ExpoTicket | undefined;
+  try {
+    const payload = (await response.json()) as { data?: ExpoTicket | ExpoTicket[] };
+    ticket = Array.isArray(payload.data) ? payload.data[0] : payload.data;
+  } catch {
+    return retry("Expo returned an unreadable response");
+  }
+
+  if (ticket?.status === "ok") return sent();
+  const error = ticket?.details?.error;
+  // Expo says the app was uninstalled or the token was regenerated.
+  if (error === "DeviceNotRegistered") return gone(ticket?.message || "Device is no longer registered");
+  if (error === "MessageRateExceeded") return retry("Expo rate limit");
+  return permanent(ticket?.message || "Expo did not accept the message");
+}

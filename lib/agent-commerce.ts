@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Place, RoadRoute } from "@/lib/transport";
 import { generateOtp } from "@/lib/otp";
 import { prisma } from "@/lib/prisma";
+import { recordBookingEvent } from "@/lib/booking-events";
 
 export type CommerceProduct = { id: string; name: string; priceCents: number; vendorId: string; merchant: string; category: string };
 export type BasketItem = { productId: string; quantity: number };
@@ -14,7 +15,8 @@ export function moneyCents(price: number) {
   return cents;
 }
 export async function commerceCatalogue(): Promise<CommerceProduct[]> {
-  const products = await prisma.product.findMany({ where: { available: true }, take: 250, orderBy: { name: "asc" }, include: { vendor: true } });
+  // Only an approved merchant may appear in a customer basket.
+  const products = await prisma.product.findMany({ where: { available: true, vendor: { approvalStatus: "APPROVED" } }, take: 250, orderBy: { name: "asc" }, include: { vendor: true } });
   return products.filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
     .filter(p => !/^(e2e|smoke|pilot)\b/i.test(p.vendor.businessName))
     .flatMap(p => {
@@ -96,13 +98,42 @@ export async function confirmQuote(quote: CommerceQuote) {
     if (!(await nearbyDrivers(quote.pickup)).length) throw new Error("No nearby General is available for delivery. Try again shortly.");
   }
   // The signed quote ID is also the booking key: concurrent retries cannot create duplicate orders.
-  return prisma.booking.upsert({
+  const booking = await prisma.booking.upsert({
     where: { id }, update: {}, create: {
-      id, userId: quote.userId, type: quote.type, total: quote.totalCents / 100, currency: "zar",
+      id, userId: quote.userId, type: quote.type, total: quote.totalCents / 100, totalCents: quote.totalCents, currency: "zar",
       vendorId:quote.vendorId,fulfillment:quote.fulfillment,merchantStatus:"AWAITING_PAYMENT",dispatchReady:false,otpCode:quote.fulfillment==="delivery"?generateOtp(6):null,pickupCode:quote.fulfillment==="delivery"?generateOtp(6):null,
       pickup: quote.pickup || { address: quote.merchant, fulfillment: "collection" },dropoff:quote.dropoff,
       aiAgentLog: { source: "noah-commerce", vendorId: quote.vendorId, fulfillment: quote.fulfillment, transportCents:quote.deliveryCents||0, route:quote.route||null, testMode:quote.testMode||false, quoteId: quote.id, items: quote.items, totalCents: quote.totalCents, approvedAt: new Date().toISOString() },
     },
   });
+
+  await recordBookingEvent({
+    bookingId: id,
+    event: "CREATED",
+    actorType: "CUSTOMER",
+    actorId: quote.userId,
+    nextState: "PENDING",
+    metadata: { source: "noah-commerce", fulfillment: quote.fulfillment, vendorId: quote.vendorId, totalCents: quote.totalCents, quoteId: quote.id },
+  });
+
+  // Immutable snapshot of what was approved. skipDuplicates makes a concurrent
+  // retry a no-op rather than a doubled order. Nothing updates these rows later,
+  // so a later price or name change cannot rewrite what the customer agreed to.
+  await prisma.orderLine.createMany({
+    data: quote.items.map((item, index) => ({
+      id: `${id}:line:${index}`,
+      bookingId: id,
+      productId: item.productId,
+      vendorId: quote.vendorId,
+      nameSnapshot: item.name,
+      categorySnapshot: quote.type,
+      unitCents: item.unitCents,
+      quantity: item.quantity,
+      lineTotalCents: item.unitCents * item.quantity,
+    })),
+    skipDuplicates: true,
+  });
+
+  return booking;
 }
 

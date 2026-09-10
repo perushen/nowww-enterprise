@@ -6,6 +6,7 @@ import { fareForDistance } from "@/lib/ride/tariffs";
 import { haversineKm } from "@/lib/ride/geo";
 import { signQuote, verifyQuote } from "@/lib/agent-commerce";
 import { generateOtp } from "@/lib/otp";
+import { recordBookingEvent } from "@/lib/booking-events";
 export type Place = { address: string; lat: number; lng: number };
 export type RoadRoute = { distanceKm: number; durationMin: number; geometry: { type: "LineString"; coordinates: [number,number][] } };
 export type TransportQuote = { kind: "transport"; id: string; userId: string; expiresAt: number; service: "RIDE" | "DELIVERY"; productId: string; pickup: Place; dropoff: Place; route: RoadRoute; totalCents: number; testMode: boolean; availableDrivers: number; fare?: ReturnType<typeof fareForDistance> };
@@ -38,7 +39,7 @@ export function transportFare(route: RoadRoute, productId: string, service: "RID
   return fareForDistance(route.distanceKm, productId, service).totalCents;
 }
 export async function nearbyDrivers(pickup: Place, productId?: string) {
-  const drivers=await prisma.driver.findMany({where:{status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-90000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true}});
+  const drivers=await prisma.driver.findMany({where:{approvalStatus:"APPROVED",status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-90000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true}});
   return drivers.filter(d=>freshLocation(d) && nearPickup(d,pickup));
 }
 export async function prepareTransport(userId:string, body:{pickup?:unknown;dropoff?:unknown;service?:unknown;productId?:unknown}):Promise<TransportQuote> {
@@ -63,9 +64,11 @@ export async function confirmTransport(quote:TransportQuote) {
   const existing=await prisma.booking.findUnique({where:{id}});
   if(existing){if(existing.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(existing.status))throw new Error("Order closed");return existing;}
   if (!(await nearbyDrivers(quote.pickup,quote.service==="RIDE"?quote.productId:undefined)).length) throw new Error("No nearby General is available. No request has been created.");
-  return prisma.booking.upsert({where:{id},update:{},create:{
-    id,userId:quote.userId,type:quote.service,total:quote.totalCents/100,currency:"zar",pickup:quote.pickup,dropoff:quote.dropoff,fulfillment:"delivery",dispatchReady:true,otpCode:generateOtp(6),pickupCode:quote.service==="DELIVERY"?generateOtp(6):null,
+  const created=await prisma.booking.upsert({where:{id},update:{},create:{
+    id,userId:quote.userId,type:quote.service,total:quote.totalCents/100,totalCents:quote.totalCents,currency:"zar",pickup:quote.pickup,dropoff:quote.dropoff,fulfillment:"delivery",dispatchReady:true,otpCode:generateOtp(6),pickupCode:quote.service==="DELIVERY"?generateOtp(6):null,
     aiAgentLog:{source:"transport",productId:quote.productId,fare:quote.fare||null,route:quote.route,totalCents:quote.totalCents,transportCents:quote.totalCents,testMode:quote.testMode,approvedAt:new Date().toISOString()},
   }});
+  await recordBookingEvent({bookingId:id,event:"CREATED",actorType:"CUSTOMER",actorId:quote.userId,nextState:"PENDING",metadata:{source:"transport",service:quote.service,productId:quote.productId,totalCents:quote.totalCents}});
+  return created;
 }
 
