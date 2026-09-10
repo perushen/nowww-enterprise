@@ -13,6 +13,21 @@ export function hasSupabase() {
   );
 }
 
+/**
+ * Which Stripe account production is pointed at.
+ *
+ * The single most important fact about a payment integration is whether it is
+ * taking real money, and "the variables are set" does not answer that. The mode
+ * is derived from the key prefix; no part of the key itself is returned.
+ */
+export function stripeMode(): "test" | "live" | "unset" {
+  const key = process.env.STRIPE_SECRET_KEY?.trim();
+  if (!key) return "unset";
+  if (key.startsWith("sk_test_")) return "test";
+  if (key.startsWith("sk_live_")) return "live";
+  return "unset";
+}
+
 export function hasStripe() {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
 }

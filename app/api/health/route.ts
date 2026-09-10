@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { integrationFlags, milestoneReport, validateEnv } from "@/lib/env";
+import { integrationFlags, milestoneReport, stripeMode, validateEnv } from "@/lib/env";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
 import { pilotConfig } from "@/lib/pilot-config";
 import { deliveryHealth } from "@/lib/push/queue";
@@ -67,9 +67,20 @@ export async function GET() {
     // Configuration and connectivity do not prove a safe release.
     ready: false,
     readinessStatus: "NOT_VERIFIED",
+    // Whether production is taking real money. Derived from the key prefix; no
+    // part of any key is returned.
+    stripeMode: stripeMode(),
     gaps: [
       // Unsafe configuration outranks missing configuration: it can destroy data.
       ...env.hazards,
+      // A live key makes transport pricing refuse to quote unless the pilot area
+      // and fares have been signed off, so the two must move together.
+      ...(stripeMode() === "live" && process.env.NOWWW_LIVE_TRANSPORT !== "true"
+        ? ["STRIPE_SECRET_KEY is live but NOWWW_LIVE_TRANSPORT is not true — every delivery and ride quote will refuse, because live fares have not been approved"]
+        : []),
+      ...(stripeMode() === "test"
+        ? ["STRIPE_SECRET_KEY is a test key — checkout completes but no real money moves"]
+        : []),
       ...(publicAdmin
         ? [
             "ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock",
