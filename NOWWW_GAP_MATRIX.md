@@ -15,9 +15,10 @@ disagree, this document reflects the code that is actually on disk.
 | Gate | Result |
 |---|---|
 | `npm run typecheck` | PASS |
-| `npx tsx --test tests/*.mts` | PASS — 235 tests, 0 failures |
+| `npm test` | PASS — 243 tests, 0 failures |
 | `npm run lint` | PASS — 0 errors, 0 warnings (was 12 errors, 7 warnings) |
 | `npm run build` | PASS |
+| `npm run ci` | PASS — now runs lint and the test suite, which it did not before |
 | `npm run typecheck:mobile` | PASS — the Expo app is now inside the gate for the first time |
 | Live schema vs `schema.prisma` | Identical — empty diff |
 | Recorded migration history vs live schema | **Repaired** — 10 migrations, all recorded applied, empty diff. See `MIGRATION_BASELINE.md` |
@@ -25,7 +26,7 @@ disagree, this document reflects the code that is actually on disk.
 | Real driver device, real merchant handover | NOT RUN |
 | Production deployment | BLOCKED — `TEAM_ACCESS_REQUIRED` |
 
-All 235 tests are isolated: they use an in-memory adapter and stubbed providers.
+All 243 tests are isolated: they use an in-memory adapter and stubbed providers.
 No test touches a database, Stripe, Mapbox or a device.
 
 ## Matrix
@@ -105,7 +106,7 @@ Status meanings. **BUILT** = implemented and covered by an isolated test.
 | Rate limiting | PARTIAL | `lib/rate-limit.ts` covers billed routing, checkout sessions, driver telemetry, job actions, support cases, device registration and the public catalogue, on top of the existing handover-code cooldown. An authenticated caller is counted by account so changing network does not reset the allowance. **Held in process memory, so on a serverless deployment the effective limit is the policy times the number of live instances** — a real reduction in exposure, not a hard ceiling |
 | Environment safety | BUILT (added this pass) | `configHazards()` in `lib/env.ts`, surfaced by `npm run env:check` and `/api/health` |
 | Mobile driver app | PARTIAL | Sign-in, push registration, foreground and background location, the offer list with live countdowns, accept and decline, handover codes and the full trip lifecycle are written against the real API. **Never run on a handset** — see the honest limits below |
-| Noah | PARTIAL | Deterministic local catalogue search into a typed quote-then-confirm path. The model cannot create a booking. xAI has no credits and no approved data-transfer path |
+| Noah | PARTIAL | Deterministic local catalogue search into a typed quote-then-confirm path. The model cannot create a booking, and `/api/agent/order` makes no external call at all. **`/api/ai/recommend` did: it was unauthenticated, unlimited and billed per call, and forwarded a caller's location to xAI with no consent gate. It now requires a session, is rate limited, and sends nothing unless `NOWWW_ALLOW_EXTERNAL_AI=true`** |
 | Legacy paths | PARTIAL | `/api/ride/estimate` and `/api/ride/directions` are retained for older consumers but now return `bookable: false` with an explicit notice. They are still separate code paths from `/api/transport/quote` |
 | Accessibility, responsive, Lighthouse | PARTIAL | Previously measured on an older tree; not re-measured on this branch |
 
@@ -344,6 +345,26 @@ Status meanings. **BUILT** = implemented and covered by an isolated test.
     can honestly be checked without inventing money: 45 checks, all passing
     against a live server, including that the price path refuses and that the
     public catalogue actually throttles.
+
+18. **An open door to a billed third party.** `/api/ai/recommend` had no
+    authentication, no rate limit, and a configured `XAI_API_KEY`. Anyone on the
+    internet could POST to it and spend the account. It also forwarded the
+    caller's location and free text to xAI — the transfer that review explicitly
+    refused — and returned the provider's raw error, which discloses account and
+    key state.
+
+    It now requires a signed-in caller, is rate limited on its own tight policy,
+    and sends nothing outside NOWWW unless `NOWWW_ALLOW_EXTERNAL_AI` is set. The
+    default is off: sending someone's location to a third party should be a
+    decision that was made, not one that happened. Noah is unaffected —
+    `/api/agent/order` searches the catalogue locally and never leaves.
+
+    Writing the test exposed a second problem: the suite was making real
+    outbound calls to xAI during `npm test`. `lib/ai/xai.ts` now has the same
+    test seam as Prisma, Stripe and Supabase, so nothing leaves the machine.
+
+    `npm run ci` also never ran lint or the tests — only typecheck and build, so
+    a failing test could not fail the gate. It does now.
 
 ## Dependency order for the remaining work
 

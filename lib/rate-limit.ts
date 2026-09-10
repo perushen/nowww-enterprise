@@ -30,6 +30,8 @@ export const POLICIES = {
   support: { limit: 5, windowMs: 300_000 },
   /** A device registers on sign-in and on token rotation, not in a loop. */
   devices: { limit: 10, windowMs: 300_000 },
+  /** A third-party model, billed per call. Tighter than our own routing. */
+  externalAi: { limit: 10, windowMs: 300_000 },
   /** Public and unauthenticated, so keyed by address rather than account. */
   publicRead: { limit: 60, windowMs: 60_000 },
 } as const satisfies Record<string, Policy>;

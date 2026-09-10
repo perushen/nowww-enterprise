@@ -1,13 +1,38 @@
 import { NextResponse } from "next/server";
 import { getXaiClient, XAI_MODEL } from "@/lib/ai/xai";
+import { resolveIdentity } from "@/lib/auth/identity";
+import { enforce } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
+
+/**
+ * Suggestions from an external model.
+ *
+ * This endpoint was open to the internet, unlimited, and billed per call
+ * against a configured key — so anyone could drain the account. It also
+ * forwarded a caller's location and free-text request to a third-party AI
+ * provider with no consent gate, which is precisely the transfer that was
+ * refused during review.
+ *
+ * It now requires a signed-in caller, is rate limited, and will not send
+ * anything outside NOWWW unless the transfer has been explicitly enabled. The
+ * default is off: sending someone's location to a third party should be a
+ * decision that was made, not one that happened.
+ *
+ * Noah's own suggestions do not use this. `/api/agent/order` matches the
+ * catalogue locally and never leaves the platform.
+ */
 
 type RecommendBody = {
   userLocation?: string;
   preferences?: string[] | string;
   city?: string;
 };
+
+/** Off unless someone has decided otherwise, and recorded that decision. */
+function externalAiAllowed() {
+  return process.env.NOWWW_ALLOW_EXTERNAL_AI === "true";
+}
 
 function preferencesToText(preferences: RecommendBody["preferences"]) {
   if (!preferences) return "general convenience";
@@ -16,33 +41,46 @@ function preferencesToText(preferences: RecommendBody["preferences"]) {
 }
 
 export async function POST(req: Request) {
-  let body: RecommendBody;
+  const identity = await resolveIdentity(req);
+  if (!identity) {
+    return NextResponse.json({ error: "Sign in to use suggestions" }, { status: 401 });
+  }
 
+  // Each call is billed by the provider.
+  const limited = enforce(req, "externalAi", identity.userId, "Too many suggestion requests. Wait a moment and try again.");
+  if (limited) return limited;
+
+  if (!externalAiAllowed()) {
+    return NextResponse.json(
+      {
+        error: "Suggestions from an external model are not enabled.",
+        reason:
+          "Sending a customer's location and request to a third-party AI provider needs an explicit decision. Set NOWWW_ALLOW_EXTERNAL_AI=true once that transfer is approved.",
+        // Noah still works without this; it searches the catalogue locally.
+        alternative: "/api/agent/order",
+      },
+      { status: 503 },
+    );
+  }
+
+  let body: RecommendBody;
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const userLocation = body.userLocation?.trim();
+  const userLocation = body.userLocation?.trim().slice(0, 200);
   if (!userLocation) {
-    return NextResponse.json(
-      { error: "userLocation is required" },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "userLocation is required" }, { status: 400 });
   }
 
-  const city = body.city?.trim() || "South Africa";
-  const prefs = preferencesToText(body.preferences);
+  const city = body.city?.trim().slice(0, 100) || "South Africa";
+  const prefs = preferencesToText(body.preferences).slice(0, 500);
 
   if (!process.env.XAI_API_KEY) {
-    return NextResponse.json(
-      {
-        error: "XAI_API_KEY is not configured",
-        hint: "Add XAI_API_KEY to .env from https://console.x.ai",
-      },
-      { status: 503 },
-    );
+    // Configuration state, not a hint at where to get a key.
+    return NextResponse.json({ error: "Suggestions are unavailable" }, { status: 503 });
   }
 
   try {
@@ -73,6 +111,8 @@ Return only valid JSON matching this shape:
         },
         {
           role: "user",
+          // Only what the caller typed. No account, catalogue, order history or
+          // stored address is ever included.
           content: `Recommend services near "${userLocation}" in ${city}.
 User asked for: ${prefs}.
 Suggest 3-5 options with rough ETA and short reasons for local SA context. Summary should sound like Noah speaking to the customer.`,
@@ -91,7 +131,6 @@ Suggest 3-5 options with rough ETA and short reasons for local SA context. Summa
         .trim();
       parsed = JSON.parse(cleaned);
     } catch {
-      // Fall back to raw text if model didn't return pure JSON
       parsed = null;
     }
 
@@ -99,10 +138,13 @@ Suggest 3-5 options with rough ETA and short reasons for local SA context. Summa
       model: XAI_MODEL,
       recommendations: parsed ?? content,
       raw: parsed ? undefined : content,
+      // Said plainly, because the customer's words left the platform.
+      externalProvider: "xai",
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "AI request failed";
-    console.error("[api/ai/recommend]", message);
-    return NextResponse.json({ error: message }, { status: 502 });
+    // The provider's own error can disclose account and key state, so it is
+    // logged rather than returned.
+    console.error("[api/ai/recommend]", err instanceof Error ? err.message : "AI request failed");
+    return NextResponse.json({ error: "Suggestions are unavailable right now" }, { status: 502 });
   }
 }
