@@ -61,6 +61,10 @@ async function main() {
     where: { id: VENDOR_ID },
     update: {
       proposalOnly: true,
+      // Restores a storefront that was withdrawn from the catalogue. Only run
+      // this against a deployment that actually has the proposal payment guard:
+      // older code has no such guard and would offer a real card payment.
+      approvalStatus: "APPROVED",
       proposalNote:
         "Proposal storefront for FreshStop at Caltex Umkomaas. The store has not agreed to supply. No card may be charged.",
     },
