@@ -1,3 +1,4 @@
+import { fareForDistance } from "@/lib/ride/tariffs";
 import {
   estimateDurationMin,
   estimateRoadKm,
@@ -41,40 +42,9 @@ export type TripMetrics = {
   surgeReason?: string;
 };
 
-/** Time-of-day + weekend demand model (surge simulation) */
-export function computeSurgeMultiplier(now = new Date()): {
-  multiplier: number;
-  reason?: string;
-} {
-  const hour = now.getHours();
-  const day = now.getDay(); // 0 Sun
-  const isWeekend = day === 0 || day === 6;
-
-  // Peak commute
-  if ((hour >= 7 && hour < 9) || (hour >= 16 && hour < 19)) {
-    return {
-      multiplier: isWeekend ? 1.25 : 1.45,
-      reason: "Peak demand",
-    };
-  }
-  // Late night
-  if (hour >= 22 || hour < 5) {
-    return {
-      multiplier: 1.35,
-      reason: "Late night",
-    };
-  }
-  // Friday/Sat evening
-  if (isWeekend && hour >= 18 && hour < 23) {
-    return {
-      multiplier: 1.5,
-      reason: "Weekend evening",
-    };
-  }
-  // Lunch
-  if (hour >= 12 && hour < 14) {
-    return { multiplier: 1.15, reason: "Lunch rush" };
-  }
+/** Interim pilot fares do not simulate demand or charge surge. */
+export function computeSurgeMultiplier(now = new Date()): { multiplier: number; reason?: string } {
+  void now;
   return { multiplier: 1 };
 }
 
@@ -102,31 +72,8 @@ export function calculateFare(
   product: RideProduct,
   metrics: TripMetrics,
 ): FareBreakdown {
-  const { pricing } = product;
-  const surgeMul = metrics.surgeMultiplier * product.surgeWeight;
-
-  const base = pricing.base;
-  const distance = pricing.perKm * metrics.distanceKm;
-  const time = pricing.perMin * metrics.tripMin;
-  const bookingFee = pricing.bookingFee;
-  const raw = (base + distance + time + bookingFee) * surgeMul;
-  const minimumApplied = raw < pricing.minimum * surgeMul;
-  const total = minimumApplied
-    ? round2(pricing.minimum * Math.max(1, surgeMul * 0.95))
-    : round2(raw);
-  const surgeAmount = round2(total - (base + distance + time + bookingFee));
-
-  return {
-    base: round2(base),
-    distance: round2(distance),
-    time: round2(time),
-    bookingFee: round2(bookingFee),
-    surge: Math.max(0, surgeAmount),
-    subtotal: round2(base + distance + time + bookingFee),
-    total,
-    currency: "ZAR",
-    minimumApplied,
-  };
+  const fare = fareForDistance(metrics.distanceKm, product.id);
+  return { base: fare.baseCents / 100, distance: fare.distanceCents / 100, time: 0, bookingFee: 0, surge: 0, subtotal: (fare.baseCents + fare.distanceCents) / 100, total: fare.totalCents / 100, currency: "ZAR", minimumApplied: fare.minimumAdjustmentCents > 0 };
 }
 
 export function quoteAllProducts(

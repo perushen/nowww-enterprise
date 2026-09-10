@@ -12,6 +12,10 @@ if (result.missingRequired.length) {
 if (result.missingOptional.length) {
   console.log("Optional missing:", result.missingOptional.join(", "));
 }
+if (result.hazards.length) {
+  console.error("\nUnsafe configuration:");
+  for (const hazard of result.hazards) console.error("  ! " + hazard);
+}
 
 console.log("\n=== milestones ===");
 for (const m of milestoneReport()) {
@@ -20,7 +24,11 @@ for (const m of milestoneReport()) {
 }
 
 if (!result.ok) {
-  console.error("\nFAILED: required env missing");
+  console.error(
+    result.missingRequired.length
+      ? "\nFAILED: required env missing"
+      : "\nFAILED: unsafe configuration",
+  );
   process.exit(1);
 }
 console.log("\nOK");

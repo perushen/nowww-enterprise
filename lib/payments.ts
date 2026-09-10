@@ -39,7 +39,7 @@ export async function markBookingPaid(opts: {
   bookingId: string;
   stripeSessionId?: string;
   stripePaymentIntentId?: string | null;
-  mode: "demo" | "stripe" | "webhook";
+  mode: "demo" | "stripe" | "webhook" | "proposal";
   provider?: string;
 }) {
   if (opts.mode === "demo" && !isLocalDemoAllowed()) throw new Error("Demo payments disabled");
@@ -47,12 +47,25 @@ export async function markBookingPaid(opts: {
     where: { id: opts.bookingId },
   });
   if (!booking) return null;
+
+  // A proposal settles no money, so it is only ever allowed against a merchant
+  // that is actually listed as a proposal. Checked here rather than trusted from
+  // the caller: this is the mode that skips the ledger.
+  if (opts.mode === "proposal") {
+    const vendor = booking.vendorId
+      ? await prisma.vendor.findUnique({ where: { id: booking.vendorId } })
+      : null;
+    if (!vendor?.proposalOnly) throw new Error("Proposal settlement is only available to a proposal merchant");
+  }
   if (["PAID", "REFUNDED"].includes(booking.paymentStatus)) return booking;
 
   const result = await prisma.booking.updateMany({
     where: { id: opts.bookingId, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] } },
     data: {
       paymentStatus: "PAID",
+      // The merchant clock and the dispatch budget both start from here.
+      paidAt: new Date(),
+      ...(booking.dispatchReady && !booking.dispatchOpenedAt ? { dispatchOpenedAt: new Date() } : {}),
       ...(booking.vendorId ? { merchantStatus:"PENDING" } : {}),
       paymentProvider:
         opts.provider ||
@@ -76,6 +89,38 @@ export async function markBookingPaid(opts: {
 
   const updated = await prisma.booking.findUnique({ where: { id: opts.bookingId } });
   if (!updated || result.count === 0) return updated;
+
+  // Money arrived, so it must be accounted for. A ledger failure is logged and
+  // surfaced by reconciliation rather than allowed to undo a real payment.
+  //
+  // A proposal is the exception: no card was charged, nothing is owed to a
+  // merchant or a driver, and posting it would put invented money in the books.
+  if (opts.mode !== "proposal") {
+    try {
+      const { postSettlement } = await import("@/lib/ledger");
+      await postSettlement(updated.id);
+    } catch (e) {
+      console.error("[markBookingPaid.ledger]", e);
+    }
+  }
+
+  const { recordBookingEvent } = await import("@/lib/booking-events");
+  await recordBookingEvent({
+    bookingId: updated.id,
+    event: "PAYMENT_CONFIRMED",
+    // A webhook is the provider speaking; a success-page confirmation is still
+    // the provider's verdict, read on the customer's behalf.
+    actorType: "PROVIDER",
+    actorId: opts.stripeSessionId ?? null,
+    previousState: booking.paymentStatus,
+    nextState: "PAID",
+    metadata: {
+      mode: opts.mode,
+      provider: updated.paymentProvider,
+      amountCents: updated.totalCents ?? Math.round(updated.total * 100),
+      currency: updated.currency,
+    },
+  });
 
   // Fan-out: customer + stores + Generals
   try {
@@ -105,6 +150,14 @@ export async function markBookingPaymentFailed(bookingId: string) {
   });
 
   if (result.count > 0 && booking) {
+    const { recordBookingEvent } = await import("@/lib/booking-events");
+    await recordBookingEvent({
+      bookingId,
+      event: "PAYMENT_FAILED",
+      actorType: "PROVIDER",
+      previousState: "PENDING",
+      nextState: "FAILED",
+    });
     try {
       const { notifyCustomer } = await import("@/lib/notifications");
       await notifyCustomer({
@@ -194,6 +247,17 @@ export async function createStripeCheckout(bookingId: string) {
     },
   });
 
+  const { recordBookingEvent } = await import("@/lib/booking-events");
+  await recordBookingEvent({
+    bookingId: booking.id,
+    event: "PAYMENT_INITIATED",
+    actorType: "CUSTOMER",
+    actorId: booking.userId,
+    previousState: booking.paymentStatus,
+    nextState: "PENDING",
+    metadata: { sessionId: session.id, amountCents, currency },
+  });
+
   return { session, reused: false as const };
 }
 
@@ -202,18 +266,166 @@ export async function createCheckoutSession(bookingId: string) {
   return createStripeCheckout(bookingId);
 }
 
-export async function handleStripeEvent(event: Stripe.Event) {
+export type EventOutcome = {
+  /** Terminal states end processing; RECEIVED and FAILED may be retried. */
+  status: "PROCESSED" | "IGNORED" | "NEEDS_REVIEW" | "FAILED";
+  detail?: string;
+  bookingId?: string | null;
+};
+
+/** Facts worth keeping about an event, with nothing sensitive in them. */
+function describeStripeEvent(event: Stripe.Event) {
+  const object = event.data.object as Partial<Stripe.Checkout.Session> &
+    Partial<Stripe.PaymentIntent> &
+    Partial<Stripe.Charge>;
+  const paymentIntent =
+    typeof object.payment_intent === "string"
+      ? object.payment_intent
+      : object.payment_intent?.id;
+  const sessionId = event.type.startsWith("checkout.session.") ? object.id : undefined;
+  const amountCents =
+    typeof object.amount_total === "number"
+      ? object.amount_total
+      : typeof object.amount === "number"
+        ? object.amount
+        : undefined;
+  return {
+    type: event.type,
+    bookingId: object.metadata?.bookingId ?? null,
+    sessionId: sessionId ?? null,
+    paymentIntentId: paymentIntent ?? (event.type.startsWith("payment_intent.") ? object.id : null) ?? null,
+    amountCents: amountCents ?? null,
+    currency: object.currency ?? null,
+  };
+}
+
+function isDuplicateKey(err: unknown) {
+  return typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
+}
+
+/** A terminal event has already been decided and must not run again. */
+const TERMINAL = ["PROCESSED", "IGNORED", "NEEDS_REVIEW"];
+
+/**
+ * Record a provider event, then process it at most once.
+ *
+ * The unique index on providerEventId is the idempotency guarantee. A replay of
+ * an event that already reached a terminal state short-circuits. A replay of one
+ * that failed or never finished is allowed to run again, because the alternative
+ * is a transient error that can never be retried. The handlers themselves use
+ * conditional writes, so a genuine concurrent double-delivery is still safe.
+ */
+export async function receiveStripeEvent(event: Stripe.Event) {
+  const facts = describeStripeEvent(event);
+  let replay = false;
+
+  try {
+    await prisma.paymentEvent.create({
+      data: { provider: "stripe", providerEventId: event.id, ...facts, status: "RECEIVED" },
+    });
+  } catch (err) {
+    if (!isDuplicateKey(err)) throw err;
+    const existing = await prisma.paymentEvent.findUnique({
+      where: { providerEventId: event.id },
+    });
+    if (existing && TERMINAL.includes(existing.status)) {
+      return {
+        duplicate: true,
+        replayed: false,
+        status: existing.status,
+        bookingId: existing.bookingId,
+        detail: existing.detail ?? undefined,
+      };
+    }
+    replay = true;
+  }
+
+  let outcome: EventOutcome;
+  try {
+    outcome = await handleStripeEvent(event);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Handler failed";
+    await prisma.paymentEvent.update({
+      where: { providerEventId: event.id },
+      data: { status: "FAILED", detail, processedAt: new Date() },
+    }).catch(() => undefined);
+    throw err;
+  }
+
+  await prisma.paymentEvent.update({
+    where: { providerEventId: event.id },
+    data: {
+      status: outcome.status,
+      detail: outcome.detail ?? null,
+      processedAt: new Date(),
+      ...(outcome.bookingId ? { bookingId: outcome.bookingId } : {}),
+    },
+  }).catch(() => undefined);
+
+  return { duplicate: false, replayed: replay, ...outcome };
+}
+
+/**
+ * The success page confirms settlement directly with the provider. That is not
+ * a webhook event, but it is still a settlement decision worth recording, and
+ * recording it keeps reconciliation from flagging every client-confirmed order.
+ */
+export async function recordClientConfirmation(input: {
+  sessionId: string;
+  bookingId: string;
+  paymentIntentId?: string | null;
+  amountCents?: number | null;
+  currency?: string | null;
+  status: EventOutcome["status"];
+  detail?: string;
+}) {
+  try {
+    await prisma.paymentEvent.create({
+      data: {
+        provider: "stripe",
+        providerEventId: `session_confirm:${input.sessionId}`,
+        type: "checkout.session.confirmed_by_client",
+        bookingId: input.bookingId,
+        sessionId: input.sessionId,
+        paymentIntentId: input.paymentIntentId ?? null,
+        amountCents: input.amountCents ?? null,
+        currency: input.currency ?? null,
+        status: input.status,
+        detail: input.detail ?? null,
+        processedAt: new Date(),
+      },
+    });
+  } catch (err) {
+    // A repeat visit to the success page is expected, not an error.
+    if (!isDuplicateKey(err)) throw err;
+  }
+}
+
+export async function handleStripeEvent(event: Stripe.Event): Promise<EventOutcome> {
   switch (event.type) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       const session = event.data.object as Stripe.Checkout.Session;
-      if (session.payment_status !== "paid") return { handled: false, reason: "payment pending" };
+      if (session.payment_status !== "paid") {
+        return { status: "IGNORED", detail: "Payment is still pending" };
+      }
       const bookingId =
         session.metadata?.bookingId ||
         (await findBookingIdBySession(session.id));
-      if (!bookingId) return { handled: false, reason: "no bookingId" };
+      if (!bookingId) {
+        // Money moved with nothing to attach it to. An operator must look.
+        return { status: "NEEDS_REVIEW", detail: "Settled session has no matching booking" };
+      }
 
-      await validatePaidSession(session, bookingId);
+      try {
+        await validatePaidSession(session, bookingId);
+      } catch (err) {
+        // A mismatch is permanent: retrying forever would not fix it, so it goes
+        // to the operator queue. An infrastructure failure is a different thing
+        // and must keep propagating so the provider retries.
+        if (!(err instanceof PaymentMismatchError)) throw err;
+        return { status: "NEEDS_REVIEW", bookingId, detail: err.message };
+      }
 
       const pi =
         typeof session.payment_intent === "string"
@@ -227,7 +439,7 @@ export async function handleStripeEvent(event: Stripe.Event) {
         mode: "webhook",
         provider: "stripe",
       });
-      return { handled: true, bookingId };
+      return { status: "PROCESSED", bookingId };
     }
 
     case "checkout.session.expired":
@@ -236,15 +448,17 @@ export async function handleStripeEvent(event: Stripe.Event) {
       const bookingId =
         session.metadata?.bookingId ||
         (await findBookingIdBySession(session.id));
-      if (bookingId) await markBookingPaymentFailed(bookingId);
-      return { handled: true, bookingId };
+      if (!bookingId) return { status: "IGNORED", detail: "No matching booking" };
+      await markBookingPaymentFailed(bookingId);
+      return { status: "PROCESSED", bookingId };
     }
 
     case "payment_intent.payment_failed": {
       const pi = event.data.object as Stripe.PaymentIntent;
       const bookingId = pi.metadata?.bookingId;
-      if (bookingId) await markBookingPaymentFailed(bookingId);
-      return { handled: Boolean(bookingId), bookingId };
+      if (!bookingId) return { status: "IGNORED", detail: "No matching booking" };
+      await markBookingPaymentFailed(bookingId);
+      return { status: "PROCESSED", bookingId };
     }
 
     case "charge.refunded": {
@@ -253,17 +467,59 @@ export async function handleStripeEvent(event: Stripe.Event) {
         typeof charge.payment_intent === "string"
           ? charge.payment_intent
           : charge.payment_intent?.id;
-      if (!piId) return { handled: false };
-      if (!charge.refunded) return { handled: false, reason: "partial refund requires reconciliation" };
+      if (!piId) return { status: "IGNORED", detail: "Refund has no payment intent" };
+      const booking = await prisma.booking.findFirst({
+        where: { stripePaymentIntentId: piId },
+        select: { id: true, total: true, totalCents: true },
+      });
+      const refundedCents = charge.amount_refunded ?? 0;
+
+      // A partial refund must never be recorded as a full one. There is no
+      // partial state on the booking yet, so the amount is preserved here and
+      // the event is handed to an operator.
+      if (!charge.refunded) {
+        return {
+          status: "NEEDS_REVIEW",
+          bookingId: booking?.id ?? null,
+          detail: `Partial refund of ${refundedCents} cents requires reconciliation`,
+        };
+      }
+      if (!booking) {
+        return { status: "NEEDS_REVIEW", detail: "Full refund has no matching booking" };
+      }
       await prisma.booking.updateMany({
         where: { stripePaymentIntentId: piId },
         data: { paymentStatus: "REFUNDED" },
       });
-      return { handled: true };
+      try {
+        const { postFullRefundReversal } = await import("@/lib/ledger");
+        await postFullRefundReversal(booking.id, "Full refund returned to the customer");
+      } catch (e) {
+        console.error("[charge.refunded.ledger]", e);
+      }
+      const { recordBookingEvent } = await import("@/lib/booking-events");
+      await recordBookingEvent({
+        bookingId: booking.id,
+        event: "REFUND_SUCCEEDED",
+        actorType: "PROVIDER",
+        actorId: piId,
+        previousState: "PAID",
+        nextState: "REFUNDED",
+        metadata: { refundedCents },
+      });
+      const expectedCents = booking.totalCents ?? Math.round(booking.total * 100);
+      if (refundedCents && refundedCents !== expectedCents) {
+        return {
+          status: "NEEDS_REVIEW",
+          bookingId: booking.id,
+          detail: `Refunded ${refundedCents} cents against an order of ${expectedCents} cents`,
+        };
+      }
+      return { status: "PROCESSED", bookingId: booking.id };
     }
 
     default:
-      return { handled: false, reason: `ignored:${event.type}` };
+      return { status: "IGNORED", detail: `Unhandled event type ${event.type}` };
   }
 }
 
@@ -275,6 +531,19 @@ async function findBookingIdBySession(sessionId: string) {
   return b?.id;
 }
 
+/**
+ * A permanent disagreement between the provider's session and the stored order.
+ *
+ * Distinct from an infrastructure failure: retrying will never resolve it, so it
+ * belongs in the operator queue rather than in the provider's retry loop.
+ */
+export class PaymentMismatchError extends Error {
+  constructor(message = "Payment does not match booking") {
+    super(message);
+    this.name = "PaymentMismatchError";
+  }
+}
+
 /** Provider-verified settlement must match the persisted booking. */
 export async function validatePaidSession(session: Stripe.Checkout.Session, bookingId: string) {
   const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
@@ -284,7 +553,7 @@ export async function validatePaidSession(session: Stripe.Checkout.Session, book
     (booking.stripeSessionId && booking.stripeSessionId !== session.id) ||
     session.currency !== booking.currency.toLowerCase() ||
     session.amount_total !== Math.round(booking.total * 100)) {
-    throw new Error("Payment does not match booking");
+    throw new PaymentMismatchError();
   }
   return booking;
 }

@@ -61,6 +61,8 @@ export default function DriverPortalPage() {
     id: string;
     vehicle: string;
     status: string;
+    approvalStatus?: string;
+    approvalNote?: string | null;
     bookings?: Job[];
   } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -119,8 +121,9 @@ export default function DriverPortalPage() {
     if (!signedIn) router.replace("/onboard/driver");
   }, [signedIn, router]);
 
+  const driverStatus=driver?.status;
   useEffect(()=>{
-    if(!signedIn || !driver || !["ONLINE","BUSY"].includes(driver.status))return;
+    if(!signedIn || !driverStatus || !["ONLINE","BUSY"].includes(driverStatus))return;
     if(!navigator.geolocation)return;
     const watcher=navigator.geolocation.watchPosition(position=>{
       if(Date.now()-gpsLastSent.current<5000)return;
@@ -128,7 +131,7 @@ export default function DriverPortalPage() {
       void apiFetch("/api/drivers/me",{method:"PATCH",body:JSON.stringify({currentLat:position.coords.latitude,currentLng:position.coords.longitude,accuracy:position.coords.accuracy})}).then(res=>setGpsStatus(res.ok?"Sharing your current GPS location.":"GPS update rejected. Check location accuracy.")).catch(()=>setGpsStatus("Location update failed. Check connectivity."));
     },()=>setGpsStatus("GPS unavailable. Allow location access and keep this page open."),{enableHighAccuracy:true,maximumAge:0,timeout:15000});
     return ()=>navigator.geolocation.clearWatch(watcher);
-  },[signedIn,driver?.status]);
+  },[signedIn,driverStatus]);
   async function setStatus(status: "ONLINE" | "OFFLINE") {
     setBusy(true);
     try {
@@ -194,6 +197,16 @@ export default function DriverPortalPage() {
   return (
     <PortalShell title="General" accent="#60a5fa" nav={nav}>
       <div className="space-y-8">
+        {driver && driver.approvalStatus !== "APPROVED" && (
+          <p className="card-surface p-4 text-sm" role="status">
+            {driver.approvalStatus === "SUSPENDED"
+              ? "Your account is suspended. You cannot go online or accept jobs. Contact NOWWW support."
+              : driver.approvalStatus === "REJECTED"
+                ? "Your application was not approved. Contact NOWWW support."
+                : "Application submitted — awaiting NOWWW approval. You cannot go online or receive jobs yet."}
+            {driver.approvalNote ? " Operator note: " + driver.approvalNote : ""}
+          </p>
+        )}
         <p className="text-sm text-muted" role="status">{gpsStatus} Keep this page open during your trip; background browser tracking is not guaranteed.</p>
         {/* Status bar - General home */}
         <div className="flex flex-wrap items-start justify-between gap-4">

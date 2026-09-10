@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
+import { Text, Pressable, StyleSheet, ScrollView } from "react-native";
 import { router } from "expo-router";
 import { colors } from "../src/theme";
 

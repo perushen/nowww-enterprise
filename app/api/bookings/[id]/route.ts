@@ -33,7 +33,7 @@ export async function GET(req: Request, { params }: Params) {
     const canSeeOtp = isOwner || isAdmin;
 
     return jsonOk({
-      booking: canSeeOtp ? booking : publicBookingForDriver(booking),
+      booking: canSeeOtp ? {...booking,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {})} : publicBookingForDriver(booking),
     });
   } catch (err) {
     return jsonError(getErrorMessage(err), 500);

@@ -1,7 +1,14 @@
 import { randomInt, timingSafeEqual } from "node:crypto";
 /** Trip / order handover OTP (handover PIN) */
 
-export function generateOtp(length = 4): string {
+/**
+ * A handover code of an explicit length.
+ *
+ * There is deliberately no default. The one caller that took the old default
+ * minted four-digit codes while every other path used six, and nobody noticed
+ * because the signature made the weaker choice the easy one.
+ */
+export function generateOtp(length: 4 | 6): string {
   let code = "";
   for (let i = 0; i < length; i++) {
     code += randomInt(0, 10).toString();

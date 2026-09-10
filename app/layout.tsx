@@ -86,7 +86,7 @@ export default function RootLayout({
       lang="en" suppressHydrationWarning
       className={`${outfit.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head><script dangerouslySetInnerHTML={{ __html: `(function(){try{var p=localStorage.getItem("nowww-theme");var t=p==="dark"||p==="light"?p:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t}catch(e){}})()` }} /></head>
+      <head><script src="/legacy-app-recovery.js?v=20260908" defer /><script dangerouslySetInnerHTML={{ __html: `(function(){try{var p=localStorage.getItem("nowww-theme");var t=p==="dark"||p==="light"?p:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t}catch(e){}})()` }} /></head>
       <body className="flex min-h-[100dvh] flex-col bg-bg font-sans text-foreground">
         <ThemeProvider><a className="skip-link" href="#main-content">Skip to content</a><OfflineStatus />{children}</ThemeProvider>
       </body>

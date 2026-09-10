@@ -1,200 +1,74 @@
-import type { Prisma } from "@prisma/client";
-import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { registerUser, type AppRole } from "@/lib/auth/identity";
 import { hasSupabase } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import { getErrorMessage } from "@/lib/api";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-const ROLES: AppRole[] = ["USER", "VENDOR", "DRIVER"];
-
-/**
- * Unified multi-role registration.
- * Works with Supabase (when configured) or pure demo Prisma accounts.
- *
- * POST { email, name, phone?, password?, role: USER|VENDOR|DRIVER,
- *        businessName?, vehicle?, services? }
- */
-export async function POST(req: Request) {
-  let body: {
-    email?: string;
-    name?: string;
-    phone?: string;
-    password?: string;
-    role?: string;
-    businessName?: string;
-    vehicle?: string;
-    services?: string[];
-    city?: string;
-    onboarding?: Prisma.InputJsonObject;
-  };
-
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  const email = body.email?.trim().toLowerCase();
-  const name = body.name?.trim();
-  const role = (body.role?.toUpperCase() || "USER") as AppRole;
-
-  if (!email || !name) {
-    return NextResponse.json(
-      { error: "email and name are required" },
-      { status: 400 },
-    );
-  }
-  if (!ROLES.includes(role)) {
-    return NextResponse.json(
-      { error: "role must be USER, VENDOR, or DRIVER" },
-      { status: 400 },
-    );
-  }
-
-  if (role === "VENDOR" && !body.businessName?.trim()) {
-    return NextResponse.json(
-      { error: "businessName required for merchants" },
-      { status: 400 },
-    );
-  }
-  if (role === "DRIVER" && !body.vehicle?.trim()) {
-    return NextResponse.json(
-      { error: "vehicle required for drivers" },
-      { status: 400 },
-    );
-  }
-
-  try {
-    let supabaseId: string | undefined;
-    let mode: "supabase" | "demo" = "demo";
-
-    if (hasSupabase()) {
-      const supabase = await createClient();
-      const { data: current } = await supabase.auth.getUser();
-      if (current.user?.email_confirmed_at && current.user.email?.toLowerCase() === email) {
-        // A verified actor may finish onboarding after following the email link.
-        supabaseId = current.user.id;
-      } else {
-        if (!body.password) {
-          return NextResponse.json({ error: "Password required" }, { status: 400 });
-        }
-        const { data, error } = await supabase.auth.signUp({
-          email, password: body.password,
-          options: { data: { full_name: name, phone: body.phone } },
-        });
-        if (error) {
-          return NextResponse.json({ error: "Registration could not be completed" }, { status: 400 });
-        }
-        if (!data.session || !data.user?.email_confirmed_at) {
-          return NextResponse.json({
-            ok: true, mode: "supabase", requiresEmailVerification: true,
-            onboarded: false, message: "Check your email to verify your account, then sign in.",
-          }, { status: 202 });
-        }
-        supabaseId = data.user.id;
-      }
-      mode = "supabase";
-    } else if (!isLocalDemoAllowed()) {
-      return NextResponse.json({ error: "Authentication unavailable" }, { status: 503 });
-    }
-
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing && (!supabaseId || existing.supabaseId !== supabaseId ||
-      (existing.role !== "USER" && existing.role !== role))) {
-      return NextResponse.json({ error: "Account exists; sign in to manage your profile" }, { status: 409 });
-    }
-    const address = {
-      ...(existing?.address && typeof existing.address === "object" && !Array.isArray(existing.address)
-        ? existing.address : {}),
-      ...(body.city ? { city: body.city } : {}),
-      ...(body.onboarding ? { onboarding: body.onboarding } : {}),
-    };
-    const user = existing
-      ? await prisma.user.update({
-          // Retain the verified subject and role precondition in the write predicate.
-          where: { id: existing.id, supabaseId, role: existing.role },
-          data: { name, ...(body.phone?.trim() ? { phone: body.phone.trim() } : {}), role, address },
-        })
-      : await registerUser({ email, name, phone: body.phone, role, supabaseId, address });
-
-    let vendor = null;
-    let driver = null;
-
-    if (role === "VENDOR") {
-      const services = (body.services?.length
-        ? body.services
-        : ["GROCERY", "DELIVERY"]) as (
-        | "GROCERY"
-        | "DELIVERY"
-        | "RIDE"
-        | "HOTEL"
-        | "FLIGHT"
-        | "PHARMACY"
-        | "LIQUOR"
-        | "CANNABIS"
-        | "FASHION"
-        | "BEAUTY"
-        | "OTHER"
-      )[];
-
-      vendor = await prisma.vendor.upsert({
-        where: { userId: user.id },
-        update: {
-          businessName: body.businessName!.trim(),
-          services,
-        },
-        create: {
-          userId: user.id,
-          businessName: body.businessName!.trim(),
-          services,
-        },
-      });
-    }
-
-    if (role === "DRIVER") {
-      driver = await prisma.driver.upsert({
-        where: { userId: user.id },
-        update: {
-          vehicle: body.vehicle!.trim(),
-          status: "OFFLINE",
-        },
-        create: {
-          userId: user.id,
-          vehicle: body.vehicle!.trim(),
-          status: "OFFLINE",
-          currentLat: -29.8587,
-          currentLng: 31.0218,
-        },
-      });
-    }
-
-    return NextResponse.json(
-      {
-        ok: true,
-        mode,
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          phone: user.phone,
-          role: user.role,
-        },
-        vendor,
-        driver,
-        onboarded: true,
-      },
-      { status: 201 },
-    );
-  } catch (err) {
-    console.error("[api/auth/register]", err);
-    return NextResponse.json(
-      { error: getErrorMessage(err, "Registration failed") },
-      { status: 500 },
-    );
-  }
+import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
+import { validSouthAfricanPhone } from "@/lib/auth/profile-validation";
+import { SERVICE_TYPES } from "@/lib/service-types";
+import { enforce } from "@/lib/rate-limit";
+import type { Prisma, Role, ServiceType } from "@prisma/client";
+export const runtime="nodejs";
+export async function POST(req:Request){
+ // Anonymous, so counted by forwarded address. Sign-up sends verification mail
+ // to an address the caller chose, and that is worth flooding.
+ const limited=enforce(req,"auth",null,"Too many sign-up attempts. Wait a few minutes and try again.");if(limited)return limited;
+ // Fail closed before touching account data when the auth service is unconfigured.
+ if(!hasSupabase()&&!isLocalDemoAllowed())return NextResponse.json({error:"Authentication unavailable"},{status:503});
+ let body;try{body=await req.json();}catch{return NextResponse.json({error:"Invalid JSON"},{status:400});}
+ const text=(v:unknown,max=100)=>typeof v==="string"?v.trim().slice(0,max):"";
+ const email=text(body?.email,254).toLowerCase(),name=text(body?.name),phone=text(body?.phone,30).replace(/[ ()-]/g,""),city=text(body?.city);
+ const role=body?.role||"USER";
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||!validSouthAfricanPhone(phone)||city.length<2||!["USER","VENDOR","DRIVER"].includes(role))return NextResponse.json({error:"Enter a name, valid email, South African phone (+27), city and account type"},{status:400});
+ const businessName=text(body.businessName),vehicle=text(body.vehicle);
+ if(role==="VENDOR"&&!businessName||role==="DRIVER"&&!vehicle)return NextResponse.json({error:"Business or vehicle details are required"},{status:400});
+ const services=body.services||["GROCERY","DELIVERY"];
+ if(!Array.isArray(services)||services.length>10||services.some((s:unknown)=>typeof s!=="string"||!SERVICE_TYPES.includes(s as ServiceType)))return NextResponse.json({error:"Invalid service selection"},{status:400});
+ const onboarding=body.onboarding;
+ if(onboarding&&(!onboarding||typeof onboarding!=="object"||Array.isArray(onboarding)||JSON.stringify(onboarding).length>6000))return NextResponse.json({error:"Invalid onboarding details"},{status:400});
+ const rideProduct=body.rideProduct||onboarding?.vehicleType||"go";
+ if(!["go","comfort","xl","black","moto"].includes(rideProduct))return NextResponse.json({error:"Invalid vehicle category"},{status:400});
+ try{
+ let supabaseId:string|undefined;
+ if(hasSupabase()){
+   const supabase=await createClient();const {data:current}=await supabase.auth.getUser();
+   if(current.user){
+     if(!current.user.email_confirmed_at||current.user.email?.toLowerCase()!==email)return NextResponse.json({error:"Use the email of your signed-in account"},{status:403});
+     supabaseId=current.user.id;
+   }else{
+     if(typeof body.password!=="string"||body.password.length<8)return NextResponse.json({error:"Use a password of at least 8 characters, or sign in first"},{status:400});
+     const next=role==="DRIVER"?"/onboard/driver":role==="VENDOR"?"/onboard/merchant":"/onboard/customer";
+     const origin=new URL(req.url).origin;
+     const {data,error}=await supabase.auth.signUp({email,password:body.password,options:{data:{full_name:name},emailRedirectTo:origin+"/api/auth/callback?next="+encodeURIComponent(next)}});
+     if(error)return NextResponse.json({error:"Registration could not be completed. Try signing in."},{status:400});
+     if(!data.session||!data.user?.email_confirmed_at)return NextResponse.json({ok:true,requiresEmailVerification:true,onboarded:false},{status:202});
+     supabaseId=data.user.id;
+   }
+ }
+ const result=await prisma.$transaction(async tx=>{
+   const existing=await tx.user.findUnique({where:{email}});
+   if(existing&&(!supabaseId||existing.supabaseId!==supabaseId||(existing.role!=="USER"&&existing.role!==role)))throw new Error("Account exists; use the original sign-in method and account type");
+   const now=new Date().toISOString();
+   const previous=existing?.address&&typeof existing.address==="object"&&!Array.isArray(existing.address)?existing.address:{};
+   // Supplied checklists are declarations, never approval or identity verification.
+   const address={...previous,city,profileCompletedAt:now,onboarding:{declarations:onboarding||{},submittedAt:now}} as Prisma.InputJsonObject;
+   const user=existing?await tx.user.update({where:{id:existing.id,supabaseId,role:existing.role},data:{name,phone,role:role as Role,address}}):await tx.user.create({data:{email,name,phone,role:role as Role,supabaseId,address}});
+   let vendor=null,driver=null;
+   // Onboarding is a submission, never an approval. Changing what an approved
+   // actor is approved for returns them to review instead of keeping approval.
+   const reReview={approvalStatus:"SUBMITTED" as const,approvalNote:"Onboarding details changed after approval. Re-review required.",approvalUpdatedAt:new Date(),approvedById:null};
+   if(role==="VENDOR"){
+     const current=await tx.vendor.findUnique({where:{userId:user.id}});
+     const servicesChanged=Boolean(current)&&JSON.stringify([...current!.services].sort())!==JSON.stringify([...services].sort());
+     vendor=await tx.vendor.upsert({where:{userId:user.id},update:{businessName,services:services as ServiceType[],...(servicesChanged&&current!.approvalStatus==="APPROVED"?reReview:{})},create:{userId:user.id,businessName,services:services as ServiceType[]}});
+   }
+   if(role==="DRIVER"){
+     const current=await tx.driver.findUnique({where:{userId:user.id}});
+     if(current?.status==="BUSY")throw new Error("Finish your active job before updating onboarding");
+     const vehicleChanged=Boolean(current)&&(current!.vehicle!==vehicle||current!.rideProduct!==rideProduct);
+     driver=await tx.driver.upsert({where:{userId:user.id},update:{vehicle,rideProduct,...(vehicleChanged&&current!.approvalStatus==="APPROVED"?{...reReview,status:"OFFLINE" as const}:{})},create:{userId:user.id,vehicle,rideProduct,status:"OFFLINE"}});
+   }
+   return {user,vendor,driver};
+ });
+ return NextResponse.json({ok:true,...result,onboarded:true},{status:201});
+ }catch(e){return NextResponse.json({error:(e as {code?:string}).code==="P2002"?"An account already uses those contact details":"Could not finish onboarding. Check your account details and try again."},{status:409});}
 }

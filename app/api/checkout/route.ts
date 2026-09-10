@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { appUrl } from "@/lib/env";
 import { getErrorMessage } from "@/lib/api";
+import { enforce } from "@/lib/rate-limit";
 import {
   availablePaymentProviders,
   createStripeCheckout,
@@ -37,6 +38,9 @@ export async function POST(req: Request) {
   try {
     const identity = await resolveIdentity(req);
     if (!identity) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    // Each attempt opens a provider session.
+    const limited = enforce(req, "checkout", identity.userId, "Too many payment attempts. Wait a moment and try again.");
+    if (limited) return limited;
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
     });
@@ -59,6 +63,31 @@ export async function POST(req: Request) {
         },
         { status: 400 },
       );
+    }
+
+    // A proposal merchant is listed so the business can be shown its own
+    // storefront. It has not agreed to supply anything, so no card may be
+    // charged against it — whatever provider the client asked for. The whole
+    // flow still runs: the order reaches the merchant and a driver is offered
+    // the job. Only the money stops here.
+    const vendor = booking.vendorId
+      ? await prisma.vendor.findUnique({ where: { id: booking.vendorId } })
+      : null;
+
+    if (vendor?.proposalOnly) {
+      const updated = await markBookingPaid({
+        bookingId,
+        mode: "proposal",
+        provider: "proposal",
+      });
+      return NextResponse.json({
+        mode: "proposal",
+        provider: "proposal",
+        available: [],
+        booking: updated,
+        notice: `${vendor.businessName} is listed as a proposal. No card has been charged and nothing will be delivered. The order below is a demonstration of the real flow.`,
+        url: `${appUrl()}/checkout/success?booking_id=${bookingId}&proposal=1&provider=proposal`,
+      });
     }
 
     const provider = resolveProvider(body.provider);

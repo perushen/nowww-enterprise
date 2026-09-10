@@ -7,6 +7,8 @@ let price = 220;
 let available = true;
 let writes = 0;
 const saved = new Map<string, { id: string; userId: string; status: string }>();
+type Line = { id: string; bookingId: string; unitCents: number; quantity: number; lineTotalCents: number; nameSnapshot: string };
+const lines = new Map<string, Line>();
 const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", services: ["GROCERY"] } });
 Object.assign(globalThis, { prisma: {
   product: { findMany: async () => available ? [product()] : [] },
@@ -15,7 +17,21 @@ Object.assign(globalThis, { prisma: {
     findUnique: async ({where}: {where:{id:string}}) => saved.get(where.id) || null,
     upsert: async ({where,create}: {where:{id:string};create:{id:string;userId:string}}) => { if (!saved.has(where.id)) { writes++; saved.set(where.id,{...create,status:"PENDING"}); } return saved.get(where.id); },
   },
+  orderLine: {
+    createMany: async ({data,skipDuplicates}: {data:Line[];skipDuplicates?:boolean}) => {
+      let count=0;
+      for (const row of data) { if (lines.has(row.id)) { if (skipDuplicates) continue; throw new Error("Unique constraint failed"); } lines.set(row.id,row); count++; }
+      return { count };
+    },
+  },
 }});
+// The audit trail and ledger are written on real lifecycle moves. These suites
+// are not asserting them, so they get inert stubs: without them the resilient
+// catch in the production code would fill the output with misleading errors.
+Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).prisma, {
+  bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
+  ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
+});
 const commerce = await import("../lib/agent-commerce");
 const quoteRoute = await import("../app/api/agent/quote/route");
 const confirmRoute = await import("../app/api/agent/confirm/route");
@@ -58,6 +74,12 @@ test("duplicate and concurrent confirmation create only one order",async()=>{
   const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
   const results=await Promise.all([commerce.confirmQuote(q),commerce.confirmQuote(q)]);
   assert.equal(results[0]!.id,results[1]!.id); assert.equal(writes,1);
+  // The immutable line snapshot is written once, not once per attempt.
+  const snapshot=[...lines.values()];
+  assert.equal(snapshot.length,1);
+  assert.equal(snapshot[0].bookingId,results[0]!.id);
+  assert.equal(snapshot[0].unitCents,22000);
+  assert.equal(snapshot[0].lineTotalCents,22000);
 });
 test("Noah returns real catalogue products without creating an order",async()=>{
   const before=writes;
@@ -73,8 +95,12 @@ test("budget and dietary constraints are respected",async()=>{
   assert.equal(dietary.products.length,0);
 });
 
-test("legacy booking endpoint cannot forge Noah merchant assignment or quote provenance",async()=>{
+test("the legacy booking endpoint no longer creates orders at any price",async()=>{
   const legacy=await import("../app/api/bookings/route");
-  const response=await legacy.POST(request({type:"GROCERY",total:0,aiAgentLog:{source:"noah-commerce",vendorId:"merchant"}},"owner"));
-  assert.equal(response.status,400);
+  const before=writes;
+  // It used to take `total` from the body, so a customer priced their own order.
+  const response=await legacy.POST();
+  assert.equal(response.status,405);
+  assert.match((await response.json()).error,/reviewed quote/i);
+  assert.equal(writes,before,"nothing is written, whatever the caller sends");
 });

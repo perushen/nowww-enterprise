@@ -41,7 +41,9 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
           if (cancelled) return;
           driverPins.forEach(p => p.remove()); driverPins = [];
           for (const d of data.drivers || []) if (valid(d.currentLat, d.currentLng)) driverPins.push(new mapboxgl.Marker({ color: "#ad8246" }).setLngLat([d.currentLng, d.currentLat]).setPopup(new mapboxgl.Popup().setText("General location")).addTo(map));
-          setStatus(driverPins.length ? (data.freshness==="fresh" ? "GPS updated "+(data.ageSeconds??0)+"s ago."+(data.etaMin!=null?" Estimated arrival in "+data.etaMin+" min.":"") : "Location is "+(data.freshness||"unverified")+". Last update "+(data.ageSeconds??"unknown")+"s ago; waiting for the driver device.") : "No General location is available for this request.");
+          // A reused estimate is labelled rather than presented as current.
+          const eta = data.etaMin==null ? "" : data.etaFresh===false ? " Estimated arrival in "+data.etaMin+" min, calculated "+(data.etaAgeSeconds??0)+"s ago; routing is currently unavailable." : " Estimated arrival in "+data.etaMin+" min.";
+          setStatus(driverPins.length ? (data.freshness==="fresh" ? "GPS updated "+(data.ageSeconds??0)+"s ago."+eta : "Location is "+(data.freshness||"unverified")+". Last update "+(data.ageSeconds??"unknown")+"s ago; waiting for the driver device.") : "No General location is available for this request.");
         } catch { if (!cancelled) { driverPins.forEach(p => p.remove()); driverPins = []; setStatus("Location updates are unavailable. Check the order status below."); } }
       }
       void update(); timer = setInterval(() => void update(), 10000);

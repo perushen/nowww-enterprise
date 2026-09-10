@@ -1,0 +1,7 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseRideIntent,promptHref,rideIntentHref} from "../lib/ride/intent";
+test("ride prompts carry destination and optional pickup",()=>{assert.deepEqual(parseRideIntent("Get me a ride to King Shaka Airport"),{pickup:"",destination:"King Shaka Airport"});assert.deepEqual(parseRideIntent("Book a taxi from 12 Long Street, Cape Town to V&A Waterfront please"),{pickup:"12 Long Street, Cape Town",destination:"V&A Waterfront"});});
+test("address-only and airport prompts start ride setup without inventing coordinates",()=>{assert.deepEqual(parseRideIntent("123 Main Road, Johannesburg"),{pickup:"",destination:"123 Main Road, Johannesburg"});assert.deepEqual(parseRideIntent("King Shaka Airport"),{pickup:"",destination:"King Shaka Airport"});assert.deepEqual(parseRideIntent("Help me plan an airport ride"),{pickup:"",destination:""});});
+test("shopping, cancellation and unrelated prompts stay out of ride creation",()=>{for(const text of ["Order sushi for two","Buy a taxi toy","cancel my ride","I don't want a ride"]){assert.equal(parseRideIntent(text),null);}assert.match(promptHref("Plan dinner"),/^\/agent\?prompt=/);});
+test("destination is safely encoded, with no booking or approval parameter",()=>{const href=rideIntentHref({pickup:"",destination:"V&A Waterfront?x=1#gate"});const url=new URL(href,"https://nowww.invalid");assert.equal(url.pathname,"/ride");assert.equal(url.searchParams.get("destination"),"V&A Waterfront?x=1#gate");assert.equal(url.searchParams.has("confirmed"),false);});

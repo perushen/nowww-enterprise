@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { jsonError, jsonOk } from "@/lib/api";
 import { createNotification } from "@/lib/notifications";
+import { recordBookingEvent } from "@/lib/booking-events";
 export const runtime = "nodejs";
 export async function POST(req: Request) {
   const identity = await resolveIdentity(req);
@@ -15,6 +16,12 @@ export async function POST(req: Request) {
     if (booking.status === "COMPLETED") return jsonOk({ok:true});
     const result = await prisma.booking.updateMany({where:{id:booking.id,userId:identity.userId,status:"ARRIVED",paymentStatus:"PAID"},data:{status:"COMPLETED"}});
     if (!result.count) return jsonError("This order is not ready for collection",409);
+    await recordBookingEvent({bookingId:booking.id,event:"COLLECTION_CONFIRMED",actorType:"CUSTOMER",actorId:identity.userId,previousState:"ARRIVED",nextState:"COMPLETED"});
+    await recordBookingEvent({bookingId:booking.id,event:"COMPLETED",actorType:"CUSTOMER",actorId:identity.userId,previousState:"ARRIVED",nextState:"COMPLETED"});
+    // A collection has no driver, so any transport component becomes platform
+    // revenue. A ledger failure never un-completes a real collection.
+    try { const {postCompletion}=await import("@/lib/ledger"); await postCompletion(booking.id,null); }
+    catch (e) { console.error("[agent.collected.ledger]",e); }
     const vendor = commerce.vendorId ? await prisma.vendor.findUnique({where:{id:commerce.vendorId}}) : null;
     if (vendor) await createNotification({userId:vendor.userId,title:"Collection confirmed",body:"The customer confirmed receipt of their order.",type:"COLLECTION_COMPLETED",data:{bookingId:booking.id,href:"/merchant"}});
     return jsonOk({ok:true});

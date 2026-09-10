@@ -24,6 +24,8 @@ model User {
   vendorProfile Vendor?
   driverProfile Driver?
   notifications Notification[]
+  devices       PushDevice[]
+  supportCases  SupportCase[]
 }
 
 model Vendor {
@@ -31,9 +33,21 @@ model Vendor {
   userId       String        @unique
   businessName String
   services     ServiceType[]
+  /// A merchant cannot trade until an operator approves it.
+  approvalStatus    ApprovalStatus @default(SUBMITTED)
+  approvalNote      String?
+  approvalUpdatedAt DateTime       @default(now())
+  approvedById      String?
+  /// Listed so the business can be shown its own storefront, before it has
+  /// agreed to supply anything. Such a listing cannot take a real payment.
+  proposalOnly      Boolean        @default(false)
+  proposalNote      String?
   user         User          @relation(fields: [userId], references: [id])
   products     Product[]
   bookings     Booking[]
+
+  @@index([approvalStatus])
+  @@index([proposalOnly])
 }
 
 model Product {
@@ -43,6 +57,11 @@ model Product {
   price     Float
   category  String
   available Boolean @default(true)
+  /// Handed over hot, so the customer is told the trip time rather than sold a
+  /// warm meal as though distance did not matter.
+  servedHot Boolean @default(false)
+  /// False when nobody at the merchant has confirmed this shelf price.
+  priceConfirmed Boolean @default(true)
   vendor    Vendor  @relation(fields: [vendorId], references: [id])
 }
 
@@ -67,8 +86,16 @@ model Driver {
   locationUpdatedAt DateTime?
   locationAccuracy Float?
   rideProduct String @default("go")
+  /// A driver is not dispatchable until an operator approves them.
+  approvalStatus    ApprovalStatus @default(SUBMITTED)
+  approvalNote      String?
+  approvalUpdatedAt DateTime       @default(now())
+  approvedById      String?
   user       User         @relation(fields: [userId], references: [id])
   bookings   Booking[]
+  offers     DispatchOffer[]
+
+  @@index([approvalStatus, status])
 }
 
 model Booking {
@@ -79,6 +106,9 @@ model Booking {
   pickup                Json?
   dropoff               Json?
   total                 Float
+  /// Authoritative amount in minor units. `total` is kept for legacy readers and
+  /// must always equal this divided by 100; reconciliation reports any drift.
+  totalCents            Int?
   currency              String         @default("zar")
   paymentStatus         PaymentStatus  @default(UNPAID)
   paymentProvider       String?
@@ -103,20 +133,367 @@ model Booking {
   createdAt             DateTime       @default(now())
   user                  User           @relation(fields: [userId], references: [id])
   driver                Driver?        @relation(fields: [driverId], references: [id])
+  paymentEvents         PaymentEvent[]
+  /// When this booking first became claimable. Dispatch is given a budget from
+  /// here, after which the platform stops pretending a driver is coming.
+  dispatchOpenedAt      DateTime?
+  /// How many offer waves have gone out. Each wave reaches slightly further.
+  dispatchWave          Int            @default(0)
+  /// When the customer's money was confirmed, which starts the merchant clock.
+  paidAt                DateTime?
+  orderLines            OrderLine[]
+  ledgerEntries         LedgerEntry[]
+  events                BookingEvent[]
+  offers                DispatchOffer[]
+  supportCases          SupportCase[]
+}
+
+/// Someone has a problem.
+///
+/// Without this the only way an operator learns something went wrong is by
+/// noticing it in the audit trail, which means nobody hears about the things
+/// the system cannot see: a rude driver, a wrong item, a parcel left in the
+/// rain.
+model SupportCase {
+  id          String           @id @default(cuid())
+  /// Short and quotable over the phone. Nobody reads a cuid aloud.
+  reference   String           @unique
+  bookingId   String?
+  booking     Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  raisedById  String
+  raisedBy    User             @relation(fields: [raisedById], references: [id], onDelete: Cascade)
+  /// Which hat they were wearing. The same person can be a customer on one
+  /// order and a merchant on another.
+  raisedAs    ActorType
+  category    SupportCategory
+  severity    SupportSeverity  @default(NORMAL)
+  subject     String
+  status      SupportStatus    @default(OPEN)
+  assignedTo  String?
+  resolution  String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  resolvedAt  DateTime?
+  messages    SupportMessage[]
+
+  @@index([status, severity, createdAt])
+  @@index([raisedById, createdAt])
+  @@index([bookingId])
+}
+
+model SupportMessage {
+  id         String      @id @default(cuid())
+  caseId     String
+  case       SupportCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  authorId   String?
+  authorType ActorType
+  body       String
+  /// An operator's working note. Never returned to the person who raised the
+  /// case, and the read paths filter on this rather than trusting the caller.
+  internal   Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+
+  @@index([caseId, createdAt])
+}
+
+/// One offer of one job to one driver, with a deadline.
+///
+/// Dispatch was previously a pull model: every eligible driver saw every job
+/// and the first to press accept won. That cannot express "nobody took it", so
+/// an unclaimed order sat in a false "finding a driver" state forever.
+model DispatchOffer {
+  id          String      @id @default(cuid())
+  bookingId   String
+  booking     Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  driverId    String
+  driver      Driver      @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  wave        Int         @default(1)
+  status      OfferStatus @default(OFFERED)
+  offeredAt   DateTime    @default(now())
+  expiresAt   DateTime
+  respondedAt DateTime?
+
+  /// One offer per driver per wave: a repeated sweep cannot spam the same driver.
+  @@unique([bookingId, driverId, wave])
+  @@index([bookingId, status])
+  @@index([driverId, status])
+  @@index([status, expiresAt])
+}
+
+/// An append-only record of one thing that happened to a booking.
+///
+/// Nothing updates or deletes these rows. `aiAgentLog` is a mutable blob and
+/// cannot answer "who moved this order, when, and from what state"; this can.
+model BookingEvent {
+  id            String    @id @default(cuid())
+  bookingId     String
+  booking       Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  /// Open vocabulary rather than a database enum: a new lifecycle event should
+  /// not need a migration. The permitted values are the BookingEventName union
+  /// in lib/booking-events.ts, which is enforced at the call site.
+  event         String
+  actorType     ActorType
+  actorId       String?
+  previousState String?
+  nextState     String?
+  metadata      Json?
+  createdAt     DateTime  @default(now())
+
+  @@index([bookingId, createdAt])
+  @@index([event, createdAt])
+}
+
+/// An immutable snapshot of one confirmed product line.
+///
+/// Historical order value must never be reconstructed from a mutable `Product`
+/// row: a merchant renaming or repricing an item cannot be allowed to rewrite
+/// what a customer already paid. Nothing updates these rows after confirmation.
+model OrderLine {
+  id               String   @id @default(cuid())
+  bookingId        String
+  booking          Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  productId        String?
+  vendorId         String?
+  nameSnapshot     String
+  categorySnapshot String?
+  unitCents        Int
+  quantity         Int
+  lineTotalCents   Int
+  createdAt        DateTime @default(now())
+
+  @@index([bookingId])
+  @@index([vendorId, createdAt])
+}
+
+/// One side of an auditable money movement, in signed minor units.
+///
+/// Positive is money the platform received; negative is money it owes or paid
+/// out. The entries for a settled booking sum to zero, which is what makes an
+/// imbalance detectable instead of merely invisible.
+model LedgerEntry {
+  id          String          @id @default(cuid())
+  bookingId   String
+  booking     Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  entryType   LedgerEntryType
+  account     LedgerAccount
+  amountCents Int
+  currency    String          @default("zar")
+  vendorId    String?
+  driverId    String?
+  /// Idempotency key. Posting the same movement twice is a no-op, not a double count.
+  reference   String          @unique
+  detail      String?
+  createdAt   DateTime        @default(now())
+
+  @@index([bookingId, createdAt])
+  @@index([account, createdAt])
+}
+
+/// Durable receipt for one provider event.
+///
+/// Providers deliver at least once and out of order. Recording the event before
+/// acting on it makes replays visible, makes a failed handler recoverable, and
+/// gives reconciliation something to read that is not the booking's own state.
+model PaymentEvent {
+  id              String             @id @default(cuid())
+  provider        String             @default("stripe")
+  providerEventId String             @unique
+  type            String
+  bookingId       String?
+  booking         Booking?           @relation(fields: [bookingId], references: [id])
+  sessionId       String?
+  paymentIntentId String?
+  amountCents     Int?
+  currency        String?
+  status          PaymentEventStatus @default(RECEIVED)
+  /// Why this event was ignored, failed, or needs an operator. Never secrets.
+  detail          String?
+  receivedAt      DateTime           @default(now())
+  processedAt     DateTime?
+
+  @@index([bookingId, receivedAt])
+  @@index([status, receivedAt])
 }
 
 model Notification {
-  id        String   @id @default(cuid())
-  userId    String
-  title     String
-  body      String
-  type      String
-  read      Boolean  @default(false)
-  data      Json?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String   @id @default(cuid())
+  userId     String
+  title      String
+  body       String
+  type       String
+  read       Boolean  @default(false)
+  data       Json?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
 
   @@index([userId, read, createdAt])
+}
+
+/// A device that has asked to be told about things.
+///
+/// The in-app inbox only reaches someone with the tab open. A driver whose
+/// phone is locked cannot answer an offer that lapses in 45 seconds, so an
+/// offer deadline is meaningless without this.
+model PushDevice {
+  id           String                 @id @default(cuid())
+  userId       String
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform     DevicePlatform
+  /// An Expo push token, or a Web Push endpoint URL.
+  token        String                 @unique
+  /// Web Push subscription keys. Stored so encrypted payloads become possible
+  /// later; the current implementation sends no payload and does not use them.
+  publicKey    String?
+  authSecret   String?
+  /// Which surface asked. A driver's phone and the same person's browser are
+  /// separate devices with different expectations.
+  audience     String?
+  enabled      Boolean                @default(true)
+  /// Consecutive failures. A device that keeps failing is retired rather than
+  /// retried forever.
+  failureCount Int                    @default(0)
+  revokedAt    DateTime?
+  lastSeenAt   DateTime               @default(now())
+  createdAt    DateTime               @default(now())
+  deliveries   NotificationDelivery[]
+
+  @@index([userId, enabled])
+  @@index([enabled, revokedAt])
+}
+
+/// One attempt to get one notification onto one device.
+///
+/// Delivery is recorded separately from the notification so a failure is
+/// visible and retryable. A notification that was created is not evidence that
+/// anyone was told.
+model NotificationDelivery {
+  id             String          @id @default(cuid())
+  notificationId String
+  notification   Notification    @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  deviceId       String?
+  device         PushDevice?     @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  channel        DeliveryChannel
+  status         DeliveryStatus  @default(PENDING)
+  attempts       Int             @default(0)
+  lastError      String?
+  nextAttemptAt  DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime        @default(now())
+
+  @@index([status, nextAttemptAt])
+  @@index([notificationId])
+}
+
+enum SupportCategory {
+  NO_DRIVER
+  MERCHANT_ISSUE
+  DELIVERY_ISSUE
+  PAYMENT_ISSUE
+  REFUND
+  /// Anything where a person may be at risk. Always escalated.
+  SAFETY
+  LOST_ITEM
+  INCORRECT_ORDER
+  APP_PROBLEM
+  OTHER
+}
+
+enum SupportSeverity {
+  LOW
+  NORMAL
+  HIGH
+  CRITICAL
+}
+
+enum SupportStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
+enum DevicePlatform {
+  WEB
+  IOS
+  ANDROID
+}
+
+enum DeliveryChannel {
+  WEB_PUSH
+  EXPO_PUSH
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  /// Retried enough. A person has to look at it now.
+  ABANDONED
+}
+
+enum OfferStatus {
+  OFFERED
+  ACCEPTED
+  REJECTED
+  /// The driver never answered before the deadline.
+  EXPIRED
+  /// Another driver took the job, so this offer is moot.
+  SUPERSEDED
+}
+
+enum ActorType {
+  CUSTOMER
+  MERCHANT
+  DRIVER
+  OPERATOR
+  /// The platform acting on its own, such as a scheduled recovery job.
+  SYSTEM
+  /// An external provider, such as a payment webhook.
+  PROVIDER
+}
+
+enum LedgerAccount {
+  CUSTOMER
+  MERCHANT
+  DRIVER
+  PLATFORM
+}
+
+enum LedgerEntryType {
+  /// Money received from the customer.
+  CHARGE
+  /// Goods value owed to the merchant.
+  MERCHANDISE
+  /// Transport value held by the platform until the trip completes.
+  TRANSPORT
+  /// The driver's share of the transport value, owed on completion.
+  DRIVER_EARNING
+  /// What the platform keeps.
+  PLATFORM_FEE
+  /// Money returned to the customer.
+  REFUND
+  /// A correction, including the reversal of an earlier entry.
+  ADJUSTMENT
+}
+
+enum PaymentEventStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  /// Handled but a person must decide: partial refunds, amount mismatches.
+  NEEDS_REVIEW
+  FAILED
+}
+
+enum ApprovalStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
 }
 
 enum Role {

@@ -1,13 +1,88 @@
 import { prisma } from "@/lib/prisma";
-import { resolveIdentity,requireRole } from "@/lib/auth/identity";
-import { jsonError,jsonOk } from "@/lib/api";
-export const runtime="nodejs";
-export async function GET(req:Request){
- const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);if(!requireRole(actor,["DRIVER"]))return jsonError("Drivers only",403);
- const driver=await prisma.driver.findUnique({where:{userId:actor.userId}});if(!driver)return jsonError("Not onboarded",404);
- const rows=await prisma.booking.findMany({where:{driverId:driver.id,status:"COMPLETED",paymentStatus:"PAID"},orderBy:{createdAt:"desc"},take:10000});
- const keepRate=Number(process.env.NOWWW_DRIVER_KEEP_RATE||0.8);
- const total=(since:number)=>{const selected=rows.filter(b=>b.lifecycleUpdatedAt.getTime()>=since);const cents=selected.reduce((sum,b)=>sum+(Number((b.aiAgentLog as {transportCents?:number})?.transportCents)||0),0);return{trips:selected.length,gross:cents/100,net:Math.round(cents*keepRate)/100};};
- const today=new Date();today.setHours(0,0,0,0);
- return jsonOk({earnings:{today:total(today.getTime()),week:total(Date.now()-7*86400000),allTime:total(0),keepRate,currency:"ZAR"},recent:rows.slice(0,20).map(b=>({id:b.id,type:b.type,total:Number((b.aiAgentLog as {transportCents?:number})?.transportCents||0)/100,paymentStatus:b.paymentStatus,createdAt:b.lifecycleUpdatedAt,pickup:b.pickup,dropoff:b.dropoff}))});
+import { resolveIdentity, requireRole } from "@/lib/auth/identity";
+import { jsonError, jsonOk } from "@/lib/api";
+import { driverKeepRate } from "@/lib/ledger";
+
+export const runtime = "nodejs";
+
+/**
+ * Earnings are read from the ledger, not reconstructed from booking JSON.
+ *
+ * A refund reverses the driver's entry, so a reversed trip nets to zero here
+ * without any special case. Trips completed before the ledger existed have no
+ * entries and therefore show zero; reconciliation reports them as unbacked.
+ */
+export async function GET(req: Request) {
+  const actor = await resolveIdentity(req);
+  if (!actor) return jsonError("Unauthorized", 401);
+  if (!requireRole(actor, ["DRIVER"])) return jsonError("Drivers only", 403);
+
+  const driver = await prisma.driver.findUnique({ where: { userId: actor.userId } });
+  if (!driver) return jsonError("Not onboarded", 404);
+
+  const rows = await prisma.booking.findMany({
+    where: { driverId: driver.id, status: "COMPLETED", paymentStatus: "PAID" },
+    orderBy: { createdAt: "desc" },
+    take: 10000,
+    select: {
+      id: true, type: true, lifecycleUpdatedAt: true,
+      pickup: true, dropoff: true, paymentStatus: true,
+    },
+  });
+
+  const entries = rows.length
+    ? await prisma.ledgerEntry.findMany({
+        where: { bookingId: { in: rows.map((r) => r.id) } },
+        select: { bookingId: true, entryType: true, amountCents: true, driverId: true, reference: true },
+      })
+    : [];
+
+  const perBooking = new Map<string, { grossCents: number; netCents: number }>();
+  for (const entry of entries) {
+    const acc = perBooking.get(entry.bookingId) ?? { grossCents: 0, netCents: 0 };
+    // The release and its reversal both carry ":transport-release", so a
+    // refunded trip cancels itself out.
+    if (entry.reference.includes(":transport-release")) acc.grossCents += entry.amountCents;
+    // Driver entries are negative when owed, so the sign is flipped here.
+    if (entry.driverId === driver.id) acc.netCents += -entry.amountCents;
+    perBooking.set(entry.bookingId, acc);
+  }
+
+  const totals = (since: number) => {
+    const selected = rows.filter((b) => b.lifecycleUpdatedAt.getTime() >= since);
+    const sums = selected.reduce(
+      (acc, b) => {
+        const money = perBooking.get(b.id);
+        return {
+          gross: acc.gross + (money?.grossCents ?? 0),
+          net: acc.net + (money?.netCents ?? 0),
+        };
+      },
+      { gross: 0, net: 0 },
+    );
+    return { trips: selected.length, gross: sums.gross / 100, net: sums.net / 100 };
+  };
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  return jsonOk({
+    earnings: {
+      today: totals(today.getTime()),
+      week: totals(Date.now() - 7 * 86400000),
+      allTime: totals(0),
+      keepRate: driverKeepRate(),
+      currency: "ZAR",
+      source: "ledger",
+    },
+    recent: rows.slice(0, 20).map((b) => ({
+      id: b.id,
+      type: b.type,
+      total: (perBooking.get(b.id)?.netCents ?? 0) / 100,
+      paymentStatus: b.paymentStatus,
+      createdAt: b.lifecycleUpdatedAt,
+      pickup: b.pickup,
+      dropoff: b.dropoff,
+    })),
+  });
 }

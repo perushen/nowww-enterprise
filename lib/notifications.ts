@@ -1,3 +1,4 @@
+import { nearPickup } from "@/lib/dispatch";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { ServiceType } from "@/lib/service-types";
@@ -12,7 +13,7 @@ export type NotifyInput = {
 
 export async function createNotification(input: NotifyInput) {
   try {
-    return await prisma.notification.create({
+    const notification = await prisma.notification.create({
       data: {
         userId: input.userId,
         title: input.title,
@@ -21,6 +22,15 @@ export async function createNotification(input: NotifyInput) {
         data: input.data ?? undefined,
       },
     });
+    // Queuing only writes rows. Nothing is sent here, so an unreachable push
+    // service can never delay the action that produced the notification.
+    try {
+      const { queueNotificationDelivery } = await import("@/lib/push/queue");
+      await queueNotificationDelivery(notification.id, input.userId);
+    } catch (e) {
+      console.error("[notify.queue]", e);
+    }
+    return notification;
   } catch (e) {
     console.error("[notify]", e);
     return null;
@@ -43,6 +53,20 @@ export async function createNotifications(
         data: payload.data ?? undefined,
       })),
     });
+    // createMany cannot return the rows it wrote, so the notifications just
+    // created for these recipients are read back and queued for their devices.
+    try {
+      const { queueNotificationDelivery } = await import("@/lib/push/queue");
+      const written = await prisma.notification.findMany({
+        where: { userId: { in: unique }, type: payload.type, createdAt: { gte: new Date(Date.now() - 30_000) } },
+        select: { id: true, userId: true },
+        orderBy: { createdAt: "desc" },
+        take: unique.length,
+      });
+      for (const row of written) await queueNotificationDelivery(row.id, row.userId);
+    } catch (e) {
+      console.error("[notify many.queue]", e);
+    }
     return unique;
   } catch (e) {
     console.error("[notify many]", e);
@@ -50,23 +74,28 @@ export async function createNotifications(
   }
 }
 
-/** Alert all ONLINE / BUSY Generals of a new claimable job */
+/** Notify only drivers currently eligible to claim this paid, ready job. */
 export async function notifyOnlineDrivers(opts: {
   bookingId: string;
   type: ServiceType | string;
   total: number;
   pickupLabel?: string;
 }) {
-  const drivers = await prisma.driver.findMany({
-    where: { status: { in: ["ONLINE", "BUSY"] } },
-    select: { userId: true },
-  });
+  const booking=await prisma.booking.findUnique({where:{id:opts.bookingId}});
+  if(!booking || booking.status!=="PENDING" || booking.paymentStatus!=="PAID" || !booking.dispatchReady || booking.driverId || booking.fulfillment!=="delivery")return [];
+  const point=booking.pickup as {lat?:number;lng?:number}|null;
+  if(typeof point?.lat!=="number"||typeof point.lng!=="number"||!Number.isFinite(point.lat)||!Number.isFinite(point.lng))return [];
+  const meta=booking.aiAgentLog as {productId?:string;transportCents?:number}|null;
+  const drivers = (await prisma.driver.findMany({
+    where:{approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:{gte:new Date(Date.now()-90000)},bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},...(booking.type==="RIDE"?{rideProduct:meta?.productId||"go"}:{})},
+    select:{userId:true,currentLat:true,currentLng:true,locationUpdatedAt:true,locationAccuracy:true},
+  })).filter(d=>nearPickup(d,{lat:point.lat!,lng:point.lng!}));
   const pickup = opts.pickupLabel ? ` · ${opts.pickupLabel}` : "";
   return createNotifications(
     drivers.map((d) => d.userId),
     {
       title: "New job available",
-      body: `${opts.type} · R ${opts.total.toFixed(0)}${pickup}. Open General app to accept.`,
+      body: `${booking.type}${pickup}. Open General app to review the route and accept.`,
       type: "JOB_REQUEST",
       data: {
         bookingId: opts.bookingId,
@@ -78,25 +107,32 @@ export async function notifyOnlineDrivers(opts: {
   );
 }
 
-/** Alert merchants whose vertical matches the booking type */
+/**
+ * Alert only the merchant that owns this booking.
+ *
+ * A vertical-wide fan-out discloses one merchant order to every other merchant
+ * in the same category, so an order without an authoritative `vendorId` has no
+ * one to notify and is left for the operator queue instead.
+ */
 export async function notifyMerchantsForOrder(opts: {
   bookingId: string;
   type: ServiceType | string;
   total: number;
   merchantName?: string;
 }) {
-  const vendors = await prisma.vendor.findMany({
-    where: {
-      services: { has: opts.type as never },
-    },
-    select: { userId: true, businessName: true },
+  const booking = await prisma.booking.findUnique({
+    where: { id: opts.bookingId },
+    select: { vendorId: true },
   });
-
-  // Production: only matching verticals (no spam-all fallback)
-  if (!vendors.length) return [];
+  if (!booking?.vendorId) return [];
+  const vendor = await prisma.vendor.findUnique({
+    where: { id: booking.vendorId },
+    select: { userId: true },
+  });
+  if (!vendor) return [];
 
   return createNotifications(
-    vendors.map((v) => v.userId),
+    [vendor.userId],
     {
       title: "New marketplace order",
       body: `${opts.type} · R ${opts.total.toFixed(0)}. Open merchant portal to prepare.`,
@@ -275,11 +311,12 @@ export async function notifyBookingLifecycle(opts: {
 
   // Keep stores in the loop on commerce lifecycle
   if (opts.bookingType && COMMERCE_TYPES.includes(opts.bookingType)) {
-    const vendors = await prisma.vendor.findMany({
-      where: { id: ((await prisma.booking.findUnique({ where: { id: opts.bookingId } }))?.aiAgentLog as { vendorId?: string } | null)?.vendorId || "__unassigned__" },
+    const merchantId=(await prisma.booking.findUnique({where:{id:opts.bookingId}}))?.vendorId;
+    const vendors = merchantId ? await prisma.vendor.findMany({
+      where: { id: merchantId },
       select: { userId: true },
-      take: 40,
-    });
+      take: 1,
+    }) : [];
     if (vendors.length) {
       await createNotifications(
         vendors.map((v) => v.userId),
@@ -384,49 +421,23 @@ export async function notifyPaymentReceived(opts: {
   const isTripLike = TRIP_TYPES.includes(opts.type);
   const isCommerce = COMMERCE_TYPES.includes(opts.type);
 
+  // Dispatch fan-out goes through the eligibility filter, never to every driver:
+  // notifyOnlineDrivers re-reads the booking and only reaches approved-radius,
+  // fresh-GPS, unassigned drivers of the right vehicle category.
   if (isTripLike) {
-    const drivers = await prisma.driver.findMany({
-      where: { status: { in: ["ONLINE", "BUSY"] } },
-      select: { userId: true },
+    await notifyOnlineDrivers({
+      bookingId: opts.bookingId,
+      type: opts.type,
+      total: opts.total,
     });
-    if (drivers.length) {
-      await createNotifications(
-        drivers.map((d) => d.userId),
-        {
-          title: "Paid job available",
-          body: `${opts.type} · R ${opts.total.toFixed(0)} paid. Open General app to accept.`,
-          type: "JOB_PAID",
-          data: {
-            bookingId: opts.bookingId,
-            bookingType: opts.type,
-            href: "/driver",
-            audience: "GENERAL",
-          },
-        },
-      );
-    }
   }
 
+  // Merchant fan-out is scoped to the booking owner for the same reason.
   if (isCommerce) {
-    const vendors = await prisma.vendor.findMany({
-      where: { services: { has: opts.type as never } },
-      select: { userId: true },
+    await notifyMerchantsForOrder({
+      bookingId: opts.bookingId,
+      type: opts.type,
+      total: opts.total,
     });
-    if (vendors.length) {
-      await createNotifications(
-        vendors.map((v) => v.userId),
-        {
-          title: "Order paid — prepare now",
-          body: `${opts.type} · R ${opts.total.toFixed(0)}. Customer is waiting.`,
-          type: "ORDER_PAID",
-          data: {
-            bookingId: opts.bookingId,
-            bookingType: opts.type,
-            href: "/merchant",
-            audience: "MERCHANT",
-          },
-        },
-      );
-    }
   }
 }

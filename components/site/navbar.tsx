@@ -33,6 +33,7 @@ export function Navbar() {
       <div className="nav-actions">
         <button className="icon-button nav-search" aria-label="Search platform" onClick={() => window.dispatchEvent(new Event("nowww:open-cmdk"))}><Search size={18} /></button>
         <ThemeSelector />
+        {email && <Link className="nav-signin" href="/profile">Profile</Link>}
         {email && <NotificationBell compact />}
         {email ? <button className="nav-signin" onClick={() => void signOut()}>Sign out</button> : <Link prefetch={false} className="nav-signin" href="/auth/sign-in">Sign in <ArrowUpRight size={15} /></Link>}
         <button className="icon-button menu-toggle" aria-expanded={menu} aria-controls="mobile-menu" aria-label={menu ? "Close navigation" : "Open navigation"} onClick={() => setMenu(!menu)}>{menu ? <X size={20} /> : <Menu size={20} />}</button>

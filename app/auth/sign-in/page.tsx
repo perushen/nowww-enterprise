@@ -1,5 +1,6 @@
 "use client";
 
+import { safeNext } from "@/lib/auth/profile-validation";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -16,7 +17,7 @@ import {
 function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const nextPath = params.get("next") || "/";
+  const nextPath = safeNext(params.get("next"));
   const setProfile = useSession((s) => s.setProfile);
   const supabaseReady = isSupabaseConfigured();
   const isAdminNext = nextPath.startsWith("/admin");
@@ -58,9 +59,28 @@ function SignInForm() {
       email: opts.email,
       phone: syncData?.user?.phone || opts.phone || "",
       role: syncData?.user?.role || "USER",
-      city: "Durban",
-      onboarded: true,
+      city: syncData.user.address?.city || "",
+      onboarded: syncData.onboarded === true,
     });
+    return syncData.onboarded === true ? nextPath : "/profile?next=" + encodeURIComponent(nextPath);
+  }
+
+  async function federated(provider: "google" | "apple" | "sso") {
+    setLoading(true); setError(null);
+    try {
+      const supabase=createClient();
+      const redirectTo=window.location.origin+"/api/auth/callback?next="+encodeURIComponent(nextPath);
+      if(provider === "sso") {
+        const domain=email.trim().toLowerCase().split("@")[1];
+        if(!domain || !domain.includes(".")) throw new Error("Enter your work email first.");
+        const {data,error}=await supabase.auth.signInWithSSO({domain,options:{redirectTo}});
+        if(error || !data?.url) throw new Error("Company sign-in is unavailable for this domain. Contact your administrator.");
+        window.location.assign(data.url);
+      } else {
+        const {error}=await supabase.auth.signInWithOAuth({provider,options:{redirectTo}});
+        if(error) throw new Error("This sign-in provider is unavailable. Please use email sign-in.");
+      }
+    }catch(e){setError(e instanceof Error?e.message:"Sign-in unavailable");setLoading(false);}
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -77,7 +97,7 @@ function SignInForm() {
 
     try {
       const supabase = createClient();
-      const redirectNext = nextPath.startsWith("/") ? nextPath : "/";
+      const redirectNext = nextPath;
       const emailRedirectTo = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(redirectNext)}`;
 
       // Passwordless magic link (recommended — works without existing password)
@@ -108,8 +128,8 @@ function SignInForm() {
         if (signUpError) throw signUpError;
 
         if (data.session) {
-          await applySession({ email: email.trim().toLowerCase(), name, phone });
-          router.push(redirectNext);
+          const destination = await applySession({ email: email.trim().toLowerCase(), name, phone });
+          router.push(destination);
           router.refresh();
           return;
         }
@@ -127,12 +147,12 @@ function SignInForm() {
       });
       if (signInError) throw signInError;
 
-      await applySession({
+      const destination = await applySession({
         email: email.trim().toLowerCase(),
         name,
         phone,
       });
-      router.push(redirectNext);
+      router.push(destination);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Auth failed");
@@ -162,17 +182,10 @@ function SignInForm() {
             {supabaseReady
               ? mode === "magic"
                 ? "We'll email you a one-tap magic link — no password needed"
-                : "Secure auth powered by Supabase"
-              : "Demo mode: local session (add Supabase keys for real auth)"}
+                : "Welcome back. Sign in to continue."
+              : "Sign-in is temporarily unavailable. Please try again later."}
           </p>
-          {isAdminNext && (
-            <p className="mt-3 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs leading-relaxed text-primary">
-              Enterprise admin allowlist:{" "}
-              <span className="font-mono">om3gaholdings@gmail.com</span>,{" "}
-              <span className="font-mono">admin@nowww.app</span>. Use a magic
-              link or password for those emails to open the ops console.
-            </p>
-          )}
+
         </div>
 
         {supabaseReady && (
@@ -204,6 +217,7 @@ function SignInForm() {
           </div>
         )}
 
+        {supabaseReady && <div className="grid gap-3" aria-label="Single sign-on"><Button disabled={loading} variant="outline" onClick={()=>void federated("google")}>Continue with Google</Button><Button disabled={loading} variant="outline" onClick={()=>void federated("apple")}>Continue with Apple</Button><p className="text-center text-sm text-muted">Or use your email below</p></div>}
         <form onSubmit={onSubmit} className="card-surface space-y-4 p-6">
           {(mode === "signup" || !supabaseReady) && (
             <label className="block space-y-2 text-sm">
@@ -213,7 +227,7 @@ function SignInForm() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required={!supabaseReady || mode === "signup"}
-                placeholder="Thabo Mokoena"
+                placeholder="Your full name"
               />
             </label>
           )}
@@ -229,20 +243,7 @@ function SignInForm() {
               autoComplete="email"
             />
           </label>
-          {isAdminNext && (
-            <div className="flex flex-wrap gap-2">
-              {["om3gaholdings@gmail.com", "admin@nowww.app"].map((addr) => (
-                <button
-                  key={addr}
-                  type="button"
-                  onClick={() => setEmail(addr)}
-                  className="rounded-full border border-foreground/10 px-2.5 py-1 text-[11px] text-muted transition hover:border-primary/40 hover:text-primary"
-                >
-                  {addr}
-                </button>
-              ))}
-            </div>
-          )}
+
           {supabaseReady && mode !== "magic" && (
             <label className="block space-y-2 text-sm">
               <span className="text-muted">Password</span>
@@ -272,10 +273,11 @@ function SignInForm() {
             </label>
           )}
 
+          {supabaseReady && <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={()=>void federated("sso")}>Continue with company SSO</Button>}
           {error && <p className="text-sm text-danger">{error}</p>}
           {info && <p className="text-sm text-primary">{info}</p>}
 
-          <Button type="submit" size="lg" className="w-full" disabled={loading}>
+          <Button type="submit" size="lg" className="w-full" disabled={loading || !supabaseReady}>
             {loading
               ? "Please wait…"
               : mode === "magic"

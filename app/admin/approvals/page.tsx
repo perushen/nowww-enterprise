@@ -1,0 +1,243 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+type Approval = "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
+
+type Person = { name: string; email: string; phone: string };
+
+type Merchant = {
+  id: string;
+  businessName: string;
+  services: string[];
+  approvalStatus: Approval;
+  approvalNote: string | null;
+  approvalUpdatedAt: string;
+  user: Person;
+  _count: { products: number };
+};
+
+type Driver = {
+  id: string;
+  vehicle: string;
+  rideProduct: string;
+  status: string;
+  approvalStatus: Approval;
+  approvalNote: string | null;
+  approvalUpdatedAt: string;
+  locationUpdatedAt: string | null;
+  user: Person;
+};
+
+const TONE: Record<Approval, string> = {
+  DRAFT: "border-foreground/15 text-muted",
+  SUBMITTED: "border-amber-400/40 text-warning",
+  UNDER_REVIEW: "border-amber-400/40 text-warning",
+  APPROVED: "border-primary/40 text-primary",
+  REJECTED: "border-danger/40 text-danger",
+  SUSPENDED: "border-danger/40 text-danger",
+};
+
+function Badge({ status }: { status: Approval }) {
+  return (
+    <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${TONE[status]}`}>
+      {status.replace("_", " ").toLowerCase()}
+    </span>
+  );
+}
+
+export default function AdminApprovalsPage() {
+  const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [pending, setPending] = useState({ merchants: 0, drivers: 0 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+
+  const apply = useCallback(async () => {
+    const res = await fetch("/api/admin/approvals", { cache: "no-store" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not load the approval queue");
+    setMerchants(data.merchants ?? []);
+    setDrivers(data.drivers ?? []);
+    setPending(data.pending ?? { merchants: 0, drivers: 0 });
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      await apply();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load the approval queue");
+    } finally {
+      setLoading(false);
+    }
+  }, [apply]);
+
+  // The first load runs without a synchronous setState: loading already starts
+  // true, and the refresh button reuses load().
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        await apply();
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Could not load the approval queue");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [apply]);
+
+  async function act(actor: "MERCHANT" | "DRIVER", id: string, action: string) {
+    setBusy(id + action);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, id, action, note: notes[id] || "" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "The change was not applied");
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The change was not applied");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function Actions({ actor, id, status }: { actor: "MERCHANT" | "DRIVER"; id: string; status: Approval }) {
+    const approved = status === "APPROVED";
+    return (
+      <div className="mt-4 space-y-2">
+        <label className="sr-only" htmlFor={`note-${id}`}>
+          Reason or note
+        </label>
+        <input
+          id={`note-${id}`}
+          value={notes[id] ?? ""}
+          onChange={(e) => setNotes((n) => ({ ...n, [id]: e.target.value }))}
+          placeholder="Reason — required to reject or suspend"
+          className="w-full rounded-lg border border-foreground/10 bg-background/40 px-3 py-2 text-sm outline-none focus:border-primary/40"
+        />
+        <div className="flex flex-wrap gap-2">
+          {!approved && (
+            <Button size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "approve")}>
+              {busy === id + "approve" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+              Approve
+            </Button>
+          )}
+          {status !== "UNDER_REVIEW" && !approved && (
+            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "review")}>
+              Start review
+            </Button>
+          )}
+          {approved ? (
+            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "suspend")}>
+              Suspend
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "reject")}>
+              Reject
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Approvals</h1>
+          <p className="mt-1 text-muted">
+            {pending.merchants} merchant{pending.merchants === 1 ? "" : "s"} and {pending.drivers} General
+            {pending.drivers === 1 ? "" : "s"} awaiting a decision. Nothing trades or dispatches until it is approved here.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => void load()}>
+          <RefreshCw className="h-4 w-4" />
+          Refresh
+        </Button>
+      </div>
+
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+
+      {loading ? (
+        <div className="flex justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        </div>
+      ) : (
+        <>
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold">Merchants</h2>
+            {merchants.length === 0 ? (
+              <div className="card-surface p-8 text-center text-muted">No merchant accounts yet.</div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {merchants.map((m) => (
+                  <article key={m.id} className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-6">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="text-lg font-semibold">{m.businessName}</h3>
+                      <Badge status={m.approvalStatus} />
+                    </div>
+                    <p className="mt-1 text-sm text-muted">
+                      {m.user.name} · {m.user.email} · {m.user.phone}
+                    </p>
+                    <p className="mt-2 text-sm text-muted">
+                      {m.services.join(", ") || "No service types"} · {m._count.products} product
+                      {m._count.products === 1 ? "" : "s"}
+                    </p>
+                    {m.approvalNote && <p className="mt-2 text-sm text-muted">Note: {m.approvalNote}</p>}
+                    <Actions actor="MERCHANT" id={m.id} status={m.approvalStatus} />
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold">Generals</h2>
+            {drivers.length === 0 ? (
+              <div className="card-surface p-8 text-center text-muted">No General accounts yet.</div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {drivers.map((d) => (
+                  <article key={d.id} className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-6">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="text-lg font-semibold">{d.user.name}</h3>
+                      <Badge status={d.approvalStatus} />
+                    </div>
+                    <p className="mt-1 text-sm text-muted">
+                      {d.user.email} · {d.user.phone}
+                    </p>
+                    <p className="mt-2 text-sm text-muted">
+                      {d.vehicle} · category {d.rideProduct} · {d.status.toLowerCase()}
+                    </p>
+                    <p className="mt-1 text-sm text-muted">
+                      {d.locationUpdatedAt
+                        ? `Location last reported ${new Date(d.locationUpdatedAt).toLocaleString("en-ZA")}`
+                        : "No location has ever been reported"}
+                    </p>
+                    {d.approvalNote && <p className="mt-2 text-sm text-muted">Note: {d.approvalNote}</p>}
+                    <Actions actor="DRIVER" id={d.id} status={d.approvalStatus} />
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,120 +1,37 @@
 import { prisma } from "@/lib/prisma";
-import { otpMatches, generateOtp, publicBookingForDriver } from "@/lib/otp";
+import { generateOtp } from "@/lib/otp";
 import { notifyCustomer } from "@/lib/notifications";
-import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
+import { jsonError,jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-type Params = { params: Promise<{ id: string }> };
-
-/**
- * POST /api/bookings/[id]/otp
- * body: { action: "verify" | "resend", code?: string }
- *
- * - verify: driver/merchant enters customer OTP to complete handover
- * - resend: regenerate OTP and notify customer (demo)
- */
-export async function POST(req: Request, { params }: Params) {
-  const { id } = await params;
-  if (!id) return jsonError("id required", 400);
-
-  let body: { action?: string; code?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return jsonError("Invalid JSON", 400);
-  }
-
-  const action = body.action || "verify";
-
-  try {
-    const identity = await resolveIdentity(req);
-    if (!identity) return jsonError("Unauthorized", 401);
-    const booking = await prisma.booking.findUnique({
-      where: { id },
-      include: {
-        user: { select: { id: true, name: true } },
-        driver: { include: { user: { select: { id: true, name: true } } } },
-      },
-    });
-    if (!booking) return jsonError("Booking not found", 404);
-
-    const isOwner = identity.userId === booking.userId;
-    const isAdmin = identity.role === "ADMIN";
-    const isAssigned = identity.role === "DRIVER" && booking.driver?.userId === identity.userId;
-    if (!isOwner && !isAdmin && !isAssigned) return jsonError("Booking not found", 404);
-
-    if (action === "resend") {
-      if (!isOwner && !isAdmin) return jsonError("Customer access required", 403);
-      // Customer or open demo: allow resend for active trips
-      if (
-        ["COMPLETED", "CANCELLED"].includes(booking.status)
-      ) {
-        return jsonError("Trip already closed", 400);
-      }
-      const otpCode = generateOtp(4);
-      const updated = await prisma.booking.update({
-        where: { id },
-        data: { otpCode, otpVerified: false },
-      });
-      await notifyCustomer({
-        userId: booking.userId,
-        title: "New handover OTP",
-        body: `Your new code is ${otpCode}. Share only when your General is with you.`,
-        type: "OTP_RESEND",
-        bookingId: booking.id,
-      });
-      // Only return full OTP to the customer (or demo without identity)
-      const reveal =
-        identity.userId === booking.userId ||
-        identity.role === "ADMIN";
-      return jsonOk({
-        ok: true,
-        otpCode: reveal ? updated.otpCode : undefined,
-        message: "OTP resent to customer",
-      });
-    }
-
-    if (action === "verify") {
-      if (!isAssigned && !isAdmin) return jsonError("Assigned General required", 403);
-      if (["COMPLETED", "CANCELLED"].includes(booking.status)) return jsonError("Trip already closed", 409);
-      const code = String(body.code || "").trim();
-      if (!code || code.length < 4) {
-        return jsonError("Enter the 4-digit OTP from the customer", 400);
-      }
-      if (booking.otpVerified) {
-        return jsonOk({ ok: true, alreadyVerified: true, booking: publicBookingForDriver(booking) });
-      }
-      if (!otpMatches(booking.otpCode, code)) {
-        return jsonError("Incorrect OTP", 400);
-      }
-
-      const updated = await prisma.booking.update({
-        where: { id },
-        data: { otpVerified: true },
-        include: {
-          user: { select: { name: true, phone: true } },
-          driver: {
-            include: { user: { select: { name: true } } },
-          },
-        },
-      });
-
-      await notifyCustomer({
-        userId: booking.userId,
-        title: "OTP verified",
-        body: "Handover code confirmed. Trip can be completed.",
-        type: "OTP_VERIFIED",
-        bookingId: booking.id,
-      });
-
-      return jsonOk({ ok: true, booking: publicBookingForDriver(updated), verified: true });
-    }
-
-    return jsonError("Unknown action", 400);
-  } catch (err) {
-    return jsonError(getErrorMessage(err, "OTP action failed"), 500);
-  }
+import { recordBookingEvent } from "@/lib/booking-events";
+export const runtime="nodejs";
+type Params={params:Promise<{id:string}>};
+export async function POST(req:Request,{params}:Params){
+ const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);
+ let body;try{body=await req.json();}catch{return jsonError("Invalid JSON",400);}
+ const {id}=await params;
+ const booking=await prisma.booking.findUnique({where:{id},include:{driver:true}});
+ if(!booking)return jsonError("Booking not found",404);
+ const owner=booking.userId===actor.userId;
+ const vendor=actor.role==="VENDOR"?await prisma.vendor.findUnique({where:{userId:actor.userId}}):null;
+ const merchant=!!vendor && booking.vendorId===vendor.id;
+ const assigned=actor.role==="DRIVER"&&booking.driver?.userId===actor.userId;
+ if(!owner&&!assigned&&!merchant&&actor.role!=="ADMIN")return jsonError("Booking not found",404);
+ if(body?.action!=="resend"){
+   if(!assigned&&actor.role!=="ADMIN")return jsonError("Assigned General required",403);
+   return jsonError("Verify the code through the pickup or completion action in the General app",409);
+ }
+ const pickup=body.stage==="pickup";
+ if(body.stage && !["pickup","delivery"].includes(body.stage))return jsonError("Invalid handover stage",400);
+ if(pickup?(actor.role!=="ADMIN"&&!(booking.vendorId?merchant:owner)):(!owner&&actor.role!=="ADMIN"))return jsonError("Customer access required",403);
+ if(pickup&&(booking.type==="RIDE"||!["PENDING","ASSIGNED"].includes(booking.status)||booking.pickupVerified))return jsonError("Pickup is already verified or unavailable",409);
+ if(booking.paymentStatus!=="PAID"||["COMPLETED","CANCELLED"].includes(booking.status)||(!pickup&&booking.otpVerified))return jsonError("A code cannot be renewed at this stage",409);
+ // Atomic cooldown survives multiple instances; a new trip stage also starts a short cooldown.
+ const before=new Date(Date.now()-60000);
+ const code=generateOtp(6);
+ const updated=await prisma.booking.updateMany({where:{id,userId:booking.userId,status:booking.status,paymentStatus:"PAID",...(pickup?{pickupVerified:false}:{otpVerified:false}),lifecycleUpdatedAt:{lte:before}},data:{...(pickup?{pickupCode:code}:{otpCode:code}),otpAttempts:0,lifecycleUpdatedAt:new Date()}});
+ if(!updated.count)return jsonError("Wait a minute before requesting another code, then refresh",429);
+ await recordBookingEvent({bookingId:id,event:"HANDOVER_CODE_REISSUED",actorType:actor.role==="VENDOR"?"MERCHANT":actor.role==="ADMIN"?"OPERATOR":"CUSTOMER",actorId:actor.userId,previousState:booking.status,nextState:booking.status,metadata:{stage:pickup?"pickup":"delivery"}});
+ await notifyCustomer({userId:booking.userId,bookingId:id,title:"New handover code",body:"Your handover code has been refreshed. Open your order to view it.",type:"OTP_RESEND"});
+ return jsonOk({ok:true,...(pickup?{pickupCode:code}:{otpCode:code})});
 }

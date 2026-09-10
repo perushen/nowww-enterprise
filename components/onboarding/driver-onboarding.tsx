@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
@@ -47,6 +48,31 @@ export function DriverOnboarding() {
 
   const supabaseReady = isSupabaseConfigured();
 
+  useEffect(()=>{
+    let active=true;
+    void (async()=>{
+      try{
+        const response=await fetch("/api/profile");const current=response.ok?(await response.json()).user:null;
+        const raw=localStorage.getItem("nowww-onboarding-driver");const saved=raw?JSON.parse(raw):null;
+        const draft=saved&&Date.now()-saved.savedAt<86400000&&(!current||current.email===saved.email)?saved:null;
+        if(!active)return;
+        if(draft){if(draft.name !== undefined) setName(draft.name);
+if(draft.email !== undefined) setEmail(draft.email);
+if(draft.phone !== undefined) setPhone(draft.phone);
+if(draft.city !== undefined) setCity(draft.city);
+if(draft.vehicleType !== undefined) setVehicleType(draft.vehicleType);
+if(draft.make !== undefined) setMake(draft.make);
+if(draft.model !== undefined) setModel(draft.model);
+if(draft.year !== undefined) setYear(draft.year);
+if(draft.plate !== undefined) setPlate(draft.plate);
+if(draft.color !== undefined) setColor(draft.color);}
+        if(current){setEmail(current.email);setName(current.name);setPhone(current.phone.startsWith("pending:")?"":current.phone);if(current.address?.city)setCity(current.address.city);}
+      }catch{/* Storage may be disabled; the form remains usable. */}
+    })();return()=>{active=false;};
+  },[]);
+  function saveDraft(){try{localStorage.setItem("nowww-onboarding-driver",JSON.stringify({name,email,phone,city,vehicleType,make,model,year,plate,color,savedAt:Date.now()}));}catch{/* optional recovery */}}
+
+
   function next() {
     setError(null);
     if (step === 1 && (!name.trim() || !email.trim() || !phone.trim())) {
@@ -76,6 +102,7 @@ export function DriverOnboarding() {
   }
 
   async function finish() {
+    saveDraft();
     setLoading(true);
     setError(null);
     try {
@@ -101,6 +128,7 @@ export function DriverOnboarding() {
           phone,
           password: password || undefined,
           role: "DRIVER",
+          rideProduct: vehicleType,
           vehicle,
           city,
           onboarding: {
@@ -124,6 +152,7 @@ export function DriverOnboarding() {
       }
       if (!res.ok) throw new Error(data.error || "Registration failed");
 
+      try{localStorage.removeItem("nowww-onboarding-driver");}catch{/* optional recovery */}
       setProfile({
         userId: data.user.id,
         name: data.user.name,
@@ -188,6 +217,7 @@ export function DriverOnboarding() {
         </div>
       }
     >
+      {step === 0 && <p className="mb-6 text-sm">Already have an account, or prefer Google, Apple or company SSO? <Link className="text-primary underline" href="/auth/sign-in?next=%2Fonboard%2Fdriver" onClick={saveDraft}>Sign in to continue</Link>.</p>}
       {step === 0 && (
         <div className="grid gap-3 sm:grid-cols-3">
           {[

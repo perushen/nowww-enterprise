@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
+import { cachedEta, etaCacheKey } from "@/lib/route-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,10 +37,30 @@ export async function GET(req: Request) {
       id: driver.id, vehicle: driver.vehicle, status: driver.status,
       currentLat: driver.currentLat, currentLng: driver.currentLng, user: driver.user, locationUpdatedAt:driver.locationUpdatedAt, accuracy:driver.locationAccuracy,
     }] : [];
-    let etaMin:number|null=null;
-    if(active && driver && coordinatesValid && ageMs!=null && ageMs<90000){try{const {roadRoute,validPlace}=await import("@/lib/transport");const target=booking.status==="ASSIGNED"?booking.pickup:booking.dropoff;if(validPlace(target)){const route=await roadRoute({address:"General location",lat:driver.currentLat!,lng:driver.currentLng!},target);etaMin=Math.ceil(route.durationMin);}}catch{}}
+    // Routing is billed per call and tracking is polled, so the ETA is cached
+    // per booking, stage and quantised driver position. A routing failure
+    // degrades to the last known answer instead of fabricating movement.
+    let etaMin: number | null = null;
+    let etaFresh: boolean | null = null;
+    let etaAgeSeconds: number | null = null;
+    if (active && driver && coordinatesValid && ageMs != null && ageMs < 90000) {
+      const { roadRoute, validPlace } = await import("@/lib/transport");
+      const target = booking.status === "ASSIGNED" ? booking.pickup : booking.dropoff;
+      if (validPlace(target)) {
+        const from = { address: "General location", lat: driver.currentLat!, lng: driver.currentLng! };
+        const cached = await cachedEta(
+          etaCacheKey({ bookingId: booking.id, stage: booking.status, lat: from.lat, lng: from.lng }),
+          async () => Math.ceil((await roadRoute(from, target)).durationMin),
+        );
+        if (cached) {
+          etaMin = cached.etaMin;
+          etaFresh = cached.fresh;
+          etaAgeSeconds = cached.ageSeconds;
+        }
+      }
+    }
     return NextResponse.json({
-      etaMin, drivers, booking: { id: booking.id, status: booking.status }, simulated: false,
+      etaMin, etaFresh, etaAgeSeconds, drivers, booking: { id: booking.id, status: booking.status }, simulated: false,
       // A location timestamp is required before freshness can be established.
       freshness: !active ? "inactive" : ageMs==null ? "unknown" : ageMs>90000 ? "stale" : "fresh", ageSeconds:ageMs==null?null:Math.floor(ageMs/1000),
     });

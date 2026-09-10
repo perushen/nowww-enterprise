@@ -1,7 +1,7 @@
 import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import { prisma } from "@/lib/prisma";
 import { hasSupabase } from "@/lib/env";
-import { createClient } from "@/lib/supabase/server";
+import { looksLikeAccessToken, subjectFromCookies, subjectFromToken } from "@/lib/supabase/verify";
 
 export type AppRole = "USER" | "VENDOR" | "DRIVER" | "ADMIN";
 
@@ -14,42 +14,73 @@ export type Identity = {
   mode: "supabase" | "demo";
 };
 
+/** A verified Supabase subject only becomes an actor if we know them locally. */
+async function actorForSubject(subjectId: string): Promise<Identity | null> {
+  const record = await prisma.user.findFirst({ where: { supabaseId: subjectId } });
+  if (!record) return null;
+  return {
+    userId: record.id,
+    email: record.email,
+    name: record.name,
+    phone: record.phone,
+    role: record.role as AppRole,
+    mode: "supabase",
+  };
+}
+
 /**
- * Resolve the current actor from Supabase session or demo headers.
+ * Identity from an `Authorization: Bearer <access token>` header.
+ *
+ * A native app holds an access token, not cookies, so without this no Expo
+ * build can authenticate at all. The token is verified with the auth service on
+ * every request rather than decoded locally — an expired or revoked session
+ * must stop working immediately, and a self-signed JWT must never be believed.
+ *
+ * Being a header rather than an ambient cookie, this path also carries no CSRF
+ * exposure: a hostile page cannot make a browser attach it.
+ */
+async function identityFromBearer(req: Request): Promise<Identity | null> {
+  const header = req.headers.get("authorization");
+  if (!header?.toLowerCase().startsWith("bearer ")) return null;
+  const token = header.slice(7).trim();
+  // A plausible JWT, not an arbitrary blob to hand to the auth service.
+  if (!looksLikeAccessToken(token)) return null;
+
+  try {
+    const subject = await subjectFromToken(token);
+    // Same bar as the cookie path: a confirmed email and a known local account.
+    if (!subject?.email || !subject.emailConfirmed) return null;
+    return await actorForSubject(subject.id);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the current actor from a Supabase session cookie, a bearer token, or
+ * demo headers.
+ *
  * Demo headers (set by client portals when Supabase is off):
  *   X-Nowww-User-Id | X-Nowww-Email
  */
 export async function resolveIdentity(req: Request): Promise<Identity | null> {
-  // 1) Supabase session
   if (hasSupabase()) {
+    // 1) Browser session cookie.
     try {
-      const supabase = await createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user?.email && user.email_confirmed_at) {
-        const record = await prisma.user.findFirst({
-          where: {
-            supabaseId: user.id,
-          },
-        });
-        if (record) {
-          return {
-            userId: record.id,
-            email: record.email,
-            name: record.name,
-            phone: record.phone,
-            role: record.role as AppRole,
-            mode: "supabase",
-          };
-        }
+      const subject = await subjectFromCookies();
+      if (subject?.email && subject.emailConfirmed) {
+        const actor = await actorForSubject(subject.id);
+        if (actor) return actor;
       }
     } catch {
       return null; // Authentication failures must never become demo sessions.
     }
+
+    // 2) Native clients, which have a token instead of cookies.
+    return await identityFromBearer(req);
   }
 
-  if (hasSupabase() || !isLocalDemoAllowed()) return null;
+  if (!isLocalDemoAllowed()) return null;
 
   // 2) Explicit local demo identity headers
   const userId = req.headers.get("x-nowww-user-id")?.trim();

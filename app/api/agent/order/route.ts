@@ -1,8 +1,13 @@
 import { commerceCatalogue } from "@/lib/agent-commerce";
 import { jsonError, jsonOk } from "@/lib/api";
+import { enforce } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
+  // Anonymous and it reads the catalogue on every call. Noah makes no external
+  // request, so this is a database limit rather than a billing one.
+  const limited = enforce(req, "publicRead");
+  if (limited) return limited;
   let body;
   try { body = await req.json(); } catch { return jsonError("Invalid JSON", 400); }
   if (!body || typeof body.message !== "string" || !body.message.trim() || body.message.length > 2000) return jsonError("Enter a request of up to 2,000 characters.", 400);
@@ -25,7 +30,7 @@ export async function POST(req: Request) {
     const constrained = /allerg|gluten.free|vegan|vegetarian|halal|kosher|nut.free/i.test(context);
     const products = constrained ? [] : matches.filter(p => !budgetCents || p.priceCents <= budgetCents).slice(0,6);
     let reply = products.length
-      ? (alternative ? "I don’t have an exact match, but these grocery options are listed." : "I found these catalogue options.") + " Add items to your basket, adjust quantities, then review the total. This checkout is for collection; check collection arrangements with the merchant."
+      ? (alternative ? "I don’t have an exact match, but these grocery options are listed." : "I found these catalogue options.") + " Add items to your basket, adjust quantities, then review the total. This checkout is for delivery or collection; check collection arrangements with the merchant."
       : constrained ? "The catalogue doesn’t include verified dietary or allergen information. Please confirm your requirements with the merchant before choosing a product."
       : matches.length && budgetCents ? "No matching product fits that budget. Try a different item or adjust your budget."
       : actions.length ? "I can help you plan that service through the option below. Product checkout here is for catalogue purchases."

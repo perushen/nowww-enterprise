@@ -33,6 +33,13 @@ Object.assign(globalThis, { prisma: fake });
 const { isLocalDemoAllowed } = await import('../lib/auth/demo-policy');
 const { resolveIdentity } = await import('../lib/auth/identity');
 const { isPublicAdminAllowed, adminEmails } = await import('../lib/auth/admin');
+// The audit trail and ledger are written on real lifecycle moves. These suites
+// are not asserting them, so they get inert stubs: without them the resilient
+// catch in the production code would fill the output with misleading errors.
+Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).prisma, {
+  bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
+  ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
+});
 const detail = await import('../app/api/bookings/[id]/route');
 const cancel = await import('../app/api/bookings/[id]/cancel/route');
 const otp = await import('../app/api/bookings/[id]/otp/route');
@@ -96,7 +103,7 @@ test('completed checkout with unpaid async payment never settles', async () => {
     id: 'session', status: 'complete', payment_status: 'unpaid', metadata: { bookingId: 'booking' },
   } } };
   const result = await payments.handleStripeEvent(event as never);
-  assert.equal(result.handled, false);
+  assert.equal(result.status, 'IGNORED');
   assert.equal(writes, 0);
 });
 test('provider settlement rejects incorrect amount, currency, owner or session', async () => {
@@ -114,15 +121,16 @@ test('late paid events never resurrect refunded bookings', async () => {
   assert.equal(writes, 0);
   booking.paymentStatus = 'UNPAID';
 });
-test('partial refund is not incorrectly recorded as full refund', async () => {
+test('partial refund is not recorded as full refund and is queued for an operator', async () => {
   const result = await payments.handleStripeEvent({ type: 'charge.refunded', data: { object: {
-    payment_intent: 'pi', refunded: false,
+    payment_intent: 'pi', refunded: false, amount_refunded: 5000,
   } } } as never);
-  assert.equal(result.handled, false);
+  assert.equal(result.status, 'NEEDS_REVIEW');
+  assert.match(String(result.detail), /5000 cents/);
   assert.equal(writes, 0);
 });
 test('Noah fallback proposes actions without creating bookings', async () => {
-  delete process.env.XAI_API_KEY;
+  delete process.env.GOOGLE_CLOUD_PROJECT;
   const res = await agent.POST(request(undefined, { message: 'Get groceries' }));
   assert.equal(res.status, 200);
   const body = await res.json();

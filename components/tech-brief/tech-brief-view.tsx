@@ -91,8 +91,22 @@ export function TechBriefView() {
     }
   }
 
+  // The first fetch runs from mount without a synchronous setState: loading
+  // already starts true, and the manual refresh button reuses load().
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/health", { cache: "no-store" });
+        const data = await res.json();
+        if (!cancelled) setHealth(data);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const codeDone = useMemo(

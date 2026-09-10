@@ -1,0 +1,289 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { generateKeyPairSync } from "node:crypto";
+
+// Isolated: no database, no push service. Proves that a notification is only
+// "delivered" when a device actually accepted it, that a dead device is retired
+// rather than retried forever, and that a temporary outage is retried.
+Object.assign(process.env, { NODE_ENV: "test" });
+
+const { privateKey } = generateKeyPairSync("ec", {
+  namedCurve: "prime256v1",
+  privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  publicKeyEncoding: { type: "spki", format: "pem" },
+});
+Object.assign(process.env, {
+  VAPID_PRIVATE_KEY: privateKey as string,
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: "BJxc-test-public-key",
+  VAPID_SUBJECT: "ops@nowww.invalid",
+});
+
+type Row = Record<string, unknown>;
+
+let devices: Row[];
+let deliveries: Row[];
+let notifications: Row[];
+let responses: Array<{ status: number; body?: unknown }>;
+let requests: Array<{ url: string; headers: Record<string, string>; body?: string }>;
+
+function reset() {
+  devices = [
+    { id: "web1", userId: "customer", platform: "WEB", token: "https://push.example/endpoint-1", enabled: true, revokedAt: null, failureCount: 0 },
+    { id: "phone1", userId: "customer", platform: "ANDROID", token: "ExponentPushToken[abc123]", enabled: true, revokedAt: null, failureCount: 0 },
+  ];
+  deliveries = [];
+  notifications = [{ id: "n1", userId: "customer", title: "General assigned", body: "On the way", type: "DRIVER_ASSIGNED", data: { href: "/orders" } }];
+  responses = [];
+  requests = [];
+}
+reset();
+
+function matches(row: Row, where: Row): boolean {
+  return Object.entries(where).every(([key, value]) => {
+    if (key === "OR") {
+      return (value as Row[]).some((clause) => matches(row, clause));
+    }
+    if (value && typeof value === "object" && !(value instanceof Date)) {
+      const op = value as Row;
+      if ("in" in op) return (op.in as unknown[]).includes(row[key]);
+      if ("lte" in op) return row[key] !== null && (row[key] as Date) <= (op.lte as Date);
+      if ("gte" in op) return row[key] !== null && (row[key] as Date) >= (op.gte as Date);
+      return true;
+    }
+    return row[key] === value;
+  });
+}
+
+Object.assign(globalThis, {
+  prisma: {
+    pushDevice: {
+      findMany: async ({ where }: { where: Row }) => devices.filter((d) => matches(d, where)),
+      update: async ({ where, data }: { where: Row; data: Row }) => {
+        const row = devices.find((d) => d.id === where.id)!;
+        Object.assign(row, data);
+        return row;
+      },
+      count: async () => devices.filter((d) => d.enabled && !d.revokedAt).length,
+    },
+    notificationDelivery: {
+      createMany: async ({ data }: { data: Row[] }) => {
+        deliveries.push(...data.map((d, i) => ({ id: `d${deliveries.length + i}`, attempts: 0, ...d })));
+        return { count: data.length };
+      },
+      findMany: async ({ where, take }: { where: Row; take?: number }) =>
+        deliveries
+          .filter((d) => matches(d, where))
+          .slice(0, take ?? 50)
+          .map((d) => ({
+            ...d,
+            notification: notifications.find((n) => n.id === d.notificationId) ?? null,
+            device: devices.find((dev) => dev.id === d.deviceId) ?? null,
+          })),
+      update: async ({ where, data }: { where: Row; data: Row }) => {
+        const row = deliveries.find((d) => d.id === where.id)!;
+        Object.assign(row, data);
+        return row;
+      },
+      count: async ({ where }: { where: Row }) => deliveries.filter((d) => matches(d, where)).length,
+    },
+  },
+});
+
+// Stand in for both push services. Each call takes the next queued response.
+const realFetch = globalThis.fetch;
+Object.assign(globalThis, {
+  fetch: async (url: string | URL | Request, init?: RequestInit) => {
+    const href = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
+    requests.push({
+      url: href,
+      headers: (init?.headers ?? {}) as Record<string, string>,
+      body: typeof init?.body === "string" ? init.body : undefined,
+    });
+    const next = responses.shift() ?? { status: 201 };
+    return new Response(next.body === undefined ? null : JSON.stringify(next.body), { status: next.status });
+  },
+});
+
+const queue = await import("../lib/push/queue");
+const transports = await import("../lib/push/transports");
+const vapid = await import("../lib/push/vapid");
+
+test("a notification is queued to every live device, on the right channel", async () => {
+  reset();
+  const queued = await queue.queueNotificationDelivery("n1", "customer");
+  assert.equal(queued, 2);
+  assert.deepEqual(deliveries.map((d) => d.channel).sort(), ["EXPO_PUSH", "WEB_PUSH"]);
+  assert.equal(deliveries.every((d) => d.status === "PENDING"), true);
+});
+
+test("a revoked device is not queued", async () => {
+  reset();
+  devices[0].revokedAt = new Date();
+  devices[0].enabled = false;
+  const queued = await queue.queueNotificationDelivery("n1", "customer");
+  assert.equal(queued, 1);
+  assert.equal(deliveries[0].channel, "EXPO_PUSH");
+});
+
+test("a web push carries VAPID authorisation and no payload", async () => {
+  reset();
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter((d) => d.channel === "WEB_PUSH");
+  responses = [{ status: 201 }];
+
+  const result = await queue.flushDeliveries();
+  assert.equal(result.sent, 1);
+  assert.equal(requests[0].url, "https://push.example/endpoint-1");
+  assert.match(requests[0].headers.Authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
+  assert.equal(requests[0].body, undefined, "the content never passes through the push service");
+  assert.equal(deliveries[0].status, "SENT");
+  assert.ok(deliveries[0].deliveredAt);
+});
+
+test("an Expo push carries the headline and nothing sensitive", async () => {
+  reset();
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter((d) => d.channel === "EXPO_PUSH");
+  responses = [{ status: 200, body: { data: { status: "ok" } } }];
+
+  await queue.flushDeliveries();
+  const payload = JSON.parse(requests[0].body!)[0];
+  assert.equal(payload.to, "ExponentPushToken[abc123]");
+  assert.equal(payload.title, "General assigned");
+  assert.equal(payload.ttl, 120, "an offer that arrives after it lapsed is worse than none");
+  assert.equal(deliveries[0].status, "SENT");
+});
+
+test("a gone subscription retires the device instead of retrying", async () => {
+  reset();
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter((d) => d.channel === "WEB_PUSH");
+  responses = [{ status: 410 }];
+
+  const result = await queue.flushDeliveries();
+  assert.equal(result.deviceGone, 1);
+  assert.equal(deliveries[0].status, "ABANDONED");
+  assert.equal(devices[0].enabled, false);
+  assert.ok(devices[0].revokedAt);
+});
+
+test("an uninstalled app retires the device", async () => {
+  reset();
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter((d) => d.channel === "EXPO_PUSH");
+  responses = [{ status: 200, body: { data: { status: "error", message: "not registered", details: { error: "DeviceNotRegistered" } } } }];
+
+  await queue.flushDeliveries();
+  assert.equal(devices[1].enabled, false);
+  assert.equal(deliveries[0].status, "ABANDONED");
+});
+
+test("a push service outage is retried on a backoff, not abandoned", async () => {
+  reset();
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter((d) => d.channel === "WEB_PUSH");
+  responses = [{ status: 503 }];
+
+  await queue.flushDeliveries();
+  assert.equal(deliveries[0].status, "FAILED");
+  assert.equal(deliveries[0].attempts, 1);
+  assert.ok((deliveries[0].nextAttemptAt as Date) > new Date(), "it waits before trying again");
+  assert.equal(devices[0].enabled, true, "the device is still good");
+});
+
+test("retries give up eventually so nothing is retried forever", async () => {
+  reset();
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter((d) => d.channel === "WEB_PUSH");
+  deliveries[0].attempts = 4;
+  responses = [{ status: 503 }];
+
+  const result = await queue.flushDeliveries();
+  assert.equal(result.abandoned, 1);
+  assert.equal(deliveries[0].status, "ABANDONED");
+  assert.equal(deliveries[0].nextAttemptAt, null);
+});
+
+test("a success clears an intermittent device's failure run", async () => {
+  reset();
+  devices[0].failureCount = 3;
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter((d) => d.channel === "WEB_PUSH");
+  responses = [{ status: 201 }];
+
+  await queue.flushDeliveries();
+  assert.equal(devices[0].failureCount, 0);
+  assert.equal(devices[0].enabled, true);
+});
+
+test("the backoff grows and is capped", () => {
+  assert.equal(queue.backoffMs(1), 60_000);
+  assert.equal(queue.backoffMs(2), 120_000);
+  assert.equal(queue.backoffMs(5), 960_000);
+  assert.equal(queue.backoffMs(50), 960_000, "capped rather than growing without limit");
+});
+
+test("a delivery whose device vanished is abandoned, not left pending", async () => {
+  reset();
+  await queue.queueNotificationDelivery("n1", "customer");
+  devices = [];
+  const result = await queue.flushDeliveries();
+  assert.equal(result.abandoned, 2);
+  assert.equal(deliveries.every((d) => d.status === "ABANDONED"), true);
+});
+
+test("a mismatched token fails permanently rather than being retried", async () => {
+  const verdict = await transports.sendExpoPush("https://not-an-expo-token", { title: "x", body: "y" });
+  assert.equal(verdict.ok, false);
+  assert.equal(verdict.retryable, false);
+  assert.equal(verdict.deviceGone, false);
+});
+
+test("web push refuses to send when it is not configured", async () => {
+  const original = process.env.VAPID_PRIVATE_KEY;
+  delete process.env.VAPID_PRIVATE_KEY;
+  const verdict = await transports.sendWebPush("https://push.example/endpoint-1");
+  assert.equal(verdict.ok, false);
+  assert.equal(verdict.retryable, false, "a missing key is not a temporary outage");
+  process.env.VAPID_PRIVATE_KEY = original;
+});
+
+test("the VAPID token is scoped to the push service it was minted for", () => {
+  const token = vapid.vapidToken("https://push.example/endpoint-1");
+  const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+  assert.equal(claims.aud, "https://push.example", "a token cannot be replayed at another service");
+  assert.equal(claims.sub, "mailto:ops@nowww.invalid");
+  assert.ok(claims.exp > Math.floor(Date.now() / 1000));
+  assert.ok(claims.exp <= Math.floor(Date.now() / 1000) + 24 * 60 * 60, "within the spec limit");
+
+  const header = JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString());
+  assert.equal(header.alg, "ES256");
+  // Raw r||s, 32 bytes each. A DER signature here would be rejected by every
+  // push service, and the failure would look like a service outage.
+  assert.equal(Buffer.from(token.split(".")[2], "base64url").length, 64);
+});
+
+test("an endpoint fingerprint is stable and does not leak the endpoint", () => {
+  const a = vapid.endpointFingerprint("https://push.example/endpoint-1");
+  assert.equal(a, vapid.endpointFingerprint("https://push.example/endpoint-1"));
+  assert.notEqual(a, vapid.endpointFingerprint("https://push.example/endpoint-2"));
+  assert.equal(a.includes("endpoint"), false);
+});
+
+test("delivery health counts what an operator needs", async () => {
+  reset();
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries[0].status = "SENT";
+  deliveries[0].deliveredAt = new Date();
+  deliveries[1].status = "FAILED";
+
+  const health = await queue.deliveryHealth();
+  assert.equal(health.activeDevices, 2);
+  assert.equal(health.failed, 1);
+  assert.equal(health.sentLast24h, 1);
+  assert.equal(health.webPushConfigured, true);
+});
+
+test.after(() => {
+  Object.assign(globalThis, { fetch: realFetch });
+});

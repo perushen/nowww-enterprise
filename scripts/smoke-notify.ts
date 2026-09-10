@@ -11,8 +11,13 @@ if (process.env.ALLOW_MOCK_DATA !== "true" || process.env.NODE_ENV === "producti
   throw new Error("Mock data is disabled. Use an isolated test environment with ALLOW_MOCK_DATA=true.");
 }
 
+import { assertFixtureDatabase } from "./fixture-target";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+
+// Seeding the database the pilot runs on is the other half of this footgun.
+assertFixtureDatabase();
+
 
 const base = (process.env.SMOKE_BASE_URL || "http://localhost:3000").replace(
   /\/$/,

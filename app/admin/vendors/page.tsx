@@ -59,7 +59,7 @@ export default function AdminVendorsPage() {
 
       {!loading && vendors.length === 0 && (
         <div className="card-surface p-10 text-center text-muted">
-          No vendors yet. Run <code className="text-primary">npm run db:seed</code>
+          No merchants onboarded yet. Use the merchant onboarding flow to register the authorised store owner.
         </div>
       )}
 

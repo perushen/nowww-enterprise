@@ -122,7 +122,7 @@ export default function TrackPage() {
     }
   }
 
-  async function resendOtp() {
+  async function resendOtp(stage = "delivery") {
     if (!booking) return;
     setOtpBusy(true);
     try {
@@ -132,10 +132,11 @@ export default function TrackPage() {
           "Content-Type": "application/json",
           ...(session.userId ? { "X-Nowww-User-Id": session.userId } : {}),
         },
-        body: JSON.stringify({ action: "resend" }),
+        body: JSON.stringify({ action: "resend", stage }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Resend failed");
+      if(data.pickupCode)setBooking(b=>b?{...b,pickupCode:data.pickupCode}:b);
       if (data.otpCode) {
         setBooking((b) =>
           b ? { ...b, otpCode: data.otpCode, otpVerified: false } : b,
@@ -282,7 +283,7 @@ export default function TrackPage() {
               </div>
             )}
 
-            {booking.vendorId && <div className="card-surface p-5"><h2>Merchant preparation</h2><p>{booking.merchantStatus==="PENDING"?"Awaiting merchant acceptance":booking.merchantStatus==="PREPARING"?"Preparing your order":booking.merchantStatus==="READY"?"Ready for the General to collect":"Awaiting payment"}</p></div>}{booking.type==="DELIVERY"&&!booking.vendorId&&booking.pickupCode&&<div className="card-surface p-5"><h2>Sender pickup code</h2><p className="font-mono text-2xl">{booking.pickupCode}</p><p>Share with the General only when the parcel is collected. The recipient uses the separate handover code.</p></div>}
+            {booking.vendorId && <div className="card-surface p-5"><h2>Merchant preparation</h2><p>{booking.merchantStatus==="PENDING"?"Awaiting merchant acceptance":booking.merchantStatus==="PREPARING"?"Preparing your order":booking.merchantStatus==="READY"?"Ready for the General to collect":"Awaiting payment"}</p></div>}{booking.type==="DELIVERY"&&!booking.vendorId&&booking.pickupCode&&<div className="card-surface p-5"><h2>Sender pickup code</h2><p className="font-mono text-2xl">{booking.pickupCode}</p><p>Share with the General only when the parcel is collected. The recipient uses the separate handover code.</p><button className="text-link" onClick={()=>void resendOtp("pickup")}>Refresh pickup code</button></div>}
 {/* Trip status timeline */}
             <div className="card-surface p-5">
               {booking.status === "CANCELLED" ? (

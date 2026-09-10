@@ -1,4 +1,8 @@
+> Latest first-merchant pilot handover: [docs/FRESHSTOP_PILOT_HANDOVER.md](docs/FRESHSTOP_PILOT_HANDOVER.md). Includes 9 September onboarding, interim rates and explicit remaining go-live gates.
+
 # NOWWW engineering handover — 8 September 2026
+
+Latest development: [enterprise update](docs/ENTERPRISE_PROGRESS_2026-09-08.md) and [SSO activation](docs/SSO_SETUP.md). These supersede earlier test counts and completed implementation items below.
 
 Prepared for Eyassu (requested GitHub handle: @adapole). Objective: complete and validate merchant delivery, order tracking and e-hailing from customer request through payment, merchant preparation, driver assignment and verified fulfilment.
 

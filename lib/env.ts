@@ -22,8 +22,20 @@ export function hasMapbox() {
   return Boolean(t && t.startsWith("pk."));
 }
 
+/**
+ * Vertex AI is reachable: a project to bill, and some credential to try.
+ *
+ * Ambient Application Default Credentials cannot be confirmed without asking
+ * Google for a token, so a true here means configured, not proven working.
+ */
 export function hasAi() {
-  return Boolean(process.env.XAI_API_KEY?.trim());
+  const project = process.env.GOOGLE_CLOUD_PROJECT?.trim() || process.env.GCP_PROJECT_ID?.trim();
+  if (!project) return false;
+  return Boolean(
+    process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON?.trim() ||
+      process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim() ||
+      project,
+  );
 }
 
 export function hasDatabase() {
@@ -82,9 +94,11 @@ export function milestoneReport(): Milestone[] {
     },
     {
       id: "ai",
-      title: "Grok AI recommendations",
+      title: "Vertex AI recommendations",
       status: f.ai ? "done" : "partial",
-      detail: f.ai ? "XAI_API_KEY live" : "Demo UI works; set XAI_API_KEY for real AI",
+      detail: f.ai
+        ? "GOOGLE_CLOUD_PROJECT set; credentials resolved through ADC"
+        : "Set GOOGLE_CLOUD_PROJECT and give the runtime Application Default Credentials",
     },
     {
       id: "mapbox",
@@ -132,15 +146,44 @@ export function milestoneReport(): Milestone[] {
 }
 
 /** Soft validation for ops scripts (does not throw on optional secrets). */
+/**
+ * Configuration that is not merely incomplete but actively unsafe.
+ *
+ * Prisma treats the shadow database as disposable and resets it during
+ * `migrate dev`, so pointing it at the real database would destroy live data.
+ * These are reported separately from missing keys because they must block a
+ * release rather than degrade a feature.
+ */
+export function configHazards(): string[] {
+  const hazards: string[] = [];
+  const database = process.env.DATABASE_URL?.trim();
+  const shadow = process.env.SHADOW_DATABASE_URL?.trim();
+  if (database && shadow && database === shadow) {
+    hazards.push(
+      "SHADOW_DATABASE_URL points at DATABASE_URL. Prisma resets the shadow database, so this would destroy live data.",
+    );
+  }
+  const quoteSecret = process.env.NOAH_QUOTE_SECRET?.trim();
+  if (quoteSecret && quoteSecret.length < 32) {
+    hazards.push("NOAH_QUOTE_SECRET is shorter than 32 characters. Signed quotes are weakly protected.");
+  }
+  const origin = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const localOrigin = Boolean(origin) && (origin!.includes("localhost") || origin!.includes("127.0.0.1"));
+  if (process.env.VERCEL_ENV === "production" && localOrigin) {
+    hazards.push("NEXT_PUBLIC_APP_URL is a local address in production. Payment redirects would leave the deployment.");
+  }
+  return hazards;
+}
 export function validateEnv(strict = false): {
   ok: boolean;
   missingRequired: string[];
   missingOptional: string[];
+  hazards: string[];
   flags: IntegrationFlags;
 } {
   const required = ["DATABASE_URL"];
   const optional = [
-    "XAI_API_KEY",
+    "GOOGLE_CLOUD_PROJECT",
     "NEXT_PUBLIC_MAPBOX_TOKEN",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
@@ -152,17 +195,22 @@ export function validateEnv(strict = false): {
 
   const missingRequired = required.filter((k) => !process.env[k]?.trim());
   const missingOptional = optional.filter((k) => !process.env[k]?.trim());
+  const hazards = configHazards();
 
   if (strict && missingRequired.length) {
     throw new Error(
       `Missing required env: ${missingRequired.join(", ")}`,
     );
   }
+  if (strict && hazards.length) {
+    throw new Error(`Unsafe configuration: ${hazards.join(" ")}`);
+  }
 
   return {
-    ok: missingRequired.length === 0,
+    ok: missingRequired.length === 0 && hazards.length === 0,
     missingRequired,
     missingOptional,
+    hazards,
     flags: integrationFlags(),
   };
 }

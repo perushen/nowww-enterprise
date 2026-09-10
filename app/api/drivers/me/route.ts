@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
+import { enforce } from "@/lib/rate-limit";
 
 import { publicBookingForDriver } from "@/lib/otp";
 
@@ -53,6 +54,8 @@ export async function PATCH(req: Request) {
  const identity=await resolveIdentity(req);
  if(!identity)return NextResponse.json({error:"Unauthorized"},{status:401});
  if(!requireRole(identity,["DRIVER"]))return NextResponse.json({error:"Drivers only"},{status:403});
+ // A General reports every twenty seconds; this is headroom, not a throttle.
+ const limited=enforce(req,"telemetry",identity.userId,"Location is being reported too often.");if(limited)return limited;
  try{
   const body=await req.json();
   if(!body||typeof body!=="object")throw new Error("Invalid update");
@@ -62,11 +65,17 @@ export async function PATCH(req: Request) {
   if(body.status && driver.status==="BUSY")throw new Error("Finish or release your current job first");
   if(body.rideProduct && !["go","comfort","xl","black","moto"].includes(body.rideProduct))throw new Error("Invalid vehicle category");
   if(body.rideProduct && driver.status==="BUSY")throw new Error("Cannot change vehicle category during a job");
+  if(body.status==="ONLINE"&&driver.approvalStatus!=="APPROVED")throw new Error(driver.approvalStatus==="SUSPENDED"?"Your General account is suspended. Contact NOWWW support.":"Your General account is awaiting NOWWW approval. You cannot go online yet.");
+  // Approval covers a specific vehicle and category. Changing either returns the
+  // account to review and takes it offline rather than silently keeping approval.
+  const vehicleChanged=typeof body.vehicle==="string"&&body.vehicle.slice(0,100)!==driver.vehicle;
+  const categoryChanged=Boolean(body.rideProduct)&&body.rideProduct!==driver.rideProduct;
+  const reReview=(vehicleChanged||categoryChanged)&&driver.approvalStatus==="APPROVED";
   const location=body.currentLat!==undefined||body.currentLng!==undefined;
   if(location && (typeof body.currentLat!=="number"||typeof body.currentLng!=="number"||!Number.isFinite(body.currentLat)||!Number.isFinite(body.currentLng)||Math.abs(body.currentLat)>90||Math.abs(body.currentLng)>180||typeof body.accuracy!=="number"||!Number.isFinite(body.accuracy)||body.accuracy<0||body.accuracy>200))throw new Error("GPS coordinates with accuracy within 200 metres are required");
   if(body.status==="ONLINE"&&!location)throw new Error("A current GPS fix is required to go online");
-  const result=await prisma.driver.updateMany({where:{id:driver.id,...(body.status?{status:{not:"BUSY"}}:{})},data:{...(body.status?{status:body.status}:{}),...(location?{currentLat:body.currentLat,currentLng:body.currentLng,locationUpdatedAt:new Date(),locationAccuracy:body.accuracy}:{}),...(typeof body.vehicle==="string"?{vehicle:body.vehicle.slice(0,100)}:{}),...(body.rideProduct?{rideProduct:body.rideProduct}:{})}});
+  const result=await prisma.driver.updateMany({where:{id:driver.id,...(body.status?{status:{not:"BUSY"}}:{})},data:{...(body.status?{status:body.status}:{}),...(location?{currentLat:body.currentLat,currentLng:body.currentLng,locationUpdatedAt:new Date(),locationAccuracy:body.accuracy}:{}),...(typeof body.vehicle==="string"?{vehicle:body.vehicle.slice(0,100)}:{}),...(body.rideProduct?{rideProduct:body.rideProduct}:{}),...(reReview?{approvalStatus:"SUBMITTED" as const,approvalNote:"Vehicle or category changed after approval. Re-review required.",approvalUpdatedAt:new Date(),approvedById:null,status:"OFFLINE" as const}:{})}});
   if(!result.count)throw new Error("Driver status changed. Refresh before continuing.");
-  return NextResponse.json({ok:true});
+  return NextResponse.json({ok:true,...(reReview?{approvalStatus:"SUBMITTED",notice:"Your vehicle details changed, so your account is back in review and is now offline."}:{})});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Update failed"},{status:400});}
 }

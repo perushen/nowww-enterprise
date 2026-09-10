@@ -3,7 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
 import { hasStripe } from "@/lib/env";
-import { markBookingPaid, validatePaidSession } from "@/lib/payments";
+import {
+  markBookingPaid,
+  PaymentMismatchError,
+  recordClientConfirmation,
+  validatePaidSession,
+} from "@/lib/payments";
 import { getErrorMessage } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -32,11 +37,29 @@ export async function GET(req: Request) {
       session.payment_status === "paid" &&
       bookingId
     ) {
-      await validatePaidSession(session, bookingId);
       const pi =
         typeof session.payment_intent === "string"
           ? session.payment_intent
           : session.payment_intent?.id;
+      const receipt = {
+        sessionId: session.id,
+        bookingId,
+        paymentIntentId: pi,
+        amountCents: session.amount_total,
+        currency: session.currency,
+      };
+
+      try {
+        await validatePaidSession(session, bookingId);
+      } catch (err) {
+        // The provider says paid but the session does not match the order. Record
+        // it for an operator instead of settling on mismatched facts. An
+        // infrastructure failure is not recorded as a decision.
+        if (err instanceof PaymentMismatchError) {
+          await recordClientConfirmation({ ...receipt, status: "NEEDS_REVIEW", detail: err.message });
+        }
+        throw err;
+      }
 
       await markBookingPaid({
         bookingId,
@@ -44,6 +67,8 @@ export async function GET(req: Request) {
         stripePaymentIntentId: pi,
         mode: "stripe",
       });
+      // Settlement outside the webhook is still a settlement worth recording.
+      await recordClientConfirmation({ ...receipt, status: "PROCESSED" });
     }
 
     return NextResponse.json({

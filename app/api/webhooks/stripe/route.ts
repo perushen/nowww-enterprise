@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
-import { handleStripeEvent } from "@/lib/payments";
+import { receiveStripeEvent } from "@/lib/payments";
 import type Stripe from "stripe";
 
 export const runtime = "nodejs";
@@ -43,8 +43,10 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await handleStripeEvent(event);
-    console.info("[stripe.webhook]", event.type, result);
+    // The event is recorded before it is acted on, so a replay is visible and a
+    // failed handler is recoverable rather than lost.
+    const result = await receiveStripeEvent(event);
+    console.info("[stripe.webhook]", event.type, event.id, result.status);
     return NextResponse.json({ received: true, ...result });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Handler failed";

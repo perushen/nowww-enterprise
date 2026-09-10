@@ -1,63 +1,27 @@
-import { createBooking, isServiceType, listBookings } from "@/lib/bookings";
-import { getErrorMessage, jsonCreated, jsonError, jsonOk } from "@/lib/api";
+import { listBookings } from "@/lib/bookings";
+import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { getAdminSession } from "@/lib/auth/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type BookingBody = {
-  type?: string;
-  pickup?: unknown;
-  dropoff?: unknown;
-  total?: number;
-  userName?: string;
-  userEmail?: string;
-  userPhone?: string;
-  aiAgentLog?: unknown;
-};
-
-export async function POST(req: Request) {
-  let body: BookingBody;
-  try {
-    body = await req.json();
-  } catch {
-    return jsonError("Invalid JSON body", 400);
-  }
-
-  // Commerce provenance and merchant assignment are written only by the signed-quote flow.
-  const log = body.aiAgentLog;
-  if (log && typeof log === "object" && ["source", "vendorId", "fulfillment", "items", "totalCents", "quoteId", "approvedAt"].some(key => key in log)) {
-    return jsonError("Use the reviewed catalogue checkout for commerce orders", 400);
-  }
-  const type = body.type?.toUpperCase();
-  if (!type || !isServiceType(type)) {
-    return jsonError("type must be a valid ServiceType", 400);
-  }
-
-  const total = Number(body.total);
-  if (!Number.isFinite(total) || total < 0) {
-    return jsonError("total must be a non-negative number", 400);
-  }
-
-  try {
-    const identity = await resolveIdentity(req);
-    if (!identity) return jsonError("Unauthorized", 401);
-    const booking = await createBooking({
-      type,
-      total,
-      userName: identity.name,
-      userEmail: identity.email,
-      userPhone: identity.phone,
-      pickup: body.pickup as object | undefined,
-      dropoff: body.dropoff as object | undefined,
-      aiAgentLog: body.aiAgentLog as object | undefined,
-    });
-    return jsonCreated({ booking });
-  } catch (err) {
-    console.error("[api/bookings]", err);
-    return jsonError(getErrorMessage(err, "Booking failed"), 500);
-  }
+/**
+ * Creating an order here is gone.
+ *
+ * This endpoint took `total` from the request body, so a customer set the price
+ * of their own order and then paid that amount. It was the last path that did:
+ * every real flow now goes through a server-priced, HMAC-signed quote that is
+ * re-validated against the catalogue or a live road route at confirmation.
+ *
+ * It is refused rather than deleted so an old client gets an explanation
+ * instead of a 404 that looks like an outage.
+ */
+export function POST() {
+  return jsonError(
+    "Orders are created from a reviewed quote. Use /api/agent/quote then /api/agent/confirm for catalogue orders, or /api/transport/quote then /api/transport/confirm for rides and parcels.",
+    405,
+  );
 }
 
 /**

@@ -1,4 +1,5 @@
 "use client";
+import { promptHref } from "@/lib/ride/intent";
 import { PolishedIcon } from "@/components/ui/polished-icon";
 import { NoahMark } from "@/components/site/noah-mark";
 import { useRotatingSuggestion } from "@/components/agent/use-rotating-suggestion";
@@ -20,7 +21,7 @@ export function IntentHome() {
   const [locationOpen, setLocationOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const setProfile = useSession((s) => s.setProfile);
-  function start(value: string) { if (value.trim()) router.push(`/agent?prompt=${encodeURIComponent(value.trim())}`); }
+  function start(value: string) { if (value.trim()) router.push(promptHref(value)); }
   return <AppShell><main id="main-content" className="home-content container-app">
     <div className="home-utility"><span className="eyebrow"><span className="tiny-mark" /> YOUR EVERYDAY, REIMAGINED</span><button className="location-button" onClick={() => setLocationOpen(!locationOpen)} aria-expanded={locationOpen}><MapPin size={15} />{saved ? location : "Set your location"}<span>+</span></button></div>
     {locationOpen && <form className="location-sheet surface-panel" onSubmit={(e) => { e.preventDefault(); if (location.trim()) { setProfile({ city: location.trim() }); setSaved(true); setLocationOpen(false); } }}><label htmlFor="home-location">Where should we look?</label><div className="flex gap-2"><input className="input-field" id="home-location" value={location} onChange={(e) => setLocation(e.target.value)} required placeholder="Enter a city or area" /><button className="action-primary">Save</button></div><p className="text-sm text-muted">Your location helps you browse. Availability is confirmed separately for each request.</p></form>}
