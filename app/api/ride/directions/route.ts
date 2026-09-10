@@ -1,9 +1,20 @@
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
+import { resolveIdentity } from "@/lib/auth/identity";
 import { estimateDurationMin, estimateRoadKm } from "@/lib/ride/geo";
 import { getMapboxToken } from "@/lib/mapbox";
+import { enforce } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * A failed request carries the URL it failed on, and that URL carries our
+ * access token. Node puts it straight into the error message, so it is taken
+ * out before anything is written to the log.
+ */
+function withoutToken(detail: string) {
+  return detail.replace(/access_token=[^&\s]*/g, "access_token=[redacted]");
+}
 
 /**
  * Non-bookable route preview between two points.
@@ -11,8 +22,25 @@ export const dynamic = "force-dynamic";
  * This is a planning aid retained for older consumers. A fare that can be paid
  * comes from POST /api/transport/quote, which signs a customer-bound quote.
  * Nothing returned here creates a booking or fixes a price.
+ *
+ * Every call that reaches Mapbox is billed to us, and this endpoint was open to
+ * the internet and uncounted — a free routing proxy on our account. It now
+ * needs a signed-in caller and is counted against the same routing allowance as
+ * a real fare request.
  */
 export async function POST(req: Request) {
+  const actor = await resolveIdentity(req);
+  if (!actor) return jsonError("Sign in to preview a route.", 401);
+
+  // A road route is a billed Mapbox request, the same as a fare.
+  const limited = enforce(
+    req,
+    "routing",
+    actor.userId,
+    "You have previewed a lot of routes. Wait a moment and try again.",
+  );
+  if (limited) return limited;
+
   let body: {
     pickup?: { lat?: number; lng?: number };
     dropoff?: { lat?: number; lng?: number };
@@ -87,6 +115,8 @@ export async function POST(req: Request) {
       geometry: null,
     });
   } catch (err) {
-    return jsonError(getErrorMessage(err, "Directions failed"), 500);
+    // Returned generically: the caller learns the preview failed, not why.
+    console.error("[api/ride/directions]", withoutToken(getErrorMessage(err, "Directions failed")));
+    return jsonError("Route preview is unavailable right now", 502);
   }
 }

@@ -1,5 +1,6 @@
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { quoteAllProducts, quoteProduct } from "@/lib/ride/pricing";
+import { enforce } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +29,11 @@ const PLANNING_ONLY = {
 } as const;
 
 export async function POST(req: Request) {
+  // Public and anonymous, so counted by forwarded address. Nothing here calls
+  // a paid provider; the limit is against scraping the tariff table.
+  const limited = enforce(req, "publicRead");
+  if (limited) return limited;
+
   let body: Body;
   try {
     body = await req.json();
@@ -82,6 +88,11 @@ export async function POST(req: Request) {
 }
 
 export async function GET(req: Request) {
+  // Public and anonymous, so counted by forwarded address. Nothing here calls
+  // a paid provider; the limit is against scraping the tariff table.
+  const limited = enforce(req, "publicRead");
+  if (limited) return limited;
+
   const url = new URL(req.url);
   const plat = Number(url.searchParams.get("pickupLat"));
   const plng = Number(url.searchParams.get("pickupLng"));

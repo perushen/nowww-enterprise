@@ -32,6 +32,12 @@ export const POLICIES = {
   devices: { limit: 10, windowMs: 300_000 },
   /** A third-party model, billed per call. Tighter than our own routing. */
   externalAi: { limit: 10, windowMs: 300_000 },
+  /**
+   * Sign-up sends mail to an address the caller chose, so it is worth flooding.
+   * Deliberately not tight: South African mobile networks share addresses, and
+   * a demo on one connection must not lock real people out of registering.
+   */
+  auth: { limit: 15, windowMs: 600_000 },
   /** Public and unauthenticated, so keyed by address rather than account. */
   publicRead: { limit: 60, windowMs: 60_000 },
 } as const satisfies Record<string, Policy>;

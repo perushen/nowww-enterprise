@@ -1,8 +1,13 @@
 import { commerceCatalogue } from "@/lib/agent-commerce";
 import { jsonError, jsonOk } from "@/lib/api";
+import { enforce } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
+  // Anonymous and it reads the catalogue on every call. Noah makes no external
+  // request, so this is a database limit rather than a billing one.
+  const limited = enforce(req, "publicRead");
+  if (limited) return limited;
   let body;
   try { body = await req.json(); } catch { return jsonError("Invalid JSON", 400); }
   if (!body || typeof body.message !== "string" || !body.message.trim() || body.message.length > 2000) return jsonError("Enter a request of up to 2,000 characters.", 400);
