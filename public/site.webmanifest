@@ -4,14 +4,26 @@
   "description": "Anything. Anytime. Anywhere.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#070708",
-  "theme_color": "#070708",
+  "background_color": "#101418",
+  "theme_color": "#101418",
   "icons": [
     {
-      "src": "/nowww-icon.png",
+      "src": "/nowww-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/nowww-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/nowww-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

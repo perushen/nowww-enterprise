@@ -59,11 +59,6 @@ export const metadata: Metadata = {
     description: "Anything. Anytime. Anywhere.",
     images: ["/nowww-logo.png"],
   },
-  icons: {
-    icon: [{ url: "/nowww-icon.png", type: "image/png" }],
-    apple: "/nowww-icon.png",
-    shortcut: "/nowww-icon.png",
-  },
   manifest: "/site.webmanifest",
 };
 
