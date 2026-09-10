@@ -116,7 +116,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
         {product.imageUrl
           /* eslint-disable-next-line @next/next/no-img-element -- next/image would proxy and cache the merchant's imagery onto our infrastructure; referencing it leaves it under their control */
           ? <img src={product.imageUrl} alt="" aria-hidden loading="lazy" />
-          : <span className="shelf-art-fallback" aria-hidden><Store size={26} strokeWidth={1.3} /></span>}
+          : <span className="shelf-art-fallback" aria-hidden>{product.name.trim().charAt(0).toUpperCase()}</span>}
         <button type="button" className="shelf-add" aria-label={`Add ${product.name} to basket`} onClick={() => add(product)}>
           <Plus size={19} />
         </button>

@@ -152,7 +152,12 @@ function ReviewRequest() {
           <section className="card-surface p-6">
             <h2 className="text-xl mb-5">Price review</h2>
 
-            {!fresh ? (
+            {!cart.length ? (
+              <div className="text-sm text-muted">
+                <p>Your basket is empty.</p>
+                <Link className="action-secondary mt-4" href="/feed">Browse merchants <ArrowUpRight size={15} /></Link>
+              </div>
+            ) : !fresh ? (
               <>
                 <dl className="text-sm space-y-4">
                   <div className="flex justify-between">
@@ -167,15 +172,14 @@ function ReviewRequest() {
                 <div className="status-note mt-6">
                   <ShieldCheck size={20} />
                   <span>
-                    Your basket adds up to {formatZar(ownSubtotal)} at the listed prices. The total you approve is
+                    Your basket adds up to {formatZar(ownSubtotal)}{" "}at the listed prices. The total you approve is
                     priced by us against the merchant&rsquo;s live catalogue and a real route, so it can differ.
                   </span>
                 </div>
                 <button className="action-primary w-full mt-4" disabled={busy || !canQuote} onClick={() => void quote()}>
                   {busy ? <><Loader2 size={17} className="animate-spin" /> Pricing your basket…</> : "Review the price"}
                 </button>
-                {!cart.length && <p className="text-xs text-muted mt-3">Add something from a merchant to get started.</p>}
-                {cart.length > 0 && fulfillment === "delivery" && !destination && (
+                {fulfillment === "delivery" && !destination && (
                   <p className="text-xs text-muted mt-3">Choose a delivery address so we can price the trip.</p>
                 )}
               </>
