@@ -49,11 +49,19 @@ export async function POST(req:Request){
    const address={...previous,city,profileCompletedAt:now,onboarding:{declarations:onboarding||{},submittedAt:now}} as Prisma.InputJsonObject;
    const user=existing?await tx.user.update({where:{id:existing.id,supabaseId,role:existing.role},data:{name,phone,role:role as Role,address}}):await tx.user.create({data:{email,name,phone,role:role as Role,supabaseId,address}});
    let vendor=null,driver=null;
-   if(role==="VENDOR")vendor=await tx.vendor.upsert({where:{userId:user.id},update:{businessName,services:services as ServiceType[]},create:{userId:user.id,businessName,services:services as ServiceType[]}});
+   // Onboarding is a submission, never an approval. Changing what an approved
+   // actor is approved for returns them to review instead of keeping approval.
+   const reReview={approvalStatus:"SUBMITTED" as const,approvalNote:"Onboarding details changed after approval. Re-review required.",approvalUpdatedAt:new Date(),approvedById:null};
+   if(role==="VENDOR"){
+     const current=await tx.vendor.findUnique({where:{userId:user.id}});
+     const servicesChanged=Boolean(current)&&JSON.stringify([...current!.services].sort())!==JSON.stringify([...services].sort());
+     vendor=await tx.vendor.upsert({where:{userId:user.id},update:{businessName,services:services as ServiceType[],...(servicesChanged&&current!.approvalStatus==="APPROVED"?reReview:{})},create:{userId:user.id,businessName,services:services as ServiceType[]}});
+   }
    if(role==="DRIVER"){
      const current=await tx.driver.findUnique({where:{userId:user.id}});
      if(current?.status==="BUSY")throw new Error("Finish your active job before updating onboarding");
-     driver=await tx.driver.upsert({where:{userId:user.id},update:{vehicle,rideProduct},create:{userId:user.id,vehicle,rideProduct,status:"OFFLINE"}});
+     const vehicleChanged=Boolean(current)&&(current!.vehicle!==vehicle||current!.rideProduct!==rideProduct);
+     driver=await tx.driver.upsert({where:{userId:user.id},update:{vehicle,rideProduct,...(vehicleChanged&&current!.approvalStatus==="APPROVED"?{...reReview,status:"OFFLINE" as const}:{})},create:{userId:user.id,vehicle,rideProduct,status:"OFFLINE"}});
    }
    return {user,vendor,driver};
  });

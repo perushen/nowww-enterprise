@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { isServiceType, type ServiceType } from "@/lib/service-types";
+import { enforce } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +11,11 @@ export const dynamic = "force-dynamic";
  * GET /api/vendors/catalog?service=LIQUOR
  */
 export async function GET(req: Request) {
+  // Anonymous, so counted by forwarded address. That is spoofable, which is why
+  // this policy is the loosest here and nothing sensitive depends on it.
+  const limited = enforce(req, "publicRead");
+  if (limited) return limited;
+
   const url = new URL(req.url);
   const serviceRaw = (url.searchParams.get("service") || "").toUpperCase();
   const take = Math.min(
@@ -25,7 +31,11 @@ export async function GET(req: Request) {
     const service = (serviceRaw || null) as ServiceType | null;
 
     const rows = await prisma.vendor.findMany({
-      where: { ...(service ? { services: { has: service } } : {}), products: { some: { available: true } } },
+      where: {
+        approvalStatus: "APPROVED",
+        ...(service ? { services: { has: service } } : {}),
+        products: { some: { available: true } },
+      },
       take,
       orderBy: { businessName: "asc" },
       include: {

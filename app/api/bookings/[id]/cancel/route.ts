@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { getStripe } from "@/lib/stripe";
 import { jsonError,jsonOk } from "@/lib/api";
+import { recordBookingEvent } from "@/lib/booking-events";
 export const runtime="nodejs";
 export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);
@@ -20,12 +21,22 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
    if(!changed.count)throw new Error("Order status changed. Refresh before cancelling.");
    if(booking.driverId)await tx.driver.update({where:{id:booking.driverId},data:{status:"ONLINE"}});
   });
+  const actorType=actor.role==="ADMIN"?"OPERATOR":"CUSTOMER";
+  if(booking.status!=="CANCELLED")await recordBookingEvent({bookingId:id,event:"CANCELLED",actorType,actorId:actor.userId,previousState:booking.status,nextState:"CANCELLED",metadata:{hadDriver:Boolean(booking.driverId),paymentStatus:booking.paymentStatus}});
   if(booking.paymentStatus==="PAID"){
    if(!booking.stripePaymentIntentId)throw new Error("Order cancelled. Refund needs support: payment reference is unavailable.");
    const base=(booking.aiAgentLog&&typeof booking.aiAgentLog==="object"&&!Array.isArray(booking.aiAgentLog))?booking.aiAgentLog:{};
    await prisma.booking.update({where:{id},data:{aiAgentLog:{...base,refund:{status:"requested",requestedAt:new Date().toISOString()}}}});
+   await recordBookingEvent({bookingId:id,event:"REFUND_REQUESTED",actorType,actorId:actor.userId,previousState:"PAID",metadata:{reason:"cancellation"}});
    const refund=await getStripe().refunds.create({payment_intent:booking.stripePaymentIntentId},{idempotencyKey:"cancel:"+id});
    await prisma.booking.updateMany({where:{id,paymentStatus:"PAID"},data:{...(refund.status==="succeeded"?{paymentStatus:"REFUNDED"}:{}),aiAgentLog:{...base,refund:{id:refund.id,status:refund.status||"pending"}}}});
+   if(refund.status==="succeeded"){
+    try{const {postFullRefundReversal}=await import("@/lib/ledger");await postFullRefundReversal(id,"Cancellation refund");}catch(e){console.error("[cancel.ledger]",e);}
+    await recordBookingEvent({bookingId:id,event:"REFUND_SUCCEEDED",actorType:"PROVIDER",actorId:refund.id,previousState:"PAID",nextState:"REFUNDED"});
+   } else {
+    // Not succeeded is not failed: a pending refund still needs an operator to watch it.
+    await recordBookingEvent({bookingId:id,event:"REFUND_FAILED",actorType:"PROVIDER",actorId:refund.id,previousState:"PAID",metadata:{providerStatus:refund.status||"pending"}});
+   }
   }
   const {notifyBookingLifecycle}=await import("@/lib/notifications");
   await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type});

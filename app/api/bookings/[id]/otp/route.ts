@@ -3,6 +3,7 @@ import { generateOtp } from "@/lib/otp";
 import { notifyCustomer } from "@/lib/notifications";
 import { jsonError,jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
+import { recordBookingEvent } from "@/lib/booking-events";
 export const runtime="nodejs";
 type Params={params:Promise<{id:string}>};
 export async function POST(req:Request,{params}:Params){
@@ -30,6 +31,7 @@ export async function POST(req:Request,{params}:Params){
  const code=generateOtp(6);
  const updated=await prisma.booking.updateMany({where:{id,userId:booking.userId,status:booking.status,paymentStatus:"PAID",...(pickup?{pickupVerified:false}:{otpVerified:false}),lifecycleUpdatedAt:{lte:before}},data:{...(pickup?{pickupCode:code}:{otpCode:code}),otpAttempts:0,lifecycleUpdatedAt:new Date()}});
  if(!updated.count)return jsonError("Wait a minute before requesting another code, then refresh",429);
+ await recordBookingEvent({bookingId:id,event:"HANDOVER_CODE_REISSUED",actorType:actor.role==="VENDOR"?"MERCHANT":actor.role==="ADMIN"?"OPERATOR":"CUSTOMER",actorId:actor.userId,previousState:booking.status,nextState:booking.status,metadata:{stage:pickup?"pickup":"delivery"}});
  await notifyCustomer({userId:booking.userId,bookingId:id,title:"New handover code",body:"Your handover code has been refreshed. Open your order to view it.",type:"OTP_RESEND"});
  return jsonOk({ok:true,...(pickup?{pickupCode:code}:{otpCode:code})});
 }

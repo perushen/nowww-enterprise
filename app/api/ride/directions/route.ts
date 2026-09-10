@@ -6,8 +6,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Route geometry between pickup and dropoff.
- * Uses Mapbox Directions when token present; else haversine polyline fallback.
+ * Non-bookable route preview between two points.
+ *
+ * This is a planning aid retained for older consumers. A fare that can be paid
+ * comes from POST /api/transport/quote, which signs a customer-bound quote.
+ * Nothing returned here creates a booking or fixes a price.
  */
 export async function POST(req: Request) {
   let body: {
@@ -59,6 +62,7 @@ export async function POST(req: Request) {
         if (route) {
           return jsonOk({
             source: "mapbox",
+            bookable: false,
             distanceKm: Math.round((route.distance / 1000) * 100) / 100,
             durationMin: Math.max(1, Math.round(route.duration / 60)),
             geometry: route.geometry,
@@ -67,25 +71,20 @@ export async function POST(req: Request) {
       }
     }
 
-    // Fallback straight-ish polyline
+    // No road route is available. Previously this returned an invented
+    // three-point polyline that rendered as a road the vehicle would never
+    // take. A straight-line distance is still useful, but the geometry is null
+    // rather than fabricated.
     const distanceKm = estimateRoadKm(pickup, dropoff);
     const durationMin = estimateDurationMin(distanceKm);
-    const mid = {
-      lat: (pickup.lat + dropoff.lat) / 2 + 0.004,
-      lng: (pickup.lng + dropoff.lng) / 2 - 0.003,
-    };
     return jsonOk({
       source: "estimate",
+      bookable: false,
+      notice:
+        "Straight-line estimate. No road route was available, so no route geometry is returned.",
       distanceKm,
       durationMin,
-      geometry: {
-        type: "LineString",
-        coordinates: [
-          [pickup.lng, pickup.lat],
-          [mid.lng, mid.lat],
-          [dropoff.lng, dropoff.lat],
-        ],
-      },
+      geometry: null,
     });
   } catch (err) {
     return jsonError(getErrorMessage(err, "Directions failed"), 500);

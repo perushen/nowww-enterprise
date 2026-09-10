@@ -20,6 +20,13 @@ function validCoord(c?: { lat?: number; lng?: number }) {
   );
 }
 
+/** Planning estimates only. A payable fare comes from POST /api/transport/quote. */
+const PLANNING_ONLY = {
+  bookable: false,
+  notice:
+    "Planning estimate only. Request a signed fare from /api/transport/quote before payment.",
+} as const;
+
 export async function POST(req: Request) {
   let body: Body;
   try {
@@ -40,6 +47,7 @@ export async function POST(req: Request) {
       const quote = quoteProduct(body.productId, pickup, dropoff);
       if (!quote) return jsonError("Unknown productId", 400);
       return jsonOk({
+        ...PLANNING_ONLY,
         quote,
         metrics: {
           distanceKm: quote.distanceKm,
@@ -51,6 +59,7 @@ export async function POST(req: Request) {
 
     const { metrics, quotes } = quoteAllProducts(pickup, dropoff);
     return jsonOk({
+      ...PLANNING_ONLY,
       metrics,
       quotes: quotes.map((q) => ({
         productId: q.productId,
@@ -90,5 +99,5 @@ export async function GET(req: Request) {
     { lat: plat, lng: plng },
     { lat: dlat, lng: dlng },
   );
-  return jsonOk({ metrics, quotes });
+  return jsonOk({ ...PLANNING_ONLY, metrics, quotes });
 }

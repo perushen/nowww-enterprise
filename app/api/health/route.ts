@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { integrationFlags, milestoneReport, validateEnv } from "@/lib/env";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
+import { pilotConfig } from "@/lib/pilot-config";
+import { deliveryHealth } from "@/lib/push/queue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +19,13 @@ export async function GET() {
   }
 
   const env = validateEnv(false);
+  // A notification that was created is not evidence that anyone was told.
+  let push: Awaited<ReturnType<typeof deliveryHealth>> | { error: string };
+  try {
+    push = await deliveryHealth();
+  } catch {
+    push = { error: "unavailable" };
+  }
   const flags = integrationFlags();
   const milestones = milestoneReport().map((m) =>
     m.id === "prisma" && db === "up"
@@ -29,6 +38,7 @@ export async function GET() {
 
   const publicAdmin = isPublicAdminAllowed();
   const stripeWebhook = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim());
+  const cronConfigured = Boolean(process.env.CRON_SECRET?.trim());
   const enterprise = {
     adminLocked: !publicAdmin,
     otpStrippedFromLists: true,
@@ -45,7 +55,6 @@ export async function GET() {
         "JOB_REQUEST",
         "PAYMENT_RECEIVED",
         "ORDER_PAID",
-        "JOB_PAID",
         "MERCHANT_ACCEPTED",
         "DRIVER_ASSIGNED",
         "TRIP_STARTED",
@@ -59,6 +68,8 @@ export async function GET() {
     ready: false,
     readinessStatus: "NOT_VERIFIED",
     gaps: [
+      // Unsafe configuration outranks missing configuration: it can destroy data.
+      ...env.hazards,
       ...(publicAdmin
         ? [
             "ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock",
@@ -67,7 +78,15 @@ export async function GET() {
       ...(!stripeWebhook
         ? ["STRIPE_WEBHOOK_SECRET missing — card payments may not auto-confirm"]
         : []),
-      "SMS / FCM push is optional — in-app + browser notifications are live",
+      ...(!cronConfigured
+        ? ["CRON_SECRET missing — the recovery sweep cannot run on a schedule, so lapsed offers, stuck dispatch and failed refunds will not be recovered"]
+        : []),
+      ...("webPushConfigured" in push && !push.webPushConfigured
+        ? ["VAPID keys missing — browser push cannot be sent, so only an open tab sees a notification"]
+        : []),
+      ...("abandoned" in push && push.abandoned > 0
+        ? [`${push.abandoned} push deliveries were abandoned — those recipients were never reached`]
+        : []),
     ],
   };
 
@@ -78,10 +97,14 @@ export async function GET() {
     db,
     integrations: flags,
     enterprise,
+    // The limits actually in force, so they are visible rather than assumed.
+    pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured },
+    push,
     env: {
       ok: env.ok,
       missingRequired: env.missingRequired,
       missingOptional: env.missingOptional,
+      hazards: env.hazards,
     },
     milestones: {
       complete: done,
