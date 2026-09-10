@@ -44,7 +44,7 @@ export async function GET(req: Request) {
           where: { available: true },
           take: 6,
           orderBy: { name: "asc" },
-          select: { id: true, name: true, price: true, category: true },
+          select: { id: true, name: true, price: true, category: true, servedHot: true, priceConfirmed: true },
         },
         _count: { select: { products: { where: { available: true } } } },
       },
@@ -61,6 +61,9 @@ export async function GET(req: Request) {
         id: v.id,
         businessName: v.businessName,
         services: v.services,
+        // A shopper must be able to see that this business has not agreed to
+        // supply anything before they look at its prices, not after.
+        proposalOnly: v.proposalOnly,
         productCount: v._count.products,
         products: v.products,
         city: address.city || null,
