@@ -42,9 +42,9 @@ export async function GET(req: Request) {
         user: { select: { name: true, address: true } },
         products: {
           where: { available: true },
-          take: 6,
+          take: 40,
           orderBy: { name: "asc" },
-          select: { id: true, name: true, price: true, category: true, servedHot: true, priceConfirmed: true },
+          select: { id: true, name: true, price: true, category: true, servedHot: true, priceConfirmed: true, description: true, imageUrl: true },
         },
         _count: { select: { products: { where: { available: true } } } },
       },

@@ -62,6 +62,10 @@ model Product {
   servedHot Boolean @default(false)
   /// False when nobody at the merchant has confirmed this shelf price.
   priceConfirmed Boolean @default(true)
+  /// The merchant's own wording for the item.
+  description String?
+  /// Referenced, not copied: the imagery belongs to the merchant.
+  imageUrl String?
   vendor    Vendor  @relation(fields: [vendorId], references: [id])
 }
 
