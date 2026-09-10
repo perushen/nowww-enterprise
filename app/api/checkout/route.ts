@@ -65,6 +65,31 @@ export async function POST(req: Request) {
       );
     }
 
+    // A proposal merchant is listed so the business can be shown its own
+    // storefront. It has not agreed to supply anything, so no card may be
+    // charged against it — whatever provider the client asked for. The whole
+    // flow still runs: the order reaches the merchant and a driver is offered
+    // the job. Only the money stops here.
+    const vendor = booking.vendorId
+      ? await prisma.vendor.findUnique({ where: { id: booking.vendorId } })
+      : null;
+
+    if (vendor?.proposalOnly) {
+      const updated = await markBookingPaid({
+        bookingId,
+        mode: "proposal",
+        provider: "proposal",
+      });
+      return NextResponse.json({
+        mode: "proposal",
+        provider: "proposal",
+        available: [],
+        booking: updated,
+        notice: `${vendor.businessName} is listed as a proposal. No card has been charged and nothing will be delivered. The order below is a demonstration of the real flow.`,
+        url: `${appUrl()}/checkout/success?booking_id=${bookingId}&proposal=1&provider=proposal`,
+      });
+    }
+
     const provider = resolveProvider(body.provider);
     const available = availablePaymentProviders();
 

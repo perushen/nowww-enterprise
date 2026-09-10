@@ -60,7 +60,11 @@ export async function GET(req: Request) {
         },
       }),
       prisma.booking.findMany({
-        where: { createdAt: { gte: since } },
+        // A proposal storefront settles no money and delivers no goods, so its
+        // orders are demonstrations. Counting them would overstate every rate on
+        // this page. The ledger already excludes them, because nothing is posted
+        // for a proposal, so only the counts need saying out loud.
+        where: { createdAt: { gte: since }, paymentProvider: { not: "proposal" } },
         select: {
           id: true, type: true, status: true, paymentStatus: true, fulfillment: true,
           vendorId: true, merchantStatus: true, driverId: true, createdAt: true,

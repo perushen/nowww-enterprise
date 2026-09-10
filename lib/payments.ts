@@ -39,7 +39,7 @@ export async function markBookingPaid(opts: {
   bookingId: string;
   stripeSessionId?: string;
   stripePaymentIntentId?: string | null;
-  mode: "demo" | "stripe" | "webhook";
+  mode: "demo" | "stripe" | "webhook" | "proposal";
   provider?: string;
 }) {
   if (opts.mode === "demo" && !isLocalDemoAllowed()) throw new Error("Demo payments disabled");
@@ -47,6 +47,16 @@ export async function markBookingPaid(opts: {
     where: { id: opts.bookingId },
   });
   if (!booking) return null;
+
+  // A proposal settles no money, so it is only ever allowed against a merchant
+  // that is actually listed as a proposal. Checked here rather than trusted from
+  // the caller: this is the mode that skips the ledger.
+  if (opts.mode === "proposal") {
+    const vendor = booking.vendorId
+      ? await prisma.vendor.findUnique({ where: { id: booking.vendorId } })
+      : null;
+    if (!vendor?.proposalOnly) throw new Error("Proposal settlement is only available to a proposal merchant");
+  }
   if (["PAID", "REFUNDED"].includes(booking.paymentStatus)) return booking;
 
   const result = await prisma.booking.updateMany({
@@ -82,11 +92,16 @@ export async function markBookingPaid(opts: {
 
   // Money arrived, so it must be accounted for. A ledger failure is logged and
   // surfaced by reconciliation rather than allowed to undo a real payment.
-  try {
-    const { postSettlement } = await import("@/lib/ledger");
-    await postSettlement(updated.id);
-  } catch (e) {
-    console.error("[markBookingPaid.ledger]", e);
+  //
+  // A proposal is the exception: no card was charged, nothing is owed to a
+  // merchant or a driver, and posting it would put invented money in the books.
+  if (opts.mode !== "proposal") {
+    try {
+      const { postSettlement } = await import("@/lib/ledger");
+      await postSettlement(updated.id);
+    } catch (e) {
+      console.error("[markBookingPaid.ledger]", e);
+    }
   }
 
   const { recordBookingEvent } = await import("@/lib/booking-events");

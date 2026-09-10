@@ -38,11 +38,16 @@ model Vendor {
   approvalNote      String?
   approvalUpdatedAt DateTime       @default(now())
   approvedById      String?
+  /// Listed so the business can be shown its own storefront, before it has
+  /// agreed to supply anything. Such a listing cannot take a real payment.
+  proposalOnly      Boolean        @default(false)
+  proposalNote      String?
   user         User          @relation(fields: [userId], references: [id])
   products     Product[]
   bookings     Booking[]
 
   @@index([approvalStatus])
+  @@index([proposalOnly])
 }
 
 model Product {
@@ -52,6 +57,11 @@ model Product {
   price     Float
   category  String
   available Boolean @default(true)
+  /// Handed over hot, so the customer is told the trip time rather than sold a
+  /// warm meal as though distance did not matter.
+  servedHot Boolean @default(false)
+  /// False when nobody at the merchant has confirmed this shelf price.
+  priceConfirmed Boolean @default(true)
   vendor    Vendor  @relation(fields: [vendorId], references: [id])
 }
 

@@ -4,9 +4,22 @@ import { generateOtp } from "@/lib/otp";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent } from "@/lib/booking-events";
 
-export type CommerceProduct = { id: string; name: string; priceCents: number; vendorId: string; merchant: string; category: string };
+export type CommerceProduct = {
+  id: string;
+  name: string;
+  priceCents: number;
+  vendorId: string;
+  merchant: string;
+  category: string;
+  /** The merchant is listed as a proposal and cannot take a real payment. */
+  proposalOnly: boolean;
+  /** Handed over hot, so the customer is shown the trip time. */
+  servedHot: boolean;
+  /** False when nobody at the merchant has confirmed this shelf price. */
+  priceConfirmed: boolean;
+};
 export type BasketItem = { productId: string; quantity: number };
-export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number };
+export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; proposalOnly?: boolean; servedHot?: boolean; indicativePricing?: boolean; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number };
 const categories: Record<string, CommerceQuote["type"]> = { grocery: "GROCERY", groceries: "GROCERY", food: "GROCERY", beauty: "BEAUTY", fashion: "FASHION" };
 export function commerceType(category: string) { return categories[category.trim().toLowerCase()]; }
 export function moneyCents(price: number) {
@@ -20,7 +33,7 @@ export async function commerceCatalogue(): Promise<CommerceProduct[]> {
   return products.filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
     .filter(p => !/^(e2e|smoke|pilot)\b/i.test(p.vendor.businessName))
     .flatMap(p => {
-      try { return [{ id: p.id, name: p.name, priceCents: moneyCents(p.price), category: p.category, vendorId: p.vendorId, merchant: p.vendor.businessName }]; }
+      try { return [{ id: p.id, name: p.name, priceCents: moneyCents(p.price), category: p.category, vendorId: p.vendorId, merchant: p.vendor.businessName, proposalOnly: p.vendor.proposalOnly, servedHot: p.servedHot, priceConfirmed: p.priceConfirmed }]; }
       catch { return []; }
     });
 }
@@ -44,6 +57,11 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
   const first = selected[0].product;
   if (selected.some(i => i.product.vendorId !== first.vendorId || commerceType(i.product.category) !== commerceType(first.category))) throw new Error("Checkout supports one merchant and category at a time.");
   const items = selected.map(i => ({ productId: i.productId, quantity: i.quantity, name: i.product.name, unitCents: i.product.priceCents }));
+  // Carried on the quote so confirmation and checkout act on the same facts the
+  // customer was shown, rather than re-reading a row that may have changed.
+  const proposalOnly = selected.some(i => i.product.proposalOnly);
+  const servedHot = selected.some(i => i.product.servedHot);
+  const indicativePricing = selected.some(i => !i.product.priceConfirmed);
   const totalCents = items.reduce((sum, item) => sum + item.quantity * item.unitCents, 0);
   if (totalCents > 10000000) throw new Error("Basket exceeds checkout limit");
   if (destination) {
@@ -54,9 +72,9 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
     const pickup = { address: savedPickup.address, lat: savedPickup.lat, lng: savedPickup.lng };
     const route = await roadRoute(pickup,destination);
     const deliveryCents = transportFare(route,"go","DELIVERY");
-    return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode:testTransportMode(),items,totalCents:totalCents+deliveryCents};
+    return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode:testTransportMode(),items,totalCents:totalCents+deliveryCents};
   }
-  return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, type: commerceType(first.category)!, fulfillment: "collection", items, totalCents };
+  return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", items, totalCents };
 }
 function quoteKey() {
   const key = process.env.NOAH_QUOTE_SECRET;
