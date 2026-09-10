@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+// Isolated: the model is stubbed, so nothing leaves this machine.
+//
+// Noah's reasoning runs on a third-party model. The model PROPOSES and the
+// server AUTHORISES: it may answer only with product ids, every id is checked
+// against the catalogue we loaded, and every price comes from our own row. These
+// assert a confused or hostile model cannot conjure a product, set a price, or
+// smuggle a customer's details out.
+Object.assign(process.env, {
+  NODE_ENV: "test",
+  ENTERPRISE_DEMO: "true",
+  GOOGLE_CLOUD_PROJECT: "nowww-pilot-test",
+  GOOGLE_APPLICATION_CREDENTIALS_JSON: JSON.stringify({
+    client_email: "vertex@nowww-pilot-test.iam.gserviceaccount.com",
+    private_key: "not-a-real-key",
+  }),
+});
+delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+delete process.env.VERCEL_ENV;
+
+type Row = Record<string, unknown>;
+
+const VENDOR = "v_freshstop";
+const OTHER_VENDOR = "v_elsewhere";
+
+const products: Row[] = [
+  { id: "p_burger", name: "Beef Snack Burger", price: 24.99, category: "grocery", available: true, servedHot: true, priceConfirmed: false, vendorId: VENDOR },
+  { id: "p_chips", name: "Small Chips", price: 9.99, category: "grocery", available: true, servedHot: true, priceConfirmed: false, vendorId: VENDOR },
+  { id: "p_other", name: "Something Else", price: 15.0, category: "grocery", available: true, servedHot: false, priceConfirmed: true, vendorId: OTHER_VENDOR },
+];
+
+const vendorFor = (id: string) => ({
+  id,
+  businessName: id === VENDOR ? "FreshStop at Caltex Umkomaas" : "Another Shop",
+  services: ["GROCERY"],
+  approvalStatus: "APPROVED",
+  proposalOnly: id === VENDOR,
+});
+
+Object.assign(globalThis, {
+  prisma: {
+    product: {
+      findMany: async () => products.map((p) => ({ ...p, vendor: vendorFor(String(p.vendorId)) })),
+    },
+  },
+});
+
+/** Everything sent to the model, so "no customer data left" is checked not assumed. */
+let sent: string[] = [];
+let reply = "";
+let fail = false;
+
+Object.assign(globalThis, {
+  vertexClient: {
+    models: {
+      generateContent: async ({ contents, config }: { contents: string; config?: { systemInstruction?: string } }) => {
+        sent.push([config?.systemInstruction ?? "", contents].join("\n"));
+        if (fail) throw new Error("Permission denied on project nowww-pilot-test; grant roles/aiplatform.user");
+        return { text: reply };
+      },
+    },
+  },
+});
+
+const { resetRateLimits } = await import("../lib/rate-limit");
+const order = await import("../app/api/agent/order/route");
+
+const req = (message: string) =>
+  new Request("https://nowww.invalid/api/agent/order", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+
+function withReasoning(enabled: boolean, run: () => Promise<void>) {
+  const previous = process.env.NOWWW_ALLOW_EXTERNAL_AI;
+  if (enabled) process.env.NOWWW_ALLOW_EXTERNAL_AI = "true";
+  else delete process.env.NOWWW_ALLOW_EXTERNAL_AI;
+  resetRateLimits();
+  sent = [];
+  fail = false;
+  return run().finally(() => {
+    if (previous === undefined) delete process.env.NOWWW_ALLOW_EXTERNAL_AI;
+    else process.env.NOWWW_ALLOW_EXTERNAL_AI = previous;
+  });
+}
+
+test("a product the model invents is discarded", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({
+      reply: "Try our famous Double Bacon Deluxe.",
+      picks: [{ productId: "p_imaginary", quantity: 1 }, { productId: "p_burger", quantity: 2 }],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("something hot"))).json();
+    assert.deepEqual(payload.products.map((p: Row) => p.id), ["p_burger"], "only a real id survives");
+    assert.deepEqual(payload.picks, [{ productId: "p_burger", quantity: 2 }]);
+  });
+});
+
+test("the price is ours, never the model's", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({
+      reply: "Here is a burger.",
+      picks: [{ productId: "p_burger", quantity: 1 }],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("a burger"))).json();
+    assert.equal(payload.products[0].priceCents, 2499, "the catalogue row decides the price");
+    assert.equal(payload.products[0].proposalOnly, true, "and it still carries its own warnings");
+  });
+});
+
+test("a basket the model spreads across merchants is trimmed to one", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({
+      reply: "A bit from each shop.",
+      picks: [{ productId: "p_burger", quantity: 1 }, { productId: "p_other", quantity: 1 }],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("anything"))).json();
+    const vendors = new Set(payload.products.map((p: Row) => p.vendorId));
+    assert.equal(vendors.size, 1, "checkout holds one merchant at a time");
+    assert.equal(payload.products[0].vendorId, VENDOR);
+  });
+});
+
+test("nonsense from the model falls back to search rather than an apology", async () => {
+  await withReasoning(true, async () => {
+    reply = "I am not JSON at all.";
+    const payload = await (await order.POST(req("chips"))).json();
+    assert.equal(payload.model, "catalogue-search", "the local path answered");
+    assert.ok(payload.products.length, "the customer still gets a usable answer");
+  });
+});
+
+test("a provider failure is invisible to the customer", async () => {
+  await withReasoning(true, async () => {
+    fail = true;
+    const res = await order.POST(req("chips"));
+    const payload = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(payload.model, "catalogue-search");
+    assert.equal(/nowww-pilot-test|aiplatform|roles\//i.test(JSON.stringify(payload)), false);
+  });
+});
+
+test("with the transfer off, the catalogue never leaves the platform", async () => {
+  await withReasoning(false, async () => {
+    const payload = await (await order.POST(req("chips"))).json();
+    assert.deepEqual(sent, [], "no call may be made at all");
+    assert.equal(payload.model, "catalogue-search");
+  });
+});
+
+test("only the catalogue and the customer's own words are sent", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "ok", picks: [], needsClarification: true });
+    await order.POST(req("chips for tonight"));
+    const body = sent.join("\n");
+    assert.match(body, /Beef Snack Burger/, "the catalogue is what it reasons over");
+    assert.match(body, /chips for tonight/, "and the customer's own words");
+    // Nothing about who is asking.
+    for (const leak of ["@", "+27", "supabaseId", "userId"]) {
+      assert.equal(body.includes(leak), false, leak + " must never be sent to a third party");
+    }
+  });
+});
+
+test("a dietary request is refused rather than guessed", async () => {
+  await withReasoning(true, async () => {
+    // The model is told to return no picks for these; this asserts the app
+    // carries that through instead of quietly showing near-misses.
+    reply = JSON.stringify({
+      reply: "The catalogue has no verified allergen information. Please confirm with the merchant.",
+      picks: [],
+      needsClarification: true,
+    });
+    const payload = await (await order.POST(req("anything gluten-free?"))).json();
+    assert.deepEqual(payload.products, []);
+    assert.equal(payload.needsClarification, true);
+    assert.match(payload.reply, /confirm with the merchant/i);
+  });
+});

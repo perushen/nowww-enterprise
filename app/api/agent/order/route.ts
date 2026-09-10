@@ -1,12 +1,14 @@
 import { commerceCatalogue } from "@/lib/agent-commerce";
 import { jsonError, jsonOk } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
+import { noahAvailable, proposeFromCatalogue } from "@/lib/ai/noah";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
-  // Anonymous and it reads the catalogue on every call. Noah makes no external
-  // request, so this is a database limit rather than a billing one.
-  const limited = enforce(req, "publicRead");
+  // Anonymous and it reads the catalogue on every call. When reasoning is
+  // enabled each call is also billed by the provider, so it is counted against
+  // the tighter allowance in that case.
+  const limited = enforce(req, noahAvailable() ? "externalAi" : "publicRead");
   if (limited) return limited;
   let body;
   try { body = await req.json(); } catch { return jsonError("Invalid JSON", 400); }
@@ -21,6 +23,28 @@ export async function POST(req: Request) {
   if (/parcel|courier|deliver a package/i.test(message)) actions.push({ type: "DELIVERY", title: "Plan a parcel delivery", notes: "Parcel pricing and dispatch need to be arranged separately.", createBooking: false });
   try {
     const catalogue = await commerceCatalogue();
+
+    // Reasoning first, when it is switched on. The model proposes product ids
+    // and the server keeps only the ones that are real, priced from our own
+    // rows. Anything less than a usable answer falls through to keyword search
+    // below rather than showing the customer an apology.
+    const reasoned = await proposeFromCatalogue(message, history, catalogue);
+    if (reasoned && (reasoned.products.length || reasoned.needsClarification)) {
+      return jsonOk({
+        reply: reasoned.reply,
+        products: reasoned.products,
+        picks: reasoned.picks,
+        actions,
+        agent: "Noah",
+        bookingId: null,
+        bookingIds: [],
+        bookings: [],
+        model: "vertex-" + (process.env.VERTEX_MODEL ?? "gemini-2.5-flash"),
+        needsClarification: reasoned.needsClarification || !reasoned.products.length,
+        catalogueAvailable: true,
+      });
+    }
+
     const words = context.toLowerCase().match(/[a-z]{3,}/g) || [];
     const food = /dinner|meal|food|groc|eat|vegetable|braai/i.test(context);
     const scored = catalogue.map(p => ({ product: p, score: words.filter(w => (p.name + " " + p.category).toLowerCase().includes(w)).length }));
