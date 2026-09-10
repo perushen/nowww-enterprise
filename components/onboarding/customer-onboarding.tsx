@@ -208,7 +208,7 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
               type="password"
               value={password}
               onChange={setPassword}
-              placeholder="Min 6 characters"
+              placeholder="At least 8 characters"
             />
           )}
         </div>

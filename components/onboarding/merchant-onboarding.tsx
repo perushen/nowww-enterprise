@@ -53,6 +53,9 @@ function MerchantOnboardingInner() {
   const [terms, setTerms] = useState(false);
 
   const supabaseReady = isSupabaseConfigured();
+  // Whether this browser already has a session, so the password is only demanded
+  // of someone who actually needs to create one.
+  const [signedIn, setSignedIn] = useState(false);
 
   useEffect(()=>{
     let active=true;
@@ -70,7 +73,7 @@ if(draft.businessName !== undefined) setBusinessName(draft.businessName);
 if(draft.storefront !== undefined) setStorefront(draft.storefront);
 if(draft.services !== undefined) setServices(draft.services);
 if(draft.hours !== undefined) setHours(draft.hours);}
-        if(current){setEmail(current.email);setName(current.name);setPhone(current.phone.startsWith("pending:")?"":current.phone);if(current.address?.city)setCity(current.address.city);}
+        if(current){setSignedIn(true);setEmail(current.email);setName(current.name);setPhone(current.phone.startsWith("pending:")?"":current.phone);if(current.address?.city)setCity(current.address.city);}
       }catch{/* Storage may be disabled; the form remains usable. */}
     })();return()=>{active=false;};
   },[]);
@@ -90,6 +93,13 @@ if(draft.hours !== undefined) setHours(draft.hours);}
     if (step === 1) {
       if (!name.trim() || !email.trim() || !businessName.trim()) {
         setError("Name, email and business name are required");
+        return;
+      }
+      // Checked here rather than at the end. The password lives on this step and
+      // the account is created four steps later, so a short one used to be
+      // rejected long after it could be connected to the field that caused it.
+      if (supabaseReady && !signedIn && password.trim().length < 8) {
+        setError("Choose a password of at least 8 characters. You will use it to sign in.");
         return;
       }
     }
@@ -271,7 +281,7 @@ if(draft.hours !== undefined) setHours(draft.hours);}
               type="password"
               value={password}
               onChange={setPassword}
-              placeholder="Min 6 characters"
+              placeholder="At least 8 characters"
             />
           )}
         </div>

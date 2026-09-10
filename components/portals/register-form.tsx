@@ -119,7 +119,7 @@ export function RegisterForm({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             minLength={6}
-            placeholder="Min 6 characters"
+            placeholder="At least 8 characters"
           />
         </label>
       )}

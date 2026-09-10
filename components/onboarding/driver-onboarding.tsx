@@ -75,9 +75,17 @@ if(draft.color !== undefined) setColor(draft.color);}
 
   function next() {
     setError(null);
-    if (step === 1 && (!name.trim() || !email.trim() || !phone.trim())) {
-      setError("Name, email and phone are required");
-      return;
+    if (step === 1) {
+      if (!name.trim() || !email.trim() || !phone.trim()) {
+        setError("Name, email and phone are required");
+        return;
+      }
+      // The password lives on this step; the account is created three steps
+      // later. Rejecting it there stranded people far from the cause.
+      if (password.trim().length && password.trim().length < 8) {
+        setError("Choose a password of at least 8 characters. You will use it to sign in.");
+        return;
+      }
     }
     if (step === 2) {
       if (!make.trim() || !model.trim() || !plate.trim()) {
@@ -258,7 +266,7 @@ if(draft.color !== undefined) setColor(draft.color);}
               type="password"
               value={password}
               onChange={setPassword}
-              placeholder="Min 6 characters"
+              placeholder="At least 8 characters"
             />
           )}
         </div>
