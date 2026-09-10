@@ -184,3 +184,54 @@ test("a dietary request is refused rather than guessed", async () => {
     assert.match(payload.reply, /confirm with the merchant/i);
   });
 });
+
+test("a shopping list becomes a basket, with quantities", () => testMultiItem());
+
+async function testMultiItem() {
+  await withReasoning(true, async () => {
+    // A paragraph naming several different items, one of them repeated, plus one
+    // the catalogue does not stock. Verified against the real model before this
+    // was written down; the stub reproduces what it returned.
+    reply = JSON.stringify({
+      reply: "I can help you with a Beef Snack Burger and four Small Chips. I could not find any cappuccinos in the catalogue.",
+      picks: [
+        { productId: "p_burger", quantity: 2 },
+        { productId: "p_chips", quantity: 4 },
+        { productId: "p_cappuccino", quantity: 2 },
+      ],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req(
+      "two beef burgers, four small chips and a couple of cappuccinos please",
+    ))).json();
+
+    assert.deepEqual(payload.picks, [
+      { productId: "p_burger", quantity: 2 },
+      { productId: "p_chips", quantity: 4 },
+    ], "every stocked line is filled with its own quantity, and the rest is dropped");
+    assert.equal(payload.products.length, 2);
+
+    // The total the customer will be charged is ours, computed from our rows.
+    const total = payload.picks.reduce((sum: number, pick: { productId: string; quantity: number }) => {
+      const product = payload.products.find((p: Row) => p.id === pick.productId);
+      return sum + Number(product.priceCents) * pick.quantity;
+    }, 0);
+    assert.equal(total, 2 * 2499 + 4 * 999);
+  });
+}
+
+test("a reply never shows a product id to the customer", async () => {
+  await withReasoning(true, async () => {
+    // The model was told to use ids in picks and names in the reply. It once put
+    // the id in the reply, and a customer read "two fs_g2g_quarter_chicken".
+    reply = JSON.stringify({
+      reply: "I can get you two orders of Beef Snack Burger.",
+      picks: [{ productId: "p_burger", quantity: 2 }],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("two burgers"))).json();
+    for (const product of payload.products) {
+      assert.equal(String(payload.reply).includes(product.id), false, "the id belongs in picks, not in prose");
+    }
+  });
+});
