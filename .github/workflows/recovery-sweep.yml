@@ -1,0 +1,46 @@
+# Drives the recovery sweep on a real schedule.
+#
+# Vercel's Hobby plan allows one cron per day, and vercel.json is set to that as
+# a backstop. A daily sweep is useless against a 45 second offer TTL: lapsed
+# offers would sit unexpired, failed dispatch would never fail over, merchant
+# timeouts would never fire and stuck refunds would never retry. This runs it
+# every five minutes instead, which is what the pilot actually needs.
+#
+# Requires two repository secrets. Until they are set the job exits without
+# calling anything, rather than failing loudly every five minutes:
+#   NOWWW_APP_URL   e.g. https://nowww-enterprise.vercel.app
+#   NOWWW_CRON_SECRET  the same value as CRON_SECRET in the Vercel project
+#
+# Note that GitHub's scheduler is best effort and can be delayed under load.
+# Vercel Pro with the every-minute cron remains the dependable option.
+name: Recovery sweep
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: recovery-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the recovery endpoint
+        env:
+          APP_URL: ${{ secrets.NOWWW_APP_URL }}
+          CRON_SECRET: ${{ secrets.NOWWW_CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "NOWWW_APP_URL or NOWWW_CRON_SECRET is not set; nothing to call."
+            exit 0
+          fi
+          code=$(curl -sS -o /tmp/out.json -w "%{http_code}" \
+            -X POST "$APP_URL/api/cron/recovery" \
+            -H "Authorization: Bearer $CRON_SECRET")
+          echo "status $code"
+          # The body reports what the sweep did; the secret is never echoed.
+          head -c 800 /tmp/out.json || true
+          [ "$code" = "200" ]
