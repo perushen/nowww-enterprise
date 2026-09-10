@@ -17,7 +17,7 @@ import {
 import { isMerchantCategory } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
-const STEPS = ["Partner", "Business", "Catalogue", "Compliance", "Live"];
+const STEPS = ["Partner", "Business", "Catalogue", "Compliance", "Finish"];
 
 function MerchantOnboardingInner() {
   const router = useRouter();
@@ -183,7 +183,7 @@ if(draft.hours !== undefined) setHours(draft.hours);}
           "Your business",
           "What do you sell?",
           "Compliance",
-          "You are live",
+          "Review and finish",
         ][step]
       }
       subtitle={
@@ -192,7 +192,7 @@ if(draft.hours !== undefined) setHours(draft.hours);}
           "Store profile powering discovery and agent recommendations.",
           "Select every vertical you are licensed to sell.",
           "Age-gated verticals need the right licences. We keep the marketplace clean.",
-          "Open your merchant console and list your first products.",
+          "Check your details, then create your merchant account. Nothing has been created yet.",
         ][step]
       }
       footer={

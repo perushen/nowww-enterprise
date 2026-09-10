@@ -11,7 +11,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { CUSTOMER_INTERESTS, SA_CITIES } from "@/lib/onboarding";
 import { cn } from "@/lib/utils";
 
-const STEPS = ["Welcome", "You", "Location", "Interests", "Ready"];
+const STEPS = ["Welcome", "You", "Location", "Interests", "Finish"];
 
 export function CustomerOnboarding() {
   const router = useRouter();
@@ -144,7 +144,7 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
           "Create your account",
           "Where should we serve you?",
           "What do you need most?",
-          "You are ready",
+          "Review and finish",
         ][step]
       }
       subtitle={

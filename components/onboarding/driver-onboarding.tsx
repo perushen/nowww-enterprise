@@ -15,7 +15,7 @@ import {
 } from "@/lib/onboarding";
 import { cn } from "@/lib/utils";
 
-const STEPS = ["Why drive", "You", "Vehicle", "Documents", "Launch"];
+const STEPS = ["Why drive", "You", "Vehicle", "Documents", "Finish"];
 
 export function DriverOnboarding() {
   const router = useRouter();
@@ -183,7 +183,7 @@ if(draft.color !== undefined) setColor(draft.color);}
           "General profile",
           "Your vehicle",
           "Documents checklist",
-          "Go online ready",
+          "Review and finish",
         ][step]
       }
       subtitle={
@@ -192,7 +192,7 @@ if(draft.color !== undefined) setColor(draft.color);}
           "We use this for trip matching, support and payouts.",
           "Choose the product tier you want to serve (Go, Comfort, XL…).",
           "Demo mode: confirm documents on hand. Production can upload to secure storage.",
-          "Your General portal is ready. Go online — paid jobs ping you live.",
+          "Check your details, then create your account. Nothing has been created yet, and an operator still has to approve you before jobs are offered.",
         ][step]
       }
       footer={
