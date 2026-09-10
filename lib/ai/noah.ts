@@ -79,6 +79,18 @@ Reply ONLY with JSON of this shape:
  "needsClarification": boolean}`;
 
 /**
+ * How much of the catalogue the model is shown.
+ *
+ * The cut is alphabetical, because that is how the catalogue is ordered, so a
+ * cap that bites does not thin the shelf evenly — it deletes the end of the
+ * alphabet. At 120 with five merchants listed, a customer asking for a Zinger
+ * got nothing, because Noah could not see it. Beyond this size the answer is
+ * retrieval rather than a bigger slice, and the count is exported so a test can
+ * say when we have arrived there.
+ */
+export const CATALOGUE_LIMIT = 400;
+
+/**
  * What the model is allowed to see.
  *
  * The merchant's own catalogue and nothing else: no account, no order history,
@@ -86,7 +98,7 @@ Reply ONLY with JSON of this shape:
  * separately and verbatim.
  */
 export function catalogueForModel(catalogue: CommerceProduct[]) {
-  return catalogue.slice(0, 120).map((p) => ({
+  return catalogue.slice(0, CATALOGUE_LIMIT).map((p) => ({
     id: p.id,
     name: p.name,
     merchant: p.merchant,

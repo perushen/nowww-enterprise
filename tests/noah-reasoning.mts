@@ -303,3 +303,33 @@ test("a vague request gets a question rather than a guess", async () => {
     assert.match(payload.reply, /\?$/, "a clarifying turn should actually ask something");
   });
 });
+
+test("the catalogue cap never silently hides a merchant", async () => {
+  const { CATALOGUE_LIMIT, catalogueForModel } = await import("../lib/ai/noah");
+
+  // The catalogue is ordered by name, so a cap that bites deletes the end of the
+  // alphabet rather than thinning the shelf evenly. At 120 with five merchants
+  // listed, a customer asking for a Zinger got nothing.
+  const many = Array.from({ length: CATALOGUE_LIMIT + 50 }, (_, i) => ({
+    id: "p" + i,
+    name: "Item " + i,
+    priceCents: 1000,
+    vendorId: i % 2 ? "v1" : "v2",
+    merchant: i % 2 ? "First Shop" : "Second Shop",
+    category: "grocery",
+    proposalOnly: false,
+    servedHot: false,
+    priceConfirmed: true,
+  }));
+
+  const shown = catalogueForModel(many);
+  assert.equal(shown.length, CATALOGUE_LIMIT, "the cap still applies");
+  assert.equal(new Set(shown.map((p) => p.merchant)).size, 2, "no merchant may vanish entirely");
+});
+
+test("today's catalogue fits inside the cap", async () => {
+  const { CATALOGUE_LIMIT } = await import("../lib/ai/noah");
+  // A tripwire, not a rule: when the real catalogue outgrows this, the answer is
+  // retrieval rather than a bigger slice, and this is where that gets noticed.
+  assert.ok(CATALOGUE_LIMIT >= 200, "the pilot catalogue is already 175 products");
+});

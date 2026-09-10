@@ -1,21 +1,241 @@
 "use client";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Check, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Loader2, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { CartSummary } from "@/components/marketplace/catalogue";
-import { useSession } from "@/lib/store";
+import { AddressSearch } from "@/components/map/address-search";
+import { useSession, apiFetch } from "@/lib/store";
 import { formatZar } from "@/lib/utils";
+import type { Place } from "@/lib/transport";
+import type { CommerceQuote } from "@/lib/agent-commerce";
+
+/**
+ * Review and pay for a marketplace basket.
+ *
+ * This page used to be a dead end: it showed a subtotal, said "awaiting a
+ * confirmed quote", and disabled the button. A customer could fill a basket from
+ * any storefront and then had nowhere to go, even though the quote, confirm and
+ * checkout pipeline already worked from Noah's basket.
+ *
+ * Every number shown here comes from the server. The basket is a proposal of
+ * intent; /api/agent/quote prices it against the live catalogue and a real road
+ * route, and the signed token that comes back is what /api/agent/confirm will
+ * honour. The subtotal in the cart panel is the customer's own arithmetic and is
+ * labelled as such — it is never the number they are asked to approve.
+ */
+
+const money = (cents: number) => formatZar(cents / 100);
+
 function ReviewRequest() {
   const search = useSearchParams();
-  const cart = useSession(s => s.cart);
+  const cart = useSession((s) => s.cart);
+  const clearCart = useSession((s) => s.clearCart);
+
+  const [fulfillment, setFulfillment] = useState<"delivery" | "collection">("delivery");
   const [address, setAddress] = useState("");
+  const [destination, setDestination] = useState<Place | null>(null);
   const [notes, setNotes] = useState(search.get("prompt") || "");
-  const [saved, setSaved] = useState(false);
-  useEffect(() => { queueMicrotask(() => { try { const draft = JSON.parse(sessionStorage.getItem("nowww-request-draft") || "null"); if (draft) { setAddress(draft.address || ""); if (!search.get("prompt")) setNotes(draft.notes || ""); setSaved(true); } } catch { /* A fresh draft remains usable. */ } }); }, [search]);
-  const type = (search.get("type") || "GROCERY").toUpperCase();
-  const subtotal = cart.reduce((s,p) => s + p.price * p.qty, 0);
-  return <main id="main-content" className="container-app pb-12"><div className="page-intro"><Link className="text-link" href="/feed"><ArrowLeft size={15} /> Back to exploring</Link><h1>A moment to make it yours.</h1><p>Review your items and delivery details before anything is placed.</p><div className="review-steps"><span>01 Choose</span><strong>02 Review</strong><span>03 Approve</span><span>04 Track</span></div></div><div className="review-layout"><div className="space-y-6"><section className="card-surface p-6"><h2 className="text-xl mb-5">Delivery details</h2><label className="block text-sm mb-4">Delivery address<input className="input-field mt-2" value={address} onChange={e=>{setAddress(e.target.value);setSaved(false);}} autoComplete="street-address" placeholder="Enter your address" /></label><label className="block text-sm">Anything else to know?<textarea className="input-field mt-2" value={notes} onChange={e=>{setNotes(e.target.value);setSaved(false);}} rows={3} placeholder="Delivery instructions or preferences" /></label><button className="action-secondary mt-4" onClick={()=>{try{sessionStorage.setItem("nowww-request-draft",JSON.stringify({address,notes}));setSaved(true);}catch{setSaved(false);}}}>{saved ? <><Check size={16}/> Details saved for this session</> : "Save details"}</button><p className="text-xs text-muted mt-3" role="status">{saved ? "Your details have been saved on this device. No order has been placed." : "Saving details does not place an order."}</p></section><section className="card-surface p-6"><h2 className="text-xl mb-5">Price review</h2><dl className="text-sm space-y-4"><div className="flex justify-between"><dt>Listed item subtotal</dt><dd>{cart.length ? formatZar(subtotal) : "No items selected"}</dd></div><div className="flex justify-between"><dt>Delivery and service fees</dt><dd className="text-muted">Not yet quoted</dd></div><div className="flex justify-between border-t border-border pt-4"><dt>Final total</dt><dd>Awaiting confirmation</dd></div></dl><div className="status-note mt-6"><ShieldCheck size={20}/><span>Final pricing and fulfilment are not available for this request yet. Approval and payment will become available after those details are confirmed.</span></div><button className="action-primary w-full mt-4" disabled>Awaiting a confirmed quote</button><p className="text-xs text-muted mt-3">No charge or booking has been made.</p></section><div className="flex flex-wrap gap-6"><Link href="/agent" className="text-link">Refine this with Noah <ArrowUpRight size={15}/></Link>{type === "RIDE" && <Link href="/ride" className="text-link">Get a route estimate <ArrowUpRight size={15}/></Link>}</div></div><CartSummary reviewLink={false} /></div></main>;
+
+  const [review, setReview] = useState<{ quote: CommerceQuote; token: string; signature: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [signIn, setSignIn] = useState(false);
+  const [placed, setPlaced] = useState<{ bookingId: string; notice?: string } | null>(null);
+
+  const items = cart.map((line) => ({ productId: line.id, quantity: line.qty }));
+  const ownSubtotal = cart.reduce((sum, line) => sum + line.price * line.qty, 0);
+
+  // A quote describes one exact basket, fulfilment and address. Rather than
+  // clearing it in an effect whenever any of those move, the quote carries the
+  // signature it was priced for and is simply not used once that stops matching.
+  // Nobody can approve a total that no longer describes what they are buying.
+  const signature = JSON.stringify([items, fulfillment, destination?.lat, destination?.lng]);
+  const fresh = review && review.signature === signature ? review : null;
+
+  async function quote() {
+    setBusy(true); setError(""); setSignIn(false);
+    try {
+      const res = await apiFetch("/api/agent/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items, fulfillment, destination: fulfillment === "delivery" ? destination : undefined }),
+      });
+      const data = await res.json();
+      if (res.status === 401) { setSignIn(true); return; }
+      if (!res.ok) throw new Error(data.error || "Could not price this basket");
+      setReview({ quote: data.quote, token: data.token, signature });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not price this basket");
+    } finally { setBusy(false); }
+  }
+
+  async function placeAndPay() {
+    if (!fresh) return;
+    setBusy(true); setError("");
+    try {
+      const confirmRes = await apiFetch("/api/agent/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: fresh.token, confirmed: true }),
+      });
+      const confirmed = await confirmRes.json();
+      if (!confirmRes.ok) throw new Error(confirmed.error || "Could not place this order");
+
+      const payRes = await apiFetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: confirmed.bookingId }),
+      });
+      const payment = await payRes.json();
+      if (!payRes.ok) throw new Error(payment.error || "Payment could not be opened");
+
+      clearCart();
+      // A proposal merchant never reaches a card; the server says so and the
+      // customer is told before they look for a payment screen.
+      if (payment.mode === "proposal") { setPlaced({ bookingId: confirmed.bookingId, notice: payment.notice }); return; }
+      window.location.href = payment.url;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not place this order");
+    } finally { setBusy(false); }
+  }
+
+  const canQuote = cart.length > 0 && (fulfillment === "collection" || Boolean(destination));
+
+  if (placed) {
+    return (
+      <main id="main-content" className="container-app pb-12">
+        <div className="confirmation-panel">
+          <ShieldCheck size={40} />
+          <h1>Order placed</h1>
+          <p>{placed.notice || "Your order has been created."}</p>
+          <Link className="action-primary" href={`/track/${placed.bookingId}`}>Track this order <ArrowUpRight size={16} /></Link>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main id="main-content" className="container-app pb-12">
+      <div className="page-intro">
+        <Link className="text-link" href="/feed"><ArrowLeft size={15} /> Back to exploring</Link>
+        <h1>A moment to make it yours.</h1>
+        <p>Review your items and delivery details before anything is placed.</p>
+        <div className="review-steps"><span>01 Choose</span><strong>02 Review</strong><span>03 Approve</span><span>04 Track</span></div>
+      </div>
+
+      <div className="review-layout">
+        <div className="space-y-6">
+          <section className="card-surface p-6">
+            <h2 className="text-xl mb-5">How would you like it?</h2>
+            <div className="fulfilment-toggle mb-4" role="group" aria-label="Delivery or collection">
+              <button type="button" aria-pressed={fulfillment === "delivery"} onClick={() => setFulfillment("delivery")}>Delivery</button>
+              <button type="button" aria-pressed={fulfillment === "collection"} onClick={() => setFulfillment("collection")}>Collection</button>
+            </div>
+            {fulfillment === "delivery" ? (
+              <AddressSearch
+                label="Delivery address"
+                value={address}
+                onChange={(v) => { setAddress(v); setDestination(null); }}
+                onSelect={(place) => setDestination(place)}
+                placeholder="Choose your delivery address"
+              />
+            ) : (
+              <p className="text-sm text-muted">You will collect from the merchant. Confirm their hours before you travel.</p>
+            )}
+            <label className="block text-sm mt-4">Anything else to know?
+              <textarea className="input-field mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Delivery instructions or preferences" />
+            </label>
+          </section>
+
+          <section className="card-surface p-6">
+            <h2 className="text-xl mb-5">Price review</h2>
+
+            {!fresh ? (
+              <>
+                <dl className="text-sm space-y-4">
+                  <div className="flex justify-between">
+                    <dt>Your items</dt>
+                    <dd>{cart.length ? `${cart.length} line${cart.length > 1 ? "s" : ""}` : "No items selected"}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt>Delivery and service fees</dt>
+                    <dd className="text-muted">Quoted when you review</dd>
+                  </div>
+                </dl>
+                <div className="status-note mt-6">
+                  <ShieldCheck size={20} />
+                  <span>
+                    Your basket adds up to {formatZar(ownSubtotal)} at the listed prices. The total you approve is
+                    priced by us against the merchant&rsquo;s live catalogue and a real route, so it can differ.
+                  </span>
+                </div>
+                <button className="action-primary w-full mt-4" disabled={busy || !canQuote} onClick={() => void quote()}>
+                  {busy ? <><Loader2 size={17} className="animate-spin" /> Pricing your basket…</> : "Review the price"}
+                </button>
+                {!cart.length && <p className="text-xs text-muted mt-3">Add something from a merchant to get started.</p>}
+                {cart.length > 0 && fulfillment === "delivery" && !destination && (
+                  <p className="text-xs text-muted mt-3">Choose a delivery address so we can price the trip.</p>
+                )}
+              </>
+            ) : (
+              <>
+                <dl className="text-sm space-y-4">
+                  {fresh.quote.items.map((item) => (
+                    <div className="flex justify-between" key={item.productId}>
+                      <dt>{item.quantity} × {item.name}</dt>
+                      <dd>{money(item.unitCents * item.quantity)}</dd>
+                    </div>
+                  ))}
+                  {typeof fresh.quote.deliveryCents === "number" && (
+                    <div className="flex justify-between">
+                      <dt>Delivery</dt>
+                      <dd>{money(fresh.quote.deliveryCents)}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between border-t border-border pt-4">
+                    <dt><strong>Total to pay</strong></dt>
+                    <dd><strong>{money(fresh.quote.totalCents)}</strong></dd>
+                  </div>
+                </dl>
+                <p className="text-xs text-muted mt-3">
+                  From {fresh.quote.merchant}
+                  {fresh.quote.indicativePricing && " · prices are indicative and not confirmed by this store"}
+                  {fresh.quote.servedHot && fresh.quote.fulfillment === "delivery" && " · your basket has hot food, and it travels the same road as everything else"}
+                </p>
+                <button className="action-primary w-full mt-4" disabled={busy} onClick={() => void placeAndPay()}>
+                  {busy ? <><Loader2 size={17} className="animate-spin" /> Placing your order…</> : `Approve and pay ${money(fresh.quote.totalCents)}`}
+                </button>
+                <button className="action-secondary w-full mt-2" disabled={busy} onClick={() => setReview(null)}>Change something</button>
+              </>
+            )}
+
+            {signIn && (
+              <p role="alert" className="text-sm mt-4">
+                <Link className="text-link" href="/auth/sign-in?next=/order">Sign in to review and place your order <ArrowUpRight size={15} /></Link>
+              </p>
+            )}
+            {error && <p role="alert" className="text-sm text-danger mt-4">{error}</p>}
+            <p className="text-xs text-muted mt-3">Nothing is charged until you approve a priced total.</p>
+          </section>
+
+          <div className="flex flex-wrap gap-6">
+            <Link href="/agent" className="text-link">Refine this with Noah <ArrowUpRight size={15} /></Link>
+          </div>
+        </div>
+        <CartSummary reviewLink={false} />
+      </div>
+    </main>
+  );
 }
-export default function OrderPage(){return <AppShell><Suspense fallback={<p className="container-app py-12">Loading your review…</p>}><ReviewRequest/></Suspense></AppShell>;}
+
+export default function OrderPage() {
+  return (
+    <AppShell>
+      <Suspense fallback={<div className="loading-page">Loading your basket…</div>}>
+        <ReviewRequest />
+      </Suspense>
+    </AppShell>
+  );
+}
