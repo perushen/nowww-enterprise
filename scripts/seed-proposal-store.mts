@@ -105,7 +105,26 @@ const DAILY_DEALS: Item[] = [
   { id: "fs_cc_family_feast", name: "Family Feast", price: 169.99, description: "2 Fillet Burgers, 2 Snack Burgers, 4-Piece Chicken Strips & 4 Small Chips. Sunday deal.", image: ART.crispy, hot: true },
 ];
 
-const PRODUCTS = [...BREAKFAST, ...CHICKEN, ...BURGERS, ...COMBOS, ...SIDES, ...DAILY_DEALS];
+/**
+ * The merchant's own menu sections, carried across so a row never falls back to
+ * a bare category word. Where the menu gives an item its own wording, both are
+ * shown: the section it sits under, then their description of it.
+ */
+function inSection(section: string, items: Item[]) {
+  return items.map((item) => ({
+    ...item,
+    description: item.description ? section + " · " + item.description : section,
+  }));
+}
+
+const PRODUCTS: Item[] = [
+  ...inSection("Grill to Go · All-Day Breakfast", BREAKFAST),
+  ...inSection("Grill to Go · Flame Grilled Chicken", CHICKEN),
+  ...inSection("Grill to Go · Grilled Burgers & Wraps", BURGERS),
+  ...inSection("Grill to Go · Combos", COMBOS),
+  ...inSection("Grill to Go", SIDES),
+  ...inSection("Crispy Chicken · Daily Deals", DAILY_DEALS),
+];
 
 const NOTE =
   "Proposal storefront for FreshStop at Caltex Umkomaas. The store has not agreed to supply. No card may be charged. Items and prices are taken from freshstop.co.za and are the brand's published prices, not this store's till prices.";
