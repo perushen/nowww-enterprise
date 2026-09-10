@@ -78,6 +78,15 @@ export default function RootLayout() {
             ),
           }}
         />
+        <Tabs.Screen
+          name="driver"
+          options={{
+            title: "General",
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="briefcase" size={size} color={color} />
+            ),
+          }}
+        />
       </Tabs>
     </>
   );

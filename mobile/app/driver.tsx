@@ -1,0 +1,391 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView,
+  StyleSheet, Switch, Text, TextInput, View,
+} from "react-native";
+import * as Notifications from "expo-notifications";
+import { colors } from "../src/theme";
+import { ApiError, driverApi, type DriverProfile, type Job } from "../src/driver-api";
+import { currentSession, signIn, signOut } from "../src/session";
+import { registerForPush } from "../src/push";
+import { currentPosition, prepareTracking, startTracking, stopTracking, reportPosition } from "../src/location";
+
+/**
+ * The General app.
+ *
+ * Everything a driver does here is a server decision: this screen proposes an
+ * action and reports what the server said. It never guesses that a claim
+ * succeeded, and it never shows an offer as live once its own deadline passes.
+ */
+
+const POLL_MS = 10_000;
+
+function secondsLeft(expiresAt?: string | null) {
+  if (!expiresAt) return null;
+  return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000));
+}
+
+export default function DriverScreen() {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [driver, setDriver] = useState<DriverProfile | null>(null);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [feedReason, setFeedReason] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pushState, setPushState] = useState<string | null>(null);
+  const [backgroundTracking, setBackgroundTracking] = useState(false);
+  const [otp, setOtp] = useState<Record<string, string>>({});
+  const [, setTick] = useState(0);
+  const pushToken = useRef<string | null>(null);
+
+  const active = driver?.bookings?.[0] ?? null;
+  const online = driver?.status === "ONLINE" || driver?.status === "BUSY";
+  const approved = driver?.approvalStatus === "APPROVED";
+
+  const load = useCallback(async () => {
+    try {
+      const [me, feed] = await Promise.all([driverApi.me(), driverApi.jobs()]);
+      setDriver(me.driver);
+      setJobs(feed.jobs ?? []);
+      setFeedReason(feed.reason ?? null);
+      setError(null);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        setSignedIn(false);
+        return;
+      }
+      setError(e instanceof Error ? e.message : "Could not load your account");
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const session = await currentSession();
+      if (cancelled) return;
+      setSignedIn(Boolean(session));
+      if (session) await load();
+    })();
+    return () => { cancelled = true; };
+  }, [load]);
+
+  // Poll while signed in. An offer countdown also needs a per-second redraw.
+  useEffect(() => {
+    if (!signedIn) return;
+    const poll = setInterval(() => void load(), POLL_MS);
+    const clock = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => { clearInterval(poll); clearInterval(clock); };
+  }, [signedIn, load]);
+
+  // A push about a new offer should refresh the list immediately.
+  useEffect(() => {
+    const received = Notifications.addNotificationReceivedListener(() => void load());
+    const tapped = Notifications.addNotificationResponseReceivedListener(() => void load());
+    return () => { received.remove(); tapped.remove(); };
+  }, [load]);
+
+  async function handleSignIn() {
+    setBusy(true);
+    setError(null);
+    try {
+      await signIn(email, password);
+      setSignedIn(true);
+      setPassword("");
+      await load();
+      const push = await registerForPush();
+      if (push.ok) {
+        pushToken.current = push.token;
+        setPushState(null);
+      } else {
+        setPushState(push.detail ?? "Push notifications are unavailable on this device");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Sign-in failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSignOut() {
+    await stopTracking();
+    if (pushToken.current) {
+      const { unregisterPush } = await import("../src/push");
+      await unregisterPush(pushToken.current);
+    }
+    await signOut();
+    setSignedIn(false);
+    setDriver(null);
+    setJobs([]);
+  }
+
+  async function toggleOnline(next: boolean) {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (!next) {
+        await stopTracking();
+        await driverApi.setAvailability({ status: "OFFLINE" });
+        await load();
+        return;
+      }
+
+      const readiness = await prepareTracking();
+      if (!readiness.ok) {
+        setError(readiness.detail);
+        return;
+      }
+      setBackgroundTracking(readiness.background);
+
+      // The server refuses ONLINE without a current fix, so send one with it.
+      const coords = await currentPosition();
+      const result = await driverApi.setAvailability({
+        status: "ONLINE",
+        currentLat: coords.latitude,
+        currentLng: coords.longitude,
+        accuracy: Math.max(0, Math.round(coords.accuracy ?? 0)),
+      });
+      if (result.notice) setNotice(result.notice);
+      await startTracking(readiness.background);
+      if (!readiness.background) {
+        setNotice("Background location is off, so tracking pauses when you leave the app. Turn on Always Allow for reliable tracking.");
+      }
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not change your availability");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function act(job: Job, action: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const code = otp[job.id]?.trim();
+      await driverApi.act(job.id, action, code || undefined);
+      setOtp((o) => ({ ...o, [job.id]: "" }));
+      // While the app is open a foreground fix keeps the customer's map moving.
+      if (action === "start" || action === "arrive") {
+        const coords = await currentPosition().catch(() => null);
+        if (coords) await reportPosition(coords);
+      }
+      await load();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "That action did not go through";
+      setError(message);
+      if (action === "accept") Alert.alert("Job not assigned", message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (signedIn === null) {
+    return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
+  }
+
+  if (!signedIn) {
+    return (
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <Text style={styles.h1}>General sign in</Text>
+        <Text style={styles.sub}>Use the email and password from your NOWWW onboarding.</Text>
+        <TextInput
+          style={styles.input}
+          value={email}
+          onChangeText={setEmail}
+          placeholder="Email"
+          placeholderTextColor={colors.muted}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          textContentType="emailAddress"
+        />
+        <TextInput
+          style={styles.input}
+          value={password}
+          onChangeText={setPassword}
+          placeholder="Password"
+          placeholderTextColor={colors.muted}
+          secureTextEntry
+          textContentType="password"
+        />
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <Pressable style={styles.primary} onPress={() => void handleSignIn()} disabled={busy}>
+          <Text style={styles.primaryText}>{busy ? "Signing in…" : "Sign in"}</Text>
+        </Pressable>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.scroll}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          tintColor={colors.primary}
+          onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }}
+        />
+      }
+    >
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.h1}>General</Text>
+          <Text style={styles.sub}>
+            {driver?.vehicle || "Vehicle"} · {driver?.status?.toLowerCase() || "…"}
+          </Text>
+        </View>
+        <Pressable onPress={() => void handleSignOut()}>
+          <Text style={styles.link}>Sign out</Text>
+        </Pressable>
+      </View>
+
+      {!approved && (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>
+            {driver?.approvalStatus === "SUSPENDED"
+              ? "Your account is suspended"
+              : driver?.approvalStatus === "REJECTED"
+                ? "Your application was not approved"
+                : "Awaiting NOWWW approval"}
+          </Text>
+          <Text style={styles.sub}>
+            {driver?.approvalNote || "You cannot go online or receive jobs until an operator approves your account."}
+          </Text>
+        </View>
+      )}
+
+      <View style={[styles.card, styles.row]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.cardTitle}>{online ? "Online" : "Offline"}</Text>
+          <Text style={styles.sub}>
+            {online
+              ? backgroundTracking
+                ? "Sharing location while on a job, including with the screen off."
+                : "Location only updates while this app is open."
+              : "Go online to receive job offers."}
+          </Text>
+        </View>
+        <Switch
+          value={online}
+          disabled={busy || !approved || driver?.status === "BUSY"}
+          onValueChange={(next) => void toggleOnline(next)}
+          trackColor={{ true: colors.primary, false: "#333" }}
+        />
+      </View>
+
+      {pushState ? <Text style={styles.warn}>{pushState}</Text> : null}
+      {notice ? <Text style={styles.warn}>{notice}</Text> : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      {active ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Current job · {String(active.status).toLowerCase()}</Text>
+          <Text style={styles.sub}>Pickup: {active.pickup?.address || "—"}</Text>
+          <Text style={styles.sub}>Destination: {active.dropoff?.address || "—"}</Text>
+          {(active.status === "ASSIGNED" || active.status === "ARRIVED") && (
+            <TextInput
+              style={styles.input}
+              value={otp[active.id] ?? ""}
+              onChangeText={(v) => setOtp((o) => ({ ...o, [active.id]: v.replace(/\D/g, "").slice(0, 6) }))}
+              placeholder={active.status === "ASSIGNED" ? "Pickup code" : "Delivery code"}
+              placeholderTextColor={colors.muted}
+              keyboardType="number-pad"
+            />
+          )}
+          <View style={styles.actions}>
+            {active.status === "ASSIGNED" && (
+              <>
+                <Pressable style={styles.primary} onPress={() => void act(active, "start")} disabled={busy}>
+                  <Text style={styles.primaryText}>Confirm pickup</Text>
+                </Pressable>
+                <Pressable style={styles.secondary} onPress={() => void act(active, "cancel")} disabled={busy}>
+                  <Text style={styles.secondaryText}>Release job</Text>
+                </Pressable>
+              </>
+            )}
+            {active.status === "IN_PROGRESS" && (
+              <Pressable style={styles.primary} onPress={() => void act(active, "arrive")} disabled={busy}>
+                <Text style={styles.primaryText}>I have arrived</Text>
+              </Pressable>
+            )}
+            {active.status === "ARRIVED" && (
+              <Pressable style={styles.primary} onPress={() => void act(active, "complete")} disabled={busy}>
+                <Text style={styles.primaryText}>Complete handover</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      ) : null}
+
+      <Text style={styles.h2}>Offers</Text>
+      {feedReason ? <Text style={styles.sub}>{feedReason}</Text> : null}
+      {!feedReason && jobs.length === 0 ? (
+        <Text style={styles.sub}>No jobs available right now.</Text>
+      ) : null}
+
+      {jobs.map((job) => {
+        const left = secondsLeft(job.offer?.expiresAt);
+        // An offer whose deadline has passed is not live, whatever the last
+        // poll said. Never show a driver a job they can no longer take.
+        const lapsed = left !== null && left <= 0;
+        const mine = Boolean(job.offer) && !lapsed;
+        return (
+          <View key={job.id} style={styles.card}>
+            <View style={styles.row}>
+              <Text style={styles.cardTitle}>{job.type}</Text>
+              {mine ? <Text style={styles.countdown}>{left}s</Text> : null}
+            </View>
+            <Text style={styles.sub}>Pickup: {job.pickup?.address || "—"}</Text>
+            <Text style={styles.sub}>Destination: {job.dropoff?.address || "—"}</Text>
+            {!job.claimable && !mine ? (
+              <Text style={styles.warn}>Offered to another General right now.</Text>
+            ) : null}
+            <View style={styles.actions}>
+              <Pressable
+                style={[styles.primary, (!job.claimable && !mine) || busy ? styles.disabled : null]}
+                onPress={() => void act(job, "accept")}
+                disabled={busy || (!job.claimable && !mine)}
+              >
+                <Text style={styles.primaryText}>Accept</Text>
+              </Pressable>
+              {mine ? (
+                <Pressable style={styles.secondary} onPress={() => void act(job, "decline")} disabled={busy}>
+                  <Text style={styles.secondaryText}>Decline</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg },
+  scroll: { padding: 20, gap: 12, backgroundColor: colors.bg, flexGrow: 1 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  h1: { color: colors.text, fontSize: 26, fontWeight: "700" },
+  h2: { color: colors.text, fontSize: 18, fontWeight: "600", marginTop: 8 },
+  sub: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  link: { color: colors.primary, fontSize: 14, fontWeight: "600" },
+  card: { backgroundColor: "#141414", borderRadius: 16, padding: 16, gap: 6 },
+  cardTitle: { color: colors.text, fontSize: 16, fontWeight: "600" },
+  countdown: { color: colors.primary, fontSize: 16, fontWeight: "700" },
+  input: {
+    backgroundColor: "#101010", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12,
+    color: colors.text, borderWidth: 1, borderColor: "#262626", marginTop: 8,
+  },
+  actions: { flexDirection: "row", gap: 10, marginTop: 10, flexWrap: "wrap" },
+  primary: { backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 14 },
+  primaryText: { color: "#0a0a0a", fontWeight: "700" },
+  secondary: { borderRadius: 12, paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1, borderColor: "#333" },
+  secondaryText: { color: colors.text, fontWeight: "600" },
+  disabled: { opacity: 0.4 },
+  error: { color: "#ff8a8a", fontSize: 14 },
+  warn: { color: "#f5c451", fontSize: 14 },
+});
