@@ -18,6 +18,8 @@ const USER_ID = "user_freshstop_umkomaas";
 /** Geocoded from 117 Craigieburn Drive, Umkomaas 4170. Confirm before drivers navigate to it. */
 const PICKUP = {
   address: "FreshStop at Caltex, 117 Craigieburn Drive, Umkomaas, KwaZulu-Natal, 4170",
+  // The catalogue shows this as the merchant's location.
+  city: "Umkomaas",
   lat: -30.209745,
   lng: 30.760615,
 };
