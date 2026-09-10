@@ -29,12 +29,22 @@ export async function POST(req: Request) {
     // rows. Anything less than a usable answer falls through to keyword search
     // below rather than showing the customer an apology.
     const reasoned = await proposeFromCatalogue(message, history, catalogue);
-    if (reasoned && (reasoned.products.length || reasoned.needsClarification)) {
+    if (reasoned && (reasoned.products.length || reasoned.services.length || reasoned.needsClarification)) {
+      // The model reasons about which services the errand needs; the server
+      // decides what a suggestion is allowed to be. createBooking is set here,
+      // never read from the model, because nothing Noah says may create a trip
+      // or an order — the customer confirms those through the real quote flow.
+      const reasonedActions = reasoned.services.map((service) => ({
+        type: service.type,
+        title: service.title,
+        notes: service.notes,
+        createBooking: false,
+      }));
       return jsonOk({
         reply: reasoned.reply,
         products: reasoned.products,
         picks: reasoned.picks,
-        actions,
+        actions: reasonedActions.length ? reasonedActions : actions,
         agent: "Noah",
         bookingId: null,
         bookingIds: [],

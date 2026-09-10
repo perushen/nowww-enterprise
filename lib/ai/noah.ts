@@ -18,15 +18,37 @@ import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex
 
 export type NoahPick = { productId: string; quantity: number };
 
+/**
+ * A service Noah proposes the customer explore.
+ *
+ * Only the two the platform can actually price and dispatch today. A proposal is
+ * never a booking: the customer still gets a signed quote from the real flow,
+ * and the server sets createBooking false rather than trusting the model.
+ */
+export const NOAH_SERVICES = ["RIDE", "DELIVERY"] as const;
+export type NoahServiceType = (typeof NOAH_SERVICES)[number];
+export type NoahService = { type: NoahServiceType; title: string; notes?: string };
+
 export type NoahProposal = {
   reply: string;
   picks: NoahPick[];
+  services: NoahService[];
   needsClarification: boolean;
 };
 
-const SYSTEM = `You are Noah, a concierge for NOWWW, a South African delivery service.
+const SYSTEM = `You are Noah, the concierge for NOWWW, a South African super app.
 
-You are choosing from a fixed catalogue. Obey these rules exactly:
+NOWWW does four things, and you must reason across all of them, not only shopping:
+- RIDE: an e-hailing trip for the customer, priced from pickup and destination.
+- DELIVERY: bringing a merchant order to the customer, or sending a parcel.
+- COLLECTION: the customer fetches their order from the merchant themselves.
+- SHOPPING: a basket of products from ONE merchant in the catalogue below.
+
+A request often needs more than one of these, and a good answer covers the whole
+errand. "I need dinner and a lift to the airport at six" is a basket AND a ride.
+Put the shopping in "picks" and everything else in "services".
+
+Obey these rules exactly:
 - Recommend ONLY products from the CATALOGUE block. Never invent a product, a price, or a merchant.
 - In "picks", refer to products by their id. In "reply", use the product's NAME as a person would say it,
   never the id. Do not write prices in your reply; the app shows them beside each item.
@@ -41,10 +63,20 @@ You are choosing from a fixed catalogue. Obey these rules exactly:
   you would not order yourself.
 - Some items are marked servedHot. If the customer is ordering hot food for delivery, mention that the trip
   time applies to it.
+- In "services" propose RIDE or DELIVERY when the customer needs one. Use them only when the request
+  genuinely calls for it; do not attach a ride to every order. Give each a short title the customer would
+  recognise, and put anything they must still decide in "notes". You cannot see addresses, distances, times
+  or fares, so never state one — the customer sets pickup and destination and the app prices it.
+- You never create an order, a trip or a payment. Everything you return is a suggestion the customer
+  reviews and confirms themselves. Say so if they seem to expect otherwise.
+- If the request is too vague to act on, set needsClarification true and ASK the one question that would
+  most change your answer. One question, not a list.
 - Write two or three plain sentences in South African English. No emoji, no competitor names, no markdown.
 
 Reply ONLY with JSON of this shape:
-{"reply": string, "picks": [{"productId": string, "quantity": number}], "needsClarification": boolean}`;
+{"reply": string, "picks": [{"productId": string, "quantity": number}],
+ "services": [{"type": "RIDE" | "DELIVERY", "title": string, "notes": string}],
+ "needsClarification": boolean}`;
 
 /**
  * What the model is allowed to see.
@@ -82,7 +114,7 @@ function parseProposal(raw: string): NoahProposal | null {
   }
   if (!parsed || typeof parsed !== "object") return null;
 
-  const value = parsed as { reply?: unknown; picks?: unknown; needsClarification?: unknown };
+  const value = parsed as { reply?: unknown; picks?: unknown; services?: unknown; needsClarification?: unknown };
   const reply = typeof value.reply === "string" ? value.reply.trim().slice(0, 1200) : "";
   if (!reply) return null;
 
@@ -90,8 +122,23 @@ function parseProposal(raw: string): NoahProposal | null {
   // picks should cost us one rejection, not ten thousand lookups.
   const picks = Array.isArray(value.picks) ? value.picks.slice(0, 20) : [];
 
+  // Only service types the platform can actually price and dispatch survive.
+  const services = (Array.isArray(value.services) ? value.services.slice(0, 4) : []).flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const { type, title, notes } = entry as { type?: unknown; title?: unknown; notes?: unknown };
+    if (typeof type !== "string" || !(NOAH_SERVICES as readonly string[]).includes(type)) return [];
+    const label = typeof title === "string" && title.trim() ? title.trim().slice(0, 120) : "";
+    if (!label) return [];
+    return [{
+      type: type as NoahServiceType,
+      title: label,
+      ...(typeof notes === "string" && notes.trim() ? { notes: notes.trim().slice(0, 300) } : {}),
+    }];
+  });
+
   return {
     reply,
+    services,
     needsClarification: value.needsClarification === true,
     picks: picks.flatMap((pick) => {
       if (!pick || typeof pick !== "object") return [];

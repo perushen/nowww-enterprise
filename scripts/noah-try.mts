@@ -15,3 +15,4 @@ for (const pick of out.picks) {
   console.log(`  ${pick.quantity} x ${p.name}  R${(p.priceCents/100).toFixed(2)} ea`);
 }
 console.log("SERVER-COMPUTED TOTAL: R" + (total/100).toFixed(2));
+for (const s of out.services) console.log("  SERVICE " + s.type + ": " + s.title + (s.notes ? " — " + s.notes : ""));

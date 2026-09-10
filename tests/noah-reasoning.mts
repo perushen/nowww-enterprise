@@ -235,3 +235,71 @@ test("a reply never shows a product id to the customer", async () => {
     }
   });
 });
+
+test("Noah covers a whole errand, not only the shopping", async () => {
+  await withReasoning(true, async () => {
+    // Verified against the real model first: dinner plus a ride comes back as a
+    // basket AND a service, which the keyword path could never do.
+    reply = JSON.stringify({
+      reply: "Dinner sorted, and I have suggested a ride.",
+      picks: [{ productId: "p_burger", quantity: 2 }],
+      services: [{ type: "RIDE", title: "Ride to King Shaka Airport", notes: "Confirm pickup and time." }],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("dinner for two and a lift to the airport at six"))).json();
+    assert.equal(payload.products.length, 1);
+    assert.equal(payload.actions.length, 1);
+    assert.equal(payload.actions[0].type, "RIDE");
+    assert.match(payload.actions[0].title, /King Shaka/);
+  });
+});
+
+test("a service Noah invents is discarded", async () => {
+  await withReasoning(true, async () => {
+    // Only what the platform can actually price and dispatch may be offered.
+    reply = JSON.stringify({
+      reply: "I have booked your flight and a hotel.",
+      picks: [],
+      services: [
+        { type: "FLIGHT", title: "Flight to Cape Town" },
+        { type: "HOTEL", title: "Two nights" },
+        { type: "RIDE", title: "Ride to the airport" },
+      ],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("get me to cape town"))).json();
+    assert.deepEqual(payload.actions.map((a: Row) => a.type), ["RIDE"]);
+  });
+});
+
+test("nothing Noah suggests may create a booking", async () => {
+  await withReasoning(true, async () => {
+    // The model is not trusted with this: the server sets it. A suggestion that
+    // booked a trip would be a trip nobody agreed to.
+    reply = JSON.stringify({
+      reply: "Booking that now.",
+      picks: [],
+      services: [{ type: "RIDE", title: "Ride", createBooking: true }],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("book me a ride now"))).json();
+    assert.equal(payload.actions[0].createBooking, false);
+    assert.equal(payload.bookingId, null);
+    assert.deepEqual(payload.bookingIds, []);
+  });
+});
+
+test("a vague request gets a question rather than a guess", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({
+      reply: "What kind of food are you in the mood for, or what service do you need today?",
+      picks: [],
+      services: [],
+      needsClarification: true,
+    });
+    const payload = await (await order.POST(req("sort me out"))).json();
+    assert.equal(payload.needsClarification, true);
+    assert.deepEqual(payload.products, []);
+    assert.match(payload.reply, /\?$/, "a clarifying turn should actually ask something");
+  });
+});
