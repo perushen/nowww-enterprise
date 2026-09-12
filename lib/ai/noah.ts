@@ -27,7 +27,20 @@ export type NoahPick = { productId: string; quantity: number };
  */
 export const NOAH_SERVICES = ["RIDE", "DELIVERY"] as const;
 export type NoahServiceType = (typeof NOAH_SERVICES)[number];
-export type NoahService = { type: NoahServiceType; title: string; notes?: string };
+export type NoahService = {
+  type: NoahServiceType;
+  title: string;
+  notes?: string;
+  /**
+   * Place names to put in the address fields, resolved from the sentence.
+   *
+   * Search text, never coordinates. The address field still geocodes them and
+   * the customer still picks the match, so a wrong guess costs a correction
+   * rather than a trip to the wrong town.
+   */
+  pickupQuery?: string;
+  destinationQuery?: string;
+};
 
 export type NoahProposal = {
   reply: string;
@@ -65,8 +78,13 @@ Obey these rules exactly:
   time applies to it.
 - In "services" propose RIDE or DELIVERY when the customer needs one. Use them only when the request
   genuinely calls for it; do not attach a ride to every order. Give each a short title the customer would
-  recognise, and put anything they must still decide in "notes". You cannot see addresses, distances, times
-  or fares, so never state one — the customer sets pickup and destination and the app prices it.
+  recognise, and put anything they must still decide in "notes". You cannot see distances or fares, so never
+  state one, and never state a time you were not told.
+- Where the customer names a place, put a SEARCHABLE PLACE NAME in "pickupQuery" or "destinationQuery".
+  A place name ONLY: no dates, no times, no words like tomorrow or at 6am - those belong in "notes".
+  Resolve a vague reference against CUSTOMER AREA when one is given. "the airport" in KwaZulu-Natal is
+  "King Shaka International Airport, Durban"; in Gauteng it is "O.R. Tambo International Airport,
+  Johannesburg". Leave the field out entirely when you are not confident, and never invent a street number.
 - You never create an order, a trip or a payment. Everything you return is a suggestion the customer
   reviews and confirms themselves. Say so if they seem to expect otherwise.
 - If the request is too vague to act on, set needsClarification true and ASK the one question that would
@@ -75,7 +93,8 @@ Obey these rules exactly:
 
 Reply ONLY with JSON of this shape:
 {"reply": string, "picks": [{"productId": string, "quantity": number}],
- "services": [{"type": "RIDE" | "DELIVERY", "title": string, "notes": string}],
+ "services": [{"type": "RIDE" | "DELIVERY", "title": string, "notes": string,
+               "pickupQuery": string, "destinationQuery": string}],
  "needsClarification": boolean}`;
 
 /**
@@ -111,6 +130,29 @@ export function noahAvailable() {
   return process.env.NOWWW_ALLOW_EXTERNAL_AI === "true" && vertexConfigured();
 }
 
+/** Words that mean the model kept part of the sentence instead of a place. */
+const NOT_A_PLACE = ["tomorrow", "today", "tonight", "am", "pm", "oclock", "asap", "now", "later"];
+
+/**
+ * A place the address field can search for.
+ *
+ * Bounded, and rejected outright when it still carries a time, because the whole
+ * failure this replaces was a sentence landing in an address box: a customer
+ * asked to go "to the airport tomorrow at 6am" and the destination field was
+ * filled with exactly that.
+ */
+function placeQuery(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const words = raw.trim().split(" ").filter(Boolean);
+  const text = words.join(" ").slice(0, 160);
+  if (text.length < 3) return undefined;
+  const lowered = words.map((w) => w.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  if (lowered.some((w) => NOT_A_PLACE.includes(w))) return undefined;
+  // A clock time, e.g. 6:30 or 18h00.
+  if (words.some((w) => /^[0-9]{1,2}[:h][0-9]{2}$/.test(w))) return undefined;
+  return text;
+}
+
 function parseProposal(raw: string): NoahProposal | null {
   const cleaned = raw
     .replace(/^```json\s*/i, "")
@@ -137,7 +179,7 @@ function parseProposal(raw: string): NoahProposal | null {
   // Only service types the platform can actually price and dispatch survive.
   const services = (Array.isArray(value.services) ? value.services.slice(0, 4) : []).flatMap((entry) => {
     if (!entry || typeof entry !== "object") return [];
-    const { type, title, notes } = entry as { type?: unknown; title?: unknown; notes?: unknown };
+    const { type, title, notes, pickupQuery, destinationQuery } = entry as Record<string, unknown>;
     if (typeof type !== "string" || !(NOAH_SERVICES as readonly string[]).includes(type)) return [];
     const label = typeof title === "string" && title.trim() ? title.trim().slice(0, 120) : "";
     if (!label) return [];
@@ -145,6 +187,8 @@ function parseProposal(raw: string): NoahProposal | null {
       type: type as NoahServiceType,
       title: label,
       ...(typeof notes === "string" && notes.trim() ? { notes: notes.trim().slice(0, 300) } : {}),
+      ...(placeQuery(pickupQuery) ? { pickupQuery: placeQuery(pickupQuery) } : {}),
+      ...(placeQuery(destinationQuery) ? { destinationQuery: placeQuery(destinationQuery) } : {}),
     }];
   });
 
@@ -174,6 +218,8 @@ export async function proposeFromCatalogue(
   message: string,
   history: string[],
   catalogue: CommerceProduct[],
+  /** Town or city the customer is shopping in, used to resolve "the airport". */
+  area?: string,
 ): Promise<(NoahProposal & { products: CommerceProduct[] }) | null> {
   if (!noahAvailable() || !catalogue.length) return null;
 
@@ -188,6 +234,7 @@ export async function proposeFromCatalogue(
       contents:
         "CATALOGUE:\n" +
         JSON.stringify(catalogueForModel(catalogue)) +
+        (area ? "\n\nCUSTOMER AREA:\n" + area : "") +
         "\n\nCUSTOMER:\n" +
         conversation.join("\n"),
       config: {

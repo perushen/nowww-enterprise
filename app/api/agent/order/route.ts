@@ -15,6 +15,12 @@ export async function POST(req: Request) {
   if (!body || typeof body.message !== "string" || !body.message.trim() || body.message.length > 2000) return jsonError("Enter a request of up to 2,000 characters.", 400);
   const message = body.message.trim();
   const history: string[] = Array.isArray(body.history) ? body.history.slice(-6).filter((h: {role?:unknown;content?:unknown}) => h?.role === "user" && typeof h.content === "string").map((h: {content:string}) => h.content.slice(0,2000)) : [];
+  // The town the customer is shopping in, so "the airport" can be resolved to a
+  // real one. An area, never coordinates.
+  const areaRaw = typeof body.location?.city === "string" ? body.location.city
+    : typeof body.area === "string" ? body.area
+    : "";
+  const area = areaRaw.trim().slice(0, 80) || undefined;
   const context = [...history, message].join(" ");
   const budgetMatches = [...context.matchAll(/(?:budget(?:\s+is)?\s*(?:R|ZAR)?|under\s*(?:R|ZAR)?|R)\s*(\d+(?:\.\d{1,2})?)/gi)];
   const budgetCents = budgetMatches.length ? Math.round(Number(budgetMatches.at(-1)![1]) * 100) : undefined;
@@ -28,7 +34,7 @@ export async function POST(req: Request) {
     // and the server keeps only the ones that are real, priced from our own
     // rows. Anything less than a usable answer falls through to keyword search
     // below rather than showing the customer an apology.
-    const reasoned = await proposeFromCatalogue(message, history, catalogue);
+    const reasoned = await proposeFromCatalogue(message, history, catalogue, area);
     if (reasoned && (reasoned.products.length || reasoned.services.length || reasoned.needsClarification)) {
       // The model reasons about which services the errand needs; the server
       // decides what a suggestion is allowed to be. createBooking is set here,
@@ -38,6 +44,10 @@ export async function POST(req: Request) {
         type: service.type,
         title: service.title,
         notes: service.notes,
+        // Search text for the address fields, so the customer lands on a form
+        // that already names the place rather than one holding their sentence.
+        pickupQuery: service.pickupQuery,
+        destinationQuery: service.destinationQuery,
         createBooking: false,
       }));
       return jsonOk({

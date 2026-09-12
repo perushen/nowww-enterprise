@@ -333,3 +333,57 @@ test("today's catalogue fits inside the cap", async () => {
   // retrieval rather than a bigger slice, and this is where that gets noticed.
   assert.ok(CATALOGUE_LIMIT >= 200, "the pilot catalogue is already 175 products");
 });
+
+test("a sentence never lands in an address field", async () => {
+  await withReasoning(true, async () => {
+    // The failure this replaces: a customer asked to go "to the airport
+    // tomorrow at 6am" and the destination box was filled with exactly that.
+    reply = JSON.stringify({
+      reply: "A ride to King Shaka.",
+      picks: [],
+      services: [{
+        type: "RIDE",
+        title: "Ride to the airport",
+        notes: "Pickup tomorrow at 6am.",
+        destinationQuery: "the airport tomorrow at 6am",
+      }],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("take me to the airport tomorrow at 6am"))).json();
+    assert.equal(payload.actions[0].destinationQuery, undefined, "a place carrying a time is not a place");
+  });
+});
+
+test("a resolved place is carried to the form", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({
+      reply: "A ride to King Shaka.",
+      picks: [],
+      services: [{
+        type: "RIDE",
+        title: "Ride to the airport",
+        notes: "Pickup tomorrow at 6am.",
+        pickupQuery: "Umkomaas",
+        destinationQuery: "King Shaka International Airport, Durban",
+      }],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("take me to the airport tomorrow at 6am"))).json();
+    assert.equal(payload.actions[0].destinationQuery, "King Shaka International Airport, Durban");
+    assert.equal(payload.actions[0].pickupQuery, "Umkomaas");
+    assert.equal(payload.actions[0].createBooking, false, "a suggestion still books nothing");
+  });
+});
+
+test("a clock time is rejected as a place", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({
+      reply: "Booked.",
+      picks: [],
+      services: [{ type: "RIDE", title: "Ride", destinationQuery: "Gateway 18h00" }],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("gateway at 18h00"))).json();
+    assert.equal(payload.actions[0].destinationQuery, undefined);
+  });
+});
