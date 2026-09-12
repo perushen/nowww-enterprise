@@ -71,6 +71,9 @@ export async function GET() {
     // Whether production is taking real money. Derived from the key prefix; no
     // part of any key is returned.
     stripeMode: stripeMode(),
+    // How Vertex authenticates, so a silent fallback to keyword search can be
+    // diagnosed without reading runtime logs. An enum, never a credential.
+    vertexAuth: credentialSource(),
     // How Vertex authenticates. An enum, never a credential.
     vertexCredentialSource: credentialSource(),
     gaps: [
