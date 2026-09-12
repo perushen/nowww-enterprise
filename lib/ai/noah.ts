@@ -141,7 +141,7 @@ const NOT_A_PLACE = ["tomorrow", "today", "tonight", "am", "pm", "oclock", "asap
  * asked to go "to the airport tomorrow at 6am" and the destination field was
  * filled with exactly that.
  */
-function placeQuery(raw: unknown): string | undefined {
+export function placeQuery(raw: unknown): string | undefined {
   if (typeof raw !== "string") return undefined;
   const words = raw.trim().split(" ").filter(Boolean);
   const text = words.join(" ").slice(0, 160);

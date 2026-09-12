@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+// Pure functions: no database, no network, no model.
+const { detectSafety, safetyResponse, SAFETY_DISCLAIMER } = await import("../lib/safety");
+const { dayPartFor, easterSunday, publicHolidays, momentFor, upcomingOccasion, localParts } = await import("../lib/context");
+
+test("a person in danger is recognised", () => {
+  for (const message of [
+    "I need help, someone's following me",
+    "I don't feel safe",
+    "there's an intruder in my house",
+    "my dad is not breathing",
+    "call an ambulance",
+    "I've been hijacked",
+    "I want to kill myself",
+  ]) {
+    assert.ok(detectSafety(message), message + " must reach the safety options");
+  }
+});
+
+test("urgency is graded, so medical and violent emergencies lead with calls", () => {
+  assert.equal(detectSafety("my friend is having a seizure"), "emergency");
+  assert.equal(detectSafety("someone is following me home"), "unsafe");
+});
+
+test("everyday language is not mistaken for a crisis", () => {
+  for (const message of [
+    "I'm starving",
+    "dinner tonight",
+    "I need an emergency plumber",
+    "firelighters and charcoal for the braai",
+    "killing time before my flight",
+    "is this safe to eat after a day",
+    "the team was on fire tonight",
+    "a ride to the airport tomorrow at 6am",
+  ]) {
+    assert.equal(detectSafety(message), null, message + " should stay a normal request");
+  }
+});
+
+test("the safety response never claims help has been sent", () => {
+  for (const level of ["emergency", "unsafe"] as const) {
+    const response = safetyResponse(level);
+    assert.equal(response.notice, SAFETY_DISCLAIMER);
+    assert.match(response.notice, /cannot send/i);
+    assert.doesNotMatch(response.reply, /dispatched|on (the|their) way|sent (help|police|an ambulance)/i);
+    const numbers = response.actions.flatMap((a) => (a.kind === "call" ? [a.number] : []));
+    for (const number of numbers) assert.ok(["10111", "10177", "112"].includes(number), number + " is not a real SA emergency number");
+    assert.ok(numbers.includes("10111"), "the police line is always offered");
+  }
+});
+
+test("the day is divided the way people eat and move", () => {
+  assert.equal(dayPartFor(7), "morning");
+  assert.equal(dayPartFor(12), "lunch");
+  assert.equal(dayPartFor(15), "afternoon");
+  assert.equal(dayPartFor(19), "evening");
+  assert.equal(dayPartFor(23), "late");
+  assert.equal(dayPartFor(3), "late");
+});
+
+test("Easter is computed correctly", () => {
+  assert.deepEqual(easterSunday(2026), { month: 4, day: 5 });
+  assert.deepEqual(easterSunday(2027), { month: 3, day: 28 });
+});
+
+test("public holidays follow the Act, including Sunday observed on Monday", () => {
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const names = (year: number) => Object.fromEntries(publicHolidays(year).map((h) => [h.name, iso(h.at)]));
+  const y2026 = names(2026);
+  assert.equal(y2026["Good Friday"], "2026-04-03");
+  assert.equal(y2026["Family Day"], "2026-04-06");
+  assert.equal(y2026["Heritage Day"], "2026-09-24");
+  // 9 August 2026 is a Sunday, so Women's Day is observed on Monday the 10th.
+  assert.equal(y2026["National Women's Day"], "2026-08-10");
+  assert.equal(publicHolidays(2026).length, 12);
+});
+
+test("the home screen reads the clock in Johannesburg, not the server's zone", () => {
+  // 21:30 UTC is 23:30 in South Africa.
+  assert.equal(localParts(new Date("2026-09-15T21:30:00Z")).hour, 23);
+  assert.equal(momentFor(new Date("2026-09-15T21:30:00Z")).dayPart, "late");
+});
+
+test("a nearby holiday changes the greeting and leads the suggestions", () => {
+  const eve = momentFor(new Date("2026-09-23T16:00:00Z")); // 18:00 SAST, day before Heritage Day
+  assert.equal(eve.occasion?.name, "Heritage Day");
+  assert.equal(eve.greeting, "Heritage Day is tomorrow.");
+  assert.equal(eve.intents[0], "Braai for Heritage Day");
+});
+
+test("an ordinary day offers four to six intents and nothing invented", () => {
+  const plain = momentFor(new Date("2026-09-15T05:30:00Z")); // 07:30 SAST
+  assert.equal(plain.dayPart, "morning");
+  assert.ok(plain.intents.length >= 4 && plain.intents.length <= 6);
+  assert.equal(upcomingOccasion(new Date("2026-09-15T05:30:00Z")), undefined);
+  for (const intent of plain.intents) assert.doesNotMatch(intent, /trending|popular|rain|springbok/i);
+});

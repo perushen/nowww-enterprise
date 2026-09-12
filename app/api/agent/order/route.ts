@@ -1,7 +1,9 @@
 import { commerceCatalogue } from "@/lib/agent-commerce";
 import { jsonError, jsonOk } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
-import { noahAvailable, proposeFromCatalogue } from "@/lib/ai/noah";
+import { noahAvailable, placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
+import { detectSafety, safetyResponse } from "@/lib/safety";
+import { parseRideIntent } from "@/lib/ride/intent";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
@@ -14,6 +16,30 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return jsonError("Invalid JSON", 400); }
   if (!body || typeof body.message !== "string" || !body.message.trim() || body.message.length > 2000) return jsonError("Enter a request of up to 2,000 characters.", 400);
   const message = body.message.trim();
+
+  // Before the catalogue, before any model. Someone in danger must not wait on a
+  // language model, must not have their words sent to a third party, and must
+  // never be offered dinner. Checked on the latest message only: a past request
+  // for help must not keep hijacking an ordinary follow-up.
+  const danger = detectSafety(message);
+  if (danger) {
+    const safety = safetyResponse(danger);
+    return jsonOk({
+      mode: "safety",
+      reply: safety.reply,
+      safety,
+      products: [],
+      actions: [],
+      agent: "Noah",
+      bookingId: null,
+      bookingIds: [],
+      bookings: [],
+      model: "safety",
+      needsClarification: false,
+      catalogueAvailable: true,
+    });
+  }
+
   const history: string[] = Array.isArray(body.history) ? body.history.slice(-6).filter((h: {role?:unknown;content?:unknown}) => h?.role === "user" && typeof h.content === "string").map((h: {content:string}) => h.content.slice(0,2000)) : [];
   // The town the customer is shopping in, so "the airport" can be resolved to a
   // real one. An area, never coordinates.
@@ -25,7 +51,11 @@ export async function POST(req: Request) {
   const budgetMatches = [...context.matchAll(/(?:budget(?:\s+is)?\s*(?:R|ZAR)?|under\s*(?:R|ZAR)?|R)\s*(\d+(?:\.\d{1,2})?)/gi)];
   const budgetCents = budgetMatches.length ? Math.round(Number(budgetMatches.at(-1)![1]) * 100) : undefined;
   const actions = [];
-  if (/ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", createBooking: false });
+  // Without the model, the sentence is still split into places where it cleanly
+  // can be, and anything still carrying a time is dropped rather than put in an
+  // address box.
+  const rideGuess = parseRideIntent(message);
+  if (/ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", pickupQuery: placeQuery(rideGuess?.pickup), destinationQuery: placeQuery(rideGuess?.destination), createBooking: false });
   if (/parcel|courier|deliver a package/i.test(message)) actions.push({ type: "DELIVERY", title: "Plan a parcel delivery", notes: "Parcel pricing and dispatch need to be arranged separately.", createBooking: false });
   try {
     const catalogue = await commerceCatalogue();

@@ -387,3 +387,23 @@ test("a clock time is rejected as a place", async () => {
     assert.equal(payload.actions[0].destinationQuery, undefined);
   });
 });
+
+test("a request for help skips the catalogue and the model entirely", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "Here is some dinner.", picks: [{ productId: "p_burger", quantity: 1 }], needsClarification: false });
+    const payload = await (await order.POST(req("I need help, someone's following me"))).json();
+    assert.equal(payload.mode, "safety");
+    assert.deepEqual(sent, [], "a person in danger must not wait on, or be sent to, a third-party model");
+    assert.deepEqual(payload.products, [], "never offer products to someone asking for help");
+    assert.ok(payload.safety.actions.some((a: Row) => a.number === "10111"));
+  });
+});
+
+test("without the model, a ride sentence still never lands in an address box", async () => {
+  await withReasoning(false, async () => {
+    const payload = await (await order.POST(req("take me to the airport tomorrow at 6am"))).json();
+    const ride = payload.actions.find((a: Row) => a.type === "RIDE");
+    assert.ok(ride, "the ride is still offered");
+    assert.equal(ride.destinationQuery, undefined, "a place still carrying a time is dropped");
+  });
+});
