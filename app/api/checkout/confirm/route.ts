@@ -76,6 +76,7 @@ export async function GET(req: Request) {
       bookingId,
       paymentStatus: session.payment_status,
       sessionStatus: session.status,
+      testMode: !session.livemode,
     });
   } catch (err) {
     return NextResponse.json(

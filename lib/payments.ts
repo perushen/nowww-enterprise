@@ -186,20 +186,33 @@ export async function createStripeCheckout(bookingId: string) {
   if (["CANCELLED", "COMPLETED"].includes(booking.status) || booking.paymentStatus === "REFUNDED") throw new Error("Order is closed");
 
   const stripe = getStripe();
-  const amountCents = Math.max(50, Math.round(booking.total * 100));
+  const amountCents = booking.totalCents ?? Math.round(booking.total * 100);
+  if (!Number.isSafeInteger(amountCents) || amountCents < 50) {
+    throw new Error("Invalid booking total. Request a new quote.");
+  }
   const currency = (booking.currency || "zar").toLowerCase();
 
-  if (booking.stripeSessionId && (booking.paymentStatus === "PENDING" || (booking.id.startsWith("noah_") || booking.id.startsWith("trip_")))) {
+  // A retry must verify the previous session, including after a failure. An
+  // unavailable provider is not evidence that it is safe to charge again.
+  if (booking.stripeSessionId) {
+    let existing: Stripe.Checkout.Session;
     try {
-      const existing = await stripe.checkout.sessions.retrieve(
-        booking.stripeSessionId,
-      );
-      if ((booking.id.startsWith("noah_") || booking.id.startsWith("trip_")) && existing.status === "complete") throw new Error("Payment is processing. Check Orders for confirmation.");
-      if (existing.status === "open" && existing.url) {
-        return { session: existing, reused: true as const };
-      }
+      existing = await stripe.checkout.sessions.retrieve(booking.stripeSessionId);
     } catch {
-      if ((booking.id.startsWith("noah_") || booking.id.startsWith("trip_"))) throw new Error("Unable to verify the existing checkout. Retry shortly.");
+      throw new Error("Unable to verify the existing checkout. Retry shortly.");
+    }
+    if (existing.status === "complete" || existing.payment_status === "paid") {
+      throw new Error("Payment is processing. Check Orders for confirmation.");
+    }
+    if (existing.status === "open" && existing.url) {
+      if (existing.amount_total !== amountCents || existing.currency !== currency ||
+          existing.metadata?.bookingId !== booking.id || existing.metadata?.userId !== booking.userId) {
+        throw new PaymentMismatchError("Existing checkout does not match the booking. Contact support.");
+      }
+      return { session: existing, reused: true as const };
+    }
+    if (existing.status !== "expired") {
+      throw new Error("Unable to verify the existing checkout. Retry shortly.");
     }
   }
 
@@ -235,8 +248,7 @@ export async function createStripeCheckout(bookingId: string) {
     },
     success_url: `${appUrl()}/checkout/success?session_id={CHECKOUT_SESSION_ID}&provider=stripe`,
     cancel_url: `${appUrl()}/orders?cancelled=1&booking_id=${booking.id}&provider=stripe`,
-    ...((booking.id.startsWith("noah_") || booking.id.startsWith("trip_")) ? {} : { expires_at: Math.floor(Date.now() / 1000) + 60 * 30 }),
-  }, (booking.id.startsWith("noah_") || booking.id.startsWith("trip_")) ? { idempotencyKey: `checkout:${booking.id}:${booking.stripeSessionId || "initial"}` } : undefined);
+  }, { idempotencyKey: `checkout:${booking.id}:${booking.stripeSessionId || "initial"}` });
 
   await prisma.booking.updateMany({
     where: { id: booking.id, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] } },
@@ -552,7 +564,7 @@ export async function validatePaidSession(session: Stripe.Checkout.Session, book
     session.metadata?.userId !== booking.userId ||
     (booking.stripeSessionId && booking.stripeSessionId !== session.id) ||
     session.currency !== booking.currency.toLowerCase() ||
-    session.amount_total !== Math.round(booking.total * 100)) {
+    session.amount_total !== (booking.totalCents ?? Math.round(booking.total * 100))) {
     throw new PaymentMismatchError();
   }
   return booking;

@@ -1,7 +1,7 @@
 import { resolveIdentity } from "@/lib/auth/identity";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { appUrl } from "@/lib/env";
+import { appUrl, stripeMode } from "@/lib/env";
 import { getErrorMessage } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
 import {
@@ -23,16 +23,24 @@ export const dynamic = "force-dynamic";
  *  - demo:   { mode: "demo", url }
  */
 export async function POST(req: Request) {
-  let body: { bookingId?: string; provider?: string };
+  let body: { bookingId?: unknown; provider?: unknown } | null;
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const bookingId = body.bookingId?.trim();
+  const bookingId = typeof body?.bookingId === "string" ? body.bookingId.trim() : "";
   if (!bookingId) {
     return NextResponse.json({ error: "bookingId required" }, { status: 400 });
+  }
+
+  if (body?.provider !== undefined && typeof body.provider !== "string") {
+    return NextResponse.json({ error: "Invalid payment provider" }, { status: 400 });
+  }
+  const requestedProvider = typeof body?.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
+  if (!["auto", "stripe", "demo"].includes(requestedProvider)) {
+    return NextResponse.json({ error: "Unsupported payment provider", available: availablePaymentProviders() }, { status: 400 });
   }
 
   try {
@@ -52,17 +60,6 @@ export async function POST(req: Request) {
     }
     if (booking.paymentStatus === "PAID") {
       return NextResponse.json({ error: "Already paid" }, { status: 400 });
-    }
-
-    // Reject retired Ozow provider
-    if (body.provider?.toLowerCase() === "ozow") {
-      return NextResponse.json(
-        {
-          error: "Ozow is no longer supported. Use stripe or demo.",
-          available: availablePaymentProviders(),
-        },
-        { status: 400 },
-      );
     }
 
     // A proposal merchant is listed so the business can be shown its own
@@ -90,20 +87,8 @@ export async function POST(req: Request) {
       });
     }
 
-    const provider = resolveProvider(body.provider);
+    const provider = resolveProvider(requestedProvider);
     const available = availablePaymentProviders();
-
-    if (body.provider && body.provider !== "auto" && body.provider !== "demo") {
-      if (!available.includes(body.provider as "stripe")) {
-        return NextResponse.json(
-          {
-            error: `${body.provider} is not configured`,
-            available,
-          },
-          { status: 400 },
-        );
-      }
-    }
 
     if (provider === "demo") {
       const updated = await markBookingPaid({
@@ -134,6 +119,7 @@ export async function POST(req: Request) {
       available,
       url: session.url,
       sessionId: session.id,
+      testMode: !session.livemode,
     });
   } catch (err) {
     const message = getErrorMessage(err, "Checkout failed");
@@ -151,5 +137,7 @@ export async function POST(req: Request) {
 export async function GET() {
   return NextResponse.json({
     available: availablePaymentProviders(),
+    mode: stripeMode(),
+    currency: "zar",
   });
 }

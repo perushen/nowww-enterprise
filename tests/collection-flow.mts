@@ -70,7 +70,60 @@ test("checkout uses stored amount and stable idempotency; uncertain prior checko
   assert.equal((options as {idempotencyKey:string}).idempotencyKey,"checkout:noah_test:initial");
   stripe.checkout.sessions.retrieve=(async()=>{throw new Error("temporary failure");}) as never;
   await assert.rejects(payments.createStripeCheckout(order.id),/verify the existing/);assert.equal(calls,1);
-  stripe.checkout.sessions.retrieve=(async()=>({id:"session",url:"https://checkout.stripe.com/test",status:"open"})) as never;
+  stripe.checkout.sessions.retrieve=(async()=>({id:"session",url:"https://checkout.stripe.com/test",status:"open",amount_total:22000,currency:"zar",metadata:{bookingId:order.id,userId:order.userId}})) as never;
   assert.equal((await payments.createStripeCheckout(order.id)).reused,true);assert.equal(calls,1);
 });
 
+
+test("legacy booking retries also stop on uncertainty or completed payment", async () => {
+  const originalId = order.id;
+  order.id = "legacy-order";
+  order.paymentStatus = "FAILED";
+  order.stripeSessionId = "session";
+  const stripe = getStripe();
+  let creates = 0;
+  stripe.checkout.sessions.create = (async () => { creates++; throw new Error("Must not create"); }) as never;
+  try {
+    stripe.checkout.sessions.retrieve = (async () => { throw new Error("timeout"); }) as never;
+    await assert.rejects(payments.createStripeCheckout(order.id), /verify the existing/);
+    stripe.checkout.sessions.retrieve = (async () => ({ status: "complete", payment_status: "paid" })) as never;
+    await assert.rejects(payments.createStripeCheckout(order.id), /Payment is processing/);
+    stripe.checkout.sessions.retrieve = (async () => ({ status: "open", url: "https://checkout.stripe.com/test", amount_total: 1, currency: "zar", metadata: { bookingId: order.id, userId: order.userId } })) as never;
+    await assert.rejects(payments.createStripeCheckout(order.id), /does not match/);
+    assert.equal(creates, 0);
+  } finally { order.id = originalId; }
+});
+
+test("expired checkout renews idempotently using authoritative cents; invalid totals never reach Stripe", async () => {
+  const stripe = getStripe();
+  const stored = order as typeof order & { totalCents?: number };
+  order.paymentStatus = "FAILED";
+  order.stripeSessionId = "expired_session";
+  stored.totalCents = 21999;
+  let creates = 0;
+  stripe.checkout.sessions.retrieve = (async () => ({ status: "expired" })) as never;
+  stripe.checkout.sessions.create = (async (params: { line_items: Array<{ price_data: { unit_amount: number; currency: string } }> }, options: { idempotencyKey: string }) => {
+    creates++;
+    assert.equal(params.line_items[0].price_data.unit_amount, 21999);
+    assert.equal(params.line_items[0].price_data.currency, "zar");
+    assert.equal(options.idempotencyKey, "checkout:noah_test:expired_session");
+    return { id: "replacement", url: "https://checkout.stripe.com/test" };
+  }) as never;
+  try {
+    await payments.createStripeCheckout(order.id);
+    await payments.validatePaidSession({ id: "replacement", payment_status: "paid", amount_total: 21999, currency: "zar", metadata: { bookingId: order.id, userId: order.userId } } as never, order.id);
+    stored.totalCents = 0;
+    await assert.rejects(payments.createStripeCheckout(order.id), /Invalid booking total/);
+    stored.totalCents = Number.NaN;
+    await assert.rejects(payments.createStripeCheckout(order.id), /Invalid booking total/);
+    assert.equal(creates, 1);
+  } finally { delete stored.totalCents; }
+});
+
+test("malformed checkout input returns a client error before any provider call", async () => {
+  const checkout = await import("../app/api/checkout/route");
+  for (const body of [null, [], { bookingId: 42 }, { bookingId: "noah_test", provider: {} }, { bookingId: "noah_test", provider: "unknown" }]) {
+    const response = await checkout.POST(new Request("http://localhost/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+    assert.equal(response.status, 400);
+  }
+});
