@@ -50,12 +50,16 @@ function singular(word: string) {
 const STOP = new Set(["the", "a", "an", "and", "or", "of", "for", "some", "me", "my", "i", "need", "want", "get", "any", "with", "to", "in"]);
 
 /** Words, lower-cased and singular, so "Chips" and "chip" are the same word and "microchips" is not. */
+function normalise(text: string) {
+  return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
 function tokens(text: string) {
-  return text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(singular);
+  return normalise(text).split(/[^a-z0-9]+/).filter(Boolean).map(singular);
 }
 
 function queryWords(query: string) {
-  return query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w)).map(singular);
+  return normalise(query).split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w)).map(singular);
 }
 
 /** A phrase appearing as whole words, in order. */
@@ -107,18 +111,23 @@ export type CategoryResult = {
   matches: ExploreProduct[];
 };
 
-const nearest = (m: ExploreMerchant) => (typeof m.distanceKm === "number" ? m.distanceKm : Infinity);
+const nearest = (m: ExploreMerchant) =>
+  typeof m.distanceKm === "number" && Number.isFinite(m.distanceKm) && m.distanceKm >= 0 ? m.distanceKm : Infinity;
 
-/** Merchants with offerings in a category, featured first, then nearest, then the deepest shelf. */
+const proposalOrder = (a: ExploreMerchant, b: ExploreMerchant) => Number(Boolean(a.proposalOnly)) - Number(Boolean(b.proposalOnly));
+
+/** Real merchants first, then proposals; within each group featured, nearest and shelf depth. */
 export function merchantsInCategory(merchants: ExploreMerchant[], categoryId: string, subcategoryId?: string | null): CategoryResult[] {
   const category = categoryById(categoryId);
   if (!category) return [];
   const sub = subcategoryOf(category, subcategoryId);
+  if (subcategoryId && !sub) return [];
   return merchants
     .map((merchant) => ({ merchant, matches: merchant.products.filter((p) => productInCategory(p, category, sub)) }))
     .filter((r) => r.matches.length > 0 || (!sub && (category.services ?? []).some((s) => r.merchant.services.includes(s))))
     .sort(
       (a, b) =>
+        proposalOrder(a.merchant, b.merchant) ||
         (b.merchant.featured ? 1 : 0) - (a.merchant.featured ? 1 : 0) ||
         nearest(a.merchant) - nearest(b.merchant) ||
         b.matches.length - a.matches.length,
@@ -131,7 +140,7 @@ export function countByCategory(merchants: ExploreMerchant[]): Record<string, nu
 
 /** The nearest merchant, when there is more than one to be nearest among. */
 export function closestOf(merchants: ExploreMerchant[]): string | null {
-  const located = merchants.filter((m) => typeof m.distanceKm === "number");
+  const located = merchants.filter((m) => !m.proposalOnly && Number.isFinite(nearest(m)));
   if (located.length < 2) return null;
   return located.reduce((best, m) => (nearest(m) < nearest(best) ? m : best)).id;
 }
@@ -143,7 +152,7 @@ export type ProductHit = { product: ExploreProduct; merchant: ExploreMerchant; s
  *
  * "milk" finds milk wherever it is stocked, so a shopping journey need not start
  * by choosing a store. A product must match every meaningful word of the query,
- * as the start of a word in its name or its merchant's description, so "chicken
+ * as the start of a word in its name or its own description, so "chicken
  * burger" does not return every chicken and every burger, "choc" still finds
  * chocolate while someone is typing, and "chips" never finds microchips.
  */
@@ -172,7 +181,7 @@ export function searchProducts(merchants: ExploreMerchant[], query: string, limi
     }
   }
   return hits
-    .sort((a, b) => b.score - a.score || nearest(a.merchant) - nearest(b.merchant) || a.product.price - b.product.price)
+    .sort((a, b) => proposalOrder(a.merchant, b.merchant) || b.score - a.score || nearest(a.merchant) - nearest(b.merchant) || a.product.price - b.product.price)
     .slice(0, limit);
 }
 
@@ -228,7 +237,7 @@ const PROBLEMS: Array<{ patterns: RegExp[]; problem: Problem }> = [
     problem: { categoryId: "automotive", subcategoryIds: ["tow", "roadside", "mechanics"], label: "Broken down" },
   },
   {
-    patterns: [/burst pipe/, /leak(ing)?/, /geyser/, /no (hot )?water/],
+    patterns: [/\bburst pipe\b/, /\b(water leak|leaking (tap|pipe|roof)|tap (is )?leaking|pipe (is )?leaking)\b/, /\bgeyser\b/, /\bno (hot )?water\b/],
     problem: { categoryId: "services", subcategoryIds: ["plumbing"], label: "Water problem" },
   },
   {
@@ -236,7 +245,7 @@ const PROBLEMS: Array<{ patterns: RegExp[]; problem: Problem }> = [
     problem: { categoryId: "services", subcategoryIds: ["electrical"], label: "Power problem" },
   },
   {
-    patterns: [/headache/, /[^a-z]flu[^a-z]/, /[^a-z]cold[^a-z]/, /sore throat/, /[^a-z]pain[^a-z]/],
+    patterns: [/\bheadache\b/, /\bflu\b/, /\b(have|got|caught) (a )?cold\b(?!\s+(drink|brew|coffee|beer|water|juice))/, /\bsore throat\b/, /\bpain\b/, /^\s*cold\s*$/],
     problem: { categoryId: "pharmacy", subcategoryIds: ["everyday-health", "cold-flu"], label: "Feeling unwell" },
   },
 ];
@@ -255,9 +264,11 @@ export function problemFor(query: string): Problem | null {
  * claim is made, because none is known.
  */
 export function relevanceFor(merchant: ExploreMerchant, context: { closestId?: string | null; matches?: number; inWhat?: string }): string {
+  if (merchant.proposalOnly) return "Proposal storefront · ordering unavailable";
   if (merchant.featured) return "Featured on NOWWW";
   if (context.closestId && context.closestId === merchant.id) return "Closest to you";
   if (context.matches && context.inWhat) return context.matches + (context.matches === 1 ? " item" : " items") + " in " + context.inWhat;
-  if (typeof merchant.distanceKm === "number") return "Delivers to you";
+  if (merchant.deliversToYou === true) return "Within estimated delivery range";
+  if (Number.isFinite(nearest(merchant))) return "Nearby listing · delivery unconfirmed";
   return merchant.productCount + " items listed";
 }

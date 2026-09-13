@@ -28,8 +28,22 @@ export function moneyCents(price: number) {
   return cents;
 }
 export async function commerceCatalogue(): Promise<CommerceProduct[]> {
-  // Only an approved merchant may appear in a customer basket.
-  const products = await prisma.product.findMany({ where: { available: true, vendor: { approvalStatus: "APPROVED" } }, take: 250, orderBy: { name: "asc" }, include: { vendor: true } });
+  return eligibleCommerceProducts();
+}
+
+/** Discovery is bounded separately from checkout's validated, at-most-20 IDs. */
+async function eligibleCommerceProducts(productIds?: string[]): Promise<CommerceProduct[]> {
+  // Both paths enforce exactly the same availability and merchant eligibility.
+  const products = await prisma.product.findMany({
+    where: {
+      available: true,
+      vendor: { approvalStatus: "APPROVED" },
+      ...(productIds ? { id: { in: productIds } } : {}),
+    },
+    take: productIds ? productIds.length : 250,
+    orderBy: { name: "asc" },
+    include: { vendor: true },
+  });
   return products.filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
     .filter(p => !/^(e2e|smoke|pilot)\b/i.test(p.vendor.businessName))
     .flatMap(p => {
@@ -48,7 +62,7 @@ export function validateBasket(value: unknown): BasketItem[] {
 }
 export async function prepareQuote(userId: string, input: unknown, destination?: Place): Promise<CommerceQuote> {
   const basket = validateBasket(input);
-  const catalogue = await commerceCatalogue();
+  const catalogue = await eligibleCommerceProducts(basket.map((item) => item.productId));
   const selected = basket.map(item => {
     const product = catalogue.find(p => p.id === item.productId);
     if (!product) throw new Error("A product is no longer available. Update your basket.");

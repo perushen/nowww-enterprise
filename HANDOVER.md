@@ -1,3 +1,5 @@
+> Latest Explore implementation and validation: [13 September Explore handover](docs/EXPLORE_2_IMPLEMENTATION_2026-09-13.md). Supersedes earlier Explore/test-count notes; includes current supply and limits.
+
 > Latest first-merchant pilot handover: [docs/FRESHSTOP_PILOT_HANDOVER.md](docs/FRESHSTOP_PILOT_HANDOVER.md). Includes 9 September onboarding, interim rates and explicit remaining go-live gates.
 
 # NOWWW engineering handover — 8 September 2026

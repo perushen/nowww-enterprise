@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CategoryView } from "@/components/explore/category-view";
-import { categoryById, subcategoryOf } from "@/lib/explore/taxonomy";
+import { categoryById } from "@/lib/explore/taxonomy";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -14,12 +14,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return category ? { title: category.label, description: category.blurb } : { title: "Category unavailable" };
 }
 
-export default async function ExploreCategoryPage({ params, searchParams }: Props) {
+export default async function ExploreCategoryPage({ params }: Props) {
   const { slug } = await params;
   const category = categoryById(slug);
   if (!category) notFound();
-  const { sub } = await searchParams;
-  const initialSub = typeof sub === "string" && subcategoryOf(category, sub) ? sub : null;
-  // Keyed so arriving at a different section starts that section fresh.
-  return <CategoryView key={category.id + ":" + (initialSub ?? "")} categoryId={category.id} initialSub={initialSub} />;
+  return <CategoryView key={category.id} categoryId={category.id} />;
 }

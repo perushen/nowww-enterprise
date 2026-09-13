@@ -32,17 +32,23 @@ function ReviewRequest() {
   const search = useSearchParams();
   const cart = useSession((s) => s.cart);
   const clearCart = useSession((s) => s.clearCart);
+  const location = useSession((s) => s.location);
+  const setProfile = useSession((s) => s.setProfile);
 
-  const [fulfillment, setFulfillment] = useState<"delivery" | "collection">("delivery");
-  const [address, setAddress] = useState("");
-  const [destination, setDestination] = useState<Place | null>(null);
-  const [notes, setNotes] = useState(search.get("prompt") || "");
+  const [fulfillment, setFulfillment] = useState<"delivery" | "collection">(search.get("fulfillment") === "collection" ? "collection" : "delivery");
+  // A null draft follows the persisted Explore location, including hydration.
+  // Once edited, unconfirmed text never reuses the previous coordinates.
+  const [deliveryDraft, setDeliveryDraft] = useState<{ address: string; destination: Place | null } | null>(null);
+  const savedDestination = location && Number.isFinite(location.lat) && Number.isFinite(location.lng) && Math.abs(location.lat) <= 90 && Math.abs(location.lng) <= 180 && location.label.trim().length >= 3
+    ? { address: location.label, lat: location.lat, lng: location.lng } : null;
+  const address = deliveryDraft ? deliveryDraft.address : savedDestination?.address ?? "";
+  const destination = deliveryDraft ? deliveryDraft.destination : savedDestination;
 
   const [review, setReview] = useState<{ quote: CommerceQuote; token: string; signature: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [signIn, setSignIn] = useState(false);
-  const [placed, setPlaced] = useState<{ bookingId: string; notice?: string } | null>(null);
+  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
 
   const items = cart.map((line) => ({ productId: line.id, quantity: line.qty }));
   const ownSubtotal = cart.reduce((sum, line) => sum + line.price * line.qty, 0);
@@ -72,7 +78,7 @@ function ReviewRequest() {
   }
 
   async function placeAndPay() {
-    if (!fresh) return;
+    if (!fresh || fresh.quote.proposalOnly) return;
     setBusy(true); setError("");
     try {
       const confirmRes = await apiFetch("/api/agent/confirm", {
@@ -91,10 +97,14 @@ function ReviewRequest() {
       const payment = await payRes.json();
       if (!payRes.ok) throw new Error(payment.error || "Payment could not be opened");
 
+      // Defensive handling if a merchant becomes proposal-only after quotation.
+      // A demonstration response is never presented as a placed live order.
+      if (payment.mode === "proposal") {
+        setPreviewNotice(payment.notice || "This is a demonstration. No card was charged and nothing will be delivered.");
+        return;
+      }
+      if (typeof payment.url !== "string" || !payment.url) throw new Error("Payment could not be opened");
       clearCart();
-      // A proposal merchant never reaches a card; the server says so and the
-      // customer is told before they look for a payment screen.
-      if (payment.mode === "proposal") { setPlaced({ bookingId: confirmed.bookingId, notice: payment.notice }); return; }
       window.location.href = payment.url;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not place this order");
@@ -103,14 +113,14 @@ function ReviewRequest() {
 
   const canQuote = cart.length > 0 && (fulfillment === "collection" || Boolean(destination));
 
-  if (placed) {
+  if (previewNotice) {
     return (
       <main id="main-content" className="container-app pb-12">
         <div className="confirmation-panel">
           <ShieldCheck size={40} />
-          <h1>Order placed</h1>
-          <p>{placed.notice || "Your order has been created."}</p>
-          <Link className="action-primary" href={`/track/${placed.bookingId}`}>Track this order <ArrowUpRight size={16} /></Link>
+          <h1>Demonstration only</h1>
+          <p>{previewNotice}</p>
+          <Link className="action-primary" href="/explore">Back to Explore <ArrowUpRight size={16} /></Link>
         </div>
       </main>
     );
@@ -121,8 +131,8 @@ function ReviewRequest() {
       <div className="page-intro">
         <Link className="text-link" href="/explore"><ArrowLeft size={15} /> Back to exploring</Link>
         <h1>A moment to make it yours.</h1>
-        <p>Review your items and delivery details before anything is placed.</p>
-        <div className="review-steps"><span>01 Choose</span><strong>02 Review</strong><span>03 Approve</span><span>04 Track</span></div>
+        <p>{fresh?.quote.proposalOnly ? "Review this pilot catalogue as a demonstration. It cannot create a live order." : "Review your items and delivery details before anything is placed."}</p>
+        <div className="review-steps"><span>01 Choose</span><strong>02 Review</strong>{fresh?.quote.proposalOnly ? <span>Preview only</span> : <><span>03 Approve</span><span>04 Track</span></>}</div>
       </div>
 
       <div className="review-layout">
@@ -137,16 +147,16 @@ function ReviewRequest() {
               <AddressSearch
                 label="Delivery address"
                 value={address}
-                onChange={(v) => { setAddress(v); setDestination(null); }}
-                onSelect={(place) => setDestination(place)}
+                onChange={(value) => setDeliveryDraft({ address: value, destination: null })}
+                onSelect={(place) => {
+                  setDeliveryDraft({ address: place.address, destination: place });
+                  setProfile({ location: { label: place.address, lat: place.lat, lng: place.lng } });
+                }}
                 placeholder="Choose your delivery address"
               />
             ) : (
               <p className="text-sm text-muted">You will collect from the merchant. Confirm their hours before you travel.</p>
             )}
-            <label className="block text-sm mt-4">Anything else to know?
-              <textarea className="input-field mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Delivery instructions or preferences" />
-            </label>
           </section>
 
           <section className="card-surface p-6">
@@ -172,8 +182,7 @@ function ReviewRequest() {
                 <div className="status-note mt-6">
                   <ShieldCheck size={20} />
                   <span>
-                    Your basket adds up to {formatZar(ownSubtotal)}{" "}at the listed prices. The total you approve is
-                    priced by us against the merchant&rsquo;s live catalogue and a real route, so it can differ.
+                    Your basket adds up to {formatZar(ownSubtotal)} at the listed prices. We check the current catalogue and your fulfillment details before showing a quote. Delivery uses a road route; the quoted total can differ.
                   </span>
                 </div>
                 <button className="action-primary w-full mt-4" disabled={busy || !canQuote} onClick={() => void quote()}>
@@ -199,7 +208,7 @@ function ReviewRequest() {
                     </div>
                   )}
                   <div className="flex justify-between border-t border-border pt-4">
-                    <dt><strong>Total to pay</strong></dt>
+                    <dt><strong>{fresh.quote.proposalOnly ? "Illustrative total" : fresh.quote.testMode === true ? "Test checkout total" : "Reviewed total"}</strong></dt>
                     <dd><strong>{money(fresh.quote.totalCents)}</strong></dd>
                   </div>
                 </dl>
@@ -208,20 +217,27 @@ function ReviewRequest() {
                   {fresh.quote.indicativePricing && " · prices are indicative and not confirmed by this store"}
                   {fresh.quote.servedHot && fresh.quote.fulfillment === "delivery" && " · your basket has hot food, and it travels the same road as everything else"}
                 </p>
-                <button className="action-primary w-full mt-4" disabled={busy} onClick={() => void placeAndPay()}>
-                  {busy ? <><Loader2 size={17} className="animate-spin" /> Placing your order…</> : `Approve and pay ${money(fresh.quote.totalCents)}`}
-                </button>
+                {fresh.quote.proposalOnly ? (
+                  <div className="status-note mt-4" role="note"><ShieldCheck size={20} aria-hidden="true" /><span>Pilot preview only. This quote is illustrative; ordering, payment and delivery are unavailable for this merchant.</span></div>
+                ) : (
+                  <>
+                    {fresh.quote.testMode === true && <p className="text-sm mt-4" role="note">Pilot test checkout. Use test payment details; this is not a live purchase.</p>}
+                    <button className="action-primary w-full mt-4" disabled={busy} onClick={() => void placeAndPay()}>
+                      {busy ? <><Loader2 size={17} className="animate-spin" /> Opening checkout…</> : fresh.quote.testMode === true ? `Continue to test checkout · ${money(fresh.quote.totalCents)}` : `Confirm request · ${money(fresh.quote.totalCents)}`}
+                    </button>
+                  </>
+                )}
                 <button className="action-secondary w-full mt-2" disabled={busy} onClick={() => setReview(null)}>Change something</button>
               </>
             )}
 
             {signIn && (
               <p role="alert" className="text-sm mt-4">
-                <Link className="text-link" href="/auth/sign-in?next=/order">Sign in to review and place your order <ArrowUpRight size={15} /></Link>
+                <Link className="text-link" href={"/auth/sign-in?next=" + encodeURIComponent("/order?fulfillment=" + fulfillment)}>Sign in to review and place your order <ArrowUpRight size={15} /></Link>
               </p>
             )}
             {error && <p role="alert" className="text-sm text-danger mt-4">{error}</p>}
-            <p className="text-xs text-muted mt-3">Nothing is charged until you approve a priced total.</p>
+            <p className="text-xs text-muted mt-3">{fresh?.quote.proposalOnly ? "Review simulation only. No order will be submitted." : fresh?.quote.testMode ? "Test checkout does not charge real money." : "Nothing is charged until you approve a priced total."}</p>
           </section>
 
           <div className="flex flex-wrap gap-6">

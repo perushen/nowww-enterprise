@@ -46,7 +46,7 @@ export function useNoah({ city }: { city?: string } = {}) {
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
-  const lastAttempt = useRef("");
+  const lastAttempt = useRef<{ text: string; options: { budget?: string; context?: string } } | null>(null);
   const inFlight = useRef(false);
 
   // The conversation as of this instant. State alone is not enough: a request
@@ -69,7 +69,9 @@ export function useNoah({ city }: { city?: string } = {}) {
       const value = text.trim();
       if (!value || inFlight.current) return;
       inFlight.current = true;
-      lastAttempt.current = value;
+      // Snapshot the request, including the discovery context and budget. A
+      // transient failure must not turn retry into a different shopping request.
+      lastAttempt.current = { text: value, options: { budget: options.budget, context: options.context } };
       setError("");
       setStep(0);
       setLoading(true);
@@ -120,11 +122,15 @@ export function useNoah({ city }: { city?: string } = {}) {
     [city, commit],
   );
 
-  const retry = useCallback(() => void send(lastAttempt.current, { retry: true }), [send]);
+  const retry = useCallback(() => {
+    const attempt = lastAttempt.current;
+    if (attempt) void send(attempt.text, { ...attempt.options, retry: true });
+  }, [send]);
 
   const reset = useCallback(() => {
     if (inFlight.current) return;
     commit([]);
+    lastAttempt.current = null;
     setError("");
   }, [commit]);
 

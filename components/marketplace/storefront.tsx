@@ -88,12 +88,16 @@ export function Storefront({ merchantId }: { merchantId: string }) {
   const aisles = useMemo(() => presentAisles(visible.map((p) => p.aisle)), [visible]);
 
   function add(product: Product) {
-    addToCart({ id: product.id, name: product.name, price: product.price, vendor: merchant?.businessName });
-    setAdded(`${product.name} added to your basket`);
+    if (!merchant || merchant.proposalOnly) {
+      setAdded("This is a pilot preview. Ordering is not available.");
+      return;
+    }
+    const result = addToCart({ id: product.id, name: product.name, price: product.price, vendor: merchant.businessName, vendorId: merchant.id, category: product.category });
+    setAdded(result.ok ? `${product.name} added to your basket` : result.message);
   }
 
   function jump(aisle: string) {
-    document.getElementById(slug(aisle))?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById(slug(aisle))?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
   }
 
   if (loading) {
@@ -120,13 +124,13 @@ export function Storefront({ merchantId }: { merchantId: string }) {
           /* eslint-disable-next-line @next/next/no-img-element -- next/image would proxy and cache the merchant's imagery onto our infrastructure; referencing it leaves it under their control */
           ? <img src={product.imageUrl} alt="" aria-hidden loading="lazy" />
           : <span className="shelf-art-fallback" aria-hidden>{product.name.trim().charAt(0).toUpperCase()}</span>}
-        <button type="button" className="shelf-add" aria-label={`Add ${product.name} to basket`} onClick={() => add(product)}>
-          <Plus size={19} />
-        </button>
+        {!merchant.proposalOnly && <button type="button" className="shelf-add" style={{ minWidth: 44, minHeight: 44 }} aria-label={`Add ${product.name} to basket`} onClick={() => add(product)}>
+          <Plus size={19} aria-hidden="true" />
+        </button>}
       </div>
       <p className="shelf-price">
         {formatZar(product.price)}
-        {product.priceConfirmed === false && <small> indicative</small>}
+        {(product.priceConfirmed === false || merchant.proposalOnly) && <small> indicative</small>}
       </p>
       <h3>{product.name}</h3>
       {(product.description || product.servedHot) && (
@@ -153,12 +157,12 @@ export function Storefront({ merchantId }: { merchantId: string }) {
             {merchant.productCount} items
           </p>
           {merchant.proposalOnly && (
-            <p role="note" className="storefront-flag"><strong>Proposal storefront for 6 month pilot.</strong></p>
+            <p role="note" className="storefront-flag"><strong>Pilot preview · Ordering unavailable.</strong> This proposed catalogue is for review. Prices and availability require merchant confirmation; no payment or delivery can be requested here.</p>
           )}
         </div>
 
         <div className="storefront-controls">
-          <div className="fulfilment-toggle" role="group" aria-label="How would you like your order">
+          {!merchant.proposalOnly && <><div className="fulfilment-toggle" role="group" aria-label="How would you like your order">
             <button type="button" aria-pressed={fulfillment === "delivery"} onClick={() => setFulfillment("delivery")}>Delivery</button>
             <button type="button" aria-pressed={fulfillment === "collection"} onClick={() => setFulfillment("collection")}>Collection</button>
           </div>
@@ -169,6 +173,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
               ? "Delivery fee and arrival time are calculated from your address at review."
               : "Collect from the merchant. Confirm their hours before you travel."}
           </p>
+          </>}
           <label className="storefront-search">
             <Search size={17} aria-hidden />
             <span className="sr-only">Search {merchant.businessName}</span>
@@ -218,7 +223,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
             })
           )}
         </div>
-        <CartSummary />
+        {!merchant.proposalOnly && <CartSummary href={"/order?fulfillment=" + fulfillment} />}
       </div>
       <p role="status" className="sr-only">{added}</p>
     </AppShell>

@@ -1,11 +1,12 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ExploreHome } from "@/components/explore/explore-home";
 
 export const metadata: Metadata = {
   title: "Explore",
-  description: "Food, groceries, pharmacy, rides and more, from the stores that deliver to you.",
+  description: "Discover products, businesses, services, rides and everyday plans on NOWWW.",
 };
 
 export default function ExplorePage() {
-  return <ExploreHome />;
+  return <Suspense fallback={<main className="container-app empty-panel" aria-busy="true">Opening Explore…</main>}><ExploreHome /></Suspense>;
 }

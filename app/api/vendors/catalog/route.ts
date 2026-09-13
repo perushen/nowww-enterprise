@@ -32,15 +32,11 @@ function shopperOf(url: URL): { lat: number; lng: number } | null {
  * Public merchant catalogue by vertical.
  * GET /api/vendors/catalog?service=GROCERY&lat=-30.2&lng=30.8
  *
- * Given the shopper's position, the list holds only merchants that can deliver
- * to it. "Can deliver" is the same limit the delivery quote enforces - the
- * estimated road distance from the merchant's pickup point, within the pilot's
- * maximum trip - so a merchant is never listed and then refused at checkout. A
- * merchant with no pickup point cannot be quoted for delivery, so it is not
- * listed as delivering anywhere.
- *
- * The estimate is a road factor applied to straight-line distance. The quote
- * prices the real route and remains the authority; this decides what is shown.
+ * Given the shopper's position, listings are filtered by estimated road distance
+ * from the merchant's pickup point within the pilot's maximum trip. This is a
+ * discovery estimate, not confirmed delivery availability: real routing, service
+ * area checks and a General's availability are resolved by the order flow.
+ * A merchant with no pickup point cannot be estimated for delivery.
  *
  * Without a position every approved merchant is returned, marked unlocated, so
  * browsing still works for someone who declines to share where they are.
@@ -95,7 +91,8 @@ export async function GET(req: Request) {
     const merchants = rows.map((v) => {
       const address = v.user.address && typeof v.user.address === "object" ? (v.user.address as Pickup) : {};
       const pickup = pickupOf(v.user.address);
-      const distanceKm = shopper && pickup ? Math.round(estimateRoadKm(shopper, pickup) * 10) / 10 : null;
+      const estimatedRoadKm = shopper && pickup ? estimateRoadKm(shopper, pickup) : null;
+      const distanceKm = estimatedRoadKm !== null ? Math.round(estimatedRoadKm * 10) / 10 : null;
       return {
         id: v.id,
         businessName: v.businessName,
@@ -111,12 +108,14 @@ export async function GET(req: Request) {
         city: typeof address.city === "string" ? address.city : null,
         ownerName: v.user.name,
         distanceKm,
-        deliversToYou: distanceKm !== null ? distanceKm <= maxTripKm : null,
+        // Retained for existing clients; this means estimated coverage only.
+        deliversToYou: estimatedRoadKm !== null ? estimatedRoadKm <= maxTripKm : null,
+        distanceIsEstimate: true,
       };
     });
 
     // A single storefront is always returned, so a shared link still opens and
-    // can say plainly whether it delivers to you. A list shows only what can.
+    // can show its estimated coverage. Lists apply the same estimate filter.
     const listed =
       shopper && !merchantId
         ? merchants
@@ -128,6 +127,8 @@ export async function GET(req: Request) {
       service,
       located: Boolean(shopper),
       maxTripKm,
+      coverageBasis: "estimated-road-distance",
+      coverageNotice: "Delivery availability and the real route are checked when you review your order.",
       count: listed.length,
       merchants: listed,
     });

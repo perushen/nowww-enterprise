@@ -86,3 +86,16 @@ export function shortcutsNow(now: Date = new Date()): { dayPart: DayPart; shortc
   const dayPart = dayPartFor(hour);
   return { dayPart, shortcuts: shortcutsFor(dayPart, weekday) };
 }
+
+/** Re-evaluate contextual shortcuts each minute and when returning to the tab. */
+export function subscribeExploreMoment(onChange: () => void): () => void {
+  const interval = window.setInterval(onChange, 60_000);
+  const onVisible = () => { if (document.visibilityState === "visible") onChange(); };
+  window.addEventListener("focus", onChange);
+  document.addEventListener("visibilitychange", onVisible);
+  return () => {
+    window.clearInterval(interval);
+    window.removeEventListener("focus", onChange);
+    document.removeEventListener("visibilitychange", onVisible);
+  };
+}

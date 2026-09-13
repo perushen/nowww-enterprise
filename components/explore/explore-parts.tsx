@@ -20,25 +20,32 @@ export function useAddToBasket() {
   const addToCart = useSession((s) => s.addToCart);
   const [announcement, setAnnouncement] = useState("");
   function add(product: ExploreProduct, merchant: ExploreMerchant) {
-    addToCart({ id: product.id, name: product.name, price: product.price, vendor: merchant.businessName });
-    setAnnouncement(product.name + " added to your basket");
+    if (merchant.proposalOnly) {
+      const message = "This is a proposal storefront. Ordering is not available yet.";
+      useSession.setState({ cartNotice: message });
+      setAnnouncement(message);
+      return;
+    }
+    const result = addToCart({ id: product.id, name: product.name, price: product.price, vendor: merchant.businessName, vendorId: merchant.id, category: product.category });
+    setAnnouncement(result.ok ? product.name + " added to your basket" : result.message);
   }
   return { add, announcement };
 }
 
 /** Where listings are for, with a way to change it. */
 export function PlaceLine({ data }: { data: ExploreData }) {
-  if (!data.hydrated || data.needsPlace || data.changing) return null;
+  if (!data.hydrated) return null;
+  if (data.needsPlace || data.changing) return <p className="explore-place"><MapPin size={15} aria-hidden /><button type="button" onClick={() => document.getElementById("explore-location")?.scrollIntoView({ block: "center", behavior: scrollBehavior() })}>Set your location</button></p>;
   return data.browseAll ? (
     <p className="explore-place">
       <MapPin size={15} aria-hidden />
-      <span>Showing every store, wherever it delivers.</span>
+      <span>Browsing all listed businesses.</span>
       <button type="button" onClick={data.nearMe}>Stores near me</button>
     </p>
   ) : (
     <p className="explore-place">
       <MapPin size={15} aria-hidden />
-      <span>Delivering to <strong>{data.place?.label}</strong></span>
+      <span>Exploring near <strong>{data.place?.label}</strong></span>
       <button type="button" onClick={() => data.setChanging(true)}>Change</button>
     </p>
   );
@@ -46,12 +53,12 @@ export function PlaceLine({ data }: { data: ExploreData }) {
 
 export function PlacePrompt({ data }: { data: ExploreData }) {
   return (
-    <DeliveryLocation
+    <div id="explore-location"><DeliveryLocation
       place={data.place}
       onPick={data.pick}
       onBrowseAll={data.changing ? undefined : data.browseEverything}
       onCancel={data.changing ? () => data.setChanging(false) : undefined}
-    />
+    /></div>
   );
 }
 
@@ -67,9 +74,8 @@ export function LoadState({ data, label = "Finding what’s near you…" }: { da
     );
   }
   return (
-    <div className="empty-panel" role="status">
-      <RefreshCw className="animate-spin" size={24} aria-hidden />
-      <h2>{label}</h2>
+    <div className="explore-loading" role="status" aria-busy="true">
+      <span>{label}</span><div className="explore-skeletons" aria-hidden="true">{[0, 1, 2].map((n) => <div key={n}><i /><b /><em /></div>)}</div>
     </div>
   );
 }

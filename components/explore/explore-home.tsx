@@ -1,30 +1,31 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { LayoutGrid, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { useNoah } from "@/components/agent/use-noah";
 import { detectSafety } from "@/lib/safety";
-import { CATEGORIES, categoryById } from "@/lib/explore/taxonomy";
-import { shortcutsNow } from "@/lib/explore/moment";
-import { MISSIONS, NEEDS, type Mission } from "@/lib/explore/missions";
+import { categoryById } from "@/lib/explore/taxonomy";
+import { shortcutsNow, subscribeExploreMoment } from "@/lib/explore/moment";
+import { NEEDS } from "@/lib/explore/missions";
 import {
   categoriesNamed,
   closestOf,
-  countByCategory,
-  merchantsInCategory,
   merchantsNamed,
   problemFor,
   relevanceFor,
   searchProducts,
   type ExploreMerchant,
 } from "@/lib/explore/match";
+import { CategoryMap } from "./category-map";
+import { MissionComposer } from "./mission-composer";
+import { useExploreFilters } from "./use-explore-filters";
 import { ExploreIcon } from "@/components/explore/icon";
 import { MerchantObject } from "@/components/explore/merchant-object";
 import { ProductObject } from "@/components/explore/product-object";
 import { BasketBar } from "@/components/explore/basket-bar";
 import { ExploreNoah } from "@/components/explore/explore-noah";
-import { useExploreData, type ExploreData } from "@/components/explore/use-explore-data";
+import { useExploreData } from "@/components/explore/use-explore-data";
 import {
   AskNoahRow,
   categoryHref,
@@ -42,12 +43,11 @@ import {
  * Search comes first, because most people arrive knowing roughly what they
  * want, and one box answers a product ("milk"), a store, a category ("coffee")
  * or a problem ("my car won't start"). Below it: five places to start, chosen by
- * the time of day, with the full category map one press away; plain-words "I
- * need…" entry points; what delivers to you; and plans that cross several
+ * the time of day, with a broad category map below; plain-words "I
+ * need…" entry points; businesses around you; and plans that cross several
  * stores. Noah opens in place, knowing what the customer was doing.
  */
 
-const noSubscription = () => () => {};
 const minuteKey = () => String(Math.floor(Date.now() / 60_000));
 const serverKey = () => "";
 const HOME_CONTEXT = "The customer is on the NOWWW Explore page.";
@@ -57,30 +57,25 @@ function previewOf(merchant: ExploreMerchant) {
   return [...merchant.products].sort((a, b) => Number(Boolean(b.imageUrl)) - Number(Boolean(a.imageUrl))).slice(0, 6);
 }
 
-function categoryStatus(categoryId: string, data: ExploreData, counts: Record<string, number>) {
-  const category = categoryById(categoryId);
-  if (category?.journeys) return { text: "Book now", live: true };
-  if (category?.kind === "urgent") return { text: "Emergency numbers", live: true };
-  if (data.needsPlace || data.loading || data.error) return { text: "", live: false };
-  const n = counts[categoryId] ?? 0;
-  return n ? { text: n + (n === 1 ? " store" : " stores"), live: true } : { text: "Not listed yet", live: false };
-}
-
 export function ExploreHome() {
   const data = useExploreData();
   const { add, announcement } = useAddToBasket();
-  const [query, setQuery] = useState("");
-  const [allOpen, setAllOpen] = useState(false);
+  const { params, update } = useExploreFilters();
+  const query = params.get("q") ?? "";
+  const setQuery = (value: string) => update({ q: value || null, shown: null });
+  const allOpen = params.get("categories") === "all";
+  const [visibleStores, setVisibleStores] = useState(6);
+  const [activeContext, setActiveContext] = useState(HOME_CONTEXT);
+  const shownProducts = Math.max(24, Math.min(1000, Number(params.get("shown")) || 24));
   const noah = useNoah({ city: data.place?.label });
   const noahPanel = useRef<HTMLElement>(null);
-  const momentKey = useSyncExternalStore(noSubscription, minuteKey, serverKey);
+  const momentKey = useSyncExternalStore(subscribeExploreMoment, minuteKey, serverKey);
   const shortcuts = momentKey ? shortcutsNow(new Date(Number(momentKey) * 60_000)).shortcuts : [];
 
   const q = query.trim();
   const merchants = data.merchants;
-  const counts = useMemo(() => countByCategory(merchants), [merchants]);
   const closest = useMemo(() => closestOf(merchants), [merchants]);
-  const hits = useMemo(() => (q ? searchProducts(merchants, q) : []), [merchants, q]);
+  const hits = useMemo(() => (q ? searchProducts(merchants, q, 10000) : []), [merchants, q]);
   const stores = useMemo(() => (q ? merchantsNamed(merchants, q) : []), [merchants, q]);
   const named = useMemo(() => (q ? categoriesNamed(q) : []), [q]);
   const problem = q ? problemFor(q) : null;
@@ -92,6 +87,7 @@ export function ExploreHome() {
   function ask(text: string, context = HOME_CONTEXT) {
     const value = text.trim();
     if (!value || noah.loading) return;
+    setActiveContext(context);
     void noah.send(value, { context });
     setQuery("");
     requestAnimationFrame(() => noahPanel.current?.scrollIntoView({ block: "start", behavior: scrollBehavior() }));
@@ -104,6 +100,7 @@ export function ExploreHome() {
           <div>
             <span className="eyebrow">EXPLORE</span>
             <h1>What do you need?</h1>
+            <p className="explore-intro">Food, essentials, services and somewhere to go. Start anywhere.</p>
           </div>
           <PlaceLine data={data} />
         </header>
@@ -113,7 +110,7 @@ export function ExploreHome() {
           className="explore-search"
           onSubmit={(e) => {
             e.preventDefault();
-            if (q && !hits.length && !stores.length) ask(q);
+            document.getElementById("explore-results")?.scrollIntoView({ block: "start", behavior: scrollBehavior() });
           }}
         >
           <label>
@@ -123,7 +120,7 @@ export function ExploreHome() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search products or a problem"
+              placeholder="Milk, a mechanic, a ride…"
               enterKeyHint="search"
               autoComplete="off"
               maxLength={200}
@@ -132,10 +129,10 @@ export function ExploreHome() {
           </label>
         </form>
 
-        {talking && <ExploreNoah noah={noah} context={HOME_CONTEXT} panelRef={noahPanel} />}
+        {talking && <ExploreNoah noah={noah} context={activeContext} panelRef={noahPanel} />}
 
         {q ? (
-          <div className="search-results">
+          <div className="search-results" id="explore-results">
             {danger && <OfficialHelp />}
 
             {problem && problemCategory && (
@@ -180,10 +177,11 @@ export function ExploreHome() {
                   <section className="search-group" aria-labelledby="products-title">
                     <h2 id="products-title">Products · {hits.length}</h2>
                     <ul className="product-objects">
-                      {hits.map((hit) => (
+                      {hits.slice(0, shownProducts).map((hit) => (
                         <ProductObject key={hit.merchant.id + hit.product.id} product={hit.product} merchant={hit.merchant} onAdd={() => add(hit.product, hit.merchant)} />
                       ))}
                     </ul>
+                    {hits.length > shownProducts && <button type="button" className="action-secondary discovery-more" onClick={() => update({ shown: String(shownProducts + 24) })}>Show more products</button>}
                   </section>
                 )}
                 {stores.length > 0 && (
@@ -197,7 +195,7 @@ export function ExploreHome() {
                   </section>
                 )}
                 {!hits.length && !stores.length && (
-                  <p className="search-empty">Nothing {data.located ? "that delivers to you" : "listed"} matches “{q}”.</p>
+                  <p className="search-empty">Nothing listed matches “{q}”.</p>
                 )}
               </>
             )}
@@ -211,40 +209,12 @@ export function ExploreHome() {
           </div>
         ) : (
           <>
-            <section aria-labelledby="for-now-title">
-              <div className="explore-section-title"><h2 id="for-now-title">For right now</h2></div>
-              <div className="explore-shortcuts">
-                {shortcuts.map((s) => (
-                  <Link key={s.label} className="explore-tile" href={categoryHref(s.categoryId, s.subcategoryId)}>
-                    <span className="explore-tile-icon"><ExploreIcon name={s.icon} size={22} /></span>
-                    {s.label}
-                  </Link>
-                ))}
-                {momentKey && (
-                  <button type="button" className="explore-tile" aria-expanded={allOpen} aria-controls="all-categories" onClick={() => setAllOpen(!allOpen)}>
-                    <span className="explore-tile-icon"><LayoutGrid size={22} aria-hidden /></span>
-                    {allOpen ? "Fewer" : "More"}
-                  </button>
-                )}
-              </div>
-              {allOpen && (
-                <nav id="all-categories" className="explore-all" aria-label="All categories">
-                  {CATEGORIES.map((c) => {
-                    const status = categoryStatus(c.id, data, counts);
-                    return (
-                      <Link key={c.id} className="explore-category" href={categoryHref(c.id)}>
-                        <span className="explore-tile-icon"><ExploreIcon name={c.icon} size={20} /></span>
-                        <span>
-                          <strong>{c.label}</strong>
-                          <small>{c.blurb}</small>
-                        </span>
-                        {status.text && <span className={"count" + (status.live ? " is-live" : "")}>{status.text}</span>}
-                      </Link>
-                    );
-                  })}
-                </nav>
-              )}
+            <section aria-labelledby="for-now-title" className="moment-section">
+              <div className="explore-section-title"><h2 id="for-now-title">For right now</h2><span>Chosen for the time of day</span></div>
+              <div className="moment-rail">{shortcuts.map((s) => <Link key={s.label} className="need-chip" href={categoryHref(s.categoryId, s.subcategoryId)}><ExploreIcon name={s.icon} size={18} />{s.label}</Link>)}</div>
             </section>
+            <CategoryMap expanded={allOpen} onToggle={() => update({ categories: allOpen ? null : "all" }, true)} />
+            <MissionComposer selected={params.get("mission") ?? "braai"} onSelect={(id) => update({ mission: id }, true)} data={data} disabled={noah.loading} onPlan={(mission) => ask(mission.prompt, HOME_CONTEXT + " The customer chose the " + mission.title + " plan. Treat each merchant checkout separately and confirm availability before any action.")} />
 
             <section aria-labelledby="need-title">
               <div className="explore-section-title"><h2 id="need-title">I need…</h2></div>
@@ -260,8 +230,8 @@ export function ExploreHome() {
 
             <section aria-labelledby="near-title">
               <div className="explore-section-title">
-                <h2 id="near-title">{data.browseAll ? "Every store" : "Delivers to you"}</h2>
-                {ready && <span>{merchants.length} {merchants.length === 1 ? "store" : "stores"}</span>}
+                <h2 id="near-title">{data.browseAll ? "Meet the businesses" : "Explore around you"}</h2>
+                {ready && <span>{merchants.filter((m) => !m.proposalOnly).length} listed · {merchants.filter((m) => m.proposalOnly).length} pilot previews</span>}
               </div>
               {data.needsPlace || data.changing ? (
                 <PlacePrompt data={data} />
@@ -269,10 +239,10 @@ export function ExploreHome() {
                 <LoadState data={data} />
               ) : merchants.length ? (
                 <div className="merchant-objects">
-                  {merchants.map((m, i) => (
+                  {merchants.slice(0, visibleStores).map((m, i) => (
                     <MerchantObject
                       key={m.id}
-                      hero={i === 0 && Boolean(m.featured)}
+                      hero={i === 0 && Boolean(m.featured) && !m.proposalOnly}
                       merchant={m}
                       kind="commerce"
                       reason={relevanceFor(m, { closestId: closest })}
@@ -280,11 +250,12 @@ export function ExploreHome() {
                       onAdd={add}
                     />
                   ))}
+                  {merchants.length > visibleStores && <button type="button" className="action-secondary" onClick={() => setVisibleStores((n) => n + 6)}>Show more businesses</button>}
                 </div>
               ) : (
                 <div className="category-empty">
-                  <h2>{data.located && data.place ? "Nothing delivers to " + data.place.label + " yet." : "No stores are listed yet."}</h2>
-                  <p>We only show stores that can deliver to you. Try another address, or ask Noah what else is possible.</p>
+                  <h2>{data.located && data.place ? "No businesses listed around " + data.place.label + " yet." : "No stores are listed yet."}</h2>
+                  <p>Listings depend on your location. Delivery coverage is estimated and confirmed when you review a request. Try another address or browse all businesses.</p>
                   <div className="category-empty-actions">
                     <button type="button" className="action-secondary" onClick={() => data.setChanging(true)}>Change address</button>
                     {!data.browseAll && <button type="button" className="action-secondary" onClick={data.browseEverything}>Browse every store</button>}
@@ -293,60 +264,13 @@ export function ExploreHome() {
               )}
             </section>
 
-            <section aria-labelledby="plans-title">
-              <div className="explore-section-title">
-                <h2 id="plans-title">Plans that cross stores</h2>
-                <span>Noah puts them together</span>
-              </div>
-              <div className="mission-grid">
-                {MISSIONS.map((mission) => (
-                  <MissionCard
-                    key={mission.id}
-                    mission={mission}
-                    data={data}
-                    disabled={noah.loading}
-                    onPlan={() => ask(mission.prompt, "The customer chose the “" + mission.title + "” plan on the NOWWW Explore page.")}
-                  />
-                ))}
-              </div>
-            </section>
+
           </>
         )}
 
-        <p role="status" className="sr-only">{announcement}</p>
+        {announcement && <p role="status" className="basket-feedback">{announcement} <Link href="/order?type=GROCERY">Review basket</Link></p>}
         <BasketBar />
       </main>
     </AppShell>
-  );
-}
-
-/**
- * A goal that needs several kinds of business.
- *
- * Each step says whether NOWWW can actually supply it where the customer is, so
- * a braai plan does not imply a butcher that is not listed. Noah is then asked
- * for the whole goal and works with what exists.
- */
-function MissionCard({ mission, data, onPlan, disabled }: { mission: Mission; data: ExploreData; onPlan: () => void; disabled: boolean }) {
-  const known = !data.needsPlace && !data.changing && !data.loading && !data.error;
-  return (
-    <article className="mission-card" aria-labelledby={"mission-" + mission.id}>
-      <span className="explore-tile-icon"><ExploreIcon name={mission.icon} size={22} /></span>
-      <h3 id={"mission-" + mission.id}>{mission.title}</h3>
-      <p>{mission.blurb}</p>
-      <ul className="mission-steps">
-        {mission.steps.map((step) => {
-          const direct = Boolean(categoryById(step.categoryId)?.journeys);
-          const n = known && !direct ? merchantsInCategory(data.merchants, step.categoryId, step.subcategoryId).length : 0;
-          return (
-            <li key={step.label} className={known && (direct || n > 0) ? "is-live" : undefined}>
-              {step.label}
-              {known && <small>{direct ? "Available" : n ? n + (data.located ? " nearby" : " listed") : "Not listed yet"}</small>}
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" className="action-secondary" onClick={onPlan} disabled={disabled}>Plan with Noah</button>
-    </article>
   );
 }

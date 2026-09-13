@@ -1,37 +1,57 @@
 "use client";
-import { Plus } from "lucide-react";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Flame, Package, Plus } from "lucide-react";
 import { formatZar } from "@/lib/utils";
 import type { ExploreMerchant, ExploreProduct } from "@/lib/explore/match";
+import styles from "./merchant-objects.module.css";
 
-/**
- * A product found across stores: what it is, who sells it, what it costs, and
- * one press to add it. The merchant is always named, because the same milk at
- * two shops is two different purchases.
- */
-export function ProductObject({ product, merchant, onAdd }: { product: ExploreProduct; merchant: ExploreMerchant; onAdd: () => void }) {
+/** Keep merchant photography intact and reserve a stable frame when it is absent or unavailable. */
+export function OfferingArt({ product, compact = false }: { product: ExploreProduct; compact?: boolean }) {
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  const showImage = Boolean(product.imageUrl && product.imageUrl !== failedSource);
   return (
-    <li className="product-object">
-      <span className="product-object-art" aria-hidden>
-        {product.imageUrl
-          /* eslint-disable-next-line @next/next/no-img-element -- next/image would proxy and cache the merchant's imagery onto our infrastructure; referencing it leaves it under their control */
-          ? <img src={product.imageUrl} alt="" loading="lazy" />
-          : product.name.trim().charAt(0).toUpperCase()}
-      </span>
-      <div className="product-object-body">
+    <span className={styles.art + (compact ? " " + styles.compactArt : "")} aria-hidden="true">
+      {showImage ? (
+        // eslint-disable-next-line @next/next/no-img-element -- merchant-owned catalogue imagery can change independently of deployment
+        <img src={product.imageUrl!} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedSource(product.imageUrl!)} />
+      ) : (
+        <span className={styles.artFallback}>
+          <Package size={compact ? 23 : 30} strokeWidth={1.35} />
+          {!compact && <span>Image unavailable</span>}
+        </span>
+      )}
+      {product.servedHot && !compact && <span className={styles.hotBadge}><Flame size={12} /> Served hot</span>}
+    </span>
+  );
+}
+
+/** The seller stays visible: the same product at another merchant is a separate purchase. */
+export function ProductObject({ product, merchant, onAdd }: { product: ExploreProduct; merchant: ExploreMerchant; onAdd: () => void }) {
+  const demo = merchant.proposalOnly === true;
+  return (
+    <li className={styles.product}>
+      <OfferingArt product={product} compact />
+      <div className={styles.productBody}>
         <strong>{product.name}</strong>
-        <span>
-          {merchant.businessName}
-          {typeof merchant.distanceKm === "number" && " · " + merchant.distanceKm + " km"}
-          {product.servedHot && " · Served hot"}
+        <Link href={"/merchants/" + encodeURIComponent(merchant.id)}>{merchant.businessName}</Link>
+        <span className={styles.productDetail}>
+          {demo ? "Pilot preview · Ordering unavailable" : product.servedHot ? "Served hot" : product.aisle || "Listed by merchant"}
+          {!demo && typeof merchant.distanceKm === "number" && " · " + merchant.distanceKm + " km away"}
         </span>
       </div>
-      <span className="product-object-price">
+      <span className={styles.price}>
         {formatZar(product.price)}
-        {product.priceConfirmed === false && <small>indicative</small>}
+        {(product.priceConfirmed === false || demo) && <small>Indicative price</small>}
       </span>
-      <button type="button" className="product-object-add" aria-label={"Add " + product.name + " from " + merchant.businessName + " to basket"} onClick={onAdd}>
-        <Plus size={18} aria-hidden />
-      </button>
+      {demo ? (
+        <Link className={styles.add} href={"/merchants/" + encodeURIComponent(merchant.id)} aria-label={"View " + product.name + " in " + merchant.businessName + " pilot preview"}><ArrowUpRight size={19} aria-hidden="true" /></Link>
+      ) : (
+        <button type="button" className={styles.add} aria-label={"Add " + product.name + " from " + merchant.businessName + " to basket"} onClick={onAdd}>
+          <Plus size={19} aria-hidden="true" />
+        </button>
+      )}
     </li>
   );
 }

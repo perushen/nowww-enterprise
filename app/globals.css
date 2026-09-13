@@ -506,3 +506,88 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 @media(max-width:560px){.mission-grid{grid-template-columns:1fr}}
 /* A grid track sized by its content lets a wide preview rail push the page sideways. */
 .merchant-objects{grid-template-columns:minmax(0,1fr)}.merchant-object,.search-results>*,.explore-page section{min-width:0}
+
+/* Explore discovery: quiet category colour, connected plans and product-first browsing. */
+.explore-intro{margin:12px 0 0;font-size:15px;line-height:1.5;color:var(--muted);max-width:56ch}
+.explore-top{padding-top:38px}
+.explore-top h1{font-size:clamp(34px,4.5vw,56px)}
+.explore-search label button{width:44px;height:44px;flex-shrink:0}
+.explore-page :is(a,button,select):focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.moment-section .explore-section-title{margin-top:10px;margin-bottom:10px}
+.moment-section .explore-section-title h2{font-size:13px;color:var(--muted)}
+.moment-rail{display:flex;gap:8px;overflow-x:auto;padding:3px 2px 6px;min-height:54px;scrollbar-width:thin}
+.moment-rail .need-chip{background:transparent;border-color:var(--border-strong);padding-inline:18px}
+.category-map-section .explore-section-title{margin-top:22px}
+.category-map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.category-door,.category-discovery{--category-tone:var(--intent)}
+[data-category="food-drink"]{--category-tone:var(--peach)}
+[data-category="grocery"],[data-category="fresh-produce"]{--category-tone:var(--mint)}
+[data-category="automotive"],[data-category="electronics"],[data-category="mobility"]{--category-tone:var(--blue)}
+[data-category="pharmacy"],[data-category="health"]{--category-tone:var(--mint)}
+[data-category="beauty"],[data-category="flowers-gifts"],[data-category="fashion"]{--category-tone:var(--rose)}
+[data-category="home"],[data-category="services"],[data-category="things-to-do"]{--category-tone:var(--peach)}
+[data-category="travel"],[data-category="safety"]{--category-tone:var(--blue)}
+.category-door{position:relative;display:flex;align-items:center;min-height:126px;padding:20px 16px;overflow:hidden;border-radius:16px;background:color-mix(in srgb,var(--category-tone) 56%,var(--surface));border:1px solid color-mix(in srgb,var(--category-tone) 52%,var(--border));transition:background .18s,transform .18s,border-color .18s;isolation:isolate}
+.category-door:hover{transform:translateY(-2px);border-color:var(--accent);background:color-mix(in srgb,var(--category-tone) 80%,var(--surface))}
+.category-door-copy{position:relative;z-index:2;max-width:70%}
+.category-door strong{display:block;font-size:16px;line-height:1.25;font-weight:550;letter-spacing:-.025em}
+.category-door small{display:block;font-size:11px;color:var(--muted);line-height:1.4;margin-top:7px;max-width:17ch}
+.category-door-art{position:absolute;right:12px;bottom:20px;display:grid;place-items:center;width:70px;height:70px;transform:rotate(-9deg);color:var(--text);opacity:.72}
+.category-door-art::before{content:"";position:absolute;inset:5px -10px -12px 8px;z-index:-1;border-radius:40% 60% 42% 58%;background:color-mix(in srgb,var(--category-tone) 72%,transparent);transform:rotate(20deg)}
+.category-door-art svg{stroke-width:1.35;filter:drop-shadow(0 4px 0 color-mix(in srgb,var(--surface) 70%,transparent))}
+.category-door-arrow{position:absolute;right:13px;top:13px;opacity:.55}
+.category-map-toggle{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:48px;font-size:13px;color:var(--accent);margin-top:6px}
+.category-map-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.mission-composer{margin-top:26px;padding:26px 28px;border-radius:22px;border:1px solid var(--border-strong);background:var(--surface)}
+.mission-intro h2{font-size:clamp(24px,3vw,32px);font-weight:500;letter-spacing:-.04em;margin:8px 0 5px}
+.mission-intro p{font-size:14px;color:var(--muted);margin:0}
+.mission-intro .eyebrow{font-size:10px;letter-spacing:.11em;color:var(--accent)}
+.mission-switch{display:flex;gap:8px;overflow-x:auto;margin:20px 0 22px;padding:3px 2px 5px;scrollbar-width:thin}
+.mission-switch button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 15px;white-space:nowrap;font-size:13px;border:1px solid var(--border-strong);border-radius:12px;color:var(--muted)}
+.mission-switch button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.mission-route{display:flex;gap:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:18px 0}
+.mission-stop{display:grid;grid-template-columns:1fr auto;align-content:start;position:relative;flex:1;min-width:0;min-height:102px;padding:0 16px;border-right:1px solid var(--border);gap:5px}
+.mission-stop:first-child{padding-left:0}.mission-stop:last-child{border:0;padding-right:0}
+.mission-stop-number{font-family:var(--font-geist-mono),monospace;font-size:10px;letter-spacing:.06em;color:var(--muted);grid-column:1/-1;margin-bottom:6px}
+.mission-stop strong{font-size:14px;letter-spacing:-.02em;font-weight:500;grid-column:1/-1}
+.mission-stop small{font-size:11px;color:var(--muted);line-height:1.45;align-self:center}
+.mission-stop>svg{color:var(--accent);align-self:center}.mission-stop:hover strong{text-decoration:underline;text-underline-offset:4px}
+.mission-footer{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:18px}
+.mission-footer p{font-size:12px;line-height:1.55;color:var(--muted);max-width:49ch;margin:0}
+.mission-footer button{white-space:nowrap;min-height:46px;flex-shrink:0}
+.category-discovery .category-back{gap:6px}.category-back>span{color:var(--text)}
+.category-discovery .category-hero{position:relative;justify-content:space-between;min-height:190px;padding:30px 32px;margin:4px 0 12px;border-radius:20px;background:color-mix(in srgb,var(--category-tone) 52%,var(--surface));overflow:hidden}
+.category-discovery .category-hero h1{font-size:clamp(32px,4vw,48px);margin:10px 0}
+.category-discovery .category-hero p{max-width:42ch;font-size:15px;line-height:1.5}
+.category-discovery .category-hero .eyebrow{font-size:10px}
+.category-discovery .category-hero-icon{width:130px;height:130px;background:color-mix(in srgb,var(--category-tone) 80%,transparent);border-radius:40% 60% 54% 46%;color:var(--text);transform:rotate(-8deg);margin-right:10px}
+.category-discovery .category-hero-icon svg{stroke-width:1.3}
+.category-journeys p{align-self:center;font-size:12px;color:var(--muted)}
+.category-discovery .aisle-chips{padding-block:8px 14px;margin-bottom:0}
+.category-discovery .aisle-chips button{min-height:44px}
+.discovery-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding:12px 0 18px;margin-bottom:8px}
+.discovery-view{display:flex;align-items:center;padding:4px;background:var(--surface);border:1px solid var(--border);border-radius:13px}
+.discovery-view button{padding:9px 15px;min-height:44px;font-size:13px;border-radius:9px;color:var(--muted)}
+.discovery-view button[aria-pressed=true]{background:var(--intent);color:var(--accent);font-weight:500}
+.discovery-filters{display:flex;gap:8px;align-items:center}.discovery-filters .need-chip{border-radius:12px}
+.discovery-filters .need-chip[aria-pressed=true]{background:var(--intent)}
+.discovery-filters select{min-height:44px;max-width:190px;font-size:12px;background:var(--surface);color:var(--text);border:1px solid var(--border);padding:0 12px;border-radius:12px}
+.discovery-products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.discovery-more{margin:18px auto;display:flex;min-height:44px}
+.basket-feedback{font-size:13px;padding:14px 16px;background:var(--intent);border:1px solid var(--border);border-radius:12px;margin:16px 0;line-height:1.6}
+.basket-feedback a{text-decoration:underline;text-underline-offset:3px;white-space:nowrap;margin-left:8px;color:var(--accent)}
+.basket-bar>div{min-width:0;flex:1}.basket-bar p{font-size:11px;line-height:1.4;margin:2px 0 0}
+.explore-loading{padding:24px 0;font-size:13px;color:var(--muted)}
+.explore-skeletons{display:grid;gap:12px;margin-top:14px}
+.explore-skeletons>div{height:145px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:18px;display:grid;grid-template-columns:50px 1fr;gap:12px}
+.explore-skeletons i,.explore-skeletons b,.explore-skeletons em{background:var(--border);border-radius:10px;display:block}.explore-skeletons i{width:48px;height:48px}.explore-skeletons b{height:20px;width:50%;align-self:center}.explore-skeletons em{grid-column:1/-1;height:32px}
+@media(min-width:1100px){.explore-top .explore-place{max-width:340px;justify-content:flex-end}.explore-page .search-results .product-objects{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1023px){.category-map{grid-template-columns:repeat(4,minmax(0,1fr))}.category-door{min-height:125px;padding:16px 12px;align-items:flex-start}.category-door-art{width:44px;height:44px;bottom:10px;right:10px}.category-door-art svg{width:36px;height:36px}.category-door small{display:none}.category-door strong{font-size:14px}.category-door-copy{max-width:85%}.discovery-products{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.explore-top{padding-top:22px}.explore-intro{font-size:13px;max-width:34ch}.explore-top h1{font-size:36px}.explore-section-title{gap:8px;flex-wrap:wrap}.explore-section-title h2{font-size:19px}.explore-section-title>span{font-size:11px}.moment-section .explore-section-title>span{font-size:10px}.category-map{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.category-door{min-height:84px;align-items:center;padding:14px 12px}.category-door strong{font-size:14px;max-width:11ch}.category-door-copy{max-width:72%}.category-door-art{width:48px;height:48px;bottom:15px;right:6px;opacity:.65}.category-door-art svg{width:34px;height:34px}.category-door-arrow{width:11px;right:8px;top:8px}.category-map-toggle{font-size:12px;gap:6px}.mission-composer{padding:20px 16px;margin-top:20px;border-radius:18px}.mission-intro h2{font-size:28px}.mission-intro p{font-size:13px}.mission-intro .eyebrow{font-size:9px}.mission-switch{margin:16px 0}.mission-switch button{padding-inline:12px;font-size:12px}.mission-route{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:0}.mission-stop{grid-template-columns:26px 1fr auto;min-height:64px;align-items:center;align-content:center;padding:10px 0;border-right:0;border-bottom:1px solid var(--border);column-gap:10px;row-gap:2px}.mission-stop-number{grid-column:1;grid-row:1/3;margin:0}.mission-stop strong{grid-column:2;grid-row:1;font-size:14px}.mission-stop small{grid-column:2;grid-row:2;font-size:10px}.mission-stop>svg{grid-column:3;grid-row:1/3}.mission-footer{flex-direction:column;align-items:stretch;gap:12px;padding-top:14px}.mission-footer button{justify-content:center}.mission-footer p{font-size:11px}.category-discovery .category-hero{padding:24px 18px;min-height:155px}.category-discovery .category-hero h1{font-size:32px}.category-discovery .category-hero p{font-size:13px;max-width:25ch}.category-discovery .category-hero-icon{width:80px;height:80px;margin:0 0 0 8px}.category-discovery .category-hero-icon svg{width:48px;height:48px}.category-discovery .category-hero .eyebrow{font-size:8px}.discovery-controls{gap:12px;padding-block:12px}.discovery-view{width:100%}.discovery-view button{flex:1;padding-inline:10px;font-size:12px}.discovery-filters{width:100%;justify-content:space-between}.discovery-filters select{max-width:180px}.basket-bar{gap:8px;padding-left:12px}.basket-bar p{font-size:10px}.basket-bar .action-primary{font-size:12px}.explore-page .search-results .product-objects{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.category-door,.explore-tile{transition:none}.category-door:hover,.explore-tile:hover{transform:none}}
+
+[data-theme="dark"] .category-door{background:color-mix(in srgb,var(--category-tone) 9%,var(--surface));border-color:var(--border)}
+[data-theme="dark"] .category-door:hover{background:color-mix(in srgb,var(--category-tone) 16%,var(--surface));border-color:var(--accent)}
+[data-theme="dark"] .category-door-art::before{background:color-mix(in srgb,var(--category-tone) 12%,transparent)}
+[data-theme="dark"] .category-discovery .category-hero{background:color-mix(in srgb,var(--category-tone) 10%,var(--surface))}
+[data-theme="dark"] .category-discovery .category-hero-icon{background:color-mix(in srgb,var(--category-tone) 12%,transparent)}
