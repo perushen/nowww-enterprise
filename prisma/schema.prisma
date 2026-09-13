@@ -154,6 +154,7 @@ model Booking {
   user                  User           @relation(fields: [userId], references: [id])
   driver                Driver?        @relation(fields: [driverId], references: [id])
   paymentEvents         PaymentEvent[]
+  paystackAttempt       PaystackAttempt?
   /// When this booking first became claimable. Dispatch is given a budget from
   /// here, after which the platform stops pretending a driver is coming.
   dispatchOpenedAt      DateTime?
@@ -566,4 +567,22 @@ enum PaymentStatus {
   PAID
   FAILED
   REFUNDED
+}
+
+/// One provider reference per booking prevents duplicate checkout and refund requests.
+model PaystackAttempt {
+  id                String   @id @default(cuid())
+  bookingId         String   @unique
+  booking           Booking  @relation(fields: [bookingId], references: [id])
+  reference         String   @unique
+  amountCents       Int
+  currency          String   @default("ZAR")
+  mode              String
+  status            String   @default("INITIALIZING")
+  checkoutUrl       String?
+  transactionId     String?  @unique
+  refundId          String?  @unique
+  refundStatus      String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }

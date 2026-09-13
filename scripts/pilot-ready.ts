@@ -103,11 +103,11 @@ async function main() {
     `adminLocked=${ent.adminLocked}`,
   );
   gate(
-    "health.stripe",
+    "health.payments",
     "blocker",
-    "Stripe configured",
-    flags.stripe === true && ent.stripeWebhookConfigured === true,
-    `stripe=${flags.stripe} webhook=${ent.stripeWebhookConfigured}`,
+    "Selected payments configured",
+    ent.paymentsConfigured === true && ent.paymentWebhookConfigured === true,
+    `provider=${ent.paymentProvider} configured=${ent.paymentsConfigured} webhook=${ent.paymentWebhookConfigured}`,
   );
   gate(
     "health.supabase",
@@ -230,8 +230,8 @@ async function main() {
     gate(
       "pay.providers",
       "blocker",
-      "Checkout providers (stripe, no ozow)",
-      res.ok && available.includes("stripe") && !available.includes("ozow"),
+      "Checkout provider configured",
+      res.ok && (available.includes("paystack") || available.includes("stripe")) && !available.includes("ozow"),
       available.join(","),
     );
   }

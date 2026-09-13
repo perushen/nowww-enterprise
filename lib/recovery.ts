@@ -105,6 +105,16 @@ export async function requestRefund(
     bookingId, event: "REFUND_REQUESTED", actorType: "SYSTEM", metadata: { reason },
   });
 
+  const booking = await prisma.booking.findUnique({where:{id:bookingId}});
+  if (booking?.paymentProvider === "paystack") {
+    try {
+      const { requestPaystackRefund } = await import("@/lib/paystack-payments");
+      return await requestPaystackRefund(bookingId);
+    } catch {
+      await recordBookingEvent({bookingId,event:"REFUND_FAILED",actorType:"SYSTEM",metadata:{provider:"paystack",reason:"Refund not yet verified; recovery will reconcile the same request."}});
+      return false;
+    }
+  }
   if (!paymentIntentId || !hasStripe()) {
     await recordBookingEvent({
       bookingId, event: "REFUND_FAILED", actorType: "SYSTEM",

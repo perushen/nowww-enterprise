@@ -1,4 +1,5 @@
 "use client";
+import { safeCheckoutUrl } from "@/lib/checkout-url";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -105,7 +106,7 @@ function ReviewRequest() {
       }
       if (typeof payment.url !== "string" || !payment.url) throw new Error("Payment could not be opened");
       clearCart();
-      window.location.href = payment.url;
+      window.location.href = safeCheckoutUrl(payment.url, payment.provider);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not place this order");
     } finally { setBusy(false); }

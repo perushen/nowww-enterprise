@@ -1,4 +1,5 @@
 "use client";
+import { safeCheckoutUrl } from "@/lib/checkout-url";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
@@ -29,9 +30,9 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   try{
    const result=bookingId?{bookingId,paymentStatus:"UNPAID"}:await request("/api/transport/confirm",{token:review.token,confirmed:true});setBookingId(result.bookingId);
    if(result.paymentStatus==="PAID"){window.location.assign("/track/"+result.bookingId);return;}
-   const payment=await request("/api/checkout",{bookingId:result.bookingId,provider:"stripe"});
-   const url=new URL(payment.url);if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com")throw new Error("Checkout unavailable. Continue from Orders.");
-   window.location.assign(url.href);
+   const payment=await request("/api/checkout",{bookingId:result.bookingId,provider:"auto"});
+   const url=safeCheckoutUrl(payment.url,payment.provider);
+   window.location.assign(url);
   }catch(e){setError(e instanceof Error?e.message:"Request failed");}finally{setBusy(false);}
  }
  return <AppShell><main id="main-content" className="container-app pb-24"><div className="page-intro"><span className="eyebrow">{service==="RIDE"?"YOUR NEXT JOURNEY":"FROM HERE TO THERE"}</span><h1>{service==="RIDE"?"Where to next?":"Send a parcel."}</h1><p>Choose your route. Review the fare. Follow your General from pickup to arrival.</p></div><div className="ride-layout"><section className="surface-panel p-6 sm:p-8"><div className="space-y-5">

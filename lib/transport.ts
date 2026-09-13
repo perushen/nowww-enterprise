@@ -1,3 +1,4 @@
+import { paymentMode, hasPayments } from "@/lib/env";
 import { freshLocation, nearPickup } from "@/lib/dispatch";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
@@ -15,7 +16,8 @@ export function validPlace(value: unknown): value is Place {
   return !!p && typeof p.address === "string" && p.address.trim().length >= 3 && p.address.length <= 300 && typeof p.lat === "number" && Number.isFinite(p.lat) && Math.abs(p.lat)<=90 && typeof p.lng === "number" && Number.isFinite(p.lng) && Math.abs(p.lng)<=180;
 }
 export function testTransportMode() {
-  if (process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_")) return true;
+  if (paymentMode() === "test") return true;
+  if (!hasPayments()) throw new Error("Payments are not configured. No request has been created.");
   if (process.env.NOWWW_LIVE_TRANSPORT !== "true") throw new Error("Live transport is not enabled. Pilot area and fares must be approved first.");
   return false;
 }

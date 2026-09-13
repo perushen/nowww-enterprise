@@ -1,7 +1,7 @@
 import { resolveIdentity } from "@/lib/auth/identity";
 import { confirmQuote, verifyQuote } from "@/lib/agent-commerce";
 import { jsonError, jsonOk } from "@/lib/api";
-import { hasStripe } from "@/lib/env";
+import { hasPayments } from "@/lib/env";
 export const runtime = "nodejs";
 export async function POST(req: Request) {
   const identity = await resolveIdentity(req);
@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     if (body?.confirmed !== true) return jsonError("Confirm the collection order before continuing.", 400);
-    if (!hasStripe()) return jsonError("Card checkout is unavailable. No order has been created.", 503);
+    if (!hasPayments()) return jsonError("Card checkout is unavailable. No order has been created.", 503);
     const quote = verifyQuote(body.token, identity.userId);
     const booking = await confirmQuote(quote);
     return jsonOk({ bookingId: booking.id, paymentStatus: booking.paymentStatus });

@@ -1,4 +1,5 @@
 "use client";
+import { safeCheckoutUrl } from "@/lib/checkout-url";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AddressSearch } from "@/components/map/address-search";
@@ -58,10 +59,9 @@ export function CommerceBasket({ products }: { products: CommerceProduct[] }) {
       const result = bookingId ? { bookingId, paymentStatus: "UNPAID" } : await request("/api/agent/confirm",{ token:review.token, confirmed:true });
       setBookingId(result.bookingId);
       if (result.paymentStatus === "PAID") { window.location.assign("/orders"); return; }
-      const payment = await request("/api/checkout",{ bookingId:result.bookingId, provider:"stripe" });
-      const url = new URL(payment.url);
-      if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com") throw new Error("Checkout returned an unexpected address. Open Orders to continue.");
-      window.location.assign(url.href);
+      const payment = await request("/api/checkout",{ bookingId:result.bookingId, provider:"auto" });
+      const url = safeCheckoutUrl(payment.url, payment.provider);
+      window.location.assign(url);
     } catch(e) { setError(e instanceof Error ? e.message : "Checkout could not start."); }
     finally { setBusy(false); }
   }

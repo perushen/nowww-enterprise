@@ -1,7 +1,7 @@
 import { resolveIdentity } from "@/lib/auth/identity";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { appUrl, stripeMode } from "@/lib/env";
+import { appUrl, paymentMode, paymentProvider } from "@/lib/env";
 import { getErrorMessage } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
 import {
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/checkout
- * body: { bookingId: string, provider?: "stripe" | "demo" | "auto" }
+ * body: { bookingId: string, provider?: "stripe" | "paystack" | "demo" | "auto" }
  *
  * Returns:
  *  - stripe: { mode: "stripe", url }
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid payment provider" }, { status: 400 });
   }
   const requestedProvider = typeof body?.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
-  if (!["auto", "stripe", "demo"].includes(requestedProvider)) {
+  if (!["auto", "stripe", "paystack", "demo"].includes(requestedProvider)) {
     return NextResponse.json({ error: "Unsupported payment provider", available: availablePaymentProviders() }, { status: 400 });
   }
 
@@ -87,7 +87,9 @@ export async function POST(req: Request) {
       });
     }
 
-    const provider = resolveProvider(requestedProvider);
+    // Existing checkouts keep their original provider across a platform switch.
+    const provider = booking.paymentProvider === "paystack" ? "paystack"
+      : booking.stripeSessionId ? "stripe" : resolveProvider(requestedProvider);
     const available = availablePaymentProviders();
 
     if (provider === "demo") {
@@ -105,6 +107,10 @@ export async function POST(req: Request) {
       });
     }
 
+    if (provider === "paystack") {
+      const { createPaystackCheckout } = await import("@/lib/paystack-payments");
+      return NextResponse.json({ mode: "paystack", provider, available, ...await createPaystackCheckout(bookingId) });
+    }
     const { session, reused } = await createStripeCheckout(bookingId);
     if (!session.url) {
       return NextResponse.json(
@@ -137,7 +143,8 @@ export async function POST(req: Request) {
 export async function GET() {
   return NextResponse.json({
     available: availablePaymentProviders(),
-    mode: stripeMode(),
+    provider: paymentProvider(),
+    mode: paymentMode(),
     currency: "zar",
   });
 }

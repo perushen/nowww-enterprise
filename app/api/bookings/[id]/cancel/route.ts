@@ -24,6 +24,10 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   const actorType=actor.role==="ADMIN"?"OPERATOR":"CUSTOMER";
   if(booking.status!=="CANCELLED")await recordBookingEvent({bookingId:id,event:"CANCELLED",actorType,actorId:actor.userId,previousState:booking.status,nextState:"CANCELLED",metadata:{hadDriver:Boolean(booking.driverId),paymentStatus:booking.paymentStatus}});
   if(booking.paymentStatus==="PAID"){
+   if (booking.paymentProvider === "paystack") {
+    const { requestPaystackRefund } = await import("@/lib/paystack-payments");
+    await requestPaystackRefund(id);
+   } else {
    if(!booking.stripePaymentIntentId)throw new Error("Order cancelled. Refund needs support: payment reference is unavailable.");
    const base=(booking.aiAgentLog&&typeof booking.aiAgentLog==="object"&&!Array.isArray(booking.aiAgentLog))?booking.aiAgentLog:{};
    await prisma.booking.update({where:{id},data:{aiAgentLog:{...base,refund:{status:"requested",requestedAt:new Date().toISOString()}}}});
@@ -38,6 +42,7 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
     await recordBookingEvent({bookingId:id,event:"REFUND_FAILED",actorType:"PROVIDER",actorId:refund.id,previousState:"PAID",metadata:{providerStatus:refund.status||"pending"}});
    }
   }
+   }
   const {notifyBookingLifecycle}=await import("@/lib/notifications");
   await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type});
   return jsonOk({booking:await prisma.booking.findUnique({where:{id}})});

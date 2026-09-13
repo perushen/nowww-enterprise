@@ -2,9 +2,9 @@ import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
-import { appUrl, hasStripe } from "@/lib/env";
+import { appUrl, hasStripe, hasPaystack, paymentProvider } from "@/lib/env";
 
-export type PaymentProvider = "stripe" | "demo" | "auto";
+export type PaymentProvider = "stripe" | "paystack" | "demo" | "auto";
 
 function mergeAgentLog(
   existing: unknown,
@@ -17,20 +17,21 @@ function mergeAgentLog(
   return { ...base, ...patch };
 }
 
-export function availablePaymentProviders(): Array<"stripe" | "demo"> {
-  const list: Array<"stripe" | "demo"> = [];
-  if (hasStripe()) list.push("stripe");
+export function availablePaymentProviders(): Array<"stripe" | "paystack" | "demo"> {
+  const list: Array<"stripe" | "paystack" | "demo"> = [];
+  if (paymentProvider() === "paystack") { if (hasPaystack()) list.push("paystack"); }
+  else if (hasStripe()) list.push("stripe");
   if (isLocalDemoAllowed()) list.push("demo");
   return list;
 }
 
 export function resolveProvider(
   requested?: string | null,
-): "stripe" | "demo" {
+): "stripe" | "paystack" | "demo" {
   const r = (requested || "auto").toLowerCase();
   const available = availablePaymentProviders();
   if (r === "auto" && available.length) return available[0];
-  if ((r === "stripe" || r === "demo") && available.includes(r)) return r;
+  if ((r === "stripe" || r === "paystack" || r === "demo") && available.includes(r)) return r;
   throw new Error("Payment provider unavailable");
 }
 
@@ -39,7 +40,7 @@ export async function markBookingPaid(opts: {
   bookingId: string;
   stripeSessionId?: string;
   stripePaymentIntentId?: string | null;
-  mode: "demo" | "stripe" | "webhook" | "proposal";
+  mode: "demo" | "stripe" | "webhook" | "proposal" | "paystack";
   provider?: string;
 }) {
   if (opts.mode === "demo" && !isLocalDemoAllowed()) throw new Error("Demo payments disabled");
@@ -122,6 +123,8 @@ export async function markBookingPaid(opts: {
     },
   });
 
+  if (updated.status === "CANCELLED") return updated;
+
   // Fan-out: customer + stores + Generals
   try {
     const { notifyPaymentReceived } = await import("@/lib/notifications");
@@ -185,6 +188,7 @@ export async function createStripeCheckout(bookingId: string) {
   if (booking.paymentStatus === "PAID") throw new Error("Already paid");
   if (["CANCELLED", "COMPLETED"].includes(booking.status) || booking.paymentStatus === "REFUNDED") throw new Error("Order is closed");
 
+  if (booking.paymentProvider === "paystack") throw new Error("This order uses Paystack.");
   const stripe = getStripe();
   const amountCents = booking.totalCents ?? Math.round(booking.total * 100);
   if (!Number.isSafeInteger(amountCents) || amountCents < 50) {
@@ -559,7 +563,7 @@ export class PaymentMismatchError extends Error {
 /** Provider-verified settlement must match the persisted booking. */
 export async function validatePaidSession(session: Stripe.Checkout.Session, bookingId: string) {
   const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
-  if (!booking || session.payment_status !== "paid" ||
+  if (!booking || booking.paymentProvider === "paystack" || session.payment_status !== "paid" ||
     session.metadata?.bookingId !== booking.id ||
     session.metadata?.userId !== booking.userId ||
     (booking.stripeSessionId && booking.stripeSessionId !== session.id) ||

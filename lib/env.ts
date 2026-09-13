@@ -3,6 +3,7 @@ export type IntegrationFlags = {
   ai: boolean;
   supabase: boolean;
   stripe: boolean;
+  paystack: boolean;
   mapbox: boolean;
 };
 
@@ -30,6 +31,26 @@ export function stripeMode(): "test" | "live" | "unset" {
 
 export function hasStripe() {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+}
+
+export function paymentProvider(): "stripe" | "paystack" {
+  return process.env.PAYMENT_PROVIDER === "paystack" ? "paystack" : "stripe";
+}
+export function paystackMode(): "test" | "live" | "unset" {
+  const key = process.env.PAYSTACK_SECRET_KEY?.trim();
+  if (key?.startsWith("sk_test_")) return "test";
+  if (key?.startsWith("sk_live_")) return "live";
+  return "unset";
+}
+export function hasPaystack() {
+  const mode = paystackMode();
+  return mode === "test" || (mode === "live" && process.env.PAYSTACK_LIVE_ENABLED === "true");
+}
+export function hasPayments() {
+  return paymentProvider() === "paystack" ? hasPaystack() : hasStripe();
+}
+export function paymentMode() {
+  return paymentProvider() === "paystack" ? paystackMode() : stripeMode();
 }
 
 export function hasMapbox() {
@@ -74,6 +95,7 @@ export function integrationFlags(): IntegrationFlags {
     ai: hasAi(),
     supabase: hasSupabase(),
     stripe: hasStripe(),
+    paystack: hasPaystack(),
     mapbox: hasMapbox(),
   };
 }
@@ -125,11 +147,9 @@ export function milestoneReport(): Milestone[] {
     },
     {
       id: "stripe",
-      title: "Stripe Checkout + webhooks",
-      status: f.stripe ? "done" : "partial",
-      detail: f.stripe
-        ? "Stripe keys set (add webhook secret in prod)"
-        : "Demo pay works without keys",
+      title: "Payment checkout + webhooks",
+      status: "partial",
+      detail: hasPayments() ? `${paymentProvider()} configured in ${paymentMode()} mode; verify account activation and webhooks` : `Configure ${paymentProvider()} before accepting orders`,
     },
     {
       id: "supabase",
@@ -200,6 +220,7 @@ export function validateEnv(strict = false): {
   const optional = [
     "GOOGLE_CLOUD_PROJECT",
     "NEXT_PUBLIC_MAPBOX_TOKEN",
+    "PAYSTACK_SECRET_KEY",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
     "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",

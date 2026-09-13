@@ -1,3 +1,5 @@
+> Latest payment provider: [Paystack South Africa setup and handover](docs/PAYSTACK_SETUP.md). Owner approved Paystack for OM3GA HOLDINGS (PTY) LTD. Account activation and private credentials are still required; no live payment certification.
+
 > Latest authentication diagnosis and outstanding Supabase settings: [13 September magic-link handover](docs/MAGIC_LINK_FIX_2026-09-13.md). Company SSO removed; live email sign-in is not yet verified end to end.
 
 > Latest payment fixes and South African account activation blocker: [13 September payment handover](docs/PAYMENT_READINESS_2026-09-13.md). Stripe remains in test mode; live payments are not enabled.

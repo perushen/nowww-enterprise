@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { integrationFlags, milestoneReport, stripeMode, validateEnv } from "@/lib/env";
+import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProvider, hasPayments, validateEnv } from "@/lib/env";
 import { credentialSource } from "@/lib/ai/vertex";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
 import { pilotConfig } from "@/lib/pilot-config";
@@ -71,6 +71,10 @@ export async function GET() {
     // Whether production is taking real money. Derived from the key prefix; no
     // part of any key is returned.
     stripeMode: stripeMode(),
+    paymentProvider: paymentProvider(),
+    paymentMode: paymentMode(),
+    paymentsConfigured: hasPayments(),
+    paymentWebhookConfigured: paymentProvider() === "paystack" ? hasPayments() && process.env.PAYSTACK_WEBHOOK_CONFIGURED === "true" : Boolean(process.env.STRIPE_WEBHOOK_SECRET),
     // How Vertex authenticates, so a silent fallback to keyword search can be
     // diagnosed without reading runtime logs. An enum, never a credential.
     vertexAuth: credentialSource(),
@@ -81,11 +85,11 @@ export async function GET() {
       ...env.hazards,
       // A live key makes transport pricing refuse to quote unless the pilot area
       // and fares have been signed off, so the two must move together.
-      ...(stripeMode() === "live" && process.env.NOWWW_LIVE_TRANSPORT !== "true"
-        ? ["STRIPE_SECRET_KEY is live but NOWWW_LIVE_TRANSPORT is not true — every delivery and ride quote will refuse, because live fares have not been approved"]
+      ...(paymentMode() === "live" && process.env.NOWWW_LIVE_TRANSPORT !== "true"
+        ? ["The selected payment key is live but NOWWW_LIVE_TRANSPORT is not true — every delivery and ride quote will refuse, because live fares have not been approved"]
         : []),
-      ...(stripeMode() === "test"
-        ? ["STRIPE_SECRET_KEY is a test key — checkout completes but no real money moves"]
+      ...(paymentMode() === "test"
+        ? ["The selected payment key is a test key — checkout completes but no real money moves"]
         : []),
       ...(publicAdmin
         ? [

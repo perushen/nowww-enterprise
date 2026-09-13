@@ -1,6 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Place, RoadRoute } from "@/lib/transport";
-import { stripeMode } from "@/lib/env";
+import { paymentMode } from "@/lib/env";
 import { generateOtp } from "@/lib/otp";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent } from "@/lib/booking-events";
@@ -89,7 +89,7 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
     const deliveryCents = transportFare(route,"go","DELIVERY");
     return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode:testTransportMode(),items,totalCents:totalCents+deliveryCents};
   }
-  return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: stripeMode() !== "live", items, totalCents };
+  return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
 }
 function quoteKey() {
   const key = process.env.NOAH_QUOTE_SECRET;
