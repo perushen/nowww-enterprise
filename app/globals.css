@@ -291,3 +291,14 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
   .home-heading,.home-heading h1{transition:none}
   .noah-thinking-dot,.noah-thinking-text{animation:none}
 }
+
+/* Merchant logos: shown as the brand publishes them, never cropped or stretched. */
+.merchant-logo{display:grid;place-items:center;flex-shrink:0;border:1px solid var(--border);background:#ffffff;border-radius:14px;overflow:hidden}
+.merchant-logo img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block}
+.merchant-logo-md{width:56px;height:56px;padding:7px}
+.merchant-logo-lg{width:128px;height:76px;padding:12px;border-radius:18px}
+.merchant-logo.on-dark{background:#101418;border-color:#101418}
+.merchant-logo.is-empty{background:var(--intent);color:var(--accent);font-weight:600;font-size:21px;letter-spacing:-.02em}
+.merchant-logo-lg.is-empty{font-size:30px}
+.storefront-identity{display:flex;align-items:center;gap:18px}
+@media(max-width:767px){.merchant-logo-lg{width:96px;height:60px;padding:9px}.storefront-identity{gap:13px}}

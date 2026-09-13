@@ -70,6 +70,8 @@ export async function GET(req: Request) {
         // supply anything before they look at its prices, not after.
         proposalOnly: v.proposalOnly,
         featured: v.featured,
+        logoUrl: v.logoUrl,
+        logoOnDark: v.logoOnDark,
         productCount: v._count.products,
         products: v.products,
         city: address.city || null,

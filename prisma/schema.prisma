@@ -48,6 +48,10 @@ model Vendor {
   /// False until a person has confirmed the pickup point is the shop door.
   /// A geocode nobody has stood at is a guess, however precise it looks.
   pickupVerified    Boolean        @default(false)
+  /// The brand's own published logo, referenced rather than copied.
+  logoUrl           String?
+  /// True when the logo is published in white and needs a dark tile.
+  logoOnDark        Boolean        @default(false)
   user         User          @relation(fields: [userId], references: [id])
   products     Product[]
   bookings     Booking[]

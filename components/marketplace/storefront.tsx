@@ -7,6 +7,7 @@ import { useSession } from "@/lib/store";
 import { formatZar } from "@/lib/utils";
 import { aisleOf, presentAisles } from "@/lib/aisles";
 import { CartSummary } from "@/components/marketplace/catalogue";
+import { MerchantLogo } from "@/components/marketplace/merchant-logo";
 
 /**
  * One merchant's own storefront.
@@ -44,6 +45,8 @@ type Merchant = {
   productCount: number;
   proposalOnly?: boolean;
   featured?: boolean;
+  logoUrl?: string | null;
+  logoOnDark?: boolean;
 };
 
 function slug(aisle: string) {
@@ -140,7 +143,10 @@ export function Storefront({ merchantId }: { merchantId: string }) {
       <header className="storefront-hero">
         <div>
           <p className="eyebrow">THE NOWWW MARKETPLACE</p>
-          <h1>{merchant.businessName}{merchant.featured && <span className="featured-tag">Featured</span>}</h1>
+          <div className="storefront-identity">
+            <MerchantLogo name={merchant.businessName} logoUrl={merchant.logoUrl} onDark={merchant.logoOnDark} size="lg" />
+            <h1>{merchant.businessName}{merchant.featured && <span className="featured-tag">Featured</span>}</h1>
+          </div>
           <p className="storefront-meta">
             <MapPin size={13} aria-hidden /> {merchant.city || "Location to be confirmed"}
             <span aria-hidden> · </span>
