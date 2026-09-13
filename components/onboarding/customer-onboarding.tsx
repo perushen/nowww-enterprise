@@ -178,7 +178,7 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
         </div>
       }
     >
-      {step === 0 && <p className="mb-6 text-sm">Already have an account, or prefer Google, Apple or company SSO? <Link className="text-primary underline" href="/auth/sign-in?next=%2Fonboard%2Fcustomer" onClick={saveDraft}>Sign in to continue</Link>.</p>}
+      {step === 0 && <p className="mb-6 text-sm">Already have an account, or prefer Google or Apple? <Link className="text-primary underline" href="/auth/sign-in?next=%2Fonboard%2Fcustomer" onClick={saveDraft}>Sign in to continue</Link>.</p>}
       {step === 0 && (
         <ul className="space-y-4 text-sm text-muted">
           {[

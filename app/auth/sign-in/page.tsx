@@ -1,7 +1,8 @@
 "use client";
 
+import { authMessage, callbackErrorMessage } from "@/lib/auth/messages";
 import { safeNext } from "@/lib/auth/profile-validation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -31,9 +32,15 @@ function SignInForm() {
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
-    params.get("error") === "auth" ? "Authentication failed. Try again." : null,
+    callbackErrorMessage(params.get("error")),
   );
   const [info, setInfo] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn(value => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
 
   async function applySession(opts: {
     email: string;
@@ -65,26 +72,19 @@ function SignInForm() {
     return syncData.onboarded === true ? nextPath : "/profile?next=" + encodeURIComponent(nextPath);
   }
 
-  async function federated(provider: "google" | "apple" | "sso") {
+  async function federated(provider: "google" | "apple") {
     setLoading(true); setError(null);
     try {
       const supabase=createClient();
       const redirectTo=window.location.origin+"/api/auth/callback?next="+encodeURIComponent(nextPath);
-      if(provider === "sso") {
-        const domain=email.trim().toLowerCase().split("@")[1];
-        if(!domain || !domain.includes(".")) throw new Error("Enter your work email first.");
-        const {data,error}=await supabase.auth.signInWithSSO({domain,options:{redirectTo}});
-        if(error || !data?.url) throw new Error("Company sign-in is unavailable for this domain. Contact your administrator.");
-        window.location.assign(data.url);
-      } else {
-        const {error}=await supabase.auth.signInWithOAuth({provider,options:{redirectTo}});
-        if(error) throw new Error("This sign-in provider is unavailable. Please use email sign-in.");
-      }
+      const {error}=await supabase.auth.signInWithOAuth({provider,options:{redirectTo}});
+      if(error) throw new Error("This sign-in provider is unavailable. Please use email sign-in.");
     }catch(e){setError(e instanceof Error?e.message:"Sign-in unavailable");setLoading(false);}
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading || (mode === "magic" && resendIn > 0)) return;
     setLoading(true);
     setError(null);
     setInfo(null);
@@ -109,7 +109,11 @@ function SignInForm() {
             shouldCreateUser: true,
           },
         });
-        if (otpError) throw otpError;
+        if (otpError) {
+          if (otpError.status === 429) setResendIn(60);
+          throw otpError;
+        }
+        setResendIn(60);
         setInfo(
           `Magic link sent to ${email.trim().toLowerCase()}. Open it on this device to finish signing in.`,
         );
@@ -155,7 +159,7 @@ function SignInForm() {
       router.push(destination);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Auth failed");
+      setError(authMessage(err));
     } finally {
       setLoading(false);
     }
@@ -273,15 +277,14 @@ function SignInForm() {
             </label>
           )}
 
-          {supabaseReady && <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={()=>void federated("sso")}>Continue with company SSO</Button>}
-          {error && <p className="text-sm text-danger">{error}</p>}
-          {info && <p className="text-sm text-primary">{info}</p>}
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          {info && <p role="status" className="text-sm text-primary">{info}</p>}
 
-          <Button type="submit" size="lg" className="w-full" disabled={loading || !supabaseReady}>
+          <Button type="submit" size="lg" className="w-full" disabled={loading || !supabaseReady || (mode === "magic" && resendIn > 0)}>
             {loading
               ? "Please wait…"
               : mode === "magic"
-                ? "Email magic link"
+                ? resendIn > 0 ? `Send again in ${resendIn}s` : "Email magic link"
                 : mode === "signin"
                   ? "Sign in"
                   : "Create account"}

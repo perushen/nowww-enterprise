@@ -225,7 +225,7 @@ if(draft.color !== undefined) setColor(draft.color);}
         </div>
       }
     >
-      {step === 0 && <p className="mb-6 text-sm">Already have an account, or prefer Google, Apple or company SSO? <Link className="text-primary underline" href="/auth/sign-in?next=%2Fonboard%2Fdriver" onClick={saveDraft}>Sign in to continue</Link>.</p>}
+      {step === 0 && <p className="mb-6 text-sm">Already have an account, or prefer Google or Apple? <Link className="text-primary underline" href="/auth/sign-in?next=%2Fonboard%2Fdriver" onClick={saveDraft}>Sign in to continue</Link>.</p>}
       {step === 0 && (
         <div className="grid gap-3 sm:grid-cols-3">
           {[

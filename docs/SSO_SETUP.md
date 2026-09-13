@@ -1,3 +1,5 @@
+> 13 September update: Company SSO has been removed from the application UI at the owner's request. Public provider settings report Google and Apple disabled. See [magic-link diagnosis](MAGIC_LINK_FIX_2026-09-13.md) for the confirmed localhost redirect issue and remaining settings.
+
 # NOWWW authentication provider activation
 
 Implementation supports Google, Apple and domain-discovered company SAML SSO through the existing Supabase project. Provider activation was requested by the owner but could not be completed: desktop automation fails during initialization and no Supabase management connector is available. Provider enablement could not be verified. No provider credentials were changed.

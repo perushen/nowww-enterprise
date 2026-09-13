@@ -1,3 +1,5 @@
+> Latest authentication diagnosis and outstanding Supabase settings: [13 September magic-link handover](docs/MAGIC_LINK_FIX_2026-09-13.md). Company SSO removed; live email sign-in is not yet verified end to end.
+
 > Latest payment fixes and South African account activation blocker: [13 September payment handover](docs/PAYMENT_READINESS_2026-09-13.md). Stripe remains in test mode; live payments are not enabled.
 
 > Latest Explore implementation and validation: [13 September Explore handover](docs/EXPLORE_2_IMPLEMENTATION_2026-09-13.md). Supersedes earlier Explore/test-count notes; includes current supply and limits.
