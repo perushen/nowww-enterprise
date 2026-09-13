@@ -620,3 +620,51 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.category-door,.explore-page .need-chip,.explore-page .mission-switch button,.aisle-chips button{background-image:none}}
 
 [data-theme="dark"] .category-door{background-image:linear-gradient(135deg,var(--reflection),transparent 48%)}
+
+/* Noah fits the available viewport; only a long transcript needs to move. */
+.app-shell-fit{height:100dvh;min-height:0;overflow:hidden}
+.app-shell-fit>.nav-float-wrap{flex-shrink:0}
+.app-shell-fit-content{flex:1;min-height:0;overflow:hidden}
+.app-shell-fit .agent-workspace{height:100%;min-height:0;padding-top:20px;padding-bottom:20px;align-items:stretch}
+.app-shell-fit .agent-sidebar{min-height:0;padding-top:12px;overflow:auto;scrollbar-width:none}
+.app-shell-fit .conversation-panel{height:100%;min-height:0;max-height:none;container-type:size;container-name:noah-panel}
+.app-shell-fit .conversation-header,.app-shell-fit .conversation-composer,.app-shell-fit .conversation-disclaimer{flex-shrink:0}
+.app-shell-fit .conversation-scroll{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:20px 24px}
+.app-shell-fit .conversation-scroll::-webkit-scrollbar,.app-shell-fit .agent-sidebar::-webkit-scrollbar,.app-shell-fit .conversation-composer textarea::-webkit-scrollbar{display:none}
+.app-shell-fit .conversation-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:12px}
+.app-shell-fit .conversation-scroll.is-welcome{display:flex;flex-direction:column}
+.app-shell-fit .conversation-welcome{flex:1;min-height:0;padding:0}
+.app-shell-fit .conversation-starters{max-width:none}
+.app-shell-fit .conversation-starters button{min-height:44px}
+.app-shell-fit .conversation-composer textarea{display:block;overflow-x:hidden;scrollbar-width:none}
+@media(max-height:760px) and (min-width:768px){.app-shell-fit .agent-side-note{margin-top:28px;padding-top:20px}.app-shell-fit .agent-sidebar h1{font-size:34px}}
+@media(max-height:620px) and (min-width:768px){.app-shell-fit .agent-side-note{display:none}}
+@media(max-width:767px){.app-shell-fit-content{padding-bottom:calc(90px + env(safe-area-inset-bottom))}.app-shell-fit .agent-workspace{padding:12px 12px 8px}.app-shell-fit .conversation-scroll{padding:14px 16px}}
+@container noah-panel (max-height:600px){
+ .conversation-scroll.is-welcome{padding:12px 16px}
+ .conversation-welcome .noah-orb{width:46px;height:46px;border-radius:16px;margin-bottom:12px}
+ .conversation-welcome .noah-orb svg{width:26px;height:26px}
+ .conversation-welcome h2{font-size:27px;margin-bottom:10px}
+ .conversation-welcome p{font-size:12px;line-height:1.5}
+ .conversation-starters{margin-top:14px;gap:6px}
+ .conversation-starters button{padding:7px 10px;font-size:10px}
+}
+@container noah-panel (max-height:500px){
+ .conversation-welcome .noah-orb{display:none}
+ .conversation-welcome h2{font-size:23px;margin-bottom:8px}
+ .conversation-header{padding:12px 16px}
+ .conversation-composer{padding:10px 12px}
+ .conversation-composer textarea{height:38px;line-height:1.4}
+ .conversation-disclaimer{margin:8px 12px;font-size:9px}
+ .conversation-starters{margin-top:10px}
+}
+@container noah-panel (max-height:400px){
+ .conversation-welcome h2,.conversation-welcome>p{display:none}
+ .conversation-starters{margin-top:0}
+ .conversation-scroll.is-welcome{padding-block:6px}
+ .conversation-header{padding-block:8px}
+}
+
+@container noah-panel (max-height:400px){.conversation-scroll.is-welcome{padding-block:0}.budget-field{padding-bottom:4px}.budget-field input{padding:4px 8px}}
+
+@media(max-height:620px) and (min-width:768px){.app-shell-fit .agent-workspace{padding-block:12px}}
