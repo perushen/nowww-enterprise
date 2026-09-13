@@ -144,7 +144,7 @@ export function ExploreHome() {
                     const sub = problemCategory.subcategories.find((s) => s.id === id);
                     return sub ? (
                       <Link key={id} className="need-chip" href={categoryHref(problemCategory.id, id)}>
-                        <ExploreIcon name={sub.icon} size={16} />
+                        <ExploreIcon name={sub.icon} size={16} raised />
                         {sub.label}
                       </Link>
                     ) : null;
@@ -159,7 +159,7 @@ export function ExploreHome() {
                 <div className="need-rail">
                   {named.map((hit) => (
                     <Link key={hit.categoryId + (hit.subcategoryId ?? "")} className="need-chip" href={categoryHref(hit.categoryId, hit.subcategoryId)}>
-                      <ExploreIcon name={hit.icon} size={16} />
+                      <ExploreIcon name={hit.icon} size={16} raised />
                       {hit.label}
                     </Link>
                   ))}
@@ -211,7 +211,7 @@ export function ExploreHome() {
           <>
             <section aria-labelledby="for-now-title" className="moment-section">
               <div className="explore-section-title"><h2 id="for-now-title">For right now</h2><span>Chosen for the time of day</span></div>
-              <div className="moment-rail">{shortcuts.map((s) => <Link key={s.label} className="need-chip" href={categoryHref(s.categoryId, s.subcategoryId)}><ExploreIcon name={s.icon} size={18} />{s.label}</Link>)}</div>
+              <div className="moment-rail">{shortcuts.map((s) => <Link key={s.label} className="need-chip" href={categoryHref(s.categoryId, s.subcategoryId)}><ExploreIcon name={s.icon} size={18} raised />{s.label}</Link>)}</div>
             </section>
             <CategoryMap expanded={allOpen} onToggle={() => update({ categories: allOpen ? null : "all" }, true)} />
             <MissionComposer selected={params.get("mission") ?? "braai"} onSelect={(id) => update({ mission: id }, true)} data={data} disabled={noah.loading} onPlan={(mission) => ask(mission.prompt, HOME_CONTEXT + " The customer chose the " + mission.title + " plan. Treat each merchant checkout separately and confirm availability before any action.")} />
@@ -221,7 +221,7 @@ export function ExploreHome() {
               <div className="need-rail">
                 {NEEDS.map((need) => (
                   <Link key={need.id} className="need-chip" href={categoryHref(need.categoryId, need.subcategoryId)}>
-                    <ExploreIcon name={need.icon} size={16} />
+                    <ExploreIcon name={need.icon} size={16} raised />
                     {need.label}
                   </Link>
                 ))}

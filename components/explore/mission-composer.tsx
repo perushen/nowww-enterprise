@@ -15,7 +15,7 @@ export function MissionComposer({ selected, onSelect, data, onPlan, disabled }: 
   const known = !data.needsPlace && !data.changing && !data.loading && !data.error;
   return <section className="mission-composer" aria-labelledby="mission-title">
     <div className="mission-intro"><span className="eyebrow">ONE NEED. A FEW GOOD NEXT STEPS.</span><h2 id="mission-title">Make a plan of it.</h2><p>Some things need more than one store. Start with the occasion.</p></div>
-    <div className="mission-switch" aria-label="Choose a plan">{MISSIONS.map((m) => <button type="button" key={m.id} aria-pressed={mission.id === m.id} onClick={() => onSelect(m.id)}><ExploreIcon name={m.icon} size={18} />{m.title}</button>)}</div>
+    <div className="mission-switch" aria-label="Choose a plan">{MISSIONS.map((m) => <button type="button" key={m.id} aria-pressed={mission.id === m.id} onClick={() => onSelect(m.id)}><ExploreIcon name={m.icon} size={18} raised />{m.title}</button>)}</div>
     <div className="mission-route" aria-label={mission.title + " steps"}>
       {mission.steps.map((step, i) => {
         const category = categoryById(step.categoryId);

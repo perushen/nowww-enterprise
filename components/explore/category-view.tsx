@@ -7,7 +7,7 @@ import { useNoah } from "@/components/agent/use-noah";
 import { detectSafety } from "@/lib/safety";
 import { categoryById, subcategoryOf, type Category } from "@/lib/explore/taxonomy";
 import { closestOf, merchantsInCategory, merchantsNamed, problemFor, relevanceFor, searchProducts } from "@/lib/explore/match";
-import { ExploreIcon } from "./icon";
+import { ExploreIcon, ExploreSculptedIcon } from "./icon";
 import { MerchantObject } from "./merchant-object";
 import { ProductObject } from "./product-object";
 import { BasketBar } from "./basket-bar";
@@ -70,17 +70,17 @@ export function CategoryView({ categoryId }: { categoryId: string }) {
     <Link href="/explore" className="category-back"><ChevronLeft size={16} aria-hidden />Explore / <span>{category.label}</span></Link>
     <header className={"category-hero is-" + category.kind}>
       <div><span className="eyebrow">{category.kind === "commerce" ? "FIND YOUR EVERYDAY" : category.kind === "urgent" ? "HELP & ASSISTANCE" : "MORE WAYS TO GET IT DONE"}</span><h1>{category.label}</h1><p>{category.blurb}</p></div>
-      <span className="category-hero-icon"><ExploreIcon name={category.icon} size={66} /></span>
+      <span className="category-hero-icon"><ExploreSculptedIcon name={category.icon} categoryId={category.id} /></span>
     </header>
     <PlaceLine data={data} />
     {category.kind === "urgent" && <OfficialHelp />}
     {category.notice && <p role="note" className="category-notice">{category.notice}</p>}
     {category.journeys && <div className="category-journeys">{category.journeys.map((j) => <Link key={j.href} className="action-primary" href={j.href}><ExploreIcon name={j.icon} size={18} />{j.label}<ArrowUpRight size={16} aria-hidden /></Link>)}<p>Choose your route to check pricing and availability.</p></div>}
     <form role="search" className="explore-search" onSubmit={(e) => e.preventDefault()}><label><Search size={19} aria-hidden /><span className="sr-only">Search {category.label}</span><input type="search" value={query} onChange={(e) => update({ q: e.target.value || null, shown: null })} placeholder={category.searchPlaceholder} enterKeyHint="search" autoComplete="off" maxLength={200} />{query && <button type="button" aria-label="Clear search" onClick={() => update({ q: null, shown: null })}><X size={16} /></button>}</label></form>
-    <nav className="aisle-chips" aria-label={category.label + " sections"}><button type="button" aria-pressed={!subcategory} onClick={() => choose(null)}>All {category.label}</button>{category.subcategories.map((s) => <button type="button" key={s.id} aria-pressed={subcategory?.id === s.id} onClick={() => choose(s.id)}><ExploreIcon name={s.icon} size={16} />{s.label}</button>)}</nav>
+    <nav className="aisle-chips" aria-label={category.label + " sections"}><button type="button" aria-pressed={!subcategory} onClick={() => choose(null)}>All {category.label}</button>{category.subcategories.map((s) => <button type="button" key={s.id} aria-pressed={subcategory?.id === s.id} onClick={() => choose(s.id)}><ExploreIcon name={s.icon} size={16} raised />{s.label}</button>)}</nav>
     {talking && <ExploreNoah noah={noah} context={context} panelRef={noahPanel} />}
     {danger && category.kind !== "urgent" && <OfficialHelp />}
-    {problem && <section className="problem-card" aria-labelledby="problem-title"><h2 id="problem-title">{problem.label}</h2><p>Choose a starting point. Availability depends on listed providers.</p><div className="need-rail">{problem.subcategoryIds.map((id) => { const target = categoryById(problem.categoryId); const s = target ? subcategoryOf(target, id) : null; return s ? <Link key={id} className="need-chip" href={categoryHref(problem.categoryId, id)}><ExploreIcon name={s.icon} size={16} />{s.label}</Link> : null; })}</div></section>}
+    {problem && <section className="problem-card" aria-labelledby="problem-title"><h2 id="problem-title">{problem.label}</h2><p>Choose a starting point. Availability depends on listed providers.</p><div className="need-rail">{problem.subcategoryIds.map((id) => { const target = categoryById(problem.categoryId); const s = target ? subcategoryOf(target, id) : null; return s ? <Link key={id} className="need-chip" href={categoryHref(problem.categoryId, id)}><ExploreIcon name={s.icon} size={16} raised />{s.label}</Link> : null; })}</div></section>}
     <div className="discovery-controls">
       <div className="discovery-view" aria-label="Browse by"><button type="button" aria-pressed={view === "businesses"} onClick={() => update({ view: "businesses", shown: null }, true)}>Businesses</button><button type="button" aria-pressed={view === "products"} onClick={() => update({ view: "products", shown: null }, true)}>Products & offerings</button></div>
       <div className="discovery-filters"><button type="button" className="need-chip" aria-pressed={priceFilter} onClick={() => update({ price: priceFilter ? null : "100", shown: null }, true)}>Under R100</button><label><span className="sr-only">Sort results</span><select aria-label="Sort results" value={sort} onChange={(e) => update({ sort: e.target.value, shown: null }, true)}><option value="relevance">Recommended order</option><option value="price">Price: low to high</option>{data.located && <option value="distance">Nearest listed</option>}</select></label></div>

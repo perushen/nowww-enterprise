@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { CATEGORIES } from "@/lib/explore/taxonomy";
-import { ExploreIcon } from "./icon";
+import { ExploreSculptedIcon } from "./icon";
 import { categoryHref } from "./explore-parts";
 
 const FIRST = ["food-drink", "grocery", "fresh-produce", "automotive", "pharmacy", "health", "services", "mobility"];
@@ -16,7 +16,7 @@ export function CategoryMap({ expanded, onToggle }: { expanded: boolean; onToggl
     <nav id="category-map" className="category-map" aria-label="Explore categories">
       {(expanded ? ordered : ordered.slice(0, 8)).map((c) => <Link key={c.id} href={categoryHref(c.id)} className="category-door" data-category={c.id}>
         <span className="category-door-copy"><strong>{c.label}</strong><small>{c.blurb}</small></span>
-        <span className="category-door-art"><ExploreIcon name={c.icon} size={46} /></span>
+        <span className="category-door-art"><ExploreSculptedIcon name={c.icon} categoryId={c.id} /></span>
         <ArrowUpRight className="category-door-arrow" size={14} aria-hidden />
       </Link>)}
     </nav>
