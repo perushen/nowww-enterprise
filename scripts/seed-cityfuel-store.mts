@@ -2,7 +2,7 @@ import { prisma } from "../lib/prisma";
 import type { Aisle } from "../lib/aisles";
 
 /**
- * CityFuel Umkomaas, as a PROPOSAL storefront.
+ * CityFuel Durban North, as a PROPOSAL storefront.
  *
  * The store has NOT agreed to supply anything. It is listed so the marketplace
  * can be shown with a second forecourt convenience shop alongside the FreshStop
@@ -11,10 +11,11 @@ import type { Aisle } from "../lib/aisles";
  *
  * Where this catalogue comes from, and what that means:
  *
- *  - Most rows below are real branded lines and shelf prices read off the
- *    CityFuel DURBAN NORTH storefront on Uber Eats. That is a DIFFERENT branch.
- *    A Durban North price is not an Umkomaas price, and Umkomaas may not carry
- *    the line at all, so every row stays priceConfirmed: false.
+ *  - Most rows below are real branded lines and shelf prices read off this
+ *    branch's own storefront on Uber Eats. They are Durban North's published
+ *    prices, but read off a third-party listing rather than confirmed by the
+ *    store, and a listing lags the till - so every row stays priceConfirmed:
+ *    false.
  *  - A smaller set of rows is INDICATIVE: the forecourt staples a garage shop
  *    always carries (cooldrinks, coffee, milk, bread, eggs, sugar, the hot
  *    counter, tobacco). Those were not read off any menu and their prices are
@@ -23,31 +24,37 @@ import type { Aisle } from "../lib/aisles";
  *    the capture. Their names are real, their prices are guesses, and they say
  *    so too.
  *
- * Nothing here was supplied or confirmed by CityFuel. Replace every price with a
- * real Umkomaas till price before showing any owner their own store.
+ * Nothing here was supplied or confirmed by CityFuel. Confirm prices against the
+ * Durban North till before showing the owner their own store.
  *
- * No imagery: the product photographs belong to Uber Eats and the brands, and
- * the CityFuel logo is a trademark I have no licence to place. imageUrl is null.
+ * No product imagery: those photographs belong to Uber Eats and the brands.
+ * The CityFuel logo is set separately, by scripts/set-merchant-logos.mts, at
+ * the owner's direction.
  *
- * Pickup coordinates are Umkomaas town centre, not the shop door. Confirm before
- * a driver navigates to it.
+ * Pickup coordinates are the Durban North suburb, not the shop door.
+ * cityfuel.co.za lists Durban North as "coming soon" and publishes no street
+ * address, although the branch trades on Uber Eats. Confirm the door before a
+ * driver navigates to it.
+ *
+ * The vendor id still reads "umkomaas". It is an internal key; renaming it would
+ * orphan references for no benefit a customer can see.
  *
  * Idempotent. Run with:
  *   npx tsx --env-file=.env scripts/seed-cityfuel-store.mts
  */
 
-const BUSINESS_NAME = "CityFuel Umkomaas";
+const BUSINESS_NAME = "CityFuel Durban North";
 const VENDOR_ID = "vendor_cityfuel_umkomaas";
 const USER_ID = "user_cityfuel_umkomaas";
 const EMAIL = "cityfuel.umkomaas@proposal.nowww.invalid";
 const PHONE = "+27000000005";
 
-/** Geocoded for the town, not the premises. */
+/** Geocoded for the suburb, not the premises. */
 const PICKUP = {
-  address: "CityFuel, Umkomaas, KwaZulu-Natal, 4170",
-  city: "Umkomaas",
-  lat: -30.204475,
-  lng: 30.800081,
+  address: "CityFuel Durban North, Durban North, KwaZulu-Natal",
+  city: "Durban North",
+  lat: -29.780556,
+  lng: 31.035833,
 };
 
 /** Said once, so an indicative row can never be mistaken for a shelf price. */
@@ -198,7 +205,8 @@ const ITEMS: Item[] = [
 
 const PROPOSAL_NOTE =
   "Proposal storefront for " + BUSINESS_NAME + ". The store has not agreed to supply and no card may be " +
-  "charged. Items and prices are INDICATIVE and were not supplied by the merchant.";
+  "charged. Prices are read off this branch's Uber Eats listing, or indicative where marked, and were not " +
+  "confirmed by the merchant.";
 
 async function main() {
   const duplicates = ITEMS.map((i) => i.id).filter((id, idx, all) => all.indexOf(id) !== idx);
@@ -243,8 +251,7 @@ async function main() {
       name: item.name,
       price: item.price,
       description: item.description ?? null,
-      // No imagery: the photographs belong to Uber Eats and the brands, and the
-      // CityFuel logo is a trademark I have no licence to place.
+      // No product imagery: those photographs belong to Uber Eats and the brands.
       imageUrl: null,
       aisle: item.aisle,
       servedHot: Boolean(item.hot),
@@ -265,8 +272,8 @@ async function main() {
   console.log(vendor.businessName + ": " + ITEMS.length + " items across " + aisles.join(", "));
 
   console.log("\nCityFuel has not agreed to supply anything - proposalOnly blocks every charge");
-  console.log("prices are CityFuel Durban North shelf prices or outright guesses - none confirmed by Umkomaas");
-  console.log("pickup point is Umkomaas town centre, not the shop door - confirm before dispatch");
+  console.log("prices are this branch's Uber Eats listing prices or marked guesses - none confirmed at the till");
+  console.log("pickup point is the Durban North suburb, not the shop door - confirm before dispatch");
 }
 
 await main();
