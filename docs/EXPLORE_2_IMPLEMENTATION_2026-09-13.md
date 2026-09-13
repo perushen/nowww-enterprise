@@ -50,6 +50,11 @@ The configured catalogue observed on 13 September contained five proposal-only s
 
 ## Release / continuation
 
+- Source release: `c0d87eb`, pushed to `main` on 13 September 2026.
+- Vercel deployment: `dpl_x5C9meMzDUgitKkTBJ1YdKg9UkGF`, READY under `om3gaholdings-projects`.
+- Browser-verified interactive Explore on `https://nowww.co.za/explore`, `https://www.nowww.co.za/explore` and `https://nowww-enterprise.vercel.app/explore`: 200, all 16 categories expand, no runtime errors observed.
+- Post-release health: database up, configured integrations present, Stripe test mode, enterprise readiness `NOT_VERIFIED`. These health flags do not substitute for real provider/device acceptance.
+
 No database schema migration or merchant activation is required by this change. No remote data cleanup was performed. Deploy through the existing `nowww-enterprise` Vercel project under `om3gaholdings` and verify `/explore`, a category route, merchant preview, both custom domains and `/api/health` afterward. Preserve the existing live transport/payment gates.
 
 Next: onboard and approve the first genuine merchant, confirm catalogue prices and pickup location, complete test checkout/webhook and real-device fulfilment acceptance, then extend service supply and appointment capabilities against an explicit data model. See the current operational handovers for the separate platform release gates.
