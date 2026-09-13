@@ -26,7 +26,7 @@ const nav = [
   { href: "/customer", label: "Home" },
   { href: "/agent", label: "Noah" },
   { href: "/ride", label: "Ride" },
-  { href: "/feed", label: "Feed" },
+  { href: "/explore", label: "Feed" },
   { href: "/order", label: "Order" },
   { href: "/orders", label: "Orders" },
 ];
@@ -168,7 +168,7 @@ export default function CustomerPortalPage() {
               body: "Transparent ZAR pricing",
             },
             {
-              href: "/feed",
+              href: "/explore",
               title: "Shop feed",
               body: "Beauty, liquor, more",
             },

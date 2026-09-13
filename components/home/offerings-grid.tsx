@@ -38,7 +38,7 @@ const GENERAL: Tile[] = [
     tone: "bg-sky-400/15 text-sky-300",
   },
   {
-    href: "/feed",
+    href: "/explore",
     title: "Feed",
     body: "Food, groceries, braai and coffee.",
     icon: ShoppingBag,
@@ -47,7 +47,7 @@ const GENERAL: Tile[] = [
     vertical: "GROCERY",
   },
   {
-    href: "/category/fashion",
+    href: "/explore/fashion",
     title: "Fashion",
     body: "Apparel, sneakers and streetwear.",
     icon: Shirt,
@@ -56,7 +56,7 @@ const GENERAL: Tile[] = [
     vertical: "FASHION",
   },
   {
-    href: "/category/beauty",
+    href: "/explore/beauty",
     title: "Beauty",
     body: "Skincare, makeup and fragrance.",
     icon: Heart,
@@ -65,7 +65,7 @@ const GENERAL: Tile[] = [
     vertical: "BEAUTY",
   },
   {
-    href: "/category/delivery",
+    href: "/explore/mobility",
     title: "Delivery & errands",
     body: "Parcels, collect, buy & bring.",
     icon: Package,
@@ -74,7 +74,7 @@ const GENERAL: Tile[] = [
     vertical: "DELIVERY",
   },
   {
-    href: "/category/grocery",
+    href: "/explore/grocery",
     title: "Groceries",
     body: "Essentials and weekly stock-ups.",
     icon: ShoppingBag,
@@ -108,7 +108,7 @@ const GENERAL: Tile[] = [
 /** Regulated offerings - licensed merchants, kept on their own tab. */
 const LICENSED: Tile[] = [
   {
-    href: "/category/liquor",
+    href: "/explore/grocery",
     title: "Liquor",
     body: "Wine, spirits, beer, ice & mixers.",
     icon: Wine,
@@ -118,7 +118,7 @@ const LICENSED: Tile[] = [
     vertical: "LIQUOR",
   },
   {
-    href: "/category/pharmacy",
+    href: "/explore/pharmacy",
     title: "Pharmacy",
     body: "Scripts, OTC, vitamins and wellness.",
     icon: Pill,

@@ -26,7 +26,7 @@ export const brand = {
 
 export const navTabs = [
   { href: "/", label: "Home", id: "home" },
-  { href: "/feed", label: "Feed", id: "feed" },
+  { href: "/explore", label: "Feed", id: "feed" },
   { href: "/ride", label: "Ride", id: "ride" },
   { href: "/offers", label: "Offers", id: "offers" },
   { href: "/orders", label: "Orders", id: "orders" },
@@ -101,35 +101,35 @@ export const serviceCatalog = [
   {
     key: "GROCERY" as const,
     label: "Feed",
-    href: "/feed",
+    href: "/explore",
     description: "Groceries and meals delivered",
     base: 35,
   },
   {
     key: "LIQUOR" as const,
     label: "Liquor",
-    href: "/category/liquor",
+    href: "/explore/grocery",
     description: "Wine, spirits and ice (18+)",
     base: 120,
   },
   {
     key: "FASHION" as const,
     label: "Fashion",
-    href: "/category/fashion",
+    href: "/explore/fashion",
     description: "Apparel, sneakers and accessories",
     base: 95,
   },
   {
     key: "BEAUTY" as const,
     label: "Beauty",
-    href: "/category/beauty",
+    href: "/explore/beauty",
     description: "Skincare, makeup and fragrance",
     base: 85,
   },
   {
     key: "PHARMACY" as const,
     label: "Pharma",
-    href: "/category/pharmacy",
+    href: "/explore/pharmacy",
     description: "Scripts, OTC and wellness",
     base: 40,
   },
@@ -158,7 +158,7 @@ export const serviceCatalog = [
 
 /**
  * Full nowww.co.za offering pillars (Go / Eat / Sip / Chill / Look / Care / Get / Pay).
- * Merchant verticals route to category marketplaces; mobility to /ride; food to /feed.
+ * Merchant verticals route to category marketplaces; mobility to /ride; food to /explore.
  */
 export const servicePillars = [
   {
@@ -177,46 +177,46 @@ export const servicePillars = [
     id: "eat",
     verb: "Eat",
     adverb: "anytime",
-    href: "/feed",
+    href: "/explore",
     services: [
-      { label: "Food", href: "/feed", icon: "utensils" as const },
+      { label: "Food", href: "/explore", icon: "utensils" as const },
       {
         label: "Groceries",
-        href: "/category/grocery",
+        href: "/explore/grocery",
         icon: "package" as const,
       },
       {
         label: "Braai",
-        href: "/feed?prompt=braai",
+        href: "/explore/home?sub=braai",
         icon: "flame" as const,
       },
-      { label: "Coffee", href: "/feed?prompt=coffee", icon: "coffee" as const },
+      { label: "Coffee", href: "/explore/food-drink?sub=cafes", icon: "coffee" as const },
     ],
   },
   {
     id: "sip",
     verb: "Sip",
     adverb: "responsibly",
-    href: "/category/liquor",
+    href: "/explore/grocery",
     services: [
       {
         label: "Wine",
-        href: "/category/liquor",
+        href: "/explore/grocery",
         icon: "wine" as const,
       },
       {
         label: "Spirits",
-        href: "/category/liquor",
+        href: "/explore/grocery",
         icon: "glass" as const,
       },
       {
         label: "Beer",
-        href: "/category/liquor",
+        href: "/explore/grocery",
         icon: "beer" as const,
       },
       {
         label: "Ice & mixers",
-        href: "/category/liquor",
+        href: "/explore/grocery",
         icon: "droplet" as const,
       },
     ],
@@ -225,26 +225,26 @@ export const servicePillars = [
     id: "look",
     verb: "Look",
     adverb: "ready",
-    href: "/category/fashion",
+    href: "/explore/fashion",
     services: [
       {
         label: "Fashion",
-        href: "/category/fashion",
+        href: "/explore/fashion",
         icon: "shirt" as const,
       },
       {
         label: "Sneakers",
-        href: "/category/fashion",
+        href: "/explore/fashion",
         icon: "footprints" as const,
       },
       {
         label: "Beauty",
-        href: "/category/beauty",
+        href: "/explore/beauty",
         icon: "heart" as const,
       },
       {
         label: "Fragrance",
-        href: "/category/beauty",
+        href: "/explore/beauty",
         icon: "flower" as const,
       },
     ],
@@ -253,26 +253,26 @@ export const servicePillars = [
     id: "care",
     verb: "Care",
     adverb: "well",
-    href: "/category/pharmacy",
+    href: "/explore/pharmacy",
     services: [
       {
         label: "Pharma",
-        href: "/category/pharmacy",
+        href: "/explore/pharmacy",
         icon: "pill" as const,
       },
       {
         label: "Scripts",
-        href: "/category/pharmacy",
+        href: "/explore/pharmacy",
         icon: "clipboard" as const,
       },
       {
         label: "Vitamins",
-        href: "/category/pharmacy",
+        href: "/explore/pharmacy",
         icon: "heart" as const,
       },
       {
         label: "Wellness",
-        href: "/category/pharmacy",
+        href: "/explore/pharmacy",
         icon: "activity" as const,
       },
     ],
@@ -285,7 +285,7 @@ export const servicePillars = [
     services: [
       {
         label: "Delivery",
-        href: "/category/delivery",
+        href: "/explore/mobility",
         icon: "package" as const,
       },
       {
@@ -325,7 +325,7 @@ export const promoCards = [
     badge: "Feed",
     title: "Free delivery on first order",
     body: "Groceries and meals with Noah.",
-    href: "/feed",
+    href: "/explore",
     tone: "from-lime-400/20 to-transparent",
   },
   {
@@ -333,7 +333,7 @@ export const promoCards = [
     badge: "Liquor · 18+",
     title: "Same-day spirits & wine",
     body: "Licensed stores. ID checked on delivery.",
-    href: "/category/liquor",
+    href: "/explore/grocery",
     tone: "from-amber-400/20 to-transparent",
   },
   {
@@ -341,7 +341,7 @@ export const promoCards = [
     badge: "Fashion",
     title: "Same-day streetwear & fits",
     body: "Apparel, sneakers and accessories near you.",
-    href: "/category/fashion",
+    href: "/explore/fashion",
     tone: "from-fuchsia-400/20 to-transparent",
   },
   {
@@ -349,7 +349,7 @@ export const promoCards = [
     badge: "Beauty",
     title: "Skincare & makeup restock",
     body: "Beauty favourites delivered to your door.",
-    href: "/category/beauty",
+    href: "/explore/beauty",
     tone: "from-rose-400/20 to-transparent",
   },
   {
@@ -357,7 +357,7 @@ export const promoCards = [
     badge: "Pharma",
     title: "Scripts & OTC in under an hour",
     body: "Licensed pharmacies. Chronic refills too.",
-    href: "/category/pharmacy",
+    href: "/explore/pharmacy",
     tone: "from-sky-400/20 to-transparent",
   },
   {

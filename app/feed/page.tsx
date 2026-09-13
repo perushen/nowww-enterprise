@@ -1,2 +1,6 @@
-import { Catalogue } from "@/components/marketplace/catalogue";
-export default function FeedPage() { return <Catalogue />; }
+import { redirect } from "next/navigation";
+
+/** Explore moved to /explore; old links and bookmarks still arrive. */
+export default function FeedPage() {
+  redirect("/explore");
+}

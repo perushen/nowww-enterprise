@@ -13,8 +13,8 @@ import type { NoahAction, NoahMessage } from "@/components/agent/use-noah";
 
 /** Carries a resolved place into the form rather than the customer's sentence. */
 export function actionHref(action: NoahAction) {
-  const base = action.type === "RIDE" ? "/ride" : action.type === "DELIVERY" ? "/delivery" : "/feed";
-  if (base === "/feed") return base;
+  const base = action.type === "RIDE" ? "/ride" : action.type === "DELIVERY" ? "/delivery" : "/explore";
+  if (base === "/explore") return base;
   const params = new URLSearchParams();
   if (action.pickupQuery) params.set("pickup", action.pickupQuery);
   if (action.destinationQuery) params.set("destination", action.destinationQuery);
@@ -140,7 +140,7 @@ export function NoahThread({
         <div className="message-error" role="alert">
           <p>{error}</p>
           <button onClick={onRetry} disabled={loading}><RotateCcw size={15} /> Try again</button>
-          <Link href="/feed">Browse instead</Link>
+          <Link href="/explore">Browse instead</Link>
         </div>
       )}
     </>

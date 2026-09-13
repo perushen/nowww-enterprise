@@ -1,14 +1,10 @@
-import { notFound } from "next/navigation";
-import { getCategoryMeta } from "@/lib/categories";
-import { Catalogue } from "@/components/marketplace/catalogue";
-export async function generateMetadata({ params }: { params: Promise<{ type: string }> }) {
+import { notFound, redirect } from "next/navigation";
+import { LEGACY_CATEGORY } from "@/lib/explore/taxonomy";
+
+/** Category links from before Explore 2.0 land on their new home. */
+export default async function LegacyCategoryPage({ params }: { params: Promise<{ type: string }> }) {
   const { type } = await params;
-  const meta = getCategoryMeta(type);
-  return { title: meta?.title || "Category unavailable", description: meta?.description };
-}
-export default async function CategoryPage({ params }: { params: Promise<{ type: string }> }) {
-  const { type } = await params;
-  const category = getCategoryMeta(type);
-  if (!category) notFound();
-  return <Catalogue initialCategory={category.type} />;
+  const target = LEGACY_CATEGORY[type.toUpperCase()];
+  if (!target) notFound();
+  redirect("/explore/" + target);
 }

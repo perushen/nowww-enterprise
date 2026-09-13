@@ -119,7 +119,7 @@ function ReviewRequest() {
   return (
     <main id="main-content" className="container-app pb-12">
       <div className="page-intro">
-        <Link className="text-link" href="/feed"><ArrowLeft size={15} /> Back to exploring</Link>
+        <Link className="text-link" href="/explore"><ArrowLeft size={15} /> Back to exploring</Link>
         <h1>A moment to make it yours.</h1>
         <p>Review your items and delivery details before anything is placed.</p>
         <div className="review-steps"><span>01 Choose</span><strong>02 Review</strong><span>03 Approve</span><span>04 Track</span></div>
@@ -155,7 +155,7 @@ function ReviewRequest() {
             {!cart.length ? (
               <div className="text-sm text-muted">
                 <p>Your basket is empty.</p>
-                <Link className="action-secondary mt-4" href="/feed">Browse merchants <ArrowUpRight size={15} /></Link>
+                <Link className="action-secondary mt-4" href="/explore">Browse merchants <ArrowUpRight size={15} /></Link>
               </div>
             ) : !fresh ? (
               <>

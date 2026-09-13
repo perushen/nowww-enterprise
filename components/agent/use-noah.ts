@@ -65,7 +65,7 @@ export function useNoah({ city }: { city?: string } = {}) {
   }, [loading]);
 
   const send = useCallback(
-    async (text: string, options: { retry?: boolean; budget?: string } = {}) => {
+    async (text: string, options: { retry?: boolean; budget?: string; context?: string } = {}) => {
       const value = text.trim();
       if (!value || inFlight.current) return;
       inFlight.current = true;
@@ -86,7 +86,11 @@ export function useNoah({ city }: { city?: string } = {}) {
           headers: { "Content-Type": "application/json" },
           signal: AbortSignal.timeout(45000),
           body: JSON.stringify({
-            message: options.budget ? value + "\nMy budget is R" + options.budget + "." : value,
+            // Where the customer is (a category, a plan they chose) travels with the
+            // message rather than being shown back to them in the conversation.
+            message: [value, options.budget ? "My budget is R" + options.budget + "." : "", options.context ?? ""]
+              .filter(Boolean)
+              .join("\n"),
             location: city ? { city } : undefined,
             history: history.map((m) => ({ role: m.role, content: m.content })),
           }),

@@ -56,6 +56,9 @@ export async function GET(req: Request) {
   // One merchant's own storefront needs its whole shelf, not the six-item
   // preview the browse list shows. Bounded, and only for a single merchant.
   const merchantId = url.searchParams.get("merchant")?.trim().slice(0, 100) || null;
+  // Explore searches every shelf at once, so it asks for whole shelves too.
+  // Bounded by the same per-merchant limit as a single storefront.
+  const fullShelves = url.searchParams.get("shelf") === "full";
   const shopper = shopperOf(url);
   const take = Math.min(60, Math.max(1, Number(url.searchParams.get("take") || 40)));
 
@@ -81,7 +84,7 @@ export async function GET(req: Request) {
         user: { select: { name: true, address: true } },
         products: {
           where: { available: true },
-          take: merchantId ? 300 : 40,
+          take: merchantId || fullShelves ? 300 : 40,
           orderBy: { name: "asc" },
           select: { id: true, name: true, price: true, category: true, servedHot: true, priceConfirmed: true, description: true, imageUrl: true, aisle: true },
         },

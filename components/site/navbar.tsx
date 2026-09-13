@@ -10,7 +10,7 @@ import { ThemeSelector } from "@/components/theme/theme-provider";
 import { useSession } from "@/lib/store";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
-const links = [{ href: "/", label: "Home" }, { href: "/agent", label: "Ask Noah" }, { href: "/feed", label: "Explore" }, { href: "/orders", label: "Your orders" }];
+const links = [{ href: "/", label: "Home" }, { href: "/agent", label: "Ask Noah" }, { href: "/explore", label: "Explore" }, { href: "/orders", label: "Your orders" }];
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -29,7 +29,7 @@ export function Navbar() {
   return <div className="nav-float-wrap">
     <header className="navigation glass-nav">
       <Logo height={34} />
-      <nav aria-label="Main navigation" className="desktop-links">{links.map((item) => <Link prefetch={false} key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>{item.label}</Link>)}</nav>
+      <nav aria-label="Main navigation" className="desktop-links">{links.map((item) => <Link prefetch={false} key={item.href} href={item.href} aria-current={pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/")) ? "page" : undefined}>{item.label}</Link>)}</nav>
       <div className="nav-actions">
         <button className="icon-button nav-search" aria-label="Search platform" onClick={() => window.dispatchEvent(new Event("nowww:open-cmdk"))}><Search size={18} /></button>
         <ThemeSelector />

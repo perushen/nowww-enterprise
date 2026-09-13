@@ -12,7 +12,7 @@ import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
 import { momentFor } from "@/lib/context";
 import { useSession } from "@/lib/store";
 
-const categories = [{ icon: ShoppingBag, name: "Food & groceries", detail: "A little less on your list.", href: "/feed", color: "peach" }, { icon: Car, name: "Rides", detail: "Your next place to be.", href: "/ride", color: "blue" }, { icon: Heart, name: "Beauty & care", detail: "Everyday essentials.", href: "/category/beauty", color: "rose" }, { icon: Package, name: "Send a parcel", detail: "From here to there.", href: "/order?type=DELIVERY", color: "mint" }];
+const categories = [{ icon: ShoppingBag, name: "Food & groceries", detail: "A little less on your list.", href: "/explore", color: "peach" }, { icon: Car, name: "Rides", detail: "Your next place to be.", href: "/ride", color: "blue" }, { icon: Heart, name: "Beauty & care", detail: "Everyday essentials.", href: "/explore/beauty", color: "rose" }, { icon: Package, name: "Send a parcel", detail: "From here to there.", href: "/order?type=DELIVERY", color: "mint" }];
 
 /**
  * The moment, read on the client only.
@@ -107,7 +107,7 @@ export function IntentHome() {
       </aside>
     </section>
 
-    <section className="explore-section"><div className="section-heading"><div><span className="eyebrow">OR, GO YOUR OWN WAY</span><h2>A world of possibilities.</h2></div><Link prefetch={false} href="/feed" className="text-link">Explore the marketplace <ArrowUpRight size={16} /></Link></div><div className="discovery-grid">{categories.map(({ icon: Icon, name, detail, href, color }) => <Link prefetch={false} href={href} className={`discovery-item ${color}`} key={name}><div className="discovery-art"><PolishedIcon icon={Icon} tone={color} /><ArrowUpRight size={19} /></div><h3>{name}</h3><p>{detail}</p></Link>)}</div></section>
+    <section className="explore-section"><div className="section-heading"><div><span className="eyebrow">OR, GO YOUR OWN WAY</span><h2>A world of possibilities.</h2></div><Link prefetch={false} href="/explore" className="text-link">Explore the marketplace <ArrowUpRight size={16} /></Link></div><div className="discovery-grid">{categories.map(({ icon: Icon, name, detail, href, color }) => <Link prefetch={false} href={href} className={`discovery-item ${color}`} key={name}><div className="discovery-art"><PolishedIcon icon={Icon} tone={color} /><ArrowUpRight size={19} /></div><h3>{name}</h3><p>{detail}</p></Link>)}</div></section>
     <section className="how-it-works"><div><span className="eyebrow">A LITTLE HELP. A LOT MORE DAY.</span><h2>From “I need” <br />to delivered.</h2></div><ol><li><span>01</span><div><h3>Tell Noah</h3><p>Start with what you need, in your own words.</p></div></li><li><span>02</span><div><h3>Shape your plan</h3><p>Review suggestions. Adjust the details.</p></div></li><li><span>03</span><div><h3>Choose what happens next</h3><p>Check availability and continue when you&apos;re ready.</p></div></li></ol></section>
     <footer className="home-footer"><span>nowww <span className="text-muted">/ Your world, handled.</span></span><div><Link prefetch={false} href="/onboard/merchant"><Store size={15} /> Become a merchant</Link><Link prefetch={false} href="/onboard/driver"><Route size={15} /> Become a General</Link></div></footer>
   </main></AppShell>;

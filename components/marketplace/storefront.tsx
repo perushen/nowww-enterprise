@@ -199,7 +199,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
               <h2>{query ? "Nothing matches just yet." : "No products listed yet."}</h2>
               {query
                 ? <button className="action-secondary" onClick={() => setQuery("")}>Clear search</button>
-                : <Link className="action-secondary" href="/feed">Browse other merchants <ArrowUpRight size={16} /></Link>}
+                : <Link className="action-secondary" href="/explore">Browse other merchants <ArrowUpRight size={16} /></Link>}
             </div>
           ) : (
             aisles.map((aisle) => {
