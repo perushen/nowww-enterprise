@@ -2,13 +2,48 @@ import { prisma } from "@/lib/prisma";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { isServiceType, type ServiceType } from "@/lib/service-types";
 import { enforce } from "@/lib/rate-limit";
+import { estimateRoadKm } from "@/lib/ride/geo";
+import { pilotConfig } from "@/lib/pilot-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type Pickup = { lat?: unknown; lng?: unknown; city?: unknown };
+
+/** A pickup point usable for distance, or null when the merchant has none. */
+function pickupOf(address: unknown): { lat: number; lng: number } | null {
+  if (!address || typeof address !== "object") return null;
+  const { lat, lng } = address as Pickup;
+  return typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng)
+    ? { lat, lng }
+    : null;
+}
+
+/** The shopper's position from the query, or null when absent or not a real coordinate. */
+function shopperOf(url: URL): { lat: number; lng: number } | null {
+  const lat = Number(url.searchParams.get("lat"));
+  const lng = Number(url.searchParams.get("lng"));
+  if (!url.searchParams.has("lat") || !url.searchParams.has("lng")) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat, lng };
+}
+
 /**
  * Public merchant catalogue by vertical.
- * GET /api/vendors/catalog?service=LIQUOR
+ * GET /api/vendors/catalog?service=GROCERY&lat=-30.2&lng=30.8
+ *
+ * Given the shopper's position, the list holds only merchants that can deliver
+ * to it. "Can deliver" is the same limit the delivery quote enforces - the
+ * estimated road distance from the merchant's pickup point, within the pilot's
+ * maximum trip - so a merchant is never listed and then refused at checkout. A
+ * merchant with no pickup point cannot be quoted for delivery, so it is not
+ * listed as delivering anywhere.
+ *
+ * The estimate is a road factor applied to straight-line distance. The quote
+ * prices the real route and remains the authority; this decides what is shown.
+ *
+ * Without a position every approved merchant is returned, marked unlocated, so
+ * browsing still works for someone who declines to share where they are.
  */
 export async function GET(req: Request) {
   // Anonymous, so counted by forwarded address. That is spoofable, which is why
@@ -21,10 +56,8 @@ export async function GET(req: Request) {
   // One merchant's own storefront needs its whole shelf, not the six-item
   // preview the browse list shows. Bounded, and only for a single merchant.
   const merchantId = url.searchParams.get("merchant")?.trim().slice(0, 100) || null;
-  const take = Math.min(
-    60,
-    Math.max(1, Number(url.searchParams.get("take") || 40)),
-  );
+  const shopper = shopperOf(url);
+  const take = Math.min(60, Math.max(1, Number(url.searchParams.get("take") || 40)));
 
   try {
     if (serviceRaw && !isServiceType(serviceRaw)) {
@@ -32,6 +65,7 @@ export async function GET(req: Request) {
     }
 
     const service = (serviceRaw || null) as ServiceType | null;
+    const maxTripKm = pilotConfig().maxTripKm;
 
     const rows = await prisma.vendor.findMany({
       where: {
@@ -56,12 +90,9 @@ export async function GET(req: Request) {
     });
 
     const merchants = rows.map((v) => {
-      const address =
-        v.user.address &&
-        typeof v.user.address === "object" &&
-        v.user.address !== null
-          ? (v.user.address as { city?: string })
-          : {};
+      const address = v.user.address && typeof v.user.address === "object" ? (v.user.address as Pickup) : {};
+      const pickup = pickupOf(v.user.address);
+      const distanceKm = shopper && pickup ? Math.round(estimateRoadKm(shopper, pickup) * 10) / 10 : null;
       return {
         id: v.id,
         businessName: v.businessName,
@@ -74,15 +105,28 @@ export async function GET(req: Request) {
         logoOnDark: v.logoOnDark,
         productCount: v._count.products,
         products: v.products,
-        city: address.city || null,
+        city: typeof address.city === "string" ? address.city : null,
         ownerName: v.user.name,
+        distanceKm,
+        deliversToYou: distanceKm !== null ? distanceKm <= maxTripKm : null,
       };
     });
 
+    // A single storefront is always returned, so a shared link still opens and
+    // can say plainly whether it delivers to you. A list shows only what can.
+    const listed =
+      shopper && !merchantId
+        ? merchants
+            .filter((m) => m.deliversToYou)
+            .sort((a, b) => Number(b.featured) - Number(a.featured) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
+        : merchants;
+
     return jsonOk({
       service,
-      count: merchants.length,
-      merchants,
+      located: Boolean(shopper),
+      maxTripKm,
+      count: listed.length,
+      merchants: listed,
     });
   } catch (err) {
     return jsonError(getErrorMessage(err, "Catalogue unavailable"), 500);

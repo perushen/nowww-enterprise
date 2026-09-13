@@ -13,6 +13,12 @@ export type CartItem = {
   vendor?: string;
 };
 
+/**
+ * Where listings should deliver to. Coordinates, because availability is a
+ * distance; and a label, because a person needs to recognise their own address.
+ */
+export type DeliveryPoint = { lat: number; lng: number; label: string };
+
 export type SavedPlace = {
   label: string;
   address: string;
@@ -32,6 +38,7 @@ type SessionState = {
   lastPrompt: string;
   homePlace: SavedPlace | null;
   workPlace: SavedPlace | null;
+  location: DeliveryPoint | null;
   setProfile: (
     p: Partial<
       Pick<
@@ -45,6 +52,7 @@ type SessionState = {
         | "onboarded"
         | "homePlace"
         | "workPlace"
+        | "location"
       >
     >,
   ) => void;
@@ -69,6 +77,7 @@ const empty = {
   lastPrompt: "",
   homePlace: null as SavedPlace | null,
   workPlace: null as SavedPlace | null,
+  location: null as DeliveryPoint | null,
 };
 
 export const useSession = create<SessionState>()(

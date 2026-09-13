@@ -35,10 +35,14 @@ const PICKUP = {
   lng: 30.760615,
 };
 
-const CDN = "https://freshsto-cdn.s3.eu-central-1.amazonaws.com/wp-content/uploads";
+/**
+ * Range artwork in NOWWW's monochrome treatment, white on black. Produced from
+ * FreshStop's published Grill to Go and Crispy Chicken marks by
+ * scripts/build-mono-logos.mts.
+ */
 const ART = {
-  grill: CDN + "/2025/09/08084111/Grill-To-Go-Logo_Colour-768x466.webp",
-  crispy: CDN + "/2025/09/01100912/Chrispy-Chicken-Logo_Colour-768x466.webp",
+  grill: "/logos/grill-to-go.png",
+  crispy: "/logos/crispy-chicken.png",
 };
 
 type Item = { id: string; name: string; price: number; description?: string; image: string; hot?: boolean; aisle?: Aisle };
