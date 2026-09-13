@@ -90,7 +90,7 @@ export function MerchantObject({
         </ul>
       )}
 
-      {merchant.proposalOnly && <p className="merchant-object-flag">Proposal storefront for 12 month pilot.</p>}
+      {merchant.proposalOnly && <p className="merchant-object-flag">Proposal storefront for 6 month pilot.</p>}
     </article>
   );
 }

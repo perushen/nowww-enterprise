@@ -153,7 +153,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
             {merchant.productCount} items
           </p>
           {merchant.proposalOnly && (
-            <p role="note" className="storefront-flag"><strong>Proposal storefront for 12 month pilot.</strong></p>
+            <p role="note" className="storefront-flag"><strong>Proposal storefront for 6 month pilot.</strong></p>
           )}
         </div>
 
