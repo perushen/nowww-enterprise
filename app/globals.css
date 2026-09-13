@@ -302,3 +302,15 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 .merchant-logo-lg.is-empty{font-size:30px}
 .storefront-identity{display:flex;align-items:center;gap:18px}
 @media(max-width:767px){.merchant-logo-lg{width:96px;height:60px;padding:9px}.storefront-identity{gap:13px}}
+
+/* Wordmarks are wide. A square tile squeezed FreshStop's 768x119 mark to a
+   sliver a few pixels tall, so logos sit in a landscape tile and are contained
+   within it; a merchant with no logo keeps a square tile for its initial. */
+.merchant-logo-md{width:120px;height:56px;padding:9px 12px}
+.merchant-logo-lg{width:208px;height:88px;padding:14px 18px}
+.merchant-logo-md.is-empty{width:56px;padding:0}
+.merchant-logo-lg.is-empty{width:88px;padding:0}
+.storefront-identity{flex-wrap:wrap}
+@media(max-width:767px){.merchant-logo-md{width:96px;height:48px;padding:8px 10px}.merchant-logo-md.is-empty{width:48px}.merchant-logo-lg{width:156px;height:68px;padding:11px 13px}.merchant-logo-lg.is-empty{width:68px}}
+/* A dark tile on a dark page needs its edge, or the logo floats unframed. */
+.merchant-logo.on-dark{border-color:var(--border)}
