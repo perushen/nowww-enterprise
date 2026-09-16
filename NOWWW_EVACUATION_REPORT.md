@@ -5,13 +5,16 @@ no infrastructure change, nothing deleted, no credential revoked, no history rew
 
 ## Executive status
 
-**READY WITH WARNINGS**
+**READY**
 
 The source is fully recoverable from GitHub and rebuilds on a clean machine with no secrets at all.
-Development, review and testing from an Android phone work today. Two warnings, neither of which
-risks the code: **publishing a new version still needs this laptop** until Vercel is connected to
-GitHub (a one-time browser action, five minutes, listed below), and **the live site is three days
-behind `main`** — the Paystack work is committed and safe but not deployed.
+Development, review, testing, publishing and rollback all work from an Android phone.
+
+Both warnings in the first version of this report were closed on 16 September 2026: `main` was
+deployed to nowww.co.za, and the Vercel project was connected to `perushen/nowww-enterprise`, so
+merging to `main` now publishes by itself.
+
+What remains is a pilot readiness matter, not an evacuation one: live payments are not configured.
 
 ## Remote recovery
 
@@ -89,10 +92,8 @@ Nothing secret is in Git, and nothing secret appears in this report.
 
 ## Manual actions before pawning
 
-- [ ] **Connect Vercel to GitHub** — Vercel → `nowww-enterprise` → Settings → Git → Connect
-      `perushen/nowww-enterprise`, production branch `main`. Without this you cannot publish from a phone.
-- [ ] **Decide on deploying `main`** — the live site is three days behind. Tell me and I will deploy
-      from here before the laptop goes, or do it yourself from Vercel once Git is connected.
+- [x] ~~Connect Vercel to GitHub~~ — done 16 September 2026; merging to `main` now deploys.
+- [x] ~~Deploy `main`~~ — done 16 September 2026; nowww.co.za runs `fb4bfdb` or later.
 - [ ] **Confirm GitHub and Vercel recovery codes and your second factor are off this laptop.**
 - [ ] **Copy `.env` somewhere safe you control** (a password manager entry, not cloud storage or chat).
       Every value is also in the Vercel project, so this is a convenience copy.
@@ -107,9 +108,7 @@ Nothing secret is in Git, and nothing secret appears in this report.
 
 ## Outstanding risks
 
-1. **Publishing depends on this laptop** until Vercel is connected to GitHub. Highest priority.
-2. **Live site is behind `main`** (`ab98387` local, last deploy three days old).
-3. **Payments are not configured on the live site**: `/api/health` reports provider `paystack`,
+1. **Payments are not configured on the live site**: `/api/health` reports provider `paystack`,
    `paymentsConfigured: false`, `paymentMode: unset`, and no payment webhook. Stripe is on test keys.
    A pilot cannot take money in this state. Pre-existing, unrelated to the evacuation.
 4. **Database work needs credentials that are not in the repository.** Schema changes can be written
@@ -136,8 +135,9 @@ in the Vercel project.
 
 ## Verdict
 
-**NOT YET SAFE TO POWER OFF AND PAWN** — for one reason only: until Vercel is connected to GitHub,
-this laptop is the only way to publish a new version of NOWWW. The code itself is fully safe, fully
-pushed, and provably rebuildable without this machine.
+**SAFE TO POWER OFF AND PAWN**, once you have worked through the remaining boxes in the checklist
+above — they are about your own accounts and credentials, not about NOWWW.
 
-Connect Vercel to GitHub, work through the checklist above, and it becomes **SAFE TO POWER OFF AND PAWN**.
+The code is fully pushed, provably rebuildable on a machine with no secrets, reviewable from a phone
+with CI as the gate, publishable by merging to `main`, and revertible from the Vercel dashboard.
+Nothing about continuing NOWWW now depends on this laptop.

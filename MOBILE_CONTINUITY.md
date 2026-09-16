@@ -45,17 +45,15 @@ it is the main safety net when you cannot run anything yourself.
 
 ## Publishing to nowww.co.za
 
-**Today this needs the laptop.** Every live deploy so far went out with `npx vercel --prod` from this
-machine, and the Vercel project is not connected to GitHub, so merging to `main` publishes nothing.
+**This works from a phone.** The Vercel project is connected to `perushen/nowww-enterprise`, so:
 
-To fix that once, from any browser:
+- Merging a pull request into `main` deploys to nowww.co.za by itself. No laptop, no CLI.
+- Any other branch gets its own preview link first, so you can look before merging.
 
-1. Vercel → project `nowww-enterprise` → **Settings → Git** → **Connect Git Repository**.
-2. Choose `perushen/nowww-enterprise`, production branch `main`.
+The environment variables already in Vercel are used as they are; connecting Git changed nothing else.
 
-After that: merging a pull request into `main` deploys to nowww.co.za, and every other branch gets its
-own preview link to check first. Nothing else changes, and the environment variables already in Vercel
-are used exactly as they are now.
+Because every push to `main` now publishes, work on a branch and merge deliberately. Never let an
+agent push straight to `main`.
 
 ## Rolling back
 
@@ -101,7 +99,6 @@ Never paste a real value into a chat, an issue, a commit or a cloud session.
 
 ## Still outstanding
 
-- **Vercel is not connected to GitHub**, so merging does not publish. One-time browser action above.
 - **Recovery sweep secrets are not set**, so the five-minute sweep does not run; Vercel's daily cron
   is the fallback until either the secrets are added or the plan is upgraded.
 - **Stripe is on test keys**; Paystack is the South African path. Going live also needs
