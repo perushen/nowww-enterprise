@@ -4,7 +4,7 @@ See [the current engineering handover](HANDOVER.md) for the deployed state, setu
 
 # nowww enterprise
 
-Production-grade super-app platform for South Africa: **web + Expo mobile**, AI (Grok), maps (Mapbox), payments (Stripe), auth (Supabase), and ops admin.
+Production-grade super-app platform for South Africa: **web + Expo mobile**, AI (Vertex AI), maps (Mapbox), payments (Paystack / Stripe), auth (Supabase), and ops admin.
 
 > Anything. Anytime. Anywhere. — product language aligned with [nowww.co.za](https://www.nowww.co.za).
 
@@ -13,10 +13,10 @@ Production-grade super-app platform for South Africa: **web + Expo mobile**, AI 
 | Layer | Tech |
 | --- | --- |
 | Web | Next.js 16 App Router, Tailwind v4, Zustand |
-| AI | xAI Grok via OpenAI-compatible SDK |
+| AI | Google Vertex AI (Gemini) via Workload Identity Federation |
 | DB | PostgreSQL + Prisma 7 (`@prisma/adapter-pg`) |
 | Auth | Supabase Auth (`@supabase/ssr`) + demo local session |
-| Pay | Stripe Checkout + webhooks (demo pay without keys) |
+| Pay | Paystack (South Africa, default for ZA) or Stripe Checkout + webhooks |
 | Maps | Mapbox GL JS + Geocoding |
 | Mobile | Expo Router (iOS / Android) |
 

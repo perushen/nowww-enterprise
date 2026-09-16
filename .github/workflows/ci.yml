@@ -32,13 +32,17 @@ jobs:
         run: npm run lint
         continue-on-error: true
 
+      # The suite runs without a database or any secret: it uses the test seams.
+      # This is the gate that matters when work is reviewed from a phone.
+      - name: Tests
+        run: npm test
+
       - name: Build
         run: npm run build
         env:
           DATABASE_URL: postgresql://nowww:nowww@localhost:5432/nowww
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           NEXT_PUBLIC_MAPBOX_TOKEN: ${{ secrets.NEXT_PUBLIC_MAPBOX_TOKEN }}
-          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
 
   mobile-typecheck:
     name: Mobile typecheck
