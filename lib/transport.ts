@@ -1,3 +1,4 @@
+import { pilotConfig } from "@/lib/pilot-config";
 import { paymentMode, hasPayments } from "@/lib/env";
 import { freshLocation, nearPickup } from "@/lib/dispatch";
 import { randomUUID } from "node:crypto";
@@ -28,20 +29,22 @@ export async function roadRoute(pickup: Place, dropoff: Place): Promise<RoadRout
   if (!token) throw new Error("Routing is unavailable. No fare has been issued.");
   const url = new URL(`https://api.mapbox.com/directions/v5/mapbox/driving/${pickup.lng},${pickup.lat};${dropoff.lng},${dropoff.lat}`);
   url.searchParams.set("geometries","geojson");url.searchParams.set("overview","full");url.searchParams.set("access_token",token);
-  const res = await fetch(url,{signal:AbortSignal.timeout(12000)});
+  let res: Response;
+  try { res = await fetch(url,{signal:AbortSignal.timeout(12000)}); }
+  catch { throw new Error("Road routing is unavailable. Please try again."); }
   if (!res.ok) throw new Error("Road routing is unavailable. Please try again.");
   const data = await res.json();
   const route = data.routes?.[0];
   if (!route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration) || route.distance<=0 || route.duration<=0 || !Array.isArray(route.geometry?.coordinates)) throw new Error("No drivable route was found.");
   const distanceKm=route.distance/1000;
-  if (distanceKm>Number(process.env.NOWWW_MAX_TRIP_KM || 50)) throw new Error("This trip is outside the configured service distance.");
+  if (distanceKm>pilotConfig().maxTripKm) throw new Error("This trip is outside the configured service distance.");
   return {distanceKm,durationMin:route.duration/60,geometry:route.geometry};
 }
 export function transportFare(route: RoadRoute, productId: string, service: "RIDE" | "DELIVERY" = "RIDE") {
   return fareForDistance(route.distanceKm, productId, service).totalCents;
 }
 export async function nearbyDrivers(pickup: Place, productId?: string) {
-  const drivers=await prisma.driver.findMany({where:{approvalStatus:"APPROVED",status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-90000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true}});
+  const drivers=await prisma.driver.findMany({where:{approvalStatus:"APPROVED",status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-pilotConfig().locationFreshnessSeconds*1000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true}});
   return drivers.filter(d=>freshLocation(d) && nearPickup(d,pickup));
 }
 export async function prepareTransport(userId:string, body:{pickup?:unknown;dropoff?:unknown;service?:unknown;productId?:unknown}):Promise<TransportQuote> {

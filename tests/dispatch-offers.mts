@@ -61,6 +61,7 @@ function matches(row: Row, where: Row): boolean {
 
 Object.assign(globalThis, {
   prisma: {
+    pushDevice: { findMany: async () => [] },
     booking: {
       findUnique: async () => structuredClone(booking),
       findMany: async () => [structuredClone(booking)],
@@ -103,6 +104,9 @@ Object.assign(globalThis, {
     ledgerEntry: { createMany: async () => ({ count: 0 }), findMany: async () => [] },
   },
 });
+
+const fakeDb = (globalThis as unknown as { prisma: Record<string, unknown> }).prisma;
+fakeDb.$transaction = async (fn: (tx: unknown) => Promise<unknown>) => fn(fakeDb);
 
 const dispatch = await import("../lib/dispatch-offers");
 const config = await import("../lib/pilot-config");
@@ -233,4 +237,22 @@ test("nonsense configuration falls back to the documented defaults", () => {
   assert.equal(c.dispatchMaxSeconds, 600);
   assert.equal(c.offersPerWave, 5);
   Object.assign(process.env, original);
+});
+
+
+test("concurrent dispatch workers open one wave and notify each candidate once", async () => {
+  reset();
+  const results = await Promise.all([dispatch.openWave("order"), dispatch.openWave("order")]);
+  assert.deepEqual(results.map(r => r.offered).sort(), [0, 3]);
+  assert.equal(booking.dispatchWave, 1);
+  assert.equal(offers.length, 3);
+  assert.equal(notifications.length, 3);
+  assert.equal(events.length, 1);
+});
+
+test("an expired offer cannot be declined as if it were still live", async () => {
+  reset();
+  await dispatch.openWave("order");
+  assert.equal(await dispatch.rejectOffer("order", "near", new Date(Date.now() + 60_000)), 0);
+  assert.equal(events.filter(e => e.event === "DRIVER_RELEASED").length, 0);
 });

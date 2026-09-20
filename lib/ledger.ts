@@ -189,7 +189,7 @@ export async function postFullRefundReversal(bookingId: string, detail?: string)
   });
   if (!existing.length) return 0;
 
-  return post(bookingId, existing[0].currency, existing.map((entry) => ({
+  const reversed = await post(bookingId, existing[0].currency, existing.map((entry) => ({
     entryType: entry.entryType === "CHARGE" ? ("REFUND" as const) : ("ADJUSTMENT" as const),
     account: entry.account,
     amountCents: -entry.amountCents,
@@ -198,6 +198,19 @@ export async function postFullRefundReversal(bookingId: string, detail?: string)
     driverId: entry.driverId,
     detail: detail || `Reversal of ${entry.reference}`,
   })));
+
+  // Every refund path in the platform comes through here, so this is the one
+  // place that cannot be forgotten when another is added. Credit earned on a
+  // refunded order goes back with the money. A failure here must not unwind a
+  // refund that has already left: the sweep reconciles it instead.
+  try {
+    const { reverseBookingRewards } = await import("@/lib/rewards");
+    await reverseBookingRewards(bookingId, detail ? `${detail}: credit returned` : undefined);
+  } catch (e) {
+    console.error("[ledger.rewards]", e);
+  }
+
+  return reversed;
 }
 
 /** Zero means the booking's money is fully accounted for. */

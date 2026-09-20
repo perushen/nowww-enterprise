@@ -11,28 +11,31 @@ datasource db {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  phone         String         @unique
-  name          String
-  role          Role           @default(USER)
-  address       Json?
-  supabaseId    String?        @unique
-  createdAt     DateTime       @default(now())
-  orders        Order[]
-  bookings      Booking[]
-  vendorProfile Vendor?
-  driverProfile Driver?
-  notifications Notification[]
-  devices       PushDevice[]
-  supportCases  SupportCase[]
+  id               String         @id @default(cuid())
+  email            String         @unique
+  phone            String         @unique
+  name             String
+  role             Role           @default(USER)
+  address          Json?
+  supabaseId       String?        @unique
+  createdAt        DateTime       @default(now())
+  orders           Order[]
+  bookings         Booking[]
+  vendorProfile    Vendor?
+  driverProfile    Driver?
+  notifications    Notification[]
+  devices          PushDevice[]
+  supportCases     SupportCase[]
+  conversations    Conversation[] @relation("ConversationCustomer")
+  counterpartChats Conversation[] @relation("ConversationCounterpart")
+  rewardEntries    RewardEntry[]
 }
 
 model Vendor {
-  id           String        @id @default(cuid())
-  userId       String        @unique
-  businessName String
-  services     ServiceType[]
+  id                String         @id @default(cuid())
+  userId            String         @unique
+  businessName      String
+  services          ServiceType[]
   /// A merchant cannot trade until an operator approves it.
   approvalStatus    ApprovalStatus @default(SUBMITTED)
   approvalNote      String?
@@ -52,9 +55,9 @@ model Vendor {
   logoUrl           String?
   /// True when the logo is published in white and needs a dark tile.
   logoOnDark        Boolean        @default(false)
-  user         User          @relation(fields: [userId], references: [id])
-  products     Product[]
-  bookings     Booking[]
+  user              User           @relation(fields: [userId], references: [id])
+  products          Product[]
+  bookings          Booking[]
 
   @@index([approvalStatus])
   @@index([proposalOnly])
@@ -62,25 +65,25 @@ model Vendor {
 }
 
 model Product {
-  id        String  @id @default(cuid())
-  vendorId  String
-  name      String
-  price     Float
-  category  String
-  available Boolean @default(true)
+  id             String  @id @default(cuid())
+  vendorId       String
+  name           String
+  price          Float
+  category       String
+  available      Boolean @default(true)
   /// Handed over hot, so the customer is told the trip time rather than sold a
   /// warm meal as though distance did not matter.
-  servedHot Boolean @default(false)
+  servedHot      Boolean @default(false)
   /// False when nobody at the merchant has confirmed this shelf price.
   priceConfirmed Boolean @default(true)
   /// The merchant's own wording for the item.
-  description String?
+  description    String?
   /// Referenced, not copied: the imagery belongs to the merchant.
-  imageUrl String?
+  imageUrl       String?
   /// How a shopper navigates the store. Not category, which decides what a
   /// basket is and must stay one of the commerce types.
-  aisle String?
-  vendor    Vendor  @relation(fields: [vendorId], references: [id])
+  aisle          String?
+  vendor         Vendor  @relation(fields: [vendorId], references: [id])
 
   @@index([aisle])
 }
@@ -97,69 +100,71 @@ model Order {
 }
 
 model Driver {
-  id         String       @id @default(cuid())
-  userId     String       @unique
-  vehicle    String
-  status     DriverStatus @default(OFFLINE)
-  currentLat Float?
-  currentLng Float?
+  id                String          @id @default(cuid())
+  userId            String          @unique
+  vehicle           String
+  status            DriverStatus    @default(OFFLINE)
+  currentLat        Float?
+  currentLng        Float?
   locationUpdatedAt DateTime?
-  locationAccuracy Float?
-  rideProduct String @default("go")
+  locationAccuracy  Float?
+  rideProduct       String          @default("go")
   /// A driver is not dispatchable until an operator approves them.
-  approvalStatus    ApprovalStatus @default(SUBMITTED)
+  approvalStatus    ApprovalStatus  @default(SUBMITTED)
   approvalNote      String?
-  approvalUpdatedAt DateTime       @default(now())
+  approvalUpdatedAt DateTime        @default(now())
   approvedById      String?
-  user       User         @relation(fields: [userId], references: [id])
-  bookings   Booking[]
-  offers     DispatchOffer[]
+  user              User            @relation(fields: [userId], references: [id])
+  bookings          Booking[]
+  offers            DispatchOffer[]
 
   @@index([approvalStatus, status])
 }
 
 model Booking {
-  id                    String         @id @default(cuid())
+  id                    String           @id @default(cuid())
   userId                String
   type                  ServiceType
-  status                BookingStatus  @default(PENDING)
+  status                BookingStatus    @default(PENDING)
   pickup                Json?
   dropoff               Json?
   total                 Float
   /// Authoritative amount in minor units. `total` is kept for legacy readers and
   /// must always equal this divided by 100; reconciliation reports any drift.
   totalCents            Int?
-  currency              String         @default("zar")
-  paymentStatus         PaymentStatus  @default(UNPAID)
+  currency              String           @default("zar")
+  paymentStatus         PaymentStatus    @default(UNPAID)
   paymentProvider       String?
-  stripeSessionId       String?        @unique
+  stripeSessionId       String?          @unique
   stripePaymentIntentId String?
-  ozowTransactionId     String?        @unique
-  ozowReference         String?        @unique
+  ozowTransactionId     String?          @unique
+  ozowReference         String?          @unique
   aiAgentLog            Json?
   driverId              String?
   vendorId              String?
-  vendor                Vendor? @relation(fields: [vendorId], references: [id])
-  fulfillment           String @default("delivery")
-  merchantStatus        String @default("NOT_REQUIRED")
-  dispatchReady         Boolean @default(false)
-  pickupVerified        Boolean @default(false)
+  vendor                Vendor?          @relation(fields: [vendorId], references: [id])
+  fulfillment           String           @default("delivery")
+  merchantStatus        String           @default("NOT_REQUIRED")
+  dispatchReady         Boolean          @default(false)
+  pickupVerified        Boolean          @default(false)
   pickupCode            String?
-  otpAttempts           Int @default(0)
-  lifecycleUpdatedAt    DateTime @default(now())
-  /** 4-digit trip/order handover OTP (Uber/Careem style) */
+  otpAttempts           Int              @default(0)
+  lifecycleUpdatedAt    DateTime         @default(now())
+  /**
+   * 4-digit trip/order handover OTP (Uber/Careem style)
+   */
   otpCode               String?
-  otpVerified           Boolean        @default(false)
-  createdAt             DateTime       @default(now())
-  user                  User           @relation(fields: [userId], references: [id])
-  driver                Driver?        @relation(fields: [driverId], references: [id])
+  otpVerified           Boolean          @default(false)
+  createdAt             DateTime         @default(now())
+  user                  User             @relation(fields: [userId], references: [id])
+  driver                Driver?          @relation(fields: [driverId], references: [id])
   paymentEvents         PaymentEvent[]
   paystackAttempt       PaystackAttempt?
   /// When this booking first became claimable. Dispatch is given a budget from
   /// here, after which the platform stops pretending a driver is coming.
   dispatchOpenedAt      DateTime?
   /// How many offer waves have gone out. Each wave reaches slightly further.
-  dispatchWave          Int            @default(0)
+  dispatchWave          Int              @default(0)
   /// When the customer's money was confirmed, which starts the merchant clock.
   paidAt                DateTime?
   orderLines            OrderLine[]
@@ -167,6 +172,8 @@ model Booking {
   events                BookingEvent[]
   offers                DispatchOffer[]
   supportCases          SupportCase[]
+  conversations         Conversation[]
+  rewardEntries         RewardEntry[]
 }
 
 /// Someone has a problem.
@@ -196,6 +203,7 @@ model SupportCase {
   updatedAt   DateTime         @updatedAt
   resolvedAt  DateTime?
   messages    SupportMessage[]
+  chatReports ChatReport[]
 
   @@index([status, severity, createdAt])
   @@index([raisedById, createdAt])
@@ -222,6 +230,153 @@ model SupportMessage {
 /// Dispatch was previously a pull model: every eligible driver saw every job
 /// and the first to press accept won. That cannot express "nobody took it", so
 /// an unclaimed order sat in a false "finding a driver" state forever.
+/// A private conversation attached to one booking.
+///
+/// One side is always the customer. The other is exactly one counterpart: the
+/// General currently assigned, or the merchant fulfilling the order. The
+/// counterpart is recorded rather than derived from the booking, so releasing a
+/// job and assigning another General opens a new conversation instead of
+/// handing a stranger the one before it.
+model Conversation {
+  id                 String        @id @default(cuid())
+  bookingId          String
+  booking            Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  channel            ChatChannel
+  customerId         String
+  customer           User          @relation("ConversationCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  counterpartId      String
+  counterpart        User          @relation("ConversationCounterpart", fields: [counterpartId], references: [id], onDelete: Cascade)
+  status             ChatStatus    @default(OPEN)
+  openedAt           DateTime      @default(now())
+  closedAt           DateTime?
+  /// Why it closed, in words an operator can read back to someone.
+  closeReason        String?
+  /// Denormalised so an inbox can be ordered without counting messages.
+  lastMessageAt      DateTime?
+  /// Either side can stop being buzzed without losing the thread. Blocking the
+  /// other person outright is not offered: they may still be holding the order.
+  customerMutedAt    DateTime?
+  counterpartMutedAt DateTime?
+  messages           ChatMessage[]
+  reports            ChatReport[]
+
+  /// One conversation per counterpart per channel. This is what makes sending
+  /// idempotent under a retry that races conversation creation.
+  @@unique([bookingId, channel, counterpartId])
+  @@index([customerId, lastMessageAt])
+  @@index([counterpartId, lastMessageAt])
+}
+
+model ChatMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// The account that sent it. No relation: a closed account must not take the
+  /// audit trail of a delivery with it.
+  authorId       String
+  authorType     ActorType
+  /// Stored as it will be shown: contact details are removed before this is
+  /// written, never on the way out.
+  body           String
+  /// True when something was removed from what the sender typed, so the app can
+  /// say so instead of letting them think it was delivered as written.
+  redacted       Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  /// When the other participant last fetched, and last had it open.
+  deliveredAt    DateTime?
+  readAt         DateTime?
+
+  @@index([conversationId, createdAt])
+}
+
+/// Someone complaining about what was said to them.
+///
+/// The operator works the support case, not this row: the case carries the
+/// reported words as they stood when the report was made, so the evidence
+/// survives the conversation being deleted at the end of its retention period.
+model ChatReport {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// The message complained about, when it was about one in particular.
+  messageId      String?
+  reportedById   String
+  reason         ChatReportReason
+  supportCaseId  String?
+  case           SupportCase?     @relation(fields: [supportCaseId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([reportedById, createdAt])
+}
+
+enum ChatReportReason {
+  /// Anything where a person may be at risk. Always escalated.
+  SAFETY
+  HARASSMENT
+  SPAM
+  /// Pushing to move the conversation off NOWWW, where nothing is on record.
+  CONTACT_DETAILS
+  OTHER
+}
+
+/// Service credit someone has earned, as an append-only ledger.
+///
+/// Deliberately not a balance column. A balance is derived by summing the
+/// entries that are still live, so a mistake is corrected by posting an entry
+/// that anyone can read rather than by editing a number nobody can audit — and
+/// a person can be shown exactly where every cent of their credit came from.
+///
+/// Amounts are signed minor units: positive earned, negative spent or taken
+/// back. A reversal carries the same expiry as what it reverses, so credit that
+/// had already expired cannot be subtracted twice.
+model RewardEntry {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookingId   String?
+  booking     Booking?   @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  kind        RewardKind
+  amountCents Int
+  currency    String     @default("zar")
+  /// Idempotency key. Awarding the same thing twice is a no-op, not a bonus.
+  reference   String     @unique
+  /// Why, in words that can be shown to the person who earned it.
+  detail      String
+  /// Credit does not last forever. Null is credit that does not expire.
+  expiresAt   DateTime?
+  /// When this entry was taken back, so a statement can show it as spent.
+  reversedAt  DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, expiresAt])
+  @@index([bookingId])
+}
+
+enum RewardKind {
+  /// Earned by completing a paid booking.
+  ORDER_CREDIT
+  /// Given by an operator, with a reason.
+  GOODWILL
+  /// Spent against a booking.
+  REDEMPTION
+  /// Taken back because the booking that earned it was refunded.
+  REVERSAL
+  /// Taken back after review: abuse, fraud or an operator's decision.
+  CLAWBACK
+}
+
+enum ChatChannel {
+  CUSTOMER_DRIVER
+  CUSTOMER_MERCHANT
+}
+
+enum ChatStatus {
+  OPEN
+  CLOSED
+}
+
 model DispatchOffer {
   id          String      @id @default(cuid())
   bookingId   String
@@ -337,15 +492,15 @@ model PaymentEvent {
 }
 
 model Notification {
-  id         String   @id @default(cuid())
+  id         String                 @id @default(cuid())
   userId     String
   title      String
   body       String
   type       String
-  read       Boolean  @default(false)
+  read       Boolean                @default(false)
   data       Json?
-  createdAt  DateTime @default(now())
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime               @default(now())
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   deliveries NotificationDelivery[]
 
   @@index([userId, read, createdAt])
@@ -402,6 +557,7 @@ model NotificationDelivery {
   deliveredAt    DateTime?
   createdAt      DateTime        @default(now())
 
+  @@unique([notificationId, deviceId])
   @@index([status, nextAttemptAt])
   @@index([notificationId])
 }
@@ -571,18 +727,18 @@ enum PaymentStatus {
 
 /// One provider reference per booking prevents duplicate checkout and refund requests.
 model PaystackAttempt {
-  id                String   @id @default(cuid())
-  bookingId         String   @unique
-  booking           Booking  @relation(fields: [bookingId], references: [id])
-  reference         String   @unique
-  amountCents       Int
-  currency          String   @default("ZAR")
-  mode              String
-  status            String   @default("INITIALIZING")
-  checkoutUrl       String?
-  transactionId     String?  @unique
-  refundId          String?  @unique
-  refundStatus      String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id            String   @id @default(cuid())
+  bookingId     String   @unique
+  booking       Booking  @relation(fields: [bookingId], references: [id])
+  reference     String   @unique
+  amountCents   Int
+  currency      String   @default("ZAR")
+  mode          String
+  status        String   @default("INITIALIZING")
+  checkoutUrl   String?
+  transactionId String?  @unique
+  refundId      String?  @unique
+  refundStatus  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 Object.assign(process.env,{NODE_ENV:"test",ENTERPRISE_DEMO:"true",STRIPE_SECRET_KEY:"sk_test_isolated_no_network"});
 delete process.env.NEXT_PUBLIC_SUPABASE_URL; delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const order = {id:"noah_test",userId:"customer",type:"GROCERY",status:"PENDING",vendorId:"merchant",merchantStatus:"PENDING",fulfillment:"collection",dispatchReady:false,paymentStatus:"PAID",total:220,currency:"zar",stripeSessionId:null as string|null,orderLines:[] as unknown[],aiAgentLog:{source:"noah-commerce",vendorId:"merchant",fulfillment:"collection"},user:{email:"customer@test.invalid"}};
+const order = {id:"noah_test",userId:"customer",type:"GROCERY",status:"PENDING",vendorId:"merchant",merchantStatus:"PENDING",fulfillment:"collection",dispatchReady:false,paymentStatus:"PAID",total:220,currency:"zar",stripeSessionId:null as string|null,orderLines:[] as unknown[],aiAgentLog:{source:"noah-commerce",vendorId:"merchant",fulfillment:"collection"},user:{email:"customer@test.invalid"},vendor:{approvalStatus:"APPROVED",proposalOnly:false},paymentProvider:null as string|null};
 const notices: Array<{userId:string}>=[];
 let driverCalls=0;
 Object.assign(globalThis,{prisma:{
@@ -10,7 +10,9 @@ Object.assign(globalThis,{prisma:{
   vendor:{findUnique:async({where}:{where:{id?:string;userId?:string}})=>({id:where.userId==="other-vendor"?"other":"merchant",userId:"vendor",businessName:"Market",services:["GROCERY"],approvalStatus:"APPROVED"})},
   booking:{
     findUnique:async()=>({...order}),
-    updateMany:async({where,data}:{where:{vendorId?:string;merchantStatus?:string;status?:string|{notIn:string[]};paymentStatus?:string|{in:string[]}};data:object})=>{
+    updateMany:async({where,data}:{where:{vendorId?:string;merchantStatus?:string;status?:string|{notIn:string[]};paymentStatus?:string|{in:string[]};stripeSessionId?:string|null;OR?:Array<{paymentProvider:string|null}>};data:object})=>{
+      if(where.OR && !where.OR.some(option => option.paymentProvider===order.paymentProvider)) return {count:0};
+      if("stripeSessionId" in where && where.stripeSessionId!==order.stripeSessionId) return {count:0};
       if(typeof where.status==="string" && where.status!==order.status) return {count:0};
       if(typeof where.status==="object" && where.status.notIn.includes(order.status))return {count:0};
       if(where.vendorId && where.vendorId!==order.vendorId)return {count:0};
@@ -127,3 +129,22 @@ test("malformed checkout input returns a client error before any provider call",
     assert.equal(response.status, 400);
   }
 });
+
+ test("a merchant suspended after order creation cannot open a Stripe checkout", async () => {
+  order.status="PENDING"; order.paymentStatus="UNPAID"; order.stripeSessionId=null;
+  order.vendor.approvalStatus="SUSPENDED";
+  try { await assert.rejects(payments.createStripeCheckout(order.id), /cannot accept payments/); }
+  finally { order.vendor.approvalStatus="APPROVED"; }
+ });
+ test("a competing provider claim prevents a Stripe session from being opened", async () => {
+  order.status="PENDING"; order.paymentStatus="UNPAID"; order.stripeSessionId=null; order.paymentProvider=null;
+  const db=(globalThis as unknown as {prisma:{booking:{updateMany:(args:unknown)=>Promise<{count:number}>}}}).prisma;
+  const original=db.booking.updateMany;
+  let creates=0;
+  getStripe().checkout.sessions.create=(async()=>{creates++;throw new Error("must not charge");}) as never;
+  db.booking.updateMany=async (args:unknown)=>{order.paymentProvider="paystack";return original(args);};
+  try {
+    await assert.rejects(payments.createStripeCheckout(order.id), /Order changed/);
+    assert.equal(creates,0);
+  } finally { db.booking.updateMany=original;order.paymentProvider=null; }
+ });

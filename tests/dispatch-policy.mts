@@ -10,3 +10,21 @@ const {notifyOnlineDrivers}=await import("../lib/notifications");
 test("GPS rejects stale, future, inaccurate, negative and invalid coordinates",()=>{assert.equal(freshLocation(valid),true);for(const change of [{locationUpdatedAt:new Date(Date.now()-100000)},{locationUpdatedAt:new Date(Date.now()+100000)},{locationAccuracy:-1},{locationAccuracy:201},{currentLat:NaN},{currentLng:181}])assert.equal(freshLocation({...valid,...change}),false);assert.equal(nearPickup({...valid,currentLat:-26},point),false);});
 test("dispatch fan-out includes only nearby fresh eligible drivers",async()=>{await notifyOnlineDrivers({bookingId:"job",type:"RIDE",total:100});assert.deepEqual(sent,["near"]);});
 test("unpaid, unready, closed and assigned orders never fan out",async()=>{const before=calls;const original={...booking};for(const change of [{paymentStatus:"UNPAID"},{dispatchReady:false},{status:"COMPLETED"},{fulfillment:"collection"}]){booking={...original,...change};await notifyOnlineDrivers({bookingId:"job",type:"RIDE",total:100});}assert.equal(calls,before);});
+
+
+test("configured GPS policy and pickup radius control eligibility", () => {
+ const old = {...process.env};
+ try {
+  process.env.NOWWW_LOCATION_FRESHNESS_SECONDS="30";
+  process.env.NOWWW_LOCATION_ACCURACY_METRES="50";
+  process.env.NOWWW_DISPATCH_RADIUS_KM="2";
+  assert.equal(freshLocation({...valid,locationUpdatedAt:new Date(Date.now()-45000)}),false);
+  assert.equal(freshLocation({...valid,locationAccuracy:75}),false);
+  assert.equal(nearPickup({...valid,currentLat:point.lat+0.05},point),false);
+  assert.equal(nearPickup({...valid,currentLat:point.lat+0.05},point,10),true);
+ } finally {
+  for(const key of ["NOWWW_LOCATION_FRESHNESS_SECONDS","NOWWW_LOCATION_ACCURACY_METRES","NOWWW_DISPATCH_RADIUS_KM"]){
+   if(old[key]===undefined)delete process.env[key];else process.env[key]=old[key];
+  }
+ }
+});

@@ -15,12 +15,21 @@ export async function GET(req: Request, { params }: Params) {
   try {
     const identity = await resolveIdentity(req);
     if (!identity) return jsonError("Unauthorized", 401);
+    // Named fields, not `include`. A booking is read by the two people on
+    // either end of a handover, and each is entitled to a little of the other
+    // and nothing else: not the operator's private note about a General, and
+    // not an email address, which is a login rather than a way to be met at a
+    // door. Adding a column to Driver must not silently widen this.
     const booking = await prisma.booking.findUnique({
       where: { id },
       include: {
         user: { select: { name: true, email: true, phone: true } },
         driver: {
-          include: { user: { select: { name: true } } },
+          select: {
+            id: true, userId: true, vehicle: true, status: true, rideProduct: true,
+            currentLat: true, currentLng: true, locationUpdatedAt: true,
+            user: { select: { name: true } },
+          },
         },
       },
     });
@@ -32,8 +41,31 @@ export async function GET(req: Request, { params }: Params) {
     if (!isOwner && !isAdmin && !isAssigned) return jsonError("Booking not found", 404);
     const canSeeOtp = isOwner || isAdmin;
 
+    // userId was selected to answer "is this General assigned?". It is an
+    // account identifier and answers nothing for a reader, so it stops here.
+    const scoped = {
+      ...booking,
+      driver: booking.driver && {
+        id: booking.driver.id,
+        vehicle: booking.driver.vehicle,
+        status: booking.driver.status,
+        rideProduct: booking.driver.rideProduct,
+        currentLat: booking.driver.currentLat,
+        currentLng: booking.driver.currentLng,
+        locationUpdatedAt: booking.driver.locationUpdatedAt,
+        user: booking.driver.user,
+      },
+    };
+
+    // The General is given a name and a number to complete the handover. The
+    // account behind them is not part of the job.
+    const forDriver = () => {
+      const { user, ...rest } = publicBookingForDriver(scoped);
+      return { ...rest, user: user ? { name: user.name, phone: user.phone } : null };
+    };
+
     return jsonOk({
-      booking: canSeeOtp ? {...booking,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {})} : publicBookingForDriver(booking),
+      booking: canSeeOtp ? {...scoped,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {})} : forDriver(),
     });
   } catch (err) {
     return jsonError(getErrorMessage(err), 500);

@@ -28,7 +28,7 @@ self.addEventListener('push', function (event) {
         var latest = (data.notifications || [])[0];
         if (latest) {
           title = latest.title || title;
-          body = latest.body || body;
+          body = 'Open nowww to review your update.';
           if (latest.data && latest.data.href) href = latest.data.href;
         }
       }
@@ -50,6 +50,7 @@ self.addEventListener('push', function (event) {
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
   var href = (event.notification.data && event.notification.data.href) || '/orders';
+  try { var target = new URL(href, self.location.origin); href = target.origin === self.location.origin ? target.href : '/orders'; } catch (e) { href = '/orders'; }
   event.waitUntil((async function () {
     var windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (var i = 0; i < windows.length; i++) {

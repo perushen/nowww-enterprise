@@ -40,6 +40,17 @@ export const POLICIES = {
   auth: { limit: 15, windowMs: 600_000 },
   /** Public and unauthenticated, so keyed by address rather than account. */
   publicRead: { limit: 60, windowMs: 60_000 },
+  /**
+   * Sending a message. Generous for a real conversation at a gate, tight
+   * enough that the channel cannot be turned on someone as a way to harass
+   * them faster than they can report it.
+   */
+  chat: { limit: 30, windowMs: 60_000 },
+  /**
+   * Reading it. Both apps poll while a conversation is open, so this is
+   * headroom for polling rather than a throttle on a person.
+   */
+  chatPoll: { limit: 240, windowMs: 60_000 },
 } as const satisfies Record<string, Policy>;
 
 type Window = { count: number; resetAt: number };

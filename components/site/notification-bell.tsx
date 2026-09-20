@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import { useSession, apiFetch } from "@/lib/store";
+import { enableBrowserPush } from "@/lib/push/browser";
 import { cn, formatRelative } from "@/lib/utils";
 
 type Notif = {
@@ -27,6 +28,8 @@ export function NotificationBell({
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notif[]>([]);
   const [unread, setUnread] = useState(0);
+  const [pushStatus, setPushStatus] = useState("");
+  const [pushBusy, setPushBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -63,10 +66,10 @@ export function NotificationBell({
   }, [open]);
 
   async function requestPush() {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
-    if (Notification.permission === "default") {
-      await Notification.requestPermission();
-    }
+    setPushBusy(true);
+    try { setPushStatus(await enableBrowserPush(apiFetch)); }
+    catch (error) { setPushStatus(error instanceof Error ? error.message : "Push setup failed. In-app alerts remain available."); }
+    finally { setPushBusy(false); }
   }
 
   async function markAllRead() {
@@ -102,7 +105,7 @@ export function NotificationBell({
         type="button"
         onClick={() => {
           setOpen((o) => !o);
-          void requestPush();
+
         }}
         className={cn(
           "relative flex h-9 w-9 items-center justify-center rounded-full border border-foreground/10 bg-background/30 text-muted transition hover:border-foreground/20 hover:text-foreground",
@@ -135,6 +138,10 @@ export function NotificationBell({
               )}
               Mark all read
             </button>
+          </div>
+          <div className="border-b border-foreground/10 px-3 py-3">
+            <button type="button" disabled={pushBusy} onClick={() => void requestPush()} className="text-sm text-primary disabled:opacity-50">{pushBusy ? "Enabling notifications…" : "Enable push on this device"}</button>
+            {pushStatus && <p role="status" className="mt-2 text-xs text-muted">{pushStatus}</p>}
           </div>
           <ul className="max-h-80 overflow-y-auto">
             {items.length === 0 ? (

@@ -64,7 +64,10 @@ Object.assign(globalThis, {
         if (failBookingReads) throw new Error("Database unavailable");
         return bookingMissing ? null : structuredClone(bookingRow);
       },
-      updateMany: async ({ data }: { data: Row }) => {
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        if (typeof where.paymentStatus === "string" && where.paymentStatus !== bookingRow.paymentStatus) return { count: 0 };
+        if (where.stripeSessionId && where.stripeSessionId !== bookingRow.stripeSessionId) return { count: 0 };
+        if (where.stripePaymentIntentId && where.stripePaymentIntentId !== bookingRow.stripePaymentIntentId) return { count: 0 };
         Object.assign(bookingRow, data);
         return { count: 1 };
       },
@@ -195,7 +198,7 @@ test("a partial refund is queued with its amount and never marks the order refun
   assert.equal(bookingRow.paymentStatus, "PAID");
 });
 
-test("a full refund settles, and a mismatched amount is still queued", async () => {
+test("a full refund settles, but mismatched amounts never mark the order refunded", async () => {
   reset();
   bookingRow.paymentStatus = "PAID";
   const exact = await payments.receiveStripeEvent(
@@ -211,6 +214,7 @@ test("a full refund settles, and a mismatched amount is still queued", async () 
   );
   assert.equal(odd.status, "NEEDS_REVIEW");
   assert.match(String(odd.detail), /20000 cents against an order of 24999 cents/);
+  assert.equal(bookingRow.paymentStatus, "PAID");
 });
 
 test("an unrelated event type is recorded and ignored", async () => {
@@ -233,3 +237,17 @@ test("repeat visits to the success page record one confirmation", async () => {
   assert.equal(events.size, 1);
   assert.equal(events.get("session_confirm:session")!.status, "PROCESSED");
 });
+
+ test("a delayed failure for an old checkout cannot fail a newer payment attempt", async () => {
+  reset(); bookingRow.paymentStatus="PENDING"; bookingRow.stripeSessionId="new_session";
+  await payments.receiveStripeEvent(stripeEvent("stale_failure", "checkout.session.expired", {id:"old_session",metadata:{bookingId:"booking"}}));
+  assert.equal(bookingRow.paymentStatus,"PENDING");
+  assert.equal(notifications.length,0);
+  await payments.receiveStripeEvent(stripeEvent("current_failure", "checkout.session.expired", {id:"new_session",metadata:{bookingId:"booking"}}));
+  assert.equal(bookingRow.paymentStatus,"FAILED");
+ });
+ test("a payment-intent failure cannot affect a different intent", async () => {
+  reset(); bookingRow.paymentStatus="PENDING";
+  await payments.receiveStripeEvent(stripeEvent("stale_intent", "payment_intent.payment_failed", {id:"old_pi",metadata:{bookingId:"booking"}}));
+  assert.equal(bookingRow.paymentStatus,"PENDING");
+ });

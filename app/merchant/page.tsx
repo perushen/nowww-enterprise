@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useSession, apiFetch } from "@/lib/store";
 import { MERCHANT_CATEGORIES } from "@/lib/merchant-validation";
 import { formatZar } from "@/lib/utils";
+import { BookingChat } from "@/components/chat/booking-chat";
 
 const nav = [
   { href: "/merchant", label: "Dashboard" },
@@ -34,6 +35,12 @@ type Notif = {
 };
 
 export default function MerchantPortalPage() {
+  const userId = useSession(s => s.userId);
+  const role = useSession(s => s.role);
+  return <MerchantDashboard key={`${userId}:${role}`} />;
+}
+
+function MerchantDashboard() {
   const session = useSession();
   const hydrated = useSyncExternalStore(
     useCallback(notify => useSession.persist.onFinishHydration(notify), []),
@@ -89,6 +96,7 @@ export default function MerchantPortalPage() {
       setError(data.error || "Failed");
       return;
     }
+    setError(null);
     setVendor(data.vendor);
     setDemand(data.recentDemand || []);
     setMetrics(data.metrics || null);
@@ -111,6 +119,9 @@ export default function MerchantPortalPage() {
     return () => { clearTimeout(initial); clearInterval(t); };
   }, [refresh]);
 
+  const allowedCategories = Object.keys(MERCHANT_CATEGORIES).filter(c => vendor?.services.includes(MERCHANT_CATEGORIES[c as keyof typeof MERCHANT_CATEGORIES]));
+  const selectedCategory = allowedCategories.includes(category) ? category : allowedCategories[0] || "";
+
   async function addProduct(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -123,7 +134,7 @@ export default function MerchantPortalPage() {
           ...(editingId ? { id: editingId } : {}),
           name,
           price: Number(price),
-          category,
+          category: selectedCategory,
           available,
         }),
       });
@@ -312,10 +323,10 @@ export default function MerchantPortalPage() {
               <select
                 className="input-field appearance-none"
                 aria-label="Product category"
-                value={category}
+                value={selectedCategory}
                 onChange={(e) => setCategory(e.target.value)}
               >
-                {Object.keys(MERCHANT_CATEGORIES).filter(c => vendor?.services.includes(MERCHANT_CATEGORIES[c as keyof typeof MERCHANT_CATEGORIES])).map((c) => (
+                {allowedCategories.map((c) => (
                   <option key={c} value={c} className="bg-background">
                     {c}
                   </option>
@@ -323,7 +334,7 @@ export default function MerchantPortalPage() {
               </select>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />Make available to customers</label>
               {editingId && <button type="button" className="text-sm underline" onClick={() => { setEditingId(null); setName(""); setPrice(""); setAvailable(false); }}>Cancel editing</button>}
-              <Button type="submit" disabled={busy} className="w-full">
+              <Button type="submit" disabled={busy || !selectedCategory} className="w-full">
                 {editingId ? "Save changes" : "Save product"}
               </Button>
             </form>
@@ -342,7 +353,7 @@ export default function MerchantPortalPage() {
                   products are listed.
                 </li>
               )}
-              {demand.slice(0, 10).map((d) => (
+              {demand.map((d) => (
                 <li
                   key={d.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-foreground/10 bg-foreground/[0.02] px-3 py-2.5 text-sm"
@@ -372,6 +383,11 @@ export default function MerchantPortalPage() {
                       </Button>
                     )}
                   </div>
+                  {d.paymentStatus === "PAID" && (
+                    <div className="w-full">
+                      <BookingChat bookingId={d.id} title="Messages with the customer" />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

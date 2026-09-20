@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, Radio } from "lucide-react";
@@ -50,10 +50,26 @@ type Notif = {
 };
 
 export default function CustomerPortalPage() {
+  const userId = useSession(s => s.userId);
+  const role = useSession(s => s.role);
+  const hydrated = useSyncExternalStore(
+    useCallback(notify => useSession.persist.onFinishHydration(notify), []),
+    () => useSession.persist.hasHydrated(),
+    () => false,
+  );
+  if (!hydrated) return <div role="status" className="p-8 text-center text-muted">Loading your account…</div>;
+  // Changing account remounts all private dashboard state; late responses from
+  // the previous account can only reach its unmounted component.
+  return <CustomerDashboard key={`${userId}:${role}`} />;
+}
+
+function CustomerDashboard() {
   const session = useSession();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [alerts, setAlerts] = useState<Notif[]>([]);
   const [liveTick, setLiveTick] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const signedIn = Boolean(session.userId && session.role);
 
@@ -64,6 +80,7 @@ export default function CustomerPortalPage() {
         apiFetch("/api/customer/bookings"),
         apiFetch("/api/notifications?take=10"),
       ]);
+      if (!bRes.ok || !nRes.ok) throw new Error("Could not refresh your bookings and updates. Please retry.");
       if (bRes.ok) {
         const d = await bRes.json();
         setBookings(d.bookings || []);
@@ -75,9 +92,11 @@ export default function CustomerPortalPage() {
         );
         setAlerts(list.slice(0, 6));
       }
+      setError(null);
+      setLoaded(true);
       setLiveTick((t) => t + 1);
     } catch {
-      /* quiet */
+      setError("Connection interrupted. Displayed bookings may be out of date. Please refresh.");
     }
   }, [signedIn]);
 
@@ -99,6 +118,7 @@ export default function CustomerPortalPage() {
   return (
     <PortalShell title="Customer" accent="#00ff9f" nav={nav}>
       <div className="space-y-8">
+        {error && <p role="alert" className="rounded-xl border border-warning/30 p-4 text-sm">{error}</p>}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="mb-1 flex items-center gap-2">
@@ -196,7 +216,7 @@ export default function CustomerPortalPage() {
               Refresh
             </Button>
           </div>
-          {bookings.length === 0 ? (
+          {!loaded ? <p role="status" className="p-8 text-sm text-muted">{error ? "Bookings are unavailable until connection is restored." : "Loading your bookings…"}</p> : bookings.length === 0 ? (
             <div className="card-surface p-8 text-center text-sm text-muted">
               No bookings yet.{" "}
               <Link href="/agent" className="font-medium text-primary">

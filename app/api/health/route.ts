@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProvider, hasPayments, validateEnv } from "@/lib/env";
 import { credentialSource } from "@/lib/ai/vertex";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
-import { pilotConfig } from "@/lib/pilot-config";
+import { chatConfig, pilotConfig } from "@/lib/pilot-config";
 import { deliveryHealth } from "@/lib/push/queue";
 
 export const runtime = "nodejs";
@@ -100,10 +100,15 @@ export async function GET() {
         ? ["STRIPE_WEBHOOK_SECRET missing — card payments may not auto-confirm"]
         : []),
       ...(!cronConfigured
-        ? ["CRON_SECRET missing — the recovery sweep cannot run on a schedule, so lapsed offers, stuck dispatch and failed refunds will not be recovered"]
+        ? ["CRON_SECRET missing — neither scheduled worker can run: lapsed offers, stuck dispatch and failed refunds are never recovered, and no queued push is ever sent"]
         : []),
       ...("webPushConfigured" in push && !push.webPushConfigured
         ? ["VAPID keys missing — browser push cannot be sent, so only an open tab sees a notification"]
+        : []),
+      // A backlog of due sends is the signature of a worker that is not being
+      // called at all, which otherwise fails in complete silence.
+      ...("workerStalled" in push && push.workerStalled
+        ? [`Push deliveries have been due for ${Math.round((push.oldestDueAgeSeconds ?? 0) / 60)} minutes — the push worker is not running, so nobody is being notified`]
         : []),
       ...("abandoned" in push && push.abandoned > 0
         ? [`${push.abandoned} push deliveries were abandoned — those recipients were never reached`]
@@ -120,6 +125,10 @@ export async function GET() {
     enterprise,
     // The limits actually in force, so they are visible rather than assumed.
     pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured },
+    // Retention is a promise to two identifiable people, and the sweep is what
+    // keeps it. Reported together so an unset CRON_SECRET reads as what it is:
+    // conversations that are never deleted.
+    chat: { ...chatConfig(), retentionSweepConfigured: cronConfigured },
     push,
     env: {
       ok: env.ok,
