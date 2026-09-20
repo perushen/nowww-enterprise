@@ -229,7 +229,41 @@ test("the channel list offers the conversation before anyone has used it", async
   assert.equal(general.canSend, true);
   // Named, so the customer knows who they are about to message.
   assert.equal(general.counterpartName, "Thabo");
+  assert.equal(general.counterpartLabel, "Your General");
   assert.equal(general.unread, 0);
+});
+
+// Everyone is somebody else's counterpart. A header written from one side is
+// wrong on the other, which is the kind of thing a passing test suite will
+// happily not notice.
+test("each side is shown the person at the other end, not themselves", async () => {
+  const forCustomer = (await channels("customer")).body.channels
+    .find((c: Row) => c.channel === "CUSTOMER_DRIVER");
+  assert.equal(forCustomer.counterpartName, "Thabo");
+  assert.equal(forCustomer.counterpartLabel, "Your General");
+
+  const forGeneral = (await channels("driverUser")).body.channels
+    .find((c: Row) => c.channel === "CUSTOMER_DRIVER");
+  assert.equal(forGeneral.counterpartName, "Customer");
+  assert.equal(forGeneral.counterpartLabel, "The customer");
+
+  const forStore = (await channels("merchantUser")).body.channels
+    .find((c: Row) => c.channel === "CUSTOMER_MERCHANT");
+  assert.equal(forStore.counterpartName, "Customer");
+  assert.equal(forStore.counterpartLabel, "The customer");
+
+  // A General is shown only their own conversation, whatever the customer has.
+  assert.deepEqual(
+    (await channels("driverUser")).body.channels.map((c: Row) => c.channel),
+    ["CUSTOMER_DRIVER"],
+  );
+
+  // An operator is neither side and is reading to settle something, so they
+  // are given both names rather than a point of view.
+  const forOperator = (await channels("operator")).body.channels
+    .find((c: Row) => c.channel === "CUSTOMER_DRIVER");
+  assert.equal(forOperator.counterpartName, "Customer and Thabo");
+  assert.equal(forOperator.counterpartLabel, "Customer and General");
 });
 
 test("a closed booking can still be read and no longer written to", async () => {

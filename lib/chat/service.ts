@@ -39,7 +39,12 @@ async function displayNames(ids: string[]) {
 export type ChannelSummary = {
   channel: ChatChannel;
   conversationId: string | null;
+  /** Whoever is at the other end from the person reading this. */
   counterpartName: string;
+  /** What they are to the reader, in words: "Your General", "The customer". */
+  counterpartLabel: string;
+  /** A word for a tab, when someone has more than one conversation open. */
+  tabLabel: string;
   status: "OPEN" | "CLOSED";
   canSend: boolean;
   reason: string | null;
@@ -60,8 +65,14 @@ export async function channelSummaries(booking: ChatBooking, actor: ChatActor, n
   });
 
   const names = await displayNames([
+    booking.userId,
     ...visible.map((entry) => counterpartFor(booking, entry.channel) ?? ""),
   ]);
+
+  // Everyone is somebody else's counterpart. A General opening this sees the
+  // customer's name, not their own, so the header is written from whoever is
+  // holding the phone.
+  const readerIsCustomer = actor.userId === booking.userId;
 
   const summaries: ChannelSummary[] = [];
   for (const { channel, verdict } of visible) {
@@ -69,10 +80,25 @@ export async function channelSummaries(booking: ChatBooking, actor: ChatActor, n
     const conversation = conversations.find(
       (row) => row.channel === channel && row.counterpartId === counterpartId,
     );
+    const fallback = channel === "CUSTOMER_DRIVER" ? "General" : "Store";
+    const otherName = readerIsCustomer
+      ? names.get(counterpartId) ?? fallback
+      : names.get(booking.userId) ?? "Customer";
+    // An operator is neither side, and is reading to settle something between
+    // the two, so they are shown both names rather than a point of view.
+    const operatorView = !readerIsCustomer && actor.userId !== counterpartId;
     summaries.push({
       channel,
       conversationId: conversation?.id ?? null,
-      counterpartName: names.get(counterpartId) ?? (channel === "CUSTOMER_DRIVER" ? "General" : "Store"),
+      counterpartName: operatorView
+        ? `${names.get(booking.userId) ?? "Customer"} and ${names.get(counterpartId) ?? fallback}`
+        : otherName,
+      counterpartLabel: operatorView
+        ? (channel === "CUSTOMER_DRIVER" ? "Customer and General" : "Customer and store")
+        : readerIsCustomer
+          ? (channel === "CUSTOMER_DRIVER" ? "Your General" : "The store")
+          : "The customer",
+      tabLabel: readerIsCustomer ? fallback : "Customer",
       status: conversation?.status ?? "OPEN",
       canSend: verdict.send,
       reason: verdict.reason,

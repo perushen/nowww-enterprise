@@ -21,6 +21,8 @@ type Channel = {
   channel: "CUSTOMER_DRIVER" | "CUSTOMER_MERCHANT";
   conversationId: string | null;
   counterpartName: string;
+  counterpartLabel: string;
+  tabLabel: string;
   status: "OPEN" | "CLOSED";
   canSend: boolean;
   reason: string | null;
@@ -167,7 +169,7 @@ export function BookingChat({ bookingId, title }: { bookingId: string; title?: s
         <div>
           <p className="chat-who">{current.counterpartName}</p>
           <p className="chat-sub">
-            {current.channel === "CUSTOMER_DRIVER" ? "Your General" : "The store"}
+            {current.counterpartLabel}
             {offline ? " · Reconnecting" : ""}
           </p>
         </div>
@@ -181,7 +183,7 @@ export function BookingChat({ bookingId, title }: { bookingId: string; title?: s
                 aria-selected={entry.channel === active}
                 onClick={() => setActive(entry.channel)}
               >
-                {entry.channel === "CUSTOMER_DRIVER" ? "General" : "Store"}
+                {entry.tabLabel}
                 {entry.unread > 0 && <span className="chat-dot" aria-label={`${entry.unread} unread`} />}
               </button>
             ))}
