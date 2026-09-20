@@ -19,17 +19,20 @@ export function backoffMs(attempts: number) {
   return Math.min(2 ** Math.max(0, attempts - 1), 16) * 60_000;
 }
 
+/** The delegates queuing needs: a transaction client or the client itself. */
+type QueueDb = Pick<Prisma.TransactionClient, "pushDevice" | "notificationDelivery">;
+
 /**
  * Queue a notification for every live device the recipient has.
  *
  * Queuing only writes rows: nothing is sent here, so a slow or unreachable push
  * service can never delay the request that created the notification.
  */
-export async function queueNotificationDelivery(notificationId: string, userId: string, db: Pick<Prisma.TransactionClient, "pushDevice" | "notificationDelivery"> = prisma) {
+export async function queueNotificationDelivery(notificationId: string, userId: string, db: QueueDb = prisma) {
   // Minimal Prisma doubles used by route tests do not model push devices. In
   // production this delegate is always present; treating an absent optional
   // seam as "no registered devices" keeps inbox tests faithful and quiet.
-  if (!(db as any).pushDevice?.findMany) return 0;
+  if (typeof (db as Partial<QueueDb>).pushDevice?.findMany !== "function") return 0;
   const devices = await db.pushDevice.findMany({
     where: { userId, enabled: true, revokedAt: null },
     select: { id: true, platform: true, token: true },
@@ -79,7 +82,7 @@ async function settle(delivery: DueDelivery, lease: Date, verdict: {
     // A response for an old registration must never revoke a new owner's device.
     await prisma.pushDevice.updateMany({
       where: { id: delivery.device.id, userId: delivery.notification.userId, token: delivery.device.token, enabled: true, revokedAt: null },
-      data: verdict.ok ? { failureCount: 0 } : {
+      data: verdict.ok ? { failureCount: 0, lastSeenAt: new Date() } : {
         failureCount: { increment: 1 },
         // Service outages and configuration errors do not mean a device died.
         ...(verdict.deviceGone ? { enabled: false, revokedAt: new Date() } : {}),

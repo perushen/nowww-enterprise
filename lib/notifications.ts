@@ -13,14 +13,25 @@ export type NotifyInput = {
   data?: Prisma.InputJsonValue;
 };
 
+/** The delegates this module writes through, in a transaction or without one. */
+type NotificationTx = Pick<
+  Prisma.TransactionClient,
+  "notification" | "pushDevice" | "notificationDelivery"
+>;
+
+/** Production clients expose $transaction; the route test doubles do not. */
+type MaybeTransactional = NotificationTx & {
+  $transaction?: <T>(work: (tx: NotificationTx) => Promise<T>) => Promise<T>;
+};
+
 // Test seams use a minimal Prisma double; production always has $transaction.
 // Keeping the fallback here preserves deterministic unit tests without weakening
 // the real atomic inbox/outbox path.
-async function withTransaction<T>(work: (tx: any) => Promise<T>): Promise<T> {
-  const transactional = (prisma as any).$transaction;
-  return typeof transactional === "function"
-    ? transactional.call(prisma, work)
-    : work(prisma as any);
+async function withTransaction<T>(work: (tx: NotificationTx) => Promise<T>): Promise<T> {
+  const client = prisma as unknown as MaybeTransactional;
+  return typeof client.$transaction === "function"
+    ? client.$transaction(work)
+    : work(client);
 }
 
 export async function createNotification(input: NotifyInput) {
