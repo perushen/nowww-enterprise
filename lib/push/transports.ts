@@ -83,6 +83,24 @@ export function isExpoToken(token: string) {
 }
 
 /**
+ * How long a notification is worth delivering, and on which Android channel.
+ *
+ * A job offer that arrives after it lapsed is worse than none at all, so it dies
+ * after two minutes. A message is the opposite: someone is standing at a door
+ * waiting for an answer, and a phone that was in a tunnel for three minutes must
+ * still get it. One TTL for both was wrong for one of them.
+ *
+ * The channel matters because Android groups and prioritises by channel, and a
+ * message buzzing like a dispatch alert trains people to ignore dispatch alerts.
+ */
+export function pushPolicyFor(type: string): { ttl: number; channelId: string } {
+  if (type === "CHAT_MESSAGE") return { ttl: 3600, channelId: "messages" };
+  if (type === "JOB_REQUEST" || type === "JOB_OFFER") return { ttl: 120, channelId: "offers" };
+  // Everything else is an order update: worth an hour, not worth a dispatch buzz.
+  return { ttl: 3600, channelId: "updates" };
+}
+
+/**
  * Send to an Expo device.
  *
  * Unlike web push this does carry a title and body, because the OS needs them
@@ -92,8 +110,10 @@ export function isExpoToken(token: string) {
 export async function sendExpoPush(token: string, message: {
   title: string;
   body: string;
+  type?: string;
   data?: Record<string, unknown>;
 }): Promise<SendVerdict> {
+  const policy = pushPolicyFor(message.type ?? "");
   if (!isExpoToken(token)) return permanent("Not an Expo push token");
 
   let response: Response;
@@ -114,8 +134,10 @@ export async function sendExpoPush(token: string, message: {
         data: message.data ?? {},
         sound: "default",
         priority: "high",
-        // A job offer that arrives after it lapsed is worse than none at all.
-        ttl: 120,
+        ttl: policy.ttl,
+        // Android drops a notification whose channel the app never created, so
+        // these names must match the channels registered in mobile/src/push.ts.
+        channelId: policy.channelId,
       }]),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

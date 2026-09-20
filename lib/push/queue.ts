@@ -155,6 +155,9 @@ export async function flushDeliveries(take = 50) {
       : await sendExpoPush(delivery.device.token, {
           title: delivery.notification.title,
           body: delivery.notification.body,
+          // Decides the expiry and the Android channel: a message and a job offer
+          // are not equally urgent and must not expire alike.
+          type: delivery.notification.type,
           data: {
             type: delivery.notification.type,
             ...(delivery.notification.data && typeof delivery.notification.data === "object"

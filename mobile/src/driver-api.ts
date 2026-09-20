@@ -16,7 +16,11 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+/**
+ * Shared by every authenticated caller in the app, chat included, so there is one
+ * place that decides what a missing token, a timeout and a non-2xx body mean.
+ */
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await accessToken();
   if (!token) throw new ApiError(401, "Sign in to continue");
 

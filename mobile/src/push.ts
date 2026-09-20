@@ -37,12 +37,29 @@ export async function registerForPush(): Promise<PushRegistration> {
   }
 
   if (Platform.OS === "android") {
-    // Without a channel Android silently drops the notification.
+    // Without a channel Android silently drops the notification. These names are
+    // the ones the server sends as channelId — see pushPolicyFor in
+    // lib/push/transports.ts — so they have to agree.
     await Notifications.setNotificationChannelAsync("offers", {
       name: "Job offers",
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       sound: "default",
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    });
+    // A message matters, but it must not buzz like a dispatch alert or people
+    // learn to ignore dispatch alerts.
+    await Notifications.setNotificationChannelAsync("messages", {
+      name: "Messages",
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: "default",
+      // The copy is deliberately generic — "sent a message about your order" —
+      // so it is safe on a lock screen a passenger can see.
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    });
+    await Notifications.setNotificationChannelAsync("updates", {
+      name: "Order updates",
+      importance: Notifications.AndroidImportance.DEFAULT,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
   }

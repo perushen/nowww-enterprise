@@ -150,8 +150,38 @@ test("an Expo push carries the headline and nothing sensitive", async () => {
   const payload = JSON.parse(requests[0].body!)[0];
   assert.equal(payload.to, "ExponentPushToken[abc123]");
   assert.equal(payload.title, "General assigned");
-  assert.equal(payload.ttl, 120, "an offer that arrives after it lapsed is worse than none");
+  assert.equal(payload.body, "On the way");
   assert.equal(deliveries[0].status, "SENT");
+});
+
+test("expiry and Android channel follow what the notification is for", async () => {
+  // One TTL for everything was wrong for something. An offer lapses in well under
+  // a minute, so delivering it late is worse than not delivering it. A message is
+  // the opposite: someone is at a door waiting, and a phone that was in a tunnel
+  // for three minutes must still get it.
+  assert.deepEqual(transports.pushPolicyFor("JOB_REQUEST"), { ttl: 120, channelId: "offers" });
+  assert.deepEqual(transports.pushPolicyFor("CHAT_MESSAGE"), { ttl: 3600, channelId: "messages" });
+  assert.deepEqual(transports.pushPolicyFor("DRIVER_ASSIGNED"), { ttl: 3600, channelId: "updates" });
+
+  reset();
+  notifications = [{
+    id: "n1", userId: "customer", title: "New message",
+    body: "Thandi sent a message about your NOWWW order.", type: "CHAT_MESSAGE",
+    data: { conversationId: "conv1", href: "/chat/conv1" },
+  }];
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter((d) => d.channel === "EXPO_PUSH");
+  responses = [{ status: 200, body: { data: { status: "ok" } } }];
+
+  await queue.flushDeliveries();
+  const payload = JSON.parse(requests[0].body!)[0];
+  assert.equal(payload.ttl, 3600);
+  // Android drops a notification whose channel the app never created, so the
+  // name the server sends has to be one mobile/src/push.ts registers.
+  assert.equal(payload.channelId, "messages");
+  // And the body says a message arrived without saying what it said.
+  assert.equal(payload.body.includes("gate"), false);
+  assert.equal(payload.data.conversationId, "conv1", "so a tap can open the thread");
 });
 
 test("a gone subscription retires the device instead of retrying", async () => {
