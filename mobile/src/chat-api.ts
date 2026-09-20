@@ -60,6 +60,17 @@ export type ChatThread = {
   policy: string;
 };
 
+/**
+ * What the send endpoint returns, for both a typed message and a quick reply.
+ *
+ * `notice` is the server telling the sender that contact details were removed
+ * from what they wrote. A quick reply is our own text and never carries one, but
+ * it is the same endpoint and the same shape — declaring it once keeps the two
+ * calls interchangeable to a caller that only cares whether there is something
+ * to show the sender.
+ */
+export type SendResult = { message: ChatMessage; notice?: string };
+
 export const chatApi = {
   inbox: () => request<{ conversations: ChatSummary[] }>("/api/chat"),
 
@@ -73,14 +84,14 @@ export const chatApi = {
     request<ChatThread>(`/api/chat/${id}${before ? `?before=${encodeURIComponent(before)}` : ""}`),
 
   send: (id: string, body: string) =>
-    request<{ message: ChatMessage; notice?: string }>(`/api/chat/${id}`, {
+    request<SendResult>(`/api/chat/${id}`, {
       method: "POST",
       body: JSON.stringify({ body }),
     }),
 
   /** A quick reply, chosen from the list the server offered for this role. */
   sendCanned: (id: string, cannedId: string) =>
-    request<{ message: ChatMessage }>(`/api/chat/${id}`, {
+    request<SendResult>(`/api/chat/${id}`, {
       method: "POST",
       body: JSON.stringify({ cannedId }),
     }),

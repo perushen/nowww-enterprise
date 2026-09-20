@@ -5,7 +5,7 @@ import {
 } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { colors } from "../src/theme";
-import { chatApi, type ChatMessage, type ChatThread } from "../src/chat-api";
+import { chatApi, type ChatMessage, type ChatThread, type SendResult } from "../src/chat-api";
 import { ApiError } from "../src/driver-api";
 
 /**
@@ -74,7 +74,7 @@ export default function ChatScreen() {
     void chatApi.mark(conversationId, "read").catch(() => undefined);
   }, [conversationId, thread?.messages]);
 
-  async function post(action: () => Promise<{ notice?: string }>) {
+  async function post(action: () => Promise<SendResult>) {
     setSending(true);
     setError(null);
     setNotice(null);
