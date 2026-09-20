@@ -4,6 +4,8 @@ import { ThemeSelector } from "@/components/theme/theme-provider";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { disableBrowserPush } from "@/lib/push/browser";
+import { apiFetch } from "@/lib/store";
 import { useSession } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/site/logo";
@@ -28,6 +30,7 @@ export function PortalShell({
   const session = useSession();
 
   async function signOut() {
+    await disableBrowserPush(apiFetch).catch(() => undefined);
     if (isSupabaseConfigured()) await createClient().auth.signOut();
     session.clearSession();
     router.push("/join");

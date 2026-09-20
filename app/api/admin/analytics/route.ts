@@ -64,7 +64,7 @@ export async function GET(req: Request) {
         // orders are demonstrations. Counting them would overstate every rate on
         // this page. The ledger already excludes them, because nothing is posted
         // for a proposal, so only the counts need saying out loud.
-        where: { createdAt: { gte: since }, paymentProvider: { not: "proposal" } },
+        where: { createdAt: { gte: since }, OR: [{ paymentProvider: null }, { paymentProvider: { not: "proposal" } }] },
         select: {
           id: true, type: true, status: true, paymentStatus: true, fulfillment: true,
           vendorId: true, merchantStatus: true, driverId: true, createdAt: true,
@@ -90,7 +90,7 @@ export async function GET(req: Request) {
     ]);
 
     const paid = bookings.filter((b) => b.paymentStatus === "PAID" || b.paymentStatus === "REFUNDED");
-    const withMerchant = bookings.filter((b) => b.vendorId);
+    const withMerchant = paid.filter((b) => b.vendorId);
     const deliveries = paid.filter((b) => b.fulfillment === "delivery" && b.type !== "RIDE");
     const rides = paid.filter((b) => b.type === "RIDE");
 
@@ -117,8 +117,9 @@ export async function GET(req: Request) {
     const dispatchOpenedCount = new Set(
       dispatchEvents.filter((e) => e.event === "DISPATCH_OPENED").map((e) => e.bookingId),
     ).size;
+    const openedIds = new Set(dispatchEvents.filter(e => e.event === "DISPATCH_OPENED").map(e => e.bookingId));
     const dispatchAssignedCount = new Set(
-      dispatchEvents.filter((e) => e.event === "DRIVER_ASSIGNED").map((e) => e.bookingId),
+      dispatchEvents.filter(e => e.event === "DRIVER_ASSIGNED" && openedIds.has(e.bookingId)).map(e => e.bookingId),
     ).size;
 
     const count = (rows: Array<{ _count: Record<string, number> }>, key: string, value: string) =>

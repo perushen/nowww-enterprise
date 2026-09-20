@@ -164,12 +164,15 @@ export async function markBookingPaid(opts: {
   return updated;
 }
 
-export async function markBookingPaymentFailed(bookingId: string) {
+export async function markBookingPaymentFailed(bookingId: string, source?: { sessionId?: string; paymentIntentId?: string }) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
   });
   const result = await prisma.booking.updateMany({
-    where: { id: bookingId, paymentStatus: "PENDING" },
+    where: { id: bookingId, paymentStatus: "PENDING",
+      ...(source?.sessionId ? { stripeSessionId: source.sessionId } : {}),
+      ...(source?.paymentIntentId ? { stripePaymentIntentId: source.paymentIntentId } : {}),
+    },
     data: { paymentStatus: "FAILED" },
   });
 
@@ -203,12 +206,13 @@ export async function markBookingPaymentFailed(bookingId: string) {
 export async function createStripeCheckout(bookingId: string) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    include: { user: true },
+    include: { user: true, vendor: true },
   });
   if (!booking) throw new Error("Booking not found");
   if (booking.paymentStatus === "PAID") throw new Error("Already paid");
   if (["CANCELLED", "COMPLETED"].includes(booking.status) || booking.paymentStatus === "REFUNDED") throw new Error("Order is closed");
 
+  if (booking.vendorId && (!booking.vendor || booking.vendor.proposalOnly || booking.vendor.approvalStatus !== "APPROVED")) throw new Error("This merchant cannot accept payments yet.");
   if (booking.paymentProvider === "paystack") throw new Error("This order uses Paystack.");
   const stripe = getStripe();
   // What is due, not what the order is worth: reward credit the platform funded is
@@ -243,6 +247,20 @@ export async function createStripeCheckout(bookingId: string) {
       throw new Error("Unable to verify the existing checkout. Retry shortly.");
     }
   }
+
+  // Claim the provider before contacting it. Paystack uses the reciprocal
+  // conditional claim, so concurrent requests cannot open two chargeable sessions.
+  const claimed = await prisma.booking.updateMany({
+    where: {
+      id: booking.id,
+      status: { notIn: ["CANCELLED", "COMPLETED"] },
+      paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] },
+      stripeSessionId: booking.stripeSessionId,
+      OR: [{ paymentProvider: null }, { paymentProvider: "stripe" }],
+    },
+    data: { paymentProvider: "stripe", paymentStatus: "PENDING" },
+  });
+  if (!claimed.count) throw new Error("Order changed. Refresh before paying.");
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
@@ -279,7 +297,7 @@ export async function createStripeCheckout(bookingId: string) {
   }, { idempotencyKey: `checkout:${booking.id}:${booking.stripeSessionId || "initial"}` });
 
   await prisma.booking.updateMany({
-    where: { id: booking.id, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] } },
+    where: { id: booking.id, paymentProvider: "stripe", stripeSessionId: booking.stripeSessionId, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] } },
     data: {
       paymentStatus: "PENDING",
       paymentProvider: "stripe",
@@ -489,7 +507,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<EventOutco
         session.metadata?.bookingId ||
         (await findBookingIdBySession(session.id));
       if (!bookingId) return { status: "IGNORED", detail: "No matching booking" };
-      await markBookingPaymentFailed(bookingId);
+      await markBookingPaymentFailed(bookingId, { sessionId: session.id });
       return { status: "PROCESSED", bookingId };
     }
 
@@ -497,7 +515,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<EventOutco
       const pi = event.data.object as Stripe.PaymentIntent;
       const bookingId = pi.metadata?.bookingId;
       if (!bookingId) return { status: "IGNORED", detail: "No matching booking" };
-      await markBookingPaymentFailed(bookingId);
+      await markBookingPaymentFailed(bookingId, { paymentIntentId: pi.id });
       return { status: "PROCESSED", bookingId };
     }
 
@@ -510,7 +528,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<EventOutco
       if (!piId) return { status: "IGNORED", detail: "Refund has no payment intent" };
       const booking = await prisma.booking.findFirst({
         where: { stripePaymentIntentId: piId },
-        select: { id: true, total: true, totalCents: true },
+        select: { id: true, total: true, totalCents: true, creditAppliedCents: true },
       });
       const refundedCents = charge.amount_refunded ?? 0;
 
@@ -526,6 +544,19 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<EventOutco
       }
       if (!booking) {
         return { status: "NEEDS_REVIEW", detail: "Full refund has no matching booking" };
+      }
+      // What the provider actually charged, not what the order was worth: reward
+      // credit the platform funded was never on the card, so it cannot come back
+      // off it. Comparing against the order value would send every credit-paid
+      // refund to an operator who has nothing to correct.
+      const { amountDueCents } = await import("@/lib/rewards/redemption");
+      const expectedCents = amountDueCents(booking);
+      if (!Number.isSafeInteger(refundedCents) || refundedCents !== expectedCents) {
+        return {
+          status: "NEEDS_REVIEW",
+          bookingId: booking.id,
+          detail: `Refunded ${refundedCents} cents against an order of ${expectedCents} cents`,
+        };
       }
       await prisma.booking.updateMany({
         where: { stripePaymentIntentId: piId },
@@ -547,16 +578,6 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<EventOutco
         nextState: "REFUNDED",
         metadata: { refundedCents },
       });
-      // The provider can only ever refund what it was actually paid.
-      const { amountDueCents } = await import("@/lib/rewards/redemption");
-      const expectedCents = amountDueCents(booking);
-      if (refundedCents && refundedCents !== expectedCents) {
-        return {
-          status: "NEEDS_REVIEW",
-          bookingId: booking.id,
-          detail: `Refunded ${refundedCents} cents against an order of ${expectedCents} cents`,
-        };
-      }
       return { status: "PROCESSED", bookingId: booking.id };
     }
 

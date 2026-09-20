@@ -30,10 +30,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
-        continue-on-error: true
 
       # The suite runs without a database or any secret: it uses the test seams.
-      # This is the gate that matters when work is reviewed from a phone.
+      # Real Postgres invariants are covered by the database job below.
       - name: Tests
         run: npm test
 
@@ -43,6 +42,53 @@ jobs:
           DATABASE_URL: postgresql://nowww:nowww@localhost:5432/nowww
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           NEXT_PUBLIC_MAPBOX_TOKEN: ${{ secrets.NEXT_PUBLIC_MAPBOX_TOKEN }}
+
+  database:
+    name: Database migrations and transactional invariants
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nowww
+          POSTGRES_PASSWORD: nowww_ci_only
+          POSTGRES_DB: nowww_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nowww -d nowww_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://nowww:nowww_ci_only@localhost:5432/nowww_ci
+      NOWWW_INTEGRATION_TEST: "1"
+      NOWWW_DRIVER_KEEP_RATE: "0.8"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Apply committed migrations to empty database
+        run: npx prisma migrate deploy
+      - name: Require migration and schema agreement
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - name: Concurrent ledger writes and transaction rollback
+        run: npm run test:integration
+
+      # The domain against a real database rather than the test seams: unique
+      # indexes refusing a duplicate reward, the same credit refused to a second
+      # order, a settled and refunded booking both balancing, a released General
+      # losing a thread, and a redacted number never reaching the table. It
+      # creates fabricated data and removes it, and refuses any destination that
+      # is not local.
+      - name: Domain invariants against a real database
+        run: npm run verify:db
+        env:
+          ALLOW_MOCK_DATA: "true"
 
   mobile-typecheck:
     name: Mobile typecheck

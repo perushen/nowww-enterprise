@@ -32,6 +32,26 @@ Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).pri
   bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
   ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
 });
+let failLineWrite = false;
+const testDb = (globalThis as unknown as { prisma: {
+  $transaction?: unknown;
+  orderLine: { createMany: (args: {data: Line[]; skipDuplicates?: boolean}) => Promise<{count: number}> };
+}}).prisma;
+const originalLineWrite = testDb.orderLine.createMany;
+testDb.orderLine.createMany = async args => {
+  if (failLineWrite) throw new Error("Snapshot write failed");
+  return originalLineWrite(args);
+};
+testDb.$transaction = async (fn: (tx: typeof testDb) => Promise<unknown>) => {
+  const beforeBookings = new Map(saved);
+  const beforeLines = new Map(lines);
+  try { return await fn(testDb); }
+  catch (error) {
+    saved.clear(); for (const [key, row] of beforeBookings) saved.set(key,row);
+    lines.clear(); for (const [key, row] of beforeLines) lines.set(key,row);
+    throw error;
+  }
+};
 const commerce = await import("../lib/agent-commerce");
 const quoteRoute = await import("../app/api/agent/quote/route");
 const confirmRoute = await import("../app/api/agent/confirm/route");
@@ -103,4 +123,24 @@ test("the legacy booking endpoint no longer creates orders at any price",async()
   assert.equal(response.status,405);
   assert.match((await response.json()).error,/reviewed quote/i);
   assert.equal(writes,before,"nothing is written, whatever the caller sends");
+});
+
+test("an order snapshot failure rolls back the booking and permits a complete retry", async () => {
+  price=220;available=true;
+  const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:2}]);
+  failLineWrite=true;
+  try { await assert.rejects(commerce.confirmQuote(q), /Snapshot write failed/); }
+  finally { failLineWrite=false; }
+  assert.equal(saved.has("noah_"+q.id), false);
+  const booking=await commerce.confirmQuote(q);
+  assert.equal(lines.get(booking.id+":line:0")?.lineTotalCents,44000);
+});
+
+test("a proposal or pricing-verification change requires renewed customer approval", async () => {
+  price=220;available=true;
+  const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
+  await assert.rejects(commerce.confirmQuote({...q,proposalOnly:!q.proposalOnly}), /Catalogue changed/);
+  await assert.rejects(commerce.confirmQuote({...q,indicativePricing:!q.indicativePricing}), /Catalogue changed/);
+  await assert.rejects(commerce.confirmQuote({...q,testMode:!q.testMode}), /Catalogue changed/);
+  assert.equal(saved.has("noah_"+q.id),false);
 });

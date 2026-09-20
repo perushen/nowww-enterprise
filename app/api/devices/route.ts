@@ -1,3 +1,4 @@
+import { isAllowedPushEndpoint } from "@/lib/push/endpoint";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
   // The token has to match the platform, or it will be sent down the wrong
   // transport and fail permanently on every attempt.
   if (platform === "WEB") {
-    if (!/^https:\/\//i.test(token)) return jsonError("A web subscription must be an https endpoint", 400);
+    if (!isAllowedPushEndpoint(token)) return jsonError("Unsupported web push provider", 400);
   } else if (!isExpoToken(token)) {
     return jsonError("A mobile device must register an Expo push token", 400);
   }

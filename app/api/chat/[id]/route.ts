@@ -48,7 +48,10 @@ export async function GET(req: Request, { params }: Params) {
     if (!thread) return jsonError("Conversation not found", 404);
 
     const url = new URL(req.url);
-    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 40, 1), 100);
+    // The configured page size is the default; a client may ask for less, and the
+    // ceiling stops it asking for the whole history in one request.
+    const { pageSize } = chatConfig();
+    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || pageSize, 1), 100);
     // A message id, not a timestamp. Two messages can land in the same
     // millisecond, and a time-based cursor would then either repeat that batch or
     // skip past it — keyset on the id cannot do either.
@@ -189,8 +192,8 @@ export async function POST(req: Request, { params }: Params) {
     } else {
       const typed = typeof body.body === "string" ? body.body.trim() : "";
       if (typed.length < 1) return jsonError("Write a message first", 400);
-      if (typed.length > chatConfig().maxMessageLength) {
-        return jsonError(`Keep it under ${chatConfig().maxMessageLength} characters`, 400);
+      if (typed.length > chatConfig().messageMaxLength) {
+        return jsonError(`Keep it under ${chatConfig().messageMaxLength} characters`, 400);
       }
       const clean = redactContactDetails(typed);
       text = clean.body;

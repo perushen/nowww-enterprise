@@ -75,6 +75,10 @@ Object.assign(globalThis, {
         // never got one; the fake models that relationship explicitly.
         if (where.events) rows = rows.filter((b) => events.some((e) => e.bookingId === b.id && e.event === "REFUND_REQUESTED"));
         if (where.NOT) rows = rows.filter((b) => !events.some((e) => e.bookingId === b.id && e.event === "REFUND_SUCCEEDED"));
+        // The reward reconciliation asks for refunded bookings that still hold
+        // live credit. This suite awards none, so the honest answer is none —
+        // which is also the answer that proves the step ran rather than threw.
+        if (where.rewardEntries) rows = [];
         return structuredClone(rows);
       },
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {

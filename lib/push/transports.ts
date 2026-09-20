@@ -1,3 +1,4 @@
+import { isAllowedPushEndpoint } from "@/lib/push/endpoint";
 import { endpointFingerprint, vapidConfigured, vapidPublicKey, vapidToken } from "@/lib/push/vapid";
 
 /**
@@ -42,12 +43,14 @@ export function webPushConfigured() {
  * over the session it already holds.
  */
 export async function sendWebPush(endpoint: string): Promise<SendVerdict> {
+  if (!isAllowedPushEndpoint(endpoint)) return permanent("Unsupported web push provider");
   if (!vapidConfigured()) return permanent("Web push is not configured");
 
   let response: Response;
   try {
     response = await fetch(endpoint, {
       method: "POST",
+      redirect: "error",
       headers: {
         TTL: "120",
         Urgency: "high",
@@ -103,9 +106,8 @@ export function pushPolicyFor(type: string): { ttl: number; channelId: string } 
 /**
  * Send to an Expo device.
  *
- * Unlike web push this does carry a title and body, because the OS needs them
- * to draw the notification while the app is closed. Only the headline goes —
- * never a handover code, an address or an amount.
+ * Unlike web push this carries a fixed, generic title and body for the OS.
+ * Content is retrieved by the authenticated app, never sent to the provider.
  */
 export async function sendExpoPush(token: string, message: {
   title: string;
@@ -116,6 +118,9 @@ export async function sendExpoPush(token: string, message: {
   const policy = pushPolicyFor(message.type ?? "");
   if (!isExpoToken(token)) return permanent("Not an Expo push token");
 
+  // The provider and lock screen must never receive OTPs, names, addresses,
+  // prices or arbitrary notification data. The signed-in app fetches details.
+  void message;
   let response: Response;
   try {
     response = await fetch("https://exp.host/--/api/v2/push/send", {
@@ -129,9 +134,9 @@ export async function sendExpoPush(token: string, message: {
       },
       body: JSON.stringify([{
         to: token,
-        title: message.title,
-        body: message.body,
-        data: message.data ?? {},
+        title: "nowww",
+        body: "Open nowww to review your update.",
+        data: { type: "NOTIFICATION_UPDATE", href: "/notifications" },
         sound: "default",
         priority: "high",
         ttl: policy.ttl,

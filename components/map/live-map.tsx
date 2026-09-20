@@ -10,6 +10,7 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
   const container = useRef<HTMLDivElement>(null);
   const { resolved } = useTheme();
   const [status, setStatus] = useState("Location updates are not available yet.");
+  const [mapFailed, setMapFailed] = useState(false);
   const token = getMapboxToken();
   const pickupLat = pickup?.lat, pickupLng = pickup?.lng, dropoffLat = dropoff?.lat, dropoffLng = dropoff?.lng;
   const route = JSON.stringify(routeCoords || []);
@@ -21,9 +22,16 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
     let driverPins: mapboxgl.Marker[] = [];
     const valid = (lat: unknown, lng: unknown): boolean => typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
     const hasPickup = valid(pickupLat, pickupLng);
-    const map = new mapboxgl.Map({ container: container.current, accessToken: token, style: `mapbox://styles/mapbox/${resolved === "dark" ? "dark" : "light"}-v11`, center: hasPickup ? [pickupLng!, pickupLat!] : [25, -29], zoom: hasPickup ? 12 : 4, attributionControl: true });
+    let map: mapboxgl.Map;
+    try {
+      if (!mapboxgl.supported()) throw new Error("WebGL unavailable");
+      map = new mapboxgl.Map({ container: container.current, accessToken: token, style: `mapbox://styles/mapbox/${resolved === "dark" ? "dark" : "light"}-v11`, center: hasPickup ? [pickupLng!, pickupLat!] : [25, -29], zoom: hasPickup ? 12 : 4, attributionControl: true });
+    } catch {
+      const fallback = setTimeout(() => setMapFailed(true), 0);
+      return () => clearTimeout(fallback);
+    }
     if (!compact) map.addControl(new mapboxgl.NavigationControl({ showCompass: false }));
-    map.on("error", () => { if (!cancelled) setStatus("The map is unavailable. Use the written order updates below."); });
+    map.on("error", () => { if (!cancelled) { setMapFailed(true); setStatus("The map is unavailable. Use the written order updates below."); } });
     map.on("load", () => {
       const bounds = new mapboxgl.LngLatBounds();
       for (const [lat, lng, label, color] of [[pickupLat, pickupLng, "Pickup", "#53876b"], [dropoffLat, dropoffLng, "Destination", "#6482ad"]] as const) {
@@ -51,5 +59,5 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
     return () => { cancelled = true; clearInterval(timer); [...pins, ...driverPins].forEach(p => p.remove()); map.remove(); };
   }, [token, resolved, compact, bookingId, pickupLat, pickupLng, dropoffLat, dropoffLng, route]);
   if (!token?.startsWith("pk.")) return <div className={`card-surface flex flex-col items-center justify-center gap-3 p-6 text-center ${className}`} style={{ height }}><p className="font-medium">Map unavailable</p><p className="max-w-sm text-sm text-muted">You can still review written addresses and order updates. No live location is being shown.</p></div>;
-  return <div className={`overflow-hidden rounded-2xl border border-border bg-surface ${className}`}><div ref={container} style={{ height, width: "100%" }} aria-label="Route and last reported location map" /><p className="px-4 py-3 text-xs text-muted" role="status">{status}</p></div>;
+  return <div className={`overflow-hidden rounded-2xl border border-border bg-surface ${className}`}><div ref={container} style={{ height: mapFailed ? 0 : height, width: "100%" }} aria-label="Route and last reported location map" /><div className="px-4 py-3" role="status">{mapFailed && <><p className="font-medium">Map unavailable</p><p className="text-sm text-muted">Continue using the address fields and written updates.</p><p className="text-sm">Pickup: {pickup?.address || "Choose a pickup address"}</p><p className="text-sm">Destination: {dropoff?.address || "Choose a destination"}</p></>}<p className="text-xs text-muted">{status}</p></div></div>;
 }

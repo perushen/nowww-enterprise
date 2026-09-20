@@ -231,7 +231,7 @@ export async function postFullRefundReversal(bookingId: string, detail?: string)
   });
   if (!existing.length) return 0;
 
-  return post(bookingId, existing[0].currency, existing.map((entry) => ({
+  const reversed = await post(bookingId, existing[0].currency, existing.map((entry) => ({
     entryType: entry.entryType === "CHARGE" ? ("REFUND" as const) : ("ADJUSTMENT" as const),
     account: entry.account,
     amountCents: -entry.amountCents,
@@ -240,6 +240,8 @@ export async function postFullRefundReversal(bookingId: string, detail?: string)
     driverId: entry.driverId,
     detail: detail || `Reversal of ${entry.reference}`,
   })));
+
+  return reversed;
 }
 
 /** Zero means the booking's money is fully accounted for. */

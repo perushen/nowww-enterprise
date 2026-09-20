@@ -358,21 +358,17 @@ export default function TrackPage() {
                 </span>
               </p>
               {booking.driver ? (
-                <div className="flex items-center justify-between border-t border-foreground/10 pt-3">
-                  <div>
-                    <p className="font-medium">
-                      {booking.driver.user?.name ?? "General"}
-                    </p>
-                    <p className="text-xs text-muted">
-                      {booking.driver.vehicle}
-                      {isOutside ? " · Outside now" : ""}
-                    </p>
-                  </div>
-                  {/* There was a call button here. It could never work: the order
-                      API returns the General's name and deliberately not their
-                      number, so it rendered permanently disabled — a phone icon
-                      promising something the platform does not do. Messaging is the
-                      channel, and it is right below. */}
+                <div className="border-t border-foreground/10 pt-3">
+                  {/* No call button here: the order API returns the General's name
+                      and deliberately not their number, so one could only ever
+                      render disabled. Messaging is the channel, just below. */}
+                  <p className="font-medium">
+                    {booking.driver.user?.name ?? "General"}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {booking.driver.vehicle}
+                    {isOutside ? " · Outside now" : ""}
+                  </p>
                 </div>
               ) : (
                 <p className="border-t border-foreground/10 pt-3 text-muted">

@@ -668,3 +668,38 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 @container noah-panel (max-height:400px){.conversation-scroll.is-welcome{padding-block:0}.budget-field{padding-bottom:4px}.budget-field input{padding:4px 8px}}
 
 @media(max-height:620px) and (min-width:768px){.app-shell-fit .agent-workspace{padding-block:12px}}
+
+/* Booking chat. Borrows the Noah thread's bubble language so a message from a
+   General looks like it belongs to the same product, not a bolted-on widget. */
+.chat-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-soft)}
+.chat-panel-quiet{flex-direction:row;align-items:center;gap:10px;padding:18px;font-size:13px;color:var(--muted)}
+.chat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.chat-who{font-size:14px;font-weight:500;margin:0}
+.chat-sub{font-size:11px;color:var(--muted);margin:2px 0 0}
+.chat-tabs{display:flex;gap:6px}
+.chat-tabs button{display:flex;align-items:center;gap:6px;font-size:11px;padding:8px 11px;min-height:38px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--muted)}
+.chat-tabs button[aria-selected=true]{background:var(--intent);border-color:transparent;color:var(--accent)}
+.chat-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.chat-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px;min-height:170px;max-height:46dvh;display:flex;flex-direction:column;gap:12px}
+.chat-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.chat-empty{font-size:12px;line-height:1.7;color:var(--muted);margin:auto;max-width:34ch;text-align:center}
+.chat-bubble{max-width:85%;padding:11px 14px;border-radius:18px 18px 18px 5px;background:var(--bg);border:1px solid var(--border)}
+.chat-bubble.is-mine{margin-left:auto;background:var(--intent);border-color:transparent;border-radius:18px 18px 5px 18px}
+.chat-bubble p{font-size:14px;line-height:1.6;white-space:pre-wrap;margin:0}
+.chat-meta{display:block;font-size:9px;letter-spacing:.06em;color:var(--muted);margin-top:6px}
+.chat-notice{display:flex;align-items:center;gap:7px;font-size:11px;line-height:1.5;color:var(--muted);margin:0;padding:10px 16px;border-top:1px solid var(--border)}
+.chat-notice.is-error{color:var(--danger)}
+.chat-composer{display:flex;align-items:flex-end;gap:8px;padding:12px 14px;border-top:1px solid var(--border)}
+.chat-composer textarea{flex:1;border:1px solid var(--border-strong);border-radius:14px;background:var(--bg);padding:11px 13px;font-size:16px;line-height:1.5;resize:none;outline:none;min-height:44px;max-height:120px}
+.chat-composer textarea:focus{border-color:var(--accent)}
+.chat-composer button{display:grid;place-items:center;width:44px;height:44px;flex-shrink:0;border-radius:14px;background:var(--accent);color:var(--bg)}
+.chat-composer button:disabled{opacity:.45}
+.chat-closed{display:flex;align-items:center;gap:7px;font-size:11px;line-height:1.5;color:var(--muted);margin:0;padding:13px 16px;border-top:1px solid var(--border)}
+@media(max-width:767px){.chat-scroll{max-height:52dvh;padding:14px}.chat-bubble{max-width:90%}}
+.chat-actions{display:flex;gap:4px;margin-left:auto}
+.chat-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--muted)}
+.chat-icon.is-on{background:var(--intent);border-color:transparent;color:var(--accent)}
+.chat-report{display:flex;flex-wrap:wrap;gap:7px;padding:13px 16px;border-bottom:1px solid var(--border);background:var(--bg)}
+.chat-report p{flex-basis:100%;font-size:11px;line-height:1.5;color:var(--muted);margin:0}
+.chat-report button{font-size:11px;padding:9px 12px;min-height:38px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface)}
+.chat-report button.is-quiet{border-color:transparent;color:var(--muted)}

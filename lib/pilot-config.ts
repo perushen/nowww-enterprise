@@ -52,6 +52,45 @@ export function pilotConfig(): PilotConfig {
 }
 
 /**
+ * What chat is allowed to be.
+ *
+ * Separate from the dispatch limits because these are privacy and retention
+ * decisions rather than operational ones, and because someone reviewing how
+ * long a conversation is kept should not have to read past offer waves.
+ */
+export type ChatConfig = {
+  /** How long after a booking ends the two sides can still sort something out. */
+  supportWindowMinutes: number;
+  /** Longest single message. Long enough for an address, short enough not to be a document. */
+  messageMaxLength: number;
+  /** Messages returned in one page of history. */
+  pageSize: number;
+  /**
+   * How long a conversation is kept after it closes.
+   *
+   * Chat is personal data about two identifiable people and is kept only as
+   * long as a dispute could reasonably need it. Deleting it is the recovery
+   * sweep's job; this is the number it works to.
+   */
+  retentionDays: number;
+  /** How long one "typing" report lasts before it expires on its own. */
+  typingSeconds: number;
+  /** How recently someone must have looked to count as active now. */
+  presenceSeconds: number;
+};
+
+export function chatConfig(): ChatConfig {
+  return {
+    supportWindowMinutes: positiveNumber(process.env.NOWWW_CHAT_SUPPORT_WINDOW_MINUTES, 120, 10_080),
+    messageMaxLength: positiveNumber(process.env.NOWWW_CHAT_MESSAGE_MAX_LENGTH, 1000, 4000),
+    pageSize: positiveNumber(process.env.NOWWW_CHAT_PAGE_SIZE, 50, 200),
+    retentionDays: positiveNumber(process.env.NOWWW_CHAT_RETENTION_DAYS, 90, 3650),
+    typingSeconds: positiveNumber(process.env.NOWWW_CHAT_TYPING_SECONDS, 8, 60),
+    presenceSeconds: positiveNumber(process.env.NOWWW_CHAT_PRESENCE_SECONDS, 60, 900),
+  };
+}
+
+/**
  * The radius a given wave reaches.
  *
  * Wave 1 uses the configured radius; each later wave widens by half of it, and
@@ -73,35 +112,6 @@ export function dispatchExhausted(openedAt: Date | null, now = Date.now(), confi
 export function merchantOverdue(paidAt: Date | null, now = Date.now(), config = pilotConfig()) {
   if (!paidAt) return false;
   return now - paidAt.getTime() > config.merchantResponseSeconds * 1000;
-}
-
-/**
- * Chat limits.
- *
- * Separate from the dispatch config because these are privacy and retention
- * decisions rather than operational ones, and they should be reviewable as such.
- */
-export type ChatConfig = {
-  /** How long a finished order's thread keeps accepting messages. */
-  supportWindowMinutes: number;
-  /** How long a closed thread is kept before it is purged. */
-  retentionDays: number;
-  /** How long one "typing" report lasts before it expires on its own. */
-  typingSeconds: number;
-  /** How recently someone must have looked to count as active now. */
-  presenceSeconds: number;
-  /** Longest single message. Long enough for an address, short of an essay. */
-  maxMessageLength: number;
-};
-
-export function chatConfig(): ChatConfig {
-  return {
-    supportWindowMinutes: positiveNumber(process.env.NOWWW_CHAT_SUPPORT_WINDOW_MINUTES, 30, 1440),
-    retentionDays: positiveNumber(process.env.NOWWW_CHAT_RETENTION_DAYS, 90, 3650),
-    typingSeconds: positiveNumber(process.env.NOWWW_CHAT_TYPING_SECONDS, 8, 60),
-    presenceSeconds: positiveNumber(process.env.NOWWW_CHAT_PRESENCE_SECONDS, 60, 900),
-    maxMessageLength: positiveNumber(process.env.NOWWW_CHAT_MAX_MESSAGE_LENGTH, 1000, 4000),
-  };
 }
 
 /**

@@ -31,9 +31,10 @@
     "mobile:build:android": "npm --prefix mobile exec eas build -p android --profile production",
     "mobile:build:ios": "npm --prefix mobile exec eas build -p ios --profile production",
     "mobile:build:preview": "npm --prefix mobile exec eas build -p all --profile preview",
-    "test:security": "tsx --test tests/security-regression.mts",
+    "test:security": "node --import tsx --test tests/security-regression.mts",
     "typecheck:mobile": "npm --prefix mobile exec -- tsc --noEmit",
-    "test": "tsx --test tests/*.mts"
+    "test": "node --import tsx --test tests/*.mts",
+    "test:integration": "node --import tsx --test tests/integration/*.mts"
   },
   "dependencies": {
     "@google/genai": "^2.21.0",

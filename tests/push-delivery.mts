@@ -24,11 +24,14 @@ let devices: Row[];
 let deliveries: Row[];
 let notifications: Row[];
 let responses: Array<{ status: number; body?: unknown }>;
+let beforeClaim: (() => void) | undefined;
+let duringSend: (() => void) | undefined;
 let requests: Array<{ url: string; headers: Record<string, string>; body?: string }>;
 
 function reset() {
+  beforeClaim = undefined; duringSend = undefined;
   devices = [
-    { id: "web1", userId: "customer", platform: "WEB", token: "https://push.example/endpoint-1", enabled: true, revokedAt: null, failureCount: 0 },
+    { id: "web1", userId: "customer", platform: "WEB", token: "https://fcm.googleapis.com/endpoint-1", enabled: true, revokedAt: null, failureCount: 0 },
     { id: "phone1", userId: "customer", platform: "ANDROID", token: "ExponentPushToken[abc123]", enabled: true, revokedAt: null, failureCount: 0 },
   ];
   deliveries = [];
@@ -50,6 +53,7 @@ function matches(row: Row, where: Row): boolean {
       if ("gte" in op) return row[key] !== null && (row[key] as Date) >= (op.gte as Date);
       return true;
     }
+    if (value instanceof Date) return row[key] instanceof Date && (row[key] as Date).getTime() === value.getTime();
     return row[key] === value;
   });
 }
@@ -57,6 +61,12 @@ function matches(row: Row, where: Row): boolean {
 Object.assign(globalThis, {
   prisma: {
     pushDevice: {
+      findUnique: async ({ where }: { where: Row }) => structuredClone(devices.find(d => matches(d, where)) ?? null),
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        const rows = devices.filter(d => matches(d, where));
+        for (const row of rows) for (const [k,v] of Object.entries(data)) row[k] = v && typeof v === 'object' && 'increment' in v ? Number(row[k]) + Number((v as Row).increment) : v;
+        return {count: rows.length};
+      },
       findMany: async ({ where }: { where: Row }) => devices.filter((d) => matches(d, where)),
       update: async ({ where, data }: { where: Row; data: Row }) => {
         const row = devices.find((d) => d.id === where.id)!;
@@ -66,6 +76,12 @@ Object.assign(globalThis, {
       count: async () => devices.filter((d) => d.enabled && !d.revokedAt).length,
     },
     notificationDelivery: {
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        beforeClaim?.(); beforeClaim = undefined;
+        const rows = deliveries.filter(d => matches(d, where));
+        rows.forEach(row => Object.assign(row, data));
+        return { count: rows.length };
+      },
       createMany: async ({ data }: { data: Row[] }) => {
         deliveries.push(...data.map((d, i) => ({ id: `d${deliveries.length + i}`, attempts: 0, ...d })));
         return { count: data.length };
@@ -77,7 +93,7 @@ Object.assign(globalThis, {
           .map((d) => ({
             ...d,
             notification: notifications.find((n) => n.id === d.notificationId) ?? null,
-            device: devices.find((dev) => dev.id === d.deviceId) ?? null,
+            device: structuredClone(devices.find((dev) => dev.id === d.deviceId) ?? null),
           })),
       update: async ({ where, data }: { where: Row; data: Row }) => {
         const row = deliveries.find((d) => d.id === where.id)!;
@@ -85,6 +101,10 @@ Object.assign(globalThis, {
         return row;
       },
       count: async ({ where }: { where: Row }) => deliveries.filter((d) => matches(d, where)).length,
+      findFirst: async ({ where }: { where: Row }) =>
+        deliveries
+          .filter((d) => matches(d, where))
+          .sort((a, b) => Number(a.createdAt ?? 0) - Number(b.createdAt ?? 0))[0] ?? null,
     },
   },
 });
@@ -99,6 +119,7 @@ Object.assign(globalThis, {
       headers: (init?.headers ?? {}) as Record<string, string>,
       body: typeof init?.body === "string" ? init.body : undefined,
     });
+    duringSend?.(); duringSend = undefined;
     const next = responses.shift() ?? { status: 201 };
     return new Response(next.body === undefined ? null : JSON.stringify(next.body), { status: next.status });
   },
@@ -133,7 +154,7 @@ test("a web push carries VAPID authorisation and no payload", async () => {
 
   const result = await queue.flushDeliveries();
   assert.equal(result.sent, 1);
-  assert.equal(requests[0].url, "https://push.example/endpoint-1");
+  assert.equal(requests[0].url, "https://fcm.googleapis.com/endpoint-1");
   assert.match(requests[0].headers.Authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
   assert.equal(requests[0].body, undefined, "the content never passes through the push service");
   assert.equal(deliveries[0].status, "SENT");
@@ -149,8 +170,10 @@ test("an Expo push carries the headline and nothing sensitive", async () => {
   await queue.flushDeliveries();
   const payload = JSON.parse(requests[0].body!)[0];
   assert.equal(payload.to, "ExponentPushToken[abc123]");
-  assert.equal(payload.title, "General assigned");
-  assert.equal(payload.body, "On the way");
+  // Fixed and generic: the provider and the lock screen get no name, amount,
+  // address or code, whatever the notification was about.
+  assert.equal(payload.title, "nowww");
+  assert.equal(payload.body, "Open nowww to review your update.");
   assert.equal(deliveries[0].status, "SENT");
 });
 
@@ -179,9 +202,14 @@ test("expiry and Android channel follow what the notification is for", async () 
   // Android drops a notification whose channel the app never created, so the
   // name the server sends has to be one mobile/src/push.ts registers.
   assert.equal(payload.channelId, "messages");
-  // And the body says a message arrived without saying what it said.
-  assert.equal(payload.body.includes("gate"), false);
-  assert.equal(payload.data.conversationId, "conv1", "so a tap can open the thread");
+
+  // Expiry and channel are the only things about this notification that reach the
+  // provider. Not the message, not who sent it, and not which conversation it
+  // belongs to — the app fetches all of that over its own authenticated session.
+  const serialised = JSON.stringify(payload);
+  assert.equal(serialised.includes("gate"), false);
+  assert.equal(serialised.includes("Thandi"), false);
+  assert.equal(serialised.includes("conv1"), false);
 });
 
 test("a gone subscription retires the device instead of retrying", async () => {
@@ -256,6 +284,7 @@ test("the backoff grows and is capped", () => {
 test("a delivery whose device vanished is abandoned, not left pending", async () => {
   reset();
   await queue.queueNotificationDelivery("n1", "customer");
+  beforeClaim = undefined; duringSend = undefined;
   devices = [];
   const result = await queue.flushDeliveries();
   assert.equal(result.abandoned, 2);
@@ -272,16 +301,16 @@ test("a mismatched token fails permanently rather than being retried", async () 
 test("web push refuses to send when it is not configured", async () => {
   const original = process.env.VAPID_PRIVATE_KEY;
   delete process.env.VAPID_PRIVATE_KEY;
-  const verdict = await transports.sendWebPush("https://push.example/endpoint-1");
+  const verdict = await transports.sendWebPush("https://fcm.googleapis.com/endpoint-1");
   assert.equal(verdict.ok, false);
   assert.equal(verdict.retryable, false, "a missing key is not a temporary outage");
   process.env.VAPID_PRIVATE_KEY = original;
 });
 
 test("the VAPID token is scoped to the push service it was minted for", () => {
-  const token = vapid.vapidToken("https://push.example/endpoint-1");
+  const token = vapid.vapidToken("https://fcm.googleapis.com/endpoint-1");
   const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
-  assert.equal(claims.aud, "https://push.example", "a token cannot be replayed at another service");
+  assert.equal(claims.aud, "https://fcm.googleapis.com", "a token cannot be replayed at another service");
   assert.equal(claims.sub, "mailto:ops@nowww.invalid");
   assert.ok(claims.exp > Math.floor(Date.now() / 1000));
   assert.ok(claims.exp <= Math.floor(Date.now() / 1000) + 24 * 60 * 60, "within the spec limit");
@@ -294,9 +323,9 @@ test("the VAPID token is scoped to the push service it was minted for", () => {
 });
 
 test("an endpoint fingerprint is stable and does not leak the endpoint", () => {
-  const a = vapid.endpointFingerprint("https://push.example/endpoint-1");
-  assert.equal(a, vapid.endpointFingerprint("https://push.example/endpoint-1"));
-  assert.notEqual(a, vapid.endpointFingerprint("https://push.example/endpoint-2"));
+  const a = vapid.endpointFingerprint("https://fcm.googleapis.com/endpoint-1");
+  assert.equal(a, vapid.endpointFingerprint("https://fcm.googleapis.com/endpoint-1"));
+  assert.notEqual(a, vapid.endpointFingerprint("https://fcm.googleapis.com/endpoint-2"));
   assert.equal(a.includes("endpoint"), false);
 });
 
@@ -314,6 +343,129 @@ test("delivery health counts what an operator needs", async () => {
   assert.equal(health.webPushConfigured, true);
 });
 
+// The worst push failure is the silent one: the queue fills, every row stays
+// PENDING, no error is raised anywhere, and the first anyone hears of it is a
+// driver who never got an offer. A due delivery that nobody has collected is
+// the only evidence of it, so health has to report it.
+test("a queue nobody is collecting is reported as a stalled worker", async () => {
+  reset();
+  const now = new Date();
+  await queue.queueNotificationDelivery("n1", "customer");
+  for (const row of deliveries) row.createdAt = new Date(now.getTime() - 20 * 60_000);
+
+  const stalled = await queue.deliveryHealth(now);
+  assert.equal(stalled.workerStalled, true);
+  assert.equal(stalled.oldestDueAgeSeconds, 1200);
+
+  // A worker that is running keeps the backlog young, and says so.
+  for (const row of deliveries) row.createdAt = new Date(now.getTime() - 30_000);
+  assert.equal((await queue.deliveryHealth(now)).workerStalled, false);
+
+  // Nothing queued is not a stall.
+  deliveries.length = 0;
+  const empty = await queue.deliveryHealth(now);
+  assert.equal(empty.oldestDueAgeSeconds, null);
+  assert.equal(empty.workerStalled, false);
+});
+
+// A delivery serving its retry backoff is working exactly as designed. Counting
+// it as a stall would cry wolf on every transient provider failure.
+test("a delivery waiting out its backoff is not a stalled worker", async () => {
+  reset();
+  const now = new Date();
+  await queue.queueNotificationDelivery("n1", "customer");
+  for (const row of deliveries) {
+    row.status = "FAILED";
+    row.attempts = 2;
+    row.createdAt = new Date(now.getTime() - 60 * 60_000);
+    row.nextAttemptAt = new Date(now.getTime() + 4 * 60_000);
+  }
+
+  const health = await queue.deliveryHealth(now);
+  assert.equal(health.oldestDueAgeSeconds, null);
+  assert.equal(health.workerStalled, false);
+});
+
 test.after(() => {
   Object.assign(globalThis, { fetch: realFetch });
+});
+
+
+test("revoked devices cannot receive already queued messages", async () => {
+  reset(); await queue.queueNotificationDelivery("n1", "customer");
+  devices.forEach(d => { d.enabled = false; d.revokedAt = new Date(); });
+  await queue.flushDeliveries();
+  assert.equal(requests.length, 0);
+  assert.ok(deliveries.every(d => d.status === "ABANDONED"));
+});
+
+test("account changes cannot deliver a previous user's queued alerts", async () => {
+  reset(); await queue.queueNotificationDelivery("n1", "customer");
+  devices.forEach(d => { d.userId = "someone-else"; });
+  await queue.flushDeliveries();
+  assert.equal(requests.length, 0);
+});
+
+test("overlapping workers claim each delivery once", async () => {
+  reset(); await queue.queueNotificationDelivery("n1", "customer");
+  responses = [{ status: 201 }, { status: 200, body: { data: [{ status: "ok" }] } }];
+  await Promise.all([queue.flushDeliveries(), queue.flushDeliveries()]);
+  assert.equal(requests.length, 2);
+});
+
+test("web push rejects arbitrary internal and external destinations", async () => {
+  reset();
+  for (const url of ["https://127.0.0.1/admin", "https://example.com", "https://fcm.googleapis.com.evil.test", "https://fcm.googleapis.com:8443/test"]) {
+    assert.equal((await transports.sendWebPush(url)).retryable, false);
+  }
+  assert.equal(requests.length, 0);
+});
+
+
+test("Expo never forwards secrets from titles, body or arbitrary data", async () => {
+  reset();
+  responses = [{ status: 200, body: { data: { status: "ok" } } }];
+  await transports.sendExpoPush("ExponentPushToken[abc123]", { title: "Alice at 12 Main Street", body: "OTP 123456, paid R500", data: { otp: "123456", address: "12 Main Street" } });
+  const payload = JSON.parse(requests[0].body!)[0];
+  assert.equal(payload.title, "nowww");
+  assert.equal(payload.body, "Open nowww to review your update.");
+  assert.deepEqual(payload.data, { type: "NOTIFICATION_UPDATE", href: "/notifications" });
+});
+
+test("ownership changed after selecting the batch is checked before send", async () => {
+  reset(); await queue.queueNotificationDelivery("n1", "customer");
+  beforeClaim = () => { devices.forEach(d => { d.userId = "new-owner"; }); };
+  await queue.flushDeliveries();
+  assert.equal(requests.length, 0);
+  assert.ok(deliveries.every(d => d.status === "ABANDONED"));
+});
+
+test("late failure cannot revoke a device reassigned while sending", async () => {
+  reset(); await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter(d => d.channel === "WEB_PUSH");
+  duringSend = () => { devices[0].userId = "new-owner"; };
+  responses = [{ status: 410 }];
+  await queue.flushDeliveries();
+  assert.equal(devices[0].enabled, true);
+  assert.equal(devices[0].failureCount, 0);
+});
+
+test("an expired worker cannot settle a successor lease", async () => {
+  reset(); await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter(d => d.channel === "WEB_PUSH");
+  duringSend = () => { deliveries[0].nextAttemptAt = new Date(Date.now() + 120_000); };
+  responses = [{ status: 201 }];
+  const summary = await queue.flushDeliveries();
+  assert.equal(summary.sent, 0);
+  assert.equal(deliveries[0].status, "PENDING");
+});
+
+test("provider outages never disable an otherwise live device", async () => {
+  reset(); devices[0].failureCount = 20;
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter(d => d.channel === "WEB_PUSH");
+  responses = [{ status: 503 }];
+  await queue.flushDeliveries();
+  assert.equal(devices[0].enabled, true);
+  assert.equal(devices[0].failureCount, 21);
 });

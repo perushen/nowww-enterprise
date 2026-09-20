@@ -234,11 +234,6 @@ model SupportMessage {
   @@index([caseId, createdAt])
 }
 
-/// One offer of one job to one driver, with a deadline.
-///
-/// Dispatch was previously a pull model: every eligible driver saw every job
-/// and the first to press accept won. That cannot express "nobody took it", so
-/// an unclaimed order sat in a false "finding a driver" state forever.
 model DispatchOffer {
   id          String      @id @default(cuid())
   bookingId   String
@@ -427,6 +422,7 @@ model NotificationDelivery {
   deliveredAt    DateTime?
   createdAt      DateTime        @default(now())
 
+  @@unique([notificationId, deviceId])
   @@index([status, nextAttemptAt])
   @@index([notificationId])
 }

@@ -1,19 +1,33 @@
-# Drives the recovery sweep on a real schedule.
+# Drives the two scheduled workers on a real schedule.
 #
-# Vercel's Hobby plan allows one cron per day, and vercel.json is set to that as
-# a backstop. A daily sweep is useless against a 45 second offer TTL: lapsed
-# offers would sit unexpired, failed dispatch would never fail over, merchant
-# timeouts would never fire and stuck refunds would never retry. This runs it
-# every five minutes instead, which is what the pilot actually needs.
+# Vercel's Hobby plan allows one cron per day per job, and rejects the whole
+# deployment for anything more frequent, so vercel.json is set to daily as a
+# backstop. A daily cadence is useless for both workers:
+#
+#   /api/cron/recovery  a 45 second offer TTL means lapsed offers would sit
+#                       unexpired, failed dispatch would never fail over,
+#                       merchant timeouts would never fire and stuck refunds
+#                       would never retry.
+#   /api/cron/push      queued notifications would sit unsent for up to a day,
+#                       so nobody would be told anything until the next sweep.
+#
+# This runs both every five minutes instead. Both endpoints are idempotent and
+# the push queue leases each delivery, so an overlapping or repeated run cannot
+# double-send. Recovery runs first: it is what creates the next wave of offers
+# whose notifications the push flush then delivers.
 #
 # Requires two repository secrets. Until they are set the job exits without
 # calling anything, rather than failing loudly every five minutes:
 #   NOWWW_APP_URL   e.g. https://nowww-enterprise.vercel.app
 #   NOWWW_CRON_SECRET  the same value as CRON_SECRET in the Vercel project
 #
-# Note that GitHub's scheduler is best effort and can be delayed under load.
-# Vercel Pro with the every-minute cron remains the dependable option.
-name: Recovery sweep
+# Two things to know before enabling it. GitHub's scheduler is best effort and
+# can be delayed under load, and on a private repository every run is billed
+# against the account's Actions minutes — at this cadence that is roughly 8,600
+# minutes a month, which exceeds the included allowance on the free and Pro
+# GitHub plans. Vercel Pro with minute-level crons in vercel.json is both more
+# dependable and, at this cadence, cheaper.
+name: Scheduled workers
 
 on:
   schedule:
@@ -21,14 +35,14 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: recovery-sweep
+  group: scheduled-workers
   cancel-in-progress: false
 
 jobs:
   sweep:
     runs-on: ubuntu-latest
     steps:
-      - name: Call the recovery endpoint
+      - name: Run the recovery sweep and flush queued push
         env:
           APP_URL: ${{ secrets.NOWWW_APP_URL }}
           CRON_SECRET: ${{ secrets.NOWWW_CRON_SECRET }}
@@ -37,10 +51,26 @@ jobs:
             echo "NOWWW_APP_URL or NOWWW_CRON_SECRET is not set; nothing to call."
             exit 0
           fi
-          code=$(curl -sS -o /tmp/out.json -w "%{http_code}" \
+
+          status=0
+
+          recovery=$(curl -sS -o /tmp/recovery.json -w "%{http_code}" \
             -X POST "$APP_URL/api/cron/recovery" \
             -H "Authorization: Bearer $CRON_SECRET")
-          echo "status $code"
+          echo "recovery status $recovery"
           # The body reports what the sweep did; the secret is never echoed.
-          head -c 800 /tmp/out.json || true
-          [ "$code" = "200" ]
+          head -c 800 /tmp/recovery.json || true
+          echo
+          [ "$recovery" = "200" ] || status=1
+
+          # A failed sweep must not stop the flush: the deliveries already
+          # queued by earlier events are still owed to someone.
+          push=$(curl -sS -o /tmp/push.json -w "%{http_code}" \
+            "$APP_URL/api/cron/push" \
+            -H "Authorization: Bearer $CRON_SECRET")
+          echo "push status $push"
+          head -c 800 /tmp/push.json || true
+          echo
+          [ "$push" = "200" ] || status=1
+
+          exit $status

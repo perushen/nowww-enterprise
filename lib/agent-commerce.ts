@@ -121,7 +121,7 @@ export async function confirmQuote(quote: CommerceQuote) {
     return existing;
   }
   const fresh = await prepareQuote(quote.userId, quote.items);
-  if (fresh.vendorId !== quote.vendorId || fresh.type !== quote.type || JSON.stringify(fresh.items) !== JSON.stringify(quote.items) || fresh.totalCents + (quote.deliveryCents || 0) !== quote.totalCents) throw new Error("Catalogue changed. Review the updated prices before ordering.");
+  if (Boolean(fresh.proposalOnly) !== Boolean(quote.proposalOnly) || Boolean(fresh.indicativePricing) !== Boolean(quote.indicativePricing) || (quote.fulfillment === "collection" && fresh.testMode !== quote.testMode) || fresh.vendorId !== quote.vendorId || fresh.type !== quote.type || JSON.stringify(fresh.items) !== JSON.stringify(quote.items) || fresh.totalCents + (quote.deliveryCents || 0) !== quote.totalCents) throw new Error("Catalogue changed. Review the updated prices before ordering.");
   if (quote.fulfillment === "delivery") {
     const { validPlace, nearbyDrivers, testTransportMode } = await import("@/lib/transport");
     if (!validPlace(quote.pickup) || !validPlace(quote.dropoff) || quote.testMode !== testTransportMode()) throw new Error("Request a new delivery quote.");
@@ -131,13 +131,35 @@ export async function confirmQuote(quote: CommerceQuote) {
     if (!(await nearbyDrivers(quote.pickup)).length) throw new Error("No nearby General is available for delivery. Try again shortly.");
   }
   // The signed quote ID is also the booking key: concurrent retries cannot create duplicate orders.
-  const booking = await prisma.booking.upsert({
-    where: { id }, update: {}, create: {
-      id, userId: quote.userId, type: quote.type, total: quote.totalCents / 100, totalCents: quote.totalCents, currency: "zar",
-      vendorId:quote.vendorId,fulfillment:quote.fulfillment,merchantStatus:"AWAITING_PAYMENT",dispatchReady:false,otpCode:quote.fulfillment==="delivery"?generateOtp(6):null,pickupCode:quote.fulfillment==="delivery"?generateOtp(6):null,
-      pickup: quote.pickup || { address: quote.merchant, fulfillment: "collection" },dropoff:quote.dropoff,
-      aiAgentLog: { source: "noah-commerce", vendorId: quote.vendorId, fulfillment: quote.fulfillment, transportCents:quote.deliveryCents||0, route:quote.route||null, testMode:quote.testMode||false, quoteId: quote.id, items: quote.items, totalCents: quote.totalCents, approvedAt: new Date().toISOString() },
-    },
+  // A checkout must never see a booking whose immutable basket failed to save.
+  // Commit both together so a network/database failure can be safely retried.
+  const booking = await prisma.$transaction(async tx => {
+    const booking = await tx.booking.upsert({
+      where: { id }, update: {}, create: {
+        id, userId: quote.userId, type: quote.type, total: quote.totalCents / 100, totalCents: quote.totalCents, currency: "zar",
+        vendorId:quote.vendorId,fulfillment:quote.fulfillment,merchantStatus:"AWAITING_PAYMENT",dispatchReady:false,otpCode:quote.fulfillment==="delivery"?generateOtp(6):null,pickupCode:quote.fulfillment==="delivery"?generateOtp(6):null,
+        pickup: quote.pickup || { address: quote.merchant, fulfillment: "collection" },dropoff:quote.dropoff,
+        aiAgentLog: { source: "noah-commerce", vendorId: quote.vendorId, fulfillment: quote.fulfillment, transportCents:quote.deliveryCents||0, route:quote.route||null, testMode:quote.testMode||false, quoteId: quote.id, items: quote.items, totalCents: quote.totalCents, approvedAt: new Date().toISOString() },
+      },
+    });
+    // Immutable snapshot of what was approved. skipDuplicates makes a concurrent
+    // retry a no-op rather than a doubled order. Nothing updates these rows later,
+    // so a later price or name change cannot rewrite what the customer agreed to.
+    await tx.orderLine.createMany({
+      data: quote.items.map((item, index) => ({
+        id: `${id}:line:${index}`,
+        bookingId: id,
+        productId: item.productId,
+        vendorId: quote.vendorId,
+        nameSnapshot: item.name,
+        categorySnapshot: quote.type,
+        unitCents: item.unitCents,
+        quantity: item.quantity,
+        lineTotalCents: item.unitCents * item.quantity,
+      })),
+      skipDuplicates: true,
+    });
+    return booking;
   });
 
   await recordBookingEvent({
@@ -149,23 +171,6 @@ export async function confirmQuote(quote: CommerceQuote) {
     metadata: { source: "noah-commerce", fulfillment: quote.fulfillment, vendorId: quote.vendorId, totalCents: quote.totalCents, quoteId: quote.id },
   });
 
-  // Immutable snapshot of what was approved. skipDuplicates makes a concurrent
-  // retry a no-op rather than a doubled order. Nothing updates these rows later,
-  // so a later price or name change cannot rewrite what the customer agreed to.
-  await prisma.orderLine.createMany({
-    data: quote.items.map((item, index) => ({
-      id: `${id}:line:${index}`,
-      bookingId: id,
-      productId: item.productId,
-      vendorId: quote.vendorId,
-      nameSnapshot: item.name,
-      categorySnapshot: quote.type,
-      unitCents: item.unitCents,
-      quantity: item.quantity,
-      lineTotalCents: item.unitCents * item.quantity,
-    })),
-    skipDuplicates: true,
-  });
 
   return booking;
 }

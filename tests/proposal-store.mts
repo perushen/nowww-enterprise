@@ -31,7 +31,11 @@ Object.assign(globalThis, {
     user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
     vendor: { findUnique: async ({ where }: { where: Row }) => vendors[String(where.id ?? "")] ?? null },
     booking: {
-      findUnique: async ({ where }: { where: Row }) => bookings[String(where.id ?? "")] ?? null,
+      findUnique: async ({ where, include }: { where: Row; include?: Row }) => {
+        const booking = bookings[String(where.id ?? "")];
+        if (!booking) return null;
+        return include?.vendor ? { ...booking, vendor: vendors[String(booking.vendorId ?? "")] ?? null } : booking;
+      },
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
         const b = bookings[String(where.id ?? "")];
         if (!b) return { count: 0 };
@@ -132,4 +136,3 @@ test("a trading merchant is unaffected and still reaches the provider", async ()
   assert.equal(payload.mode, "stripe");
   assert.equal(stripeSessions, 1, "a real merchant must still be able to take money");
 });
-

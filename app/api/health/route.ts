@@ -101,10 +101,15 @@ export async function GET() {
         ? ["STRIPE_WEBHOOK_SECRET missing — card payments may not auto-confirm"]
         : []),
       ...(!cronConfigured
-        ? ["CRON_SECRET missing — the recovery sweep cannot run on a schedule, so lapsed offers, stuck dispatch and failed refunds will not be recovered"]
+        ? ["CRON_SECRET missing — neither scheduled worker can run: lapsed offers, stuck dispatch and failed refunds are never recovered, and no queued push is ever sent"]
         : []),
       ...("webPushConfigured" in push && !push.webPushConfigured
         ? ["VAPID keys missing — browser push cannot be sent, so only an open tab sees a notification"]
+        : []),
+      // A backlog of due sends is the signature of a worker that is not being
+      // called at all, which otherwise fails in complete silence.
+      ...("workerStalled" in push && push.workerStalled
+        ? [`Push deliveries have been due for ${Math.round((push.oldestDueAgeSeconds ?? 0) / 60)} minutes — the push worker is not running, so nobody is being notified`]
         : []),
       ...("abandoned" in push && push.abandoned > 0
         ? [`${push.abandoned} push deliveries were abandoned — those recipients were never reached`]
@@ -121,9 +126,15 @@ export async function GET() {
     enterprise,
     // The limits actually in force, so they are visible rather than assumed.
     pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured },
-    // Retention and closure are promises made to people, so the values actually
-    // in force are reported rather than left to be assumed from the defaults.
-    chat: { ...chatConfig(), attachmentsEnabled: chatAttachmentsEnabled() },
+    // Retention and closure are promises made to two identifiable people, so the
+    // values in force are reported rather than assumed — and so is the sweep that
+    // keeps them, because an unset CRON_SECRET reads as what it is: conversations
+    // that are never deleted.
+    chat: {
+      ...chatConfig(),
+      attachmentsEnabled: chatAttachmentsEnabled(),
+      retentionSweepConfigured: cronConfigured,
+    },
     // Whether the platform is giving anything away, and at what rates. Reported
     // because "rewards are off" and "rewards are on at 5%" look identical from
     // outside, and only one of them costs money.

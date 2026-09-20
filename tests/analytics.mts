@@ -51,7 +51,11 @@ Object.assign(globalThis, {
       groupBy: async () => [{ approvalStatus: "APPROVED", _count: { approvalStatus: 2 } }],
       count: async () => 1,
     },
-    booking: { findMany: async () => structuredClone(bookings) },
+    booking: { findMany: async ({ where }: { where: Row }) => {
+      // Model nullable SQL filtering: NOT proposal alone loses null rows.
+      if (where.paymentProvider) return structuredClone(bookings.filter(b => b.paymentProvider != null && b.paymentProvider !== "proposal"));
+      return structuredClone(bookings.filter(b => b.paymentProvider !== "proposal"));
+    } },
     ledgerEntry: { groupBy: async () => structuredClone(ledger) },
     supportCase: { groupBy: async () => structuredClone(cases) },
     bookingEvent: { findMany: async () => structuredClone(events) },
@@ -184,4 +188,30 @@ test("the reporting window is stated, not assumed", async () => {
   assert.ok(report.window.since);
   assert.equal(report.window.days, 30);
   assert.ok(report.checkedAt);
+});
+
+
+test("unpaid requests with no payment provider remain in the conversion denominator", async () => {
+  reset();
+  bookings = [order({ paymentProvider: null, paymentStatus: "UNPAID" }), order({ paymentProvider: "paystack" }), order({ paymentProvider: "proposal" })];
+  const report = await read();
+  assert.equal(report.funnel.orderRequests, 2);
+  assert.equal(report.funnel.paymentConversion.denominator, 2);
+  assert.equal(report.funnel.paymentConversion.numerator, 1);
+});
+
+test("merchant acceptance counts only the paid cohort", async () => {
+  reset();
+  bookings = [...Array.from({length: 5}, () => order()), order({paymentStatus: "UNPAID"})];
+  const report = await read();
+  assert.equal(report.funnel.merchantAcceptance.value, 100);
+  assert.equal(report.funnel.merchantAcceptance.numerator, 5);
+});
+
+test("assignments from requests outside the dispatch window cannot inflate success", async () => {
+  reset();
+  events = [{bookingId: "old", event: "DRIVER_ASSIGNED", createdAt: new Date()}];
+  const report = await read();
+  assert.equal(report.dispatch.assignedCount, 0);
+  assert.equal(report.dispatch.openedCount, 0);
 });

@@ -7,6 +7,8 @@ import { ArrowUpRight, Menu, X, Search } from "lucide-react";
 import { Logo } from "./logo";
 import { NotificationBell } from "./notification-bell";
 import { ThemeSelector } from "@/components/theme/theme-provider";
+import { disableBrowserPush } from "@/lib/push/browser";
+import { apiFetch } from "@/lib/store";
 import { useSession } from "@/lib/store";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
@@ -25,7 +27,8 @@ export function Navbar() {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setEmail(session?.user?.email ?? null));
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
-  async function signOut() { if (isSupabaseConfigured()) await createClient().auth.signOut(); clearSession(); setEmail(null); router.push("/"); router.refresh(); }
+  async function signOut() {
+    await disableBrowserPush(apiFetch).catch(() => undefined); if (isSupabaseConfigured()) await createClient().auth.signOut(); clearSession(); setEmail(null); router.push("/"); router.refresh(); }
   return <div className="nav-float-wrap">
     <header className="navigation glass-nav">
       <Logo height={34} />

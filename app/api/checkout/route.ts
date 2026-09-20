@@ -71,6 +71,10 @@ export async function POST(req: Request) {
       ? await prisma.vendor.findUnique({ where: { id: booking.vendorId } })
       : null;
 
+    if (vendor && !vendor.proposalOnly && vendor.approvalStatus !== "APPROVED") {
+      return NextResponse.json({ error: "This merchant cannot accept payments yet." }, { status: 409 });
+    }
+
     if (vendor?.proposalOnly) {
       const updated = await markBookingPaid({
         bookingId,

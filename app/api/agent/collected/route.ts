@@ -26,6 +26,8 @@ export async function POST(req: Request) {
     // revenue. A ledger failure never un-completes a real collection.
     try { const {postCompletion}=await import("@/lib/ledger"); await postCompletion(booking.id,null); }
     catch (e) { console.error("[agent.collected.ledger]",e); }
+    // Credit is a consequence of the service being delivered, never a reason to
+    // hurry it. A failure here never un-completes a real collection either.
     const vendor = commerce.vendorId ? await prisma.vendor.findUnique({where:{id:commerce.vendorId}}) : null;
     if (vendor) await createNotification({userId:vendor.userId,title:"Collection confirmed",body:"The customer confirmed receipt of their order.",type:"COLLECTION_COMPLETED",data:{bookingId:booking.id,href:"/merchant"}});
     return jsonOk({ok:true});
