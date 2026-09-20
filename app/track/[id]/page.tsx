@@ -7,7 +7,6 @@ import {
   Loader2,
   ArrowLeft,
   MapPin,
-  Phone,
   Check,
   Circle,
   ShieldCheck,
@@ -369,15 +368,11 @@ export default function TrackPage() {
                       {isOutside ? " · Outside now" : ""}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-foreground/10 bg-foreground/5 text-primary"
-                    disabled={!booking.driver.user?.phone}
-                    onClick={() => { if (booking.driver?.user?.phone) window.location.href = `tel:${booking.driver.user.phone.replace(/[^+0-9]/g, "")}`; }}
-                    aria-label="Call General"
-                  >
-                    <Phone className="h-4 w-4" />
-                  </button>
+                  {/* There was a call button here. It could never work: the order
+                      API returns the General's name and deliberately not their
+                      number, so it rendered permanently disabled — a phone icon
+                      promising something the platform does not do. Messaging is the
+                      channel, and it is right below. */}
                 </div>
               ) : (
                 <p className="border-t border-foreground/10 pt-3 text-muted">

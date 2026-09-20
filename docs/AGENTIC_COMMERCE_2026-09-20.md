@@ -31,7 +31,7 @@ Run from a clean clone with no secrets at all:
 | `npm run typecheck` | Pass |
 | `npm run typecheck:mobile` | Pass — the mobile lockfile was out of sync and the CI job could not install at all; fixed in `de70964` |
 | `npm run lint` | Pass, 0 errors — the pre-existing `any` in `tests/paystack.mts` is fixed rather than suppressed |
-| `npm test` | Pass — **452 of 452**, no database, no secret |
+| `npm test` | Pass — **454 of 454**, no database, no secret |
 | `npm run build` | Pass |
 | `npx prisma migrate deploy` onto an empty database | Pass — all 20 migrations |
 | `prisma migrate diff` after that replay | **Empty** |
@@ -72,6 +72,7 @@ Three real problems were found this way and fixed:
 3. **An operator's liability card said "granted and not yet spent"** while excluding
    credit still on hold. Reworded to "spendable and not yet spent", because an
    operator reads that card for money.
+4. **A call button that could never be pressed.** Removed; see below.
 
 One thing the browser confirmed rather than contradicted: with
 `ADMIN_REQUIRE_AUTH=true` and no Supabase configured, `/admin` returns 503 rather
@@ -179,11 +180,17 @@ support window so "you left it at the wrong door" still arrives.
 - **An operator can read a thread, and it leaves a mark** on that booking's
   append-only trail before the messages come back.
 
-Still open: the customer's tracking page continues to show an assigned General's
-phone number with a call button. Chat is the better channel and is now the first
-action on that card, but removing the number outright needs a decision — masked
-calling needs a telephony provider, and leaving people with no way to call while
-chat is unproven on a handset would be worse. **Owner's call.**
+On the tracking page there was a call button beside the assigned General. It could
+never work: the order API returns the General's name and deliberately not their
+number, so it rendered permanently disabled — a phone icon promising something the
+platform does not do. It has been removed, and messaging sits in its place.
+
+What this means for the pilot is worth being plain about: **a customer has no way
+to phone their General, and no way to phone anyone.** That is the correct privacy
+posture and it is also a real operational limit, because chat has not yet been
+proven on a handset. If the dry run shows people need voice, the answer is masked
+calling through a telephony provider rather than disclosing either party's number.
+**Owner's call, and it needs a budget line.**
 
 ## Rewards: the shape, and why
 

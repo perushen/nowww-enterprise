@@ -896,6 +896,41 @@ test("taking the credit back off gives it back and restores the amount due", asy
   assert.ok(auditEvents.some((e) => e.event === "CREDIT_RELEASED"));
 });
 
+test("credit cannot be taken back off once checkout has started", async () => {
+  reset();
+  unpaidOrder();
+  await grant(5000, "lot");
+  await redemption.applyCreditToBooking({ bookingId: "order", userId: "customer", requestedCents: 5000 });
+
+  // The provider session was opened for the amount due *with* the credit. Removing
+  // it now would leave the customer paying one amount and the platform expecting
+  // another, which settlement refuses — correct, but it strands a real payment.
+  bookings[0].stripeSessionId = "cs_open";
+  bookings[0].paymentProvider = "stripe";
+  bookings[0].paymentStatus = "PENDING";
+
+  const removed = await redemption.removeCreditFromBooking({ bookingId: "order", userId: "customer" });
+  assert.equal(removed.ok, false);
+  if (!removed.ok) {
+    assert.equal(removed.status, 409);
+    assert.match(removed.reason, /Checkout has already started/);
+  }
+  assert.equal(bookings[0].creditAppliedCents, 5000, "and the credit stays committed");
+  assert.equal((await ledger.rewardBalance("customer")).availableCents, 0);
+});
+
+test("credit cannot be taken off someone else's order", async () => {
+  reset();
+  unpaidOrder();
+  await grant(5000, "lot");
+  await redemption.applyCreditToBooking({ bookingId: "order", userId: "customer", requestedCents: 5000 });
+
+  const outcome = await redemption.removeCreditFromBooking({ bookingId: "order", userId: "other" });
+  assert.equal(outcome.ok, false);
+  if (!outcome.ok) assert.equal(outcome.status, 404);
+  assert.equal(bookings[0].creditAppliedCents, 5000);
+});
+
 test("the redeem endpoint says what is possible before anyone commits to it", async () => {
   reset();
   unpaidOrder();

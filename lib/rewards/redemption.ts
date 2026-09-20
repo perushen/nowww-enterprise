@@ -157,10 +157,33 @@ export async function applyCreditToBooking(input: {
 export async function removeCreditFromBooking(input: { bookingId: string; userId: string }): Promise<ApplyOutcome> {
   const booking = await prisma.booking.findUnique({
     where: { id: input.bookingId },
-    select: { id: true, userId: true, paymentStatus: true, status: true, total: true, totalCents: true, creditAppliedCents: true, stripeSessionId: true },
+    select: {
+      id: true, userId: true, paymentStatus: true, status: true, total: true,
+      totalCents: true, creditAppliedCents: true, stripeSessionId: true, paymentProvider: true,
+    },
   });
   if (!booking || booking.userId !== input.userId) return { ok: false, reason: "Order not found", status: 404 };
   if (booking.paymentStatus === "PAID") return { ok: false, reason: "This order is already paid.", status: 409 };
+  /**
+   * Refused once a provider session exists, for the same reason applying is.
+   *
+   * The session was opened for the amount due *with* the credit. Taking the credit
+   * back off would leave the customer paying one amount while the platform expects
+   * another, and settlement would then refuse the payment as a mismatch — correct,
+   * but it strands a real payment in the operator queue.
+   *
+   * The conditional write below already happens to block this, because both
+   * providers move the booking to PENDING when they open a session. That is
+   * incidental, and it answers with "this order changed" rather than the truth.
+   * Stated explicitly here so it survives someone relaxing that filter.
+   */
+  if (booking.stripeSessionId || booking.paymentProvider) {
+    return {
+      ok: false,
+      reason: "Checkout has already started for this order. Cancel it and start again to change the credit.",
+      status: 409,
+    };
+  }
   if (!booking.creditAppliedCents) return { ok: false, reason: "No credit is applied to this order.", status: 409 };
 
   const cleared = await prisma.booking.updateMany({
