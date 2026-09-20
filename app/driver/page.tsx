@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Money } from "@/components/ui/money";
 import { useSession, apiFetch } from "@/lib/store";
+import { BookingChat } from "@/components/chat/booking-chat";
 import { asPlace } from "@/lib/utils";
 
 const nav = [
@@ -447,6 +448,7 @@ function DriverDashboard() {
                         </Button>
                       </Link>
                     </div>
+                    <BookingChat bookingId={j.id} title="Messages with the customer" />
                   </li>
                 );
               })}

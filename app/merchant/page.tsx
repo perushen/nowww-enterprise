@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useSession, apiFetch } from "@/lib/store";
 import { MERCHANT_CATEGORIES } from "@/lib/merchant-validation";
 import { formatZar } from "@/lib/utils";
+import { BookingChat } from "@/components/chat/booking-chat";
 
 const nav = [
   { href: "/merchant", label: "Dashboard" },
@@ -382,6 +383,11 @@ function MerchantDashboard() {
                       </Button>
                     )}
                   </div>
+                  {d.paymentStatus === "PAID" && (
+                    <div className="w-full">
+                      <BookingChat bookingId={d.id} title="Messages with the customer" />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

@@ -7,7 +7,6 @@ import {
   Loader2,
   ArrowLeft,
   MapPin,
-  Phone,
   Check,
   Circle,
   ShieldCheck,
@@ -23,6 +22,7 @@ import { Money } from "@/components/ui/money";
 import { asPlace, formatRelative } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/lib/store";
+import { BookingChat } from "@/components/chat/booking-chat";
 
 type Booking = {
   id: string;
@@ -357,25 +357,14 @@ export default function TrackPage() {
                 </span>
               </p>
               {booking.driver ? (
-                <div className="flex items-center justify-between border-t border-foreground/10 pt-3">
-                  <div>
-                    <p className="font-medium">
-                      {booking.driver.user?.name ?? "General"}
-                    </p>
-                    <p className="text-xs text-muted">
-                      {booking.driver.vehicle}
-                      {isOutside ? " · Outside now" : ""}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-foreground/10 bg-foreground/5 text-primary"
-                    disabled={!booking.driver.user?.phone}
-                    onClick={() => { if (booking.driver?.user?.phone) window.location.href = `tel:${booking.driver.user.phone.replace(/[^+0-9]/g, "")}`; }}
-                    aria-label="Call General"
-                  >
-                    <Phone className="h-4 w-4" />
-                  </button>
+                <div className="border-t border-foreground/10 pt-3">
+                  <p className="font-medium">
+                    {booking.driver.user?.name ?? "General"}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {booking.driver.vehicle}
+                    {isOutside ? " · Outside now" : ""}
+                  </p>
                 </div>
               ) : (
                 <p className="border-t border-foreground/10 pt-3 text-muted">
@@ -383,6 +372,8 @@ export default function TrackPage() {
                 </p>
               )}
             </div>
+
+            <BookingChat bookingId={booking.id} />
 
             {canCancel && (!booking.paymentStatus ||
               booking.paymentStatus === "UNPAID" ||
