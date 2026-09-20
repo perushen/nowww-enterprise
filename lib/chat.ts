@@ -289,7 +289,7 @@ export async function ensureConversation(booking: ChatBooking, kind: Conversatio
   });
 
   if (existing) {
-    await syncParticipants(existing.id, existing.participants, pair);
+    await syncParticipants(existing.id, existing.participants, pair, existing.lastMessageAt);
     return existing;
   }
 
@@ -311,17 +311,36 @@ export async function ensureConversation(booking: ChatBooking, kind: Conversatio
       where: { bookingId_kind: { bookingId: booking.id, kind } },
       include: { participants: true },
     });
-    if (winner) await syncParticipants(winner.id, winner.participants, pair);
+    if (winner) await syncParticipants(winner.id, winner.participants, pair, winner.lastMessageAt);
     return winner;
   }
 }
 
 type PairMember = { userId: string; actorType: ActorType; displayName: string };
 
+/**
+ * The instant a late joiner's history starts.
+ *
+ * `joinedAt` is compared with `>=`, so a message written in the *same
+ * millisecond* as the join would be visible to someone who was not there for it.
+ * A millisecond is narrow, and "narrow" is not a privacy guarantee: the floor is
+ * therefore placed strictly after the last message the thread already has, so
+ * every existing message is unambiguously before it.
+ *
+ * Doing it on the write rather than the read keeps `>=` correct for the ordinary
+ * case too — the customer joins as the thread is created and must still see the
+ * opening message posted in that same millisecond.
+ */
+export function joinFloor(lastMessageAt: Date | null, now = new Date()) {
+  if (!lastMessageAt) return now;
+  return new Date(Math.max(now.getTime(), lastMessageAt.getTime() + 1));
+}
+
 async function syncParticipants(
   conversationId: string,
   current: { id: string; userId: string; leftAt: Date | null }[],
   pair: PairMember[],
+  lastMessageAt: Date | null = null,
 ) {
   const wanted = new Set(pair.map((p) => p.userId));
 
@@ -329,7 +348,7 @@ async function syncParticipants(
     const row = current.find((c) => c.userId === member.userId);
     if (!row) {
       await prisma.conversationParticipant.create({
-        data: { conversationId, ...member },
+        data: { conversationId, ...member, joinedAt: joinFloor(lastMessageAt) },
       });
     } else if (row.leftAt) {
       // Reassigned back to the same person: they are party to it again.

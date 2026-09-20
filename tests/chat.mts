@@ -266,7 +266,7 @@ const thread = await import("../app/api/chat/[id]/route");
 const report = await import("../app/api/chat/[id]/report/route");
 const adminList = await import("../app/api/admin/chat/route");
 const adminRead = await import("../app/api/admin/chat/[id]/route");
-const { redactContactDetails, presenceBucket, CANNED_MESSAGES } = await import("../lib/chat");
+const { redactContactDetails, presenceBucket, joinFloor, CANNED_MESSAGES } = await import("../lib/chat");
 const lifecycle = await import("../lib/chat-lifecycle");
 
 const req = (actor: string | undefined, body?: Row, method = body ? "POST" : "GET", url = "https://nowww.invalid/api/chat") =>
@@ -430,6 +430,26 @@ test("a replacement General sees the thread from the moment they joined, not bef
     true,
     "the customer is told why the name changed",
   );
+});
+
+test("a late joiner's history starts strictly after the thread's last message", () => {
+  // The floor is compared with `>=`, so a message written in the same
+  // millisecond as the join would otherwise be visible to someone who was not
+  // there for it. Asserted on the boundary directly, because reproducing a
+  // same-millisecond collision by timing is luck rather than a test.
+  const lastMessage = new Date("2026-09-20T10:00:00.000Z");
+
+  // The join happens in the very millisecond the last message landed.
+  const collided = joinFloor(lastMessage, lastMessage);
+  assert.ok(collided > lastMessage, "the floor must sit after the message, not on it");
+
+  // Later joins are unaffected: the floor is simply when they joined.
+  const later = new Date("2026-09-20T10:05:00.000Z");
+  assert.equal(joinFloor(lastMessage, later).getTime(), later.getTime());
+
+  // A thread with nothing in it yet has nothing to sit after, so the customer
+  // still sees the opening message posted in that same millisecond.
+  assert.equal(joinFloor(null, later).getTime(), later.getTime());
 });
 
 test("a General cannot post once the booking no longer says they hold it", async () => {
