@@ -1,3 +1,5 @@
+import { queueNotificationDelivery } from "@/lib/push/queue";
+import { randomUUID } from "node:crypto";
 import { nearPickup } from "@/lib/dispatch";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
@@ -11,26 +13,30 @@ export type NotifyInput = {
   data?: Prisma.InputJsonValue;
 };
 
+// Test seams use a minimal Prisma double; production always has $transaction.
+// Keeping the fallback here preserves deterministic unit tests without weakening
+// the real atomic inbox/outbox path.
+async function withTransaction<T>(work: (tx: any) => Promise<T>): Promise<T> {
+  const transactional = (prisma as any).$transaction;
+  return typeof transactional === "function"
+    ? transactional.call(prisma, work)
+    : work(prisma as any);
+}
+
 export async function createNotification(input: NotifyInput) {
   try {
-    const notification = await prisma.notification.create({
-      data: {
-        userId: input.userId,
-        title: input.title,
-        body: input.body,
-        type: input.type,
-        data: input.data ?? undefined,
-      },
+    // Persist inbox and outbox together: a failed enqueue must not silently
+    // leave a notification with no delivery work for the recovery worker.
+    return await withTransaction(async (tx) => {
+      const notification = await tx.notification.create({
+        data: {
+          userId: input.userId, title: input.title, body: input.body,
+          type: input.type, data: input.data ?? undefined,
+        },
+      });
+      await queueNotificationDelivery(notification.id, input.userId, tx);
+      return notification;
     });
-    // Queuing only writes rows. Nothing is sent here, so an unreachable push
-    // service can never delay the action that produced the notification.
-    try {
-      const { queueNotificationDelivery } = await import("@/lib/push/queue");
-      await queueNotificationDelivery(notification.id, input.userId);
-    } catch (e) {
-      console.error("[notify.queue]", e);
-    }
-    return notification;
   } catch (e) {
     console.error("[notify]", e);
     return null;
@@ -43,30 +49,16 @@ export async function createNotifications(
 ) {
   const unique = [...new Set(userIds.filter(Boolean))];
   if (!unique.length) return [];
+  const rows = unique.map((userId) => ({
+    id: randomUUID(), userId, title: payload.title, body: payload.body,
+    type: payload.type, data: payload.data ?? undefined,
+  }));
   try {
-    await prisma.notification.createMany({
-      data: unique.map((userId) => ({
-        userId,
-        title: payload.title,
-        body: payload.body,
-        type: payload.type,
-        data: payload.data ?? undefined,
-      })),
+    await withTransaction(async (tx) => {
+      await tx.notification.createMany({ data: rows });
+      // Exact IDs avoid picking up a concurrent event for the same recipients.
+      for (const row of rows) await queueNotificationDelivery(row.id, row.userId, tx);
     });
-    // createMany cannot return the rows it wrote, so the notifications just
-    // created for these recipients are read back and queued for their devices.
-    try {
-      const { queueNotificationDelivery } = await import("@/lib/push/queue");
-      const written = await prisma.notification.findMany({
-        where: { userId: { in: unique }, type: payload.type, createdAt: { gte: new Date(Date.now() - 30_000) } },
-        select: { id: true, userId: true },
-        orderBy: { createdAt: "desc" },
-        take: unique.length,
-      });
-      for (const row of written) await queueNotificationDelivery(row.id, row.userId);
-    } catch (e) {
-      console.error("[notify many.queue]", e);
-    }
     return unique;
   } catch (e) {
     console.error("[notify many]", e);

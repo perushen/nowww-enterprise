@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendExpoPush, sendWebPush, isExpoToken, webPushConfigured } from "@/lib/push/transports";
 
@@ -12,8 +13,6 @@ import { sendExpoPush, sendWebPush, isExpoToken, webPushConfigured } from "@/lib
 
 /** Attempts before a delivery is handed to a person instead. */
 const MAX_ATTEMPTS = 5;
-/** A device that fails this many times in a row is retired. */
-const MAX_DEVICE_FAILURES = 10;
 
 /** Exponential backoff, capped. Attempt 1 waits a minute, attempt 5 waits ~16. */
 export function backoffMs(attempts: number) {
@@ -26,14 +25,18 @@ export function backoffMs(attempts: number) {
  * Queuing only writes rows: nothing is sent here, so a slow or unreachable push
  * service can never delay the request that created the notification.
  */
-export async function queueNotificationDelivery(notificationId: string, userId: string) {
-  const devices = await prisma.pushDevice.findMany({
+export async function queueNotificationDelivery(notificationId: string, userId: string, db: Pick<Prisma.TransactionClient, "pushDevice" | "notificationDelivery"> = prisma) {
+  // Minimal Prisma doubles used by route tests do not model push devices. In
+  // production this delegate is always present; treating an absent optional
+  // seam as "no registered devices" keeps inbox tests faithful and quiet.
+  if (!(db as any).pushDevice?.findMany) return 0;
+  const devices = await db.pushDevice.findMany({
     where: { userId, enabled: true, revokedAt: null },
     select: { id: true, platform: true, token: true },
   });
   if (!devices.length) return 0;
 
-  const result = await prisma.notificationDelivery.createMany({
+  const result = await db.notificationDelivery.createMany({
     data: devices.map((device) => ({
       notificationId,
       deviceId: device.id,
@@ -50,68 +53,40 @@ type DueDelivery = {
   id: string;
   attempts: number;
   channel: "WEB_PUSH" | "EXPO_PUSH";
-  notification: { title: string; body: string; type: string; data: unknown };
-  device: { id: string; token: string; failureCount: number } | null;
+  notification: { userId: string; title: string; body: string; type: string; data: unknown };
+  device: { id: string; token: string; failureCount: number; enabled: boolean; revokedAt: Date | null; userId: string } | null;
 };
 
-/** Record the outcome of one attempt, including retiring a dead device. */
-async function settle(delivery: DueDelivery, verdict: {
+/** Settle only the lease we claimed. A late worker cannot overwrite its successor. */
+async function settle(delivery: DueDelivery, lease: Date, verdict: {
   ok: boolean; deviceGone: boolean; retryable: boolean; detail?: string;
 }) {
   const attempts = delivery.attempts + 1;
-
-  if (verdict.ok) {
-    await prisma.notificationDelivery.update({
-      where: { id: delivery.id },
-      data: { status: "SENT", attempts, deliveredAt: new Date(), nextAttemptAt: null, lastError: null },
-    });
-    if (delivery.device?.failureCount) {
-      // A success clears the run of failures, so an intermittent device is not
-      // retired for problems it has recovered from.
-      await prisma.pushDevice.update({
-        where: { id: delivery.device.id },
-        data: { failureCount: 0, lastSeenAt: new Date() },
-      });
-    }
-    return "sent" as const;
-  }
-
-  if (verdict.deviceGone && delivery.device) {
-    await prisma.pushDevice.update({
-      where: { id: delivery.device.id },
-      data: { enabled: false, revokedAt: new Date() },
-    });
-    await prisma.notificationDelivery.update({
-      where: { id: delivery.id },
-      data: { status: "ABANDONED", attempts, nextAttemptAt: null, lastError: verdict.detail ?? "Device is gone" },
-    });
-    return "device_gone" as const;
-  }
-
   const exhausted = !verdict.retryable || attempts >= MAX_ATTEMPTS;
-  await prisma.notificationDelivery.update({
-    where: { id: delivery.id },
+  const outcome = verdict.ok ? "sent" : verdict.deviceGone ? "device_gone" : exhausted ? "abandoned" : "failed";
+  const result = await prisma.notificationDelivery.updateMany({
+    where: { id: delivery.id, attempts: delivery.attempts, nextAttemptAt: lease, status: { in: ["PENDING", "FAILED"] } },
     data: {
-      status: exhausted ? "ABANDONED" : "FAILED",
+      status: verdict.ok ? "SENT" : verdict.deviceGone || exhausted ? "ABANDONED" : "FAILED",
       attempts,
-      lastError: verdict.detail ?? "Delivery failed",
-      nextAttemptAt: exhausted ? null : new Date(Date.now() + backoffMs(attempts)),
+      deliveredAt: verdict.ok ? new Date() : null,
+      nextAttemptAt: verdict.ok || verdict.deviceGone || exhausted ? null : new Date(Date.now() + backoffMs(attempts)),
+      lastError: verdict.ok ? null : verdict.detail ?? "Delivery failed",
     },
   });
-
+  if (!result.count) return "superseded";
   if (delivery.device) {
-    const failureCount = delivery.device.failureCount + 1;
-    await prisma.pushDevice.update({
-      where: { id: delivery.device.id },
-      data: {
-        failureCount,
-        // Retire a device that has failed persistently, rather than carrying it
-        // forever and paying for the attempts.
-        ...(failureCount >= MAX_DEVICE_FAILURES ? { enabled: false, revokedAt: new Date() } : {}),
+    // A response for an old registration must never revoke a new owner's device.
+    await prisma.pushDevice.updateMany({
+      where: { id: delivery.device.id, userId: delivery.notification.userId, token: delivery.device.token, enabled: true, revokedAt: null },
+      data: verdict.ok ? { failureCount: 0 } : {
+        failureCount: { increment: 1 },
+        // Service outages and configuration errors do not mean a device died.
+        ...(verdict.deviceGone ? { enabled: false, revokedAt: new Date() } : {}),
       },
     });
   }
-  return exhausted ? ("abandoned" as const) : ("failed" as const);
+  return outcome;
 }
 
 /**
@@ -127,25 +102,38 @@ export async function flushDeliveries(take = 50) {
       OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: new Date() } }],
     },
     orderBy: { createdAt: "asc" },
-    take,
+    take: Math.min(100, Math.max(1, Math.floor(take) || 50)),
     select: {
       id: true, attempts: true, channel: true,
-      notification: { select: { title: true, body: true, type: true, data: true } },
-      device: { select: { id: true, token: true, failureCount: true } },
+      notification: { select: { userId: true, title: true, body: true, type: true, data: true } },
+      device: { select: { id: true, token: true, failureCount: true, enabled: true, revokedAt: true, userId: true } },
     },
   })) as DueDelivery[];
 
   const summary = { sent: 0, failed: 0, abandoned: 0, deviceGone: 0 };
 
-  for (const delivery of due) {
-    if (!delivery.device) {
+  async function processDelivery(delivery: DueDelivery) {
+    const lease = new Date(Date.now() + 60_000);
+    const claim = await prisma.notificationDelivery.updateMany({
+      where: { id: delivery.id, attempts: delivery.attempts, status: { in: ["PENDING", "FAILED"] }, OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: new Date() } }] },
+      // A bounded lease permits recovery if this worker dies during a send.
+      data: { nextAttemptAt: lease },
+    });
+    if (!claim.count) return;
+    // Ownership can change after the batch was read. Fetch it again immediately
+    // before sending; payloads remain generic even if sign-out races the send.
+    delivery.device = delivery.device ? await prisma.pushDevice.findUnique({
+      where: { id: delivery.device.id },
+      select: { id: true, token: true, failureCount: true, enabled: true, revokedAt: true, userId: true },
+    }) : null;
+    if (!delivery.device || !delivery.device.enabled || delivery.device.revokedAt || delivery.device.userId !== delivery.notification.userId) {
       // The device was deleted out from under the delivery.
-      await prisma.notificationDelivery.update({
-        where: { id: delivery.id },
-        data: { status: "ABANDONED", lastError: "Device no longer exists", nextAttemptAt: null },
+      await prisma.notificationDelivery.updateMany({
+        where: { id: delivery.id, attempts: delivery.attempts, nextAttemptAt: lease },
+        data: { status: "ABANDONED", lastError: "Device unavailable or ownership changed", nextAttemptAt: null },
       });
       summary.abandoned++;
-      continue;
+      return;
     }
 
     const verdict = delivery.channel === "WEB_PUSH"
@@ -163,13 +151,23 @@ export async function flushDeliveries(take = 50) {
           },
         });
 
-    const outcome = await settle(delivery, verdict);
+    const outcome = await settle(delivery, lease, verdict);
     if (outcome === "sent") summary.sent++;
     else if (outcome === "device_gone") summary.deviceGone++;
     else if (outcome === "abandoned") summary.abandoned++;
-    else summary.failed++;
+    else if (outcome === "failed") summary.failed++;
   }
 
+  // Bound network concurrency so a slow provider neither serializes the queue
+  // nor creates an unbounded burst. Each delivery is claimed only when a slot
+  // becomes available, keeping its lease longer than the transport timeout.
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(5, due.length) }, async () => {
+    while (next < due.length) {
+      const delivery = due[next++];
+      await processDelivery(delivery);
+    }
+  }));
   return summary;
 }
 

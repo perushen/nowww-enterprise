@@ -32,46 +32,33 @@ export async function GET(req: Request) {
     );
   }
 
-  // Demand for verticals this merchant serves (multi-vertical demand)
-  const demandTypes =
-    vendor.services.length > 0
-      ? vendor.services
-      : (["GROCERY", "DELIVERY"] as const);
-
-  const recentDemand = await prisma.booking.findMany({
-    where: {
-      type: { in: [...demandTypes] },
-      vendorId:vendor.id,
-      createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 30,
-    select: {
-      id: true,
-      type: true,
-      status: true,
-      total: true,
-      paymentStatus: true,
-      createdAt: true,
-      pickup: true,
-      dropoff: true,
-      aiAgentLog: true, merchantStatus:true, fulfillment:true, pickupCode:true,
-    },
-  });
-
-  const productCount = vendor._count.products;
-  const weekGmv = recentDemand
-    .filter((d) => d.paymentStatus === "PAID")
-    .reduce((s, d) => s + d.total, 0);
+  // Tenant ownership is the boundary. An existing order must remain visible
+  // even if the merchant later changes services or it takes over a week to resolve.
+  const weekWhere = { vendorId: vendor.id, createdAt: { gte: new Date(Date.now() - 7 * 86400000) } };
+  const select = {
+    id: true, type: true, status: true, total: true, paymentStatus: true,
+    createdAt: true, pickup: true, dropoff: true, aiAgentLog: true,
+    merchantStatus: true, fulfillment: true, pickupCode: true,
+  } as const;
+  const [activeDemand, recent, weekDemand, paid] = await Promise.all([
+    prisma.booking.findMany({
+      where: { vendorId: vendor.id, status: { notIn: ["COMPLETED", "CANCELLED"] } },
+      orderBy: { createdAt: "asc" }, take: 100, select,
+    }),
+    prisma.booking.findMany({ where: weekWhere, orderBy: { createdAt: "desc" }, take: 30, select }),
+    prisma.booking.count({ where: weekWhere }),
+    prisma.booking.aggregate({ where: { ...weekWhere, paymentStatus: "PAID" }, _sum: { total: true } }),
+  ]);
+  const recentDemand = [...new Map([...activeDemand, ...recent].map(order => [order.id, order])).values()];
 
   return NextResponse.json({
     vendor,
     onboarded: true,
     recentDemand,
     metrics: {
-      productCount,
-      weekDemand: recentDemand.length,
-      weekGmvPaid: weekGmv,
+      productCount: vendor._count.products,
+      weekDemand,
+      weekGmvPaid: paid._sum.total ?? 0,
     },
   });
 }

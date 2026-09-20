@@ -50,15 +50,18 @@ export async function POST(req:Request){
   }
   if(action==="accept"){
     if(driver.approvalStatus!=="APPROVED")return jsonError("Your General account is not approved for dispatch",403);
-    if(!fresh(driver)||!validPlace(booking.pickup)||haversineKm(booking.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})>15)return jsonError("A fresh nearby GPS location is required",409);
+    if(!fresh(driver)||!validPlace(booking.pickup)||haversineKm(booking.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})>pilotConfig().dispatchMaxRadiusKm)return jsonError("A fresh nearby GPS location is required",409);
     if(booking.type==="RIDE"&&(booking.aiAgentLog as {productId?:string})?.productId!==driver.rideProduct)return jsonError("This ride requires another vehicle category",409);
     // While a wave is live the job belongs to the drivers who were offered it.
     if(!(await mayClaim(booking.id,driver.id)))return jsonError("This job is currently offered to another General",409);
     const updated=await prisma.$transaction(async tx=>{
-      const locked=await tx.driver.updateMany({where:{id:driver.id,approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:driver.locationUpdatedAt,rideProduct:driver.rideProduct,bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}}},data:{status:"BUSY"}});
+      const locked=await tx.driver.updateMany({where:{id:driver.id,approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:driver.locationUpdatedAt,currentLat:driver.currentLat,currentLng:driver.currentLng,locationAccuracy:driver.locationAccuracy,rideProduct:driver.rideProduct,bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}}},data:{status:"BUSY"}});
       if(!locked.count)throw new Error("You already have an active job, or are offline");
       const claimed=await tx.booking.updateMany({where:{id:booking.id,status:"PENDING",paymentStatus:"PAID",driverId:null,dispatchReady:true,fulfillment:"delivery"},data:{status:"ASSIGNED",driverId:driver.id,lifecycleUpdatedAt:new Date()}});
       if(!claimed.count)throw new Error("Another General accepted this job, or it is no longer available");
+      // Recheck under the booking row lock: a sweep may have opened a wave
+      // after the initial eligibility check. Roll back if its offer excludes us.
+      if(!(await mayClaim(booking.id,driver.id,new Date(),tx)))throw new Error("This job is currently offered to another General");
       return tx.booking.findUniqueOrThrow({where:{id:booking.id},include:{user:{select:{name:true,phone:true}}}});
     });
     const superseded=await settleOffersOnClaim(booking.id,driver.id);

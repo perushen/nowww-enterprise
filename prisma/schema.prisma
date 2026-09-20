@@ -404,6 +404,7 @@ model NotificationDelivery {
 
   @@index([status, nextAttemptAt])
   @@index([notificationId])
+  @@unique([notificationId, deviceId])
 }
 
 enum SupportCategory {

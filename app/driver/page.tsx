@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -55,6 +55,18 @@ type Notif = {
 };
 
 export default function DriverPortalPage() {
+  const userId = useSession(s => s.userId);
+  const role = useSession(s => s.role);
+  const hydrated = useSyncExternalStore(
+    useCallback(notify => useSession.persist.onFinishHydration(notify), []),
+    () => useSession.persist.hasHydrated(),
+    () => false,
+  );
+  if (!hydrated) return <div role="status" className="p-8 text-center text-muted">Loading your account…</div>;
+  return <DriverDashboard key={`${userId}:${role}`} />;
+}
+
+function DriverDashboard() {
   const session = useSession();
   const router = useRouter();
   const [driver, setDriver] = useState<{
