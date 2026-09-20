@@ -43,3 +43,6 @@ next-env.d.ts
 /app/generated/prisma
 
 .vercel
+
+# Created by CI to replay the base branch's migrations (see .github/workflows/ci.yml)
+.base-schema/

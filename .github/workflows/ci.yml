@@ -66,16 +66,86 @@ jobs:
       NOWWW_DRIVER_KEEP_RATE: "0.8"
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The upgrade-path step below needs the base branch's history.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+
+      # An applied migration is history. Editing or deleting one is how a branch
+      # ends up passing here and failing on the only database that matters: the
+      # replay from empty still works, because it never sees the state the live
+      # database is actually in. So this is checked before anything is applied.
+      - name: Migrations are append-only against the base branch
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          base="origin/${{ github.event.pull_request.base.ref }}"
+          changed=$(git diff --diff-filter=DMR --name-only "$base"...HEAD -- prisma/migrations || true)
+          if [ -n "$changed" ]; then
+            echo "::error::These committed migrations were modified or deleted. A migration already applied to the pilot database cannot be changed; add a new migration that moves the schema forward instead."
+            echo "$changed"
+            exit 1
+          fi
+          echo "No committed migration was edited or removed."
+
       - name: Apply committed migrations to empty database
         run: npx prisma migrate deploy
       - name: Require migration and schema agreement
         run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
+      # The same migrations, applied the way production will apply them: onto a
+      # database that is already at the base branch's schema, not an empty one.
+      # An empty replay cannot catch a migration that collides with what is
+      # already there — `CREATE TABLE IF NOT EXISTS` skipping a table that exists
+      # with different columns, an index naming a column that table does not have,
+      # or a guard that matches an object this branch did not create.
+      - name: Upgrade an existing database from the base branch's schema
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          export PGPASSWORD=nowww_ci_only
+          psql -h localhost -U nowww -d nowww_ci -c 'CREATE DATABASE nowww_upgrade'
+          upgrade="postgresql://nowww:nowww_ci_only@localhost:5432/nowww_upgrade"
+          base="origin/${{ github.event.pull_request.base.ref }}"
+
+          # The base branch's prisma/ directory on its own, with its own config.
+          # `--schema` alone is not enough: Prisma 7 takes the migrations path
+          # from prisma.config.ts, so pointing only the schema elsewhere would
+          # apply THIS branch's migrations and pass no matter what. Paths inside
+          # a config file resolve relative to that file.
+          rm -rf .base-schema && mkdir -p .base-schema
+          git archive "$base" prisma | tar -x -C .base-schema
+          cat > .base-schema/config.ts <<'CONFIG'
+          import { defineConfig } from "prisma/config";
+
+          export default defineConfig({
+            schema: "prisma/schema.prisma",
+            migrations: { path: "prisma/migrations" },
+            datasource: { url: process.env["DATABASE_URL"] },
+          });
+          CONFIG
+          DATABASE_URL="$upgrade" npx prisma migrate deploy --config .base-schema/config.ts
+
+          # Guard the guard: the base state must not already contain this
+          # branch's migrations, or the upgrade below proves nothing.
+          applied=$(psql -h localhost -U nowww -d nowww_upgrade -tAc 'SELECT count(*) FROM _prisma_migrations')
+          echo "Base state has $applied migrations applied."
+          base_count=$(find .base-schema/prisma/migrations -name migration.sql | wc -l)
+          if [ "$applied" -ne "$base_count" ]; then
+            echo "::error::Expected the base branch's $base_count migrations, found $applied applied. The base-only step is not isolated."
+            exit 1
+          fi
+
+          DATABASE_URL="$upgrade" npx prisma migrate deploy
+          DATABASE_URL="$upgrade" npx prisma migrate status
+          DATABASE_URL="$upgrade" npx prisma migrate diff \
+            --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
       - name: Concurrent ledger writes and transaction rollback
         run: npm run test:integration
 
