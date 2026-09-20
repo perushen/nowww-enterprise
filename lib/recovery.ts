@@ -279,7 +279,14 @@ export async function closeAndPruneChat(now = new Date()) {
   // happened to qualify.
   const deleteBefore = new Date(now.getTime() - config.retentionDays * 86_400_000);
   const stale = await prisma.conversation.findMany({
-    where: { status: "CLOSED", closedAt: { lte: deleteBefore } },
+    where: {
+      status: "CLOSED",
+      closedAt: { lte: deleteBefore },
+      // Never delete a conversation an operator is still working on. The case
+      // carries the reported words either way, but someone settling a dispute
+      // should be able to read what was said around them.
+      reports: { none: { case: { status: { notIn: ["RESOLVED", "CLOSED"] } } } },
+    },
     orderBy: { closedAt: "asc" },
     take: 200,
     select: { id: true },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, BellOff, Flag, Loader2, Lock, ShieldCheck } from "lucide-react";
 import { apiFetch } from "@/lib/store";
 import { formatRelative } from "@/lib/utils";
 
@@ -28,7 +28,17 @@ type Channel = {
   reason: string | null;
   unread: number;
   lastMessageAt: string | null;
+  muted: boolean;
+  reported: boolean;
 };
+
+const REASONS: Array<{ value: string; label: string }> = [
+  { value: "SAFETY", label: "I feel unsafe" },
+  { value: "HARASSMENT", label: "Abusive or threatening" },
+  { value: "CONTACT_DETAILS", label: "Pushing me off nowww" },
+  { value: "SPAM", label: "Unwanted messages" },
+  { value: "OTHER", label: "Something else" },
+];
 
 type Message = {
   id: string;
@@ -51,6 +61,7 @@ export function BookingChat({ bookingId, title }: { bookingId: string; title?: s
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
 
@@ -150,6 +161,39 @@ export function BookingChat({ bookingId, title }: { bookingId: string; title?: s
     }
   }
 
+  async function file(reason: string) {
+    if (!current) return;
+    setReporting(false);
+    setError(null);
+    try {
+      const response = await apiFetch("/api/chat/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId, channel: current.channel, reason }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The report was not sent.");
+      setNotice(`${data.message} ${data.notice}`);
+      await loadChannels();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The report was not sent.");
+    }
+  }
+
+  async function toggleMute() {
+    if (!current) return;
+    try {
+      await apiFetch("/api/chat", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId, channel: current.channel, muted: !current.muted }),
+      });
+      await loadChannels();
+    } catch {
+      setError("That did not save. Try again.");
+    }
+  }
+
   if (channels === null) {
     return (
       <div className="chat-panel chat-panel-quiet">
@@ -173,6 +217,32 @@ export function BookingChat({ bookingId, title }: { bookingId: string; title?: s
             {offline ? " · Reconnecting" : ""}
           </p>
         </div>
+        <div className="chat-actions">
+          <button
+            type="button"
+            className={"chat-icon" + (current.muted ? " is-on" : "")}
+            onClick={() => void toggleMute()}
+            aria-pressed={current.muted}
+            title={current.muted ? "Turn alerts back on" : "Stop alerts from this conversation"}
+          >
+            <BellOff className="h-4 w-4" aria-hidden />
+            <span className="sr-only">
+              {current.muted ? "Turn alerts back on" : "Stop alerts from this conversation"}
+            </span>
+          </button>
+          {!current.reported && (
+            <button
+              type="button"
+              className="chat-icon"
+              onClick={() => setReporting((open) => !open)}
+              aria-expanded={reporting}
+              title="Report this conversation"
+            >
+              <Flag className="h-4 w-4" aria-hidden />
+              <span className="sr-only">Report this conversation</span>
+            </button>
+          )}
+        </div>
         {channels.length > 1 && (
           <div className="chat-tabs" role="tablist" aria-label="Conversations">
             {channels.map((entry) => (
@@ -190,6 +260,20 @@ export function BookingChat({ bookingId, title }: { bookingId: string; title?: s
           </div>
         )}
       </header>
+
+      {reporting && (
+        <div className="chat-report" role="group" aria-label="Report this conversation">
+          <p>What is happening? An operator will read the conversation.</p>
+          {REASONS.map((reason) => (
+            <button key={reason.value} type="button" onClick={() => void file(reason.value)}>
+              {reason.label}
+            </button>
+          ))}
+          <button type="button" className="is-quiet" onClick={() => setReporting(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
 
       <div
         className="chat-scroll"
@@ -222,6 +306,11 @@ export function BookingChat({ bookingId, title }: { bookingId: string; title?: s
         )}
       </div>
 
+      {current.muted && !notice && (
+        <p className="chat-notice" role="status">
+          <BellOff className="h-3.5 w-3.5" aria-hidden /> Alerts are off for this conversation. Messages still arrive here.
+        </p>
+      )}
       {notice && <p className="chat-notice" role="status"><ShieldCheck className="h-3.5 w-3.5" aria-hidden /> {notice}</p>}
       {error && <p className="chat-notice is-error" role="alert">{error}</p>}
 

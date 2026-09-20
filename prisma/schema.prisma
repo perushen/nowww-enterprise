@@ -181,26 +181,27 @@ model Booking {
 /// the system cannot see: a rude driver, a wrong item, a parcel left in the
 /// rain.
 model SupportCase {
-  id         String           @id @default(cuid())
+  id          String           @id @default(cuid())
   /// Short and quotable over the phone. Nobody reads a cuid aloud.
-  reference  String           @unique
-  bookingId  String?
-  booking    Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-  raisedById String
-  raisedBy   User             @relation(fields: [raisedById], references: [id], onDelete: Cascade)
+  reference   String           @unique
+  bookingId   String?
+  booking     Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  raisedById  String
+  raisedBy    User             @relation(fields: [raisedById], references: [id], onDelete: Cascade)
   /// Which hat they were wearing. The same person can be a customer on one
   /// order and a merchant on another.
-  raisedAs   ActorType
-  category   SupportCategory
-  severity   SupportSeverity  @default(NORMAL)
-  subject    String
-  status     SupportStatus    @default(OPEN)
-  assignedTo String?
-  resolution String?
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
-  resolvedAt DateTime?
-  messages   SupportMessage[]
+  raisedAs    ActorType
+  category    SupportCategory
+  severity    SupportSeverity  @default(NORMAL)
+  subject     String
+  status      SupportStatus    @default(OPEN)
+  assignedTo  String?
+  resolution  String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  resolvedAt  DateTime?
+  messages    SupportMessage[]
+  chatReports ChatReport[]
 
   @@index([status, severity, createdAt])
   @@index([raisedById, createdAt])
@@ -235,22 +236,27 @@ model SupportMessage {
 /// job and assigning another General opens a new conversation instead of
 /// handing a stranger the one before it.
 model Conversation {
-  id            String        @id @default(cuid())
-  bookingId     String
-  booking       Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  channel       ChatChannel
-  customerId    String
-  customer      User          @relation("ConversationCustomer", fields: [customerId], references: [id], onDelete: Cascade)
-  counterpartId String
-  counterpart   User          @relation("ConversationCounterpart", fields: [counterpartId], references: [id], onDelete: Cascade)
-  status        ChatStatus    @default(OPEN)
-  openedAt      DateTime      @default(now())
-  closedAt      DateTime?
+  id                 String        @id @default(cuid())
+  bookingId          String
+  booking            Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  channel            ChatChannel
+  customerId         String
+  customer           User          @relation("ConversationCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  counterpartId      String
+  counterpart        User          @relation("ConversationCounterpart", fields: [counterpartId], references: [id], onDelete: Cascade)
+  status             ChatStatus    @default(OPEN)
+  openedAt           DateTime      @default(now())
+  closedAt           DateTime?
   /// Why it closed, in words an operator can read back to someone.
-  closeReason   String?
+  closeReason        String?
   /// Denormalised so an inbox can be ordered without counting messages.
-  lastMessageAt DateTime?
-  messages      ChatMessage[]
+  lastMessageAt      DateTime?
+  /// Either side can stop being buzzed without losing the thread. Blocking the
+  /// other person outright is not offered: they may still be holding the order.
+  customerMutedAt    DateTime?
+  counterpartMutedAt DateTime?
+  messages           ChatMessage[]
+  reports            ChatReport[]
 
   /// One conversation per counterpart per channel. This is what makes sending
   /// idempotent under a retry that races conversation creation.
@@ -279,6 +285,37 @@ model ChatMessage {
   readAt         DateTime?
 
   @@index([conversationId, createdAt])
+}
+
+/// Someone complaining about what was said to them.
+///
+/// The operator works the support case, not this row: the case carries the
+/// reported words as they stood when the report was made, so the evidence
+/// survives the conversation being deleted at the end of its retention period.
+model ChatReport {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// The message complained about, when it was about one in particular.
+  messageId      String?
+  reportedById   String
+  reason         ChatReportReason
+  supportCaseId  String?
+  case           SupportCase?     @relation(fields: [supportCaseId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([reportedById, createdAt])
+}
+
+enum ChatReportReason {
+  /// Anything where a person may be at risk. Always escalated.
+  SAFETY
+  HARASSMENT
+  SPAM
+  /// Pushing to move the conversation off NOWWW, where nothing is on record.
+  CONTACT_DETAILS
+  OTHER
 }
 
 enum ChatChannel {

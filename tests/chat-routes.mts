@@ -24,6 +24,9 @@ let booking: Row;
 let conversations: Row[];
 let messages: Row[];
 let notifications: Row[];
+let cases: Row[];
+let caseMessages: Row[];
+let reports: Row[];
 
 function reset() {
   booking = {
@@ -35,6 +38,9 @@ function reset() {
   conversations = [];
   messages = [];
   notifications = [];
+  cases = [];
+  caseMessages = [];
+  reports = [];
 }
 reset();
 
@@ -71,14 +77,25 @@ const db = {
     findUnique: async ({ where }: { where: Row }) =>
       structuredClone(conversations.find((row) => matches(row, where)) ?? null),
     findMany: async ({ where }: { where: Row }) =>
-      conversations.filter((row) => matches(row, where)).map((row) => structuredClone(row)),
+      conversations.filter((row) => matches(row, where)).map((row) => ({
+        ...structuredClone(row),
+        reports: reports.filter((report) => report.conversationId === row.id)
+          .map((report) => ({ reportedById: report.reportedById })),
+      })),
+    findFirst: async ({ where }: { where: Row }) =>
+      structuredClone(conversations.find((row) => matches(row, where)) ?? null),
+    updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+      const hit = conversations.filter((row) => matches(row, where));
+      hit.forEach((row) => Object.assign(row, data));
+      return { count: hit.length };
+    },
     upsert: async ({ where, create, update }: { where: Row; create: Row; update: Row }) => {
       const existing = conversations.find((row) => matches(row, where));
       if (existing) {
         Object.assign(existing, update);
         return structuredClone(existing);
       }
-      const row = { id: `conv${++sequence}`, status: "OPEN", openedAt: new Date(), ...create };
+      const row = { id: `conv${++sequence}`, status: "OPEN", openedAt: new Date(), customerMutedAt: null, counterpartMutedAt: null, ...create };
       conversations.push(row);
       return structuredClone(row);
     },
@@ -110,6 +127,32 @@ const db = {
       return { count: hit.length };
     },
   },
+  supportCase: {
+    create: async ({ data }: { data: Row }) => {
+      const row = { id: `case${++sequence}`, status: "OPEN", ...data };
+      const nested = (data.messages as { create?: Row } | undefined)?.create;
+      if (nested) caseMessages.push({ caseId: row.id, ...nested });
+      delete (row as Row).messages;
+      cases.push(row);
+      return structuredClone(row);
+    },
+  },
+  chatReport: {
+    create: async ({ data }: { data: Row }) => {
+      const row = { id: `report${++sequence}`, createdAt: new Date(), ...data };
+      reports.push(row);
+      return structuredClone(row);
+    },
+    findFirst: async ({ where }: { where: Row }) => {
+      const hit = reports.find((row) =>
+        row.conversationId === where.conversationId && row.reportedById === where.reportedById);
+      if (!hit) return null;
+      const linked = cases.find((row) => row.id === hit.supportCaseId);
+      const openStatuses = ["OPEN", "IN_PROGRESS", "WAITING_ON_CUSTOMER"];
+      if (!linked || !openStatuses.includes(String(linked.status))) return null;
+      return { case: { reference: linked.reference } };
+    },
+  },
   notification: {
     create: async ({ data }: { data: Row }) => {
       const row = { id: `note${++sequence}`, ...data };
@@ -127,6 +170,7 @@ Object.assign(globalThis, {
 
 const chat = await import("../app/api/chat/route");
 const thread = await import("../app/api/chat/messages/route");
+const report = await import("../app/api/chat/report/route");
 const { resetRateLimits } = await import("../lib/rate-limit");
 
 beforeEach(() => {
@@ -364,4 +408,131 @@ test("sending is rate limited per account", async () => {
 test("an unauthenticated caller gets nothing", async () => {
   const anonymous = new Request("https://nowww.invalid/api/chat?bookingId=booking");
   assert.equal((await chat.GET(anonymous)).status, 401);
+});
+
+
+// Chat opens a line between two strangers. Opening it without a way to report
+// what comes down it would be the wrong half of the feature.
+test("a reported conversation reaches an operator with the words in it", async () => {
+  await send("customer", { bookingId: "booking", channel: "CUSTOMER_DRIVER", body: "where are you" });
+  await send("driverUser", { bookingId: "booking", channel: "CUSTOMER_DRIVER", body: "something unpleasant" });
+
+  const response = await report.POST(request("customer", {
+    bookingId: "booking", channel: "CUSTOMER_DRIVER", reason: "HARASSMENT",
+    detail: "He would not stop after I asked.",
+  }, "https://nowww.invalid/api/chat/report"));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(body.reference, "a reference someone can read down a phone line");
+  assert.match(body.notice, /not an emergency service/);
+
+  // Harassment by someone who knows where you live is filed as a safety
+  // matter, not queued behind billing questions.
+  assert.equal(cases.length, 1);
+  assert.equal(cases[0].category, "SAFETY");
+  assert.equal(cases[0].severity, "CRITICAL");
+  assert.equal(cases[0].bookingId, "booking");
+
+  // The case carries the words as they stood, because the conversation itself
+  // is deleted at the end of its retention period.
+  const filed = String(caseMessages[0].body);
+  assert.match(filed, /something unpleasant/);
+  assert.match(filed, /would not stop after I asked/);
+  // Roles, not account ids: an operator needs to know who said it.
+  assert.match(filed, /DRIVER \(/);
+  assert.ok(!filed.includes("driverUser"));
+});
+
+test("reporting stops the conversation buzzing the person who reported it", async () => {
+  await send("driverUser", { bookingId: "booking", channel: "CUSTOMER_DRIVER", body: "first" });
+  assert.equal(notifications.length, 1);
+
+  await report.POST(request("customer", {
+    bookingId: "booking", channel: "CUSTOMER_DRIVER", reason: "SPAM",
+  }, "https://nowww.invalid/api/chat/report"));
+
+  // Read them, so the next message would otherwise notify again.
+  await thread.PATCH(request("customer", { conversationId: conversations[0].id },
+    "https://nowww.invalid/api/chat/messages", "PATCH"));
+  const before = notifications.length;
+  await send("driverUser", { bookingId: "booking", channel: "CUSTOMER_DRIVER", body: "second" });
+
+  assert.equal(notifications.length, before, "a muted reader is not buzzed");
+  // The message still arrives. Muting is not blocking: they may be holding the order.
+  const page = await thread.GET(request("customer", undefined,
+    `https://nowww.invalid/api/chat/messages?conversationId=${conversations[0].id}`));
+  assert.deepEqual((await page.json()).messages.map((m: Row) => m.body), ["first", "second"]);
+});
+
+test("reporting twice adds noise, so the second report returns the first case", async () => {
+  await send("customer", { bookingId: "booking", channel: "CUSTOMER_DRIVER", body: "hello" });
+  const first = await (await report.POST(request("customer", {
+    bookingId: "booking", channel: "CUSTOMER_DRIVER", reason: "SPAM",
+  }, "https://nowww.invalid/api/chat/report"))).json();
+
+  const second = await report.POST(request("customer", {
+    bookingId: "booking", channel: "CUSTOMER_DRIVER", reason: "SPAM",
+  }, "https://nowww.invalid/api/chat/report"));
+  const repeat = await second.json();
+
+  assert.equal(second.status, 200);
+  assert.equal(repeat.reference, first.reference);
+  assert.equal(cases.length, 1, "one open case per person per conversation");
+  assert.match(repeat.message, /already has this conversation/);
+});
+
+test("a stranger cannot report a conversation, and an operator cannot report one to themselves", async () => {
+  await send("customer", { bookingId: "booking", channel: "CUSTOMER_DRIVER", body: "hello" });
+
+  const stranger = await report.POST(request("stranger", {
+    bookingId: "booking", channel: "CUSTOMER_DRIVER", reason: "SPAM",
+  }, "https://nowww.invalid/api/chat/report"));
+  assert.equal(stranger.status, 404);
+
+  const operator = await report.POST(request("operator", {
+    bookingId: "booking", channel: "CUSTOMER_DRIVER", reason: "SPAM",
+  }, "https://nowww.invalid/api/chat/report"));
+  assert.equal(operator.status, 403);
+  assert.equal(cases.length, 0);
+});
+
+test("a report needs a reason the platform recognises", async () => {
+  await send("customer", { bookingId: "booking", channel: "CUSTOMER_DRIVER", body: "hello" });
+  for (const reason of ["", "URGENT!!", 7, undefined]) {
+    const response = await report.POST(request("customer", {
+      bookingId: "booking", channel: "CUSTOMER_DRIVER", reason,
+    }, "https://nowww.invalid/api/chat/report"));
+    assert.equal(response.status, 400);
+  }
+  assert.equal(cases.length, 0);
+});
+
+test("either side can mute and unmute without losing the thread", async () => {
+  await send("customer", { bookingId: "booking", channel: "CUSTOMER_DRIVER", body: "hello" });
+
+  const muted = await chat.PATCH(request("driverUser",
+    { bookingId: "booking", channel: "CUSTOMER_DRIVER", muted: true },
+    "https://nowww.invalid/api/chat", "PATCH"));
+  assert.equal(muted.status, 200);
+  assert.equal(conversations[0].counterpartMutedAt !== null, true);
+
+  const listed = (await channels("driverUser")).body.channels[0];
+  assert.equal(listed.muted, true);
+  assert.equal(listed.canSend, true, "muting is not leaving");
+
+  await chat.PATCH(request("driverUser",
+    { bookingId: "booking", channel: "CUSTOMER_DRIVER", muted: false },
+    "https://nowww.invalid/api/chat", "PATCH"));
+  assert.equal(conversations[0].counterpartMutedAt, null);
+  assert.equal((await channels("driverUser")).body.channels[0].muted, false);
+});
+
+test("a stranger cannot mute someone else's conversation", async () => {
+  await send("customer", { bookingId: "booking", channel: "CUSTOMER_DRIVER", body: "hello" });
+  const response = await chat.PATCH(request("stranger",
+    { bookingId: "booking", channel: "CUSTOMER_DRIVER", muted: true },
+    "https://nowww.invalid/api/chat", "PATCH"));
+  assert.equal(response.status, 404);
+  assert.equal(conversations[0].customerMutedAt, null);
+  assert.equal(conversations[0].counterpartMutedAt, null);
 });

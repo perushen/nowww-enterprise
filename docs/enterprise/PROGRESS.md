@@ -130,7 +130,7 @@ the thread headed with the General's own name and "Your General", because the
 header was written from the customer's side only; the server now names whoever
 is at the other end from whoever is reading.
 
-**Evidence.** 414 unit tests and 7 against real PostgreSQL, including six
+**Evidence.** 421 unit tests and 8 against real PostgreSQL, including six
 messages sent at once from both sides opening exactly one conversation — the
 unique key holding rather than the application hoping. A message typed into the
 browser reached the database with the phone number already removed. Attachments
@@ -146,12 +146,27 @@ not have to survive forever. `/api/health` reports the retention settings
 alongside whether the sweep can actually run, so an unset `CRON_SECRET` reads as
 what it is — conversations that are never deleted.
 
+**Reporting and muting.** Either side can report a conversation, which opens a
+support case with the reported message and the exchange around it *as they
+stood* — the conversation itself is deleted at the end of its retention period,
+and evidence that only exists in a row that gets deleted is not evidence. The
+case identifies speakers by role rather than account id. Harassment is filed as
+a safety matter, at critical severity, because being harassed by someone who
+knows where you live is one; a second report while a case is open returns the
+first reference rather than opening another. Retention holds a conversation
+while its case is unresolved, so an operator can read around the reported line,
+and releases it once the case is closed.
+
+Reporting also mutes the reporter. Muting is deliberately **not** blocking: the
+other person may still be holding the order, so messages keep arriving in the
+inbox and simply stop reaching the lock screen. Cutting the line mid-delivery
+helps nobody; someone who needs more than that needs an operator.
+
 **Not proven.** Nothing here has been used by two real people on two real
-phones, and no conversation has yet been read by an operator resolving an actual
-dispute. Attachments are deliberately not implemented; there is no upload path
-to scan. Abuse reporting and blocking are not built: a person being harassed can
-today only open a support case, which an operator reads alongside the
-conversation. That is the next piece of chat work.
+phones, and no operator has worked a real reported case end to end. Attachments
+are deliberately not implemented; there is no upload path to scan. Operators
+have no chat-specific console: a reported conversation reaches them as a support
+case, which is enough to act on but is not a moderation queue.
 
 ## 4. Launch-critical work still open
 

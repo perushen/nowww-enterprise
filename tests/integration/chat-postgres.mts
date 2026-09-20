@@ -22,6 +22,7 @@ const { prisma } = await import("../../lib/prisma");
 const chat = await import("../../app/api/chat/route");
 const thread = await import("../../app/api/chat/messages/route");
 const recovery = await import("../../lib/recovery");
+const report = await import("../../app/api/chat/report/route");
 
 const run = randomUUID().slice(0, 8);
 const id = (name: string) => `chat-${run}-${name}`;
@@ -58,6 +59,7 @@ before(async () => {
 
 after(async () => {
   try {
+    await prisma.supportCase.deleteMany({ where: { bookingId: id("booking") } });
     await prisma.booking.deleteMany({ where: { id: id("booking") } });
     await prisma.driver.deleteMany({ where: { id: { in: [id("driver"), id("otherDriver")] } } });
     await prisma.user.deleteMany({ where: { id: { in: [id("customer"), id("driverUser"), id("otherDriverUser")] } } });
@@ -195,4 +197,46 @@ test("the sweep closes a finished conversation and later deletes it with its mes
 
   // And the booking itself is untouched: the delivery still happened.
   assert.ok(await prisma.booking.findUnique({ where: { id: id("booking") } }));
+});
+
+test("a reported conversation is not deleted while an operator still has the case", async () => {
+  // Rebuild a conversation: the retention test above deleted the last one.
+  await prisma.booking.update({
+    where: { id: id("booking") },
+    data: { status: "ASSIGNED", driverId: id("otherDriver"), lifecycleUpdatedAt: new Date() },
+  });
+  await send(id("customer"), { bookingId: id("booking"), channel: "CUSTOMER_DRIVER", body: "please stop" });
+
+  const filed = await report.POST(new Request("https://nowww.invalid/api/chat/report", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-nowww-user-id": id("customer") },
+    body: JSON.stringify({ bookingId: id("booking"), channel: "CUSTOMER_DRIVER", reason: "HARASSMENT" }),
+  }));
+  assert.equal(filed.status, 200);
+  const { reference } = await filed.json();
+
+  const supportCase = await prisma.supportCase.findFirstOrThrow({ where: { reference } });
+  assert.equal(supportCase.category, "SAFETY");
+  assert.equal(supportCase.severity, "CRITICAL");
+
+  // Long past retention, and still held: an operator settling a dispute should
+  // be able to read what was said around the reported line.
+  await prisma.conversation.updateMany({
+    where: { bookingId: id("booking") },
+    data: { status: "CLOSED", closedAt: new Date(Date.now() - 400 * 24 * 60 * 60_000) },
+  });
+  assert.equal((await recovery.closeAndPruneChat()).deleted, 0);
+  assert.ok(await prisma.conversation.count({ where: { bookingId: id("booking") } }) > 0);
+
+  // Once the case is closed, normal retention applies again.
+  await prisma.supportCase.update({ where: { id: supportCase.id }, data: { status: "RESOLVED" } });
+  assert.ok((await recovery.closeAndPruneChat()).deleted >= 1);
+  assert.equal(await prisma.conversation.count({ where: { bookingId: id("booking") } }), 0);
+
+  // The case outlives the conversation, with the words still in it.
+  const kept = await prisma.supportCase.findUniqueOrThrow({
+    where: { id: supportCase.id },
+    include: { messages: { select: { body: true } } },
+  });
+  assert.match(kept.messages[0].body, /please stop/);
 });

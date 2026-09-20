@@ -696,3 +696,10 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 .chat-composer button:disabled{opacity:.45}
 .chat-closed{display:flex;align-items:center;gap:7px;font-size:11px;line-height:1.5;color:var(--muted);margin:0;padding:13px 16px;border-top:1px solid var(--border)}
 @media(max-width:767px){.chat-scroll{max-height:52dvh;padding:14px}.chat-bubble{max-width:90%}}
+.chat-actions{display:flex;gap:4px;margin-left:auto}
+.chat-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--muted)}
+.chat-icon.is-on{background:var(--intent);border-color:transparent;color:var(--accent)}
+.chat-report{display:flex;flex-wrap:wrap;gap:7px;padding:13px 16px;border-bottom:1px solid var(--border);background:var(--bg)}
+.chat-report p{flex-basis:100%;font-size:11px;line-height:1.5;color:var(--muted);margin:0}
+.chat-report button{font-size:11px;padding:9px 12px;min-height:38px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface)}
+.chat-report button.is-quiet{border-color:transparent;color:var(--muted)}

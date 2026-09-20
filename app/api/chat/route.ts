@@ -1,6 +1,6 @@
 import { jsonError, jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
-import { channelSummaries, loadChatBooking, sendMessage } from "@/lib/chat/service";
+import { channelSummaries, loadChatBooking, sendMessage, setMuted } from "@/lib/chat/service";
 import { enforce } from "@/lib/rate-limit";
 import type { ChatActor, ChatChannel } from "@/lib/chat/policy";
 
@@ -73,4 +73,37 @@ export async function POST(req: Request) {
       ? "Contact details were removed. Keep the conversation in nowww so it stays on the record."
       : null,
   });
+}
+
+/** Stop, or resume, being buzzed by a conversation. */
+export async function PATCH(req: Request) {
+  const actor = await resolveIdentity(req);
+  if (!actor) return jsonError("Unauthorized", 401);
+  const limited = enforce(req, "chatPoll", actor.userId);
+  if (limited) return limited;
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON", 400);
+  }
+
+  const bookingId = typeof body?.bookingId === "string" ? body.bookingId.trim() : "";
+  const channel = typeof body?.channel === "string" ? body.channel : "";
+  if (!bookingId) return jsonError("bookingId required", 400);
+  if (!CHANNELS.includes(channel as ChatChannel)) return jsonError("Choose a valid conversation", 400);
+  if (typeof body?.muted !== "boolean") return jsonError("muted must be true or false", 400);
+
+  const booking = await loadChatBooking(bookingId);
+  if (!booking) return jsonError("Conversation not found", 404);
+
+  const result = await setMuted({
+    booking,
+    channel: channel as ChatChannel,
+    actor: actor as ChatActor,
+    muted: body.muted,
+  });
+  if (!result) return jsonError("Conversation not found", 404);
+  return jsonOk(result);
 }
