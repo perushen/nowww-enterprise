@@ -116,7 +116,7 @@ export default function AdminRewardsPage() {
         <div className="card-surface p-4">
           <p className="text-xs text-muted">Outstanding liability</p>
           <p className="mt-1 text-2xl font-semibold">{rand(data.outstandingLiabilityCents)}</p>
-          <p className="mt-1 text-xs text-muted">All time · granted and not yet spent</p>
+          <p className="mt-1 text-xs text-muted">All time · spendable and not yet spent</p>
         </div>
         <div className="card-surface p-4">
           <p className="text-xs text-muted">Granted</p>

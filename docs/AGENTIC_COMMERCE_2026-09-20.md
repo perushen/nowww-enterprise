@@ -42,6 +42,42 @@ isolated: the database, the provider and the push service were all stubs. That
 proves the logic is coherent and cannot prove it survives PostgreSQL, where unique
 indexes, foreign keys, enum values and transaction isolation actually live.
 
+## Rendered and checked in a real browser
+
+Tests do not tell you whether a page renders. Every new surface was opened in
+Chromium at a phone viewport (390×844) against the seeded database, and checked
+for what it should and should not contain:
+
+| Surface | Checked |
+|---|---|
+| `/chat` | Both threads listed with unread counts, counterpart role, and a preview that shows the redaction rather than the number |
+| `/chat/[id]` as the customer | Quick replies, read receipts, the redacted message visible as `[contact details removed]`, the policy note, the report link |
+| `/chat/[id]` as the General | Sees "Thandi" and never "Mokoena" — first names only |
+| `/chat/[id]` as a non-participant | Refused with "This chat is not available", not a 403 that would confirm it exists |
+| `/rewards` | Balance, every lot with its expiry date, held credit, tier with its window, missions with their terms, referral code, published terms with the rule version |
+| `/track/[id]` unpaid | The credit panel offers the exact applicable amount and states the 50% cap, above the payment button |
+| `/track/[id]` assigned | Message General and Message store both reachable |
+| `/admin/chat` | The reported thread flagged, the warning that reading leaves a mark, and the thread readable |
+| `/admin/rewards` | Outstanding liability, every figure stating its window, the "not approved commercial policy" notice |
+| `/api/agent/tools` | The manifest lists exactly the tools this caller may use |
+
+Three real problems were found this way and fixed:
+
+1. **The new pages had no way out of them.** `/chat` and `/rewards` did not use the
+   app shell, so a customer landing on either had no navigation. Both now do.
+2. **Messages were three taps away.** Mid-delivery the thing a customer needs in
+   one tap is the General standing at their gate, so Messages is now a dock tab and
+   the dock carries five. A layout assertion measures that all five sit on one row,
+   because a dock that wraps covers the page behind it.
+3. **An operator's liability card said "granted and not yet spent"** while excluding
+   credit still on hold. Reworded to "spendable and not yet spent", because an
+   operator reads that card for money.
+
+One thing the browser confirmed rather than contradicted: with
+`ADMIN_REQUIRE_AUTH=true` and no Supabase configured, `/admin` returns 503 rather
+than rendering. That is the intended fail-closed posture, verified rather than
+assumed.
+
 ## How to verify it yourself, from a phone
 
 A cloud agent session (claude.ai/code → this repository) can run all of this.

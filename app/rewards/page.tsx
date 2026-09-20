@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Gift, Loader2, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AppShell } from "@/components/site/app-shell";
 
 /**
  * What you have earned, what it is worth, and when it runs out.
@@ -124,6 +125,7 @@ export default function RewardsPage() {
   }
 
   return (
+    <AppShell>
     <div className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-28 pt-6">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Rewards</h1>
@@ -293,5 +295,6 @@ export default function RewardsPage() {
         <p className="pt-1 font-mono text-[0.65rem] text-muted">{data.terms.version}</p>
       </section>
     </div>
+    </AppShell>
   );
 }

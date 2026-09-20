@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AppShell } from "@/components/site/app-shell";
 
 /**
  * The inbox.
@@ -73,6 +74,7 @@ export default function ChatInboxPage() {
   }, [load]);
 
   return (
+    <AppShell>
     <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pb-28 pt-6">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Messages</h1>
@@ -137,5 +139,6 @@ export default function ChatInboxPage() {
         </ul>
       )}
     </div>
+    </AppShell>
   );
 }
