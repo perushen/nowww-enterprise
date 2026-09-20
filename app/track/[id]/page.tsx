@@ -18,6 +18,7 @@ import { AppShell } from "@/components/site/app-shell";
 import { LiveMap } from "@/components/map/live-map";
 import { CheckoutButton } from "@/components/pay/checkout-button";
 import { ChatOpenButton } from "@/components/chat/chat-open-button";
+import { CreditPanel } from "@/components/pay/credit-panel";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Money } from "@/components/ui/money";
@@ -398,7 +399,15 @@ export default function TrackPage() {
             {canCancel && (!booking.paymentStatus ||
               booking.paymentStatus === "UNPAID" ||
               booking.paymentStatus === "FAILED") && (
-              <CheckoutButton bookingId={booking.id} />
+              <>
+                {/* Before the payment button, not inside it: someone should see
+                    what they are about to be charged, not discover a discount on
+                    a provider's page. */}
+                {/* The page already polls every few seconds, so the panel does
+                    not need to reach back into it. */}
+                <CreditPanel bookingId={booking.id} />
+                <CheckoutButton bookingId={booking.id} />
+              </>
             )}
 
             {canCancel && (

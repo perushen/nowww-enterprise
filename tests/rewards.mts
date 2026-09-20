@@ -40,6 +40,7 @@ const users: Record<string, Row> = {
 };
 
 let entries: Row[];
+let auditEvents: Row[];
 let referrals: Row[];
 let bookings: Row[];
 let devices: Row[];
@@ -48,6 +49,7 @@ let seq: number;
 function reset() {
   resetRateLimits();
   entries = [];
+  auditEvents = [];
   referrals = [];
   devices = [];
   seq = 0;
@@ -55,7 +57,9 @@ function reset() {
   bookings = [{
     id: "order", userId: "customer", status: "COMPLETED", paymentStatus: "PAID",
     type: "GROCERY", fulfillment: "delivery", total: 200, totalCents: 20_000,
-    vendorId: "store", vendor: { businessName: "Umhlanga Fresh" }, createdAt: new Date(),
+    creditAppliedCents: 0, stripeSessionId: null, paymentProvider: null,
+    vendorId: "store", vendor: { businessName: "Umhlanga Fresh", proposalOnly: false },
+    createdAt: new Date(),
   }];
 }
 reset();
@@ -170,6 +174,11 @@ Object.assign(globalThis, {
         return row ? structuredClone(row) : null;
       },
       count: async ({ where }: { where: Row }) => bookings.filter((b) => matches(b, where)).length,
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        const hit = bookings.filter((b) => matches(b, where));
+        hit.forEach((b) => Object.assign(b, data));
+        return { count: hit.length };
+      },
       findMany: async ({ where, distinct }: { where: Row; distinct?: string[] }) => {
         const rows = bookings.filter((b) => matches(b, where));
         if (!distinct?.length) return rows;
@@ -212,6 +221,7 @@ Object.assign(globalThis, {
     pushDevice: {
       findFirst: async ({ where }: { where: Row }) => devices.find((d) => matches(d, where)) ?? null,
     },
+    bookingEvent: { create: async ({ data }: { data: Row }) => { auditEvents.push(data); return data; } },
     ledgerEntry: { findMany: async () => [], createMany: async () => ({ count: 0 }) },
     notification: { create: async () => ({ id: "n" }), createMany: async () => ({ count: 0 }) },
   },
@@ -224,6 +234,8 @@ const config = await import("../lib/rewards/config");
 const rewardsRoute = await import("../app/api/rewards/route");
 const referralRoute = await import("../app/api/rewards/referral/route");
 const adminRoute = await import("../app/api/admin/rewards/route");
+const redeemRoute = await import("../app/api/rewards/redeem/route");
+const redemption = await import("../lib/rewards/redemption");
 
 const req = (actor: string | undefined, body?: Row, method = body ? "POST" : "GET") =>
   new Request("https://nowww.invalid/api/rewards", {
@@ -748,4 +760,167 @@ test("with rewards switched off nothing is earned, nothing is spent, and the scr
     if (previous === undefined) delete process.env.NOWWW_REWARDS_ENABLED;
     else process.env.NOWWW_REWARDS_ENABLED = previous;
   }
+});
+
+// ------------------------------------------------------------------ redemption
+
+/** An order that has not been paid for yet, which is the only kind credit fits. */
+function unpaidOrder(overrides: Row = {}) {
+  bookings = [{
+    id: "order", userId: "customer", status: "PENDING", paymentStatus: "UNPAID",
+    type: "GROCERY", fulfillment: "delivery", total: 200, totalCents: 20_000,
+    creditAppliedCents: 0, stripeSessionId: null, paymentProvider: null,
+    vendorId: "store", vendor: { businessName: "Umhlanga Fresh", proposalOnly: false },
+    createdAt: new Date(), ...overrides,
+  }];
+  return bookings[0];
+}
+
+test("credit reduces what is charged and leaves the order's value alone", async () => {
+  reset();
+  unpaidOrder();
+  await grant(5000, "lot");
+
+  const outcome = await redemption.applyCreditToBooking({
+    bookingId: "order", userId: "customer", requestedCents: 5000,
+  });
+  assert.equal(outcome.ok, true);
+  if (!outcome.ok) return;
+
+  assert.equal(outcome.creditAppliedCents, 5000);
+  assert.equal(outcome.amountDueCents, 15_000);
+  // The order is still worth R200. The merchant is owed the same goods value, and
+  // the immutable order lines still add up to what the customer agreed to.
+  assert.equal(bookings[0].totalCents, 20_000);
+  assert.equal(bookings[0].creditAppliedCents, 5000);
+  assert.equal(redemption.amountDueCents(bookings[0] as never), 15_000);
+  assert.ok(auditEvents.some((e) => e.event === "CREDIT_APPLIED"));
+});
+
+test("credit is capped by the policy, the order and the provider's floor", async () => {
+  reset();
+  unpaidOrder({ totalCents: 20_000 });
+  await grant(50_000, "plenty");
+
+  const outcome = await redemption.applyCreditToBooking({
+    bookingId: "order", userId: "customer", requestedCents: 50_000,
+  });
+  assert.equal(outcome.ok, true);
+  if (!outcome.ok) return;
+  assert.equal(outcome.creditAppliedCents, 10_000, "half of the order, as the policy allows");
+
+  // A tiny order cannot be paid entirely with credit: providers reject trivial
+  // charges, and failing at the provider is worse than saying so here.
+  reset();
+  unpaidOrder({ totalCents: 600, total: 6 });
+  await grant(5000, "plenty");
+  const small = await redemption.applyCreditToBooking({
+    bookingId: "order", userId: "customer", requestedCents: 5000,
+  });
+  assert.equal(small.ok, true);
+  if (small.ok) assert.equal(small.creditAppliedCents, 100, "leaves R5 on the card");
+
+  reset();
+  unpaidOrder({ totalCents: 500, total: 5 });
+  await grant(5000, "plenty");
+  const tiny = await redemption.applyCreditToBooking({
+    bookingId: "order", userId: "customer", requestedCents: 5000,
+  });
+  assert.equal(tiny.ok, false);
+  if (!tiny.ok) assert.match(tiny.reason, /too small/);
+});
+
+test("credit cannot be applied once checkout has started, or after payment", async () => {
+  reset();
+  unpaidOrder({ stripeSessionId: "cs_open" });
+  await grant(5000, "lot");
+  const started = await redemption.applyCreditToBooking({ bookingId: "order", userId: "customer", requestedCents: 1000 });
+  assert.equal(started.ok, false);
+  if (!started.ok) assert.match(started.reason, /Checkout has already started/);
+
+  reset();
+  unpaidOrder({ paymentStatus: "PAID" });
+  await grant(5000, "lot");
+  const paid = await redemption.applyCreditToBooking({ bookingId: "order", userId: "customer", requestedCents: 1000 });
+  assert.equal(paid.ok, false);
+  if (!paid.ok) assert.equal(paid.status, 409);
+
+  // And the credit is still there, not quietly consumed by the refusal.
+  assert.equal((await ledger.rewardBalance("customer")).availableCents, 5000);
+});
+
+test("credit cannot be applied to a proposal listing, where no money moves", async () => {
+  reset();
+  unpaidOrder({ vendor: { businessName: "Corner Store", proposalOnly: true } });
+  await grant(5000, "lot");
+  const outcome = await redemption.applyCreditToBooking({ bookingId: "order", userId: "customer", requestedCents: 1000 });
+  assert.equal(outcome.ok, false);
+  if (!outcome.ok) assert.match(outcome.reason, /proposal/);
+});
+
+test("credit cannot be applied to someone else's order, and they are not told it exists", async () => {
+  reset();
+  unpaidOrder();
+  const outcome = await redemption.applyCreditToBooking({ bookingId: "order", userId: "other", requestedCents: 100 });
+  assert.equal(outcome.ok, false);
+  if (!outcome.ok) {
+    assert.equal(outcome.status, 404);
+    assert.match(outcome.reason, /not found/);
+  }
+});
+
+test("applying credit twice to the same order is refused rather than doubled", async () => {
+  reset();
+  unpaidOrder();
+  await grant(5000, "lot");
+  assert.equal((await redemption.applyCreditToBooking({ bookingId: "order", userId: "customer", requestedCents: 2000 })).ok, true);
+
+  const again = await redemption.applyCreditToBooking({ bookingId: "order", userId: "customer", requestedCents: 2000 });
+  assert.equal(again.ok, false);
+  assert.equal(bookings[0].creditAppliedCents, 2000);
+  assert.equal((await ledger.rewardBalance("customer")).availableCents, 3000);
+});
+
+test("taking the credit back off gives it back and restores the amount due", async () => {
+  reset();
+  unpaidOrder();
+  await grant(5000, "lot");
+  await redemption.applyCreditToBooking({ bookingId: "order", userId: "customer", requestedCents: 5000 });
+  assert.equal((await ledger.rewardBalance("customer")).availableCents, 0);
+
+  const removed = await redemption.removeCreditFromBooking({ bookingId: "order", userId: "customer" });
+  assert.equal(removed.ok, true);
+  if (removed.ok) assert.equal(removed.amountDueCents, 20_000);
+  assert.equal(bookings[0].creditAppliedCents, 0);
+  assert.equal((await ledger.rewardBalance("customer")).availableCents, 5000);
+  assert.ok(auditEvents.some((e) => e.event === "CREDIT_RELEASED"));
+});
+
+test("the redeem endpoint says what is possible before anyone commits to it", async () => {
+  reset();
+  unpaidOrder();
+  await grant(3000, "lot");
+
+  const res = await redeemRoute.GET(new Request("https://nowww.invalid/api/rewards/redeem?bookingId=order", {
+    headers: { "x-nowww-user-id": "customer" },
+  }));
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(data.totalCents, 20_000);
+  assert.equal(data.availableCents, 3000);
+  // The lower of the policy cap, what the order can take and what they have.
+  assert.equal(data.maxApplicableCents, 3000);
+  assert.equal(data.canApply, true);
+  assert.equal(data.maxRedeemPercent, 50);
+});
+
+test("the redeem endpoint needs a signed-in caller", async () => {
+  reset();
+  unpaidOrder();
+  const res = await redeemRoute.POST(new Request("https://nowww.invalid/api/rewards/redeem", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ bookingId: "order", creditCents: 1000 }),
+  }));
+  assert.equal(res.status, 401);
 });

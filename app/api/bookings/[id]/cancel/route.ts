@@ -43,6 +43,15 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
    }
   }
    }
+  // An order that never got paid for gives its credit straight back. A paid one
+  // goes through the refund path instead, which returns the credit to its own lot.
+  if(booking.paymentStatus!=="PAID"&&booking.creditAppliedCents>0){
+   try{
+    const {releaseReservation}=await import("@/lib/rewards/ledger");
+    await releaseReservation(id,"Order cancelled before payment");
+    await prisma.booking.updateMany({where:{id,paymentStatus:{not:"PAID"}},data:{creditAppliedCents:0}});
+   }catch(e){console.error("[cancel.credit]",e);}
+  }
   const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
   await closeChatsForBooking(id,"order cancelled");
   const {notifyBookingLifecycle}=await import("@/lib/notifications");

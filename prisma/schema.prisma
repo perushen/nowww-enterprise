@@ -135,6 +135,14 @@ model Booking {
   /// Authoritative amount in minor units. `total` is kept for legacy readers and
   /// must always equal this divided by 100; reconciliation reports any drift.
   totalCents            Int?
+  /// Reward credit covering part of this order.
+  ///
+  /// Deliberately separate from `totalCents` rather than subtracted from it. The
+  /// order is still worth what it is worth: the merchant is paid in full, the
+  /// immutable order lines still add up, and the platform funds the difference.
+  /// Reducing the total instead would quietly make the merchant absorb a discount
+  /// they never agreed to, and would unbalance the ledger.
+  creditAppliedCents    Int              @default(0)
   currency              String           @default("zar")
   paymentStatus         PaymentStatus    @default(UNPAID)
   paymentProvider       String?
@@ -514,6 +522,9 @@ enum LedgerEntryType {
   REFUND
   /// A correction, including the reversal of an earlier entry.
   ADJUSTMENT
+  /// Reward credit the platform funded on the customer's behalf. Not money the
+  /// customer paid, and not money the merchant gave up.
+  REWARD_CREDIT
 }
 
 enum PaymentEventStatus {

@@ -45,6 +45,9 @@ export type BookingEventName =
   /// An operator read a private thread. Reading someone's messages is an act,
   /// so it leaves a mark.
   | "CHAT_READ_BY_OPERATOR"
+  /// Reward credit committed to, or taken off, an unpaid order.
+  | "CREDIT_APPLIED"
+  | "CREDIT_RELEASED"
   | "REFUND_REQUESTED"
   | "REFUND_SUCCEEDED"
   | "REFUND_FAILED";
