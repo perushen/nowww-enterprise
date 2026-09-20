@@ -117,6 +117,10 @@ export async function POST(req:Request){
   if(action==="complete"){
     try{const {postCompletion}=await import("@/lib/ledger");await postCompletion(booking.id,driver.id);}
     catch(e){console.error("[drivers.jobs.ledger]",e);}
+    // Credit is a consequence of the service being delivered, never a reason to
+    // hurry it. A failure here never unwinds a completed handover either.
+    try{const {awardForCompletedBooking}=await import("@/lib/rewards");await awardForCompletedBooking(booking.id);}
+    catch(e){console.error("[drivers.jobs.rewards]",e);}
   }
   await notifyBookingLifecycle({userId:booking.userId,bookingId:booking.id,event:status,driverName:driver.user.name,bookingType:booking.type});
   return jsonOk({booking:publicBookingForDriver(updated),action});

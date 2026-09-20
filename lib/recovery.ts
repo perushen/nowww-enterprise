@@ -31,6 +31,7 @@ export type SweepResult = {
   pushAbandoned: number;
   chatClosed: number;
   chatDeleted: number;
+  rewardsReversed: number;
   errors: string[];
 };
 
@@ -298,13 +299,41 @@ export async function closeAndPruneChat(now = new Date()) {
   return { closed, deleted: deleted.count };
 }
 
+/**
+ * Reconcile credit against refunds.
+ *
+ * Every refund path already returns credit as it goes. This exists because
+ * "already" is a claim about code that will be changed by people who have not
+ * read it: a refund written next year that misses the hook shows up here
+ * instead of quietly leaving someone holding credit for an order they were
+ * paid back for. Finding nothing is the expected result.
+ */
+export async function reconcileRefundedRewards(take = 50) {
+  const refunded = await prisma.booking.findMany({
+    where: {
+      paymentStatus: "REFUNDED",
+      rewardEntries: { some: { amountCents: { gt: 0 }, reversedAt: null } },
+    },
+    orderBy: { lifecycleUpdatedAt: "asc" },
+    take,
+    select: { id: true },
+  });
+
+  let reversed = 0;
+  for (const booking of refunded) {
+    const { reverseBookingRewards } = await import("@/lib/rewards");
+    reversed += await reverseBookingRewards(booking.id, "Credit returned on a refunded order");
+  }
+  return reversed;
+}
+
 export async function runRecoverySweep(): Promise<SweepResult> {
   const config = pilotConfig();
   const result: SweepResult = {
     offersExpired: 0, wavesOpened: 0, dispatchFailures: 0,
     merchantTimeouts: 0, refundsRetried: 0, refundsRecovered: 0,
     pushSent: 0, pushFailed: 0, pushAbandoned: 0,
-    chatClosed: 0, chatDeleted: 0, errors: [],
+    chatClosed: 0, chatDeleted: 0, rewardsReversed: 0, errors: [],
   };
 
   try {
@@ -339,6 +368,12 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     result.refundsRecovered = refunds.recovered;
   } catch (e) {
     result.errors.push(`refunds: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  try {
+    result.rewardsReversed = await reconcileRefundedRewards();
+  } catch (e) {
+    result.errors.push(`rewards: ${e instanceof Error ? e.message : "failed"}`);
   }
 
   // Before push, so a conversation that closed in this tick is not announced

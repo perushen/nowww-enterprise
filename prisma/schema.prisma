@@ -28,6 +28,7 @@ model User {
   supportCases     SupportCase[]
   conversations    Conversation[] @relation("ConversationCustomer")
   counterpartChats Conversation[] @relation("ConversationCounterpart")
+  rewardEntries    RewardEntry[]
 }
 
 model Vendor {
@@ -172,6 +173,7 @@ model Booking {
   offers                DispatchOffer[]
   supportCases          SupportCase[]
   conversations         Conversation[]
+  rewardEntries         RewardEntry[]
 }
 
 /// Someone has a problem.
@@ -316,6 +318,53 @@ enum ChatReportReason {
   /// Pushing to move the conversation off NOWWW, where nothing is on record.
   CONTACT_DETAILS
   OTHER
+}
+
+/// Service credit someone has earned, as an append-only ledger.
+///
+/// Deliberately not a balance column. A balance is derived by summing the
+/// entries that are still live, so a mistake is corrected by posting an entry
+/// that anyone can read rather than by editing a number nobody can audit — and
+/// a person can be shown exactly where every cent of their credit came from.
+///
+/// Amounts are signed minor units: positive earned, negative spent or taken
+/// back. A reversal carries the same expiry as what it reverses, so credit that
+/// had already expired cannot be subtracted twice.
+model RewardEntry {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookingId   String?
+  booking     Booking?   @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  kind        RewardKind
+  amountCents Int
+  currency    String     @default("zar")
+  /// Idempotency key. Awarding the same thing twice is a no-op, not a bonus.
+  reference   String     @unique
+  /// Why, in words that can be shown to the person who earned it.
+  detail      String
+  /// Credit does not last forever. Null is credit that does not expire.
+  expiresAt   DateTime?
+  /// When this entry was taken back, so a statement can show it as spent.
+  reversedAt  DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, expiresAt])
+  @@index([bookingId])
+}
+
+enum RewardKind {
+  /// Earned by completing a paid booking.
+  ORDER_CREDIT
+  /// Given by an operator, with a reason.
+  GOODWILL
+  /// Spent against a booking.
+  REDEMPTION
+  /// Taken back because the booking that earned it was refunded.
+  REVERSAL
+  /// Taken back after review: abuse, fraud or an operator's decision.
+  CLAWBACK
 }
 
 enum ChatChannel {
