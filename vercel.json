@@ -22,7 +22,7 @@
     },
     {
       "path": "/api/cron/push",
-      "schedule": "* * * * *"
+      "schedule": "15 2 * * *"
     }
   ]
 }
