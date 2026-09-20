@@ -17,6 +17,8 @@ import {
   Activity,
   LifeBuoy,
   BarChart3,
+  Gift,
+  MessagesSquare,
 } from "lucide-react";
 import { Logo } from "@/components/site/logo";
 
@@ -27,6 +29,8 @@ const nav = [
   { href: "/admin/approvals", label: "Approvals", icon: ShieldCheck },
   { href: "/admin/payments", label: "Payments", icon: Receipt },
   { href: "/admin/support", label: "Support", icon: LifeBuoy },
+  { href: "/admin/chat", label: "Conversations", icon: MessagesSquare },
+  { href: "/admin/rewards", label: "Rewards", icon: Gift },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/audit", label: "Audit", icon: ScrollText },
   { href: "/admin/vendors", label: "Merchants", icon: Store },

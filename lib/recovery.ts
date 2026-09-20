@@ -31,6 +31,9 @@ export type SweepResult = {
   pushAbandoned: number;
   chatsClosed: number;
   chatsPurged: number;
+  rewardLotsExpired: number;
+  referralsReleased: number;
+  referralsRejected: number;
   errors: string[];
 };
 
@@ -295,7 +298,8 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     offersExpired: 0, wavesOpened: 0, dispatchFailures: 0,
     merchantTimeouts: 0, refundsRetried: 0, refundsRecovered: 0,
     pushSent: 0, pushFailed: 0, pushAbandoned: 0,
-    chatsClosed: 0, chatsPurged: 0, errors: [],
+    chatsClosed: 0, chatsPurged: 0,
+    rewardLotsExpired: 0, referralsReleased: 0, referralsRejected: 0, errors: [],
   };
 
   try {
@@ -342,6 +346,29 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     result.chatsPurged = await purgeExpiredChats();
   } catch (e) {
     result.errors.push(`chatRetention: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  /**
+   * Rewards that depend on time passing rather than on anything happening.
+   *
+   * A referral hold exists so that a refund lands before the credit does, so the
+   * release has to be something that comes back and looks — and it re-checks the
+   * qualifying order rather than trusting that it was fine when the hold started.
+   */
+  try {
+    const { expireLots } = await import("@/lib/rewards/ledger");
+    result.rewardLotsExpired = await expireLots();
+  } catch (e) {
+    result.errors.push(`rewardExpiry: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  try {
+    const { releaseMaturedReferrals } = await import("@/lib/rewards/referrals");
+    const referrals = await releaseMaturedReferrals();
+    result.referralsReleased = referrals.released;
+    result.referralsRejected = referrals.rejected;
+  } catch (e) {
+    result.errors.push(`referrals: ${e instanceof Error ? e.message : "failed"}`);
   }
 
   // Push last: everything above may have produced notifications, and sending

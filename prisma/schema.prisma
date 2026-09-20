@@ -27,6 +27,11 @@ model User {
   devices       PushDevice[]
   supportCases  SupportCase[]
   conversations ConversationParticipant[]
+  rewards       RewardEntry[]
+  referralsMade Referral[]                @relation("ReferralsMade")
+  referredBy    Referral?                 @relation("ReferralReceived")
+  /// The code this account shares. Allocated on first use, never reused.
+  referralCode  String?                   @unique
 }
 
 model Vendor {
@@ -361,27 +366,35 @@ model Notification {
 /// phone is locked cannot answer an offer that lapses in 45 seconds, so an
 /// offer deadline is meaningless without this.
 model PushDevice {
-  id           String                 @id @default(cuid())
-  userId       String
-  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  platform     DevicePlatform
+  id               String                 @id @default(cuid())
+  userId           String
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform         DevicePlatform
   /// An Expo push token, or a Web Push endpoint URL.
-  token        String                 @unique
+  token            String                 @unique
   /// Web Push subscription keys. Stored so encrypted payloads become possible
   /// later; the current implementation sends no payload and does not use them.
-  publicKey    String?
-  authSecret   String?
+  publicKey        String?
+  authSecret       String?
   /// Which surface asked. A driver's phone and the same person's browser are
   /// separate devices with different expectations.
-  audience     String?
-  enabled      Boolean                @default(true)
+  audience         String?
+  enabled          Boolean                @default(true)
   /// Consecutive failures. A device that keeps failing is retired rather than
   /// retried forever.
-  failureCount Int                    @default(0)
-  revokedAt    DateTime?
-  lastSeenAt   DateTime               @default(now())
-  createdAt    DateTime               @default(now())
-  deliveries   NotificationDelivery[]
+  failureCount     Int                    @default(0)
+  revokedAt        DateTime?
+  /// The account this handset belonged to before this one, if any.
+  ///
+  /// A phone handed to a different person is ordinary. A phone handed to the
+  /// person who just referred its owner is a referral farm, and this is the one
+  /// device signal the platform genuinely has. It is a signal for an operator to
+  /// weigh, never an automatic accusation.
+  sharedFromUserId String?
+  sharedAt         DateTime?
+  lastSeenAt       DateTime               @default(now())
+  createdAt        DateTime               @default(now())
+  deliveries       NotificationDelivery[]
 
   @@index([userId, enabled])
   @@index([enabled, revokedAt])
@@ -710,4 +723,144 @@ enum MessageKind {
   /// Chosen from the platform's own list, so it is never redacted or
   /// mistranslated, and is safe to send while driving.
   CANNED
+}
+
+/// Reward credit, as a ledger.
+///
+/// Not a points column. A mutable balance cannot answer "where did this come
+/// from", "when does it expire" or "why did it change", and those are exactly the
+/// questions a customer asks and an operator has to answer. So credit is a list
+/// of movements in signed minor units of rand, and the balance is their sum.
+///
+/// A positive entry is a grant, and is a lot: it carries its own expiry and is
+/// consumed by negative entries that name it. A lot's remaining value is
+/// therefore derived rather than stored, so nothing can drift.
+///
+/// Rewards are customer-side only. There is deliberately no driver equivalent:
+/// any reward for a General is a reward for driving more, and NOWWW is not
+/// putting a scoreboard on how fast someone drives.
+model RewardEntry {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Signed minor units from the customer's point of view: positive is credit
+  /// granted, negative is credit spent or taken back.
+  amountCents Int
+  currency    String        @default("zar")
+  kind        RewardKind
+  status      RewardStatus  @default(POSTED)
+  /// The grant this movement consumes, for a negative entry. Null on a grant.
+  lotId       String?
+  lot         RewardEntry?  @relation("RewardLot", fields: [lotId], references: [id], onDelete: Cascade)
+  consumers   RewardEntry[] @relation("RewardLot")
+  /// Shown to the customer as-is, so it has to read as an explanation and not a
+  /// code. "R10 back on your order from Umhlanga Fresh", not "ORDER_CASHBACK".
+  reason      String
+  /// The published terms this was granted under, so a later rule change cannot
+  /// silently rewrite what someone was promised.
+  ruleId      String?
+  /// Idempotency. The same rule can only ever grant once for the same cause.
+  reference   String        @unique
+  /// Null never expires. Anything with a date is shown with it.
+  expiresAt   DateTime?
+  /// Who paid for it. Only the platform funds anything today; merchant funding
+  /// needs an agreement that does not exist yet, and the column exists so the
+  /// question stays answerable rather than becoming unanswerable later.
+  fundedBy    RewardFunder  @default(PLATFORM)
+  vendorId    String?
+  bookingId   String?
+  referralId  String?
+  /// Operator-facing context: risk signals, shortfalls, which lots a redemption
+  /// drew on. Never anything a customer has not been told.
+  detail      Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+  @@index([bookingId])
+  @@index([lotId])
+}
+
+/// Who introduced whom, and whether it has been earned yet.
+///
+/// The referral is the most abused mechanism in any consumer app, so nothing is
+/// paid on a signup. It is paid after the friend's first order is actually
+/// completed and the refund window has passed, and a referrer above the velocity
+/// limit is held for an operator rather than quietly granted or quietly dropped.
+model Referral {
+  id                 String         @id @default(cuid())
+  /// The referrer's shareable code.
+  code               String
+  referrerId         String
+  referrer           User           @relation("ReferralsMade", fields: [referrerId], references: [id], onDelete: Cascade)
+  /// One attribution per account, for the life of the account. This unique is the
+  /// control: a second referral of the same person cannot be written at all.
+  refereeId          String         @unique
+  referee            User           @relation("ReferralReceived", fields: [refereeId], references: [id], onDelete: Cascade)
+  status             ReferralStatus @default(PENDING)
+  /// The order that earned it, once one does.
+  qualifiedBookingId String?
+  qualifiedAt        DateTime?
+  rewardedAt         DateTime?
+  /// Set when it will never pay: self-referral, a shared handset, an operator's
+  /// decision. Written in words the referrer can be shown.
+  rejectedReason     String?
+  /// What made this look risky, for an operator to judge. Signals, not verdicts.
+  riskFlags          Json?
+  heldForReview      Boolean        @default(false)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([referrerId, status])
+  @@index([status, heldForReview])
+  @@index([code])
+}
+
+enum RewardKind {
+  WELCOME
+  /// Credit back on a completed order.
+  ORDER_CASHBACK
+  MISSION
+  STREAK
+  REFERRAL_REFERRER
+  REFERRAL_FRIEND
+  MERCHANT_PROMO
+  /// An operator's decision, which always carries a reason.
+  OPERATOR_GRANT
+  /// Putting something right after the platform got it wrong.
+  SERVICE_RECOVERY
+  /// A negative entry: credit spent on an order.
+  REDEMPTION
+  /// A negative entry: credit taken back, because what earned it was refunded.
+  CLAWBACK
+  /// A negative entry: a lot that ran out of time.
+  EXPIRY
+}
+
+enum RewardStatus {
+  /// Earned but not yet spendable, and shown as such with the reason.
+  PENDING
+  /// Counted towards the balance.
+  POSTED
+  /// Committed to an order that has not been paid for yet. Counted against the
+  /// balance immediately, which is what stops the same credit being spent twice.
+  RESERVED
+  /// No longer counted. Nothing is ever deleted.
+  VOIDED
+}
+
+enum RewardFunder {
+  PLATFORM
+  MERCHANT
+}
+
+enum ReferralStatus {
+  /// Attributed, nothing earned.
+  PENDING
+  /// The friend's first order completed; the hold is running.
+  QUALIFIED
+  REWARDED
+  REJECTED
 }

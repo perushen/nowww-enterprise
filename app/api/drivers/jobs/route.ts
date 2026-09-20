@@ -120,6 +120,11 @@ export async function POST(req:Request){
     // The handover happened, so the thread starts its support window.
     const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
     await closeChatsForBooking(booking.id,"delivery completed");
+    // Rewards are earned on completion, never on payment: paying for something
+    // that never arrives should not earn anything. A reward failure never stops an
+    // order closing, and every grant is idempotent so the next run picks it up.
+    try{const {earnOnCompletion}=await import("@/lib/rewards/earn");await earnOnCompletion(booking.id);}
+    catch(e){console.error("[drivers.jobs.rewards]",e);}
   }
   await notifyBookingLifecycle({userId:booking.userId,bookingId:booking.id,event:status,driverName:driver.user.name,bookingType:booking.type});
   return jsonOk({booking:publicBookingForDriver(updated),action});

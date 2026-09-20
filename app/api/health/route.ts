@@ -4,6 +4,7 @@ import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProv
 import { credentialSource } from "@/lib/ai/vertex";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
 import { pilotConfig, chatConfig, chatAttachmentsEnabled } from "@/lib/pilot-config";
+import { rewardsConfig } from "@/lib/rewards/config";
 import { deliveryHealth } from "@/lib/push/queue";
 
 export const runtime = "nodejs";
@@ -123,6 +124,10 @@ export async function GET() {
     // Retention and closure are promises made to people, so the values actually
     // in force are reported rather than left to be assumed from the defaults.
     chat: { ...chatConfig(), attachmentsEnabled: chatAttachmentsEnabled() },
+    // Whether the platform is giving anything away, and at what rates. Reported
+    // because "rewards are off" and "rewards are on at 5%" look identical from
+    // outside, and only one of them costs money.
+    rewards: { ...rewardsConfig(), approvedCommercialPolicy: false },
     push,
     env: {
       ok: env.ok,

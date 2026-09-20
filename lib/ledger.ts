@@ -183,6 +183,24 @@ export async function postCompletion(bookingId: string, driverId?: string | null
  * refund is a policy decision no one has made.
  */
 export async function postFullRefundReversal(bookingId: string, detail?: string) {
+  /**
+   * Rewards follow the money, and they follow it from here.
+   *
+   * Every refund path in the platform already funnels through this function, so
+   * putting it here means a new refund path cannot forget: credit earned on the
+   * order is taken back, and credit spent on it is returned. It is deliberately
+   * after nothing and before nothing critical — a rewards failure must never
+   * prevent a refund from being recorded, so it logs and carries on, and both
+   * operations are idempotent so the next attempt completes them.
+   */
+  try {
+    const rewards = await import("@/lib/rewards/ledger");
+    await rewards.refundRedeemedCredit(bookingId);
+    await rewards.clawbackEarnedCredit(bookingId);
+  } catch (e) {
+    console.error("[ledger.refund.rewards]", bookingId, e);
+  }
+
   const existing = await prisma.ledgerEntry.findMany({
     where: { bookingId, reference: { not: { endsWith: ":reversal" } } },
     select: { entryType: true, account: true, amountCents: true, reference: true, vendorId: true, driverId: true, currency: true },

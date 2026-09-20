@@ -19,6 +19,7 @@ let offers: Row[];
 let events: Row[];
 let notifications: Row[];
 let conversations: Row[];
+let rewardLots: Row[];
 let refundCalls: Array<{ paymentIntent: string; idempotencyKey?: string }>;
 let refundOutcome: "succeeded" | "pending" | "throw";
 
@@ -30,6 +31,7 @@ function reset() {
   events = [];
   notifications = [];
   conversations = [];
+  rewardLots = [];
   refundCalls = [];
   refundOutcome = "succeeded";
 }
@@ -104,6 +106,17 @@ Object.assign(globalThis, {
           (e.metadata as Row | undefined)?.reason === (where.metadata as Row | undefined)?.equals) ?? null,
     },
     driver: { findMany: async () => [] },
+    // Reward maintenance runs in the sweep whether or not rewards are switched on:
+    // credit granted before a change still has to expire on time.
+    rewardEntry: {
+      findMany: async ({ where }: { where: Row }) => rewardLots.filter((r) => matches(r, where)),
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        const hit = rewardLots.filter((r) => matches(r, where));
+        hit.forEach((r) => Object.assign(r, data));
+        return { count: hit.length };
+      },
+    },
+    referral: { findMany: async () => [] },
     conversation: {
       findMany: async ({ where }: { where: Row }) => conversations.filter((c) => matches(c, where)),
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
@@ -316,4 +329,22 @@ test("a closed thread is purged once its retention period is up, and not before"
 
   assert.equal(result.chatsPurged, 1);
   assert.deepEqual(conversations.map((c) => c.id), ["recent", "open-old"]);
+});
+
+test("reward credit expires on time, and only what is past its date", async () => {
+  reset();
+  rewardLots = [
+    { id: "old", status: "POSTED", lotId: null, amountCents: 1000, expiresAt: new Date(Date.now() - 86_400_000) },
+    { id: "live", status: "POSTED", lotId: null, amountCents: 1000, expiresAt: new Date(Date.now() + 86_400_000) },
+    { id: "forever", status: "POSTED", lotId: null, amountCents: 500, expiresAt: null },
+  ];
+  const result = await recovery.runRecoverySweep();
+
+  assert.equal(result.rewardLotsExpired, 1);
+  assert.equal(rewardLots.find((r) => r.id === "old")!.status, "VOIDED");
+  assert.equal(rewardLots.find((r) => r.id === "live")!.status, "POSTED");
+  assert.equal(rewardLots.find((r) => r.id === "forever")!.status, "POSTED", "no date means no expiry");
+
+  const second = await recovery.runRecoverySweep();
+  assert.equal(second.rewardLotsExpired, 0, "and it does not expire the same lot twice");
 });
