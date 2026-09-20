@@ -77,7 +77,7 @@ and needs no laptop. Rolling back the site does **not** undo a database migratio
 | App runtime secrets (database, Supabase, Paystack, Stripe, Mapbox, VAPID, cron) | Vercel project → Settings → Environment Variables |
 | Names and meanings of every variable | `.env.example` in the repo (names only, never values) |
 | Noah / Vertex AI | Google Cloud Workload Identity Federation — Vercel supplies a short-lived token, so there is no key to lose |
-| Recovery sweep (every 5 minutes) | GitHub repo secrets `NOWWW_APP_URL` and `NOWWW_CRON_SECRET` — not set yet; until they are, the workflow exits quietly and Vercel's daily cron is the only sweep |
+| Scheduled workers, recovery and push (every 5 minutes) | GitHub repo secrets `NOWWW_APP_URL` and `NOWWW_CRON_SECRET` — not set yet; until they are, the workflow exits quietly and Vercel's daily crons are the only run. Read what this cadence costs on a private repository before enabling it: section 4 of `docs/enterprise/PROGRESS.md` |
 | Mobile app | `mobile/.env.example` lists the names; Expo builds need an Expo account |
 
 Never paste a real value into a chat, an issue, a commit or a cloud session.
@@ -99,8 +99,9 @@ Never paste a real value into a chat, an issue, a commit or a cloud session.
 
 ## Still outstanding
 
-- **Recovery sweep secrets are not set**, so the five-minute sweep does not run; Vercel's daily cron
-  is the fallback until either the secrets are added or the plan is upgraded.
+- **Scheduled worker secrets are not set**, so the five-minute run does not happen. Vercel's daily
+  crons are the only fallback until either those secrets are added or the plan is upgraded, and a
+  daily cadence delivers neither timely offers nor timely push.
 - **Stripe is on test keys**; Paystack is the South African path. Going live also needs
   `NOWWW_LIVE_TRANSPORT=true`, or every ride and delivery quote refuses by design.
 - **Pickup pins are unconfirmed** for the pilot stores, which affects delivery distances.

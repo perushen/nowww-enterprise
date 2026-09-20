@@ -20,8 +20,8 @@ Everything here must be true before anyone leaves a building.
 
 | Item | Where | Why it matters if missing |
 |---|---|---|
-| `CRON_SECRET` | Vercel + local | The recovery sweep never runs, so lapsed offers, stuck dispatch and failed refunds are never recovered |
-| Vercel cron plan | Vercel | `vercel.json` asks for every minute. Minute-level scheduling needs Pro; on Hobby it silently degrades to daily, which is useless against a 45-second offer deadline |
+| `CRON_SECRET` | Vercel + local | Neither scheduled worker runs: lapsed offers, stuck dispatch and failed refunds are never recovered, and no queued push is ever sent |
+| A scheduler faster than daily | Vercel Pro, the GitHub Actions workflow, or another authorised scheduler | `vercel.json` is set to daily because Vercel Hobby **rejects the whole deployment** for anything more frequent. Daily only drains the queue; it is useless against a 45-second offer deadline. See section 4 of `docs/enterprise/PROGRESS.md` for the three options and what each costs |
 | `VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | Vercel + local | Browser push cannot send; only an open tab sees anything |
 | `EAS_PROJECT_ID` | `mobile/.env` | The General app cannot mint a push token |
 | `EXPO_PUBLIC_SUPABASE_URL` / `_ANON_KEY` | `mobile/.env` | The General app cannot sign in at all |
