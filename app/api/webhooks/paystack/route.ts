@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { validPaystackSignature } from "@/lib/paystack";
 import { handlePaystackWebhook } from "@/lib/paystack-payments";
 import { PaymentMismatchError } from "@/lib/payments";
+import { observed } from "@/lib/observed-route";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export async function POST(request: Request) {
+const _post = async (request: Request) => {
   if (!process.env.PAYSTACK_SECRET_KEY) return NextResponse.json({error:"Webhook not configured"},{status:503});
   const payload = await request.text();
   if (!validPaystackSignature(payload,request.headers.get("x-paystack-signature"))) return NextResponse.json({error:"Invalid signature"},{status:400});
@@ -18,3 +19,5 @@ export async function POST(request: Request) {
     return NextResponse.json({error:"Event processing failed; retry required"},{status:500});
   }
 }
+
+export const POST = observed("/api/webhooks/paystack", _post);

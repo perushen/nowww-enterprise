@@ -10,6 +10,7 @@ import {
   markBookingPaid,
   resolveProvider,
 } from "@/lib/payments";
+import { observed } from "@/lib/observed-route";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export const dynamic = "force-dynamic";
  *  - stripe: { mode: "stripe", url }
  *  - demo:   { mode: "demo", url }
  */
-export async function POST(req: Request) {
+const _post = async (req: Request) => {
   let body: { bookingId?: unknown; provider?: unknown } | null;
   try {
     body = await req.json();
@@ -144,7 +145,7 @@ export async function POST(req: Request) {
   }
 }
 
-export async function GET() {
+const _get = async (_req: Request) => {
   return NextResponse.json({
     available: availablePaymentProviders(),
     provider: paymentProvider(),
@@ -152,3 +153,7 @@ export async function GET() {
     currency: "zar",
   });
 }
+
+export const POST = observed("/api/checkout", _post);
+
+export const GET = observed("/api/checkout", _get);

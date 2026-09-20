@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+/**
+ * The wrapper has one job on the worst day: when a handler throws, the caller
+ * must get something they can quote and nothing they should not see, and the
+ * reason must be written down exactly once.
+ */
+
+const { observed } = await import("../lib/observed-route.js");
+
+async function capture(run: () => Promise<Response>): Promise<{ response: Response; lines: string[] }> {
+  const lines: string[] = [];
+  const origLog = console.log;
+  const origError = console.error;
+  console.log = (...a: unknown[]) => void lines.push(String(a[0]));
+  console.error = (...a: unknown[]) => void lines.push(String(a[0]));
+  try {
+    const response = await run();
+    return { response, lines };
+  } finally {
+    console.log = origLog;
+    console.error = origError;
+  }
+}
+
+test("a successful response is tagged and timed", async () => {
+  const handler = observed("/api/thing", async () => new Response("{}", { status: 200 }));
+  const { response, lines } = await capture(() => Promise.resolve(handler(new Request("https://x/api/thing"), {})));
+  assert.match(response.headers.get("x-request-id") ?? "", /^[0-9a-f-]{36}$/);
+  const line = JSON.parse(lines[0]!) as Record<string, unknown>;
+  assert.equal(line.event, "request");
+  assert.equal(line.status, 200);
+  assert.equal(line.route, "/api/thing");
+  assert.equal(typeof line.ms, "number");
+});
+
+test("a thrown handler becomes a 500 that quotes a reference, not the reason", async () => {
+  const handler = observed("/api/boom", async () => {
+    throw new Error("connect ECONNREFUSED 10.0.0.4:5432 while charging 0821112222");
+  });
+  const { response, lines } = await capture(() => Promise.resolve(handler(new Request("https://x/api/boom"), {})));
+
+  assert.equal(response.status, 500);
+  const body = (await response.json()) as { error: string; reference: string };
+  assert.ok(body.reference, "no reference was returned to the caller");
+  assert.equal(body.reference, response.headers.get("x-request-id"));
+
+  // The caller learns nothing about the internals.
+  assert.ok(!body.error.includes("ECONNREFUSED"));
+  assert.ok(!body.error.includes("10.0.0.4"));
+  assert.ok(!body.error.includes("0821112222"));
+
+  // The operator learns the reason, but still not the customer's number.
+  const line = lines.find((l) => l.includes("request_failed"));
+  assert.ok(line, "the failure was not logged");
+  assert.ok(line.includes("ECONNREFUSED"), "the reason was lost, which defeats the point");
+  assert.ok(!line.includes("0821112222"), "a phone number reached the log through an error message");
+  assert.ok(line.includes(body.reference), "the log line cannot be found from the reference");
+});
+
+test("a failure is logged once, not once per layer", async () => {
+  const handler = observed("/api/boom", async () => {
+    throw new Error("nope");
+  });
+  const { lines } = await capture(() => Promise.resolve(handler(new Request("https://x/api/boom"), {})));
+  assert.equal(lines.length, 1, `expected one line, got ${lines.length}`);
+});
+
+test("a 4xx is a warning and a 5xx is an error, so a console filter is useful", async () => {
+  const notFound = observed("/api/x", async () => new Response("{}", { status: 404 }));
+  const broken = observed("/api/x", async () => new Response("{}", { status: 503 }));
+  const a = await capture(() => Promise.resolve(notFound(new Request("https://x/api/x"), {})));
+  const b = await capture(() => Promise.resolve(broken(new Request("https://x/api/x"), {})));
+  assert.equal((JSON.parse(a.lines[0]!) as { level: string }).level, "warn");
+  assert.equal((JSON.parse(b.lines[0]!) as { level: string }).level, "error");
+});
+
+test("an upstream request id is carried through so one trace spans both hops", async () => {
+  const handler = observed("/api/x", async () => new Response("{}", { status: 200 }));
+  const req = new Request("https://x/api/x", { headers: { "x-request-id": "upstream1234" } });
+  const { response } = await capture(() => Promise.resolve(handler(req, {})));
+  assert.equal(response.headers.get("x-request-id"), "upstream1234");
+});
+
+test("a forged request id is not carried through", async () => {
+  const handler = observed("/api/x", async () => new Response("{}", { status: 200 }));
+  const req = new Request("https://x/api/x", { headers: { "x-request-id": "aaaaaaaa injected=yes" } });
+  const { response } = await capture(() => Promise.resolve(handler(req, {})));
+  assert.notEqual(response.headers.get("x-request-id"), "aaaaaaaa injected=yes");
+});
+
+test("the route context is passed through untouched", async () => {
+  const handler = observed<{ params: Promise<{ id: string }> }>("/api/x/[id]", async (_req, ctx) => {
+    const { id } = await ctx.params;
+    return new Response(JSON.stringify({ id }), { status: 200 });
+  });
+  const { response } = await capture(() =>
+    Promise.resolve(handler(new Request("https://x/api/x/7"), { params: Promise.resolve({ id: "7" }) })),
+  );
+  assert.deepEqual(await response.json(), { id: "7" });
+});
