@@ -174,21 +174,46 @@ export async function flushDeliveries(take = 50) {
   return summary;
 }
 
+/**
+ * How long a queued delivery may wait before the queue is considered stalled.
+ *
+ * The worker is scheduled far more often than this. A backlog older than this
+ * does not mean a provider is slow — it means nothing is running the worker at
+ * all, which is the one push failure that produces no errors anywhere.
+ */
+export const STALL_AFTER_SECONDS = 600;
+
 /** What an operator needs to know about push without reading the table. */
-export async function deliveryHealth() {
-  const [devices, pending, failed, abandoned, sentToday] = await Promise.all([
+export async function deliveryHealth(now = new Date()) {
+  const [devices, pending, failed, abandoned, sentToday, oldest] = await Promise.all([
     prisma.pushDevice.count({ where: { enabled: true, revokedAt: null } }),
     prisma.notificationDelivery.count({ where: { status: "PENDING" } }),
     prisma.notificationDelivery.count({ where: { status: "FAILED" } }),
     prisma.notificationDelivery.count({ where: { status: "ABANDONED" } }),
     prisma.notificationDelivery.count({
-      where: { status: "SENT", deliveredAt: { gte: new Date(Date.now() - 86_400_000) } },
+      where: { status: "SENT", deliveredAt: { gte: new Date(now.getTime() - 86_400_000) } },
+    }),
+    // Due, not merely queued: a delivery waiting out its retry backoff is
+    // working as designed and must not be reported as a stalled worker.
+    prisma.notificationDelivery.findFirst({
+      where: {
+        status: { in: ["PENDING", "FAILED"] },
+        OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
+      },
+      orderBy: { createdAt: "asc" },
+      select: { createdAt: true },
     }),
   ]);
+  const oldestDueAgeSeconds = oldest?.createdAt
+    ? Math.max(0, Math.round((now.getTime() - new Date(oldest.createdAt).getTime()) / 1000))
+    : null;
   return {
     activeDevices: devices,
     pending, failed, abandoned, sentLast24h: sentToday,
     webPushConfigured: webPushConfigured(),
+    oldestDueAgeSeconds,
+    // True when sends are waiting and nothing is collecting them.
+    workerStalled: oldestDueAgeSeconds !== null && oldestDueAgeSeconds > STALL_AFTER_SECONDS,
   };
 }
 

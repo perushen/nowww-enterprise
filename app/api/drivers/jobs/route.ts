@@ -19,7 +19,10 @@ export async function GET(req:Request){
  if(driver.approvalStatus!=="APPROVED")return jsonOk({jobs:[],reason:driver.approvalStatus==="SUSPENDED"?"Your account is suspended. Contact NOWWW support.":"Your account is awaiting NOWWW approval. You cannot receive jobs yet."});
  if(driver.status!=="ONLINE"||!fresh(driver))return jsonOk({jobs:[],reason:"Go online with a fresh GPS location to receive jobs."});
  const config=pilotConfig();
- const jobs=await prisma.booking.findMany({where:{driverId:null,status:"PENDING",paymentStatus:"PAID",dispatchReady:true,fulfillment:"delivery"},orderBy:{createdAt:"asc"},take:100,include:{user:{select:{name:true,phone:true}}}});
+ // A job nobody has accepted is advertised to every eligible General in range,
+ // so it carries no way to contact the customer. The number is added by the
+ // assignment, in /api/drivers/me, once this General is the one delivering it.
+ const jobs=await prisma.booking.findMany({where:{driverId:null,status:"PENDING",paymentStatus:"PAID",dispatchReady:true,fulfillment:"delivery"},orderBy:{createdAt:"asc"},take:100,include:{user:{select:{name:true}}}});
  const visible=jobs.filter(b=>validPlace(b.pickup)&&haversineKm(b.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})<=config.dispatchMaxRadiusKm&&(b.type!=="RIDE"||(b.aiAgentLog as {productId?:string})?.productId===driver.rideProduct));
  // A job with a live wave is only claimable by the drivers holding an offer, so
  // the feed says which ones are actually this driver's to take, and until when.

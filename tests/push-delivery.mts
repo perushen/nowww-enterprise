@@ -101,6 +101,10 @@ Object.assign(globalThis, {
         return row;
       },
       count: async ({ where }: { where: Row }) => deliveries.filter((d) => matches(d, where)).length,
+      findFirst: async ({ where }: { where: Row }) =>
+        deliveries
+          .filter((d) => matches(d, where))
+          .sort((a, b) => Number(a.createdAt ?? 0) - Number(b.createdAt ?? 0))[0] ?? null,
     },
   },
 });
@@ -300,6 +304,49 @@ test("delivery health counts what an operator needs", async () => {
   assert.equal(health.failed, 1);
   assert.equal(health.sentLast24h, 1);
   assert.equal(health.webPushConfigured, true);
+});
+
+// The worst push failure is the silent one: the queue fills, every row stays
+// PENDING, no error is raised anywhere, and the first anyone hears of it is a
+// driver who never got an offer. A due delivery that nobody has collected is
+// the only evidence of it, so health has to report it.
+test("a queue nobody is collecting is reported as a stalled worker", async () => {
+  reset();
+  const now = new Date();
+  await queue.queueNotificationDelivery("n1", "customer");
+  for (const row of deliveries) row.createdAt = new Date(now.getTime() - 20 * 60_000);
+
+  const stalled = await queue.deliveryHealth(now);
+  assert.equal(stalled.workerStalled, true);
+  assert.equal(stalled.oldestDueAgeSeconds, 1200);
+
+  // A worker that is running keeps the backlog young, and says so.
+  for (const row of deliveries) row.createdAt = new Date(now.getTime() - 30_000);
+  assert.equal((await queue.deliveryHealth(now)).workerStalled, false);
+
+  // Nothing queued is not a stall.
+  deliveries.length = 0;
+  const empty = await queue.deliveryHealth(now);
+  assert.equal(empty.oldestDueAgeSeconds, null);
+  assert.equal(empty.workerStalled, false);
+});
+
+// A delivery serving its retry backoff is working exactly as designed. Counting
+// it as a stall would cry wolf on every transient provider failure.
+test("a delivery waiting out its backoff is not a stalled worker", async () => {
+  reset();
+  const now = new Date();
+  await queue.queueNotificationDelivery("n1", "customer");
+  for (const row of deliveries) {
+    row.status = "FAILED";
+    row.attempts = 2;
+    row.createdAt = new Date(now.getTime() - 60 * 60_000);
+    row.nextAttemptAt = new Date(now.getTime() + 4 * 60_000);
+  }
+
+  const health = await queue.deliveryHealth(now);
+  assert.equal(health.oldestDueAgeSeconds, null);
+  assert.equal(health.workerStalled, false);
 });
 
 test.after(() => {
