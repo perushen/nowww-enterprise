@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProvider, hasPayments, validateEnv } from "@/lib/env";
 import { credentialSource } from "@/lib/ai/vertex";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
-import { pilotConfig } from "@/lib/pilot-config";
+import { pilotConfig, chatConfig, chatAttachmentsEnabled } from "@/lib/pilot-config";
 import { deliveryHealth } from "@/lib/push/queue";
 
 export const runtime = "nodejs";
@@ -120,6 +120,9 @@ export async function GET() {
     enterprise,
     // The limits actually in force, so they are visible rather than assumed.
     pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured },
+    // Retention and closure are promises made to people, so the values actually
+    // in force are reported rather than left to be assumed from the defaults.
+    chat: { ...chatConfig(), attachmentsEnabled: chatAttachmentsEnabled() },
     push,
     env: {
       ok: env.ok,

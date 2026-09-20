@@ -40,6 +40,16 @@ export const POLICIES = {
   auth: { limit: 15, windowMs: 600_000 },
   /** Public and unauthenticated, so keyed by address rather than account. */
   publicRead: { limit: 60, windowMs: 60_000 },
+  /**
+   * Messages in a thread. Generous for a real conversation at a closed gate,
+   * tight enough that a thread cannot be used to flood someone's notifications.
+   */
+  chat: { limit: 40, windowMs: 60_000 },
+  /**
+   * Typing and read receipts. These fire while someone is holding a phone, so
+   * the ceiling is high; it exists to stop a client looping on every keystroke.
+   */
+  chatPresence: { limit: 120, windowMs: 60_000 },
 } as const satisfies Record<string, Policy>;
 
 type Window = { count: number; resetAt: number };

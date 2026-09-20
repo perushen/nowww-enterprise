@@ -17,6 +17,7 @@ import {
 import { AppShell } from "@/components/site/app-shell";
 import { LiveMap } from "@/components/map/live-map";
 import { CheckoutButton } from "@/components/pay/checkout-button";
+import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Money } from "@/components/ui/money";
@@ -382,6 +383,16 @@ export default function TrackPage() {
                   No General has been assigned yet.
                 </p>
               )}
+              {/* Messaging keeps the conversation on NOWWW, where support and the
+                  audit trail can see it. */}
+              <div className="flex flex-wrap gap-2 border-t border-foreground/10 pt-3">
+                {booking.driver ? (
+                  <ChatOpenButton bookingId={booking.id} kind="CUSTOMER_DRIVER" label="Message General" />
+                ) : null}
+                {booking.vendorId ? (
+                  <ChatOpenButton bookingId={booking.id} kind="CUSTOMER_MERCHANT" label="Message store" />
+                ) : null}
+              </div>
             </div>
 
             {canCancel && (!booking.paymentStatus ||

@@ -43,6 +43,8 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
    }
   }
    }
+  const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
+  await closeChatsForBooking(id,"order cancelled");
   const {notifyBookingLifecycle}=await import("@/lib/notifications");
   await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type});
   return jsonOk({booking:await prisma.booking.findUnique({where:{id}})});

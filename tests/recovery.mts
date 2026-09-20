@@ -18,6 +18,7 @@ let bookings: Row[];
 let offers: Row[];
 let events: Row[];
 let notifications: Row[];
+let conversations: Row[];
 let refundCalls: Array<{ paymentIntent: string; idempotencyKey?: string }>;
 let refundOutcome: "succeeded" | "pending" | "throw";
 
@@ -28,6 +29,7 @@ function reset() {
   offers = [];
   events = [];
   notifications = [];
+  conversations = [];
   refundCalls = [];
   refundOutcome = "succeeded";
 }
@@ -55,6 +57,7 @@ function matches(row: Row, where: Row): boolean {
       if ("not" in op) return op.not === null ? row[key] !== null : row[key] !== op.not;
       if ("gte" in op) return (row[key] as Date) >= (op.gte as Date);
       if ("lte" in op) return (row[key] as Date) <= (op.lte as Date);
+      if ("lt" in op) return row[key] !== null && (row[key] as Date) < (op.lt as Date);
       return true;
     }
     return row[key] === value;
@@ -101,6 +104,19 @@ Object.assign(globalThis, {
           (e.metadata as Row | undefined)?.reason === (where.metadata as Row | undefined)?.equals) ?? null,
     },
     driver: { findMany: async () => [] },
+    conversation: {
+      findMany: async ({ where }: { where: Row }) => conversations.filter((c) => matches(c, where)),
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        const hit = conversations.filter((c) => matches(c, where));
+        hit.forEach((c) => Object.assign(c, data));
+        return { count: hit.length };
+      },
+      deleteMany: async ({ where }: { where: Row }) => {
+        const hit = conversations.filter((c) => matches(c, where));
+        conversations = conversations.filter((c) => !hit.includes(c));
+        return { count: hit.length };
+      },
+    },
     vendor: { findUnique: async () => ({ userId: "merchant" }) },
     ledgerEntry: { createMany: async () => ({ count: 0 }), findMany: async () => [] },
     // Push has its own suite. Inert stubs here keep this one isolated to the
@@ -268,4 +284,36 @@ test("one failing step does not stop the others", async () => {
   assert.equal(result.errors.length, 1);
   assert.match(result.errors[0], /expireOffers/);
   assert.equal(result.dispatchFailures, 1, "dispatch recovery still ran");
+});
+
+test("a thread whose support window has run out is closed", async () => {
+  reset();
+  conversations = [
+    { id: "past", status: "OPEN", closesAt: new Date(Date.now() - 60_000), closedAt: null },
+    { id: "live", status: "OPEN", closesAt: new Date(Date.now() + 60_000), closedAt: null },
+  ];
+  const result = await recovery.runRecoverySweep();
+
+  assert.equal(result.chatsClosed, 1);
+  assert.equal(conversations.find((c) => c.id === "past")!.status, "CLOSED");
+  assert.equal(conversations.find((c) => c.id === "live")!.status, "OPEN", "a live window is not closed early");
+
+  // Running again finds nothing: the step is idempotent like every other one.
+  const second = await recovery.runRecoverySweep();
+  assert.equal(second.chatsClosed, 0);
+});
+
+test("a closed thread is purged once its retention period is up, and not before", async () => {
+  reset();
+  const old = new Date(Date.now() - 200 * 86_400_000);
+  conversations = [
+    { id: "ancient", status: "CLOSED", closesAt: old, closedAt: old },
+    { id: "recent", status: "CLOSED", closesAt: new Date(), closedAt: new Date() },
+    // Still open, however old. A long-running order is never cut off mid-sentence.
+    { id: "open-old", status: "OPEN", closesAt: null, closedAt: null },
+  ];
+  const result = await recovery.runRecoverySweep();
+
+  assert.equal(result.chatsPurged, 1);
+  assert.deepEqual(conversations.map((c) => c.id), ["recent", "open-old"]);
 });

@@ -140,6 +140,14 @@ export async function markBookingPaid(opts: {
     console.error("[markBookingPaid.notify]", e);
   }
 
+  // The store now has a paid order to prepare, which is the first moment it has
+  // anything to ask the customer about. A proposal listing has nobody to ask:
+  // it cannot take a real payment and has not agreed to supply anything.
+  if (opts.mode !== "proposal" && updated.vendorId) {
+    const { openMerchantChat } = await import("@/lib/chat-lifecycle");
+    await openMerchantChat(updated.id);
+  }
+
   return updated;
 }
 

@@ -74,3 +74,45 @@ export function merchantOverdue(paidAt: Date | null, now = Date.now(), config = 
   if (!paidAt) return false;
   return now - paidAt.getTime() > config.merchantResponseSeconds * 1000;
 }
+
+/**
+ * Chat limits.
+ *
+ * Separate from the dispatch config because these are privacy and retention
+ * decisions rather than operational ones, and they should be reviewable as such.
+ */
+export type ChatConfig = {
+  /** How long a finished order's thread keeps accepting messages. */
+  supportWindowMinutes: number;
+  /** How long a closed thread is kept before it is purged. */
+  retentionDays: number;
+  /** How long one "typing" report lasts before it expires on its own. */
+  typingSeconds: number;
+  /** How recently someone must have looked to count as active now. */
+  presenceSeconds: number;
+  /** Longest single message. Long enough for an address, short of an essay. */
+  maxMessageLength: number;
+};
+
+export function chatConfig(): ChatConfig {
+  return {
+    supportWindowMinutes: positiveNumber(process.env.NOWWW_CHAT_SUPPORT_WINDOW_MINUTES, 30, 1440),
+    retentionDays: positiveNumber(process.env.NOWWW_CHAT_RETENTION_DAYS, 90, 3650),
+    typingSeconds: positiveNumber(process.env.NOWWW_CHAT_TYPING_SECONDS, 8, 60),
+    presenceSeconds: positiveNumber(process.env.NOWWW_CHAT_PRESENCE_SECONDS, 60, 900),
+    maxMessageLength: positiveNumber(process.env.NOWWW_CHAT_MAX_MESSAGE_LENGTH, 1000, 4000),
+  };
+}
+
+/**
+ * Whether people may send each other files.
+ *
+ * Off, and off by default for a reason: an attachment needs size limits, type
+ * checking and malware scanning, and NOWWW has none of those. A photo of a
+ * delivered parcel is genuinely useful and it is not worth an unscanned upload
+ * path, so the API refuses attachments with an explanation rather than
+ * pretending the field does not exist.
+ */
+export function chatAttachmentsEnabled() {
+  return process.env.NOWWW_CHAT_ATTACHMENTS === "true";
+}

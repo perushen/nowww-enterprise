@@ -36,6 +36,15 @@ export type BookingEventName =
   | "HANDOVER_CODE_REISSUED"
   | "HANDOVER_CODE_REJECTED"
   | "SUPPORT_OPENED"
+  | "CHAT_OPENED"
+  | "CHAT_CLOSED"
+  /// Someone tried to move the conversation off the platform. Worth seeing.
+  | "CHAT_REDACTED"
+  | "CHAT_REPORTED"
+  | "CHAT_BLOCKED"
+  /// An operator read a private thread. Reading someone's messages is an act,
+  /// so it leaves a mark.
+  | "CHAT_READ_BY_OPERATOR"
   | "REFUND_REQUESTED"
   | "REFUND_SUCCEEDED"
   | "REFUND_FAILED";

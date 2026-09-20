@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { hasStripe } from "@/lib/env";
-import { pilotConfig, dispatchExhausted, merchantOverdue } from "@/lib/pilot-config";
+import { pilotConfig, dispatchExhausted, merchantOverdue, chatConfig } from "@/lib/pilot-config";
 import { expireLapsedOffers, openWave } from "@/lib/dispatch-offers";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { postFullRefundReversal } from "@/lib/ledger";
@@ -29,6 +29,8 @@ export type SweepResult = {
   pushSent: number;
   pushFailed: number;
   pushAbandoned: number;
+  chatsClosed: number;
+  chatsPurged: number;
   errors: string[];
 };
 
@@ -240,12 +242,60 @@ async function flagMerchantTimeouts(take = 50) {
 }
 
 /** Run everything. Safe to call repeatedly. */
+/**
+ * Close the threads whose support window has run out.
+ *
+ * The API already refuses a message past `closesAt`, so this is not what makes
+ * the rule true — it is what makes the state visible. A thread that reads OPEN
+ * for a week after the order finished is a thread an operator cannot reason
+ * about.
+ */
+async function closeExpiredChats(take = 200) {
+  const due = await prisma.conversation.findMany({
+    where: { status: "OPEN", closesAt: { lte: new Date() } },
+    select: { id: true },
+    take,
+  });
+  if (!due.length) return 0;
+
+  const closed = await prisma.conversation.updateMany({
+    where: { id: { in: due.map((row) => row.id) }, status: "OPEN" },
+    data: { status: "CLOSED", closedAt: new Date() },
+  });
+  return closed.count;
+}
+
+/**
+ * Delete closed threads once their retention period is up.
+ *
+ * Keeping conversations forever is a liability rather than an asset: they are the
+ * most personal thing the platform holds and the least useful to keep. The window
+ * is long enough for a dispute and a chargeback, and then they go. Messages go
+ * with the thread by cascade, which is why the foreign key was written that way.
+ */
+async function purgeExpiredChats(take = 100) {
+  const cutoff = new Date(Date.now() - chatConfig().retentionDays * 86_400_000);
+  const expired = await prisma.conversation.findMany({
+    // Only closed threads, so a long-running order is never cut off mid-sentence.
+    where: { status: "CLOSED", closedAt: { lt: cutoff } },
+    select: { id: true },
+    take,
+  });
+  if (!expired.length) return 0;
+
+  const purged = await prisma.conversation.deleteMany({
+    where: { id: { in: expired.map((row) => row.id) }, status: "CLOSED" },
+  });
+  return purged.count;
+}
+
 export async function runRecoverySweep(): Promise<SweepResult> {
   const config = pilotConfig();
   const result: SweepResult = {
     offersExpired: 0, wavesOpened: 0, dispatchFailures: 0,
     merchantTimeouts: 0, refundsRetried: 0, refundsRecovered: 0,
-    pushSent: 0, pushFailed: 0, pushAbandoned: 0, errors: [],
+    pushSent: 0, pushFailed: 0, pushAbandoned: 0,
+    chatsClosed: 0, chatsPurged: 0, errors: [],
   };
 
   try {
@@ -280,6 +330,18 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     result.refundsRecovered = refunds.recovered;
   } catch (e) {
     result.errors.push(`refunds: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  try {
+    result.chatsClosed = await closeExpiredChats();
+  } catch (e) {
+    result.errors.push(`chatClosure: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  try {
+    result.chatsPurged = await purgeExpiredChats();
+  } catch (e) {
+    result.errors.push(`chatRetention: ${e instanceof Error ? e.message : "failed"}`);
   }
 
   // Push last: everything above may have produced notifications, and sending

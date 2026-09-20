@@ -18,6 +18,8 @@ export async function POST(req: Request) {
     if (!result.count) return jsonError("This order is not ready for collection",409);
     await recordBookingEvent({bookingId:booking.id,event:"COLLECTION_CONFIRMED",actorType:"CUSTOMER",actorId:identity.userId,previousState:"ARRIVED",nextState:"COMPLETED"});
     await recordBookingEvent({bookingId:booking.id,event:"COMPLETED",actorType:"CUSTOMER",actorId:identity.userId,previousState:"ARRIVED",nextState:"COMPLETED"});
+    const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
+    await closeChatsForBooking(booking.id,"collection confirmed");
     // A collection has no driver, so any transport component becomes platform
     // revenue. A ledger failure never un-completes a real collection.
     try { const {postCompletion}=await import("@/lib/ledger"); await postCompletion(booking.id,null); }

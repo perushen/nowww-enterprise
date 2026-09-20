@@ -11,14 +11,14 @@ datasource db {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  phone         String         @unique
+  id            String                    @id @default(cuid())
+  email         String                    @unique
+  phone         String                    @unique
   name          String
-  role          Role           @default(USER)
+  role          Role                      @default(USER)
   address       Json?
-  supabaseId    String?        @unique
-  createdAt     DateTime       @default(now())
+  supabaseId    String?                   @unique
+  createdAt     DateTime                  @default(now())
   orders        Order[]
   bookings      Booking[]
   vendorProfile Vendor?
@@ -26,13 +26,14 @@ model User {
   notifications Notification[]
   devices       PushDevice[]
   supportCases  SupportCase[]
+  conversations ConversationParticipant[]
 }
 
 model Vendor {
-  id           String        @id @default(cuid())
-  userId       String        @unique
-  businessName String
-  services     ServiceType[]
+  id                String         @id @default(cuid())
+  userId            String         @unique
+  businessName      String
+  services          ServiceType[]
   /// A merchant cannot trade until an operator approves it.
   approvalStatus    ApprovalStatus @default(SUBMITTED)
   approvalNote      String?
@@ -52,9 +53,9 @@ model Vendor {
   logoUrl           String?
   /// True when the logo is published in white and needs a dark tile.
   logoOnDark        Boolean        @default(false)
-  user         User          @relation(fields: [userId], references: [id])
-  products     Product[]
-  bookings     Booking[]
+  user              User           @relation(fields: [userId], references: [id])
+  products          Product[]
+  bookings          Booking[]
 
   @@index([approvalStatus])
   @@index([proposalOnly])
@@ -62,25 +63,25 @@ model Vendor {
 }
 
 model Product {
-  id        String  @id @default(cuid())
-  vendorId  String
-  name      String
-  price     Float
-  category  String
-  available Boolean @default(true)
+  id             String  @id @default(cuid())
+  vendorId       String
+  name           String
+  price          Float
+  category       String
+  available      Boolean @default(true)
   /// Handed over hot, so the customer is told the trip time rather than sold a
   /// warm meal as though distance did not matter.
-  servedHot Boolean @default(false)
+  servedHot      Boolean @default(false)
   /// False when nobody at the merchant has confirmed this shelf price.
   priceConfirmed Boolean @default(true)
   /// The merchant's own wording for the item.
-  description String?
+  description    String?
   /// Referenced, not copied: the imagery belongs to the merchant.
-  imageUrl String?
+  imageUrl       String?
   /// How a shopper navigates the store. Not category, which decides what a
   /// basket is and must stay one of the commerce types.
-  aisle String?
-  vendor    Vendor  @relation(fields: [vendorId], references: [id])
+  aisle          String?
+  vendor         Vendor  @relation(fields: [vendorId], references: [id])
 
   @@index([aisle])
 }
@@ -97,69 +98,71 @@ model Order {
 }
 
 model Driver {
-  id         String       @id @default(cuid())
-  userId     String       @unique
-  vehicle    String
-  status     DriverStatus @default(OFFLINE)
-  currentLat Float?
-  currentLng Float?
+  id                String          @id @default(cuid())
+  userId            String          @unique
+  vehicle           String
+  status            DriverStatus    @default(OFFLINE)
+  currentLat        Float?
+  currentLng        Float?
   locationUpdatedAt DateTime?
-  locationAccuracy Float?
-  rideProduct String @default("go")
+  locationAccuracy  Float?
+  rideProduct       String          @default("go")
   /// A driver is not dispatchable until an operator approves them.
-  approvalStatus    ApprovalStatus @default(SUBMITTED)
+  approvalStatus    ApprovalStatus  @default(SUBMITTED)
   approvalNote      String?
-  approvalUpdatedAt DateTime       @default(now())
+  approvalUpdatedAt DateTime        @default(now())
   approvedById      String?
-  user       User         @relation(fields: [userId], references: [id])
-  bookings   Booking[]
-  offers     DispatchOffer[]
+  user              User            @relation(fields: [userId], references: [id])
+  bookings          Booking[]
+  offers            DispatchOffer[]
 
   @@index([approvalStatus, status])
 }
 
 model Booking {
-  id                    String         @id @default(cuid())
+  id                    String           @id @default(cuid())
   userId                String
   type                  ServiceType
-  status                BookingStatus  @default(PENDING)
+  status                BookingStatus    @default(PENDING)
   pickup                Json?
   dropoff               Json?
   total                 Float
   /// Authoritative amount in minor units. `total` is kept for legacy readers and
   /// must always equal this divided by 100; reconciliation reports any drift.
   totalCents            Int?
-  currency              String         @default("zar")
-  paymentStatus         PaymentStatus  @default(UNPAID)
+  currency              String           @default("zar")
+  paymentStatus         PaymentStatus    @default(UNPAID)
   paymentProvider       String?
-  stripeSessionId       String?        @unique
+  stripeSessionId       String?          @unique
   stripePaymentIntentId String?
-  ozowTransactionId     String?        @unique
-  ozowReference         String?        @unique
+  ozowTransactionId     String?          @unique
+  ozowReference         String?          @unique
   aiAgentLog            Json?
   driverId              String?
   vendorId              String?
-  vendor                Vendor? @relation(fields: [vendorId], references: [id])
-  fulfillment           String @default("delivery")
-  merchantStatus        String @default("NOT_REQUIRED")
-  dispatchReady         Boolean @default(false)
-  pickupVerified        Boolean @default(false)
+  vendor                Vendor?          @relation(fields: [vendorId], references: [id])
+  fulfillment           String           @default("delivery")
+  merchantStatus        String           @default("NOT_REQUIRED")
+  dispatchReady         Boolean          @default(false)
+  pickupVerified        Boolean          @default(false)
   pickupCode            String?
-  otpAttempts           Int @default(0)
-  lifecycleUpdatedAt    DateTime @default(now())
-  /** 4-digit trip/order handover OTP (Uber/Careem style) */
+  otpAttempts           Int              @default(0)
+  lifecycleUpdatedAt    DateTime         @default(now())
+  /**
+   * 4-digit trip/order handover OTP (Uber/Careem style)
+   */
   otpCode               String?
-  otpVerified           Boolean        @default(false)
-  createdAt             DateTime       @default(now())
-  user                  User           @relation(fields: [userId], references: [id])
-  driver                Driver?        @relation(fields: [driverId], references: [id])
+  otpVerified           Boolean          @default(false)
+  createdAt             DateTime         @default(now())
+  user                  User             @relation(fields: [userId], references: [id])
+  driver                Driver?          @relation(fields: [driverId], references: [id])
   paymentEvents         PaymentEvent[]
   paystackAttempt       PaystackAttempt?
   /// When this booking first became claimable. Dispatch is given a budget from
   /// here, after which the platform stops pretending a driver is coming.
   dispatchOpenedAt      DateTime?
   /// How many offer waves have gone out. Each wave reaches slightly further.
-  dispatchWave          Int            @default(0)
+  dispatchWave          Int              @default(0)
   /// When the customer's money was confirmed, which starts the merchant clock.
   paidAt                DateTime?
   orderLines            OrderLine[]
@@ -167,6 +170,7 @@ model Booking {
   events                BookingEvent[]
   offers                DispatchOffer[]
   supportCases          SupportCase[]
+  conversations         Conversation[]
 }
 
 /// Someone has a problem.
@@ -176,26 +180,26 @@ model Booking {
 /// the system cannot see: a rude driver, a wrong item, a parcel left in the
 /// rain.
 model SupportCase {
-  id          String           @id @default(cuid())
+  id         String           @id @default(cuid())
   /// Short and quotable over the phone. Nobody reads a cuid aloud.
-  reference   String           @unique
-  bookingId   String?
-  booking     Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-  raisedById  String
-  raisedBy    User             @relation(fields: [raisedById], references: [id], onDelete: Cascade)
+  reference  String           @unique
+  bookingId  String?
+  booking    Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  raisedById String
+  raisedBy   User             @relation(fields: [raisedById], references: [id], onDelete: Cascade)
   /// Which hat they were wearing. The same person can be a customer on one
   /// order and a merchant on another.
-  raisedAs    ActorType
-  category    SupportCategory
-  severity    SupportSeverity  @default(NORMAL)
-  subject     String
-  status      SupportStatus    @default(OPEN)
-  assignedTo  String?
-  resolution  String?
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-  resolvedAt  DateTime?
-  messages    SupportMessage[]
+  raisedAs   ActorType
+  category   SupportCategory
+  severity   SupportSeverity  @default(NORMAL)
+  subject    String
+  status     SupportStatus    @default(OPEN)
+  assignedTo String?
+  resolution String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  resolvedAt DateTime?
+  messages   SupportMessage[]
 
   @@index([status, severity, createdAt])
   @@index([raisedById, createdAt])
@@ -337,15 +341,15 @@ model PaymentEvent {
 }
 
 model Notification {
-  id         String   @id @default(cuid())
+  id         String                 @id @default(cuid())
   userId     String
   title      String
   body       String
   type       String
-  read       Boolean  @default(false)
+  read       Boolean                @default(false)
   data       Json?
-  createdAt  DateTime @default(now())
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime               @default(now())
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   deliveries NotificationDelivery[]
 
   @@index([userId, read, createdAt])
@@ -571,18 +575,139 @@ enum PaymentStatus {
 
 /// One provider reference per booking prevents duplicate checkout and refund requests.
 model PaystackAttempt {
-  id                String   @id @default(cuid())
-  bookingId         String   @unique
-  booking           Booking  @relation(fields: [bookingId], references: [id])
-  reference         String   @unique
-  amountCents       Int
-  currency          String   @default("ZAR")
-  mode              String
-  status            String   @default("INITIALIZING")
-  checkoutUrl       String?
-  transactionId     String?  @unique
-  refundId          String?  @unique
-  refundStatus      String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id            String   @id @default(cuid())
+  bookingId     String   @unique
+  booking       Booking  @relation(fields: [bookingId], references: [id])
+  reference     String   @unique
+  amountCents   Int
+  currency      String   @default("ZAR")
+  mode          String
+  status        String   @default("INITIALIZING")
+  checkoutUrl   String?
+  transactionId String?  @unique
+  refundId      String?  @unique
+  refundStatus  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+/// A thread that exists because a booking created a real relationship.
+///
+/// Chat is not a social feature. A customer and a driver need to say "I'm at the
+/// back gate" and "I can't find the buzzer", and a merchant needs to say "we're
+/// out of the 2l, is 1l fine" — and both conversations must end when the job
+/// does. So a conversation is never created on request: it is derived from a
+/// booking that already puts these two people in contact, one thread per pair.
+model Conversation {
+  id            String                    @id @default(cuid())
+  bookingId     String
+  booking       Booking                   @relation(fields: [bookingId], references: [id])
+  kind          ConversationKind
+  status        ConversationStatus        @default(OPEN)
+  /// When new messages stop being accepted. Set when the booking reaches a
+  /// terminal state, leaving a short window for "you left it at the wrong door".
+  closesAt      DateTime?
+  closedAt      DateTime?
+  closedReason  String?
+  /// Denormalised so an inbox can be ordered without reading every message.
+  lastMessageAt DateTime?
+  /// Set when someone reports this thread. An operator reads it, and nothing is
+  /// announced in the thread: telling someone they have been reported for a
+  /// safety concern can escalate the very thing being reported, and the person
+  /// reported may be about to arrive at the reporter's door.
+  flaggedAt     DateTime?
+  createdAt     DateTime                  @default(now())
+  participants  ConversationParticipant[]
+  messages      Message[]
+
+  @@unique([bookingId, kind])
+  @@index([status, closesAt])
+  @@index([lastMessageAt])
+}
+
+/// One side of a thread.
+///
+/// Read state, mute and display names live here. Authority does not: whether
+/// someone may read or post is re-derived from the booking on every request, so
+/// a driver released from a job loses the thread immediately even though this
+/// row still exists.
+model ConversationParticipant {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  actorType      ActorType
+  /// What the other side sees. A snapshot and a first name only, so a later
+  /// profile edit cannot rewrite who someone was talking to and a surname is
+  /// never disclosed to a stranger who came to the door.
+  displayName    String
+  /// Messages written before this are not shown to this participant.
+  ///
+  /// A job can change hands. The replacement General needs the thread, and has
+  /// no business reading what the customer said to the one before them, so
+  /// everyone sees the thread from the moment they joined it. The customer joins
+  /// at creation and therefore sees all of it.
+  joinedAt       DateTime     @default(now())
+  lastReadAt     DateTime?
+  /// Last time this person actually looked at the thread. Presence is reported
+  /// in coarse buckets from this; the exact time is never sent to the other side.
+  lastSeenAt     DateTime?
+  /// Typing is a promise that expires. A stale row therefore reads as not
+  /// typing rather than as typing forever.
+  typingUntil    DateTime?
+  /// No push for this thread. It stays in the inbox: muting a driver who is
+  /// bringing your food must not hide what they said.
+  muted          Boolean      @default(false)
+  /// This person asked not to receive any more messages here. The thread closes
+  /// and an operator is told, because the delivery still has to happen.
+  blockedAt      DateTime?
+  /// Set when someone stops being party to the booking, for history only.
+  leftAt         DateTime?
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+/// One message.
+///
+/// Bodies are redacted on the way in rather than on the way out: a phone number
+/// that was never stored cannot later leak through a new projection.
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// Null for messages the platform wrote itself.
+  senderId       String?
+  senderType     ActorType
+  kind           MessageKind  @default(TEXT)
+  body           String
+  /// True when contact details were removed from what was typed. The sender is
+  /// told; the recipient sees the redacted text with no explanation of what was
+  /// taken out.
+  redacted       Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+enum ConversationKind {
+  CUSTOMER_DRIVER
+  CUSTOMER_MERCHANT
+}
+
+enum ConversationStatus {
+  /// Accepting messages.
+  OPEN
+  /// Readable, but no new messages. Support is the route from here.
+  CLOSED
+}
+
+enum MessageKind {
+  TEXT
+  /// Written by the platform: opened, closing, driver changed.
+  SYSTEM
+  /// Chosen from the platform's own list, so it is never redacted or
+  /// mistranslated, and is safe to send while driving.
+  CANNED
 }

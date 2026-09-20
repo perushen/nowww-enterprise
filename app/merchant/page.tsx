@@ -7,6 +7,7 @@ import type { Place } from "@/lib/transport";
 import { Bell } from "lucide-react";
 import { PortalShell } from "@/components/portals/portal-shell";
 import { Button } from "@/components/ui/button";
+import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { useSession, apiFetch } from "@/lib/store";
 import { MERCHANT_CATEGORIES } from "@/lib/merchant-validation";
 import { formatZar } from "@/lib/utils";
@@ -358,6 +359,9 @@ export default function MerchantPortalPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
+                    {/* "We are out of the 2l, is 1l alright" — the question that
+                        otherwise becomes a refund. */}
+                    {d.paymentStatus === "PAID" && <ChatOpenButton bookingId={d.id} kind="CUSTOMER_MERCHANT" label="Message" variant="ghost" />}
                     {d.merchantStatus === "PREPARING" && <Button size="sm" disabled={busy} onClick={() => void acceptOrder(d.id, "ready")}>Ready for pickup</Button>}
                     <span className="font-semibold text-primary">
                       {formatZar(d.total)}
