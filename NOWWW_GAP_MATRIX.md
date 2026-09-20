@@ -1,5 +1,28 @@
 # NOWWW pilot gap matrix
 
+> **20 September 2026 update.** Three domains this matrix did not cover at all —
+> chat, gamification and an agent tool contract — are now built and tested on
+> `claude/agentic-commerce-e2e-nw7b26`. Two of the three items in "Dependency order
+> for the remaining work" below are closed: the migration sequence now replays onto
+> a clean database with an empty diff, and `main` is deployed. See
+> [docs/AGENTIC_COMMERCE_2026-09-20.md](docs/AGENTIC_COMMERCE_2026-09-20.md) for
+> the measured gates, the verification commands and the rollback. The changed rows
+> are marked **(20 Sep)**. Where this header and the matrix below disagree, this
+> header is newer.
+>
+> | Capability | Status | Evidence |
+> |---|---|---|
+> | Role-scoped chat | **BUILT (20 Sep)** | Customer ↔ General and customer ↔ store, derived from the booking, authority re-derived per request, contact details redacted on the way in, closure with a support window, 90-day retention, operator reads audited. Web and Expo. `tests/chat.mts` |
+> | Rewards ledger | **BUILT (20 Sep)** | Credit as lots with derived remainders, expiry that removes only what is left, clawback that records a shortfall rather than a debt, redemption that the merchant does not fund. Off by default. `tests/rewards.mts` |
+> | Referrals and anti-abuse | **BUILT (20 Sep)** | Paid after the friend's first completed order plus a hold, one attribution per account enforced by a unique index, shared-handset and velocity signals held for an operator with a written reason |
+> | Agent tool contract | **BUILT (20 Sep)** | Allow-listed, schema-validated, permission-aware, tenant-scoped; consequential tools need explicit confirmation and name their audit event; registry-level tests assert no tool can order, pay, dispatch or message, and that none discloses a code, number, address or email. `tests/agent-tools.mts` |
+> | Clean-database migration replay | **DONE (20 Sep)** | All 20 migrations replay onto an empty PostgreSQL 16 database; `migrate diff` against `schema.prisma` is empty |
+> | Real-database verification | **NEW (20 Sep)** | `npm run verify:db` — 46 checks against real PostgreSQL, asserting on what the database itself did. Previously every suite was fully stubbed |
+> | Push expiry and channels | **FIXED (20 Sep)** | Every Expo push used a 120-second TTL, correct for an offer and wrong for everything else; a message to a phone in a tunnel was dropped. Expiry and Android channel now follow the notification's purpose |
+> | Mobile CI gate | **FIXED (20 Sep)** | `mobile/package-lock.json` was out of sync with its own `package.json`, so `mobile-typecheck` could not install at all and the gate was dead |
+> | Lint | **FIXED (20 Sep)** | The pre-existing `any` in `tests/paystack.mts` is typed rather than suppressed; 0 errors |
+> | Real payment, real handset, real handover | **STILL UNPROVEN** | Unchanged. No provider, no device and no physical handover has been exercised, and no amount of further code changes that |
+
 Compiled 8 September 2026 from the working tree of
 `C:/Users/om3ga/nowww-enterprise`, branch `codex/enterprise-onboarding-transport`,
 base commit `3529c57`.
@@ -371,11 +394,23 @@ Status meanings. **BUILT** = implemented and covered by an isolated test.
 1. **Run `PILOT_DRY_RUN.md`.** Everything below is guesswork until a phone has
    received an offer with the screen off, a card has actually been charged, and
    two people have completed a handover. More code is not the constraint.
-2. **Clean-database migration replay**, once PostgreSQL is available.
-3. **An authorised deployment**, once the Git identity blocking Vercel is
-   resolved.
+2. ~~**Clean-database migration replay**, once PostgreSQL is available.~~
+   **Done 20 September 2026**: all 20 migrations replay onto an empty PostgreSQL 16
+   database and the diff against `schema.prisma` is empty. `npm run verify:db`
+   additionally runs 46 domain checks against a real database.
+3. ~~**An authorised deployment**, once the Git identity blocking Vercel is
+   resolved.~~ **Done 16 September 2026**: Vercel deploys from GitHub, so merging
+   `main` publishes.
+
+Only the first item remains, and it needs people rather than code.
 
 ## Recommendation
+
+**Still NO-GO for a public pilot — and as of 20 September the reason has narrowed
+to one thing: nothing has met a real payment provider, a real handset or two real
+people.** Chat, rewards and the agent contract have since been built and tested,
+and the migration replay and deployment blockers are closed. The assessment below
+is otherwise unchanged.
 
 **Still NO-GO for a public pilot — but for a different reason than before.**
 
