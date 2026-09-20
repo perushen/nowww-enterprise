@@ -111,6 +111,64 @@ exactly what was left of it, that a General released from a job loses the chat
 thread on their next request, and that a redacted phone number was never written to
 the table at all.
 
+## How to release this, and why the order matters
+
+**Apply the migrations to production first. Merge second.** Not the other way
+round, and not at the same time.
+
+Nothing in this repository applies migrations when it deploys. `npm run build` is
+`prisma generate && next build`, `vercel.json` sets no build command, and no
+workflow runs `migrate deploy` against production. So a merge publishes code and
+leaves the schema exactly where it was.
+
+That breaks far more than the new features. Prisma names every column of a table in
+every `SELECT` it generates, so one missing column fails *every* read of that
+table. Measured against a database at `main`'s migration state, with this branch's
+client:
+
+```
+booking:    The column `Booking.creditAppliedCents` does not exist in the current database.
+user:       The column `User.referralCode` does not exist in the current database.
+pushDevice: The column `PushDevice.sharedFromUserId` does not exist in the current database.
+```
+
+Those three tables carry the orders list, the tracking page, dispatch, sign-in sync
+and the push worker. The live revenue path, not the new screens.
+
+The six migrations are safe to apply before the code lands, which is the whole
+reason this order works. They add tables, two columns with defaults and one enum
+value; they alter no existing column and touch no existing row. **The code running
+in production today ignores all of it.** There is no window in which the database
+is ahead of the code in a way the code minds.
+
+```
+20260920_chat  20260920_chat_reports  20260920_conversations
+20260920_rewards  20260920_reward_ledger  20260920_reward_redemption
+```
+
+With `DATABASE_URL` pointing at the pilot database:
+
+```bash
+npx prisma migrate status    # expect the six above listed as not yet applied
+npx prisma migrate deploy    # the only migration command that is safe here
+npx prisma migrate status    # expect "Database schema is up to date"
+curl -s https://nowww.co.za/api/health | head -c 200   # expect "db":"up" — still the old code, still fine
+```
+
+Then merge, and check `/api/health` once more after the deploy.
+
+Never run `prisma migrate dev`, `prisma migrate reset`, or `prisma db push
+--accept-data-loss` against the pilot database. `migrate dev` resets it.
+`MIGRATION_BASELINE.md` explains how this database's history was repaired once
+already and why those commands are barred.
+
+If a migration fails: PostgreSQL applies each one in a transaction, so the failure
+leaves that migration unapplied and named in `migrate status`. Fix the migration in
+a branch and deploy again. Do not edit an applied migration in place, and do not
+use `migrate resolve --applied` to mark a genuine failure as done — that hides
+drift rather than removing it, which is the condition `MIGRATION_BASELINE.md` was
+written to get out of.
+
 ## How to roll back
 
 Nothing here is deployed. `main` is untouched, so:
