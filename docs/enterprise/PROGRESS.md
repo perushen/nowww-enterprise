@@ -78,7 +78,7 @@ from a phone, rather than at deploy time, which cannot.
 | `npm run build` | **passed, including page-data collection**, which the previous checkpoint could not reach |
 | `npx prisma migrate deploy` onto an empty PostgreSQL 16 | all 18 migrations applied |
 | `npx prisma migrate diff --exit-code` | no difference between migrations and `schema.prisma` |
-| `npm run test:integration` | 2 passed |
+| `npm run test:integration` | 2 passed at the time of that run; 6 after the chat work below |
 
 The database was a disposable local PostgreSQL 16 cluster created for the run and
 discarded. The two integration tests are the ones that fixtures cannot prove:
@@ -89,6 +89,58 @@ its ledger rows back together.
 **What none of this proves.** No payment provider, merchant, driver, device or
 staging environment was contacted. A passing test suite is evidence about code,
 not about a business.
+
+## 3b. Second cycle — the conversation a booking never had
+
+A customer and the General at their door had no sanctioned way to reach each
+other. The tracking screen carried a call button, but the API it read has never
+returned a phone number, so it has never worked. That was the right instinct
+expressed the wrong way: a one-off delivery should not cost either person a
+permanent way to be contacted.
+
+**What was built.** A conversation belongs to a relationship rather than to a
+person. It is keyed on the booking, the channel and the counterpart, so
+releasing a job and assigning another General opens a new conversation instead
+of handing a stranger what the customer said to the last one — and the General
+who lost the job gets a 404 on the id they still hold, on their very next call,
+without anyone revoking anything.
+
+`lib/chat/policy.ts` holds the whole access question as pure functions: the
+customer and exactly one counterpart, never across channels; nothing at all on
+an unpaid booking; readable before it is writable, with a sentence saying why;
+still readable once the booking is over, because it is the record of what was
+agreed at the door; answerable for a support window after that, then closed. An
+operator can read a conversation to settle a dispute but never write into it.
+
+Contact details are removed on the way in, not on the way out, so a number is
+not left sitting in the database and every backup of it. A street number, a gate
+code or an amount is left alone. The sender is told what was removed rather than
+being left to think it went through as written.
+
+The counterpart is notified once per unread run, not once per message, and the
+notification says "New message" and nothing else — a wake-up push can reach a
+lock screen.
+
+**Two defects fixed on the way.** Reading one booking returned the whole Driver
+row by `include`, so the customer was handed `approvalNote` — the operator's
+private note about the person coming to their door — and the assigned General
+was handed the customer's email address. Both sides are now named field by
+field. Separately, running the General's portal against a real database showed
+the thread headed with the General's own name and "Your General", because the
+header was written from the customer's side only; the server now names whoever
+is at the other end from whoever is reading.
+
+**Evidence.** 410 unit tests and 6 against real PostgreSQL, including six
+messages sent at once from both sides opening exactly one conversation — the
+unique key holding rather than the application hoping. A message typed into the
+browser reached the database with the phone number already removed. Attachments
+are deliberately not implemented; there is no upload path to scan.
+
+**Not proven.** Nothing here has been used by two real people on two real
+phones, and no conversation has yet been read by an operator resolving an actual
+dispute. Retention is defined (`NOWWW_CHAT_RETENTION_DAYS`, 90 days) but the
+sweep that enforces it is not written yet, so nothing is deleted on a schedule.
+That is the next piece of chat work.
 
 ## 4. Launch-critical work still open
 
