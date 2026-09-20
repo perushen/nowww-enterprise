@@ -113,18 +113,42 @@ the table at all.
 
 ## How to release this, and why the order matters
 
-**Apply the migrations to production first. Merge second.** Not the other way
-round, and not at the same time.
+**Apply the migration to the pilot database first. Merge second.** Not the other
+way round, and not at the same time.
 
 Nothing in this repository applies migrations when it deploys. `npm run build` is
 `prisma generate && next build`, `vercel.json` sets no build command, and no
 workflow runs `migrate deploy` against production. So a merge publishes code and
 leaves the schema exactly where it was.
 
-That breaks far more than the new features. Prisma names every column of a table in
-every `SELECT` it generates, so one missing column fails *every* read of that
-table. Measured against a database at `main`'s migration state, with this branch's
-client:
+There is one migration to apply, `20260920_unify_chat_and_rewards`, and it is the
+one that reconciles the two chat and reward implementations inside a database that
+already has one of them. `migrate status` against the pilot database should report
+exactly it, and nothing else, as pending.
+
+```bash
+npx prisma migrate status    # expect one pending: 20260920_unify_chat_and_rewards
+npx prisma migrate deploy
+npx prisma migrate status    # expect "Database schema is up to date"
+```
+
+### What breaks in the window between the two, and what does not
+
+This is not the usual additive migration, so the window is not free. The migration
+moves the other branch's `Conversation`, `ChatMessage`, `ChatReport` and
+`RewardEntry` out of `public` and into a `legacy` schema. The code live at that
+moment is the other branch's, and it reads those tables.
+
+| Between migrating and merging | |
+|---|---|
+| Orders, tracking, dispatch, payments, sign-in, push | **Unaffected.** The migration only adds columns to `User`, `PushDevice` and `Booking`, with defaults. |
+| The chat and rewards shipped by #1 | **Error until the merge deploys.** Their tables are no longer in `public`. |
+
+That is the smaller of the two windows, which is why this order and not the other.
+Reverse it and the damage is much wider: this branch's code against the current
+schema fails every read of `Booking`, `User` and `PushDevice`, because Prisma names
+every column of a table in every `SELECT`, so one missing column fails the whole
+table. Measured, with this branch's client against a database at `main`'s state:
 
 ```
 booking:    The column `Booking.creditAppliedCents` does not exist in the current database.
@@ -133,56 +157,73 @@ pushDevice: The column `PushDevice.sharedFromUserId` does not exist in the curre
 ```
 
 Those three tables carry the orders list, the tracking page, dispatch, sign-in sync
-and the push worker. The live revenue path, not the new screens.
+and the push worker. So: migrate, then merge promptly. The chat and rewards that
+break in between are one hour old, were never announced, and `/api/health` reports
+zero registered devices.
 
-The six migrations are safe to apply before the code lands, which is the whole
-reason this order works. They add tables, two columns with defaults and one enum
-value; they alter no existing column and touch no existing row. **The code running
-in production today ignores all of it.** There is no window in which the database
-is ahead of the code in a way the code minds.
+### Nothing is dropped
 
-```
-20260920_chat  20260920_chat_reports  20260920_conversations
-20260920_rewards  20260920_reward_ledger  20260920_reward_redemption
-```
+The superseded tables keep their rows in the `legacy` schema. If anyone did hold a
+conversation through #1's chat while it was live, it is still readable. Prisma
+inspects only `public`, so the application and `migrate diff` never see them. Once
+you are satisfied they are empty:
 
-With `DATABASE_URL` pointing at the pilot database:
-
-```bash
-npx prisma migrate status    # expect the six above listed as not yet applied
-npx prisma migrate deploy    # the only migration command that is safe here
-npx prisma migrate status    # expect "Database schema is up to date"
-curl -s https://nowww.co.za/api/health | head -c 200   # expect "db":"up" — still the old code, still fine
+```sql
+SELECT count(*) FROM legacy."Conversation";   -- expect 0
+SELECT count(*) FROM legacy."RewardEntry";    -- expect 0
+DROP SCHEMA legacy CASCADE;
 ```
 
-Then merge, and check `/api/health` once more after the deploy.
+### Barred commands
 
 Never run `prisma migrate dev`, `prisma migrate reset`, or `prisma db push
 --accept-data-loss` against the pilot database. `migrate dev` resets it.
 `MIGRATION_BASELINE.md` explains how this database's history was repaired once
 already and why those commands are barred.
 
-If a migration fails: PostgreSQL applies each one in a transaction, so the failure
-leaves that migration unapplied and named in `migrate status`. Fix the migration in
-a branch and deploy again. Do not edit an applied migration in place, and do not
-use `migrate resolve --applied` to mark a genuine failure as done — that hides
-drift rather than removing it, which is the condition `MIGRATION_BASELINE.md` was
-written to get out of.
+If the migration fails: PostgreSQL applies it in a transaction, so a failure leaves
+it unapplied and named in `migrate status`, and the schema untouched. The migration
+asserts what it expects before it builds anything, so a failure means the database
+is not in the state described here — read the error, which names what it found.
+Fix it in a branch and deploy again. Do not edit an applied migration in place, and
+do not use `migrate resolve --applied` to mark a genuine failure as done: that
+hides drift rather than removing it, which is the condition `MIGRATION_BASELINE.md`
+was written to get out of.
+
+### Why CI did not catch that this migration could not be applied
+
+It could not have. The database job replays the migrations onto an **empty**
+database, where nothing this branch creates can collide with anything. Two steps
+now close that gap, and both run on every pull request:
+
+- **Migrations are append-only against the base branch.** Editing or deleting a
+  committed migration is what breaks the equivalence between an empty replay and
+  the live database. It now fails the build.
+- **The migrations are applied onto a database already at the base branch's
+  schema**, which is what production does. Confirmed to have teeth by running the
+  pre-fix migrations through it and watching it fail with the same `42703`.
 
 ## How to roll back
 
 Nothing here is deployed. `main` is untouched, so:
 
-- **Do not merge** and nothing changes. The live site keeps running `73bb9b3`.
+- **Do not merge and do not migrate**, and nothing changes.
 - **Merged and regretted it**: Vercel's dashboard rolls back to the previous
   deployment from a phone, with no laptop and no CLI.
-- **The database**: all four migrations in these commits are additive and
-  idempotent. They add tables, two columns and one enum value; they alter no
-  existing column and touch no existing row. Nothing needs to be undone to run the
-  previous code — the old code simply ignores the new tables. If you want them gone
-  anyway, drop `Conversation`, `ConversationParticipant`, `Message`, `RewardEntry`
-  and `Referral`, and drop `Booking.creditAppliedCents`,
-  `User.referralCode`, `PushDevice.sharedFromUserId` and `PushDevice.sharedAt`.
+- **The database**: rolling the site back does not roll the schema back, and this
+  release's one migration is not purely additive — it moves #1's `Conversation`,
+  `ChatMessage`, `ChatReport` and `RewardEntry` into a `legacy` schema. So a
+  code-only rollback to #1 leaves its chat and rewards broken, while everything
+  else — orders, tracking, dispatch, payments, sign-in, push — keeps working,
+  because the migration's only changes to existing tables are added columns with
+  defaults. To put #1's chat and rewards back, reverse the move: drop this release's
+  `Conversation`, `ConversationParticipant`, `Message`, `RewardEntry` and
+  `Referral`, then `ALTER TABLE legacy."Conversation" SET SCHEMA public` and the
+  same for `ChatMessage`, `ChatReport`, `RewardEntry`, `ChatChannel`, `ChatStatus`,
+  `ChatReportReason` and `RewardKind`. The added columns
+  (`Booking.creditAppliedCents`, `User.referralCode`, `PushDevice.sharedFromUserId`,
+  `PushDevice.sharedAt`) and the `REWARD_CREDIT` enum value can stay: no code reads
+  them once this release is rolled back.
 - **Rewards specifically**: they are off unless `NOWWW_REWARDS_ENABLED=true`. With
   it unset, nothing is earned, nothing can be redeemed, and the screen says so.
   Switching it off is a complete and instant rollback of the whole mechanism.
