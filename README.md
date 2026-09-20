@@ -138,6 +138,9 @@ $env:EXPO_PUBLIC_API_URL="http://YOUR_LAN_IP:3000"
 | `npm run db:patch` | SQL patch for payment columns |
 | `npm run smoke` | API smoke tests |
 | `npm run smoke:notify` | OTP + notification fanout E2E |
+| `npm test` | The isolated suite. No database, no secrets, no network |
+| `npm run verify:db` | The same domain against a **real** PostgreSQL database |
+| `npm run ci` | Everything the pull request gate runs |
 | `npm run mobile` | Expo |
 
 ## Architecture notes
@@ -166,13 +169,30 @@ npm run mobile:build:android
 ## Verify everything
 
 ```powershell
-npm run typecheck
-npm run build
+npm run ci          # typecheck (web + mobile), lint, the whole suite, build
 npm run env:check
 npm run dev
 # another terminal:
 npm run smoke
 ```
+
+`npm test` is deliberately hermetic: the database, the payment provider and the
+push service are all test seams, so the suite runs on a phone-driven cloud agent
+with no secrets at all. That proves the logic is coherent and **cannot** prove it
+survives PostgreSQL, where the unique indexes and transaction isolation the domain
+relies on actually live. For that:
+
+```bash
+# A disposable database. The script refuses a remote host without
+# E2E_ALLOW_REMOTE=true, and refuses production outright.
+export DATABASE_URL="postgresql://nowww:nowww@127.0.0.1:5432/scratch"
+npx prisma migrate deploy
+npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script   # expect an empty migration
+ALLOW_MOCK_DATA=true npm run verify:db
+```
+
+It creates fabricated accounts and orders and removes them afterwards, including
+after a failure.
 
 Milestone board (live): http://localhost:3000/admin/milestones  
 Checklist: [docs/MILESTONES.md](./docs/MILESTONES.md)

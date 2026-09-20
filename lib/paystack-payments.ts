@@ -5,9 +5,12 @@ import { appUrl, hasPaystack, paystackMode } from "@/lib/env";
 import { markBookingPaid, PaymentMismatchError } from "@/lib/payments";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { postFullRefundReversal } from "@/lib/ledger";
+import { amountDueCents } from "@/lib/rewards/redemption";
 import { PaystackError, paystackCheckoutUrl, paystackRequest, verifyPaystackTransaction, type PaystackRefund, type PaystackTransaction } from "@/lib/paystack";
 
-const amount = (booking: Booking) => booking.totalCents ?? Math.round(booking.total * 100);
+// What is due, not what the order is worth: reward credit the platform funded is
+// not charged to the card.
+const amount = (booking: Booking) => amountDueCents(booking);
 export const paystackReference = (bookingId: string, mode: string) => `nowww-${mode}-${createHash("sha256").update(bookingId).digest("hex").slice(0,40)}`;
 const duplicate = (e: unknown) => (e as { code?: string })?.code === "P2002";
 

@@ -73,6 +73,10 @@ export type ChatConfig = {
    * sweep's job; this is the number it works to.
    */
   retentionDays: number;
+  /** How long one "typing" report lasts before it expires on its own. */
+  typingSeconds: number;
+  /** How recently someone must have looked to count as active now. */
+  presenceSeconds: number;
 };
 
 export function chatConfig(): ChatConfig {
@@ -81,6 +85,8 @@ export function chatConfig(): ChatConfig {
     messageMaxLength: positiveNumber(process.env.NOWWW_CHAT_MESSAGE_MAX_LENGTH, 1000, 4000),
     pageSize: positiveNumber(process.env.NOWWW_CHAT_PAGE_SIZE, 50, 200),
     retentionDays: positiveNumber(process.env.NOWWW_CHAT_RETENTION_DAYS, 90, 3650),
+    typingSeconds: positiveNumber(process.env.NOWWW_CHAT_TYPING_SECONDS, 8, 60),
+    presenceSeconds: positiveNumber(process.env.NOWWW_CHAT_PRESENCE_SECONDS, 60, 900),
   };
 }
 
@@ -106,4 +112,17 @@ export function dispatchExhausted(openedAt: Date | null, now = Date.now(), confi
 export function merchantOverdue(paidAt: Date | null, now = Date.now(), config = pilotConfig()) {
   if (!paidAt) return false;
   return now - paidAt.getTime() > config.merchantResponseSeconds * 1000;
+}
+
+/**
+ * Whether people may send each other files.
+ *
+ * Off, and off by default for a reason: an attachment needs size limits, type
+ * checking and malware scanning, and NOWWW has none of those. A photo of a
+ * delivered parcel is genuinely useful and it is not worth an unscanned upload
+ * path, so the API refuses attachments with an explanation rather than
+ * pretending the field does not exist.
+ */
+export function chatAttachmentsEnabled() {
+  return process.env.NOWWW_CHAT_ATTACHMENTS === "true";
 }

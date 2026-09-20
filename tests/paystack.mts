@@ -2,17 +2,26 @@ import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 import { createHmac } from "node:crypto";
 
+// `unknown` rather than `any`: the fake reads these rows through its own
+// matcher, so every access is already deliberate and none of them needs the
+// escape hatch.
 type Row = Record<string, unknown>;
-let booking: Row, attempt: Row | null, transaction: Row, refund: Row;
+/**
+ * Arguments a fake model method receives. Each member is itself a row, which is
+ * what lets the fake destructure `where`, `data` and the rest without `any`.
+ */
+type Args = { where: Row; data: Row; include: Row; create: Row; update: Row };
+// The reference is read as a string all over this suite, so it is declared as one.
+let booking: Row, attempt: Row | null, transaction: Row & { reference: string }, refund: Row;
 let calls: Array<{path:string;body?:Row}>, events: Row[], ledger: Row[];
 let verifyFailure = false, refundTimeout = false, cancelDuringVerification = false;
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key,value]) => {
     if(key === "OR") return (value as Row[]).some((x)=>matches(row,x));
     if(value && typeof value === "object" && !Array.isArray(value)) {
-      const filter = value as { in?: unknown[]; notIn?: unknown[] };
-      if(filter.in) return filter.in.includes(row[key]);
-      if(filter.notIn) return !filter.notIn.includes(row[key]);
+      const op = value as Row;
+      if(op.in) return (op.in as unknown[]).includes(row[key]);
+      if(op.notIn) return !(op.notIn as unknown[]).includes(row[key]);
     }
     return row[key] === value;
   });
@@ -20,17 +29,17 @@ function matches(row: Row, where: Row): boolean {
 const db: Row = {
  booking: {
   findUnique: async()=>structuredClone(booking),
-  updateMany: async({where,data}:{where:Row;data:Row})=>{if(!matches(booking,where))return {count:0};Object.assign(booking,data);return {count:1};},
+  updateMany: async({where,data}:Args)=>{if(!matches(booking,where))return {count:0};Object.assign(booking,data);return {count:1};},
  },
  paystackAttempt: {
-  findUnique:async({where,include}:{where:Row;include?:Row})=>attempt && matches(attempt,where) ? {...structuredClone(attempt),...((include as {booking?:unknown}|undefined)?.booking?{booking:structuredClone(booking)}:{})} : null,
-  create:async({data}:{data:Row})=>{if(attempt)throw Object.assign(Error(),{code:"P2002"});attempt={id:"attempt",createdAt:new Date(),refundStatus:null,refundId:null,transactionId:null,checkoutUrl:null,status:"INITIALIZING",...data};return structuredClone(attempt);},
-  update:async({data}:{data:Row})=>{Object.assign(attempt!,data);return structuredClone(attempt);},
-  updateMany:async({where,data}:{where:Row;data:Row})=>{if(!attempt||!matches(attempt,where))return {count:0};Object.assign(attempt,data);return {count:1};},
+  findUnique:async({where,include}:Args)=>attempt && matches(attempt,where) ? {...structuredClone(attempt),...(include?.booking?{booking:structuredClone(booking)}:{})} : null,
+  create:async({data}:Args)=>{if(attempt)throw Object.assign(Error(),{code:"P2002"});attempt={id:"attempt",createdAt:new Date(),refundStatus:null,refundId:null,transactionId:null,checkoutUrl:null,status:"INITIALIZING",...data};return structuredClone(attempt);},
+  update:async({data}:Args)=>{Object.assign(attempt!,data);return structuredClone(attempt);},
+  updateMany:async({where,data}:Args)=>{if(!attempt||!matches(attempt,where))return {count:0};Object.assign(attempt,data);return {count:1};},
  },
- paymentEvent:{updateMany:async({where,data}:{where:Row;data:Row})=>{const found=events.filter(e=>matches(e,where));found.forEach(e=>Object.assign(e,data));return {count:found.length};},upsert:async({where,create,update}:{where:Row;create:Row;update:Row})=>{const old=events.find(e=>e.providerEventId===where.providerEventId);if(old)Object.assign(old,update);else events.push(create);return old||create;}},
+ paymentEvent:{updateMany:async({where,data}:Args)=>{const found=events.filter(e=>matches(e,where));found.forEach(e=>Object.assign(e,data));return {count:found.length};},upsert:async({where,create,update}:Args)=>{const old=events.find(e=>e.providerEventId===where.providerEventId);if(old)Object.assign(old,update);else events.push(create);return old||create;}},
  bookingEvent:{create:async()=>({})},
- ledgerEntry:{findMany:async()=>[],createMany:async({data}:{data:Row[]})=>{ledger.push(...data);return {count:data.length};}},
+ ledgerEntry:{findMany:async()=>[],createMany:async({data}:Args)=>{const rows=data as unknown as Row[];ledger.push(...rows);return {count:rows.length};}},
  user:{findUnique:async()=>({id:"customer",email:"buyer@example.invalid",name:"Buyer",phone:"+27821111111",role:"USER"})},
  vendor:{findUnique:async()=>null},
  notification:{create:async()=>({id:"notice"})},

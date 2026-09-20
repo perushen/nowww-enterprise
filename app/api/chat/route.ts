@@ -1,109 +1,187 @@
-import { jsonError, jsonOk } from "@/lib/api";
+import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
-import { channelSummaries, loadChatBooking, sendMessage, setMuted } from "@/lib/chat/service";
+import { getErrorMessage, jsonCreated, jsonError, jsonOk } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
-import type { ChatActor, ChatChannel } from "@/lib/chat/policy";
+import { recordBookingEvent } from "@/lib/booking-events";
+import { chatAttachmentsEnabled } from "@/lib/pilot-config";
+import { CHAT_BOOKING_SELECT } from "@/lib/chat-access";
+import {
+  CONVERSATION_KINDS,
+  actorOnBooking,
+  conversationEligibility,
+  ensureConversation,
+  isTerminalBooking,
+  postSystemMessage,
+  presenceBucket,
+  type ChatBooking,
+} from "@/lib/chat";
+import type { ConversationKind } from "@prisma/client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const CHANNELS: ChatChannel[] = ["CUSTOMER_DRIVER", "CUSTOMER_MERCHANT"];
+/**
+ * The inbox, and opening a thread.
+ *
+ * A thread is never created on request alone: `POST` names a booking, and the
+ * booking decides whether those two people are in contact yet.
+ */
+
+/** Every thread this person is currently party to. */
+export async function GET(req: Request) {
+  const identity = await resolveIdentity(req);
+  if (!identity) return jsonError("Unauthorized", 401);
+
+  try {
+    const rows = await prisma.conversationParticipant.findMany({
+      where: { userId: identity.userId, leftAt: null },
+      orderBy: { conversation: { lastMessageAt: "desc" } },
+      take: 30,
+      include: {
+        conversation: {
+          include: {
+            participants: true,
+            booking: { select: CHAT_BOOKING_SELECT },
+            messages: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 },
+          },
+        },
+      },
+    });
+
+    // Authority is the booking's, not the row's. A driver released from a job
+    // keeps their row for history and loses the thread here.
+    const live = rows.filter((row) => {
+      const booking = row.conversation.booking as unknown as ChatBooking | null;
+      return booking ? Boolean(actorOnBooking(booking, identity.userId, row.conversation.kind)) : false;
+    });
+
+    const unread = await Promise.all(
+      live.map((row) =>
+        prisma.message.count({
+          where: {
+            conversationId: row.conversationId,
+            senderId: { not: identity.userId },
+            createdAt: {
+              gte: row.joinedAt,
+              ...(row.lastReadAt && row.lastReadAt > row.joinedAt ? { gt: row.lastReadAt } : {}),
+            },
+          },
+        }),
+      ),
+    );
+
+    const conversations = live.map((row, index) => {
+      const other = row.conversation.participants.find((p) => p.userId !== identity.userId && !p.leftAt);
+      // Dropped rather than shown when it predates this person joining, so a
+      // preview cannot say what the thread itself would not.
+      const newest = row.conversation.messages[0];
+      const last = newest && newest.createdAt >= row.joinedAt ? newest : null;
+      const booking = row.conversation.booking as unknown as ChatBooking;
+      return {
+        id: row.conversationId,
+        bookingId: row.conversation.bookingId,
+        kind: row.conversation.kind,
+        status: row.conversation.status,
+        closesAt: row.conversation.closesAt,
+        lastMessageAt: row.conversation.lastMessageAt,
+        unread: unread[index],
+        muted: row.muted,
+        counterpart: other
+          ? {
+              displayName: other.displayName,
+              actorType: other.actorType,
+              presence: presenceBucket(other.lastSeenAt),
+            }
+          : null,
+        // Already redacted on the way in, so a preview cannot leak what a live
+        // message would not.
+        preview: last ? { body: last.body, kind: last.kind, mine: last.senderId === identity.userId } : null,
+        booking: { id: booking.id, type: booking.type, status: booking.status, fulfillment: booking.fulfillment },
+      };
+    });
+
+    return jsonOk({ conversations, attachmentsEnabled: chatAttachmentsEnabled() });
+  } catch (err) {
+    return jsonError(getErrorMessage(err, "Could not load your messages"), 500);
+  }
+}
 
 /**
- * The conversations on one booking.
+ * Open the thread for a booking, or return the one that is already there.
  *
- * Returns a channel whether or not anyone has used it yet, so the app can offer
- * "message your General" before the first word is said, and can say why the box
- * is disabled when it is.
+ * Idempotent, so a client that taps twice, or two devices at once, get one
+ * thread. The kind is requested rather than inferred, because a customer with a
+ * merchant order and an assigned driver has two different conversations.
  */
-export async function GET(req: Request) {
-  const actor = await resolveIdentity(req);
-  if (!actor) return jsonError("Unauthorized", 401);
-  const limited = enforce(req, "chatPoll", actor.userId);
-  if (limited) return limited;
-
-  const bookingId = new URL(req.url).searchParams.get("bookingId")?.trim();
-  if (!bookingId) return jsonError("bookingId required", 400);
-
-  const booking = await loadChatBooking(bookingId);
-  // A booking this person has nothing to do with is not confirmed to exist.
-  if (!booking) return jsonError("Booking not found", 404);
-
-  const channels = await channelSummaries(booking, actor as ChatActor);
-  if (!channels.length) return jsonError("Booking not found", 404);
-  return jsonOk({ bookingId, channels });
-}
-
-/** Say something to the other side of a booking. */
 export async function POST(req: Request) {
-  const actor = await resolveIdentity(req);
-  if (!actor) return jsonError("Unauthorized", 401);
-  const limited = enforce(req, "chat", actor.userId, "You are sending messages very quickly. Wait a moment.");
-  if (limited) return limited;
+  const identity = await resolveIdentity(req);
+  if (!identity) return jsonError("Unauthorized", 401);
 
-  let body;
+  let body: { bookingId?: unknown; kind?: unknown };
   try {
     body = await req.json();
   } catch {
     return jsonError("Invalid JSON", 400);
   }
 
-  const bookingId = typeof body?.bookingId === "string" ? body.bookingId.trim() : "";
-  const channel = typeof body?.channel === "string" ? body.channel : "";
-  if (!bookingId) return jsonError("bookingId required", 400);
-  if (!CHANNELS.includes(channel as ChatChannel)) return jsonError("Choose a valid conversation", 400);
-
-  const booking = await loadChatBooking(bookingId);
-  if (!booking) return jsonError("Conversation not found", 404);
-
-  const outcome = await sendMessage({
-    booking,
-    channel: channel as ChatChannel,
-    actor: actor as ChatActor,
-    body: body?.body,
-  });
-  if (!outcome.ok) return jsonError(outcome.error, outcome.status);
-
-  return jsonOk({
-    conversationId: outcome.conversationId,
-    message: outcome.message,
-    // Said plainly rather than left for the sender to notice: they typed a
-    // number and it did not go through as written.
-    notice: outcome.message.redacted
-      ? "Contact details were removed. Keep the conversation in nowww so it stays on the record."
-      : null,
-  });
-}
-
-/** Stop, or resume, being buzzed by a conversation. */
-export async function PATCH(req: Request) {
-  const actor = await resolveIdentity(req);
-  if (!actor) return jsonError("Unauthorized", 401);
-  const limited = enforce(req, "chatPoll", actor.userId);
+  const limited = enforce(req, "chat", identity.userId);
   if (limited) return limited;
 
-  let body;
-  try {
-    body = await req.json();
-  } catch {
-    return jsonError("Invalid JSON", 400);
+  const bookingId = typeof body.bookingId === "string" ? body.bookingId.trim() : "";
+  const kind = String(body.kind || "").toUpperCase() as ConversationKind;
+  if (!bookingId) return jsonError("bookingId required", 400);
+  if (!CONVERSATION_KINDS.includes(kind as (typeof CONVERSATION_KINDS)[number])) {
+    return jsonError("kind must be CUSTOMER_DRIVER or CUSTOMER_MERCHANT", 400);
   }
 
-  const bookingId = typeof body?.bookingId === "string" ? body.bookingId.trim() : "";
-  const channel = typeof body?.channel === "string" ? body.channel : "";
-  if (!bookingId) return jsonError("bookingId required", 400);
-  if (!CHANNELS.includes(channel as ChatChannel)) return jsonError("Choose a valid conversation", 400);
-  if (typeof body?.muted !== "boolean") return jsonError("muted must be true or false", 400);
+  try {
+    const booking = (await prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: CHAT_BOOKING_SELECT,
+    })) as unknown as ChatBooking | null;
+    // Not "forbidden": confirming the order exists is itself the leak.
+    if (!booking) return jsonError("Order not found", 404);
 
-  const booking = await loadChatBooking(bookingId);
-  if (!booking) return jsonError("Conversation not found", 404);
+    const actorType = actorOnBooking(booking, identity.userId, kind);
+    if (!actorType) return jsonError("Order not found", 404);
 
-  const result = await setMuted({
-    booking,
-    channel: channel as ChatChannel,
-    actor: actor as ChatActor,
-    muted: body.muted,
-  });
-  if (!result) return jsonError("Conversation not found", 404);
-  return jsonOk(result);
+    const eligible = conversationEligibility(booking, kind);
+    if (!eligible.ok) return jsonError(eligible.reason, eligible.status);
+
+    const existing = await prisma.conversation.findUnique({
+      where: { bookingId_kind: { bookingId, kind } },
+      select: { id: true },
+    });
+
+    const conversation = await ensureConversation(booking, kind);
+    if (!conversation) return jsonError("This order has nobody to chat to yet.", 409);
+
+    if (!existing) {
+      await postSystemMessage(
+        conversation.id,
+        kind === "CUSTOMER_DRIVER"
+          ? "You can message each other about this delivery. Phone numbers and links are removed automatically."
+          : "You can message the store about this order. Phone numbers and links are removed automatically.",
+      );
+      await recordBookingEvent({
+        bookingId,
+        event: "CHAT_OPENED",
+        actorType,
+        actorId: identity.userId,
+        metadata: { kind },
+      });
+    }
+
+    // A finished order still gets its support window rather than a silent thread.
+    if (isTerminalBooking(booking.status) && !conversation.closesAt) {
+      const { scheduleClosure } = await import("@/lib/chat");
+      await scheduleClosure(bookingId, `booking ${booking.status.toLowerCase()}`);
+    }
+
+    return existing
+      ? jsonOk({ conversation: { id: conversation.id, kind, status: conversation.status } })
+      : jsonCreated({ conversation: { id: conversation.id, kind, status: conversation.status } });
+  } catch (err) {
+    return jsonError(getErrorMessage(err, "Could not open this chat"), 500);
+  }
 }

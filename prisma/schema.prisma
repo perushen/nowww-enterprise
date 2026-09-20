@@ -11,24 +11,27 @@ datasource db {
 }
 
 model User {
-  id               String         @id @default(cuid())
-  email            String         @unique
-  phone            String         @unique
-  name             String
-  role             Role           @default(USER)
-  address          Json?
-  supabaseId       String?        @unique
-  createdAt        DateTime       @default(now())
-  orders           Order[]
-  bookings         Booking[]
-  vendorProfile    Vendor?
-  driverProfile    Driver?
-  notifications    Notification[]
-  devices          PushDevice[]
-  supportCases     SupportCase[]
-  conversations    Conversation[] @relation("ConversationCustomer")
-  counterpartChats Conversation[] @relation("ConversationCounterpart")
-  rewardEntries    RewardEntry[]
+  id            String                    @id @default(cuid())
+  email         String                    @unique
+  phone         String                    @unique
+  name          String
+  role          Role                      @default(USER)
+  address       Json?
+  supabaseId    String?                   @unique
+  createdAt     DateTime                  @default(now())
+  orders        Order[]
+  bookings      Booking[]
+  vendorProfile Vendor?
+  driverProfile Driver?
+  notifications Notification[]
+  devices       PushDevice[]
+  supportCases  SupportCase[]
+  conversations ConversationParticipant[]
+  rewards       RewardEntry[]
+  referralsMade Referral[]                @relation("ReferralsMade")
+  referredBy    Referral?                 @relation("ReferralReceived")
+  /// The code this account shares. Allocated on first use, never reused.
+  referralCode  String?                   @unique
 }
 
 model Vendor {
@@ -132,6 +135,14 @@ model Booking {
   /// Authoritative amount in minor units. `total` is kept for legacy readers and
   /// must always equal this divided by 100; reconciliation reports any drift.
   totalCents            Int?
+  /// Reward credit covering part of this order.
+  ///
+  /// Deliberately separate from `totalCents` rather than subtracted from it. The
+  /// order is still worth what it is worth: the merchant is paid in full, the
+  /// immutable order lines still add up, and the platform funds the difference.
+  /// Reducing the total instead would quietly make the merchant absorb a discount
+  /// they never agreed to, and would unbalance the ledger.
+  creditAppliedCents    Int              @default(0)
   currency              String           @default("zar")
   paymentStatus         PaymentStatus    @default(UNPAID)
   paymentProvider       String?
@@ -173,7 +184,6 @@ model Booking {
   offers                DispatchOffer[]
   supportCases          SupportCase[]
   conversations         Conversation[]
-  rewardEntries         RewardEntry[]
 }
 
 /// Someone has a problem.
@@ -183,27 +193,26 @@ model Booking {
 /// the system cannot see: a rude driver, a wrong item, a parcel left in the
 /// rain.
 model SupportCase {
-  id          String           @id @default(cuid())
+  id         String           @id @default(cuid())
   /// Short and quotable over the phone. Nobody reads a cuid aloud.
-  reference   String           @unique
-  bookingId   String?
-  booking     Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-  raisedById  String
-  raisedBy    User             @relation(fields: [raisedById], references: [id], onDelete: Cascade)
+  reference  String           @unique
+  bookingId  String?
+  booking    Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  raisedById String
+  raisedBy   User             @relation(fields: [raisedById], references: [id], onDelete: Cascade)
   /// Which hat they were wearing. The same person can be a customer on one
   /// order and a merchant on another.
-  raisedAs    ActorType
-  category    SupportCategory
-  severity    SupportSeverity  @default(NORMAL)
-  subject     String
-  status      SupportStatus    @default(OPEN)
-  assignedTo  String?
-  resolution  String?
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-  resolvedAt  DateTime?
-  messages    SupportMessage[]
-  chatReports ChatReport[]
+  raisedAs   ActorType
+  category   SupportCategory
+  severity   SupportSeverity  @default(NORMAL)
+  subject    String
+  status     SupportStatus    @default(OPEN)
+  assignedTo String?
+  resolution String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  resolvedAt DateTime?
+  messages   SupportMessage[]
 
   @@index([status, severity, createdAt])
   @@index([raisedById, createdAt])
@@ -223,158 +232,6 @@ model SupportMessage {
   createdAt  DateTime    @default(now())
 
   @@index([caseId, createdAt])
-}
-
-/// One offer of one job to one driver, with a deadline.
-///
-/// Dispatch was previously a pull model: every eligible driver saw every job
-/// and the first to press accept won. That cannot express "nobody took it", so
-/// an unclaimed order sat in a false "finding a driver" state forever.
-/// A private conversation attached to one booking.
-///
-/// One side is always the customer. The other is exactly one counterpart: the
-/// General currently assigned, or the merchant fulfilling the order. The
-/// counterpart is recorded rather than derived from the booking, so releasing a
-/// job and assigning another General opens a new conversation instead of
-/// handing a stranger the one before it.
-model Conversation {
-  id                 String        @id @default(cuid())
-  bookingId          String
-  booking            Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  channel            ChatChannel
-  customerId         String
-  customer           User          @relation("ConversationCustomer", fields: [customerId], references: [id], onDelete: Cascade)
-  counterpartId      String
-  counterpart        User          @relation("ConversationCounterpart", fields: [counterpartId], references: [id], onDelete: Cascade)
-  status             ChatStatus    @default(OPEN)
-  openedAt           DateTime      @default(now())
-  closedAt           DateTime?
-  /// Why it closed, in words an operator can read back to someone.
-  closeReason        String?
-  /// Denormalised so an inbox can be ordered without counting messages.
-  lastMessageAt      DateTime?
-  /// Either side can stop being buzzed without losing the thread. Blocking the
-  /// other person outright is not offered: they may still be holding the order.
-  customerMutedAt    DateTime?
-  counterpartMutedAt DateTime?
-  messages           ChatMessage[]
-  reports            ChatReport[]
-
-  /// One conversation per counterpart per channel. This is what makes sending
-  /// idempotent under a retry that races conversation creation.
-  @@unique([bookingId, channel, counterpartId])
-  @@index([customerId, lastMessageAt])
-  @@index([counterpartId, lastMessageAt])
-}
-
-model ChatMessage {
-  id             String       @id @default(cuid())
-  conversationId String
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  /// The account that sent it. No relation: a closed account must not take the
-  /// audit trail of a delivery with it.
-  authorId       String
-  authorType     ActorType
-  /// Stored as it will be shown: contact details are removed before this is
-  /// written, never on the way out.
-  body           String
-  /// True when something was removed from what the sender typed, so the app can
-  /// say so instead of letting them think it was delivered as written.
-  redacted       Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  /// When the other participant last fetched, and last had it open.
-  deliveredAt    DateTime?
-  readAt         DateTime?
-
-  @@index([conversationId, createdAt])
-}
-
-/// Someone complaining about what was said to them.
-///
-/// The operator works the support case, not this row: the case carries the
-/// reported words as they stood when the report was made, so the evidence
-/// survives the conversation being deleted at the end of its retention period.
-model ChatReport {
-  id             String           @id @default(cuid())
-  conversationId String
-  conversation   Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  /// The message complained about, when it was about one in particular.
-  messageId      String?
-  reportedById   String
-  reason         ChatReportReason
-  supportCaseId  String?
-  case           SupportCase?     @relation(fields: [supportCaseId], references: [id], onDelete: SetNull)
-  createdAt      DateTime         @default(now())
-
-  @@index([conversationId, createdAt])
-  @@index([reportedById, createdAt])
-}
-
-enum ChatReportReason {
-  /// Anything where a person may be at risk. Always escalated.
-  SAFETY
-  HARASSMENT
-  SPAM
-  /// Pushing to move the conversation off NOWWW, where nothing is on record.
-  CONTACT_DETAILS
-  OTHER
-}
-
-/// Service credit someone has earned, as an append-only ledger.
-///
-/// Deliberately not a balance column. A balance is derived by summing the
-/// entries that are still live, so a mistake is corrected by posting an entry
-/// that anyone can read rather than by editing a number nobody can audit — and
-/// a person can be shown exactly where every cent of their credit came from.
-///
-/// Amounts are signed minor units: positive earned, negative spent or taken
-/// back. A reversal carries the same expiry as what it reverses, so credit that
-/// had already expired cannot be subtracted twice.
-model RewardEntry {
-  id          String     @id @default(cuid())
-  userId      String
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  bookingId   String?
-  booking     Booking?   @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-  kind        RewardKind
-  amountCents Int
-  currency    String     @default("zar")
-  /// Idempotency key. Awarding the same thing twice is a no-op, not a bonus.
-  reference   String     @unique
-  /// Why, in words that can be shown to the person who earned it.
-  detail      String
-  /// Credit does not last forever. Null is credit that does not expire.
-  expiresAt   DateTime?
-  /// When this entry was taken back, so a statement can show it as spent.
-  reversedAt  DateTime?
-  createdAt   DateTime   @default(now())
-
-  @@index([userId, createdAt])
-  @@index([userId, expiresAt])
-  @@index([bookingId])
-}
-
-enum RewardKind {
-  /// Earned by completing a paid booking.
-  ORDER_CREDIT
-  /// Given by an operator, with a reason.
-  GOODWILL
-  /// Spent against a booking.
-  REDEMPTION
-  /// Taken back because the booking that earned it was refunded.
-  REVERSAL
-  /// Taken back after review: abuse, fraud or an operator's decision.
-  CLAWBACK
-}
-
-enum ChatChannel {
-  CUSTOMER_DRIVER
-  CUSTOMER_MERCHANT
-}
-
-enum ChatStatus {
-  OPEN
-  CLOSED
 }
 
 model DispatchOffer {
@@ -512,27 +369,35 @@ model Notification {
 /// phone is locked cannot answer an offer that lapses in 45 seconds, so an
 /// offer deadline is meaningless without this.
 model PushDevice {
-  id           String                 @id @default(cuid())
-  userId       String
-  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  platform     DevicePlatform
+  id               String                 @id @default(cuid())
+  userId           String
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform         DevicePlatform
   /// An Expo push token, or a Web Push endpoint URL.
-  token        String                 @unique
+  token            String                 @unique
   /// Web Push subscription keys. Stored so encrypted payloads become possible
   /// later; the current implementation sends no payload and does not use them.
-  publicKey    String?
-  authSecret   String?
+  publicKey        String?
+  authSecret       String?
   /// Which surface asked. A driver's phone and the same person's browser are
   /// separate devices with different expectations.
-  audience     String?
-  enabled      Boolean                @default(true)
+  audience         String?
+  enabled          Boolean                @default(true)
   /// Consecutive failures. A device that keeps failing is retired rather than
   /// retried forever.
-  failureCount Int                    @default(0)
-  revokedAt    DateTime?
-  lastSeenAt   DateTime               @default(now())
-  createdAt    DateTime               @default(now())
-  deliveries   NotificationDelivery[]
+  failureCount     Int                    @default(0)
+  revokedAt        DateTime?
+  /// The account this handset belonged to before this one, if any.
+  ///
+  /// A phone handed to a different person is ordinary. A phone handed to the
+  /// person who just referred its owner is a referral farm, and this is the one
+  /// device signal the platform genuinely has. It is a signal for an operator to
+  /// weigh, never an automatic accusation.
+  sharedFromUserId String?
+  sharedAt         DateTime?
+  lastSeenAt       DateTime               @default(now())
+  createdAt        DateTime               @default(now())
+  deliveries       NotificationDelivery[]
 
   @@index([userId, enabled])
   @@index([enabled, revokedAt])
@@ -653,6 +518,9 @@ enum LedgerEntryType {
   REFUND
   /// A correction, including the reversal of an earlier entry.
   ADJUSTMENT
+  /// Reward credit the platform funded on the customer's behalf. Not money the
+  /// customer paid, and not money the merchant gave up.
+  REWARD_CREDIT
 }
 
 enum PaymentEventStatus {
@@ -741,4 +609,265 @@ model PaystackAttempt {
   refundStatus  String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+/// A thread that exists because a booking created a real relationship.
+///
+/// Chat is not a social feature. A customer and a driver need to say "I'm at the
+/// back gate" and "I can't find the buzzer", and a merchant needs to say "we're
+/// out of the 2l, is 1l fine" — and both conversations must end when the job
+/// does. So a conversation is never created on request: it is derived from a
+/// booking that already puts these two people in contact, one thread per pair.
+model Conversation {
+  id            String                    @id @default(cuid())
+  bookingId     String
+  booking       Booking                   @relation(fields: [bookingId], references: [id])
+  kind          ConversationKind
+  status        ConversationStatus        @default(OPEN)
+  /// When new messages stop being accepted. Set when the booking reaches a
+  /// terminal state, leaving a short window for "you left it at the wrong door".
+  closesAt      DateTime?
+  closedAt      DateTime?
+  closedReason  String?
+  /// Denormalised so an inbox can be ordered without reading every message.
+  lastMessageAt DateTime?
+  /// Set when someone reports this thread. An operator reads it, and nothing is
+  /// announced in the thread: telling someone they have been reported for a
+  /// safety concern can escalate the very thing being reported, and the person
+  /// reported may be about to arrive at the reporter's door.
+  flaggedAt     DateTime?
+  createdAt     DateTime                  @default(now())
+  participants  ConversationParticipant[]
+  messages      Message[]
+
+  @@unique([bookingId, kind])
+  @@index([status, closesAt])
+  @@index([lastMessageAt])
+}
+
+/// One side of a thread.
+///
+/// Read state, mute and display names live here. Authority does not: whether
+/// someone may read or post is re-derived from the booking on every request, so
+/// a driver released from a job loses the thread immediately even though this
+/// row still exists.
+model ConversationParticipant {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  actorType      ActorType
+  /// What the other side sees. A snapshot and a first name only, so a later
+  /// profile edit cannot rewrite who someone was talking to and a surname is
+  /// never disclosed to a stranger who came to the door.
+  displayName    String
+  /// Messages written before this are not shown to this participant.
+  ///
+  /// A job can change hands. The replacement General needs the thread, and has
+  /// no business reading what the customer said to the one before them, so
+  /// everyone sees the thread from the moment they joined it. The customer joins
+  /// at creation and therefore sees all of it.
+  joinedAt       DateTime     @default(now())
+  lastReadAt     DateTime?
+  /// Last time this person actually looked at the thread. Presence is reported
+  /// in coarse buckets from this; the exact time is never sent to the other side.
+  lastSeenAt     DateTime?
+  /// Typing is a promise that expires. A stale row therefore reads as not
+  /// typing rather than as typing forever.
+  typingUntil    DateTime?
+  /// No push for this thread. It stays in the inbox: muting a driver who is
+  /// bringing your food must not hide what they said.
+  muted          Boolean      @default(false)
+  /// This person asked not to receive any more messages here. The thread closes
+  /// and an operator is told, because the delivery still has to happen.
+  blockedAt      DateTime?
+  /// Set when someone stops being party to the booking, for history only.
+  leftAt         DateTime?
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+/// One message.
+///
+/// Bodies are redacted on the way in rather than on the way out: a phone number
+/// that was never stored cannot later leak through a new projection.
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// Null for messages the platform wrote itself.
+  senderId       String?
+  senderType     ActorType
+  kind           MessageKind  @default(TEXT)
+  body           String
+  /// True when contact details were removed from what was typed. The sender is
+  /// told; the recipient sees the redacted text with no explanation of what was
+  /// taken out.
+  redacted       Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+enum ConversationKind {
+  CUSTOMER_DRIVER
+  CUSTOMER_MERCHANT
+}
+
+enum ConversationStatus {
+  /// Accepting messages.
+  OPEN
+  /// Readable, but no new messages. Support is the route from here.
+  CLOSED
+}
+
+enum MessageKind {
+  TEXT
+  /// Written by the platform: opened, closing, driver changed.
+  SYSTEM
+  /// Chosen from the platform's own list, so it is never redacted or
+  /// mistranslated, and is safe to send while driving.
+  CANNED
+}
+
+/// Reward credit, as a ledger.
+///
+/// Not a points column. A mutable balance cannot answer "where did this come
+/// from", "when does it expire" or "why did it change", and those are exactly the
+/// questions a customer asks and an operator has to answer. So credit is a list
+/// of movements in signed minor units of rand, and the balance is their sum.
+///
+/// A positive entry is a grant, and is a lot: it carries its own expiry and is
+/// consumed by negative entries that name it. A lot's remaining value is
+/// therefore derived rather than stored, so nothing can drift.
+///
+/// Rewards are customer-side only. There is deliberately no driver equivalent:
+/// any reward for a General is a reward for driving more, and NOWWW is not
+/// putting a scoreboard on how fast someone drives.
+model RewardEntry {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Signed minor units from the customer's point of view: positive is credit
+  /// granted, negative is credit spent or taken back.
+  amountCents Int
+  currency    String        @default("zar")
+  kind        RewardKind
+  status      RewardStatus  @default(POSTED)
+  /// The grant this movement consumes, for a negative entry. Null on a grant.
+  lotId       String?
+  lot         RewardEntry?  @relation("RewardLot", fields: [lotId], references: [id], onDelete: Cascade)
+  consumers   RewardEntry[] @relation("RewardLot")
+  /// Shown to the customer as-is, so it has to read as an explanation and not a
+  /// code. "R10 back on your order from Umhlanga Fresh", not "ORDER_CASHBACK".
+  reason      String
+  /// The published terms this was granted under, so a later rule change cannot
+  /// silently rewrite what someone was promised.
+  ruleId      String?
+  /// Idempotency. The same rule can only ever grant once for the same cause.
+  reference   String        @unique
+  /// Null never expires. Anything with a date is shown with it.
+  expiresAt   DateTime?
+  /// Who paid for it. Only the platform funds anything today; merchant funding
+  /// needs an agreement that does not exist yet, and the column exists so the
+  /// question stays answerable rather than becoming unanswerable later.
+  fundedBy    RewardFunder  @default(PLATFORM)
+  vendorId    String?
+  bookingId   String?
+  referralId  String?
+  /// Operator-facing context: risk signals, shortfalls, which lots a redemption
+  /// drew on. Never anything a customer has not been told.
+  detail      Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+  @@index([bookingId])
+  @@index([lotId])
+}
+
+/// Who introduced whom, and whether it has been earned yet.
+///
+/// The referral is the most abused mechanism in any consumer app, so nothing is
+/// paid on a signup. It is paid after the friend's first order is actually
+/// completed and the refund window has passed, and a referrer above the velocity
+/// limit is held for an operator rather than quietly granted or quietly dropped.
+model Referral {
+  id                 String         @id @default(cuid())
+  /// The referrer's shareable code.
+  code               String
+  referrerId         String
+  referrer           User           @relation("ReferralsMade", fields: [referrerId], references: [id], onDelete: Cascade)
+  /// One attribution per account, for the life of the account. This unique is the
+  /// control: a second referral of the same person cannot be written at all.
+  refereeId          String         @unique
+  referee            User           @relation("ReferralReceived", fields: [refereeId], references: [id], onDelete: Cascade)
+  status             ReferralStatus @default(PENDING)
+  /// The order that earned it, once one does.
+  qualifiedBookingId String?
+  qualifiedAt        DateTime?
+  rewardedAt         DateTime?
+  /// Set when it will never pay: self-referral, a shared handset, an operator's
+  /// decision. Written in words the referrer can be shown.
+  rejectedReason     String?
+  /// What made this look risky, for an operator to judge. Signals, not verdicts.
+  riskFlags          Json?
+  heldForReview      Boolean        @default(false)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([referrerId, status])
+  @@index([status, heldForReview])
+  @@index([code])
+}
+
+enum RewardKind {
+  WELCOME
+  /// Credit back on a completed order.
+  ORDER_CASHBACK
+  MISSION
+  STREAK
+  REFERRAL_REFERRER
+  REFERRAL_FRIEND
+  MERCHANT_PROMO
+  /// An operator's decision, which always carries a reason.
+  OPERATOR_GRANT
+  /// Putting something right after the platform got it wrong.
+  SERVICE_RECOVERY
+  /// A negative entry: credit spent on an order.
+  REDEMPTION
+  /// A negative entry: credit taken back, because what earned it was refunded.
+  CLAWBACK
+  /// A negative entry: a lot that ran out of time.
+  EXPIRY
+}
+
+enum RewardStatus {
+  /// Earned but not yet spendable, and shown as such with the reason.
+  PENDING
+  /// Counted towards the balance.
+  POSTED
+  /// Committed to an order that has not been paid for yet. Counted against the
+  /// balance immediately, which is what stops the same credit being spent twice.
+  RESERVED
+  /// No longer counted. Nothing is ever deleted.
+  VOIDED
+}
+
+enum RewardFunder {
+  PLATFORM
+  MERCHANT
+}
+
+enum ReferralStatus {
+  /// Attributed, nothing earned.
+  PENDING
+  /// The friend's first order completed; the hold is running.
+  QUALIFIED
+  REWARDED
+  REJECTED
 }

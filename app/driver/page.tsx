@@ -16,9 +16,9 @@ import {
 import { PortalShell } from "@/components/portals/portal-shell";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { Money } from "@/components/ui/money";
 import { useSession, apiFetch } from "@/lib/store";
-import { BookingChat } from "@/components/chat/booking-chat";
 import { asPlace } from "@/lib/utils";
 
 const nav = [
@@ -369,6 +369,9 @@ function DriverDashboard() {
                         <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                         {dropoff?.address || "Dropoff"}
                       </p>
+                      {/* A closed gate is the commonest reason a delivery fails.
+                          Quick replies mean this can be answered without typing. */}
+                      <ChatOpenButton bookingId={j.id} kind="CUSTOMER_DRIVER" label="Message customer" />
                     </div>
 
                     {needsOtp && (
@@ -448,7 +451,6 @@ function DriverDashboard() {
                         </Button>
                       </Link>
                     </div>
-                    <BookingChat bookingId={j.id} title="Messages with the customer" />
                   </li>
                 );
               })}

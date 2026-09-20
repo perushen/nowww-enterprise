@@ -12,7 +12,7 @@ import { apiFetch } from "@/lib/store";
 import { useSession } from "@/lib/store";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
-const links = [{ href: "/", label: "Home" }, { href: "/agent", label: "Ask Noah" }, { href: "/explore", label: "Explore" }, { href: "/orders", label: "Your orders" }];
+const links = [{ href: "/", label: "Home" }, { href: "/agent", label: "Ask Noah" }, { href: "/explore", label: "Explore" }, { href: "/orders", label: "Your orders" }, { href: "/chat", label: "Messages" }, { href: "/rewards", label: "Rewards" }];
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();

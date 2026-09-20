@@ -29,7 +29,12 @@ export function driverKeepRate() {
 export type BookingMoney = {
   bookingId: string;
   currency: string;
+  /** What the order is worth. Unchanged by any credit applied to it. */
   totalCents: number;
+  /** The part reward credit covered, which the platform funded. */
+  creditCents: number;
+  /** The part the customer actually paid a provider. */
+  chargedCents: number;
   merchandiseCents: number;
   transportCents: number;
   vendorId: string | null;
@@ -51,6 +56,7 @@ export async function resolveBookingMoney(bookingId: string): Promise<BookingMon
     where: { id: bookingId },
     select: {
       id: true, total: true, totalCents: true, currency: true, vendorId: true,
+      creditAppliedCents: true,
       orderLines: { select: { lineTotalCents: true } },
     },
   });
@@ -60,10 +66,15 @@ export async function resolveBookingMoney(bookingId: string): Promise<BookingMon
   // before it existed.
   const totalCents = booking.totalCents ?? Math.round(booking.total * 100);
   const merchandiseCents = booking.orderLines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+  // Clamped to the order: a credit larger than the order would be a data fault,
+  // and the ledger must not silently absorb one.
+  const creditCents = Math.max(0, Math.min(booking.creditAppliedCents ?? 0, totalCents));
   return {
     bookingId: booking.id,
     currency: booking.currency,
     totalCents,
+    creditCents,
+    chargedCents: totalCents - creditCents,
     // Whatever is not goods is transport. Clamped so bad data cannot invent a
     // negative fee; reconciliation reports the imbalance instead.
     merchandiseCents: Math.min(merchandiseCents, totalCents),
@@ -102,6 +113,12 @@ async function post(bookingId: string, currency: string, entries: EntryInput[]) 
  * Money arrived. The customer's payment is recorded, the merchant's goods value
  * becomes payable, and the transport fee is held by the platform until the trip
  * is actually completed.
+ *
+ * Where reward credit covered part of the order, the customer's entry is what they
+ * actually paid and a separate entry records the part the platform funded. The two
+ * together still equal the order, so the booking sums to zero and the merchant is
+ * owed the full goods value either way — a discount the platform chose to give is
+ * not a discount the merchant agreed to.
  */
 export async function postSettlement(bookingId: string) {
   const money = await resolveBookingMoney(bookingId);
@@ -111,9 +128,16 @@ export async function postSettlement(bookingId: string) {
     {
       entryType: "CHARGE",
       account: "CUSTOMER",
-      amountCents: money.totalCents,
+      amountCents: money.chargedCents,
       reference: `${money.bookingId}:charge`,
-      detail: "Customer payment received",
+      detail: money.creditCents > 0 ? "Customer payment received, net of reward credit" : "Customer payment received",
+    },
+    {
+      entryType: "REWARD_CREDIT",
+      account: "PLATFORM",
+      amountCents: money.creditCents,
+      reference: `${money.bookingId}:reward-credit`,
+      detail: "Reward credit funded by the platform",
     },
     {
       entryType: "MERCHANDISE",
@@ -183,6 +207,24 @@ export async function postCompletion(bookingId: string, driverId?: string | null
  * refund is a policy decision no one has made.
  */
 export async function postFullRefundReversal(bookingId: string, detail?: string) {
+  /**
+   * Rewards follow the money, and they follow it from here.
+   *
+   * Every refund path in the platform already funnels through this function, so
+   * putting it here means a new refund path cannot forget: credit earned on the
+   * order is taken back, and credit spent on it is returned. It is deliberately
+   * after nothing and before nothing critical — a rewards failure must never
+   * prevent a refund from being recorded, so it logs and carries on, and both
+   * operations are idempotent so the next attempt completes them.
+   */
+  try {
+    const rewards = await import("@/lib/rewards/ledger");
+    await rewards.refundRedeemedCredit(bookingId);
+    await rewards.clawbackEarnedCredit(bookingId);
+  } catch (e) {
+    console.error("[ledger.refund.rewards]", bookingId, e);
+  }
+
   const existing = await prisma.ledgerEntry.findMany({
     where: { bookingId, reference: { not: { endsWith: ":reversal" } } },
     select: { entryType: true, account: true, amountCents: true, reference: true, vendorId: true, driverId: true, currency: true },
@@ -198,17 +240,6 @@ export async function postFullRefundReversal(bookingId: string, detail?: string)
     driverId: entry.driverId,
     detail: detail || `Reversal of ${entry.reference}`,
   })));
-
-  // Every refund path in the platform comes through here, so this is the one
-  // place that cannot be forgotten when another is added. Credit earned on a
-  // refunded order goes back with the money. A failure here must not unwind a
-  // refund that has already left: the sweep reconciles it instead.
-  try {
-    const { reverseBookingRewards } = await import("@/lib/rewards");
-    await reverseBookingRewards(bookingId, detail ? `${detail}: credit returned` : undefined);
-  } catch (e) {
-    console.error("[ledger.rewards]", e);
-  }
 
   return reversed;
 }

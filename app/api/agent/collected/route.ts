@@ -18,14 +18,16 @@ export async function POST(req: Request) {
     if (!result.count) return jsonError("This order is not ready for collection",409);
     await recordBookingEvent({bookingId:booking.id,event:"COLLECTION_CONFIRMED",actorType:"CUSTOMER",actorId:identity.userId,previousState:"ARRIVED",nextState:"COMPLETED"});
     await recordBookingEvent({bookingId:booking.id,event:"COMPLETED",actorType:"CUSTOMER",actorId:identity.userId,previousState:"ARRIVED",nextState:"COMPLETED"});
+    const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
+    await closeChatsForBooking(booking.id,"collection confirmed");
+    try{const {earnOnCompletion}=await import("@/lib/rewards/earn");await earnOnCompletion(booking.id);}
+    catch(e){console.error("[agent.collected.rewards]",e);}
     // A collection has no driver, so any transport component becomes platform
     // revenue. A ledger failure never un-completes a real collection.
     try { const {postCompletion}=await import("@/lib/ledger"); await postCompletion(booking.id,null); }
     catch (e) { console.error("[agent.collected.ledger]",e); }
     // Credit is a consequence of the service being delivered, never a reason to
     // hurry it. A failure here never un-completes a real collection either.
-    try { const {awardForCompletedBooking}=await import("@/lib/rewards"); await awardForCompletedBooking(booking.id); }
-    catch (e) { console.error("[agent.collected.rewards]",e); }
     const vendor = commerce.vendorId ? await prisma.vendor.findUnique({where:{id:commerce.vendorId}}) : null;
     if (vendor) await createNotification({userId:vendor.userId,title:"Collection confirmed",body:"The customer confirmed receipt of their order.",type:"COLLECTION_COMPLETED",data:{bookingId:booking.id,href:"/merchant"}});
     return jsonOk({ok:true});

@@ -69,6 +69,10 @@ export async function POST(req:Request){
     });
     const superseded=await settleOffersOnClaim(booking.id,driver.id);
     await recordBookingEvent({bookingId:booking.id,event:"DRIVER_ASSIGNED",actorType:"DRIVER",actorId:driver.id,previousState:"PENDING",nextState:"ASSIGNED",metadata:{vehicleCategory:driver.rideProduct,supersededOffers:superseded}});
+    // There is a person on the way now, so the two of them can talk. Opening the
+    // thread never blocks the assignment it belongs to.
+    const {openDriverChat}=await import("@/lib/chat-lifecycle");
+    await openDriverChat(booking.id);
     await notifyBookingLifecycle({userId:booking.userId,bookingId:booking.id,event:"ASSIGNED",driverName:driver.user.name,bookingType:booking.type});
     return jsonOk({booking:publicBookingForDriver(updated)});
   }
@@ -82,6 +86,8 @@ export async function POST(req:Request){
       await tx.driver.update({where:{id:driver.id},data:{status:"ONLINE"}});
     });
     await recordBookingEvent({bookingId:booking.id,event:"DRIVER_RELEASED",actorType:"DRIVER",actorId:driver.id,previousState:"ASSIGNED",nextState:"PENDING"});
+    const {driverLeftChat}=await import("@/lib/chat-lifecycle");
+    await driverLeftChat(booking.id);
     await notifyCustomer({userId:booking.userId,bookingId:booking.id,title:"Finding another General",body:"Your previous General released the job. Your paid request is available for reassignment.",type:"DISPATCH_REQUEUED"});
     return jsonOk({ok:true});
   }
@@ -117,9 +123,13 @@ export async function POST(req:Request){
   if(action==="complete"){
     try{const {postCompletion}=await import("@/lib/ledger");await postCompletion(booking.id,driver.id);}
     catch(e){console.error("[drivers.jobs.ledger]",e);}
-    // Credit is a consequence of the service being delivered, never a reason to
-    // hurry it. A failure here never unwinds a completed handover either.
-    try{const {awardForCompletedBooking}=await import("@/lib/rewards");await awardForCompletedBooking(booking.id);}
+    // The handover happened, so the thread starts its support window.
+    const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
+    await closeChatsForBooking(booking.id,"delivery completed");
+    // Rewards are earned on completion, never on payment: paying for something
+    // that never arrives should not earn anything. A reward failure never stops an
+    // order closing, and every grant is idempotent so the next run picks it up.
+    try{const {earnOnCompletion}=await import("@/lib/rewards/earn");await earnOnCompletion(booking.id);}
     catch(e){console.error("[drivers.jobs.rewards]",e);}
   }
   await notifyBookingLifecycle({userId:booking.userId,bookingId:booking.id,event:status,driverName:driver.user.name,bookingType:booking.type});

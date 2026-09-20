@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { hasStripe } from "@/lib/env";
-import { chatConfig, pilotConfig, dispatchExhausted, merchantOverdue } from "@/lib/pilot-config";
+import { pilotConfig, dispatchExhausted, merchantOverdue, chatConfig } from "@/lib/pilot-config";
 import { expireLapsedOffers, openWave } from "@/lib/dispatch-offers";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { postFullRefundReversal } from "@/lib/ledger";
@@ -29,9 +29,11 @@ export type SweepResult = {
   pushSent: number;
   pushFailed: number;
   pushAbandoned: number;
-  chatClosed: number;
-  chatDeleted: number;
-  rewardsReversed: number;
+  chatsClosed: number;
+  chatsPurged: number;
+  rewardLotsExpired: number;
+  referralsReleased: number;
+  referralsRejected: number;
   errors: string[];
 };
 
@@ -244,87 +246,50 @@ async function flagMerchantTimeouts(take = 50) {
 
 /** Run everything. Safe to call repeatedly. */
 /**
- * Close finished conversations, and delete the ones that have been closed long
- * enough.
+ * Close the threads whose support window has run out.
  *
- * A conversation is personal data about two identifiable people. Keeping it
- * forever because deleting is harder is not a policy, so this is the thing that
- * makes `NOWWW_CHAT_RETENTION_DAYS` mean something. Deleting a conversation
- * takes its messages with it; the booking's own audit trail is untouched and
- * remains the record that the delivery happened.
- *
- * Both halves are bounded per tick and both are idempotent: closing a closed
- * conversation matches nothing, and a deleted one cannot be deleted twice.
+ * The API already refuses a message past `closesAt`, so this is not what makes
+ * the rule true — it is what makes the state visible. A thread that reads OPEN
+ * for a week after the order finished is a thread an operator cannot reason
+ * about.
  */
-export async function closeAndPruneChat(now = new Date()) {
-  const config = chatConfig();
-  const finishedBefore = new Date(now.getTime() - config.supportWindowMinutes * 60_000);
-
-  let closed = 0;
-  for (const [status, reason] of [
-    ["COMPLETED", "The booking was completed and the support window has passed."],
-    ["CANCELLED", "The booking was cancelled and the support window has passed."],
-  ] as const) {
-    const result = await prisma.conversation.updateMany({
-      where: {
-        status: "OPEN",
-        booking: { status, lifecycleUpdatedAt: { lte: finishedBefore } },
-      },
-      data: { status: "CLOSED", closedAt: now, closeReason: reason },
-    });
-    closed += result.count;
-  }
-
-  // Deleted by id rather than by a bare `deleteMany` on a date, so the number
-  // removed in one tick is bounded and visible rather than however many
-  // happened to qualify.
-  const deleteBefore = new Date(now.getTime() - config.retentionDays * 86_400_000);
-  const stale = await prisma.conversation.findMany({
-    where: {
-      status: "CLOSED",
-      closedAt: { lte: deleteBefore },
-      // Never delete a conversation an operator is still working on. The case
-      // carries the reported words either way, but someone settling a dispute
-      // should be able to read what was said around them.
-      reports: { none: { case: { status: { notIn: ["RESOLVED", "CLOSED"] } } } },
-    },
-    orderBy: { closedAt: "asc" },
-    take: 200,
+async function closeExpiredChats(take = 200) {
+  const due = await prisma.conversation.findMany({
+    where: { status: "OPEN", closesAt: { lte: new Date() } },
     select: { id: true },
+    take,
   });
-  const deleted = stale.length
-    ? await prisma.conversation.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } })
-    : { count: 0 };
+  if (!due.length) return 0;
 
-  return { closed, deleted: deleted.count };
+  const closed = await prisma.conversation.updateMany({
+    where: { id: { in: due.map((row) => row.id) }, status: "OPEN" },
+    data: { status: "CLOSED", closedAt: new Date() },
+  });
+  return closed.count;
 }
 
 /**
- * Reconcile credit against refunds.
+ * Delete closed threads once their retention period is up.
  *
- * Every refund path already returns credit as it goes. This exists because
- * "already" is a claim about code that will be changed by people who have not
- * read it: a refund written next year that misses the hook shows up here
- * instead of quietly leaving someone holding credit for an order they were
- * paid back for. Finding nothing is the expected result.
+ * Keeping conversations forever is a liability rather than an asset: they are the
+ * most personal thing the platform holds and the least useful to keep. The window
+ * is long enough for a dispute and a chargeback, and then they go. Messages go
+ * with the thread by cascade, which is why the foreign key was written that way.
  */
-export async function reconcileRefundedRewards(take = 50) {
-  const refunded = await prisma.booking.findMany({
-    where: {
-      paymentStatus: "REFUNDED",
-      rewardEntries: { some: { amountCents: { gt: 0 }, reversedAt: null } },
-    },
-    orderBy: { lifecycleUpdatedAt: "asc" },
-    take,
+async function purgeExpiredChats(take = 100) {
+  const cutoff = new Date(Date.now() - chatConfig().retentionDays * 86_400_000);
+  const expired = await prisma.conversation.findMany({
+    // Only closed threads, so a long-running order is never cut off mid-sentence.
+    where: { status: "CLOSED", closedAt: { lt: cutoff } },
     select: { id: true },
+    take,
   });
+  if (!expired.length) return 0;
 
-  let reversed = 0;
-  for (const booking of refunded) {
-    const { reverseBookingRewards } = await import("@/lib/rewards");
-    reversed += await reverseBookingRewards(booking.id, "Credit returned on a refunded order");
-  }
-  return reversed;
+  const purged = await prisma.conversation.deleteMany({
+    where: { id: { in: expired.map((row) => row.id) }, status: "CLOSED" },
+  });
+  return purged.count;
 }
 
 export async function runRecoverySweep(): Promise<SweepResult> {
@@ -333,7 +298,8 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     offersExpired: 0, wavesOpened: 0, dispatchFailures: 0,
     merchantTimeouts: 0, refundsRetried: 0, refundsRecovered: 0,
     pushSent: 0, pushFailed: 0, pushAbandoned: 0,
-    chatClosed: 0, chatDeleted: 0, rewardsReversed: 0, errors: [],
+    chatsClosed: 0, chatsPurged: 0,
+    rewardLotsExpired: 0, referralsReleased: 0, referralsRejected: 0, errors: [],
   };
 
   try {
@@ -371,19 +337,38 @@ export async function runRecoverySweep(): Promise<SweepResult> {
   }
 
   try {
-    result.rewardsReversed = await reconcileRefundedRewards();
+    result.chatsClosed = await closeExpiredChats();
   } catch (e) {
-    result.errors.push(`rewards: ${e instanceof Error ? e.message : "failed"}`);
+    result.errors.push(`chatClosure: ${e instanceof Error ? e.message : "failed"}`);
   }
 
-  // Before push, so a conversation that closed in this tick is not announced
-  // to someone who can no longer reply to it.
   try {
-    const chat = await closeAndPruneChat();
-    result.chatClosed = chat.closed;
-    result.chatDeleted = chat.deleted;
+    result.chatsPurged = await purgeExpiredChats();
   } catch (e) {
-    result.errors.push(`chat: ${e instanceof Error ? e.message : "failed"}`);
+    result.errors.push(`chatRetention: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  /**
+   * Rewards that depend on time passing rather than on anything happening.
+   *
+   * A referral hold exists so that a refund lands before the credit does, so the
+   * release has to be something that comes back and looks — and it re-checks the
+   * qualifying order rather than trusting that it was fine when the hold started.
+   */
+  try {
+    const { expireLots } = await import("@/lib/rewards/ledger");
+    result.rewardLotsExpired = await expireLots();
+  } catch (e) {
+    result.errors.push(`rewardExpiry: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  try {
+    const { releaseMaturedReferrals } = await import("@/lib/rewards/referrals");
+    const referrals = await releaseMaturedReferrals();
+    result.referralsReleased = referrals.released;
+    result.referralsRejected = referrals.rejected;
+  } catch (e) {
+    result.errors.push(`referrals: ${e instanceof Error ? e.message : "failed"}`);
   }
 
   // Push last: everything above may have produced notifications, and sending

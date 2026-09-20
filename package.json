@@ -22,6 +22,7 @@
     "smoke:prod": "npx tsx scripts/smoke.ts",
     "e2e": "npx tsx scripts/e2e-platform.ts",
     "e2e:prod": "npx tsx scripts/e2e-platform.ts",
+    "verify:db": "npx tsx scripts/verify-database.mts",
     "pilot:ready": "npx tsx scripts/pilot-ready.ts",
     "ci": "npm run typecheck && npm run typecheck:mobile && npm run lint && npm test && npm run build",
     "mobile": "npm --prefix mobile start",
@@ -31,7 +32,7 @@
     "mobile:build:ios": "npm --prefix mobile exec eas build -p ios --profile production",
     "mobile:build:preview": "npm --prefix mobile exec eas build -p all --profile preview",
     "test:security": "node --import tsx --test tests/security-regression.mts",
-    "typecheck:mobile": "npm --prefix mobile exec -- tsc --noEmit",
+    "typecheck:mobile": "npm --prefix mobile exec -- tsc --noEmit --project mobile/tsconfig.json",
     "test": "node --import tsx --test tests/*.mts",
     "test:integration": "node --import tsx --test tests/integration/*.mts"
   },

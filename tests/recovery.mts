@@ -19,6 +19,7 @@ let offers: Row[];
 let events: Row[];
 let notifications: Row[];
 let conversations: Row[];
+let rewardLots: Row[];
 let refundCalls: Array<{ paymentIntent: string; idempotencyKey?: string }>;
 let refundOutcome: "succeeded" | "pending" | "throw";
 
@@ -30,6 +31,7 @@ function reset() {
   events = [];
   notifications = [];
   conversations = [];
+  rewardLots = [];
   refundCalls = [];
   refundOutcome = "succeeded";
 }
@@ -57,18 +59,11 @@ function matches(row: Row, where: Row): boolean {
       if ("not" in op) return op.not === null ? row[key] !== null : row[key] !== op.not;
       if ("gte" in op) return (row[key] as Date) >= (op.gte as Date);
       if ("lte" in op) return (row[key] as Date) <= (op.lte as Date);
+      if ("lt" in op) return row[key] !== null && (row[key] as Date) < (op.lt as Date);
       return true;
     }
     return row[key] === value;
   });
-}
-
-function conversationMatches(conversation: Row, where: Row): boolean {
-  const { booking: bookingClause, ...own } = where;
-  if (!matches(conversation, own)) return false;
-  if (!bookingClause) return true;
-  const booking = bookings.find((b) => b.id === conversation.bookingId);
-  return Boolean(booking) && matches(booking!, bookingClause as Row);
 }
 
 Object.assign(globalThis, {
@@ -115,6 +110,30 @@ Object.assign(globalThis, {
           (e.metadata as Row | undefined)?.reason === (where.metadata as Row | undefined)?.equals) ?? null,
     },
     driver: { findMany: async () => [] },
+    // Reward maintenance runs in the sweep whether or not rewards are switched on:
+    // credit granted before a change still has to expire on time.
+    rewardEntry: {
+      findMany: async ({ where }: { where: Row }) => rewardLots.filter((r) => matches(r, where)),
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        const hit = rewardLots.filter((r) => matches(r, where));
+        hit.forEach((r) => Object.assign(r, data));
+        return { count: hit.length };
+      },
+    },
+    referral: { findMany: async () => [] },
+    conversation: {
+      findMany: async ({ where }: { where: Row }) => conversations.filter((c) => matches(c, where)),
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        const hit = conversations.filter((c) => matches(c, where));
+        hit.forEach((c) => Object.assign(c, data));
+        return { count: hit.length };
+      },
+      deleteMany: async ({ where }: { where: Row }) => {
+        const hit = conversations.filter((c) => matches(c, where));
+        conversations = conversations.filter((c) => !hit.includes(c));
+        return { count: hit.length };
+      },
+    },
     vendor: { findUnique: async () => ({ userId: "merchant" }) },
     ledgerEntry: { createMany: async () => ({ count: 0 }), findMany: async () => [] },
     // Push has its own suite. Inert stubs here keep this one isolated to the
@@ -125,28 +144,6 @@ Object.assign(globalThis, {
       findMany: async () => [],
       update: async () => null,
       count: async () => 0,
-    },
-    rewardEntry: {
-      findMany: async () => [],
-      create: async ({ data }: { data: Row }) => data,
-      update: async ({ data }: { data: Row }) => data,
-    },
-    conversation: {
-      // The `booking` clause is a relation filter: resolve it against the
-      // booking this conversation belongs to, the way the database would.
-      findMany: async ({ where, take }: { where: Row; take?: number }) =>
-        conversations.filter((c) => conversationMatches(c, where)).slice(0, take ?? 200).map((c) => structuredClone(c)),
-      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
-        const hit = conversations.filter((c) => conversationMatches(c, where));
-        hit.forEach((c) => Object.assign(c, data));
-        return { count: hit.length };
-      },
-      deleteMany: async ({ where }: { where: Row }) => {
-        const ids = (where.id as Row | undefined)?.in as string[] | undefined;
-        const before = conversations.length;
-        conversations = conversations.filter((c) => !ids?.includes(String(c.id)));
-        return { count: before - conversations.length };
-      },
     },
     notification: {
       create: async ({ data }: { data: Row }) => { notifications.push(data); return data; },
@@ -306,50 +303,52 @@ test("one failing step does not stop the others", async () => {
   assert.equal(result.dispatchFailures, 1, "dispatch recovery still ran");
 });
 
-
-// Chat is personal data about two identifiable people. The retention promise is
-// only worth what the sweep actually does, so this is the sweep doing it.
-test("a conversation on a live booking is left open", async () => {
+test("a thread whose support window has run out is closed", async () => {
   reset();
-  bookings.push(stuckBooking({ id: "live", status: "ASSIGNED", lifecycleUpdatedAt: HOUR_AGO() }));
-  conversations.push({ id: "c1", bookingId: "live", status: "OPEN", closedAt: null });
-
-  assert.deepEqual(await recovery.closeAndPruneChat(), { closed: 0, deleted: 0 });
-  assert.equal(conversations[0].status, "OPEN");
-});
-
-test("a conversation is closed once the support window has passed, and not deleted yet", async () => {
-  reset();
-  bookings.push(stuckBooking({ id: "done", status: "COMPLETED", lifecycleUpdatedAt: new Date(Date.now() - 24 * 3_600_000) }));
-  conversations.push({ id: "c1", bookingId: "done", status: "OPEN", closedAt: null });
-
-  const first = await recovery.closeAndPruneChat();
-  assert.deepEqual(first, { closed: 1, deleted: 0 });
-  assert.equal(conversations[0].status, "CLOSED");
-  assert.match(String(conversations[0].closeReason), /completed/);
-
-  // Idempotent: a closed conversation is not closed again on the next tick.
-  assert.deepEqual(await recovery.closeAndPruneChat(), { closed: 0, deleted: 0 });
-});
-
-test("a conversation closed longer ago than the retention period is deleted", async () => {
-  reset();
-  bookings.push(stuckBooking({ id: "old", status: "CANCELLED", lifecycleUpdatedAt: new Date(Date.now() - 24 * 3_600_000) }));
-  conversations.push({
-    id: "c1", bookingId: "old", status: "CLOSED",
-    closedAt: new Date(Date.now() - 400 * 24 * 3_600_000),
-  });
-
-  assert.deepEqual(await recovery.closeAndPruneChat(), { closed: 0, deleted: 1 });
-  assert.equal(conversations.length, 0);
-});
-
-test("the sweep reports what it closed and deleted", async () => {
-  reset();
-  bookings.push(stuckBooking({ id: "done", status: "COMPLETED", lifecycleUpdatedAt: new Date(Date.now() - 24 * 3_600_000) }));
-  conversations.push({ id: "c1", bookingId: "done", status: "OPEN", closedAt: null });
-
+  conversations = [
+    { id: "past", status: "OPEN", closesAt: new Date(Date.now() - 60_000), closedAt: null },
+    { id: "live", status: "OPEN", closesAt: new Date(Date.now() + 60_000), closedAt: null },
+  ];
   const result = await recovery.runRecoverySweep();
-  assert.equal(result.chatClosed, 1);
-  assert.equal(result.chatDeleted, 0);
+
+  assert.equal(result.chatsClosed, 1);
+  assert.equal(conversations.find((c) => c.id === "past")!.status, "CLOSED");
+  assert.equal(conversations.find((c) => c.id === "live")!.status, "OPEN", "a live window is not closed early");
+
+  // Running again finds nothing: the step is idempotent like every other one.
+  const second = await recovery.runRecoverySweep();
+  assert.equal(second.chatsClosed, 0);
+});
+
+test("a closed thread is purged once its retention period is up, and not before", async () => {
+  reset();
+  const old = new Date(Date.now() - 200 * 86_400_000);
+  conversations = [
+    { id: "ancient", status: "CLOSED", closesAt: old, closedAt: old },
+    { id: "recent", status: "CLOSED", closesAt: new Date(), closedAt: new Date() },
+    // Still open, however old. A long-running order is never cut off mid-sentence.
+    { id: "open-old", status: "OPEN", closesAt: null, closedAt: null },
+  ];
+  const result = await recovery.runRecoverySweep();
+
+  assert.equal(result.chatsPurged, 1);
+  assert.deepEqual(conversations.map((c) => c.id), ["recent", "open-old"]);
+});
+
+test("reward credit expires on time, and only what is past its date", async () => {
+  reset();
+  rewardLots = [
+    { id: "old", status: "POSTED", lotId: null, amountCents: 1000, expiresAt: new Date(Date.now() - 86_400_000) },
+    { id: "live", status: "POSTED", lotId: null, amountCents: 1000, expiresAt: new Date(Date.now() + 86_400_000) },
+    { id: "forever", status: "POSTED", lotId: null, amountCents: 500, expiresAt: null },
+  ];
+  const result = await recovery.runRecoverySweep();
+
+  assert.equal(result.rewardLotsExpired, 1);
+  assert.equal(rewardLots.find((r) => r.id === "old")!.status, "VOIDED");
+  assert.equal(rewardLots.find((r) => r.id === "live")!.status, "POSTED");
+  assert.equal(rewardLots.find((r) => r.id === "forever")!.status, "POSTED", "no date means no expiry");
+
+  const second = await recovery.runRecoverySweep();
+  assert.equal(second.rewardLotsExpired, 0, "and it does not expire the same lot twice");
 });

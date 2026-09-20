@@ -140,6 +140,27 @@ export async function markBookingPaid(opts: {
     console.error("[markBookingPaid.notify]", e);
   }
 
+  // The credit that was committed to this order has now actually been spent.
+  // Idempotent, so a replayed webhook cannot spend it twice, and a failure here
+  // leaves it reserved — which still counts against the balance, so nothing is
+  // given away by the failure.
+  if (updated.creditAppliedCents > 0) {
+    try {
+      const { commitReservation } = await import("@/lib/rewards/ledger");
+      await commitReservation(updated.id);
+    } catch (e) {
+      console.error("[markBookingPaid.credit]", e);
+    }
+  }
+
+  // The store now has a paid order to prepare, which is the first moment it has
+  // anything to ask the customer about. A proposal listing has nobody to ask:
+  // it cannot take a real payment and has not agreed to supply anything.
+  if (opts.mode !== "proposal" && updated.vendorId) {
+    const { openMerchantChat } = await import("@/lib/chat-lifecycle");
+    await openMerchantChat(updated.id);
+  }
+
   return updated;
 }
 
@@ -194,7 +215,10 @@ export async function createStripeCheckout(bookingId: string) {
   if (booking.vendorId && (!booking.vendor || booking.vendor.proposalOnly || booking.vendor.approvalStatus !== "APPROVED")) throw new Error("This merchant cannot accept payments yet.");
   if (booking.paymentProvider === "paystack") throw new Error("This order uses Paystack.");
   const stripe = getStripe();
-  const amountCents = booking.totalCents ?? Math.round(booking.total * 100);
+  // What is due, not what the order is worth: reward credit the platform funded is
+  // not charged to the card.
+  const { amountDueCents } = await import("@/lib/rewards/redemption");
+  const amountCents = amountDueCents(booking);
   if (!Number.isSafeInteger(amountCents) || amountCents < 50) {
     throw new Error("Invalid booking total. Request a new quote.");
   }
@@ -504,7 +528,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<EventOutco
       if (!piId) return { status: "IGNORED", detail: "Refund has no payment intent" };
       const booking = await prisma.booking.findFirst({
         where: { stripePaymentIntentId: piId },
-        select: { id: true, total: true, totalCents: true },
+        select: { id: true, total: true, totalCents: true, creditAppliedCents: true },
       });
       const refundedCents = charge.amount_refunded ?? 0;
 
@@ -521,7 +545,12 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<EventOutco
       if (!booking) {
         return { status: "NEEDS_REVIEW", detail: "Full refund has no matching booking" };
       }
-      const expectedCents = booking.totalCents ?? Math.round(booking.total * 100);
+      // What the provider actually charged, not what the order was worth: reward
+      // credit the platform funded was never on the card, so it cannot come back
+      // off it. Comparing against the order value would send every credit-paid
+      // refund to an operator who has nothing to correct.
+      const { amountDueCents } = await import("@/lib/rewards/redemption");
+      const expectedCents = amountDueCents(booking);
       if (!Number.isSafeInteger(refundedCents) || refundedCents !== expectedCents) {
         return {
           status: "NEEDS_REVIEW",
@@ -581,12 +610,16 @@ export class PaymentMismatchError extends Error {
 /** Provider-verified settlement must match the persisted booking. */
 export async function validatePaidSession(session: Stripe.Checkout.Session, bookingId: string) {
   const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  // Checked against the amount due rather than the order value, because that is
+  // what the session was opened for. Comparing against the full total would reject
+  // every legitimate payment on an order that used credit.
+  const { amountDueCents } = await import("@/lib/rewards/redemption");
   if (!booking || booking.paymentProvider === "paystack" || session.payment_status !== "paid" ||
     session.metadata?.bookingId !== booking.id ||
     session.metadata?.userId !== booking.userId ||
     (booking.stripeSessionId && booking.stripeSessionId !== session.id) ||
     session.currency !== booking.currency.toLowerCase() ||
-    session.amount_total !== (booking.totalCents ?? Math.round(booking.total * 100))) {
+    session.amount_total !== amountDueCents(booking)) {
     throw new PaymentMismatchError();
   }
   return booking;

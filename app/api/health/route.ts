@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProvider, hasPayments, validateEnv } from "@/lib/env";
 import { credentialSource } from "@/lib/ai/vertex";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
-import { chatConfig, pilotConfig } from "@/lib/pilot-config";
+import { pilotConfig, chatConfig, chatAttachmentsEnabled } from "@/lib/pilot-config";
+import { rewardsConfig } from "@/lib/rewards/config";
 import { deliveryHealth } from "@/lib/push/queue";
 
 export const runtime = "nodejs";
@@ -125,10 +126,19 @@ export async function GET() {
     enterprise,
     // The limits actually in force, so they are visible rather than assumed.
     pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured },
-    // Retention is a promise to two identifiable people, and the sweep is what
-    // keeps it. Reported together so an unset CRON_SECRET reads as what it is:
-    // conversations that are never deleted.
-    chat: { ...chatConfig(), retentionSweepConfigured: cronConfigured },
+    // Retention and closure are promises made to two identifiable people, so the
+    // values in force are reported rather than assumed — and so is the sweep that
+    // keeps them, because an unset CRON_SECRET reads as what it is: conversations
+    // that are never deleted.
+    chat: {
+      ...chatConfig(),
+      attachmentsEnabled: chatAttachmentsEnabled(),
+      retentionSweepConfigured: cronConfigured,
+    },
+    // Whether the platform is giving anything away, and at what rates. Reported
+    // because "rewards are off" and "rewards are on at 5%" look identical from
+    // outside, and only one of them costs money.
+    rewards: { ...rewardsConfig(), approvedCommercialPolicy: false },
     push,
     env: {
       ok: env.ok,

@@ -1,0 +1,388 @@
+/**
+ * Prove the domain against a real PostgreSQL database.
+ *
+ * Every test in `tests/` is isolated: the database, the payment provider and the
+ * push service are all stubs. That proves the logic is coherent. It does not prove
+ * it survives a real database, and the difference is not academic — unique
+ * indexes, foreign keys, enum values, transaction isolation and `updatedAt`
+ * behaviour only exist there. A suite that never meets PostgreSQL cannot tell you
+ * that a reference you rely on for idempotency is actually unique.
+ *
+ * So this script runs the awkward paths against a real database and asserts on
+ * what the database itself did. It creates fabricated accounts and orders, so it
+ * is gated by the same destination guard as every other fixture script: local by
+ * default, anywhere else needs a deliberate second flag, production refused.
+ *
+ * It cleans up after itself, including after a failure.
+ *
+ *   ALLOW_MOCK_DATA=true DATABASE_URL=postgresql://... npx tsx scripts/verify-database.mts
+ */
+
+import { randomUUID } from "node:crypto";
+import { assertFixtureDatabase } from "./fixture-target";
+
+if (process.env.ALLOW_MOCK_DATA !== "true") {
+  console.error("Refusing to run: set ALLOW_MOCK_DATA=true. This script writes fabricated accounts and orders.");
+  process.exit(1);
+}
+if (process.env.NODE_ENV === "production") {
+  console.error("Refusing to run with NODE_ENV=production.");
+  process.exit(1);
+}
+assertFixtureDatabase();
+
+// Rewards have to be on for this to prove anything about them.
+process.env.NOWWW_REWARDS_ENABLED = "true";
+process.env.NOWWW_REWARD_CASHBACK_RATE ||= "0.05";
+process.env.NOWWW_REWARD_WELCOME_CENTS ||= "1000";
+process.env.NOWWW_REWARD_REFERRER_CENTS ||= "2500";
+process.env.NOWWW_REWARD_REFEREE_CENTS ||= "2500";
+process.env.NOWWW_REWARD_MISSION_CENTS ||= "500";
+process.env.NOWWW_ENTERPRISE_DEMO ||= "true";
+
+const { prisma } = await import("../lib/prisma");
+const rewards = await import("../lib/rewards/ledger");
+const redemption = await import("../lib/rewards/redemption");
+const referrals = await import("../lib/rewards/referrals");
+const earn = await import("../lib/rewards/earn");
+const ledger = await import("../lib/ledger");
+const chat = await import("../lib/chat");
+const chatAccess = await import("../lib/chat-access");
+
+const run = randomUUID().slice(0, 8);
+const tag = `verify-${run}`;
+let passed = 0;
+const failures: string[] = [];
+
+function check(name: string, condition: boolean, detail?: string) {
+  if (condition) {
+    passed++;
+    console.log(`  ok  ${name}`);
+  } else {
+    failures.push(`${name}${detail ? ` — ${detail}` : ""}`);
+    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+function eq(name: string, actual: unknown, expected: unknown) {
+  check(name, actual === expected, `expected ${String(expected)}, got ${String(actual)}`);
+}
+
+const created = { users: [] as string[], vendors: [] as string[], products: [] as string[], bookings: [] as string[] };
+
+async function makeUser(role: "USER" | "VENDOR" | "DRIVER", label: string) {
+  const user = await prisma.user.create({
+    data: {
+      email: `${tag}-${label}@test.invalid`,
+      phone: `+2799${String(Date.now()).slice(-7)}${created.users.length}`,
+      name: `${label} Tester`,
+      role,
+    },
+  });
+  created.users.push(user.id);
+  return user;
+}
+
+async function cleanup() {
+  // Order matters even with cascades, because not every relation cascades.
+  try {
+    await prisma.rewardEntry.deleteMany({ where: { userId: { in: created.users } } });
+    await prisma.referral.deleteMany({ where: { referrerId: { in: created.users } } });
+    await prisma.message.deleteMany({ where: { conversation: { bookingId: { in: created.bookings } } } });
+    await prisma.conversationParticipant.deleteMany({ where: { conversation: { bookingId: { in: created.bookings } } } });
+    await prisma.conversation.deleteMany({ where: { bookingId: { in: created.bookings } } });
+    await prisma.ledgerEntry.deleteMany({ where: { bookingId: { in: created.bookings } } });
+    await prisma.orderLine.deleteMany({ where: { bookingId: { in: created.bookings } } });
+    await prisma.bookingEvent.deleteMany({ where: { bookingId: { in: created.bookings } } });
+    await prisma.supportMessage.deleteMany({ where: { case: { bookingId: { in: created.bookings } } } });
+    await prisma.supportCase.deleteMany({ where: { bookingId: { in: created.bookings } } });
+    await prisma.dispatchOffer.deleteMany({ where: { bookingId: { in: created.bookings } } });
+    await prisma.notificationDelivery.deleteMany({ where: { notification: { userId: { in: created.users } } } });
+    await prisma.notification.deleteMany({ where: { userId: { in: created.users } } });
+    await prisma.pushDevice.deleteMany({ where: { userId: { in: created.users } } });
+    await prisma.booking.deleteMany({ where: { id: { in: created.bookings } } });
+    await prisma.product.deleteMany({ where: { id: { in: created.products } } });
+    await prisma.driver.deleteMany({ where: { userId: { in: created.users } } });
+    await prisma.vendor.deleteMany({ where: { id: { in: created.vendors } } });
+    await prisma.user.deleteMany({ where: { id: { in: created.users } } });
+  } catch (e) {
+    console.error("cleanup failed:", e);
+  }
+}
+
+try {
+  console.log(`\nNOWWW database verification · run ${run}\n`);
+
+  // ---------------------------------------------------------------- the actors
+  const customer = await makeUser("USER", "customer");
+  const friend = await makeUser("USER", "friend");
+  const merchantUser = await makeUser("VENDOR", "merchant");
+  const driverUser = await makeUser("DRIVER", "driver");
+
+  const vendor = await prisma.vendor.create({
+    data: {
+      userId: merchantUser.id,
+      businessName: `${tag} Store`,
+      services: ["GROCERY"],
+      approvalStatus: "APPROVED",
+    },
+  });
+  created.vendors.push(vendor.id);
+
+  const product = await prisma.product.create({
+    data: { vendorId: vendor.id, name: `${tag} milk`, price: 34.99, category: "grocery", available: true },
+  });
+  created.products.push(product.id);
+
+  const driver = await prisma.driver.create({
+    data: { userId: driverUser.id, vehicle: "Test car", approvalStatus: "APPROVED", status: "ONLINE" },
+  });
+
+  console.log("Money: an order, its credit, and whether the books balance");
+
+  const orderId = `${tag}-order`;
+  const booking = await prisma.booking.create({
+    data: {
+      id: orderId, userId: customer.id, type: "GROCERY", status: "PENDING",
+      paymentStatus: "UNPAID", total: 200, totalCents: 20_000, currency: "zar",
+      vendorId: vendor.id, fulfillment: "delivery", merchantStatus: "AWAITING_PAYMENT",
+      pickup: { address: "Pickup", lat: -29.72, lng: 31.07 },
+      dropoff: { address: "Dropoff", lat: -29.73, lng: 31.08 },
+    },
+  });
+  created.bookings.push(booking.id);
+  await prisma.orderLine.create({
+    data: {
+      id: `${orderId}:line:0`, bookingId: booking.id, productId: product.id, vendorId: vendor.id,
+      nameSnapshot: product.name, categorySnapshot: "GROCERY", unitCents: 5000, quantity: 2, lineTotalCents: 10_000,
+    },
+  });
+
+  // ------------------------------------------------- idempotency, for real
+  const granted = await rewards.grantReward({
+    userId: customer.id, amountCents: 5000, kind: "OPERATOR_GRANT",
+    reason: "Verification credit", reference: `${tag}:grant`,
+  });
+  check("credit is granted", Boolean(granted));
+  const twice = await rewards.grantReward({
+    userId: customer.id, amountCents: 5000, kind: "OPERATOR_GRANT",
+    reason: "Verification credit", reference: `${tag}:grant`,
+  });
+  // The unique index is doing this, not a prior read. That is the part a stub
+  // cannot prove.
+  eq("a duplicate reference is refused by the database itself", twice, null);
+
+  const balance = await rewards.rewardBalance(customer.id);
+  eq("the balance reads back from PostgreSQL", balance.availableCents, 5000);
+
+  // ------------------------------------------------- concurrent reservations
+  const applied = await redemption.applyCreditToBooking({
+    bookingId: booking.id, userId: customer.id, requestedCents: 5000,
+  });
+  check("credit is applied to the order", applied.ok);
+  if (applied.ok) {
+    eq("the amount due is reduced", applied.amountDueCents, 15_000);
+    eq("the credit applied is recorded", applied.creditAppliedCents, 5000);
+  }
+
+  const afterApply = await rewards.rewardBalance(customer.id);
+  eq("reserved credit no longer counts as available", afterApply.availableCents, 0);
+
+  // Two orders racing for the same credit. At read-committed both would believe
+  // there was enough; the serializable transaction is what stops that.
+  const second = await prisma.booking.create({
+    data: {
+      id: `${tag}-order-2`, userId: customer.id, type: "GROCERY", status: "PENDING",
+      paymentStatus: "UNPAID", total: 200, totalCents: 20_000, currency: "zar",
+      vendorId: vendor.id, fulfillment: "collection", merchantStatus: "AWAITING_PAYMENT",
+    },
+  });
+  created.bookings.push(second.id);
+  const raced = await rewards.reserveCredit({
+    userId: customer.id, bookingId: second.id, requestedCents: 5000, orderTotalCents: 20_000,
+  });
+  eq("the same credit cannot be promised to a second order", raced.ok, false);
+
+  // ------------------------------------------------- settlement and the ledger
+  await prisma.booking.update({
+    where: { id: booking.id },
+    data: { paymentStatus: "PAID", paidAt: new Date(), merchantStatus: "PENDING", paymentProvider: "demo" },
+  });
+  await rewards.commitReservation(booking.id);
+  const settled = await ledger.postSettlement(booking.id);
+  check("settlement posts entries", settled > 0);
+
+  const money = await ledger.resolveBookingMoney(booking.id);
+  eq("the order is still worth its full value", money?.totalCents, 20_000);
+  eq("the customer is charged the amount due", money?.chargedCents, 15_000);
+  eq("the platform funded the credit", money?.creditCents, 5000);
+
+  const entries = await prisma.ledgerEntry.findMany({ where: { bookingId: booking.id } });
+  const charge = entries.find((e) => e.reference.endsWith(":charge"));
+  const credit = entries.find((e) => e.reference.endsWith(":reward-credit"));
+  const merchandise = entries.find((e) => e.reference.endsWith(":merchandise"));
+  eq("the charge entry is the amount actually paid", charge?.amountCents, 15_000);
+  eq("the reward credit entry is named, not hidden in an adjustment", credit?.entryType, "REWARD_CREDIT");
+  eq("the merchant is still owed the full goods value", merchandise?.amountCents, -10_000);
+  eq("a settled booking balances to zero", await ledger.bookingLedgerBalance(booking.id), 0);
+
+  // A replayed settlement must not pay anyone twice.
+  await ledger.postSettlement(booking.id);
+  eq("a replayed settlement writes nothing", (await prisma.ledgerEntry.count({ where: { bookingId: booking.id } })), entries.length);
+
+  console.log("\nChat: a thread that only exists because the booking says so");
+
+  await prisma.booking.update({ where: { id: booking.id }, data: { status: "ASSIGNED", driverId: driver.id } });
+  const chatBooking = (await prisma.booking.findUnique({
+    where: { id: booking.id },
+    select: chatAccess.CHAT_BOOKING_SELECT,
+  })) as unknown as Parameters<typeof chat.ensureConversation>[0];
+
+  const conversation = await chat.ensureConversation(chatBooking, "CUSTOMER_DRIVER");
+  check("a conversation is created", Boolean(conversation));
+  const again = await chat.ensureConversation(chatBooking, "CUSTOMER_DRIVER");
+  // The unique (bookingId, kind) pair is what makes this idempotent in the
+  // database rather than only in the handler.
+  eq("opening it twice returns the same thread", again?.id, conversation?.id);
+
+  if (conversation) {
+    const clean = chat.redactContactDetails("call me on 082 111 2222 or sipho@example.com");
+    check("contact details are removed before storage", clean.redacted);
+    await chat.appendMessage({
+      conversationId: conversation.id, senderId: customer.id, senderType: "CUSTOMER",
+      kind: "TEXT", body: clean.body, redacted: clean.redacted,
+    });
+    const stored = await prisma.message.findFirst({ where: { conversationId: conversation.id, kind: "TEXT" } });
+    eq("the number was never written to the database", stored?.body.includes("082"), false);
+
+    const asDriver = await chatAccess.loadThread(conversation.id, driverUser.id);
+    check("the assigned General can read the thread", Boolean(asDriver));
+    const asStranger = await chatAccess.loadThread(conversation.id, friend.id);
+    eq("a stranger cannot", asStranger, null);
+
+    // Released from the job. Authority is re-derived, so the row surviving is not
+    // enough to keep access.
+    await prisma.booking.update({ where: { id: booking.id }, data: { driverId: null, status: "PENDING" } });
+    const afterRelease = await chatAccess.loadThread(conversation.id, driverUser.id);
+    eq("a released General loses the thread immediately", afterRelease, null);
+    await prisma.booking.update({ where: { id: booking.id }, data: { driverId: driver.id, status: "ASSIGNED" } });
+  }
+
+  console.log("\nRewards: earning on completion, and a refund putting it all back");
+
+  await prisma.booking.update({ where: { id: booking.id }, data: { status: "COMPLETED" } });
+  const earned = await earn.earnOnCompletion(booking.id);
+  check("a completed order earns cashback", earned.cashbackCents > 0);
+  eq("cashback is 5% of the order", earned.cashbackCents, 1000);
+  check("a first order earns its welcome credit", earned.welcomeCents > 0);
+
+  const earnedTwice = await earn.earnOnCompletion(booking.id);
+  eq("earning twice earns nothing the second time", earnedTwice.cashbackCents, 0);
+
+  const beforeRefund = await rewards.rewardBalance(customer.id);
+  check("the customer has credit to lose", beforeRefund.availableCents > 0);
+
+  await ledger.postFullRefundReversal(booking.id, "Verification refund");
+  eq("a refunded booking still balances", await ledger.bookingLedgerBalance(booking.id), 0);
+
+  const afterRefund = await rewards.rewardBalance(customer.id);
+  // The credit that was spent comes back; the credit that was earned goes away.
+  eq("spent credit is returned to the customer", afterRefund.availableCents, 5000);
+
+  console.log("\nReferrals: paid after the order, and only once");
+
+  const code = await referrals.referralCodeFor(customer.id);
+  check("a referral code is allocated", Boolean(code));
+  const claim = await referrals.claimReferral({ refereeId: friend.id, code: code! });
+  check("the friend's account is attributed", claim.ok);
+  const doubleClaim = await referrals.claimReferral({ refereeId: friend.id, code: code! });
+  // Same code, so this is the idempotent answer rather than a refusal.
+  check("claiming the same code twice is idempotent", doubleClaim.ok);
+
+  const selfClaim = await referrals.claimReferral({ refereeId: customer.id, code: code! });
+  eq("you cannot refer yourself", selfClaim.ok, false);
+
+  const friendOrder = await prisma.booking.create({
+    data: {
+      id: `${tag}-friend-order`, userId: friend.id, type: "GROCERY", status: "COMPLETED",
+      paymentStatus: "PAID", total: 100, totalCents: 10_000, currency: "zar",
+      vendorId: vendor.id, fulfillment: "collection", merchantStatus: "READY", paidAt: new Date(),
+    },
+  });
+  created.bookings.push(friendOrder.id);
+  await earn.earnOnCompletion(friendOrder.id);
+
+  const heldBalance = await rewards.rewardBalance(customer.id);
+  eq("referral credit is held, not paid", heldBalance.pendingCents, 2500);
+
+  // The hold expires. The qualifying order is still good, so it pays.
+  const referral = await prisma.referral.findUnique({ where: { refereeId: friend.id } });
+  await prisma.referral.update({
+    where: { id: referral!.id },
+    data: { qualifiedAt: new Date(Date.now() - 30 * 86_400_000) },
+  });
+  const released = await referrals.releaseMaturedReferrals();
+  eq("the matured referral is released", released.released, 1);
+  const paidBalance = await rewards.rewardBalance(customer.id);
+  eq("and the credit becomes spendable", paidBalance.availableCents, 7500);
+  eq("with nothing left on hold", paidBalance.pendingCents, 0);
+
+  console.log("\nExpiry: a lot that ran out of time, and only what was left of it");
+
+  const lot = await rewards.grantReward({
+    userId: friend.id, amountCents: 4000, kind: "OPERATOR_GRANT",
+    reason: "Expiring credit", reference: `${tag}:expiring`,
+    expiresAt: new Date(Date.now() + 86_400_000),
+  });
+  await rewards.reserveCredit({
+    userId: friend.id, bookingId: friendOrder.id, requestedCents: 1000, orderTotalCents: 10_000,
+  });
+  await rewards.commitReservation(friendOrder.id);
+
+  // R40 granted, R10 of it spent. The friend also holds referral and welcome
+  // credit, so the assertion is about this lot's contribution and not the whole
+  // balance — that is the arithmetic being proved.
+  const withLot = await rewards.rewardBalance(friend.id);
+  const lotView = withLot.lots.find((row) => row.id === lot!.id);
+  eq("the lot shows what is left of it, not what was granted", lotView?.remainingCents, 3000);
+
+  await prisma.rewardEntry.update({
+    where: { id: lot!.id },
+    data: { expiresAt: new Date(Date.now() - 1000) },
+  });
+  const expired = await rewards.expireLots();
+  check("the expired lot is retired", expired >= 1);
+
+  const afterExpiry = await rewards.rewardBalance(friend.id);
+  eq(
+    "expiry removes exactly what was left of it, not what it was granted",
+    withLot.availableCents - afterExpiry.availableCents,
+    3000,
+  );
+  eq("and the lot is gone from the balance", afterExpiry.lots.some((row) => row.id === lot!.id), false);
+  const consumers = await prisma.rewardEntry.count({ where: { lotId: lot!.id } });
+  eq("what was spent against it is still recorded", consumers, 1);
+
+  console.log("\nAudit: what the trail actually recorded");
+  const events = await prisma.bookingEvent.findMany({
+    where: { bookingId: booking.id },
+    select: { event: true },
+  });
+  const names = events.map((e) => e.event);
+  check("the credit application is in the trail", names.includes("CREDIT_APPLIED"));
+  check("nothing in the trail quotes a message body", !JSON.stringify(events).includes("082"));
+} catch (error) {
+  failures.push(`threw: ${error instanceof Error ? error.stack || error.message : String(error)}`);
+  console.error("\nUnhandled failure:", error);
+} finally {
+  await cleanup();
+  await prisma.$disconnect();
+}
+
+console.log(`\n${passed} checks passed, ${failures.length} failed`);
+if (failures.length) {
+  console.log("\nFailures:");
+  for (const failure of failures) console.log(` - ${failure}`);
+  process.exit(1);
+}
+console.log("Every check ran against a real PostgreSQL database. Fixtures were removed.\n");

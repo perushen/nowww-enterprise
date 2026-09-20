@@ -28,6 +28,15 @@ Object.assign(globalThis, {
     booking: {
       findUnique: async () => ({ ...structuredClone(bookingRow), orderLines: structuredClone(lines) }),
     },
+    // postFullRefundReversal now also returns and claws back reward credit. This
+    // suite asserts the money arithmetic, so the reward models are inert here and
+    // tests/rewards.mts proves that half.
+    rewardEntry: {
+      findMany: async () => [],
+      findUnique: async () => null,
+      create: async () => ({ id: "re" }),
+      updateMany: async () => ({ count: 0 }),
+    },
     ledgerEntry: {
       createMany: async ({ data, skipDuplicates }: { data: Row[]; skipDuplicates?: boolean }) => {
         let count = 0;
@@ -210,4 +219,49 @@ test("the driver share never exceeds the fee it comes from", () => {
   assert.equal(ledger.driverShareCents(1000, 1), 1000);
   assert.equal(ledger.driverShareCents(1000, 0), 0);
   assert.equal(ledger.driverShareCents(0, 0.8), 0);
+});
+
+test("reward credit is funded by the platform, not taken off the merchant", async () => {
+  // R129.99 order, R30 of it covered by credit.
+  reset({ creditAppliedCents: 3000 });
+  addLine(5000, 2); // R100.00 of goods
+  const written = await ledger.postSettlement("order");
+
+  assert.equal(written, 4);
+  // The customer's entry is what they actually paid.
+  assert.equal(byRef(":charge")!.amountCents, 9999);
+  // The platform funds the rest, and it is named as such rather than hidden in an
+  // adjustment nobody can interpret later.
+  assert.equal(byRef(":reward-credit")!.amountCents, 3000);
+  assert.equal(byRef(":reward-credit")!.entryType, "REWARD_CREDIT");
+  // The merchant is owed the same goods value either way. A discount the platform
+  // chose to give is not a discount the merchant agreed to.
+  assert.equal(byRef(":merchandise")!.amountCents, -10000);
+  assert.equal(byRef(":transport-hold")!.amountCents, -2999);
+  assert.equal(balance(), 0, "and it still accounts for every cent");
+});
+
+test("a refund on a credited order reverses the payment and the credit alike", async () => {
+  reset({ creditAppliedCents: 3000 });
+  addLine(5000, 2);
+  await ledger.postSettlement("order");
+  await ledger.postCompletion("order", "driver-1");
+  assert.equal(balance(), 0);
+
+  await ledger.postFullRefundReversal("order", "Cancelled after payment");
+  assert.equal(balance(), 0, "the booking nets to zero rather than being corrected");
+  // Both halves come back, so the platform is not left having funded a refunded order.
+  assert.equal(byRef(":charge:reversal")!.amountCents, -9999);
+  assert.equal(byRef(":reward-credit:reversal")!.amountCents, -3000);
+});
+
+test("a credit larger than the order cannot unbalance the books", async () => {
+  // A data fault rather than a real state, and the ledger must not absorb it
+  // silently: the credit is clamped to the order and the entries still balance.
+  reset({ creditAppliedCents: 99_999 });
+  addLine(5000, 2);
+  await ledger.postSettlement("order");
+  assert.equal(byRef(":charge"), undefined, "a zero charge is not written at all");
+  assert.equal(byRef(":reward-credit")!.amountCents, 12999);
+  assert.equal(balance(), 0);
 });

@@ -63,11 +63,30 @@ and needs no laptop. Rolling back the site does **not** undo a database migratio
 
 ## Database and migrations — the careful part
 
-- The database is Neon Postgres. Migrations are additive and are applied deliberately, never by the build.
+- The database is Neon Postgres. Migrations are applied deliberately, never by the build. They are
+  usually additive; when one is not, the release notes for that change say what breaks between migrating
+  and deploying, and in which order to do the two.
 - Do **not** let an agent run `prisma migrate deploy`, `prisma db push`, `prisma migrate reset` or any
-  seed script against production. The history was repaired by hand once already; see `MIGRATION_BASELINE.md`.
-- A schema change from the phone should stop at the pull request. Applying it needs `DATABASE_URL`,
-  which is not in the repository, and should be done by someone with the Neon credentials.
+  seed script against production from a session. The history was repaired by hand once already; see
+  `MIGRATION_BASELINE.md`.
+- `prisma db push`, `prisma migrate reset` and seed scripts remain barred against production outright,
+  from anywhere, including the workflow below.
+- **The one sanctioned way to apply a migration without a laptop** is the
+  `Apply database migrations` workflow (`.github/workflows/migrate.yml`). It is a deliberate exception to
+  the line above, added on 2026-09-20 because a schema change that cannot be applied from a phone cannot
+  be released from a phone either. It is bounded on purpose:
+  - It never runs on its own. No build, merge or deploy can reach it; it has to be dispatched, and
+    applying anything takes a typed confirmation.
+  - It runs only `migrate status` and `migrate deploy`, prints the status before and after, and fails if
+    the schema ends up disagreeing with the datamodel.
+  - `DATABASE_URL` lives in the repository's `production` **environment** secret, not a repository
+    secret, so only a job that declares that environment can read it — this workflow and nothing else.
+    Add required reviewers to that environment if you want a second pair of eyes before each run.
+  - It is never printed. The log names the host, database and user only.
+  - Authorisation is still the credential holder's: installing the secret is the act of authorising, and
+    removing it revokes the capability completely.
+- A schema change from the phone otherwise stops at the pull request. Applying it needs `DATABASE_URL`,
+  which is not in the repository.
 - Safe to run anywhere: reading the schema, writing a migration file, changing application code.
 
 ## Where each secret lives (names only)

@@ -16,13 +16,14 @@ import {
 import { AppShell } from "@/components/site/app-shell";
 import { LiveMap } from "@/components/map/live-map";
 import { CheckoutButton } from "@/components/pay/checkout-button";
+import { ChatOpenButton } from "@/components/chat/chat-open-button";
+import { CreditPanel } from "@/components/pay/credit-panel";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Money } from "@/components/ui/money";
 import { asPlace, formatRelative } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/lib/store";
-import { BookingChat } from "@/components/chat/booking-chat";
 
 type Booking = {
   id: string;
@@ -358,6 +359,9 @@ export default function TrackPage() {
               </p>
               {booking.driver ? (
                 <div className="border-t border-foreground/10 pt-3">
+                  {/* No call button here: the order API returns the General's name
+                      and deliberately not their number, so one could only ever
+                      render disabled. Messaging is the channel, just below. */}
                   <p className="font-medium">
                     {booking.driver.user?.name ?? "General"}
                   </p>
@@ -371,14 +375,30 @@ export default function TrackPage() {
                   No General has been assigned yet.
                 </p>
               )}
+              {/* Messaging keeps the conversation on NOWWW, where support and the
+                  audit trail can see it. */}
+              <div className="flex flex-wrap gap-2 border-t border-foreground/10 pt-3">
+                {booking.driver ? (
+                  <ChatOpenButton bookingId={booking.id} kind="CUSTOMER_DRIVER" label="Message General" />
+                ) : null}
+                {booking.vendorId ? (
+                  <ChatOpenButton bookingId={booking.id} kind="CUSTOMER_MERCHANT" label="Message store" />
+                ) : null}
+              </div>
             </div>
-
-            <BookingChat bookingId={booking.id} />
 
             {canCancel && (!booking.paymentStatus ||
               booking.paymentStatus === "UNPAID" ||
               booking.paymentStatus === "FAILED") && (
-              <CheckoutButton bookingId={booking.id} />
+              <>
+                {/* Before the payment button, not inside it: someone should see
+                    what they are about to be charged, not discover a discount on
+                    a provider's page. */}
+                {/* The page already polls every few seconds, so the panel does
+                    not need to reach back into it. */}
+                <CreditPanel bookingId={booking.id} />
+                <CheckoutButton bookingId={booking.id} />
+              </>
             )}
 
             {canCancel && (

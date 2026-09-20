@@ -75,6 +75,16 @@ export async function POST(req: Request) {
   const authSecret = typeof body.authSecret === "string" ? body.authSecret.slice(0, 300) : null;
 
   try {
+    // Who had this handset before. Recorded because a phone that was one account's
+    // last week and is another's today is the only device signal the platform
+    // genuinely has, and referral farms run on exactly that. It is a signal for an
+    // operator to weigh, never an accusation: families share phones, phones get sold.
+    const previous = await prisma.pushDevice.findUnique({
+      where: { token },
+      select: { userId: true },
+    });
+    const changedHands = Boolean(previous && previous.userId !== identity.userId);
+
     const device = await prisma.pushDevice.upsert({
       where: { token },
       // A phone handed to a different person must not keep the old account's
@@ -82,6 +92,7 @@ export async function POST(req: Request) {
       update: {
         userId: identity.userId, platform, audience, publicKey, authSecret,
         enabled: true, revokedAt: null, failureCount: 0, lastSeenAt: new Date(),
+        ...(changedHands ? { sharedFromUserId: previous!.userId, sharedAt: new Date() } : {}),
       },
       create: {
         userId: identity.userId, platform, token, audience, publicKey, authSecret,

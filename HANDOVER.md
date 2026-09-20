@@ -1,3 +1,10 @@
+> **Latest build: [20 September agentic commerce handover](docs/AGENTIC_COMMERCE_2026-09-20.md).**
+> Adds role-scoped chat (web and Expo), a reward credit ledger with referrals and
+> redemption, and an allow-listed agent tool contract. 452 isolated tests plus 46
+> checks against a real PostgreSQL database; all 20 migrations replay onto a clean
+> database with an empty diff. Supersedes the test counts below. Still no real
+> payment, no handset and no physical handover.
+
 > Latest payment provider: [Paystack South Africa setup and handover](docs/PAYSTACK_SETUP.md). Owner approved Paystack for OM3GA HOLDINGS (PTY) LTD. Account activation and private credentials are still required; no live payment certification.
 
 > Latest authentication diagnosis and outstanding Supabase settings: [13 September magic-link handover](docs/MAGIC_LINK_FIX_2026-09-13.md). Company SSO removed; live email sign-in is not yet verified end to end.
