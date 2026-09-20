@@ -130,17 +130,28 @@ the thread headed with the General's own name and "Your General", because the
 header was written from the customer's side only; the server now names whoever
 is at the other end from whoever is reading.
 
-**Evidence.** 410 unit tests and 6 against real PostgreSQL, including six
+**Evidence.** 414 unit tests and 7 against real PostgreSQL, including six
 messages sent at once from both sides opening exactly one conversation — the
 unique key holding rather than the application hoping. A message typed into the
 browser reached the database with the phone number already removed. Attachments
 are deliberately not implemented; there is no upload path to scan.
 
+**Retention is now enforced, not just declared.** The recovery sweep closes a
+conversation once its booking has been over for longer than the support window,
+and deletes a conversation — and, by the database's own cascade, its messages —
+once it has been closed for longer than `NOWWW_CHAT_RETENTION_DAYS` (90 days by
+default). Both halves are bounded per tick and idempotent. The booking's audit
+trail is untouched: the delivery still happened, the conversation about it does
+not have to survive forever. `/api/health` reports the retention settings
+alongside whether the sweep can actually run, so an unset `CRON_SECRET` reads as
+what it is — conversations that are never deleted.
+
 **Not proven.** Nothing here has been used by two real people on two real
 phones, and no conversation has yet been read by an operator resolving an actual
-dispute. Retention is defined (`NOWWW_CHAT_RETENTION_DAYS`, 90 days) but the
-sweep that enforces it is not written yet, so nothing is deleted on a schedule.
-That is the next piece of chat work.
+dispute. Attachments are deliberately not implemented; there is no upload path
+to scan. Abuse reporting and blocking are not built: a person being harassed can
+today only open a support case, which an operator reads alongside the
+conversation. That is the next piece of chat work.
 
 ## 4. Launch-critical work still open
 

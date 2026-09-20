@@ -21,6 +21,7 @@ delete process.env.VERCEL_ENV;
 const { prisma } = await import("../../lib/prisma");
 const chat = await import("../../app/api/chat/route");
 const thread = await import("../../app/api/chat/messages/route");
+const recovery = await import("../../lib/recovery");
 
 const run = randomUUID().slice(0, 8);
 const id = (name: string) => `chat-${run}-${name}`;
@@ -151,4 +152,47 @@ test("a phone number never reaches the database", async () => {
   assert.equal(stored.redacted, true);
   assert.ok(!stored.body.includes("082 111 1101"));
   assert.ok(!stored.body.includes("0821111101"));
+});
+
+test("the sweep closes a finished conversation and later deletes it with its messages", async () => {
+  const conversation = await prisma.conversation.findFirstOrThrow({
+    where: { bookingId: id("booking"), counterpartId: id("otherDriverUser") },
+  });
+  const before = await prisma.chatMessage.count({ where: { conversationId: conversation.id } });
+  assert.ok(before > 0, "the conversation should have something in it to delete");
+
+  // Still live: the sweep must leave it alone.
+  assert.deepEqual(await recovery.closeAndPruneChat(), { closed: 0, deleted: 0 });
+  assert.equal((await prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } })).status, "OPEN");
+
+  // Finished, and past the support window.
+  await prisma.booking.update({
+    where: { id: id("booking") },
+    data: { status: "COMPLETED", lifecycleUpdatedAt: new Date(Date.now() - 24 * 60 * 60_000) },
+  });
+
+  const closing = await recovery.closeAndPruneChat();
+  assert.ok(closing.closed >= 1);
+  assert.equal(closing.deleted, 0, "closing is not deleting: the record stays for the retention period");
+  const closedRow = await prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
+  assert.equal(closedRow.status, "CLOSED");
+  assert.match(closedRow.closeReason ?? "", /completed/);
+  assert.equal(await prisma.chatMessage.count({ where: { conversationId: conversation.id } }), before);
+
+  // Running it again changes nothing: closing a closed conversation is a no-op.
+  assert.equal((await recovery.closeAndPruneChat()).closed, 0);
+
+  // Past retention. The messages have to go with the conversation, which is the
+  // database's cascade doing it rather than the application remembering to.
+  await prisma.conversation.updateMany({
+    where: { bookingId: id("booking") },
+    data: { closedAt: new Date(Date.now() - 400 * 24 * 60 * 60_000) },
+  });
+  const pruning = await recovery.closeAndPruneChat();
+  assert.ok(pruning.deleted >= 1);
+  assert.equal(await prisma.conversation.count({ where: { bookingId: id("booking") } }), 0);
+  assert.equal(await prisma.chatMessage.count({ where: { conversationId: conversation.id } }), 0);
+
+  // And the booking itself is untouched: the delivery still happened.
+  assert.ok(await prisma.booking.findUnique({ where: { id: id("booking") } }));
 });

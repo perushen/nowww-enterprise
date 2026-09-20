@@ -18,6 +18,7 @@ let bookings: Row[];
 let offers: Row[];
 let events: Row[];
 let notifications: Row[];
+let conversations: Row[];
 let refundCalls: Array<{ paymentIntent: string; idempotencyKey?: string }>;
 let refundOutcome: "succeeded" | "pending" | "throw";
 
@@ -28,6 +29,7 @@ function reset() {
   offers = [];
   events = [];
   notifications = [];
+  conversations = [];
   refundCalls = [];
   refundOutcome = "succeeded";
 }
@@ -59,6 +61,14 @@ function matches(row: Row, where: Row): boolean {
     }
     return row[key] === value;
   });
+}
+
+function conversationMatches(conversation: Row, where: Row): boolean {
+  const { booking: bookingClause, ...own } = where;
+  if (!matches(conversation, own)) return false;
+  if (!bookingClause) return true;
+  const booking = bookings.find((b) => b.id === conversation.bookingId);
+  return Boolean(booking) && matches(booking!, bookingClause as Row);
 }
 
 Object.assign(globalThis, {
@@ -111,6 +121,23 @@ Object.assign(globalThis, {
       findMany: async () => [],
       update: async () => null,
       count: async () => 0,
+    },
+    conversation: {
+      // The `booking` clause is a relation filter: resolve it against the
+      // booking this conversation belongs to, the way the database would.
+      findMany: async ({ where, take }: { where: Row; take?: number }) =>
+        conversations.filter((c) => conversationMatches(c, where)).slice(0, take ?? 200).map((c) => structuredClone(c)),
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        const hit = conversations.filter((c) => conversationMatches(c, where));
+        hit.forEach((c) => Object.assign(c, data));
+        return { count: hit.length };
+      },
+      deleteMany: async ({ where }: { where: Row }) => {
+        const ids = (where.id as Row | undefined)?.in as string[] | undefined;
+        const before = conversations.length;
+        conversations = conversations.filter((c) => !ids?.includes(String(c.id)));
+        return { count: before - conversations.length };
+      },
     },
     notification: {
       create: async ({ data }: { data: Row }) => { notifications.push(data); return data; },
@@ -268,4 +295,52 @@ test("one failing step does not stop the others", async () => {
   assert.equal(result.errors.length, 1);
   assert.match(result.errors[0], /expireOffers/);
   assert.equal(result.dispatchFailures, 1, "dispatch recovery still ran");
+});
+
+
+// Chat is personal data about two identifiable people. The retention promise is
+// only worth what the sweep actually does, so this is the sweep doing it.
+test("a conversation on a live booking is left open", async () => {
+  reset();
+  bookings.push(stuckBooking({ id: "live", status: "ASSIGNED", lifecycleUpdatedAt: HOUR_AGO() }));
+  conversations.push({ id: "c1", bookingId: "live", status: "OPEN", closedAt: null });
+
+  assert.deepEqual(await recovery.closeAndPruneChat(), { closed: 0, deleted: 0 });
+  assert.equal(conversations[0].status, "OPEN");
+});
+
+test("a conversation is closed once the support window has passed, and not deleted yet", async () => {
+  reset();
+  bookings.push(stuckBooking({ id: "done", status: "COMPLETED", lifecycleUpdatedAt: new Date(Date.now() - 24 * 3_600_000) }));
+  conversations.push({ id: "c1", bookingId: "done", status: "OPEN", closedAt: null });
+
+  const first = await recovery.closeAndPruneChat();
+  assert.deepEqual(first, { closed: 1, deleted: 0 });
+  assert.equal(conversations[0].status, "CLOSED");
+  assert.match(String(conversations[0].closeReason), /completed/);
+
+  // Idempotent: a closed conversation is not closed again on the next tick.
+  assert.deepEqual(await recovery.closeAndPruneChat(), { closed: 0, deleted: 0 });
+});
+
+test("a conversation closed longer ago than the retention period is deleted", async () => {
+  reset();
+  bookings.push(stuckBooking({ id: "old", status: "CANCELLED", lifecycleUpdatedAt: new Date(Date.now() - 24 * 3_600_000) }));
+  conversations.push({
+    id: "c1", bookingId: "old", status: "CLOSED",
+    closedAt: new Date(Date.now() - 400 * 24 * 3_600_000),
+  });
+
+  assert.deepEqual(await recovery.closeAndPruneChat(), { closed: 0, deleted: 1 });
+  assert.equal(conversations.length, 0);
+});
+
+test("the sweep reports what it closed and deleted", async () => {
+  reset();
+  bookings.push(stuckBooking({ id: "done", status: "COMPLETED", lifecycleUpdatedAt: new Date(Date.now() - 24 * 3_600_000) }));
+  conversations.push({ id: "c1", bookingId: "done", status: "OPEN", closedAt: null });
+
+  const result = await recovery.runRecoverySweep();
+  assert.equal(result.chatClosed, 1);
+  assert.equal(result.chatDeleted, 0);
 });

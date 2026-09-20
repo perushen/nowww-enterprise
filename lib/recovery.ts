@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { hasStripe } from "@/lib/env";
-import { pilotConfig, dispatchExhausted, merchantOverdue } from "@/lib/pilot-config";
+import { chatConfig, pilotConfig, dispatchExhausted, merchantOverdue } from "@/lib/pilot-config";
 import { expireLapsedOffers, openWave } from "@/lib/dispatch-offers";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { postFullRefundReversal } from "@/lib/ledger";
@@ -29,6 +29,8 @@ export type SweepResult = {
   pushSent: number;
   pushFailed: number;
   pushAbandoned: number;
+  chatClosed: number;
+  chatDeleted: number;
   errors: string[];
 };
 
@@ -240,12 +242,62 @@ async function flagMerchantTimeouts(take = 50) {
 }
 
 /** Run everything. Safe to call repeatedly. */
+/**
+ * Close finished conversations, and delete the ones that have been closed long
+ * enough.
+ *
+ * A conversation is personal data about two identifiable people. Keeping it
+ * forever because deleting is harder is not a policy, so this is the thing that
+ * makes `NOWWW_CHAT_RETENTION_DAYS` mean something. Deleting a conversation
+ * takes its messages with it; the booking's own audit trail is untouched and
+ * remains the record that the delivery happened.
+ *
+ * Both halves are bounded per tick and both are idempotent: closing a closed
+ * conversation matches nothing, and a deleted one cannot be deleted twice.
+ */
+export async function closeAndPruneChat(now = new Date()) {
+  const config = chatConfig();
+  const finishedBefore = new Date(now.getTime() - config.supportWindowMinutes * 60_000);
+
+  let closed = 0;
+  for (const [status, reason] of [
+    ["COMPLETED", "The booking was completed and the support window has passed."],
+    ["CANCELLED", "The booking was cancelled and the support window has passed."],
+  ] as const) {
+    const result = await prisma.conversation.updateMany({
+      where: {
+        status: "OPEN",
+        booking: { status, lifecycleUpdatedAt: { lte: finishedBefore } },
+      },
+      data: { status: "CLOSED", closedAt: now, closeReason: reason },
+    });
+    closed += result.count;
+  }
+
+  // Deleted by id rather than by a bare `deleteMany` on a date, so the number
+  // removed in one tick is bounded and visible rather than however many
+  // happened to qualify.
+  const deleteBefore = new Date(now.getTime() - config.retentionDays * 86_400_000);
+  const stale = await prisma.conversation.findMany({
+    where: { status: "CLOSED", closedAt: { lte: deleteBefore } },
+    orderBy: { closedAt: "asc" },
+    take: 200,
+    select: { id: true },
+  });
+  const deleted = stale.length
+    ? await prisma.conversation.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } })
+    : { count: 0 };
+
+  return { closed, deleted: deleted.count };
+}
+
 export async function runRecoverySweep(): Promise<SweepResult> {
   const config = pilotConfig();
   const result: SweepResult = {
     offersExpired: 0, wavesOpened: 0, dispatchFailures: 0,
     merchantTimeouts: 0, refundsRetried: 0, refundsRecovered: 0,
-    pushSent: 0, pushFailed: 0, pushAbandoned: 0, errors: [],
+    pushSent: 0, pushFailed: 0, pushAbandoned: 0,
+    chatClosed: 0, chatDeleted: 0, errors: [],
   };
 
   try {
@@ -280,6 +332,16 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     result.refundsRecovered = refunds.recovered;
   } catch (e) {
     result.errors.push(`refunds: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  // Before push, so a conversation that closed in this tick is not announced
+  // to someone who can no longer reply to it.
+  try {
+    const chat = await closeAndPruneChat();
+    result.chatClosed = chat.closed;
+    result.chatDeleted = chat.deleted;
+  } catch (e) {
+    result.errors.push(`chat: ${e instanceof Error ? e.message : "failed"}`);
   }
 
   // Push last: everything above may have produced notifications, and sending

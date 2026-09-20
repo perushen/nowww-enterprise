@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProvider, hasPayments, validateEnv } from "@/lib/env";
 import { credentialSource } from "@/lib/ai/vertex";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
-import { pilotConfig } from "@/lib/pilot-config";
+import { chatConfig, pilotConfig } from "@/lib/pilot-config";
 import { deliveryHealth } from "@/lib/push/queue";
 
 export const runtime = "nodejs";
@@ -125,6 +125,10 @@ export async function GET() {
     enterprise,
     // The limits actually in force, so they are visible rather than assumed.
     pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured },
+    // Retention is a promise to two identifiable people, and the sweep is what
+    // keeps it. Reported together so an unset CRON_SECRET reads as what it is:
+    // conversations that are never deleted.
+    chat: { ...chatConfig(), retentionSweepConfigured: cronConfigured },
     push,
     env: {
       ok: env.ok,
