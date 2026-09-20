@@ -13,6 +13,7 @@ without a laptop.
 | `bc7ab1a` | Rewards exist, as a ledger of credit rather than a points balance |
 | `cdc83cb` | Credit can pay part of an order — and all of it is verified against a real database |
 | `72e6814` | Noah has a tool contract instead of a trusted endpoint |
+| this commit | A preview deployment can build without a database, so a change can be reviewed before it is merged |
 
 Three of the mandate's named domains were entirely absent from the schema before
 this: chat, gamification, and an agent tool contract. They are now built and
@@ -127,6 +128,41 @@ Nothing here is deployed. `main` is untouched, so:
 - **Rewards specifically**: they are off unless `NOWWW_REWARDS_ENABLED=true`. With
   it unset, nothing is earned, nothing can be redeemed, and the screen says so.
   Switching it off is a complete and instant rollback of the whole mechanism.
+- **The lazy database client**: revert `lib/prisma.ts` alone and nothing else in
+  this branch changes. The only consequence of reverting it is that a deployment
+  without `DATABASE_URL` fails while it builds instead of when it is used — which
+  is what stopped preview deployments from building at all.
+
+## Why the preview deployment could not build
+
+Every pull request in this repository showed a failed Vercel check, on `main` as
+well as here, and the message pointed at an innocent route: *Failed to collect
+page data for /api/admin/analytics*.
+
+The cause was not that route. `next build` imports every route module to work out
+what each page needs, and the database client was constructed as a side effect of
+being imported. Preview deployments have no `DATABASE_URL`, so the import threw
+and the build stopped — even though nothing being built would have queried
+anything. Production was never affected: it has the variable, so the import
+succeeded.
+
+The client is now built on first *use*. A missing `DATABASE_URL` still fails, with
+the same message, on the request that actually needs a database, where it can be
+acted on. `tests/prisma-client.mts` is the tripwire that keeps it that way: it
+asserts that importing the module needs no database, that using it without one
+still names the missing variable, and that the test seam works.
+
+Measured on the same tree, with `DATABASE_URL` removed from the environment:
+
+| | Result |
+|---|---|
+| `npm run build` before | Fails — `Error: DATABASE_URL is not set` |
+| `npm run build` after | Succeeds, all routes compiled |
+
+What this does **not** fix: a preview deployment still has no database, so any
+page in it that reads one returns an error. It can now be built, opened and
+reviewed, which it could not be before. Giving previews a disposable database of
+their own is a separate decision, and it is listed below as yours.
 
 ## Decisions that are still yours
 
@@ -151,6 +187,14 @@ commercial policy and none of them is guessed.
 
 `/api/health` reports every value actually in force, so what is running is visible
 rather than assumed.
+
+One decision is not a variable in this repository at all: **whether preview
+deployments get a database of their own.** Setting `DATABASE_URL` in Vercel's
+Preview environment would make a preview fully usable, not just buildable. It must
+point at a disposable database — never the pilot one — because a preview runs
+unreviewed code against whatever it is given. It is a dashboard change and it
+involves a credential, so it is yours to make, not something to automate from
+here.
 
 ## Chat: what it does and does not do
 
