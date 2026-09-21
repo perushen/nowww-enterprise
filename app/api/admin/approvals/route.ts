@@ -3,6 +3,7 @@ import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { requireAdminApi, getAdminSession } from "@/lib/auth/admin";
 import { notifyCustomer } from "@/lib/notifications";
 import type { ApprovalStatus } from "@prisma/client";
+import { DECLARATION_NOTICE, readDeclarations } from "@/lib/onboarding-declarations";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +46,11 @@ export async function GET(req: Request) {
         select: {
           id: true, businessName: true, services: true, approvalStatus: true,
           approvalNote: true, approvalUpdatedAt: true,
-          user: { select: { name: true, email: true, phone: true } },
+          // `address` carries what the applicant declared at sign-up. It was not
+          // selected before, so the operator was deciding on a name and a phone
+          // number. It is read into a tidy shape below rather than returned raw,
+          // so whatever else accumulates in that blob is not handed out with it.
+          user: { select: { name: true, email: true, phone: true, address: true } },
           _count: { select: { products: true } },
         },
       }),
@@ -57,7 +62,8 @@ export async function GET(req: Request) {
           id: true, vehicle: true, rideProduct: true, status: true,
           approvalStatus: true, approvalNote: true, approvalUpdatedAt: true,
           locationUpdatedAt: true,
-          user: { select: { name: true, email: true, phone: true } },
+          plate: true, vehicleMake: true, vehicleModel: true, vehicleYear: true, vehicleColour: true,
+          user: { select: { name: true, email: true, phone: true, address: true } },
         },
       }),
       Promise.all([
@@ -66,10 +72,31 @@ export async function GET(req: Request) {
       ]),
     ]);
 
+    // The raw `address` blob never leaves the server. Each applicant is reduced
+    // to the checklist they filled in, and the contact fields are named rather
+    // than spread, so whatever else accumulates in that blob cannot be handed
+    // out by accident later.
+    const withDeclarations = <T extends { user?: { name?: string | null; email?: string | null; phone?: string | null; address?: unknown } | null }>(
+      row: T,
+      actor: "DRIVER" | "MERCHANT",
+    ) => {
+      // Tolerant of a missing relation for the same reason readDeclarations is
+      // tolerant of an odd blob: one unusual row must not take down the queue for
+      // every applicant behind it.
+      const person = row.user ?? {};
+      return {
+        ...row,
+        user: { name: person.name ?? null, email: person.email ?? null, phone: person.phone ?? null },
+        declarations: readDeclarations(person.address, actor),
+      };
+    };
+
     return jsonOk({
-      merchants,
-      drivers,
+      merchants: merchants.map((m) => withDeclarations(m, "MERCHANT")),
+      drivers: drivers.map((d) => withDeclarations(d, "DRIVER")),
       pending: { merchants: counts[0], drivers: counts[1] },
+      // Sent with the data so a screen cannot render the ticks without it.
+      declarationNotice: DECLARATION_NOTICE,
     });
   } catch (err) {
     return jsonError(getErrorMessage(err, "Approval queue unavailable"), 500);

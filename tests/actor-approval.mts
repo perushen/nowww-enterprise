@@ -34,9 +34,21 @@ function reset() {
     status: "OFFLINE", approvalStatus: "SUBMITTED",
     currentLat: pickup.lat, currentLng: pickup.lng,
     locationUpdatedAt: new Date(), locationAccuracy: 10,
-    user: { name: "General" },
+    plate: "CA123456", vehicleMake: "Toyota", vehicleModel: "Corolla", vehicleYear: 2019, vehicleColour: "White",
+    // Shaped as the route actually selects it: the approval queue reads what the
+    // applicant declared at sign-up out of this blob.
+    user: {
+      name: "General", email: "driver@test.invalid", phone: "+27821111112",
+      address: { city: "Durban", onboarding: { submittedAt: "2026-09-01T00:00:00.000Z", declarations: { documents: { id: true, license: true, registration: false, photo: false }, safety: true } } },
+    },
   };
-  vendorRow = { id: "store", userId: "merchant", businessName: "Store", approvalStatus: "SUBMITTED" };
+  vendorRow = {
+    id: "store", userId: "merchant", businessName: "Store", approvalStatus: "SUBMITTED",
+    user: {
+      name: "Merchant", email: "merchant@test.invalid", phone: "+27821111113",
+      address: { city: "Durban", onboarding: { submittedAt: "2026-09-01T00:00:00.000Z", declarations: { documents: { cipc: true, id: true, bank: false } } } },
+    },
+  };
   bookingRow = {
     id: "order", userId: "customer", type: "GROCERY", status: "PENDING", paymentStatus: "PAID",
     dispatchReady: true, driverId: null, fulfillment: "delivery", vendorId: "store",
@@ -52,7 +64,9 @@ Object.assign(globalThis, {
     user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
     driver: {
       findUnique: async () => structuredClone(driverRow),
-      findMany: async ({ where }: { where: Row }) => { driverQueryWhere = where; return []; },
+      // Returns the row: the approval queue reads it, and the dispatch tests
+      // below assert on the recorded `where` rather than on emptiness.
+      findMany: async ({ where }: { where: Row }) => { driverQueryWhere = where; return [structuredClone(driverRow)]; },
       updateMany: async ({ data }: { data: Row }) => { driverUpdates.push(data); Object.assign(driverRow, data); return { count: 1 }; },
       update: async ({ data }: { data: Row }) => { driverUpdates.push(data); Object.assign(driverRow, data); return driverRow; },
       count: async () => 1,
@@ -179,6 +193,50 @@ test("the approval queue is closed to applicants and open to operators", async (
   assert.equal((await approvals.POST(req("merchant", { actor: "MERCHANT", id: "store", action: "approve" }))).status, 401);
   assert.equal(vendorRow.approvalStatus, "SUBMITTED");
   assert.equal((await approvals.GET(req("operator"))).status, 200);
+});
+
+test("an operator is shown what the applicant declared, and told it is only a declaration", async () => {
+  // Before this, the queue selected a name, a phone number and a vehicle string.
+  // Somebody was clicking Approve on a driver who would carry passengers with no
+  // evidence of any kind in front of them.
+  reset();
+  const body = (await (await approvals.GET(req("operator"))).json()) as {
+    drivers: Array<{ plate?: string | null; declarations: { items: Array<{ id: string; declared: boolean }>; missingRequired: string[] } ; user: Record<string, unknown> }>;
+    declarationNotice: string;
+  };
+  const driver = body.drivers[0];
+
+  const declared = Object.fromEntries(driver.declarations.items.map((i) => [i.id, i.declared]));
+  assert.equal(declared.id, true, "a ticked item did not come through");
+  assert.equal(declared.license, true);
+  assert.equal(declared.registration, false, "an unticked item was reported as declared");
+  assert.deepEqual(driver.declarations.missingRequired, ["Vehicle registration (disc)", "Profile photo"]);
+
+  // The registration, as a value rather than buried in prose.
+  assert.equal(driver.plate, "CA123456");
+
+  // And the screen cannot render ticks without the sentence that says what they are.
+  assert.match(body.declarationNotice, /no document has been uploaded, seen or checked/i);
+});
+
+test("the raw profile blob never leaves the server", async () => {
+  // `address` accumulates over time and is not the queue's business. Only the
+  // three contact fields and the reduced declarations go out.
+  reset();
+  const raw = await (await approvals.GET(req("operator"))).text();
+  assert.ok(!raw.includes("profileCompletedAt"), "the address blob was serialised into the response");
+  const body = JSON.parse(raw) as { drivers: Array<{ user: Record<string, unknown> }> };
+  assert.deepEqual(Object.keys(body.drivers[0].user).sort(), ["email", "name", "phone"]);
+});
+
+test("an applicant with an unexpected profile shape still appears in the queue", async () => {
+  // One odd row must not take the queue down for everyone behind it.
+  reset();
+  driverRow.user = { name: "General", email: "d@test.invalid", phone: "+27821111112", address: "not an object" };
+  const res = await approvals.GET(req("operator"));
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { drivers: Array<{ declarations: { items: Array<{ declared: boolean }> } }> };
+  assert.ok(body.drivers[0].declarations.items.every((i) => i.declared === false));
 });
 
 test("an operator approves, and a rejection requires a reason", async () => {

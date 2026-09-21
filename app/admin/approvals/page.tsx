@@ -17,6 +17,16 @@ type Merchant = {
   approvalUpdatedAt: string;
   user: Person;
   _count: { products: number };
+  declarations: Declarations;
+};
+
+type DeclaredItem = { id: string; label: string; required: boolean; declared: boolean };
+type Declarations = {
+  items: DeclaredItem[];
+  missingRequired: string[];
+  safetyAccepted: boolean | null;
+  submittedAt: string | null;
+  city: string | null;
 };
 
 type Driver = {
@@ -28,8 +38,53 @@ type Driver = {
   approvalNote: string | null;
   approvalUpdatedAt: string;
   locationUpdatedAt: string | null;
+  plate: string | null;
+  vehicleMake: string | null;
+  vehicleModel: string | null;
+  vehicleYear: number | null;
+  vehicleColour: string | null;
   user: Person;
+  declarations: Declarations;
 };
+
+/**
+ * What the applicant said about themselves.
+ *
+ * The operator was previously deciding on a name, a phone number and a vehicle
+ * string. This shows the checklist they filled in -- and says plainly what it
+ * is, because a row of green ticks that reads as "verified" would be worse than
+ * showing nothing at all. Nothing is uploaded anywhere in this product yet.
+ */
+function Declared({ declarations, notice }: { declarations: Declarations; notice: string }) {
+  const { items, missingRequired, safetyAccepted, city } = declarations;
+  return (
+    <div className="mt-3 rounded-xl border border-foreground/10 bg-foreground/[0.02] p-3">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-warning">Declared, not verified</p>
+      <p className="mt-1 text-[11px] text-muted">{notice}</p>
+      <ul className="mt-2 space-y-1">
+        {items.map((item) => (
+          <li key={item.id} className="flex items-start gap-2 text-xs">
+            <span aria-hidden className={item.declared ? "text-foreground" : "text-muted"}>
+              {item.declared ? "▣" : "▢"}
+            </span>
+            <span className={item.declared ? "" : "text-muted"}>
+              {item.label}
+              {item.required && !item.declared && <strong className="text-danger"> — required, not declared</strong>}
+              <span className="sr-only">{item.declared ? ": declared by the applicant" : ": not declared"}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {missingRequired.length > 0 && (
+        <p className="mt-2 text-xs text-danger">
+          {missingRequired.length} required item{missingRequired.length === 1 ? " was" : "s were"} not declared.
+        </p>
+      )}
+      {safetyAccepted === false && <p className="mt-2 text-xs text-danger">The safety undertaking was not accepted.</p>}
+      {city && <p className="mt-2 text-xs text-muted">Applied in {city}.</p>}
+    </div>
+  );
+}
 
 const TONE: Record<Approval, string> = {
   DRAFT: "border-foreground/15 text-muted",
@@ -51,6 +106,8 @@ function Badge({ status }: { status: Approval }) {
 export default function AdminApprovalsPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  /** Sent with the queue so this screen cannot render ticks without saying what they are. */
+  const [notice, setNotice] = useState("Declared by the applicant. Nothing has been verified.");
   const [pending, setPending] = useState({ merchants: 0, drivers: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +121,7 @@ export default function AdminApprovalsPage() {
     setMerchants(data.merchants ?? []);
     setDrivers(data.drivers ?? []);
     setPending(data.pending ?? { merchants: 0, drivers: 0 });
+    if (typeof data.declarationNotice === "string") setNotice(data.declarationNotice);
   }, []);
 
   const load = useCallback(async () => {
@@ -199,6 +257,7 @@ export default function AdminApprovalsPage() {
                       {m._count.products === 1 ? "" : "s"}
                     </p>
                     {m.approvalNote && <p className="mt-2 text-sm text-muted">Note: {m.approvalNote}</p>}
+                    <Declared declarations={m.declarations} notice={notice} />
                     <Actions actor="MERCHANT" id={m.id} status={m.approvalStatus} />
                   </article>
                 ))}
@@ -224,12 +283,29 @@ export default function AdminApprovalsPage() {
                     <p className="mt-2 text-sm text-muted">
                       {d.vehicle} · category {d.rideProduct} · {d.status.toLowerCase()}
                     </p>
+                    <p className="mt-1 text-sm">
+                      {d.plate ? (
+                        <>Registration <strong className="font-mono tracking-wide">{d.plate}</strong></>
+                      ) : (
+                        // Every driver who signed up before the registration was a
+                        // field reads like this. Saying so is better than parsing
+                        // the display string above and guessing.
+                        <span className="text-warning">No registration on record</span>
+                      )}
+                      {(d.vehicleMake || d.vehicleModel || d.vehicleYear || d.vehicleColour) && (
+                        <span className="text-muted">
+                          {" · "}
+                          {[d.vehicleMake, d.vehicleModel, d.vehicleYear, d.vehicleColour].filter(Boolean).join(" ")}
+                        </span>
+                      )}
+                    </p>
                     <p className="mt-1 text-sm text-muted">
                       {d.locationUpdatedAt
                         ? `Location last reported ${new Date(d.locationUpdatedAt).toLocaleString("en-ZA")}`
                         : "No location has ever been reported"}
                     </p>
                     {d.approvalNote && <p className="mt-2 text-sm text-muted">Note: {d.approvalNote}</p>}
+                    <Declared declarations={d.declarations} notice={notice} />
                     <Actions actor="DRIVER" id={d.id} status={d.approvalStatus} />
                   </article>
                 ))}
