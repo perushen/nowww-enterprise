@@ -179,6 +179,13 @@ jobs:
         env:
           ALLOW_MOCK_DATA: "true"
 
+      # The one property the in-process limiter cannot have: thirty callers
+      # arriving at once, as thirty instances would, sharing one counter.
+      - name: The rate-limit counter is shared across instances
+        run: npm run verify:ratelimit
+        env:
+          ALLOW_MOCK_DATA: "true"
+
   mobile-typecheck:
     name: Mobile typecheck
     runs-on: ubuntu-latest

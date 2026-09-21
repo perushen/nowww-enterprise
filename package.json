@@ -36,7 +36,8 @@
     "test": "node --import tsx --test tests/*.mts",
     "test:integration": "node --import tsx --test tests/integration/*.mts",
     "verify:rls": "npx tsx scripts/verify-rls.mts",
-    "verify:lifecycle": "npx tsx scripts/verify-lifecycle.mts"
+    "verify:lifecycle": "npx tsx scripts/verify-lifecycle.mts",
+    "verify:ratelimit": "npx tsx scripts/verify-rate-limit.mts"
   },
   "dependencies": {
     "@google/genai": "^2.21.0",

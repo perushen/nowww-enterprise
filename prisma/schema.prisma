@@ -871,3 +871,14 @@ enum ReferralStatus {
   REWARDED
   REJECTED
 }
+
+/// A rate-limit window shared by every instance, rather than one per process.
+/// See supabase-independent note in lib/rate-limit-store.ts: the in-process
+/// limiter remains as the fallback when this table cannot be reached.
+model RateLimitCounter {
+  key       String   @id
+  count     Int      @default(0)
+  windowEnd DateTime
+
+  @@index([windowEnd])
+}
