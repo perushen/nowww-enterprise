@@ -120,6 +120,36 @@ It also signs an operator link and **fetches it**, comparing the bytes. A signed
 URL that comes back and does not serve the file is exactly the failure that would
 otherwise be found by an operator trying to check a driving licence.
 
+## Proving the charge path against Paystack
+
+`npm test` proves how we handle shapes we invented, and `verify:lifecycle`
+settles through the `demo` provider, which is in-process and deterministic.
+Neither has ever asked Paystack anything. This does:
+
+```
+PAYSTACK_SECRET_KEY=sk_test_... NEXT_PUBLIC_APP_URL=https://nowww.co.za npm run smoke:payment
+```
+
+**Test keys only, and it checks rather than trusting you.** It refuses anything
+that does not start with `sk_test_` — a live key would make the transactions it
+initialises real. Run it with no key, a live key, or a public key pasted by
+mistake and it exits 1 without touching the network.
+
+It sends the exact payload `createPaystackCheckout` builds and asks five
+questions the first real customer would otherwise answer: does the account take
+this key, does it take ZAR, does the checkout address pass `paystackCheckoutUrl`,
+is the amount **the exact number of cents** rather than a hundred times it, and
+does an unknown reference raise `PaystackError` without naming our internals.
+
+It never completes a payment — a hosted checkout needs a browser and a card. It
+initialises a transaction and abandons it, which is what an unfinished checkout
+already looks like to Paystack. It writes nothing here and touches no booking.
+
+The hundredfold check is the one to watch. ZAR's subunit is cents, so it sends
+1234 and requires Paystack to hold 1234. If that ever fails, the provider is
+holding R1 234,00 for something priced R12,34, and no test in this repo would
+have caught it.
+
 ## Admin access matrix
 
 | Config | Behaviour |
