@@ -16,8 +16,32 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
  const [from,setFrom]=useState<Place|null>(null),[to,setTo]=useState<Place|null>(null);
  const [product,setProduct]=useState("go"),[review,setReview]=useState<{quote:TransportQuote;token:string}|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[login,setLogin]=useState(false),[approved,setApproved]=useState(false),[bookingId,setBookingId]=useState("");
+ /**
+  * Whether the pickup field may fill itself in from the device.
+  *
+  * False until the restore below has run, because it runs in a timeout and
+  * locating takes a few hundred milliseconds: deciding this at mount would let
+  * the device address land on top of a route the person had saved. Set once,
+  * and only when nothing else has claimed the pickup.
+  */
+ const [autoPickup,setAutoPickup]=useState(false);
  function reset(){setReview(null);setApproved(false);setBookingId("");setError("");}
- useEffect(()=>{const timer=setTimeout(()=>{try{if(promptPickup||promptDestination){setPickup(promptPickup);setDestination(promptDestination);setFrom(null);setTo(null);setReview(null);setApproved(false);setBookingId("");return;}const raw=sessionStorage.getItem("nowww-route-"+service);if(!raw)return;const draft=JSON.parse(raw);if(Date.now()-draft.savedAt>3600000)return;if(draft.from&&draft.to){setFrom(draft.from);setTo(draft.to);setPickup(draft.from.address);setDestination(draft.to.address);if(["go","comfort","xl","black","moto"].includes(draft.product))setProduct(draft.product);}}catch{/* Optional draft recovery */}},0);return()=>clearTimeout(timer);},[service,promptPickup,promptDestination]);
+ useEffect(()=>{const timer=setTimeout(()=>{
+  // Returns true when something other than the device has supplied the pickup,
+  // in which case the field must be left exactly as it was found.
+  const restore=()=>{
+   if(promptPickup||promptDestination){setPickup(promptPickup);setDestination(promptDestination);setFrom(null);setTo(null);setReview(null);setApproved(false);setBookingId("");return Boolean(promptPickup);}
+   const raw=sessionStorage.getItem("nowww-route-"+service);if(!raw)return false;
+   const draft=JSON.parse(raw);if(Date.now()-draft.savedAt>3600000)return false;
+   if(!draft.from||!draft.to)return false;
+   setFrom(draft.from);setTo(draft.to);setPickup(draft.from.address);setDestination(draft.to.address);
+   if(["go","comfort","xl","black","moto"].includes(draft.product))setProduct(draft.product);
+   return true;
+  };
+  let claimed=true;
+  try{claimed=restore();}catch{claimed=false;/* Optional draft recovery */}
+  setAutoPickup(!claimed);
+ },0);return()=>clearTimeout(timer);},[service,promptPickup,promptDestination]);
  function saveRoute(){try{sessionStorage.setItem("nowww-route-"+service,JSON.stringify({from,to,product,savedAt:Date.now()}));}catch{/* Optional draft recovery */}}
  async function request(path:string,body:object){
   saveRoute();
@@ -37,7 +61,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
  }
  return <AppShell><main id="main-content" className="container-app pb-24"><div className="page-intro"><span className="eyebrow">{service==="RIDE"?"YOUR NEXT JOURNEY":"FROM HERE TO THERE"}</span><h1>{service==="RIDE"?"Where to next?":"Send a parcel."}</h1><p>Choose your route. Review the fare. Follow your General from pickup to arrival.</p></div><div className="ride-layout"><section className="surface-panel p-6 sm:p-8"><div className="space-y-5">
  {(promptPickup||promptDestination)&&<p role="status" className="text-sm text-primary">Your ride request is started. Select the matching address below and confirm your pickup to get a fare.</p>}
- <AddressSearch searchOnLoad={!!promptPickup} label="Pickup" value={pickup} onChange={v=>{setPickup(v);setFrom(null);reset();}} onSelect={p=>{setFrom(p);reset();}} placeholder="Choose a pickup address"/>
+ <AddressSearch autoLocate={autoPickup} searchOnLoad={!!promptPickup} label="Pickup" value={pickup} onChange={v=>{setPickup(v);setFrom(null);reset();}} onSelect={p=>{setFrom(p);reset();}} placeholder="Choose a pickup address"/>
  <AddressSearch allowCurrentLocation={false} searchOnLoad={!!promptDestination} label="Destination" value={destination} onChange={v=>{setDestination(v);setTo(null);reset();}} onSelect={p=>{setTo(p);reset();}} placeholder="Choose a destination"/>
  {service==="RIDE"&&<label className="block text-sm">Ride option<select className="input-field mt-2" value={product} onChange={e=>{setProduct(e.target.value);reset();}}>{["go","comfort","xl","black","moto"].map(id=><option key={id} value={id}>{id==="xl"?"XL":id[0].toUpperCase()+id.slice(1)}</option>)}</select></label>}
  {service==="DELIVERY"&&<p className="text-sm text-muted">For ordinary parcels only. The sender provides a pickup code; the recipient provides a delivery code. Arrange for both to be available.</p>}
