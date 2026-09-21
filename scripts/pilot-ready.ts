@@ -88,12 +88,25 @@ async function main() {
     health.db === "up",
     String(health.db),
   );
+  // Derived from blocking configuration, not hardcoded. It used to be a
+  // constant false, which made this blocker permanently red and therefore
+  // something a person learns to scroll past.
+  const blocking: string[] = Array.isArray(ent.blocking) ? ent.blocking : [];
   gate(
     "health.ready",
     "blocker",
-    "enterprise.ready flag",
+    "Nothing blocking is misconfigured",
     ent.ready === true,
-    `ready=${ent.ready} gaps=${gaps.length}`,
+    blocking.join(" | ") || `ready=${ent.ready}`,
+  );
+  // Said separately, because a clean configuration is not a verified release and
+  // this tool must not be read as claiming it is.
+  gate(
+    "health.verified",
+    "nice",
+    "The release has been verified, not merely configured",
+    ent.readinessStatus === "VERIFIED",
+    `readinessStatus=${String(ent.readinessStatus)} — run verify:onboarding and verify:lifecycle against a real database`,
   );
   gate(
     "health.admin_lock",
@@ -156,9 +169,8 @@ async function main() {
   gate(
     "health.gaps",
     "nice",
-    "No critical health gaps",
-    gaps.length <= 1 &&
-      gaps.every((g) => /sms|fcm|push/i.test(g)),
+    "Nothing even advisory is outstanding",
+    gaps.length === 0,
     gaps.join(" | ") || "none",
   );
 
@@ -611,6 +623,51 @@ async function main() {
         "Network has Generals / vendors",
         onlineDrivers >= 0 && vendors >= 1,
         `drivers_activeish=${onlineDrivers} vendors=${vendors}`,
+      );
+
+      /**
+       * Onboarding and payouts, which this gate did not know existed.
+       *
+       * It had 33 gates covering the customer, driver and merchant journeys,
+       * payments, notifications and security -- and none about documents or
+       * money going out. Passing it therefore said nothing about the thing
+       * being launched.
+       */
+      const approvedNeedingDocuments = await prisma.driver.count({
+        where: { approvalStatus: "APPROVED", user: { documents: { none: { kind: "id" } } } },
+      });
+      gate(
+        "docs.approved_have_evidence",
+        "pilot",
+        "No approved General was let through with no identity document",
+        approvedNeedingDocuments === 0,
+        `${approvedNeedingDocuments} approved without an uploaded ID`,
+      );
+
+      // An override is legitimate and deliberate, and it must never be silent.
+      // This surfaces the count so a pilot is not quietly running on them.
+      const overridden = await prisma.driver.count({
+        where: { approvalNote: { startsWith: "APPROVED WITHOUT DOCUMENTS" } },
+      });
+      gate(
+        "docs.overrides_visible",
+        "nice",
+        "No approval was pushed through without documents",
+        overridden === 0,
+        `${overridden} approved with a recorded override`,
+      );
+
+      // A transfer nobody resolved holds a merchant's money and cannot be sent
+      // again. The sweep chases these; a backlog means the sweep is not running.
+      const stuckPayouts = await prisma.payout.count({
+        where: { status: "PENDING", createdAt: { lt: new Date(Date.now() - 60 * 60_000) } },
+      });
+      gate(
+        "payouts.none_stuck",
+        "blocker",
+        "No payout has been in flight for over an hour",
+        stuckPayouts === 0,
+        `${stuckPayouts} pending for more than an hour — the recovery sweep may not be running`,
       );
     } finally {
       await prisma.$disconnect();
