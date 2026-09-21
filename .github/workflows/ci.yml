@@ -170,6 +170,15 @@ jobs:
         env:
           ALLOW_MOCK_DATA: "true"
 
+      # Every transition is proved in isolation by the unit suite. This proves
+      # they compose: the two journeys the business sells, walked end to end
+      # through the real dispatch and ledger functions, each finishing with
+      # books that balance to zero.
+      - name: Two journeys end to end, and the books afterwards
+        run: npm run verify:lifecycle
+        env:
+          ALLOW_MOCK_DATA: "true"
+
   mobile-typecheck:
     name: Mobile typecheck
     runs-on: ubuntu-latest
