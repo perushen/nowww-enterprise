@@ -20,6 +20,7 @@
     "smoke": "npx tsx scripts/smoke.ts",
     "smoke:notify": "npx tsx scripts/smoke-notify.ts",
     "smoke:documents": "npx tsx scripts/smoke-documents.mts",
+    "smoke:payment": "npx tsx scripts/smoke-payment.mts",
     "smoke:prod": "npx tsx scripts/smoke.ts",
     "e2e": "npx tsx scripts/e2e-platform.ts",
     "e2e:prod": "npx tsx scripts/e2e-platform.ts",
