@@ -212,3 +212,47 @@ test("this file never logs, because the account number passes through it", async
     .replace(/^\s*\/\/.*$/gm, "");
   assert.ok(!/console\.|logEvent/.test(source), "a log line here is a bank account in a log file");
 });
+
+/**
+ * Keeping Transfers OTP on is a defence, not a misconfiguration.
+ *
+ * With it on, a leaked secret key cannot empty the balance by itself: each
+ * payment needs a pin sent to a phone the key does not have. So the pin path is
+ * supported properly, and the pin is held to the same rule as the account
+ * number -- through the process once, never written down.
+ */
+test("a pin releases a held transfer", async () => {
+  reset();
+  reply = () => ({ payload: { status: true, data: { transfer_code: "TRF_held", reference: "r", status: "success", amount: 5_000, currency: "ZAR" } } });
+  const outcome = await transfers.finalizeTransfer("TRF_held", "123456");
+  assert.equal(sent[0].path, "/transfer/finalize_transfer");
+  assert.equal(sent[0].body?.transfer_code, "TRF_held");
+  assert.equal(sent[0].body?.otp, "123456");
+  assert.equal(transfers.payoutStatusFor(outcome.status), "RECORDED");
+});
+
+test("something that is not a pin never reaches the provider", async () => {
+  reset();
+  for (const bad of ["", "12", "abcdef", "12345678901", "1234 5678"]) {
+    await assert.rejects(() => transfers.finalizeTransfer("TRF_held", bad), /one-time pin is 4 to 10 digits/, bad);
+  }
+  assert.equal(sent.length, 0);
+});
+
+test("a pin can be sent again for the one that arrived too late", async () => {
+  reset();
+  reply = () => ({ payload: { status: true, data: {} } });
+  await transfers.resendTransferOtp("TRF_held");
+  assert.equal(sent[0].path, "/transfer/resend_otp");
+  assert.equal(sent[0].body?.transfer_code, "TRF_held");
+  assert.equal(sent[0].body?.reason, "resend_otp");
+});
+
+test("a refused pin leaves the transfer unresolved rather than written off", async () => {
+  reset();
+  reply = () => ({ status: 400, payload: { status: false, message: "Invalid OTP" } });
+  await assert.rejects(() => transfers.finalizeTransfer("TRF_held", "000000"));
+  // Writing it off would let the same money be sent a second time; treating it
+  // as sent would lose it. It stays pending, which is what the route does.
+  assert.equal(transfers.payoutStatusFor("otp"), "PENDING");
+});

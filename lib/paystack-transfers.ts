@@ -217,3 +217,36 @@ export async function readTransferEvent(event: { event?: string; data?: Record<s
     amountCents: confirmed.amountCents,
   };
 }
+
+/**
+ * Finish a transfer the provider is holding for a one-time pin.
+ *
+ * THE PIN IS NEVER STORED AND NEVER LOGGED. It is a second factor: writing it
+ * down anywhere the secret key already lives would make it the same factor.
+ * It exists in this process for one request, like the account number in
+ * createRecipient, and for the same reason this file carries no log line.
+ *
+ * Keeping Transfers OTP switched on is a real choice, not a misconfiguration --
+ * it is what stops a leaked key emptying the balance on its own. So this path
+ * is supported properly rather than treated as something to work around.
+ */
+export async function finalizeTransfer(transferCode: string, otp: string): Promise<TransferOutcome> {
+  assertEnabled();
+  if (!/^[0-9]{4,10}$/.test(otp.trim())) {
+    throw new Error("A one-time pin is 4 to 10 digits.");
+  }
+  const data = await paystackRequest<Parameters<typeof readTransfer>[0]>("/transfer/finalize_transfer", {
+    transfer_code: transferCode,
+    otp: otp.trim(),
+  });
+  return readTransfer(data);
+}
+
+/** Send the pin again, for the one that arrived too late or not at all. */
+export async function resendTransferOtp(transferCode: string): Promise<void> {
+  assertEnabled();
+  await paystackRequest<unknown>("/transfer/resend_otp", {
+    transfer_code: transferCode,
+    reason: "resend_otp",
+  });
+}

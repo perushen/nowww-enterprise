@@ -449,3 +449,80 @@ test("no variable's value is ever returned, only whether it is set", async () =>
   const body = await (await route.GET(get("/api/admin/payouts"))).text();
   assert.ok(!body.includes("sk_test_payout_routes"), "a key value reached the response");
 });
+
+/** Release a held transfer the way the screen does. */
+const finalizeRoute = await import("../app/api/admin/payouts/finalize/route");
+
+test("a transfer held for a pin keeps the provider's handle", async () => {
+  reset();
+  await registerAccount();
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_held", reference: "r", status: "otp", amount: 10_000, currency: "ZAR" } } });
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  // Stored even though the transfer has not settled. Without it the payment is
+  // unreconcilable in the provider's dashboard and impossible to finish.
+  assert.equal(payouts[0].transferCode, "TRF_held");
+  assert.equal(payouts[0].status, "PENDING");
+});
+
+test("a pin releases the payment and only then is it paid", async () => {
+  reset();
+  await registerAccount();
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_held", reference: "r", status: "otp", amount: 10_000, currency: "ZAR" } } });
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_held", reference, status: "success", amount: 10_000, currency: "ZAR" } } });
+  const res = await finalizeRoute.POST(post("/api/admin/payouts/finalize", { reference, otp: "123456" }));
+  assert.equal(res.status, 200);
+  assert.equal(payouts[0].status, "RECORDED");
+});
+
+test("a refused pin leaves the money unsent and unpaid, not written off", async () => {
+  reset();
+  await registerAccount();
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_held", reference: "r", status: "otp", amount: 10_000, currency: "ZAR" } } });
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+
+  providerReply = () => ({ status: 400, payload: { status: false, message: "Invalid OTP" } });
+  const res = await finalizeRoute.POST(post("/api/admin/payouts/finalize", { reference, otp: "000000" }));
+  assert.equal(res.status, 502);
+  // Writing it off would let the same money be sent again; marking it paid would
+  // lose it. It stays pending.
+  assert.equal(payouts[0].status, "PENDING");
+});
+
+test("a pin cannot be tried against a payment that is already settled", async () => {
+  reset();
+  await registerAccount();
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_1", reference: "r", status: "success", amount: 10_000, currency: "ZAR" } } });
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+  assert.equal(payouts[0].status, "RECORDED");
+
+  sent = [];
+  const res = await finalizeRoute.POST(post("/api/admin/payouts/finalize", { reference, otp: "123456" }));
+  assert.equal(res.status, 409);
+  assert.equal(sent.length, 0, "the provider must not be asked about a settled payment");
+});
+
+test("the pin endpoint is behind the admin guard and refuses a non-pin", async () => {
+  reset();
+  for (const who of ["", "nosy"]) {
+    assert.ok([401, 403].includes((await finalizeRoute.POST(post("/api/admin/payouts/finalize", { reference: "x", otp: "123456" }, who))).status));
+  }
+  assert.equal((await finalizeRoute.POST(post("/api/admin/payouts/finalize", { reference: "nope", otp: "123456" }))).status, 404);
+});
+
+test("the pin is never echoed back", async () => {
+  reset();
+  await registerAccount();
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_held", reference: "r", status: "otp", amount: 10_000, currency: "ZAR" } } });
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_held", reference, status: "success", amount: 10_000, currency: "ZAR" } } });
+  const text = await (await finalizeRoute.POST(post("/api/admin/payouts/finalize", { reference, otp: "987654" }))).text();
+  assert.ok(!text.includes("987654"), `the pin reached the response: ${text}`);
+  // Nor is it kept on the row.
+  assert.ok(!JSON.stringify(payouts[0]).includes("987654"));
+});

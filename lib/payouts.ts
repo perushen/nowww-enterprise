@@ -334,6 +334,25 @@ export function transferReference() {
 }
 
 /**
+ * Keep the provider's handle for a transfer that has not finished.
+ *
+ * Written separately from settling, because a transfer can be accepted and still
+ * be going nowhere -- an account with Transfers OTP on answers "otp" and waits
+ * for a pin. Storing the code only on settlement, which is what this did at
+ * first, left exactly those rows with nothing to reconcile against the
+ * provider's dashboard and nothing to finish them with.
+ *
+ * Only ever touches a PENDING row, so a late call cannot relabel a settled one.
+ */
+export async function recordTransferCode(reference: string, transferCode: string) {
+  if (!transferCode.trim()) return { count: 0 };
+  return prisma.payout.updateMany({
+    where: { reference: reference.trim(), status: "PENDING" },
+    data: { transferCode: transferCode.trim() },
+  });
+}
+
+/**
  * Record what the provider says became of a transfer.
  *
  * Only ever moves a PENDING row, and only to a settled state. A webhook that

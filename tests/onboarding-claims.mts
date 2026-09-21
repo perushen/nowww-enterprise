@@ -157,3 +157,18 @@ test("and says so when there is no letter to read", () => {
   assert.match(payoutsScreen, /bankLetterAt/);
   assert.match(payoutsScreen, /not uploaded a bank confirmation letter/i);
 });
+
+test("the payouts screen asks for the one-time pin rather than sending the operator away", () => {
+  // Keeping Transfers OTP on is a deliberate defence: the secret key alone
+  // cannot empty the balance. That only survives if the flow is usable here.
+  assert.match(payoutsScreen, /payouts\/finalize/);
+  assert.match(payoutsScreen, /Release payment/);
+  assert.match(payoutsScreen, /Send a new pin/);
+});
+
+test("the pin is cleared on every outcome and never persisted", () => {
+  // A second factor sitting in a browser tab beside a signed-in admin session
+  // is not a second factor.
+  assert.match(payoutsScreen, /setPin\(""\)/);
+  assert.ok(!/localStorage|sessionStorage/.test(payoutsScreen));
+});

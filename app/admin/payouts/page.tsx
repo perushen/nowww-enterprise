@@ -46,6 +46,9 @@ type Party = {
   bankLetterAt: string | null;
 };
 
+/** A transfer the provider is holding for a one-time pin. */
+type AwaitingPin = { reference: string; amountCents: number } | null;
+
 type Payout = {
   id: string;
   recipient: string;
@@ -253,6 +256,8 @@ function PartyCard({
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [awaitingPin, setAwaitingPin] = useState<AwaitingPin>(null);
+  const [pin, setPin] = useState("");
 
   // Bank details, read off the applicant's uploaded letter. Held only long
   // enough to post: never put in component state that outlives the request.
@@ -311,13 +316,20 @@ function PartyCard({
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "The payout was not made");
-      setResult(
-        body.needsProviderOtp
-          ? "The provider is waiting for a one-time pin, so this will not move on its own. Finish it in the provider dashboard, or switch Transfers OTP off."
-          : rail === "TRANSFER"
+      if (body.needsProviderOtp) {
+        // Not a failure and not a payment in progress: it will not move until a
+        // pin is entered. Keeping Transfers OTP on is a deliberate defence, so
+        // the pin is asked for here rather than sending an operator to somebody
+        // else's dashboard.
+        setAwaitingPin({ reference: body.payout.reference, amountCents: body.payout.amountCents });
+        setResult("A one-time pin has been sent. Enter it below to release this payment.");
+      } else {
+        setResult(
+          rail === "TRANSFER"
             ? "Sent. It stays as moving until the provider confirms it."
             : "Recorded.",
-      );
+        );
+      }
       setAmount("");
       setReference("");
       setNote("");
@@ -325,6 +337,40 @@ function PartyCard({
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "The payout was not made");
     } finally {
+      setBusy(null);
+    }
+  }
+
+  /**
+   * Release a transfer the provider is holding.
+   *
+   * The pin is posted and never kept: it is the second factor, and a second
+   * factor sitting in a browser tab next to a signed-in admin session is not
+   * one. Cleared on every outcome, including a refusal.
+   */
+  async function releaseWithPin(resend = false) {
+    if (!awaitingPin) return;
+    setBusy(key + "pin");
+    setProblem(null);
+    try {
+      const res = await fetch("/api/admin/payouts/finalize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference: awaitingPin.reference, ...(resend ? { resend: true } : { otp: pin.trim() }) }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || "That pin was not accepted");
+      if (resend) {
+        setResult("A new pin has been sent.");
+        return;
+      }
+      setAwaitingPin(null);
+      setResult(body.status === "RECORDED" ? "Released. The provider has taken it." : "The provider refused it.");
+      onDone();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "That pin was not accepted");
+    } finally {
+      setPin("");
       setBusy(null);
     }
   }
@@ -519,6 +565,36 @@ function PartyCard({
               Record payment
             </Button>
           </div>
+
+          {awaitingPin && (
+            <div className="space-y-2 rounded-xl border border-amber-400/40 bg-amber-400/10 p-3">
+              <p className="text-xs font-semibold text-warning">
+                Waiting for a one-time pin · {rands(awaitingPin.amountCents)}
+              </p>
+              <p className="text-[11px] text-muted">
+                Your payment provider sent a pin to the account owner. This payment does not move until it is
+                entered. It is not stored anywhere.
+              </p>
+              <input
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={10}
+                placeholder="One-time pin"
+                className="w-full rounded-lg border border-foreground/10 bg-background/40 px-3 py-2 text-sm tracking-widest outline-none focus:border-primary/40"
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={busy !== null || pin.trim().length < 4} onClick={() => void releaseWithPin()}>
+                  {busy === key + "pin" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Release payment
+                </Button>
+                <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void releaseWithPin(true)}>
+                  Send a new pin
+                </Button>
+              </div>
+            </div>
+          )}
 
           {problem && <p className="text-xs text-danger" role="alert">{problem}</p>}
           {result && <p className="text-xs text-primary">{result}</p>}

@@ -6,7 +6,7 @@ import { enforceShared } from "@/lib/rate-limit-store";
 import { paymentProvider, paystackMode, transfersConfigured } from "@/lib/env";
 import {
   PayoutError, beginTransferPayout, owedToDriver, owedToMerchant,
-  payoutRecipientFor, recordPayout, settleTransferPayout,
+  payoutRecipientFor, recordPayout, recordTransferCode, settleTransferPayout,
 } from "@/lib/payouts";
 import { TransfersUnavailable, initiateTransfer, payoutStatusFor } from "@/lib/paystack-transfers";
 
@@ -258,6 +258,9 @@ async function _post(req: Request) {
       reason: actor === "MERCHANT" ? "nowww merchant payout" : "nowww General payout",
     });
     const status = payoutStatusFor(outcome.status);
+    // Kept whatever the status, so a transfer waiting for a pin can still be
+    // found in the provider's dashboard and finished from here.
+    if (outcome.transferCode) await recordTransferCode(pending.reference, outcome.transferCode);
     if (status !== "PENDING") {
       await settleTransferPayout({
         reference: pending.reference, status,
