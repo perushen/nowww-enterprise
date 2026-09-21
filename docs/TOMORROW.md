@@ -122,4 +122,28 @@ about held payouts that have no transfer code, which were previously the only
 rows it never checked; and the Release button asks Paystack before freeing
 money, refusing only when the provider confirms the money has already gone.
 
-829 tests, CI green, merged as #7.
+**And cancelling an order no longer makes its money payable.** Allocations are
+posted when money arrives, so a paid order that is cancelled still carries the
+merchant's goods value, and its reversal is only written when a refund
+processes. The balance treated every non-in-progress state as settled, so
+cancelling an order did not hold its money -- it released it. Measured: R0 ready
+before the cancellation, R150 after. Both cancellation paths request a refund
+whenever the booking is PAID, so there is no case where this was correct.
+
+## The shape both faults shared, for whoever reads this next
+
+Each was a state assumed to be settled that was not: a lost reply read as a
+definite refusal, and a cancelled order read as a finished one. Both released
+money that should have been held, and neither was reachable by any test that
+existed, because in isolation each line looked right -- the fault was in what
+the code assumed about a state it never checked.
+
+Everything else was swept for the same shape and came back clean. The charge
+path, the refund path and driver dispatch all use an atomic conditional claim
+and all refuse to act on an ambiguous provider answer; the ledger is idempotent
+on a globally unique reference, and its zero-sum invariant is asserted in nine
+places across the verification scripts. The payout module was the one place
+that had drifted from the conventions the rest of the codebase keeps.
+
+829 tests, 205 database-backed checks, CI green. #7 is merged; the
+cancellation fix is on the branch after it.
