@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { appUrl, paymentMode, paymentProvider } from "@/lib/env";
 import { getErrorMessage } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
+import { enforceShared } from "@/lib/rate-limit-store";
 import {
   availablePaymentProviders,
   createStripeCheckout,
@@ -53,7 +54,7 @@ const _post = async (req: Request) => {
     const identity = await resolveIdentity(req);
     if (!identity) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     // Each attempt opens a provider session.
-    const limited = enforce(req, "checkout", identity.userId, "Too many payment attempts. Wait a moment and try again.");
+    const limited = await enforceShared(req, "checkout", identity.userId, "Too many payment attempts. Wait a moment and try again.");
     if (limited) return limited;
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },

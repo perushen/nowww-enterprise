@@ -351,14 +351,29 @@ test("a queue nobody is collecting is reported as a stalled worker", async () =>
   reset();
   const now = new Date();
   await queue.queueNotificationDelivery("n1", "customer");
-  for (const row of deliveries) row.createdAt = new Date(now.getTime() - 20 * 60_000);
+  // nextAttemptAt as well as createdAt. queueNotificationDelivery stamps
+  // nextAttemptAt with its own `new Date()`, which is captured after this
+  // test's `now`; if the clock ticks in between, the row reads as scheduled
+  // for the future, deliveryHealth filters it out as not yet due, and the
+  // assertion below fails for a reason that has nothing to do with stalling.
+  // That was an intermittent failure in the full suite — roughly one run in
+  // three — and deterministic once a five millisecond gap was forced.
+  const queuedAt = new Date(now.getTime() - 20 * 60_000);
+  for (const row of deliveries) {
+    row.createdAt = queuedAt;
+    row.nextAttemptAt = queuedAt;
+  }
 
   const stalled = await queue.deliveryHealth(now);
   assert.equal(stalled.workerStalled, true);
   assert.equal(stalled.oldestDueAgeSeconds, 1200);
 
   // A worker that is running keeps the backlog young, and says so.
-  for (const row of deliveries) row.createdAt = new Date(now.getTime() - 30_000);
+  const recently = new Date(now.getTime() - 30_000);
+  for (const row of deliveries) {
+    row.createdAt = recently;
+    row.nextAttemptAt = recently;
+  }
   assert.equal((await queue.deliveryHealth(now)).workerStalled, false);
 
   // Nothing queued is not a stall.

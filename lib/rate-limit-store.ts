@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { consume, type Policy, type Verdict } from "@/lib/rate-limit";
+import { POLICIES, callerKey, consume, type Policy, type Verdict } from "@/lib/rate-limit";
+import { jsonError } from "@/lib/api";
 import { getErrorReason, logEvent, newRequestId } from "@/lib/observability";
 
 /**
@@ -119,4 +120,34 @@ export async function sweepExpired(now = new Date()): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+/**
+ * Apply a policy against the shared counter.
+ *
+ * Deliberately lives here rather than beside `enforce` in lib/rate-limit.ts:
+ * the store already imports the policies and the in-process fallback from
+ * there, and putting this the other way round would make the two modules
+ * import each other.
+ *
+ * Same shape as `enforce`, so a handler still reads as
+ * `const limited = await enforceShared(...); if (limited) return limited;`
+ */
+export async function enforceShared(
+  req: Request,
+  name: keyof typeof POLICIES,
+  actorId?: string | null,
+  message?: string,
+) {
+  const policy = POLICIES[name];
+  const verdict = await consumeShared(`${name}:${callerKey(req, actorId)}`, policy);
+  if (verdict.allowed) return null;
+
+  const response = jsonError(
+    message || "Too many requests. Wait a moment and try again.",
+    429,
+    { retryAfterSeconds: verdict.retryAfterSeconds },
+  );
+  response.headers.set("Retry-After", String(verdict.retryAfterSeconds));
+  return response;
 }

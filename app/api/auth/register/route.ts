@@ -6,12 +6,13 @@ import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import { validSouthAfricanPhone } from "@/lib/auth/profile-validation";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { enforce } from "@/lib/rate-limit";
+import { enforceShared } from "@/lib/rate-limit-store";
 import type { Prisma, Role, ServiceType } from "@prisma/client";
 export const runtime="nodejs";
 export async function POST(req:Request){
  // Anonymous, so counted by forwarded address. Sign-up sends verification mail
  // to an address the caller chose, and that is worth flooding.
- const limited=enforce(req,"auth",null,"Too many sign-up attempts. Wait a few minutes and try again.");if(limited)return limited;
+ const limited=await enforceShared(req,"auth",null,"Too many sign-up attempts. Wait a few minutes and try again.");if(limited)return limited;
  // Fail closed before touching account data when the auth service is unconfigured.
  if(!hasSupabase()&&!isLocalDemoAllowed())return NextResponse.json({error:"Authentication unavailable"},{status:503});
  let body;try{body=await req.json();}catch{return NextResponse.json({error:"Invalid JSON"},{status:400});}

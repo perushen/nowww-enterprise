@@ -2,6 +2,7 @@ import { resolveIdentity } from "@/lib/auth/identity";
 import { prepareTransport, signTransport } from "@/lib/transport";
 import { jsonError,jsonOk } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
+import { enforceShared } from "@/lib/rate-limit-store";
 import { observed } from "@/lib/observed-route";
 import { ValidationError, only, readJsonObject } from "@/lib/validate";
 import { getErrorReason, logEvent } from "@/lib/observability";
@@ -9,7 +10,7 @@ export const runtime="nodejs";
 const _post = async (req:Request) => {
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Sign in to get a confirmed quote.",401);
  // Every quote is a billed Mapbox route.
- const limited=enforce(req,"routing",actor.userId,"You have requested a lot of fares. Wait a moment and try again.");if(limited)return limited;
+ const limited=await enforceShared(req,"routing",actor.userId,"You have requested a lot of fares. Wait a moment and try again.");if(limited)return limited;
  try{
    const body=await readJsonObject(req);
    only(body,["pickup","dropoff","service","productId"]);

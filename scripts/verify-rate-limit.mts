@@ -122,9 +122,34 @@ try {
   for (let i = 0; i < 3; i++) consume(fallbackKey, { limit: 3, windowMs: 60_000 });
   const exhausted = consume(fallbackKey, { limit: 3, windowMs: 60_000 });
   check("the in-process limiter still refuses once its own allowance is spent", exhausted.allowed === false);
+
+  // ------------------------------------------------- what a route actually gets
+  // enforceShared returns null to proceed and a Response to refuse. A dropped
+  // `await` would make it return a Promise, which is truthy, so every request
+  // would be "refused" with something that is not a response. The static
+  // tripwire in tests/rate-limit-adoption.mts guards the call sites; this
+  // checks the contract those call sites rely on.
+  const { enforceShared } = await import("../lib/rate-limit-store");
+  const routeKey = key("route");
+  const request = new Request("https://nowww.invalid/api/thing", {
+    headers: { "x-forwarded-for": routeKey },
+  });
+  const first = await enforceShared(request, "checkout", null);
+  check("a caller within the policy is waved through with null", first === null);
+
+  let refusal: Response | null = null;
+  for (let i = 0; i < 20; i++) {
+    refusal = await enforceShared(request, "checkout", null);
+    if (refusal) break;
+  }
+  check("a caller over the policy gets a real Response", refusal instanceof Response);
+  check("and it is a 429", refusal?.status === 429);
+  check("carrying a Retry-After header a client can honour", Boolean(refusal?.headers.get("Retry-After")));
 } finally {
   if (keys.length) {
     await prisma.rateLimitCounter.deleteMany({ where: { key: { in: keys } } });
+    // enforceShared prefixes the policy name onto the caller key.
+    await prisma.rateLimitCounter.deleteMany({ where: { OR: keys.map((k) => ({ key: { contains: k } })) } });
   }
   await prisma.$disconnect();
 }
