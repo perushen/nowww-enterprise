@@ -28,9 +28,26 @@ test("malformed, unsupported and provider-error callbacks never authenticate", a
   }
 });
 test("callbacks reject unverified identities and missing sessions and restrict redirects", async () => {
-  for(const data of [{session:null,user:{email_confirmed_at:"date"}},{session:{},user:{}}]) {
-    assert.match(await authCallbackDestination(new URLSearchParams("code=x"),client({data,error:null}).auth),/error=auth/);
-  }
+  // No session at all: nothing was established, and there is nothing to say
+  // beyond that it failed.
+  assert.match(
+    await authCallbackDestination(new URLSearchParams("code=x"),
+      client({ data: { session: null, user: { email_confirmed_at: "date" } }, error: null }).auth),
+    /error=auth/);
+
+  /**
+   * A session, but no verified email. Still refused -- that check is what
+   * stops an unverified address landing on somebody else's account -- but
+   * reported as its own cause, because it is the one an operator would
+   * otherwise misdiagnose. X routinely returns no email, so this failure means
+   * a provider scope, not a wrong client secret.
+   */
+  assert.match(
+    await authCallbackDestination(new URLSearchParams("code=x"),
+      client({ data: { session: {}, user: {} }, error: null }).auth),
+    /error=email/);
+  assert.ok(callbackErrorMessage("email"), "the email refusal has no message");
+  assert.match(String(callbackErrorMessage("email")), /verified email/);
   assert.equal(await authCallbackDestination(new URLSearchParams({code:"x",next:"https://evil.invalid"}),client().auth),"/auth/complete?next=%2F");
 });
 test("expired links and missing PKCE browser state have actionable errors", async () => {

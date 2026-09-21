@@ -14,6 +14,9 @@ export function authMessage(error: unknown): string {
 export function callbackErrorMessage(code: string | null): string | null {
   if (code === "expired") return "This sign-in link has expired or was already used. Request a new link.";
   if (code === "browser") return "Open the newest sign-in link in the same browser where you requested it, or request a new link here.";
+  // The provider signed them in but gave us no verified email address. X does
+  // this routinely; there is nothing the customer can do about it from here.
+  if (code === "email") return "That provider did not share a verified email address, which this account needs. Sign in with email instead, or use Google or Apple.";
   if (code) return "We couldn't verify this sign-in link. Request a new link and try again.";
   return null;
 }
