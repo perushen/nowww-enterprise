@@ -94,9 +94,18 @@ Object.assign(globalThis, {
         return row;
       },
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        // `status` arrives either as a value or as `{ in: [...] }`, because
+        // reversePayout matches RECORDED and PENDING. A stub that only
+        // understood the scalar form silently matched nothing.
+        const matches = (status: unknown) => {
+          if (!where.status) return true;
+          const wanted = where.status as { in?: unknown[] } | string;
+          if (typeof wanted === "object" && Array.isArray(wanted.in)) return wanted.in.includes(status);
+          return status === wanted;
+        };
         let count = 0;
         for (const p of payouts) {
-          if (p.reference === where.reference && (!where.status || p.status === where.status)) {
+          if (p.reference === where.reference && matches(p.status)) {
             Object.assign(p, data); count++;
           }
         }
@@ -525,4 +534,68 @@ test("the pin is never echoed back", async () => {
   assert.ok(!text.includes("987654"), `the pin reached the response: ${text}`);
   // Nor is it kept on the row.
   assert.ok(!JSON.stringify(payouts[0]).includes("987654"));
+});
+
+const reverseRoute = await import("../app/api/admin/payouts/reverse/route");
+
+test("a stuck payment can be released, but only with a reason", async () => {
+  reset();
+  await registerAccount();
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_lost", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } });
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+
+  // No reason, and a reason too short to be one.
+  for (const reason of [undefined, "", "lost"]) {
+    const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", { reference, reason }));
+    assert.equal(res.status, 400, String(reason));
+    assert.equal(payouts[0].status, "PENDING");
+  }
+
+  const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", {
+    reference, reason: "Paystack dashboard has no record of this transfer",
+  }));
+  assert.equal(res.status, 200);
+  assert.equal(payouts[0].status, "REVERSED");
+  // Who released it and why, because this is the one action that makes money
+  // payable again on nothing but an assertion.
+  assert.match(String(payouts[0].note), /ops@nowww\.invalid/);
+  assert.match(String(payouts[0].note), /no record/);
+});
+
+test("releasing a stuck payment makes the money payable again", async () => {
+  reset();
+  await registerAccount();
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_lost", reference: "r", status: "pending", amount: 30_000, currency: "ZAR" } } });
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 30_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+
+  let body = await json(await route.GET(get("/api/admin/payouts")));
+  let merchant = (body.parties as unknown as Array<{ id: string; balance: Row }>).find((p) => p.id === "ven1")!;
+  assert.equal(merchant.balance.readyCents, 20_000, "frozen while it is moving");
+
+  await reverseRoute.POST(post("/api/admin/payouts/reverse", { reference, reason: "Never reached the provider" }));
+  body = await json(await route.GET(get("/api/admin/payouts")));
+  merchant = (body.parties as unknown as Array<{ id: string; balance: Row }>).find((p) => p.id === "ven1")!;
+  assert.equal(merchant.balance.readyCents, 50_000, "released");
+  assert.equal(merchant.balance.paidCents, 0, "and never counted as paid");
+});
+
+test("releasing twice is inert, and a stranger cannot release at all", async () => {
+  reset();
+  await registerAccount();
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_lost", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } });
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+  const reason = "Confirmed with the bank that nothing left";
+
+  assert.equal((await reverseRoute.POST(post("/api/admin/payouts/reverse", { reference, reason }))).status, 200);
+  const second = await reverseRoute.POST(post("/api/admin/payouts/reverse", { reference, reason }));
+  assert.equal(second.status, 200);
+  assert.equal((await json(second)).alreadyReversed as unknown as boolean, true);
+
+  for (const who of ["", "nosy", "shopowner"]) {
+    const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", { reference, reason }, who));
+    assert.ok([401, 403].includes(res.status), `${who}: ${res.status}`);
+  }
 });

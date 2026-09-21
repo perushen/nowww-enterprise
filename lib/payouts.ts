@@ -195,7 +195,11 @@ export async function recordPayout(input: PayoutRecord) {
  */
 export async function reversePayout(reference: string, note?: string) {
   const updated = await prisma.payout.updateMany({
-    where: { reference, status: "RECORDED" },
+    // PENDING as well as RECORDED, and that is the important half: a transfer
+    // the provider never resolves is not payable again, so without this a
+    // merchant's money could be frozen with nothing able to release it. An
+    // already REVERSED row is left alone, so a second attempt is inert.
+    where: { reference, status: { in: ["RECORDED", "PENDING"] } },
     data: { status: "REVERSED", note: note ?? null },
   });
   return updated.count > 0;

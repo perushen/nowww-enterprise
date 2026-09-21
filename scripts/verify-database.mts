@@ -642,6 +642,31 @@ try {
   } catch (err) { noOperator = err instanceof Error ? err.message : String(err); }
   check("and one nobody is accountable for is refused", /who entered it/i.test(noOperator), noOperator);
 
+  // THE FROZEN MONEY. A transfer the provider never resolves stays PENDING, and
+  // PENDING is not payable again -- correct while it is moving, wrong forever. If
+  // nothing could release it, that merchant's money would be stuck with no way
+  // out, so this is the escape hatch and it has to work on a PENDING row.
+  const frozen = await payouts.beginTransferPayout({
+    recipient: "MERCHANT", vendorId: payVendor.id, amountCents: 7_000,
+    recipientCode: `RCP_${tag}_new`, recordedById: operatorId,
+  });
+  created.payouts.push(frozen.reference);
+  owed = await payouts.owedToMerchant(payVendor.id);
+  const frozenReady = owed.readyCents;
+  eq("a transfer nobody resolves holds the money", owed.inFlightCents, 7_000);
+
+  const frozenReleased = await payouts.reversePayout(frozen.reference, "Provider has no record of it");
+  check("an operator can release it", frozenReleased);
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("and the money becomes payable again", owed.readyCents, frozenReady + 7_000);
+  eq("without being counted as paid", owed.inFlightCents, 0);
+
+  // Releasing twice must not double anything: the row is already REVERSED.
+  const frozenAgain = await payouts.reversePayout(frozen.reference, "second attempt");
+  check("releasing it twice changes nothing", !frozenAgain);
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("so the balance is unchanged by the second attempt", owed.readyCents, frozenReady + 7_000);
+
   // The books, again. A transfer is still not a ledger entry.
   eq("transfers did not disturb the booking ledger", await ledger.bookingLedgerBalance(ride.id), 0);
 } catch (error) {
