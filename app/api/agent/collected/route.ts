@@ -3,10 +3,21 @@ import { resolveIdentity } from "@/lib/auth/identity";
 import { jsonError, jsonOk } from "@/lib/api";
 import { createNotification } from "@/lib/notifications";
 import { recordBookingEvent } from "@/lib/booking-events";
+import { observed } from "@/lib/observed-route";
+import { enforceShared } from "@/lib/rate-limit-store";
 export const runtime = "nodejs";
-export async function POST(req: Request) {
+
+/**
+ * Confirming a collection completes a booking, posts to the ledger and earns
+ * reward credit. It had no limit and no request id: a failure here was a line
+ * in the log with nothing to tie it to the request that caused it, on a path
+ * that moves money.
+ */
+const _post = async (req: Request) => {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Unauthorized",401);
+  const limited = await enforceShared(req, "claim", identity.userId);
+  if (limited) return limited;
   try {
     const body = await req.json();
     if (typeof body?.bookingId !== "string" || body.confirmed !== true) return jsonError("Confirm that you have collected this order",400);
@@ -33,4 +44,6 @@ export async function POST(req: Request) {
     return jsonOk({ok:true});
   } catch { return jsonError("Could not confirm collection",400); }
 }
+
+export const POST = observed("/api/agent/collected", _post);
 

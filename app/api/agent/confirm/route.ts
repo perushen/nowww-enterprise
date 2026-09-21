@@ -3,12 +3,25 @@ import { CommerceError, confirmQuote, verifyQuote } from "@/lib/agent-commerce";
 import { jsonError, jsonOk } from "@/lib/api";
 import { hasPayments } from "@/lib/env";
 import { observed } from "@/lib/observed-route";
+import { enforceShared } from "@/lib/rate-limit-store";
 import { ValidationError, only, readJsonObject } from "@/lib/validate";
 import { getErrorReason, logEvent } from "@/lib/observability";
 export const runtime = "nodejs";
 const _post = async (req: Request, _context: unknown, requestId: string) => {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Sign in to place your order.", 401);
+  /**
+   * The quote step is limited and this one was not, which is the wrong way
+   * round: quoting reads a catalogue, confirming writes a booking, posts to the
+   * ledger and starts a payment. The tighter of the two belongs here.
+   *
+   * Shared rather than in-process, because on a serverless deployment a
+   * per-instance counter means the effective limit is the policy times however
+   * many instances the caller's own traffic caused to exist.
+   */
+  const limited = await enforceShared(req, "checkout", identity.userId,
+    "You have placed a lot of orders just now. Wait a moment and try again.");
+  if (limited) return limited;
   try {
     const body = await readJsonObject(req);
     only(body, ["token", "confirmed"]);
