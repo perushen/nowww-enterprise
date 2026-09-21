@@ -102,6 +102,26 @@ async function main() {
         if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
       end $$`);
 
+    /**
+     * Supabase's default privileges, which are the whole reason 003 exists.
+     *
+     * A Supabase project ships with
+     *
+     *     alter default privileges in schema public
+     *       grant all on functions to anon, authenticated, service_role;
+     *
+     * so every `create or replace function` hands `anon` its OWN grant on top of
+     * the one it inherits from PUBLIC. 002 revokes from PUBLIC, which on a plain
+     * PostgreSQL is sufficient and provably so -- and on Supabase leaves the
+     * direct grant in place, so the helpers stay callable before sign-in.
+     *
+     * Without this line the fixture is a plain PostgreSQL, every check below
+     * passes, and the bug ships. It did: `mode=apply` against the real project
+     * reported callable_by_anon for both helpers after applying 001 and 002
+     * cleanly. This makes the disposable database resemble the one that matters.
+     */
+    await admin.query(`alter default privileges in schema public grant execute on functions to anon`);
+
     await admin.query(`drop table if exists public.profiles cascade`);
 
     // ---- 001 alone: the defect, executed rather than described -------------
@@ -132,6 +152,7 @@ async function main() {
 
     // ---- 002 on top: the fix ----------------------------------------------
     await admin.query(migration("002_profiles_rls_recursion_fix.sql"));
+    await admin.query(migration("003_revoke_anon_execute.sql"));
 
     await client.query("begin");
     await asUser(client, ALICE, async () => {
@@ -297,6 +318,7 @@ async function main() {
     await admin.query(`drop function if exists public.is_admin()`);
     await admin.query(`drop function if exists public.my_role()`);
     await admin.query(`drop function if exists public.handle_new_user() cascade`);
+    await admin.query(`alter default privileges in schema public revoke execute on functions from anon`).catch(() => {});
     await admin.query(`drop schema if exists auth cascade`);
     await admin.end();
   }
