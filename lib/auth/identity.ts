@@ -12,6 +12,17 @@ export type Identity = {
   phone: string;
   role: AppRole;
   mode: "supabase" | "demo";
+  /**
+   * The auth service's own id for this person, when there is one.
+   *
+   * Needed because a document's storage path must begin with `auth.uid()` for
+   * the bucket policies to match it, and that is this value -- not `userId`,
+   * which is our cuid. Using the cuid would produce a folder nobody could read
+   * from, its owner included, and the failure would look like a permissions bug
+   * rather than the mismatch it is. Null in demo mode, where there is no auth
+   * service and therefore no storage either.
+   */
+  supabaseId: string | null;
 };
 
 /** A verified Supabase subject only becomes an actor if we know them locally. */
@@ -25,6 +36,7 @@ async function actorForSubject(subjectId: string): Promise<Identity | null> {
     phone: record.phone,
     role: record.role as AppRole,
     mode: "supabase",
+    supabaseId: record.supabaseId,
   };
 }
 
@@ -96,6 +108,7 @@ export async function resolveIdentity(req: Request): Promise<Identity | null> {
         phone: record.phone,
         role: record.role as AppRole,
         mode: "demo",
+        supabaseId: record.supabaseId,
       };
     }
   }
@@ -110,6 +123,7 @@ export async function resolveIdentity(req: Request): Promise<Identity | null> {
         phone: record.phone,
         role: record.role as AppRole,
         mode: "demo",
+        supabaseId: record.supabaseId,
       };
     }
   }

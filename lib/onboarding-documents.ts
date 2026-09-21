@@ -117,3 +117,62 @@ export function displayName(raw: unknown): string | null {
   const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, "").replace(/[/\\]/g, " ").trim();
   return cleaned ? cleaned.slice(0, 120) : null;
 }
+
+export type ParsedPath = {
+  ownerId: string;
+  kind: string;
+  fileName: string;
+  extension: string;
+};
+
+/**
+ * Read a path back apart.
+ *
+ * The client reports what it uploaded, and the server issued that path a moment
+ * earlier -- but nothing stops a client reporting a different one. Rather than
+ * trusting the reported `kind` and `contentType` fields alongside the path, they
+ * are checked against the path itself, which is the thing storage actually holds.
+ * A mismatch means the report is not about the upload.
+ */
+export function parseStoragePath(raw: unknown): ParsedPath | null {
+  if (typeof raw !== "string" || !raw || raw.includes("..") || raw.startsWith("/")) return null;
+  const parts = raw.split("/");
+  if (parts.length !== 3) return null;
+  const [ownerId, kind, fileName] = parts;
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(ownerId)) return null;
+  if (!/^[a-z]{2,20}$/.test(kind)) return null;
+  const match = /^([0-9a-f-]{36})\.([a-z0-9]{2,5})$/.exec(fileName);
+  if (!match) return null;
+  return { ownerId, kind, fileName, extension: match[2] };
+}
+
+/**
+ * Everything that must be true about a reported upload, in one place.
+ *
+ * Returns the parsed path so a caller cannot accept the checks and then use the
+ * raw string it was handed. Throws a DocumentError, whose message is written for
+ * the applicant reading it.
+ */
+export function assertReportedUpload(input: {
+  ownerId: string;
+  role: "DRIVER" | "VENDOR";
+  kind: unknown;
+  contentType: unknown;
+  sizeBytes: unknown;
+  storagePath: unknown;
+}): ParsedPath & { contentType: string; sizeBytes: number } {
+  const kind = assertKind(input.role, input.kind);
+  const contentType = assertContentType(input.contentType);
+  const sizeBytes = assertSize(input.sizeBytes);
+
+  const parsed = parseStoragePath(input.storagePath);
+  // One message for every shape of wrongness. Telling a caller which part of a
+  // path it got wrong is telling it how to construct a better guess.
+  const wrong = new DocumentError("That upload could not be matched to this application. Try uploading it again.");
+  if (!parsed) throw wrong;
+  if (!pathBelongsTo(input.ownerId, input.storagePath)) throw wrong;
+  if (parsed.kind !== kind) throw wrong;
+  if (parsed.extension !== ALLOWED[contentType]) throw wrong;
+
+  return { ...parsed, contentType, sizeBytes };
+}
