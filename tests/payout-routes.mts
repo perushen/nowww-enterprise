@@ -815,3 +815,85 @@ test("the party is payable again the moment the payout settles", async () => {
     "so the next payout goes through");
   assert.equal(payouts.length, 2);
 });
+
+/**
+ * The release hatch, now that it asks the provider first.
+ *
+ * Releasing a payout is the one action that makes money payable again on
+ * nothing but a person's assertion. The provider often simply knows, and the
+ * operator was making the call without that.
+ */
+test("money the provider has already sent cannot be released a second time", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { payload: { status: true, data: { transfer_code: "TRF_gone", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+    { payload: { status: true, data: { transfer_code: "TRF_gone", reference: "r", status: "success", amount: 10_000, currency: "ZAR" } } },
+  );
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+
+  const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", {
+    reference, reason: "Merchant says they never received this payment",
+  }));
+  assert.equal(res.status, 409, "the money has gone; this is not a judgement call");
+  assert.equal(payouts[0].status, "PENDING", "and the row is untouched");
+  const body = await json(res);
+  assert.equal(body.providerStatus, "success");
+});
+
+test("but a transfer stuck at pending is still the operator's call, with the provider's word attached", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { payload: { status: true, data: { transfer_code: "TRF_stuck", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+    { payload: { status: true, data: { transfer_code: "TRF_stuck", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+  );
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+
+  // This is what the hatch is FOR: a transfer the provider never resolves. A
+  // check that blocked it would remove the feature while looking like safety.
+  const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", {
+    reference, reason: "Four days at pending and Paystack support cannot find it",
+  }));
+  assert.equal(res.status, 200);
+  assert.equal(payouts[0].status, "REVERSED");
+  assert.equal(payouts[0].inFlightKey, null, "and the merchant is payable again");
+  const body = await json(res);
+  assert.match(String(body.providerWarning), /still reports this transfer as "pending"/);
+});
+
+test("a transfer held for a one-time pin is released with the warning that matters", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { payload: { status: true, data: { transfer_code: "TRF_otp", reference: "r", status: "otp", amount: 10_000, currency: "ZAR" } } },
+    { payload: { status: true, data: { transfer_code: "TRF_otp", reference: "r", status: "otp", amount: 10_000, currency: "ZAR" } } },
+  );
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+
+  const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", {
+    reference: String(payouts[0].reference), reason: "Paying this one by EFT instead",
+  }));
+  assert.equal(res.status, 200, "otp cannot advance on its own, so it stays releasable");
+  const body = await json(res);
+  assert.match(String(body.providerWarning), /one-time pin/);
+  assert.match(String(body.providerWarning), /Cancel it at the provider/);
+});
+
+test("a provider that cannot be reached does not bolt the hatch shut", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { payload: { status: true, data: { transfer_code: "TRF_x", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+    { status: 503, payload: { status: false, message: "Service unavailable" } },
+  );
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+
+  const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", {
+    reference: String(payouts[0].reference), reason: "Paystack is down and this has been stuck all morning",
+  }));
+  assert.equal(res.status, 200, "a hatch a provider outage can close is not a hatch");
+  assert.equal(payouts[0].status, "REVERSED");
+});
