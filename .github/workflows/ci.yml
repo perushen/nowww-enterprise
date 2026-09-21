@@ -160,6 +160,16 @@ jobs:
         env:
           ALLOW_MOCK_DATA: "true"
 
+      # The Supabase policies are applied by hand in a dashboard, against a
+      # database this repository holds no credential for, so nothing ever
+      # executed them. That is how 001 shipped with a recursion that makes every
+      # non-admin profile read fail. This applies the migration files themselves
+      # to a disposable database and asserts what the policies actually do.
+      - name: Supabase row-level security policies
+        run: npm run verify:rls
+        env:
+          ALLOW_MOCK_DATA: "true"
+
   mobile-typecheck:
     name: Mobile typecheck
     runs-on: ubuntu-latest
