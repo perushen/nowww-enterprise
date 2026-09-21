@@ -73,7 +73,17 @@ ever asked Paystack whether the charge path works.
 hold 1234. If that fails, the provider is holding R1 234,00 for something priced
 R12,34, and nothing else in this repository would catch it.
 
-## 4. Roll the test secret key
+## 4. Customer login: the magic link that fails after arriving
+
+Two Supabase email templates need one line changed each, and missing one of
+them leaves half the customers broken. Full diagnosis, the exact replacement
+links, and how to confirm it: **docs/CUSTOMER_LOGIN.md**.
+
+Short version: magic links use PKCE, which stores a verifier in the browser
+that requested the link, so opening it inside a mail app's webview fails. The
+token_hash flow has no browser state. The code already supports it.
+
+## 5. Roll the test secret key
 
 It was pasted into a chat transcript on the 21st. Nothing real is at risk — it
 is a test key — but replace it anyway: Paystack → Settings → API Keys →
@@ -121,6 +131,14 @@ unique index rather than by a check-then-act read; the recovery sweep now asks
 about held payouts that have no transfer code, which were previously the only
 rows it never checked; and the Release button asks Paystack before freeing
 money, refusing only when the provider confirms the money has already gone.
+
+**Also: the recovery sweep has never actually run.** 79 GitHub Actions runs,
+all green, all exiting immediately on two unset repository secrets
+(`NOWWW_APP_URL`, `NOWWW_CRON_SECRET`), while health reported it configured
+because that read a different secret in Vercel. Each sweep now leaves a receipt
+and health reports how long it has been. Set those two secrets, or lapsed
+offers, stuck dispatch, failed refunds and held payouts are only recovered by
+the daily Vercel backstop.
 
 **And cancelling an order no longer makes its money payable.** Allocations are
 posted when money arrives, so a paid order that is cancelled still carries the

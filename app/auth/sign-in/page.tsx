@@ -114,8 +114,15 @@ function SignInForm() {
           throw otpError;
         }
         setResendIn(60);
+        /**
+         * "this browser", not "this device". The PKCE code verifier is stored
+         * by the browser that asked for the link, so opening it in a different
+         * one fails even on the same phone -- which is the usual case, because
+         * a link tapped in a mail app opens in that app's own webview. Saying
+         * "device" reads as satisfied by exactly the action that breaks it.
+         */
         setInfo(
-          `Magic link sent to ${email.trim().toLowerCase()}. Open it on this device to finish signing in.`,
+          `Magic link sent to ${email.trim().toLowerCase()}. Open it in this browser — if you tap it inside your email app it may open somewhere else and fail.`,
         );
         return;
       }
