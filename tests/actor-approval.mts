@@ -269,3 +269,68 @@ test("a General mid-job is not yanked offline, the operator is told", async () =
   assert.equal(driverRow.status, "BUSY");
   assert.equal(driverRow.approvalStatus, "SUSPENDED");
 });
+
+/**
+ * A tick and a file are not the same evidence.
+ *
+ * readDeclarations reports what the applicant said about themselves.
+ * readUploads reports what they actually sent. The queue carries both, and the
+ * two must never be readable as one number, because approving a driver to carry
+ * passengers on the strength of a tick is the thing this whole path exists to
+ * stop.
+ */
+const { readUploads, UPLOAD_NOTICE } = await import("../lib/onboarding-uploads");
+
+test("an applicant who uploaded nothing has every required item missing", () => {
+  const uploads = readUploads([], "DRIVER");
+  assert.equal(uploads.requiredUploaded, 0);
+  assert.equal(uploads.requiredTotal, 4);
+  assert.deepEqual(uploads.missingRequired.length, 4);
+  assert.ok(uploads.items.every((i) => !i.uploaded));
+});
+
+test("a null relation is an empty checklist, not a crash", () => {
+  for (const input of [null, undefined, "nonsense" as unknown as null]) {
+    const uploads = readUploads(input as null, "MERCHANT");
+    assert.equal(uploads.requiredUploaded, 0);
+    assert.equal(uploads.requiredTotal, 3);
+  }
+});
+
+test("the newest upload of a kind is the one reported", () => {
+  const older = new Date("2026-01-01T00:00:00.000Z");
+  const newer = new Date("2026-02-01T00:00:00.000Z");
+  const uploads = readUploads(
+    [
+      { kind: "id", uploadedAt: older },
+      { kind: "id", uploadedAt: newer },
+      { kind: "license", uploadedAt: older },
+    ],
+    "DRIVER",
+  );
+  assert.equal(uploads.items.find((i) => i.id === "id")?.uploadedAt, newer.toISOString());
+  assert.equal(uploads.requiredUploaded, 2);
+  assert.deepEqual(uploads.missingRequired.sort(), ["Profile photo", "Vehicle registration (disc)"]);
+});
+
+test("a kind this checklist does not ask for is ignored rather than counted", () => {
+  const uploads = readUploads([{ kind: "cipc", uploadedAt: new Date() }], "DRIVER");
+  assert.equal(uploads.requiredUploaded, 0);
+});
+
+test("an unreadable date does not become an upload", () => {
+  const uploads = readUploads([{ kind: "id", uploadedAt: "not a date" }], "DRIVER");
+  assert.equal(uploads.items.find((i) => i.id === "id")?.uploaded, false);
+});
+
+test("the optional item never counts towards the required total", () => {
+  const driver = readUploads([{ kind: "pdp", uploadedAt: new Date() }], "DRIVER");
+  assert.equal(driver.requiredUploaded, 0);
+  assert.equal(driver.items.find((i) => i.id === "pdp")?.uploaded, true);
+});
+
+test("the notice names the registers nobody has checked", () => {
+  assert.match(UPLOAD_NOTICE, /Home Affairs/);
+  assert.match(UPLOAD_NOTICE, /NaTIS/);
+  assert.match(UPLOAD_NOTICE, /CIPC/);
+});
