@@ -140,6 +140,8 @@ $env:EXPO_PUBLIC_API_URL="http://YOUR_LAN_IP:3000"
 | `npm run smoke:notify` | OTP + notification fanout E2E |
 | `npm test` | The isolated suite. No database, no secrets, no network |
 | `npm run verify:db` | The same domain against a **real** PostgreSQL database |
+| `npm run db:local` | A throwaway PostgreSQL, no Docker required |
+| `npm run verify:all` | Every database-backed check, against that database |
 | `npm run ci` | Everything the pull request gate runs |
 | `npm run mobile` | Expo |
 
@@ -183,16 +185,31 @@ survives PostgreSQL, where the unique indexes and transaction isolation the doma
 relies on actually live. For that:
 
 ```bash
-# A disposable database. The script refuses a remote host without
-# E2E_ALLOW_REMOTE=true, and refuses production outright.
+npm run verify:all
+```
+
+That starts a throwaway PostgreSQL and runs the whole database-backed set in the
+same order CI does: `migrate deploy`, the schema-and-migrations agreement check,
+`test:integration`, `verify:db`, `verify:lifecycle`, `verify:ratelimit` and
+`verify:rls`. Each one creates fabricated accounts and orders and removes them
+afterwards, including after a failure, and refuses any destination that is not
+local.
+
+It does **not** need Docker. Most images carrying the Postgres client carry the
+server too, so `scripts/local-postgres.sh` starts a cluster from those binaries
+on port 5433, where it cannot collide with a docker-compose Postgres on 5432.
+`npm run db:local` starts it and prints what to export if you would rather run
+the checks one at a time; `npm run db:local:stop` stops it;
+`scripts/local-postgres.sh reset` drops and recreates the databases.
+
+For a database you supply yourself, point `DATABASE_URL` at it instead:
+
+```bash
 export DATABASE_URL="postgresql://nowww:nowww@127.0.0.1:5432/scratch"
 npx prisma migrate deploy
 npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script   # expect an empty migration
 ALLOW_MOCK_DATA=true npm run verify:db
 ```
-
-It creates fabricated accounts and orders and removes them afterwards, including
-after a failure.
 
 Milestone board (live): http://localhost:3000/admin/milestones  
 Checklist: [docs/MILESTONES.md](./docs/MILESTONES.md)
