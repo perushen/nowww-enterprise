@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Banknote, Loader2, RefreshCw, Send } from "lucide-react";
+import { AlertTriangle, Banknote, FileText, Loader2, RefreshCw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -42,6 +42,8 @@ type Party = {
   contact: string | null;
   balance: Balance;
   account: Account;
+  /** When their bank confirmation letter arrived, or null if none has. */
+  bankLetterAt: string | null;
 };
 
 type Payout = {
@@ -258,6 +260,37 @@ function PartyCard({
   const [bankCode, setBankCode] = useState("");
   const [holder, setHolder] = useState("");
 
+  /**
+   * Open the bank letter here rather than sending the operator to Approvals.
+   *
+   * Asks for that one kind, so paying somebody does not sign links to their ID
+   * and licence as a side effect. The link is minted now and dies in two
+   * minutes, which is why it is fetched on the press rather than with the page.
+   */
+  async function openLetter() {
+    setBusy(key + "letter");
+    setProblem(null);
+    try {
+      const res = await fetch(
+        `/api/admin/approvals/documents?actor=${party.actor}&id=${encodeURIComponent(party.id)}&kind=bank`,
+        { cache: "no-store" },
+      );
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || "The bank letter could not be opened");
+      const letter = (body.documents ?? []).find((d: { url: string | null }) => d.url);
+      if (!letter) {
+        throw new Error(
+          body.remedy || "No link came back for that letter. Check this operator can open documents.",
+        );
+      }
+      window.open(letter.url, "_blank", "noopener,noreferrer");
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "The bank letter could not be opened");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const { balance } = party;
   const cents = Math.round(Number(amount.replace(/[^\d.]/g, "")) * 100);
   const payable = Number.isFinite(cents) && cents > 0 && cents <= balance.readyCents;
@@ -381,9 +414,19 @@ function PartyCard({
             <div className="space-y-2 rounded-xl border border-foreground/10 p-3">
               <p className="text-xs font-semibold uppercase tracking-wide">Bank details, from their letter</p>
               <p className="text-[11px] text-muted">
-                Open the applicant&apos;s bank confirmation letter in Approvals and read these off it. Only the
-                provider&apos;s code and the last four digits are stored — the number itself is never kept here.
+                Read these off the applicant&apos;s bank confirmation letter. Only the provider&apos;s code and the
+                last four digits are stored — the number itself is never kept here.
               </p>
+              {party.bankLetterAt ? (
+                <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void openLetter()}>
+                  {busy === key + "letter" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                  Open bank letter
+                </Button>
+              ) : (
+                <p className="text-[11px] text-warning">
+                  They have not uploaded a bank confirmation letter yet. Ask for one before entering an account.
+                </p>
+              )}
               <input
                 value={holder}
                 onChange={(e) => setHolder(e.target.value)}

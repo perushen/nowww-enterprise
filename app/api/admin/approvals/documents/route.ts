@@ -48,8 +48,19 @@ async function _get(req: Request) {
   const url = new URL(req.url);
   const actor = String(url.searchParams.get("actor") || "").toUpperCase() as Actor;
   const id = (url.searchParams.get("id") || "").trim();
+  /**
+   * One kind, when that is all the operator needs.
+   *
+   * Setting up a payout needs the bank letter and nothing else. Signing links to
+   * somebody's ID and licence as a side effect of paying them is more of their
+   * documents opened, and more marked as looked at, than the task called for.
+   */
+  const kind = (url.searchParams.get("kind") || "").trim().toLowerCase();
   if (!ACTORS[actor]) return jsonError("Ask for a DRIVER or a MERCHANT.", 400);
   if (!id) return jsonError("Which application?", 400);
+  if (kind && !ACTORS[actor].some((entry) => entry.id === kind)) {
+    return jsonError("That is not a document this application asks for.", 400);
+  }
 
   const limited = await enforceShared(req, "documents", session.email || "operator");
   if (limited) return limited;
@@ -61,7 +72,7 @@ async function _get(req: Request) {
   if (!applicant) return jsonError("That application no longer exists.", 404);
 
   const rows = await prisma.onboardingDocument.findMany({
-    where: { userId: applicant.userId },
+    where: { userId: applicant.userId, ...(kind ? { kind } : {}) },
     orderBy: { uploadedAt: "desc" },
     select: {
       id: true, kind: true, storagePath: true, contentType: true,
@@ -110,9 +121,14 @@ async function _get(req: Request) {
     });
   }
 
-  const missing = ACTORS[actor]
-    .filter((entry) => entry.required && !rows.some((row) => row.kind === entry.id))
-    .map((entry) => entry.label);
+  // Narrowed to one kind, "what is still missing" would be a lie about the rest
+  // of the checklist, so it is only answered when the whole checklist was asked
+  // for.
+  const missing = kind
+    ? []
+    : ACTORS[actor]
+        .filter((entry) => entry.required && !rows.some((row) => row.kind === entry.id))
+        .map((entry) => entry.label);
 
   return jsonOk({
     documents,

@@ -145,3 +145,15 @@ test("a provider waiting for a one-time pin is not shown as a payment in progres
 test("test mode is stated on the screen rather than left to be assumed", () => {
   assert.match(payoutsScreen, /test mode/i);
 });
+
+test("the payout card opens the bank letter itself, and only that letter", () => {
+  // Sending an operator to Approvals to read an account number means opening a
+  // page that signs links to the applicant's ID and licence too.
+  assert.match(payoutsScreen, /kind=bank/);
+  assert.match(payoutsScreen, /Open bank letter/);
+});
+
+test("and says so when there is no letter to read", () => {
+  assert.match(payoutsScreen, /bankLetterAt/);
+  assert.match(payoutsScreen, /not uploaded a bank confirmation letter/i);
+});

@@ -56,7 +56,10 @@ Object.assign(globalThis, {
     driver: { findUnique: async ({ where }: { where: Row }) => drivers.find((d) => d.id === where.id) ?? null },
     vendor: { findUnique: async ({ where }: { where: Row }) => vendors.find((v) => v.id === where.id) ?? null },
     onboardingDocument: {
-      findMany: async ({ where }: { where: Row }) => documents.filter((d) => d.userId === where.userId),
+      // Honours `kind`, because the route now narrows on it. A stub that ignored
+      // the filter would pass a test asserting the narrowing works.
+      findMany: async ({ where }: { where: Row }) =>
+        documents.filter((d) => d.userId === where.userId && (!where.kind || d.kind === where.kind)),
       updateMany: async ({ where, data }: { where: { id: { in: string[] } }; data: Row }) => {
         let count = 0;
         for (const row of documents) {
@@ -166,4 +169,48 @@ test("a merchant application reads the merchant checklist", async () => {
   // "id" is on both checklists and keeps its own wording on each.
   assert.equal(body.documents.find((d) => d.id === "d1")?.label, "Owner SA ID");
   assert.ok(body.missingRequired.includes("CIPC / business registration"));
+});
+
+/**
+ * Asking for one document, when that is all the task needs.
+ *
+ * Setting up a payout needs the bank letter. Signing links to somebody's ID and
+ * licence as a side effect of paying them is more of their documents opened,
+ * and more marked as looked at, than the job called for.
+ */
+test("an operator can ask for a single kind of document", async () => {
+  reset();
+  documents.push({
+    id: "d3", userId: "driver", kind: "bank",
+    storagePath: "sb-driver/bank/33333333-3333-3333-3333-333333333333.pdf",
+    contentType: "application/pdf", sizeBytes: 1024, originalName: "letter.pdf",
+    uploadedAt: new Date(), reviewedAt: null, reviewedById: null,
+  });
+  readable.add("sb-driver/bank/33333333-3333-3333-3333-333333333333.pdf");
+
+  const res = await route.GET(ask("op", "actor=DRIVER&id=drv1&kind=bank"));
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { documents: Array<{ kind: string }>; missingRequired: string[] };
+  assert.deepEqual(body.documents.map((d) => d.kind), ["bank"]);
+  // Nothing else was signed, so nothing else is marked as looked at.
+  assert.equal(documents.find((d) => d.id === "d1")?.reviewedAt, null);
+  assert.equal(documents.find((d) => d.id === "d2")?.reviewedAt, null);
+  assert.ok(documents.find((d) => d.id === "d3")?.reviewedAt instanceof Date);
+});
+
+test("narrowed to one kind, it does not claim to know what else is missing", async () => {
+  reset();
+  const res = await route.GET(ask("op", "actor=DRIVER&id=drv1&kind=id"));
+  const body = (await res.json()) as { missingRequired: string[] };
+  // The rest of the checklist was not looked at, so saying it is complete or
+  // incomplete would be a statement about data this request never read.
+  assert.deepEqual(body.missingRequired, []);
+});
+
+test("a kind this application does not ask for is refused", async () => {
+  reset();
+  for (const kind of ["cipc", "passport", "../secrets", "BANK; drop table"]) {
+    const res = await route.GET(ask("op", `actor=DRIVER&id=drv1&kind=${encodeURIComponent(kind)}`));
+    assert.equal(res.status, 400, kind);
+  }
 });

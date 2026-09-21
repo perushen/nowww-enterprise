@@ -64,17 +64,33 @@ function transferConfiguration() {
   };
 }
 
+/**
+ * Whether a bank letter exists, without opening it.
+ *
+ * Only the time it arrived. The operator needs to know there is something to
+ * read before they ask for a link, and asking for a link is what marks a
+ * document as looked at -- so the existence check must not do that.
+ */
+const bankLetter = {
+  documents: {
+    where: { kind: "bank" },
+    select: { uploadedAt: true },
+    orderBy: { uploadedAt: "desc" as const },
+    take: 1,
+  },
+} as const;
+
 async function partiesOwed() {
   const [vendors, drivers] = await Promise.all([
     prisma.vendor.findMany({
       where: { approvalStatus: { in: ["APPROVED", "SUSPENDED"] } },
-      select: { id: true, businessName: true, user: { select: { name: true, email: true } } },
+      select: { id: true, businessName: true, user: { select: { name: true, ...bankLetter } } },
       take: 200,
       orderBy: { businessName: "asc" },
     }),
     prisma.driver.findMany({
       where: { approvalStatus: { in: ["APPROVED", "SUSPENDED"] } },
-      select: { id: true, user: { select: { name: true, email: true } } },
+      select: { id: true, user: { select: { name: true, ...bankLetter } } },
       take: 200,
     }),
   ]);
@@ -87,6 +103,7 @@ async function partiesOwed() {
       contact: vendor.user?.name ?? null,
       balance: await owedToMerchant(vendor.id),
       account: await payoutRecipientFor({ vendorId: vendor.id }),
+      bankLetterAt: vendor.user?.documents?.[0]?.uploadedAt ?? null,
     })),
   );
   const generals = await Promise.all(
@@ -97,6 +114,7 @@ async function partiesOwed() {
       contact: null,
       balance: await owedToDriver(driver.id),
       account: await payoutRecipientFor({ driverId: driver.id }),
+      bankLetterAt: driver.user?.documents?.[0]?.uploadedAt ?? null,
     })),
   );
 
