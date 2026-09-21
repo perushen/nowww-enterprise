@@ -519,6 +519,48 @@ enum LedgerAccount {
   PLATFORM
 }
 
+/// An operator's record that money actually left the bank.
+///
+/// Deliberately NOT a LedgerEntry. That ledger allocates each booking's money
+/// -- who it belongs to -- and a settled booking's entries sum to zero because
+/// every cent is accounted for, not because anyone has been paid. Posting
+/// payouts into it would break that invariant, which verify:lifecycle and
+/// verify:db both assert. So what is owed is read from the ledger, what has
+/// been paid is read from here, and the difference is the balance.
+///
+/// Nothing in this codebase moves money. A row here is a human saying an EFT
+/// went out, which is why it records who said so.
+model Payout {
+  id           String        @id @default(cuid())
+  /// MERCHANT or DRIVER. The other two accounts are not paid out.
+  recipient    LedgerAccount
+  vendorId     String?
+  driverId     String?
+  amountCents  Int
+  currency     String        @default("zar")
+  /// The bank's own reference, and the idempotency key. Recording the same
+  /// transfer twice must not double-count it away from what is owed.
+  reference    String        @unique
+  status       PayoutStatus  @default(RECORDED)
+  /// The operator who asserts this money left. A payout is a claim, so it is
+  /// attributable.
+  recordedById String
+  paidAt       DateTime
+  note         String?
+  createdAt    DateTime      @default(now())
+
+  @@index([vendorId, paidAt])
+  @@index([driverId, paidAt])
+  @@index([status])
+}
+
+enum PayoutStatus {
+  /// Money left, as far as the operator who recorded it knows.
+  RECORDED
+  /// It did not, or it came back. Excluded from what has been paid.
+  REVERSED
+}
+
 enum LedgerEntryType {
   /// Money received from the customer.
   CHARGE

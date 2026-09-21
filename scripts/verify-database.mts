@@ -86,6 +86,9 @@ async function makeUser(role: "USER" | "VENDOR" | "DRIVER", label: string) {
 async function cleanup() {
   // Order matters even with cascades, because not every relation cascades.
   try {
+    // Payouts are not tied to a booking, so they are removed by the run tag
+    // every reference in this script carries.
+    await prisma.payout.deleteMany({ where: { reference: { startsWith: `${tag}-` } } });
     await prisma.rewardEntry.deleteMany({ where: { userId: { in: created.users } } });
     await prisma.referral.deleteMany({ where: { referrerId: { in: created.users } } });
     await prisma.message.deleteMany({ where: { conversation: { bookingId: { in: created.bookings } } } });
@@ -409,6 +412,113 @@ try {
   eq("a new registration returns the driver to review", afterSwap?.approvalStatus, "SUBMITTED");
   eq("and takes them offline, so they cannot be dispatched meanwhile", afterSwap?.status, "OFFLINE");
   eq("with the registration updated", afterSwap?.plate, "ND999999");
+
+  console.log("\nPayouts: what is owed, what has been paid, and the difference");
+
+  const payouts = await import("../lib/payouts");
+  // A payout is an operator's assertion that money left, so it is attributable.
+  const operator = await makeUser("USER", "operator");
+  const operatorId = operator.id;
+  const payVendorUser = await makeUser("VENDOR", "payvendor");
+  const payVendor = await prisma.vendor.create({
+    data: { userId: payVendorUser.id, businessName: `${tag} Payable`, services: ["GROCERY"], approvalStatus: "APPROVED" },
+  });
+  created.vendors.push(payVendor.id);
+  const payProduct = await prisma.product.create({
+    data: { vendorId: payVendor.id, name: `${tag} Loaf`, price: 50, category: "GROCERY", available: true },
+  });
+  created.products.push(payProduct.id);
+
+  async function payableOrder(suffix: string, status: "PENDING" | "COMPLETED", goodsCents: number) {
+    const id = `${tag}-pay-${suffix}`;
+    const b = await prisma.booking.create({
+      data: {
+        id, userId: customer.id, type: "GROCERY", status,
+        paymentStatus: "PAID", total: goodsCents / 100, totalCents: goodsCents, currency: "zar",
+        vendorId: payVendor.id, fulfillment: "delivery", merchantStatus: "PENDING",
+        pickup: { address: "Pickup", lat: -29.72, lng: 31.07 },
+        dropoff: { address: "Dropoff", lat: -29.73, lng: 31.08 },
+      },
+    });
+    created.bookings.push(b.id);
+    await prisma.orderLine.create({
+      data: {
+        id: `${id}:line:0`, bookingId: b.id, productId: payProduct.id, vendorId: payVendor.id,
+        nameSnapshot: payProduct.name, categorySnapshot: "GROCERY", unitCents: goodsCents, quantity: 1, lineTotalCents: goodsCents,
+      },
+    });
+    await ledger.postSettlement(b.id);
+    return b;
+  }
+
+  // Delivered and paid for: the merchant is owed the goods value.
+  await payableOrder("done", "COMPLETED", 30_000);
+  let owed = await payouts.owedToMerchant(payVendor.id);
+  eq("a delivered order makes the merchant payable", owed.owedCents, 30_000);
+  eq("and none of it is held back", owed.unsettledCents, 0);
+  eq("so all of it is ready to pay", owed.readyCents, 30_000);
+
+  // Paid for but not delivered: allocated, and not safe to pay yet.
+  await payableOrder("open", "PENDING", 12_000);
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("an order still in progress is still owed", owed.owedCents, 42_000);
+  eq("but is reported as unsettled", owed.unsettledCents, 12_000);
+  eq("so only the delivered part is ready", owed.readyCents, 30_000);
+
+  // An operator records the EFT they actually made.
+  await payouts.recordPayout({
+    recipient: "MERCHANT", vendorId: payVendor.id, amountCents: 30_000,
+    reference: `${tag}-eft-001`, recordedById: operatorId, note: "Weekly run",
+  });
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("recording a payout reduces what is owed", owed.owedCents, 12_000);
+  eq("and is remembered as paid", owed.paidCents, 30_000);
+
+  // The same bank reference twice must not pay them down twice.
+  await payouts.recordPayout({
+    recipient: "MERCHANT", vendorId: payVendor.id, amountCents: 30_000,
+    reference: `${tag}-eft-001`, recordedById: operatorId,
+  });
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("submitting the same reference again changes nothing", owed.owedCents, 12_000);
+
+  // A bounced payout is a status, not a deletion: the merchant is owed again.
+  await payouts.reversePayout(`${tag}-eft-001`, "Returned by the bank");
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("a reversed payout puts the money back on the balance", owed.owedCents, 42_000);
+
+  // THE TRAP. A refund reverses the original entries with the opposite sign but
+  // writes them as ADJUSTMENT, keeping the vendorId. Summing by entryType would
+  // count the charge and miss the reversal, leaving a merchant looking owed for
+  // goods that were refunded. This sums by account, so it nets.
+  const refunded = await payableOrder("refunded", "COMPLETED", 25_000);
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("a new order adds to the balance", owed.owedCents, 67_000);
+  await ledger.postFullRefundReversal(refunded.id, "verification refund");
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("and a refund takes it back off, reversal entries and all", owed.owedCents, 42_000);
+
+  // The General's side, through the same path.
+  const rideId = `${tag}-pay-ride`;
+  const ride = await prisma.booking.create({
+    data: {
+      id: rideId, userId: customer.id, type: "RIDE", status: "COMPLETED",
+      paymentStatus: "PAID", total: 100, totalCents: 10_000, currency: "zar",
+      fulfillment: "delivery", merchantStatus: "PENDING", driverId: drv.id,
+      pickup: { address: "Pickup", lat: -29.72, lng: 31.07 },
+      dropoff: { address: "Dropoff", lat: -29.73, lng: 31.08 },
+    },
+  });
+  created.bookings.push(ride.id);
+  await ledger.postSettlement(ride.id);
+  await ledger.postCompletion(ride.id, drv.id);
+  const driverOwed = await payouts.owedToDriver(drv.id);
+  check("a General who completed a trip is owed their share", driverOwed.owedCents > 0,
+    `owed ${driverOwed.owedCents}`);
+  eq("which is the configured share of the fare", driverOwed.owedCents, ledger.driverShareCents(10_000));
+
+  // And the books are still what they were: payouts are not ledger entries.
+  eq("recording payouts did not disturb the booking ledger", await ledger.bookingLedgerBalance(ride.id), 0);
 } catch (error) {
   failures.push(`threw: ${error instanceof Error ? error.stack || error.message : String(error)}`);
   console.error("\nUnhandled failure:", error);
