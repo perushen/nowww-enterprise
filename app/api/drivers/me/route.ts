@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getErrorMessage } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { enforce } from "@/lib/rate-limit";
@@ -77,5 +78,5 @@ export async function PATCH(req: Request) {
   const result=await prisma.driver.updateMany({where:{id:driver.id,...(body.status?{status:{not:"BUSY"}}:{})},data:{...(body.status?{status:body.status}:{}),...(location?{currentLat:body.currentLat,currentLng:body.currentLng,locationUpdatedAt:new Date(),locationAccuracy:body.accuracy}:{}),...(typeof body.vehicle==="string"?{vehicle:body.vehicle.slice(0,100)}:{}),...(body.rideProduct?{rideProduct:body.rideProduct}:{}),...(reReview?{approvalStatus:"SUBMITTED" as const,approvalNote:"Vehicle or category changed after approval. Re-review required.",approvalUpdatedAt:new Date(),approvedById:null,status:"OFFLINE" as const}:{})}});
   if(!result.count)throw new Error("Driver status changed. Refresh before continuing.");
   return NextResponse.json({ok:true,...(reReview?{approvalStatus:"SUBMITTED",notice:"Your vehicle details changed, so your account is back in review and is now offline."}:{})});
- }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Update failed"},{status:400});}
+ }catch(e){return NextResponse.json({error:getErrorMessage(e,"That update could not be saved. Refresh and try again.")},{status:400});}
 }

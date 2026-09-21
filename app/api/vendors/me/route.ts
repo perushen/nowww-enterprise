@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getErrorMessage } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { validateMerchantProfile } from "@/lib/merchant-validation";
@@ -74,7 +75,7 @@ export async function PATCH(req: Request) {
 
   let data;
   try { data = validateMerchantProfile(await req.json()); }
-  catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Invalid store details" }, { status: 400 }); }
+  catch (e) { return NextResponse.json({ error: getErrorMessage(e, "Those store details could not be read. Check them and try again.") }, { status: 400 }); }
   try {
     const vendor = await prisma.$transaction(async tx => {
       const current = await tx.vendor.findUnique({ where: { userId: identity.userId }, include: { user: { select: { address: true } } } });

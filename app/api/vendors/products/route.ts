@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
-import { jsonError, jsonOk } from "@/lib/api";
+import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { validateProduct } from "@/lib/merchant-validation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ async function save(req: Request, partial: boolean) {
   try {
     data = validateProduct(body, vendor.services, partial);
     if (partial && (typeof body.id !== "string" || !body.id || body.id.length > 100)) throw Error("Product ID required");
-  } catch (e) { return jsonError(e instanceof Error ? e.message : "Invalid product", 400); }
+  } catch (e) { return jsonError(getErrorMessage(e, "That product could not be saved. Check the details and try again."), 400); }
   try {
     if (partial) {
       const result = await prisma.product.updateMany({ where: { id: body.id, vendorId: vendor.id }, data });
