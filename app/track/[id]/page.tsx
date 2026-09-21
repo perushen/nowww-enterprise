@@ -192,7 +192,7 @@ export default function TrackPage() {
         )}
 
         {error && !booking && (
-          <div className="card-surface p-6 text-center text-sm text-danger">
+          <div className="card-surface p-6 text-center text-sm text-danger" role="alert">
             {error}
             <div className="mt-4">
               <Button variant="outline" onClick={() => router.push("/orders")}>

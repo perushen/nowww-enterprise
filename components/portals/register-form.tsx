@@ -147,7 +147,7 @@ export function RegisterForm({
           />
         </label>
       )}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={loading}>
         {loading ? "Creating account…" : "Create account & continue"}
       </Button>

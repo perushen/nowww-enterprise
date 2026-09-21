@@ -63,7 +63,7 @@ export default function AdminUsersPage() {
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
         </div>
       )}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
       {!loading && (
         <div className="overflow-hidden rounded-2xl border border-foreground/10 bg-foreground/[0.03]">

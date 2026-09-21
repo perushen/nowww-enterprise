@@ -275,7 +275,7 @@ function MerchantDashboard() {
         )}
 
         {error && (
-          <p className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-warning">
+          <p className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-warning" role="alert">
             {error}
           </p>
         )}
