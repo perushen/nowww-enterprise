@@ -5,6 +5,7 @@ import { enforce } from "@/lib/rate-limit";
 import { rewardsConfig } from "@/lib/rewards/config";
 import { rewardBalance } from "@/lib/rewards/ledger";
 import { applyCreditToBooking, creditCeilingFor, removeCreditFromBooking } from "@/lib/rewards/redemption";
+import { ValidationError, only, readJsonObject, requireCents, requireId } from "@/lib/validate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,20 +71,26 @@ export async function POST(req: Request) {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Unauthorized", 401);
 
-  let body: { bookingId?: unknown; creditCents?: unknown };
+  let bookingId: string;
+  let creditCents: number;
   try {
-    body = await req.json();
-  } catch {
-    return jsonError("Invalid JSON", 400);
+    const body = await readJsonObject(req);
+    only(body, ["bookingId", "creditCents"]);
+    bookingId = requireId(body, "bookingId", "bookingId");
+    // Was `Math.floor(Number(body.creditCents))`, which accepts "50", true and
+    // null by coercion and turns a missing field into NaN. The domain layer
+    // does refuse NaN with a 400, so this was not a live defect — but a money
+    // field should be refused at the edge with a message that says why, rather
+    // than coerced and then caught three layers down.
+    creditCents = requireCents(body, "creditCents", { min: 1, label: "creditCents" });
+  } catch (err) {
+    if (err instanceof ValidationError) return jsonError(err.message, 400);
+    throw err;
   }
 
   // Counted against the checkout policy: this is a step in the payment funnel.
   const limited = enforce(req, "checkout", identity.userId);
   if (limited) return limited;
-
-  const bookingId = typeof body.bookingId === "string" ? body.bookingId.trim() : "";
-  const creditCents = Math.floor(Number(body.creditCents));
-  if (!bookingId) return jsonError("bookingId required", 400);
 
   try {
     const outcome = await applyCreditToBooking({

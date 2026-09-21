@@ -9,6 +9,7 @@ import { haversineKm } from "@/lib/ride/geo";
 import { signQuote, verifyQuote } from "@/lib/agent-commerce";
 import { generateOtp } from "@/lib/otp";
 import { recordBookingEvent } from "@/lib/booking-events";
+import { ValidationError } from "@/lib/validate";
 export type Place = { address: string; lat: number; lng: number };
 export type RoadRoute = { distanceKm: number; durationMin: number; geometry: { type: "LineString"; coordinates: [number,number][] } };
 export type TransportQuote = { kind: "transport"; id: string; userId: string; expiresAt: number; service: "RIDE" | "DELIVERY"; productId: string; pickup: Place; dropoff: Place; route: RoadRoute; totalCents: number; testMode: boolean; availableDrivers: number; fare?: ReturnType<typeof fareForDistance> };
@@ -48,8 +49,8 @@ export async function nearbyDrivers(pickup: Place, productId?: string) {
   return drivers.filter(d=>freshLocation(d) && nearPickup(d,pickup));
 }
 export async function prepareTransport(userId:string, body:{pickup?:unknown;dropoff?:unknown;service?:unknown;productId?:unknown}):Promise<TransportQuote> {
-  if (!validPlace(body.pickup)||!validPlace(body.dropoff)) throw new Error("Choose pickup and destination from the address suggestions.");
-  if (!["RIDE","DELIVERY"].includes(String(body.service))) throw new Error("Choose a ride or parcel delivery.");
+  if (!validPlace(body.pickup)||!validPlace(body.dropoff)) throw new ValidationError("Choose pickup and destination from the address suggestions.");
+  if (!["RIDE","DELIVERY"].includes(String(body.service))) throw new ValidationError("Choose a ride or parcel delivery.");
   const service=body.service as "RIDE"|"DELIVERY";
   const productId=service==="DELIVERY"?"go":String(body.productId||"go");
   const testMode=testTransportMode();

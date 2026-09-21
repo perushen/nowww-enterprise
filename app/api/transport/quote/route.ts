@@ -3,13 +3,29 @@ import { prepareTransport, signTransport } from "@/lib/transport";
 import { jsonError,jsonOk } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
 import { observed } from "@/lib/observed-route";
+import { ValidationError, only, readJsonObject } from "@/lib/validate";
+import { getErrorReason, logEvent } from "@/lib/observability";
 export const runtime="nodejs";
 const _post = async (req:Request) => {
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Sign in to get a confirmed quote.",401);
  // Every quote is a billed Mapbox route.
  const limited=enforce(req,"routing",actor.userId,"You have requested a lot of fares. Wait a moment and try again.");if(limited)return limited;
- try{const body=await req.json();const quote=await prepareTransport(actor.userId,body);return jsonOk({quote,token:signTransport(quote)});}
- catch(e){return jsonError(e instanceof Error?e.message:"Quote unavailable",400);}
+ try{
+   const body=await readJsonObject(req);
+   only(body,["pickup","dropoff","service","productId"]);
+   const quote=await prepareTransport(actor.userId,body);
+   return jsonOk({quote,token:signTransport(quote)});
+ }
+ catch(e){
+   // Only a message written for a person is shown to one. This used to return
+   // e.message for anything, so a null body answered an anonymous caller with
+   // "Cannot read properties of null (reading 'pickup')", and a routing or
+   // database failure would have answered with its own internals. The reason
+   // still reaches the log, with the request id, via the observed() wrapper.
+   if (e instanceof ValidationError) return jsonError(e.message,400);
+   logEvent("error","transport_quote_failed",{requestId:req.headers.get("x-request-id")??"unknown",route:"/api/transport/quote",reason:getErrorReason(e)});
+   return jsonError("We could not price that trip. Try again in a moment.",400);
+ }
 }
 
 export const POST = observed("/api/transport/quote", _post);

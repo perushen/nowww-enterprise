@@ -11,6 +11,7 @@ import {
   resolveProvider,
 } from "@/lib/payments";
 import { observed } from "@/lib/observed-route";
+import { ValidationError, only, readJsonObject, requireId } from "@/lib/validate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,22 +25,26 @@ export const dynamic = "force-dynamic";
  *  - demo:   { mode: "demo", url }
  */
 const _post = async (req: Request) => {
-  let body: { bookingId?: unknown; provider?: unknown } | null;
+  let body: Record<string, unknown>;
+  let bookingId: string;
   try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    body = await readJsonObject(req);
+    // Refused rather than ignored: a field this route does not read is a field
+    // the caller believes in, and silence about it is how a client thinks it
+    // set something it did not.
+    only(body, ["bookingId", "provider"]);
+    bookingId = requireId(body, "bookingId", "bookingId");
+  } catch (err) {
+    if (err instanceof ValidationError) return NextResponse.json({ error: err.message }, { status: 400 });
+    throw err;
   }
 
-  const bookingId = typeof body?.bookingId === "string" ? body.bookingId.trim() : "";
-  if (!bookingId) {
-    return NextResponse.json({ error: "bookingId required" }, { status: 400 });
-  }
-
-  if (body?.provider !== undefined && typeof body.provider !== "string") {
+  if (body.provider !== undefined && typeof body.provider !== "string") {
     return NextResponse.json({ error: "Invalid payment provider" }, { status: 400 });
   }
-  const requestedProvider = typeof body?.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
+  // Provider is validated here rather than by the helper so that the reply can
+  // keep telling the caller which providers are actually available.
+  const requestedProvider = typeof body.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
   if (!["auto", "stripe", "paystack", "demo"].includes(requestedProvider)) {
     return NextResponse.json({ error: "Unsupported payment provider", available: availablePaymentProviders() }, { status: 400 });
   }
