@@ -1,4 +1,5 @@
--- What must be true of public.profiles after the policy script has run.
+-- What must be true of public.profiles AND the document bucket after the policy
+-- script has run.
 --
 -- Emits one row per PROBLEM, and nothing at all when the policies are correct.
 -- That shape is deliberate: a caller fails on any output, so a query that breaks
@@ -63,6 +64,55 @@ with problems as (
   -- The table itself. Without it nothing above means anything.
   select 'profiles_table_missing'
    where to_regclass('public.profiles') is null
+
+  union all
+  -- ---- 004: where applicants' documents live -----------------------------
+  --
+  -- Added because this file used to cover public.profiles and the helpers only,
+  -- and 004 landed after it was written. A run could therefore report "correct"
+  -- while document upload was entirely unconfigured -- which is the same shape
+  -- of blind spot that let 001 ship with a recursion nothing executed.
+  --
+  -- The bucket itself. Without it every upload fails and every operator link is
+  -- a 404.
+  select 'onboarding_bucket_missing'
+   where to_regclass('storage.buckets') is not null
+     and not exists (select 1 from storage.buckets where id = 'onboarding-docs')
+
+  union all
+  -- The load-bearing line of 004. A public bucket makes every applicant's
+  -- identity document readable by anyone who can guess a uuid.
+  select 'onboarding_bucket_is_public'
+   where exists (select 1 from storage.buckets where id = 'onboarding-docs' and public)
+
+  union all
+  -- Policies are what stop one applicant reading another's ID. Named
+  -- individually so the answer says which one is absent.
+  select 'onboarding_policy_missing: ' || wanted
+    from (values
+      ('onboarding_docs_insert_own'),
+      ('onboarding_docs_read_own'),
+      ('onboarding_docs_read_operator'),
+      ('onboarding_docs_operator_removes')
+    ) as w(wanted)
+   where to_regclass('storage.objects') is not null
+     and not exists (
+       select 1 from pg_policy
+        where polrelid = to_regclass('storage.objects')
+          and polname = w.wanted)
+
+  union all
+  -- Unenforced policies on the object table would be decoration, exactly as on
+  -- profiles.
+  select 'row_security_disabled_on_storage_objects'
+   where exists (select 1 from pg_class where oid = to_regclass('storage.objects'))
+     and not (select relrowsecurity from pg_class where oid = to_regclass('storage.objects'))
+
+  union all
+  -- Storage is supplied by the platform, not by these files. Its absence is a
+  -- different fault from a missing policy and is reported as one.
+  select 'storage_schema_missing'
+   where to_regclass('storage.objects') is null
 
   union all
   -- Proof this file ran. A caller requires this row and no other, so an empty
