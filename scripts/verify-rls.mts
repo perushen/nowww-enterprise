@@ -268,6 +268,23 @@ async function main() {
     // two-file sequence above is the one this repository commits; the combined
     // file is what a person on a phone is asked to run, so it is executed here
     // rather than assumed to be equivalent.
+    // 004's storage policies go first, and this is not tidiness: two of them
+    // call public.is_admin(), so PostgreSQL refuses to drop the function while
+    // they exist and the run dies here instead of testing the paste. The stub
+    // tables stay -- the combined file needs them -- and 004 recreates every
+    // policy and the bucket row, so this really is a database that never saw
+    // any of these files.
+    for (const policy of [
+      "onboarding_docs_insert_own",
+      "onboarding_docs_read_own",
+      "onboarding_docs_read_operator",
+      "onboarding_docs_operator_removes",
+    ]) {
+      await admin.query(`drop policy if exists "${policy}" on storage.objects`);
+    }
+    await admin.query(`delete from storage.objects where bucket_id = 'onboarding-docs'`);
+    await admin.query(`delete from storage.buckets where id = 'onboarding-docs'`);
+
     await admin.query(`drop table if exists public.profiles cascade`);
     await admin.query(`drop function if exists public.is_admin()`);
     await admin.query(`drop function if exists public.my_role()`);
@@ -293,22 +310,43 @@ async function main() {
 
     const after = new Client({ connectionString: process.env.DATABASE_URL });
     await after.connect();
-    await after.query(`insert into auth.users (id, email) values ($1,$2) on conflict (id) do nothing`,
-      [ALICE, "alice@example.invalid"]);
+
+    /**
+     * Rebuild the people, because the paste dropped the table they lived in.
+     *
+     * 001 has no backfill -- it creates a trigger on auth.users and nothing
+     * else -- so an `on conflict do nothing` insert of somebody who is already
+     * in auth.users leaves public.profiles empty. That is why the checks below
+     * are written against real rows: an empty table answers "no recursion" to
+     * every question, and a read that returns nothing looked exactly like a
+     * read that succeeded.
+     *
+     * Deleting and re-inserting makes the paste's own trigger create the
+     * profiles, so the trigger is exercised rather than worked around.
+     */
+    await after.query(`delete from auth.users where id = any($1::uuid[])`, [[ALICE, BONGANI, OPERATOR]]);
+    await after.query(`insert into auth.users (id, email) values ($1,$2),($3,$4),($5,$6)`,
+      [ALICE, "alice@example.invalid", BONGANI, "bongani@example.invalid", OPERATOR, "op@example.invalid"]);
+    const reborn = await after.query(`select id from public.profiles where id = any($1::uuid[])`,
+      [[ALICE, BONGANI, OPERATOR]]);
+    check("the paste's trigger gives a new sign-up a profile", reborn.rowCount === 3,
+      `found ${reborn.rowCount} of 3`);
+    await after.query(`update public.profiles set role = 'ADMIN' where id = $1`, [OPERATOR]);
 
     let readsOwnRow = false;
     await after.query("begin");
     await asUser(after, ALICE, async () => {
       try {
-        await after.query("select id from public.profiles where id = $1", [ALICE]);
-        readsOwnRow = true;
+        const own = await after.query("select id from public.profiles where id = $1", [ALICE]);
+        readsOwnRow = own.rowCount === 1;
       } catch {
         readsOwnRow = false;
       }
     });
     await after.query("rollback");
     // The whole point: after the single paste, an ordinary sign-in can read its
-    // own profile rather than hitting infinite recursion.
+    // own profile rather than hitting infinite recursion. Asserting the row
+    // comes back, not merely that nothing threw.
     check("and a non-admin can then read their own profile", readsOwnRow);
 
     const helpers = await after.query(
