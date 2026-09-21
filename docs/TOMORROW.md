@@ -1,0 +1,125 @@
+# The morning list
+
+Written the night of 2026-09-21, for whoever picks this up next — most likely
+the owner, on a phone, without the context of the session that wrote it.
+
+Everything here is blocked on a credential or a dashboard. None of it is code.
+The code is merged, green, and does not need touching to do any of this.
+
+---
+
+## 1. Fix PAYSTACK_SECRET_KEY in Vercel  (5 minutes, unblocks everything)
+
+**The symptom.** `https://nowww.co.za/api/health` says:
+
+```
+paymentMode:     unset
+missingOptional: []        <- the variable IS set
+```
+
+**What that combination means.** `missingOptional` being empty proves the
+variable exists and is non-empty. `paymentMode: unset` comes from this:
+
+```ts
+if (key?.startsWith("sk_test_")) return "test";
+if (key?.startsWith("sk_live_")) return "live";
+return "unset";
+```
+
+So the value is present and does **not** begin `sk_`. The two candidates are a
+public key (`pk_test_…`) pasted in place of the secret one, and a value pasted
+with surrounding quotes. Whitespace is not a candidate — the code trims.
+
+**The fix.** Vercel → the project (not a deployment) → Settings → Environment
+Variables → edit `PAYSTACK_SECRET_KEY`. The value comes from Paystack →
+Settings → API Keys → **Secret Key**, and begins `sk_`. Then **redeploy** —
+Vercel does not apply variables to deployments that already exist.
+
+**If the Settings tab will not appear on a phone:** open the project, then type
+`/settings/environment-variables` onto the end of the URL you are already on.
+No navigating, and no need to know the team slug.
+
+**Confirm:** reload `/api/health`. `paymentMode` should read `test`.
+
+## 2. The webhook, which becomes the next blocker the moment step 1 lands
+
+It is dormant right now only because payments are unconfigured. Order matters:
+
+1. Paystack → Settings → API Keys & Webhooks → set the webhook URL to
+   `https://nowww.co.za/api/webhooks/paystack`
+2. **Then** add `PAYSTACK_WEBHOOK_CONFIGURED=true` in Vercel → redeploy.
+
+Do not set that flag before the webhook exists. Nothing can verify it; it is an
+assertion that you have done it. Setting it early silences a real check, and
+what that check is asking is whether a paid order ever gets confirmed.
+
+**Confirm:** `/api/health` → `ready: true`, `blocking: []`. With a test key
+there will be one advisory line saying no real money moves. That is correct.
+
+## 3. Run the charge-path smoke  (needs neither of the above)
+
+https://github.com/perushen/nowww-enterprise/actions/workflows/smoke-payment.yml
+
+→ Run workflow → type `initialise a test transaction`.
+
+The secret is already installed as `PAYSTACK_TEST_SECRET_KEY`. If the wrong key
+went into GitHub too, the workflow says so in as many words rather than failing
+obscurely.
+
+This does not touch Vercel and can be run first. It is the only thing that has
+ever asked Paystack whether the charge path works.
+
+**The assertion to watch** is the amount: it sends 1234 and requires Paystack to
+hold 1234. If that fails, the provider is holding R1 234,00 for something priced
+R12,34, and nothing else in this repository would catch it.
+
+## 4. Roll the test secret key
+
+It was pasted into a chat transcript on the 21st. Nothing real is at risk — it
+is a test key — but replace it anyway: Paystack → Settings → API Keys →
+Generate New Secret Key. Then update it in both places (Vercel, and the GitHub
+Actions secret).
+
+---
+
+## Not blocked, and worth doing before a real driver sees it
+
+**Document upload has never run against real Supabase Storage.** The policies
+are verified against real PostgreSQL by `verify:rls`, including that one
+applicant cannot read another's document. The *path* has not been exercised.
+`npm run smoke:documents` does it against production using an account you
+already own; see docs/OPS.md for what it needs.
+
+**Whether Paystack has enabled Transfers for this ZA account is unconfirmed.**
+Until it is, `PAYSTACK_TRANSFERS_ENABLED` stays unset and payouts are recorded
+by hand, which works and is proven end to end. Automated transfers are a
+convenience, not a launch blocker.
+
+**`pilot:ready` needs a running app.** It writes mock data, so it must never be
+pointed at production. Run it against a local dev server.
+
+---
+
+## What is already done, so nobody redoes it
+
+All three money paths now refuse to act on an ambiguous provider failure:
+
+| path | direction | state |
+| --- | --- | --- |
+| `createPaystackCheckout` | money in | was already correct; retries reuse the persisted reference |
+| `requestPaystackRefund` | money back | was already correct; an uncertain POST is queried, never repeated |
+| the payout route | money out | **fixed on the 21st** — it used to assume a lost reply meant nothing was sent |
+
+The payout path was the odd one out. A 15-second timeout, a 502 and a flat
+refusal all arrived looking identical, and it recorded all three as "the money
+did not move" — which freed the balance, released the one-at-a-time guard, and
+let a retry go out under a **new** reference that the provider's de-duplication
+had never seen. Two payments, one record.
+
+Also on the 21st: at most one payment in flight per party is now enforced by a
+unique index rather than by a check-then-act read; the recovery sweep now asks
+about held payouts that have no transfer code, which were previously the only
+rows it never checked; and the Release button asks Paystack before freeing
+money, refusing only when the provider confirms the money has already gone.
+
+829 tests, CI green, merged as #7.
