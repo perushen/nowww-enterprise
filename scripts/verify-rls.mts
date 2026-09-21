@@ -270,6 +270,27 @@ async function main() {
       helpers.rows.every((r) => r.authed === true),
       helpers.rows.map((r) => `${r.proname} authenticated=${r.authed}`).join(", "));
 
+    // ---- the very query the live workflow trusts --------------------------
+    // .github/workflows/supabase-policies.yml applies the same file to the real
+    // Supabase project and then fails on any row this emits. That assertion is
+    // only worth having if it has been executed, so it is executed here.
+    const checks = readFileSync(new URL("../supabase/checks/policies-are-correct.sql", import.meta.url), "utf8");
+    const clean = await after.query<{ problem: string }>(checks);
+    const rows = clean.rows.map((r) => r.problem);
+    check("the shared verification query ran at all", rows.includes("ok_marker"),
+      `emitted ${rows.length} row(s): ${rows.join(", ") || "none"}`);
+    const problems = rows.filter((r) => r !== "ok_marker");
+    check("and reports no problem against correctly applied policies", problems.length === 0, problems.join(", "));
+
+    // And it must actually detect the defect, or it is decoration. 001's
+    // policies are put back deliberately and the query is asked again.
+    await after.query(migration("001_profiles_rls.sql"));
+    const regressed = await after.query<{ problem: string }>(checks);
+    const detected = regressed.rows.map((r) => r.problem).filter((r) => r !== "ok_marker");
+    check("the query detects the recursion when 001's policies are restored",
+      detected.some((p) => p.startsWith("recursive_policy:")),
+      `reported: ${detected.join(", ") || "nothing"}`);
+
     await after.end();
   } finally {
     await admin.query(`drop table if exists public.profiles cascade`);
