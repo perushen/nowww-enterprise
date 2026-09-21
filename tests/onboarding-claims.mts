@@ -102,3 +102,46 @@ test("the block is per applicant, not one banner over the whole queue", () => {
   // One blocked approval must not put a warning on every other card.
   assert.match(page, /Record<string, \{ message: string; canOverride: boolean \}>/);
 });
+
+/**
+ * The payouts screen, and the four numbers it must not collapse into one.
+ *
+ * "Owed" is what the ledger allocated, "in progress" is money for orders not yet
+ * delivered, "moving" is a transfer with the bank whose outcome is unknown, and
+ * "ready" is the only one an operator may act on. A screen showing a single
+ * figure is how somebody pays for an order that never arrived, or pays twice
+ * because they refreshed.
+ */
+const payoutsScreen = code(read("app/admin/payouts/page.tsx"));
+
+test("the payouts screen shows what is ready separately from what is owed", () => {
+  for (const field of ["readyCents", "owedCents", "unsettledCents", "inFlightCents", "paidCents"]) {
+    assert.match(payoutsScreen, new RegExp(`balance\\.${field}`), field);
+  }
+});
+
+test("a transfer cannot be started while one is already moving", () => {
+  // The server refuses this too. Both, because a disabled button is the thing
+  // that stops a second press and the server is what makes it true.
+  assert.match(payoutsScreen, /balance\.inFlightCents > 0/);
+});
+
+test("the screen never keeps an account number after posting it", () => {
+  // There is no reason for one to sit in a browser tab once the provider has it.
+  assert.match(payoutsScreen, /setAccountNumber\(""\)/);
+  assert.ok(!/localStorage|sessionStorage/.test(payoutsScreen), "bank details must not be persisted in the browser");
+});
+
+test("the screen says plainly that a recorded EFT is not confirmed by anything", () => {
+  assert.match(payoutsScreen, /cannot confirm a manual EFT|Nothing here can confirm/i);
+});
+
+test("a provider waiting for a one-time pin is not shown as a payment in progress", () => {
+  // It will never move on its own, and the remedy is a provider setting.
+  assert.match(payoutsScreen, /needsProviderOtp/);
+  assert.match(payoutsScreen, /one-time pin/i);
+});
+
+test("test mode is stated on the screen rather than left to be assumed", () => {
+  assert.match(payoutsScreen, /test mode/i);
+});
