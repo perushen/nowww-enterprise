@@ -32,6 +32,7 @@ model User {
   referredBy    Referral?                 @relation("ReferralReceived")
   /// The code this account shares. Allocated on first use, never reused.
   referralCode  String?                   @unique
+  documents     OnboardingDocument[]
 }
 
 model Vendor {
@@ -559,6 +560,42 @@ enum PayoutStatus {
   RECORDED
   /// It did not, or it came back. Excluded from what has been paid.
   REVERSED
+}
+
+/// A document an applicant actually uploaded, as opposed to a box they ticked.
+///
+/// Onboarding collected checklists of booleans and nothing else, so an operator
+/// approving a driver to carry passengers had no evidence of any kind. A row
+/// here is the first thing in this product that is evidence: a file exists, at a
+/// path only its owner and an operator can read.
+///
+/// The file itself lives in private object storage. This table exists so the
+/// approval queue can list what was supplied without enumerating a bucket, and
+/// so that an operator having LOOKED at something is recordable -- which is the
+/// step that turns "declared" into "seen", and the only honest basis for the
+/// word verified ever appearing anywhere.
+model OnboardingDocument {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The checklist item this satisfies: id, license, registration, photo, pdp,
+  /// cipc, bank, liquor. Validated against lib/onboarding.ts, not free text.
+  kind         String
+  /// Path inside the private bucket, always prefixed with the owner's id so that
+  /// one storage policy can express "your own documents only".
+  storagePath  String    @unique
+  contentType  String
+  sizeBytes    Int
+  /// The name the applicant's device gave it. Shown to an operator, never used
+  /// to build a path.
+  originalName String?
+  uploadedAt   DateTime  @default(now())
+  /// Set when an operator has actually opened it. Null means nobody has looked.
+  reviewedAt   DateTime?
+  reviewedById String?
+
+  @@index([userId, kind])
+  @@index([reviewedAt])
 }
 
 enum LedgerEntryType {
