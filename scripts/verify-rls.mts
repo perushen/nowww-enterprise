@@ -122,6 +122,42 @@ async function main() {
      */
     await admin.query(`alter default privileges in schema public grant execute on functions to anon`);
 
+    /**
+     * Supabase Storage, stubbed to the shape 004 depends on.
+     *
+     * 004 creates a bucket and the policies deciding who may put a document in
+     * it. Those policies are a real security surface -- they are what stops one
+     * applicant reading another's identity document -- so they are exercised
+     * here rather than only existing. Without this the file could not be applied
+     * to a plain PostgreSQL at all.
+     *
+     * `storage.foldername` matches Supabase's: the path's folder parts, without
+     * the filename, so `abc/id/x.jpg` gives `{abc,id}` and `[1]` is the owner.
+     */
+    await admin.query(`create schema if not exists storage`);
+    await admin.query(`
+      create table if not exists storage.buckets (
+        id text primary key,
+        name text,
+        public boolean default false,
+        file_size_limit bigint,
+        allowed_mime_types text[]
+      )`);
+    await admin.query(`
+      create table if not exists storage.objects (
+        id uuid primary key default gen_random_uuid(),
+        bucket_id text,
+        name text,
+        owner uuid
+      )`);
+    await admin.query(`
+      create or replace function storage.foldername(name text) returns text[]
+      language sql immutable
+      as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$`);
+    await admin.query(`alter table storage.objects enable row level security`);
+    await admin.query(`grant usage on schema storage to anon, authenticated`);
+    await admin.query(`grant select, insert, delete on storage.objects to authenticated`);
+
     await admin.query(`drop table if exists public.profiles cascade`);
 
     // ---- 001 alone: the defect, executed rather than described -------------
@@ -153,6 +189,7 @@ async function main() {
     // ---- 002 on top: the fix ----------------------------------------------
     await admin.query(migration("002_profiles_rls_recursion_fix.sql"));
     await admin.query(migration("003_revoke_anon_execute.sql"));
+    await admin.query(migration("004_onboarding_documents_storage.sql"));
 
     await client.query("begin");
     await asUser(client, ALICE, async () => {
@@ -312,6 +349,79 @@ async function main() {
       detected.some((p) => p.startsWith("recursive_policy:")),
       `reported: ${detected.join(", ") || "nothing"}`);
 
+    // ---- who may read an applicant's identity document ---------------------
+    // The policies in 004 are what stops one applicant reading another's ID.
+    const bucket = await after.query<{ public: boolean }>(
+      `select public from storage.buckets where id = 'onboarding-docs'`);
+    check("the documents bucket exists", bucket.rows.length === 1);
+    check("and is private, so a guessed path is not a download", bucket.rows[0]?.public === false);
+
+    const docs = new Client({ connectionString: process.env.DATABASE_URL });
+    await docs.connect();
+
+    let wroteOwn = false, wroteOther = false, readOwn = false, readOther = false, deletedOwn = false;
+    await docs.query("begin");
+    await asUser(docs, ALICE, async () => {
+      try {
+        await docs.query(`insert into storage.objects (bucket_id, name) values ('onboarding-docs', $1)`, [`${ALICE}/id/a.jpg`]);
+        wroteOwn = true;
+      } catch { wroteOwn = false; }
+    });
+    await docs.query("rollback");
+    check("an applicant can upload into their own folder", wroteOwn);
+
+    await docs.query("begin");
+    await asUser(docs, ALICE, async () => {
+      try {
+        await docs.query(`insert into storage.objects (bucket_id, name) values ('onboarding-docs', $1)`, [`${BONGANI}/id/stolen.jpg`]);
+        wroteOther = true;
+      } catch { wroteOther = false; }
+    });
+    await docs.query("rollback");
+    // The one that matters. An applicant who could write into another's folder
+    // could overwrite an approved driver's checklist.
+    check("and cannot upload into somebody else's", !wroteOther);
+
+    // A document to read back, owned by Bongani.
+    await admin.query(`insert into storage.objects (bucket_id, name) values ('onboarding-docs', $1)`, [`${BONGANI}/id/real.jpg`]);
+
+    await docs.query("begin");
+    await asUser(docs, BONGANI, async () => {
+      const own = await docs.query(`select name from storage.objects where bucket_id = 'onboarding-docs'`);
+      readOwn = own.rows.length === 1;
+    });
+    await docs.query("rollback");
+    check("an applicant can see their own document", readOwn);
+
+    await docs.query("begin");
+    await asUser(docs, ALICE, async () => {
+      const other = await docs.query(`select name from storage.objects where bucket_id = 'onboarding-docs'`);
+      readOther = other.rows.length > 0;
+    });
+    await docs.query("rollback");
+    check("and cannot see anybody else's", !readOther);
+
+    await docs.query("begin");
+    await asUser(docs, OPERATOR, async () => {
+      const all = await docs.query(`select name from storage.objects where bucket_id = 'onboarding-docs'`);
+      check("an operator can read every document, which is the point of the queue", all.rows.length > 0);
+    });
+    await docs.query("rollback");
+
+    await docs.query("begin");
+    await asUser(docs, BONGANI, async () => {
+      try {
+        const removed = await docs.query(`delete from storage.objects where name = $1`, [`${BONGANI}/id/real.jpg`]);
+        deletedOwn = (removed.rowCount ?? 0) > 0;
+      } catch { deletedOwn = false; }
+    });
+    await docs.query("rollback");
+    // Evidence an operator may already have approved against must not be
+    // removable by the applicant. A correction is a new upload.
+    check("an applicant cannot delete a document they have uploaded", !deletedOwn);
+
+    await docs.end();
+
     await after.end();
   } finally {
     await admin.query(`drop table if exists public.profiles cascade`);
@@ -320,6 +430,7 @@ async function main() {
     await admin.query(`drop function if exists public.handle_new_user() cascade`);
     await admin.query(`alter default privileges in schema public revoke execute on functions from anon`).catch(() => {});
     await admin.query(`drop schema if exists auth cascade`);
+    await admin.query(`drop schema if exists storage cascade`);
     await admin.end();
   }
 
