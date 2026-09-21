@@ -8,7 +8,9 @@ import {
   PayoutError, beginTransferPayout, owedToDriver, owedToMerchant,
   payoutRecipientFor, recordPayout, recordTransferCode, settleTransferPayout,
 } from "@/lib/payouts";
-import { TransfersUnavailable, initiateTransfer, payoutStatusFor } from "@/lib/paystack-transfers";
+import {
+  TransfersUnavailable, initiateTransfer, payoutStatusFor, transferVerdict,
+} from "@/lib/paystack-transfers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -285,14 +287,63 @@ async function _post(req: Request) {
       needsProviderOtp: outcome.status === "otp",
     });
   } catch (err) {
-    // The row exists and the money did not move. Reverse it now so the next
-    // attempt is not blocked by a transfer that never happened.
-    await settleTransferPayout({
-      reference: pending.reference, status: "REVERSED",
-      note: "The provider refused the transfer.",
-    });
-    if (err instanceof TransfersUnavailable) return jsonError(err.message, err.status);
-    return jsonError("The payment provider refused that transfer. Nothing was sent.", 502);
+    /**
+     * Whether the money moved is now an open question, and the error cannot
+     * answer it: a refusal, a 502 and the 15-second timeout all arrive here
+     * looking the same, and a timeout can mean the transfer was accepted and
+     * the reply lost. An earlier version reversed the row on all three, which
+     * freed the balance, released the one-at-a-time guard, and let the retry go
+     * out under a NEW reference -- past the provider's own de-duplication.
+     *
+     * So ask the provider what it holds under our reference before touching the
+     * row. `transferVerdict` reverses nothing; it only reports.
+     */
+    const verdict = await transferVerdict(pending.reference, err);
+
+    if (verdict.outcome === "sent") {
+      // It went. The row stays, and the provider's own answer settles it.
+      const status = payoutStatusFor(verdict.transfer.status);
+      if (verdict.transfer.transferCode) {
+        await recordTransferCode(pending.reference, verdict.transfer.transferCode);
+      }
+      if (status !== "PENDING") {
+        await settleTransferPayout({
+          reference: pending.reference, status,
+          transferCode: verdict.transfer.transferCode,
+          note: status === "REVERSED" ? `Provider reported ${verdict.transfer.status}` : null,
+        });
+      }
+      return jsonCreated({
+        payout: { ...pending, status },
+        rail: "TRANSFER",
+        providerStatus: verdict.transfer.status,
+        needsProviderOtp: verdict.transfer.status === "otp",
+        /** The initiation call failed; the transfer itself did not. */
+        recoveredAfterFailedResponse: true,
+      });
+    }
+
+    if (verdict.outcome === "never-sent") {
+      await settleTransferPayout({
+        reference: pending.reference, status: "REVERSED",
+        note: "The provider has no transfer under this reference. Nothing was sent.",
+      });
+      if (err instanceof TransfersUnavailable) return jsonError(err.message, err.status);
+      return jsonError("The payment provider refused that transfer. Nothing was sent.", 502);
+    }
+
+    /**
+     * Unknown, so the row stays PENDING on purpose. It blocks further payment to
+     * this account, which is the point: until the webhook or a verification
+     * settles it, sending again could be sending twice.
+     */
+    return jsonError(
+      "We could not confirm whether that payment went out, so it is being held as in progress. "
+        + "Nothing more can be sent to this account until it settles. Do not retry -- "
+        + "check the provider for this reference first.",
+      502,
+      { reference: pending.reference, unresolved: true, reason: verdict.reason },
+    );
   }
 }
 
