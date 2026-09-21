@@ -105,7 +105,21 @@ model Order {
 model Driver {
   id                String          @id @default(cuid())
   userId            String          @unique
+  /// Human-readable, assembled for display: "Toyota Corolla (2019) White · CA123456 · GO".
+  /// Kept because it is what every existing row has and what screens show today.
   vehicle           String
+  /// The registration, normalised: upper case, no spaces or punctuation.
+  ///
+  /// A rider is told which car is arriving and an operator has to be able to find
+  /// it after an incident, so this cannot stay buried in a JSON blob on the User
+  /// row, which is where onboarding was filing it. Deliberately NOT format-checked:
+  /// South African plates differ by province and personalised plates are legal, so
+  /// a pattern would refuse real registrations.
+  plate             String?
+  vehicleMake       String?
+  vehicleModel      String?
+  vehicleYear       Int?
+  vehicleColour     String?
   status            DriverStatus    @default(OFFLINE)
   currentLat        Float?
   currentLng        Float?
@@ -122,6 +136,8 @@ model Driver {
   offers            DispatchOffer[]
 
   @@index([approvalStatus, status])
+  /// An operator searching after an incident starts from the registration.
+  @@index([plate])
 }
 
 model Booking {

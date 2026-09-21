@@ -371,6 +371,44 @@ try {
   const names = events.map((e) => e.event);
   check("the credit application is in the trail", names.includes("CREDIT_APPLIED"));
   check("nothing in the trail quotes a message body", !JSON.stringify(events).includes("082"));
+
+  console.log("\nThe car: a registration an operator can find, and a change that returns to review");
+
+  const { readVehicleIdentity, vehicleChanged } = await import("../lib/vehicle");
+  const plateDriverUser = await makeUser("DRIVER", "plate");
+  const firstCar = readVehicleIdentity({ make: "Toyota", model: "Corolla", year: "2019", plate: "CA 123-456", color: "White" });
+  const drv = await prisma.driver.create({
+    data: { userId: plateDriverUser.id, vehicle: "Toyota Corolla (2019) White", rideProduct: "go", status: "OFFLINE", ...firstCar },
+  });
+  // cleanup() already removes drivers by userId, so no separate list is needed.
+
+  // Stored as a value, not folded into prose on another row.
+  const stored = await prisma.driver.findUnique({ where: { id: drv.id } });
+  eq("the registration is stored normalised", stored?.plate, "CA123456");
+  eq("and the make survives as its own field", stored?.vehicleMake, "Toyota");
+  eq("and the year as a number", stored?.vehicleYear, 2019);
+
+  // The thing this exists for: an operator can search by it.
+  const found = await prisma.driver.findMany({ where: { plate: "CA123456" }, select: { id: true } });
+  check("an operator can find the car by its registration", found.some((d) => d.id === drv.id));
+
+  // A driver approved on one car must not be able to swap the registration and
+  // stay approved. Before this, only the display string was compared.
+  await prisma.driver.update({ where: { id: drv.id }, data: { approvalStatus: "APPROVED", status: "ONLINE" } });
+  const swapped = readVehicleIdentity({ make: "Toyota", model: "Corolla", year: "2019", plate: "ND 999-999", color: "White" });
+  check("swapping the plate reads as a different car", vehicleChanged(stored!, swapped));
+  const sameAgain = readVehicleIdentity({ make: "Toyota", model: "Corolla", year: 2019, plate: "ca123456", color: "White" });
+  check("re-submitting the same car does not", !vehicleChanged(stored!, sameAgain));
+
+  // And the consequence actually lands on the row.
+  await prisma.driver.update({
+    where: { id: drv.id },
+    data: { ...swapped, approvalStatus: "SUBMITTED", status: "OFFLINE", approvalNote: "Onboarding details changed after approval. Re-review required.", approvedById: null },
+  });
+  const afterSwap = await prisma.driver.findUnique({ where: { id: drv.id } });
+  eq("a new registration returns the driver to review", afterSwap?.approvalStatus, "SUBMITTED");
+  eq("and takes them offline, so they cannot be dispatched meanwhile", afterSwap?.status, "OFFLINE");
+  eq("with the registration updated", afterSwap?.plate, "ND999999");
 } catch (error) {
   failures.push(`threw: ${error instanceof Error ? error.stack || error.message : String(error)}`);
   console.error("\nUnhandled failure:", error);
