@@ -6,6 +6,12 @@ import { formatZar } from "@/lib/utils";
 /**
  * Pick a ride, the way a person expects to: cards you tap, not a dropdown.
  *
+ * Each card carries the fare for its own tier, priced off the one road route the
+ * server already measured -- see fareOptions in lib/transport.ts. Those are real
+ * fares, not estimates: same measured distance, same tariff function as the
+ * signed quote. What separates the quoted tier from the rest is only that a
+ * signed, payable quote exists for it, which the caller marks with `quotedId`.
+ *
  * WHAT IS NOT HERE, AND WHY. No pickup ETA and no price range.
  *
  * The obvious version of this screen puts "3 min away" and "R48–R55" on every
@@ -35,19 +41,24 @@ const SEAT_ICON: Record<RideProductId, typeof Car> = {
 export function RideOptions({
   selected,
   onSelect,
-  /** Cents for the selected tier, once a real route has been priced. */
-  price,
+  /** Cents per tier, off the measured route. Absent until something is priced. */
+  prices,
+  /** The tier a signed, payable quote exists for. */
+  quotedId,
   disabled = false,
 }: {
   selected: string;
   onSelect: (id: RideProductId) => void;
-  price?: number | null;
+  prices?: Record<string, number> | null;
+  quotedId?: string | null;
   disabled?: boolean;
 }) {
   return (
     <div role="group" aria-label="Ride options" className="ride-options">
       {RIDE_PRODUCTS.map((product) => {
         const active = selected === product.id;
+        const quoted = quotedId === product.id;
+        const cents = prices?.[product.id];
         const Icon = SEAT_ICON[product.id];
         return (
           <button
@@ -71,10 +82,13 @@ export function RideOptions({
                 <Users size={12} aria-hidden /> {product.capacity}
                 <span className="sr-only"> seats</span>
               </span>
-              {/* Only the priced tier shows a fare. The others genuinely are
-                  not known until the route is priced for them. */}
-              {active && typeof price === "number" ? (
-                <strong className="ride-option-fare">{formatZar(price / 100)}</strong>
+              {/* Absent means genuinely not known yet, so nothing is shown --
+                  never a placeholder that could read as a price. */}
+              {typeof cents === "number" ? (
+                <strong className="ride-option-fare">
+                  {formatZar(cents / 100)}
+                  {quoted && <span className="sr-only"> — confirmed fare</span>}
+                </strong>
               ) : (
                 <em className="ride-option-hint">{active ? "Get a fare" : ""}</em>
               )}

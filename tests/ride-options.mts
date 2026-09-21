@@ -29,8 +29,15 @@ const { formatZar } = await import("../lib/utils.js");
  */
 const words = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>/g, " ");
 
-const render = (props: { selected: string; price?: number | null; disabled?: boolean }) =>
-  renderToStaticMarkup(React.createElement(RideOptions, { onSelect: () => {}, ...props }));
+const render = (props: {
+  selected: string;
+  prices?: Record<string, number> | null;
+  quotedId?: string | null;
+  disabled?: boolean;
+}) => renderToStaticMarkup(React.createElement(RideOptions, { onSelect: () => {}, ...props }));
+
+/** Every tier priced, as one quote now returns. */
+const ALL = { go: 16780, comfort: 22300, xl: 28220, black: 40580, moto: 11460 };
 
 test("every configured tier is offered, and only those", () => {
   const html = render({ selected: "go" });
@@ -49,28 +56,51 @@ test("the chosen tier is the pressed one", () => {
   assert.ok(pressed?.includes("nowww XL"), "the pressed card is not the selected tier");
 });
 
-test("a fare appears on exactly one card: the one it was quoted for", () => {
-  // The way this screen could mislead about money is a price sitting next to a
-  // tier it was not priced for.
-  const html = render({ selected: "comfort", price: 15200 });
-  assert.equal((html.match(/ride-option-fare/g) || []).length, 1);
-  // formatZar puts a non-breaking space after the R, so the expected string
-  // comes from formatZar rather than being typed out with a plain one.
-  assert.ok(html.includes(formatZar(152)), `the quoted fare was not shown: expected ${JSON.stringify(formatZar(152))}`);
-  const priced = html.split("<button").find((chunk) => chunk.includes("ride-option-fare"));
-  assert.ok(priced?.includes("nowww Comfort"), "the fare is against the wrong tier");
+test("one quote prices every card, so nothing is left blank", () => {
+  // The whole point of fareOptions: five fares from one measured route rather
+  // than five quotes and five billed Mapbox calls.
+  const html = render({ selected: "comfort", prices: ALL, quotedId: "comfort" });
+  assert.equal((html.match(/ride-option-fare/g) || []).length, RIDE_PRODUCTS.length);
+  for (const [id, cents] of Object.entries(ALL)) {
+    const name = RIDE_PRODUCTS.find((p) => p.id === id)!.name;
+    const card = html.split("<button").find((chunk) => chunk.includes(name));
+    assert.ok(card?.includes(formatZar(cents / 100)), `${name} is missing its fare`);
+  }
+});
+
+test("only the tier a signed quote exists for is called a confirmed fare", () => {
+  // The others are real fares off the same route, but not payable until quoted,
+  // and the screen must not imply otherwise.
+  const html = render({ selected: "go", prices: ALL, quotedId: "go" });
+  assert.equal((html.match(/confirmed fare/g) || []).length, 1);
+  const confirmed = html.split("<button").find((chunk) => chunk.includes("confirmed fare"));
+  assert.ok(confirmed?.includes("nowww Go"), "the confirmed marker is on the wrong tier");
+
+  // Selecting a tier does not make it confirmed: quotedId does, and only that.
+  const switched = render({ selected: "black", prices: ALL, quotedId: "go" });
+  const marked = switched.split("<button").find((chunk) => chunk.includes("confirmed fare"));
+  assert.ok(marked?.includes("nowww Go"), "switching tier moved the confirmed marker");
+  assert.equal((switched.match(/aria-pressed="true"/g) || []).length, 1);
 });
 
 test("before anything is quoted, no card shows a price", () => {
-  for (const price of [null, undefined]) {
-    const html = render({ selected: "go", price });
-    assert.equal((html.match(/ride-option-fare/g) || []).length, 0, `a price appeared for ${String(price)}`);
+  for (const prices of [null, undefined, {}]) {
+    const html = render({ selected: "go", prices });
+    assert.equal((html.match(/ride-option-fare/g) || []).length, 0, `a price appeared for ${JSON.stringify(prices)}`);
     assert.ok(!/R\s?\d/.test(words(html)), "a currency amount was rendered with nothing priced");
   }
 });
 
+test("a tier that could not be priced shows nothing, not a zero", () => {
+  // fareOptions leaves out a tier it cannot price. A card must not fill that gap
+  // with R 0,00, which would read as a free ride.
+  const html = render({ selected: "go", prices: { go: 16780 }, quotedId: "go" });
+  assert.equal((html.match(/ride-option-fare/g) || []).length, 1);
+  assert.ok(!/R\s?0,00/.test(words(html)), "an unpriced tier was shown as zero");
+});
+
 test("no card ever claims a pickup ETA or a price range", () => {
-  const html = render({ selected: "comfort", price: 15200 });
+  const html = render({ selected: "comfort", prices: ALL, quotedId: "comfort" });
   const text = words(html);
   assert.ok(!/min away/i.test(text), "a pickup ETA is on the card and no General has been assigned");
   assert.ok(!/R\s?[\d.,]+\s*[–-]\s*R?\s?[\d.,]+/.test(text), "a fare range is on the card and the tariff has no variance");

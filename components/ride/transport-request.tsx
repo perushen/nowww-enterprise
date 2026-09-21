@@ -7,9 +7,10 @@ import { AppShell } from "@/components/site/app-shell";
 import { AddressSearch } from "@/components/map/address-search";
 import { LiveMap } from "@/components/map/live-map";
 import { RideOptions } from "@/components/ride/ride-options";
+import { getRideProduct } from "@/lib/ride/products";
 import { FareBreakdown } from "@/components/ride/fare-breakdown";
 import { apiFetch } from "@/lib/store";
-import type { Place,TransportQuote } from "@/lib/transport";
+import type { FareOption, Place, TransportQuote } from "@/lib/transport";
 import { formatZar } from "@/lib/utils";
 function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
  const search=useSearchParams();
@@ -17,6 +18,15 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
  const [pickup,setPickup]=useState(""),[destination,setDestination]=useState("");
  const [from,setFrom]=useState<Place|null>(null),[to,setTo]=useState<Place|null>(null);
  const [product,setProduct]=useState("go"),[review,setReview]=useState<{quote:TransportQuote;token:string}|null>(null);
+ /**
+  * What each tier costs on the route that was measured.
+  *
+  * Kept when the tier changes and dropped when an address does, because these
+  * belong to the route rather than to the choice: switching tier must not blank
+  * five prices that are still correct, and changing an address must not leave
+  * prices on screen for a journey nobody asked about.
+  */
+ const [options,setOptions]=useState<FareOption[]|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[login,setLogin]=useState(false),[approved,setApproved]=useState(false),[bookingId,setBookingId]=useState("");
  /**
   * Whether the pickup field may fill itself in from the device.
@@ -28,6 +38,8 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   */
  const [autoPickup,setAutoPickup]=useState(false);
  function reset(){setReview(null);setApproved(false);setBookingId("");setError("");}
+ /** A different route means every price on screen is for the wrong journey. */
+ function resetRoute(){reset();setOptions(null);}
  useEffect(()=>{const timer=setTimeout(()=>{
   // Returns true when something other than the device has supplied the pickup,
   // in which case the field must be left exactly as it was found.
@@ -50,7 +62,12 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   const res=await apiFetch(path,{method:"POST",body:JSON.stringify(body)});const data=await res.json();
   if(!res.ok){if(res.status===401)setLogin(true);throw new Error(data.error||"Please try again.");}return data;
  }
- async function quote(){setBusy(true);setError("");setLogin(false);try{setReview(await request("/api/transport/quote",{service,productId:product,pickup:from,dropoff:to}));setApproved(false);}catch(e){setError(e instanceof Error?e.message:"Quote unavailable");}finally{setBusy(false);}}
+ async function quote(){setBusy(true);setError("");setLogin(false);try{
+  const data=await request("/api/transport/quote",{service,productId:product,pickup:from,dropoff:to});
+  setReview({quote:data.quote,token:data.token});
+  setOptions(Array.isArray(data.options)?data.options:null);
+  setApproved(false);
+ }catch(e){setError(e instanceof Error?e.message:"Quote unavailable");}finally{setBusy(false);}}
  async function confirm(){
   if(!review||!approved||busy)return;setBusy(true);setError("");
   try{
@@ -61,14 +78,16 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
    window.location.assign(url);
   }catch(e){setError(e instanceof Error?e.message:"Request failed");}finally{setBusy(false);}
  }
+ const prices=options?.length?Object.fromEntries(options.map(o=>[o.productId,o.totalCents])):null;
  /**
-  * The fare on the selected card, but only while it is still this route's fare.
-  *
-  * A quote is for one tier and one route. Changing tier clears the review via
-  * reset(), so there is never a price shown against a card it was not priced
-  * for -- which is the one way this screen could mislead about money.
+  * The tier a signed, payable quote exists for. Only ever the tier that quote
+  * was actually issued against, so the confirmed fare cannot be attributed to a
+  * card it was not issued for.
   */
- const shown=review&&review.quote.productId===product?review.quote.totalCents:null;
+ const quotedId=review?review.quote.productId:null;
+ const selectedName=getRideProduct(product)?.name??"this ride";
+ const needsFare=service==="RIDE"&&Boolean(prices)&&quotedId!==product;
+ const cta=busy?"Working…":needsFare?"Get fare for "+selectedName:quotedId===product?"Refresh fare":"Get route & fare";
  return <AppShell><main id="main-content" className="container-app pb-24">
   <div className="page-intro">
    <span className="eyebrow">{service==="RIDE"?"YOUR NEXT JOURNEY":"FROM HERE TO THERE"}</span>
@@ -83,20 +102,21 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
     <div className="route-rail">
      <span className="route-rail-track" aria-hidden><i className="route-dot-from"/><i className="route-line"/><i className="route-dot-to"/></span>
      <div className="route-rail-fields">
-      <AddressSearch autoLocate={autoPickup} searchOnLoad={!!promptPickup} label="Pickup" value={pickup} onChange={v=>{setPickup(v);setFrom(null);reset();}} onSelect={p=>{setFrom(p);reset();}} placeholder="Choose a pickup address"/>
-      <AddressSearch allowCurrentLocation={false} searchOnLoad={!!promptDestination} label="Destination" value={destination} onChange={v=>{setDestination(v);setTo(null);reset();}} onSelect={p=>{setTo(p);reset();}} placeholder="Choose a destination"/>
+      <AddressSearch autoLocate={autoPickup} searchOnLoad={!!promptPickup} label="Pickup" value={pickup} onChange={v=>{setPickup(v);setFrom(null);resetRoute();}} onSelect={p=>{setFrom(p);resetRoute();}} placeholder="Choose a pickup address"/>
+      <AddressSearch allowCurrentLocation={false} searchOnLoad={!!promptDestination} label="Destination" value={destination} onChange={v=>{setDestination(v);setTo(null);resetRoute();}} onSelect={p=>{setTo(p);resetRoute();}} placeholder="Choose a destination"/>
      </div>
     </div>
 
     {service==="RIDE"&&<div className="space-y-2">
      <p className="text-sm text-muted">Ride option</p>
-     <RideOptions selected={product} onSelect={id=>{setProduct(id);reset();}} price={shown} disabled={busy}/>
+     <RideOptions selected={product} onSelect={id=>{setProduct(id);reset();}} prices={prices} quotedId={quotedId} disabled={busy}/>
     </div>}
     {service==="DELIVERY"&&<p className="text-sm text-muted">For ordinary parcels only. The sender provides a pickup code; the recipient provides a delivery code. Arrange for both to be available.</p>}
 
-    <button className="action-primary w-full" disabled={!from||!to||busy} onClick={()=>void quote()}>{busy?"Working…":"Get route & fare"}</button>
+    <button className="action-primary w-full" disabled={!from||!to||busy} onClick={()=>void quote()}>{cta}</button>
+    {needsFare&&<p className="text-xs text-muted">Every fare above is priced off your measured route. {selectedName} needs a confirmed fare of its own before you can request it.</p>}
 
-    {review&&<div className="noah-review">
+    {review&&quotedId===product&&<div className="noah-review">
      <h2 className="text-xl">{review.quote.testMode?"Test fare":"Confirmed fare"} {formatZar(review.quote.totalCents/100)}</h2>
      <p>{review.quote.route.distanceKm.toFixed(1)} km · Road travel estimate {Math.ceil(review.quote.route.durationMin)} min</p>
      {review.quote.fare&&<FareBreakdown fare={review.quote.fare} distanceKm={review.quote.route.distanceKm}/>}

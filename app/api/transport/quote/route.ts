@@ -1,5 +1,5 @@
 import { resolveIdentity } from "@/lib/auth/identity";
-import { prepareTransport, signTransport } from "@/lib/transport";
+import { fareOptions, prepareTransport, signTransport } from "@/lib/transport";
 import { jsonError,jsonOk } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
 import { enforceShared } from "@/lib/rate-limit-store";
@@ -15,7 +15,10 @@ const _post = async (req:Request, _context:unknown, requestId:string) => {
    const body=await readJsonObject(req);
    only(body,["pickup","dropoff","service","productId"]);
    const quote=await prepareTransport(actor.userId,body);
-   return jsonOk({quote,token:signTransport(quote)});
+   // Beside the quote, never inside it: the signed payload is what decides how
+   // much money moves, and these are for showing what the other tiers cost on
+   // the route that was just measured. No extra routing call is made.
+   return jsonOk({quote,token:signTransport(quote),options:fareOptions(quote.route.distanceKm,quote.service)});
  }
  catch(e){
    // Only a message written for a person is shown to one. This used to return

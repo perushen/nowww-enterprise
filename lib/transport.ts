@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getMapboxToken } from "@/lib/mapbox";
 import { fareForDistance } from "@/lib/ride/tariffs";
+import { RIDE_PRODUCTS } from "@/lib/ride/products";
 import { haversineKm } from "@/lib/ride/geo";
 import { signQuote, verifyQuote } from "@/lib/agent-commerce";
 import { generateOtp } from "@/lib/otp";
@@ -58,6 +59,37 @@ export async function prepareTransport(userId:string, body:{pickup?:unknown;drop
   const drivers=await nearbyDrivers(body.pickup,service==="RIDE"?productId:undefined);
   return {kind:"transport",id:randomUUID(),userId,expiresAt:Date.now()+600000,service,productId,pickup:body.pickup,dropoff:body.dropoff,route,totalCents:transportFare(route,productId,service),fare:fareForDistance(route.distanceKm,productId,service),testMode,availableDrivers:drivers.length};
 }
+export type FareOption = { productId: string; totalCents: number };
+
+/**
+ * Every tier priced off the route that was already measured.
+ *
+ * So a person can see what each ride costs without asking for five quotes and
+ * paying Mapbox for five routes. There is nothing estimated about these: the
+ * distance is the same measured road distance the signed quote used, and the
+ * price comes from the same fareForDistance call, so the number against a tier
+ * here is the number a quote for that tier would produce.
+ *
+ * DELIBERATELY NOT PART OF TransportQuote, and therefore not signed.
+ * confirmTransport charges quote.totalCents directly from the signed payload and
+ * never re-derives it, which makes that payload the only thing deciding how much
+ * money moves. There is no reason to put a display convenience inside it. These
+ * travel beside the quote in the response instead, so the signed bytes are
+ * exactly what they were before this existed.
+ *
+ * A tier that cannot be priced is left out rather than shown at zero, and cannot
+ * fail the quote that has already succeeded.
+ */
+export function fareOptions(distanceKm: number, service: "RIDE" | "DELIVERY"): FareOption[] {
+  if (service !== "RIDE") return [];
+  const options: FareOption[] = [];
+  for (const product of RIDE_PRODUCTS) {
+    try { options.push({ productId: product.id, totalCents: fareForDistance(distanceKm, product.id, "RIDE").totalCents }); }
+    catch { /* An unpriceable tier is not offered. */ }
+  }
+  return options;
+}
+
 export const signTransport=(quote:TransportQuote)=>signQuote(quote as never);
 export function verifyTransport(token:unknown,userId:string) {
   const quote=verifyQuote(token,userId) as unknown as TransportQuote;
