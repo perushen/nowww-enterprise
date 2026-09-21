@@ -142,6 +142,7 @@ $env:EXPO_PUBLIC_API_URL="http://YOUR_LAN_IP:3000"
 | `npm run verify:db` | The same domain against a **real** PostgreSQL database |
 | `npm run db:local` | A throwaway PostgreSQL, no Docker required |
 | `npm run verify:all` | Every database-backed check, against that database |
+| `npm run smoke:documents` | Document upload against the **real** bucket (see docs/OPS.md) |
 | `npm run ci` | Everything the pull request gate runs |
 | `npm run mobile` | Expo |
 

@@ -89,6 +89,37 @@ per request and expire after two minutes.
 
 App bookings still use Prisma Postgres; Supabase holds identity (`profiles`). `/api/auth/sync` upserts Prisma `User`.
 
+### Before a real applicant uses it: prove document upload works
+
+`verify:rls` proves the bucket's policies against a real PostgreSQL with a stub
+of Supabase Storage. `verify:onboarding` proves the domain composes. **Neither
+has ever asked Supabase Storage itself to accept a file.** That path is in the
+onboarding critical path, so exercise it once against the real project before a
+driver or a store does:
+
+```bash
+SMOKE_BASE_URL=https://nowww.co.za NEXT_PUBLIC_SUPABASE_URL=... NEXT_PUBLIC_SUPABASE_ANON_KEY=... SMOKE_APPLICANT_EMAIL=... SMOKE_APPLICANT_PASSWORD=... SMOKE_OPERATOR_EMAIL=... SMOKE_OPERATOR_PASSWORD=... SMOKE_DOCUMENTS_CONFIRM="upload a document to this account" npm run smoke:documents
+```
+
+Use a **dedicated applicant account** created for this. It writes one document to
+that account: the object is removed at the end when operator credentials are
+given, and the `OnboardingDocument` row stays, because no route deletes one —
+deliberately, since an uploaded document is evidence.
+
+It fabricates nothing, which is why it does not use `scripts/fixture-target`.
+That guard refuses production outright and is right to: it protects scripts that
+invent drivers and orders. This one signs in as an account you already own.
+
+The assertion that matters most is the negative one: it tries to upload into
+another account's folder and requires storage to **refuse**. That proves
+`onboarding_docs_insert_own` is enforced on your project rather than merely
+present. If that check fails, one applicant can write into another's folder and
+the queue can be tampered with — stop and fix it before anyone onboards.
+
+It also signs an operator link and **fetches it**, comparing the bytes. A signed
+URL that comes back and does not serve the file is exactly the failure that would
+otherwise be found by an operator trying to check a driving licence.
+
 ## Admin access matrix
 
 | Config | Behaviour |
