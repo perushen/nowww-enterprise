@@ -120,6 +120,7 @@ Export these, then run the database-backed checks:
   npx prisma migrate deploy
   npm run verify:db
   npm run verify:lifecycle
+  npm run verify:onboarding
   npm run verify:ratelimit
   npm run test:integration
 
@@ -151,6 +152,8 @@ EOF
     npm run --silent verify:db
     echo "== verify:lifecycle"
     npm run --silent verify:lifecycle
+    echo "== verify:onboarding"
+    npm run --silent verify:onboarding
     echo "== verify:ratelimit"
     npm run --silent verify:ratelimit
     echo "== verify:rls"

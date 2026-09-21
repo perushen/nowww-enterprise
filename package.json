@@ -40,6 +40,7 @@
     "test:integration": "node --import tsx --test tests/integration/*.mts",
     "verify:rls": "npx tsx scripts/verify-rls.mts",
     "verify:lifecycle": "npx tsx scripts/verify-lifecycle.mts",
+    "verify:onboarding": "npx tsx scripts/verify-onboarding.mts",
     "verify:ratelimit": "npx tsx scripts/verify-rate-limit.mts"
   },
   "dependencies": {
