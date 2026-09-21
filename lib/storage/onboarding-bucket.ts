@@ -53,12 +53,17 @@ const globalForStorage = globalThis as unknown as {
 /**
  * A client carrying the caller's identity.
  *
+ * Exported because the operator-readiness probe needs the same client: the
+ * question it answers -- can this operator read a document -- is a question
+ * about this session, and asking it with any other credential would answer a
+ * different one.
+ *
  * A browser sends cookies, which the ssr client already reads. A native app
  * sends `Authorization: Bearer <access token>` and no cookies, so that header is
  * forwarded verbatim and Supabase resolves `auth.uid()` from it. Without the
  * second case every Expo build would be told its own documents do not exist.
  */
-async function callerClient(req: Request) {
+export async function supabaseForCaller(req: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
   if (!url || !anon) throw new StorageError("Document upload is not configured on this deployment.", 503);
@@ -77,7 +82,7 @@ export async function storageForCaller(req: Request): Promise<CallerStorage> {
   if (globalForStorage.nowwwOnboardingStorage) return globalForStorage.nowwwOnboardingStorage(req);
   if (!hasSupabase()) throw new StorageError("Document upload is not configured on this deployment.", 503);
 
-  const client = await callerClient(req);
+  const client = await supabaseForCaller(req);
   const bucket = client.storage.from(ONBOARDING_BUCKET);
 
   return {

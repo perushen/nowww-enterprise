@@ -53,11 +53,22 @@ UI uses **Stripe cards (ZAR)** when configured; otherwise demo pay.
    ADMIN_EMAILS=admin@nowww.app
    ADMIN_REQUIRE_AUTH=true
    ```
-4. SQL Editor → run `supabase/migrations/001_profiles_rls.sql`
-5. Optional: promote admin  
+4. SQL Editor → run **`supabase/APPLY_IN_DASHBOARD.sql`** (every policy file, in
+   order, idempotent). Running `001_profiles_rls.sql` alone is not enough: on its
+   own it makes every non-admin profile read fail with `infinite recursion`, and
+   `002` is the fix. `npm run verify:rls` proves the combined file against a real
+   PostgreSQL, including the document-storage policies.
+5. **Not optional — promote each operator.** Without this an operator can sign
+   into `/admin` and be refused every applicant document, because the two role
+   systems are separate: this platform decides who is an operator from
+   `ADMIN_EMAILS`, and the storage policies decide from `public.profiles.role`
+   via `public.is_admin()`.
    ```sql
    update public.profiles set role = 'ADMIN' where email = 'admin@nowww.app';
    ```
+   The operator has to have signed in once for the row to exist. `/admin/approvals`
+   checks this on load and shows the exact statement if it is missing; the same
+   answer is available at `GET /api/admin/document-access`.
 
 **RLS summary**
 
@@ -66,6 +77,15 @@ UI uses **Stripe cards (ZAR)** when configured; otherwise demo pay.
 | select/update own profile | `auth.uid() = id` |
 | cannot self-elevate | role locked to current |
 | admin select/update all | `role = 'ADMIN'` |
+| upload own document | first path segment = `auth.uid()` |
+| read own document | first path segment = `auth.uid()` |
+| operator reads / removes any | `public.is_admin()`, i.e. `profiles.role = 'ADMIN'` |
+
+Applicant documents live in the private `onboarding-docs` bucket, at
+`<auth.uid()>/<kind>/<uuid>.<ext>`. An applicant may add and read their own and
+may **not** overwrite or delete: an uploaded document is evidence, a correction is
+a new upload, and the newest is what the queue counts. Operator links are signed
+per request and expire after two minutes.
 
 App bookings still use Prisma Postgres; Supabase holds identity (`profiles`). `/api/auth/sync` upserts Prisma `User`.
 
@@ -86,6 +106,10 @@ App bookings still use Prisma Postgres; Supabase holds identity (`profiles`). `/
 2. Set `ADMIN_EMAILS` to ops emails (must match Supabase sign-in)
 3. Set `STRIPE_WEBHOOK_SECRET` + webhook → `/api/webhooks/stripe`
 4. Confirm `/api/health` → `enterprise.ready: true` and `enterprise.gaps: []`
+5. Run `supabase/APPLY_IN_DASHBOARD.sql`, then confirm
+   `GET /api/admin/document-access` → `ready: true` for every operator. Until it
+   does, approvals work but no document opens, and an approval without documents
+   needs a recorded reason.
 
 ### Bootstrap admin (production)
 

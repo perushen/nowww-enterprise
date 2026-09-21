@@ -121,6 +121,15 @@ export default function AdminApprovalsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  /**
+   * Whether this operator can open documents at all.
+   *
+   * Checked once, ahead of anybody needing it. The failure it catches -- this
+   * platform's operator list and the auth database's profiles.role disagreeing
+   * -- otherwise appears as a queue where every document refuses to open, at the
+   * moment somebody is trying to check a driving licence.
+   */
+  const [access, setAccess] = useState<{ ready: boolean; reason: string | null; sql: string | null } | null>(null);
 
   const apply = useCallback(async () => {
     const res = await fetch("/api/admin/approvals", { cache: "no-store" });
@@ -143,6 +152,23 @@ export default function AdminApprovalsPage() {
       setLoading(false);
     }
   }, [apply]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/admin/document-access", { cache: "no-store" });
+        if (!res.ok) return; // Not being able to ask is not worth a banner of its own.
+        const body = await res.json();
+        if (!cancelled && body && body.ready === false) setAccess(body);
+      } catch {
+        /* the queue still works; this is a warning, not a dependency */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // The first load runs without a synchronous setState: loading already starts
   // true, and the refresh button reuses load().
@@ -274,6 +300,18 @@ export default function AdminApprovalsPage() {
           Refresh
         </Button>
       </div>
+
+      {access && !access.ready && (
+        <div className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm" role="alert">
+          <p className="font-semibold text-warning">Documents will not open for this account</p>
+          <p className="mt-1 text-muted">{access.reason}</p>
+          {access.sql && (
+            <pre className="mt-2 overflow-x-auto rounded-lg border border-foreground/10 bg-background/50 p-2 text-[11px]">
+              {access.sql}
+            </pre>
+          )}
+        </div>
+      )}
 
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
