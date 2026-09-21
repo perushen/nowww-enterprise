@@ -89,7 +89,17 @@ Object.assign(globalThis, {
         // Both columns have database defaults, which is why recordPayout sets
         // neither. A stub without them made a recorded manual EFT look
         // statusless and railless.
-        const row = { id: `po${payouts.length + 1}`, createdAt: new Date(), status: "RECORDED", rail: "MANUAL", ...data };
+        const row: Row = { id: `po${payouts.length + 1}`, createdAt: new Date(), status: "RECORDED", rail: "MANUAL", ...data };
+        // The unique index on inFlightKey, behaving as Postgres does: NULLs are
+        // distinct, so any number of settled payouts coexist, and a second live
+        // one for the same party is refused. Without this the stub would let a
+        // race through that the real database stops, and the test guarding it
+        // would pass against code that has no enforcement at all.
+        if (row.inFlightKey != null && payouts.some((p) => p.inFlightKey === row.inFlightKey)) {
+          throw Object.assign(new Error("Unique constraint failed"), {
+            code: "P2002", meta: { target: ["inFlightKey"] },
+          });
+        }
         payouts.push(row);
         return row;
       },
@@ -737,4 +747,71 @@ test("a lost reply for a transfer the provider had already failed settles as rev
   assert.equal(res.status, 201);
   assert.equal(payouts[0].status, "REVERSED", "the provider's own answer, not a guess");
   assert.equal(payouts[0].transferCode, "TRF_f");
+});
+
+/**
+ * The window between "is anything in flight?" and "create the payout".
+ *
+ * Both reads happen before either write, so both see none in flight. The
+ * references differ, so the provider de-duplicates nothing. Only the database
+ * can refuse this, and only if something unique says so.
+ */
+test("two Pay presses at the same instant produce one payout, not two", async () => {
+  reset();
+  withRecipient();
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let held = 0;
+
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_1", reference: "r", status: "pending", amount: 25_000, currency: "ZAR" } } });
+
+  // Hold both requests open until each has read the balance and found nothing
+  // in flight, then let them both write.
+  const original = payouts;
+  const findFirst = (globalThis as never as { prisma: { payout: { findFirst: unknown } } }).prisma.payout.findFirst;
+  (globalThis as never as { prisma: { payout: { findFirst: unknown } } }).prisma.payout.findFirst =
+    async (args: { where: Row }) => {
+      const answer = await (findFirst as (a: unknown) => Promise<unknown>)(args);
+      if (args.where?.status === "PENDING" && ++held <= 2) {
+        if (held === 2) release();
+        await gate;
+      }
+      return answer;
+    };
+
+  const body = { actor: "MERCHANT", id: "ven1", amountCents: 25_000, rail: "TRANSFER" };
+  const [a, b] = await Promise.all([
+    route.POST(post("/api/admin/payouts", body)),
+    route.POST(post("/api/admin/payouts", body)),
+  ]);
+
+  (globalThis as never as { prisma: { payout: { findFirst: unknown } } }).prisma.payout.findFirst = findFirst;
+  assert.equal(original, payouts);
+
+  const codes = [a.status, b.status].sort();
+  assert.deepEqual(codes, [201, 409], `one paid, one refused: got ${codes.join(" and ")}`);
+  assert.equal(payouts.length, 1, "one payout row");
+  assert.equal(sent.filter((s) => s.path === "/transfer").length, 1, "one transfer sent");
+
+  const refused = await json((a.status === 409 ? a : b));
+  assert.ok(String(refused.error).includes("already in progress"), refused.error);
+});
+
+test("the party is payable again the moment the payout settles", async () => {
+  reset();
+  withRecipient();
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_a", reference: "r", status: "pending", amount: 20_000, currency: "ZAR" } } });
+  assert.equal((await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 20_000, rail: "TRANSFER" }))).status, 201);
+  assert.equal(payouts[0].inFlightKey, "vendor:ven1", "the slot is held while in flight");
+
+  // Settling must release the slot, or one transfer would block a merchant for
+  // good -- the exact failure the unique index could otherwise introduce.
+  const { settleTransferPayout } = await import("../lib/payouts");
+  await settleTransferPayout({ reference: String(payouts[0].reference), status: "RECORDED", transferCode: "TRF_a" });
+  assert.equal(payouts[0].inFlightKey, null, "and released when it settles");
+
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_b", reference: "r", status: "pending", amount: 30_000, currency: "ZAR" } } });
+  assert.equal((await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 30_000, rail: "TRANSFER" }))).status, 201,
+    "so the next payout goes through");
+  assert.equal(payouts.length, 2);
 });
