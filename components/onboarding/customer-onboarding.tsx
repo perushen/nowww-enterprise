@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/store";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { CUSTOMER_INTERESTS, SA_CITIES } from "@/lib/onboarding";
+import {
+  emailProblem, nameProblem, normaliseSouthAfricanPhone, passwordProblem, phoneProblem,
+} from "@/lib/onboarding-validation";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Welcome", "You", "Location", "Interests", "Finish"];
@@ -62,8 +65,22 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
   function next() {
     setError(null);
     if (step === 1) {
-      if (!name.trim() || !email.trim()) {
-        setError("Name and email are required");
+      /**
+       * Checked here, on the step where these are typed.
+       *
+       * The server requires a valid South African phone and refuses at the final
+       * button with a message naming five possible causes -- by which point this
+       * step is three screens back and the offending field is not on the page.
+       * Somebody who wrote their number the way South Africans write it filled in
+       * the whole form and was told to start again.
+       */
+      const problem =
+        nameProblem(name) ||
+        emailProblem(email) ||
+        phoneProblem(phone) ||
+        passwordProblem(password, supabaseReady);
+      if (problem) {
+        setError(problem);
         return;
       }
     }
@@ -93,7 +110,9 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
         body: JSON.stringify({
           name,
           email,
-          phone,
+          // Normalised, not as typed: the server wants +27…, and a person who
+          // wrote 082 123 4567 meant exactly that number.
+          phone: normaliseSouthAfricanPhone(phone) ?? phone,
           password: password || undefined,
           role: "USER",
           city,
@@ -183,7 +202,9 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
         <ul className="space-y-4 text-sm text-muted">
           {[
             "Ask Noah to help plan your request",
-            "Live ride quotes with SA-ready Stripe card payments",
+            // Named Stripe, which is not the provider. A first screen that is
+            // wrong about how you pay is a poor start.
+            "Live ride quotes and secure card payments in rands",
             "Beauty, liquor with proper 18+ controls",
             "Independent customer, driver and merchant apps",
           ].map((t) => (
@@ -201,7 +222,7 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
         <div className="space-y-4">
           <Field label="Full name" value={name} onChange={setName} required />
           <Field label="Email" type="email" value={email} onChange={setEmail} required />
-          <Field label="Phone" value={phone} onChange={setPhone} placeholder="+27…" />
+          <Field label="Phone" value={phone} onChange={setPhone} placeholder="082 123 4567" required />
           {supabaseReady && (
             <Field
               label="Password"
@@ -309,7 +330,9 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
         </div>
       )}
 
-      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+      {/* role=alert so somebody using a screen reader is told, rather than
+          left on a step that silently will not advance. */}
+      {error && <p className="mt-4 text-sm text-danger" role="alert">{error}</p>}
     </OnboardingShell>
   );
 }

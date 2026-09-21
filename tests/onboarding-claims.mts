@@ -172,3 +172,48 @@ test("the pin is cleared on every outcome and never persisted", () => {
   assert.match(payoutsScreen, /setPin\(""\)/);
   assert.ok(!/localStorage|sessionStorage/.test(payoutsScreen));
 });
+
+/**
+ * Sign-up must not lose somebody at the last button.
+ *
+ * The server requires a valid South African phone and refuses with a message
+ * naming five possible causes at once. All three flows now check on the step
+ * where the value is typed, using the server's own rule.
+ */
+const flows = {
+  customer: code(read("components/onboarding/customer-onboarding.tsx")),
+  driver: code(read("components/onboarding/driver-onboarding.tsx")),
+  merchant: code(read("components/onboarding/merchant-onboarding.tsx")),
+};
+
+test("every flow checks the phone before the final step", () => {
+  for (const [name, source] of Object.entries(flows)) {
+    assert.match(source, /phoneProblem\(phone\)/, `${name} does not check the phone`);
+  }
+});
+
+test("every flow sends a normalised number, not what was typed", () => {
+  // 082 123 4567 is what people write and +27821234567 is what the server takes.
+  for (const [name, source] of Object.entries(flows)) {
+    assert.match(source, /normaliseSouthAfricanPhone\(phone\)/, `${name} sends the raw string`);
+  }
+});
+
+test("no flow restates the phone rule instead of importing it", () => {
+  // A client check that disagrees with the server either blocks a valid number
+  // or promises one that will be refused.
+  for (const [name, source] of Object.entries(flows)) {
+    assert.ok(!/\\\+27\[1-9\]|\+27\[1-9\]/.test(source), `${name} has its own phone regex`);
+  }
+});
+
+test("an error is announced rather than only rendered", () => {
+  for (const [name, source] of Object.entries(flows)) {
+    assert.match(source, /role="alert"/, `${name} error is silent to a screen reader`);
+  }
+});
+
+test("the customer welcome screen does not name the wrong payment provider", () => {
+  // It said "SA-ready Stripe card payments". The provider is Paystack.
+  assert.ok(!/Stripe/i.test(flows.customer), "the customer flow still mentions Stripe");
+});
