@@ -473,5 +473,21 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     result.errors.push(`push: ${e instanceof Error ? e.message : "failed"}`);
   }
 
+  /**
+   * Last, and deliberately not inside any try above: the row must say what the
+   * run actually did, so it is written once everything else has been attempted.
+   * A failure here must never fail the sweep -- the work is already done, and
+   * losing the receipt is not worth losing the run.
+   */
+  try {
+    await prisma.opsHeartbeat.upsert({
+      where: { name: "recovery" },
+      create: { name: "recovery", ranAt: new Date(), detail: result as object },
+      update: { ranAt: new Date(), detail: result as object },
+    });
+  } catch (e) {
+    result.errors.push(`heartbeat: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
   return result;
 }

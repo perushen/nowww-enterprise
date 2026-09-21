@@ -19,8 +19,18 @@ delete process.env.VERCEL_ENV;
 
 type Row = Record<string, unknown>;
 
+/**
+ * The sweep's receipt. A recent one by default, so every other test here reads
+ * a deployment whose worker is running -- which is the state they are about.
+ */
+let heartbeat: { name: string; ranAt: Date; detail: unknown } | null =
+  { name: "recovery", ranAt: new Date(), detail: null };
+
 Object.assign(globalThis, {
-  prisma: { $queryRaw: async () => [{ one: 1 }] },
+  prisma: {
+    $queryRaw: async () => [{ one: 1 }],
+    opsHeartbeat: { findUnique: async () => heartbeat },
+  },
 });
 
 const health = await import("../app/api/health/route");
@@ -45,6 +55,24 @@ async function read(env: Record<string, string | undefined>): Promise<Health["en
   try {
     const res = await health.GET();
     return ((await res.json()) as Health).enterprise;
+  } finally {
+    for (const [k, v] of Object.entries(was)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = String(v);
+    }
+  }
+}
+
+/** The whole payload, for the parts that are not under `enterprise`. */
+async function readFull(env: Record<string, string | undefined> = {}): Promise<Record<string, unknown>> {
+  const was: Row = {};
+  for (const [k, v] of Object.entries(env)) {
+    was[k] = process.env[k];
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  try {
+    return (await (await health.GET()).json()) as Record<string, unknown>;
   } finally {
     for (const [k, v] of Object.entries(was)) {
       if (v === undefined) delete process.env[k];
@@ -140,5 +168,80 @@ test("ready is never true while anything blocking remains", async () => {
     const e = await read({ ...CLEAN, ...broken });
     assert.ok(e.blocking.length > 0, JSON.stringify(broken));
     assert.equal(e.ready, false, JSON.stringify(broken));
+  }
+});
+
+/**
+ * A worker that is not running fails in complete silence.
+ *
+ * Nothing is written, nothing errors, and every dashboard stays green.
+ * Measured on 2026-09-21: the GitHub Actions schedule had produced 79
+ * consecutive successful runs that each exited immediately on two unset
+ * repository secrets, while /api/health reported `recoverySweepConfigured:
+ * true` -- because that read CRON_SECRET in Vercel, which is a different
+ * question from whether anything calls the endpoint.
+ *
+ * The sweep now leaves a receipt and health reads it, so the two are
+ * distinguishable.
+ */
+test("a sweep that has never run is blocking, not quietly fine", async () => {
+  heartbeat = null;
+  try {
+    const e = await read(CLEAN);
+    assert.ok(e.blocking.some((g) => /recovery sweep has never run/i.test(g)), e.blocking.join(" | "));
+    assert.equal(e.ready, false, "a deployment whose worker never ran is not ready");
+  } finally {
+    heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
+  }
+});
+
+test("a sweep that ran minutes ago raises nothing, and says when", async () => {
+  heartbeat = { name: "recovery", ranAt: new Date(Date.now() - 4 * 60_000), detail: null };
+  try {
+    const e = await read(CLEAN);
+    assert.equal(e.blocking.some((g) => /recovery sweep/i.test(g)), false, e.blocking.join(" | "));
+    const body = await readFull(CLEAN);
+    const pilot = body.pilot as { recoverySweep: { stalled: boolean; minutesAgo: number } };
+    assert.equal(pilot.recoverySweep.stalled, false);
+    assert.equal(pilot.recoverySweep.minutesAgo, 4);
+  } finally {
+    heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
+  }
+});
+
+test("a sweep that has stopped is caught, and says how long it has been", async () => {
+  heartbeat = { name: "recovery", ranAt: new Date(Date.now() - 200 * 60_000), detail: null };
+  try {
+    const e = await read(CLEAN);
+    assert.ok(e.blocking.some((g) => /last ran 200 minutes ago/i.test(g)), e.blocking.join(" | "));
+    assert.equal(e.ready, false);
+  } finally {
+    heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
+  }
+});
+
+test("the daily backstop alone does not read as healthy", async () => {
+  // Vercel's cron is 0 2 * * *. This repository's own workflow comment calls a
+  // daily cadence useless for a 45-second offer TTL, so a 12-hour-old sweep
+  // must not look fine just because something ran.
+  heartbeat = { name: "recovery", ranAt: new Date(Date.now() - 12 * 60 * 60_000), detail: null };
+  try {
+    const e = await read(CLEAN);
+    assert.ok(e.blocking.some((g) => /recovery sweep/i.test(g)), e.blocking.join(" | "));
+  } finally {
+    heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
+  }
+});
+
+test("without CRON_SECRET the missing-secret gap is raised, not the staleness one", async () => {
+  // Two different faults. Reporting both for one cause would have an operator
+  // chasing a worker that was never wired up in the first place.
+  heartbeat = null;
+  try {
+    const e = await read({ ...CLEAN, CRON_SECRET: undefined });
+    assert.ok(e.blocking.some((g) => /CRON_SECRET missing/i.test(g)), e.blocking.join(" | "));
+    assert.equal(e.blocking.some((g) => /recovery sweep has never run/i.test(g)), false);
+  } finally {
+    heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
   }
 });

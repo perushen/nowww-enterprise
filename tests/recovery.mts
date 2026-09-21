@@ -25,6 +25,7 @@ let events: Row[];
 let notifications: Row[];
 let conversations: Row[];
 let rewardLots: Row[];
+let heartbeat: Row | null;
 let payouts: Row[];
 /** Every transfer verification the sweep made, by reference. */
 let verified: string[];
@@ -44,6 +45,7 @@ function reset() {
   refundCalls = [];
   refundOutcome = "succeeded";
   payouts = [];
+  heartbeat = null;
   verified = [];
   verifyReply = () => ({ status: 404, payload: { status: false, message: "Transfer not found" } });
 }
@@ -160,6 +162,16 @@ Object.assign(globalThis, {
       },
     },
     vendor: { findUnique: async () => ({ userId: "merchant" }) },
+    // The receipt every sweep leaves. Without it here the heartbeat throws and
+    // shows up as an extra sweep error, which is how this stub's absence was
+    // found -- a test asserting exactly one error saw two.
+    opsHeartbeat: {
+      upsert: async ({ create, update }: { create: Row; update: Row }) => {
+        heartbeat = heartbeat ? { ...heartbeat, ...update } : { ...create };
+        return heartbeat;
+      },
+      findUnique: async () => heartbeat,
+    },
     payout: {
       findMany: async ({ where }: { where: Row }) => structuredClone(payouts.filter((p) => matches(p, where))),
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
@@ -495,4 +507,25 @@ test("a manual EFT is never sent to the provider to be reconciled", async () => 
   payouts = [pendingTransfer({ rail: "MANUAL", transferCode: null, reference: "FNB-88213" })];
   await recovery.runRecoverySweep();
   assert.deepEqual(verified, [], "there is no provider record of a payment a person made by hand");
+});
+
+test("every sweep leaves proof that it ran", async () => {
+  reset();
+  await recovery.runRecoverySweep();
+  assert.ok(heartbeat, "no receipt was written");
+  assert.equal(heartbeat!.name, "recovery");
+  assert.ok(heartbeat!.ranAt instanceof Date);
+  // The receipt records what the run did, so an operator reading it back can
+  // tell a sweep that found nothing from one that never ran.
+  assert.ok(heartbeat!.detail && typeof heartbeat!.detail === "object");
+});
+
+test("a sweep whose steps all failed still leaves proof that it ran", async () => {
+  reset();
+  // The receipt is what distinguishes a broken sweep from an absent one, so it
+  // must survive the case where everything inside the sweep went wrong.
+  bookings = [stuckBooking()];
+  refundOutcome = "throw";
+  await recovery.runRecoverySweep();
+  assert.ok(heartbeat, "a failing sweep left no receipt, so it looks like one that never ran");
 });

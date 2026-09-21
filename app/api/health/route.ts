@@ -43,6 +43,41 @@ export async function GET() {
   const cronConfigured = Boolean(process.env.CRON_SECRET?.trim());
 
   /**
+   * Whether the sweep is RUNNING, which is a different question from whether it
+   * is configured, and the only one that matters.
+   *
+   * `cronConfigured` reads CRON_SECRET in this project. It says nothing about
+   * whether anything ever calls the endpoint. Measured on 2026-09-21: the
+   * GitHub Actions schedule had produced 79 consecutive green runs that each
+   * exited immediately on two unset repository secrets, while this endpoint
+   * reported the sweep configured. A worker that is not running writes nothing
+   * and errors nothing, so the only way to see it is to look for the receipt it
+   * leaves when it does run.
+   *
+   * Stale is generous on purpose: the documented cadence is five minutes and
+   * the daily Vercel backstop is 24 hours apart, so anything past two hours
+   * means the frequent path is not working, whatever the backstop is doing.
+   */
+  const SWEEP_STALE_MINUTES = 120;
+  let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean } =
+    { lastRanAt: null, minutesAgo: null, stalled: false };
+  if (db === "up") {
+    try {
+      const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "recovery" } });
+      const minutesAgo = beat ? Math.floor((Date.now() - beat.ranAt.getTime()) / 60_000) : null;
+      sweep = {
+        lastRanAt: beat ? beat.ranAt.toISOString() : null,
+        minutesAgo,
+        // Never having run is stalled. A deployment whose sweep has not run
+        // once is exactly the case this exists to catch.
+        stalled: minutesAgo === null || minutesAgo > SWEEP_STALE_MINUTES,
+      };
+    } catch {
+      sweep = { lastRanAt: null, minutesAgo: null, stalled: false };
+    }
+  }
+
+  /**
    * What stops a release.
    *
    * THE HOLE THIS FIXES. The conditions here used to fire for a live key and for
@@ -64,6 +99,13 @@ export async function GET() {
       : []),
     ...(publicAdmin
       ? ["ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock"]
+      : []),
+    ...(cronConfigured && sweep.stalled
+      ? [
+          sweep.lastRanAt
+            ? `The recovery sweep last ran ${sweep.minutesAgo} minutes ago — lapsed offers, stuck dispatch, failed refunds and unresolved transfers are not being recovered`
+            : "The recovery sweep has never run — nothing is calling /api/cron/recovery, so lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered",
+        ]
       : []),
     ...(!cronConfigured
       ? ["CRON_SECRET missing — neither scheduled worker can run: lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered, and no queued push is ever sent"]
@@ -172,7 +214,7 @@ export async function GET() {
     integrations: flags,
     enterprise,
     // The limits actually in force, so they are visible rather than assumed.
-    pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured },
+    pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured, recoverySweep: sweep },
     // Retention and closure are promises made to two identifiable people, so the
     // values in force are reported rather than assumed — and so is the sweep that
     // keeps them, because an unset CRON_SECRET reads as what it is: conversations
