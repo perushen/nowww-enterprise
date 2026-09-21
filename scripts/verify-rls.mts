@@ -424,13 +424,16 @@ async function main() {
 
     await after.end();
   } finally {
+    // Order matters here, and getting it wrong failed a run: 004's storage
+    // policies depend on public.is_admin(), so dropping the function first is
+    // refused. Whatever depends on a thing goes before the thing.
+    await admin.query(`drop schema if exists storage cascade`);
     await admin.query(`drop table if exists public.profiles cascade`);
     await admin.query(`drop function if exists public.is_admin()`);
     await admin.query(`drop function if exists public.my_role()`);
     await admin.query(`drop function if exists public.handle_new_user() cascade`);
     await admin.query(`alter default privileges in schema public revoke execute on functions from anon`).catch(() => {});
     await admin.query(`drop schema if exists auth cascade`);
-    await admin.query(`drop schema if exists storage cascade`);
     await admin.end();
   }
 
