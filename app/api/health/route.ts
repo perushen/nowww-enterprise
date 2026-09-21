@@ -96,10 +96,17 @@ export async function GET() {
       ? [`${push.abandoned} push deliveries were abandoned — those recipients were never reached`]
       : []),
   ];
+  /**
+   * `otpStrippedFromLists` and `bookingsScopedByIdentity` used to sit here as
+   * hardcoded `true`. Neither was derived from anything, and no caller read
+   * either, so both would have gone on reporting a property the code had
+   * stopped having -- the same fault as `ready` being hardcoded `false`, and
+   * worse in this direction: a permanently green security claim reads as
+   * verified. They are now asserted in tests/handover-otp-exposure.mts, where
+   * they can fail. Everything remaining in this object is derived.
+   */
   const enterprise = {
     adminLocked: !publicAdmin,
-    otpStrippedFromLists: true,
-    bookingsScopedByIdentity: true,
     stripeWebhookConfigured: stripeWebhook,
     liveNotifications: {
       inAppPolling: true,
