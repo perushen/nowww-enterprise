@@ -1,0 +1,237 @@
+import { jsonCreated, jsonError, jsonOk } from "@/lib/api";
+import { observed } from "@/lib/observed-route";
+import { prisma } from "@/lib/prisma";
+import { getAdminSession, requireAdminApi } from "@/lib/auth/admin";
+import { enforceShared } from "@/lib/rate-limit-store";
+import { transfersConfigured } from "@/lib/env";
+import {
+  PayoutError, beginTransferPayout, owedToDriver, owedToMerchant,
+  payoutRecipientFor, recordPayout, settleTransferPayout,
+} from "@/lib/payouts";
+import { TransfersUnavailable, initiateTransfer, payoutStatusFor } from "@/lib/paystack-transfers";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * What the platform owes, and paying it.
+ *
+ * Two rails, and the choice is not a preference. A transfer is initiated here
+ * and confirmed by the provider; a manual EFT is a person asserting that money
+ * left their banking app. Both end as a Payout row, which is the only thing
+ * `owedToMerchant` subtracts, so the balance is right either way and the rail is
+ * recorded rather than inferred.
+ *
+ * Nothing here is reachable by an applicant: both verbs are behind the admin
+ * guard, and a merchant reading their own earnings cannot write a payout.
+ */
+
+const ACTORS = ["MERCHANT", "DRIVER"] as const;
+type Actor = (typeof ACTORS)[number];
+
+async function partiesOwed() {
+  const [vendors, drivers] = await Promise.all([
+    prisma.vendor.findMany({
+      where: { approvalStatus: { in: ["APPROVED", "SUSPENDED"] } },
+      select: { id: true, businessName: true, user: { select: { name: true, email: true } } },
+      take: 200,
+      orderBy: { businessName: "asc" },
+    }),
+    prisma.driver.findMany({
+      where: { approvalStatus: { in: ["APPROVED", "SUSPENDED"] } },
+      select: { id: true, user: { select: { name: true, email: true } } },
+      take: 200,
+    }),
+  ]);
+
+  const merchants = await Promise.all(
+    vendors.map(async (vendor) => ({
+      actor: "MERCHANT" as const,
+      id: vendor.id,
+      name: vendor.businessName,
+      contact: vendor.user?.name ?? null,
+      balance: await owedToMerchant(vendor.id),
+      account: await payoutRecipientFor({ vendorId: vendor.id }),
+    })),
+  );
+  const generals = await Promise.all(
+    drivers.map(async (driver) => ({
+      actor: "DRIVER" as const,
+      id: driver.id,
+      name: driver.user?.name ?? "General",
+      contact: null,
+      balance: await owedToDriver(driver.id),
+      account: await payoutRecipientFor({ driverId: driver.id }),
+    })),
+  );
+
+  // Only parties with money in play. A list of every approved merchant at zero
+  // is a list nobody reads, and the ones that matter get lost in it.
+  return [...merchants, ...generals].filter(
+    (row) => row.balance.owedCents !== 0 || row.balance.inFlightCents !== 0 || row.balance.paidCents !== 0,
+  );
+}
+
+async function _get(req: Request) {
+  const denied = await requireAdminApi(req);
+  if (denied) return denied;
+
+  const parties = await partiesOwed();
+  const recent = await prisma.payout.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      id: true, recipient: true, vendorId: true, driverId: true, amountCents: true,
+      currency: true, reference: true, status: true, rail: true, paidAt: true,
+      note: true, recordedById: true,
+    },
+  });
+
+  return jsonOk({
+    parties,
+    recent,
+    /**
+     * Whether this deployment may send a transfer. False means the screen offers
+     * recording a manual EFT only, which is not a degraded mode: it is the rail
+     * that works without the provider having enabled anything.
+     */
+    transfersAvailable: transfersConfigured(),
+    notice:
+      "A recorded payout is a statement that money left. Nothing in this platform can confirm a manual EFT; a transfer is confirmed by the provider.",
+  });
+}
+
+/**
+ * Pay somebody.
+ *
+ * `rail: "TRANSFER"` writes the PENDING row first and only then asks the
+ * provider, because a transfer initiated with no local record is money that left
+ * with nothing pointing at it. If the provider refuses, the row is reversed
+ * immediately with the reason, so a failed attempt never sits in flight blocking
+ * the next one.
+ */
+async function _post(req: Request) {
+  const denied = await requireAdminApi(req);
+  if (denied) return denied;
+  const session = await getAdminSession(req);
+  const operator = session.email || "operator";
+
+  const limited = await enforceShared(req, "checkout", operator);
+  if (limited) return limited;
+
+  let body: {
+    actor?: string; id?: string; amountCents?: unknown; rail?: string;
+    reference?: string; note?: string;
+  };
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON", 400);
+  }
+
+  const actor = String(body.actor || "").toUpperCase() as Actor;
+  const id = typeof body.id === "string" ? body.id.trim() : "";
+  const rail = String(body.rail || "MANUAL").toUpperCase();
+  const amountCents = body.amountCents;
+  const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
+
+  if (!ACTORS.includes(actor) || !id) return jsonError("Provide actor MERCHANT or DRIVER and an id.", 400);
+  if (!Number.isInteger(amountCents) || (amountCents as number) <= 0) {
+    return jsonError("A payout must be a whole number of cents above zero.", 400);
+  }
+
+  const party = actor === "MERCHANT"
+    ? await prisma.vendor.findUnique({ where: { id }, select: { id: true, businessName: true } })
+    : await prisma.driver.findUnique({ where: { id }, select: { id: true } });
+  if (!party) return jsonError("That account no longer exists.", 404);
+
+  const where = actor === "MERCHANT" ? { vendorId: id } : { driverId: id };
+  const balance = actor === "MERCHANT" ? await owedToMerchant(id) : await owedToDriver(id);
+
+  // Paying more than is ready is how an operator sends money for an order that
+  // has not been delivered, or sends the same money twice. The screen shows the
+  // number; this refuses regardless of what the screen showed.
+  if ((amountCents as number) > balance.readyCents) {
+    return jsonError(
+      `Only ${(balance.readyCents / 100).toFixed(2)} is ready to pay. Money still in progress or already moving cannot be sent.`,
+      409,
+      { readyCents: balance.readyCents, inFlightCents: balance.inFlightCents, unsettledCents: balance.unsettledCents },
+    );
+  }
+
+  if (rail === "MANUAL") {
+    const reference = typeof body.reference === "string" ? body.reference.trim() : "";
+    if (!reference) return jsonError("A manual payout needs the bank reference it was made under.", 400);
+    try {
+      const payout = await recordPayout({
+        recipient: actor, ...where, amountCents: amountCents as number,
+        reference, recordedById: operator, note: note || undefined,
+      });
+      return jsonCreated({ payout, rail: "MANUAL" });
+    } catch (err) {
+      if (err instanceof PayoutError) return jsonError(err.message, 400);
+      throw err;
+    }
+  }
+
+  if (rail !== "TRANSFER") return jsonError("Pay by MANUAL or TRANSFER.", 400);
+  if (!transfersConfigured()) {
+    return jsonError("Transfers are not enabled on this deployment. Record the EFT you made instead.", 503);
+  }
+
+  const account = await payoutRecipientFor(where);
+  if (!account) {
+    return jsonError("This account has no bank details yet. Add them from the applicant's bank letter first.", 409);
+  }
+
+  let pending;
+  try {
+    pending = await beginTransferPayout({
+      recipient: actor, ...where, amountCents: amountCents as number,
+      recipientCode: account.recipientCode, recordedById: operator, note: note || undefined,
+    });
+  } catch (err) {
+    if (err instanceof PayoutError) return jsonError(err.message, 409);
+    throw err;
+  }
+
+  try {
+    const outcome = await initiateTransfer({
+      recipientCode: account.recipientCode,
+      amountCents: pending.amountCents,
+      reference: pending.reference,
+      reason: actor === "MERCHANT" ? "nowww merchant payout" : "nowww General payout",
+    });
+    const status = payoutStatusFor(outcome.status);
+    if (status !== "PENDING") {
+      await settleTransferPayout({
+        reference: pending.reference, status,
+        transferCode: outcome.transferCode,
+        note: status === "REVERSED" ? `Provider reported ${outcome.status}` : null,
+      });
+    }
+    return jsonCreated({
+      payout: { ...pending, status: status === "PENDING" ? "PENDING" : status },
+      rail: "TRANSFER",
+      providerStatus: outcome.status,
+      /**
+       * Said plainly rather than shown as "pending". An account with Transfers
+       * OTP switched on cannot be paid from a server, and the remedy is a setting
+       * in the provider's dashboard, not a retry.
+       */
+      needsProviderOtp: outcome.status === "otp",
+    });
+  } catch (err) {
+    // The row exists and the money did not move. Reverse it now so the next
+    // attempt is not blocked by a transfer that never happened.
+    await settleTransferPayout({
+      reference: pending.reference, status: "REVERSED",
+      note: "The provider refused the transfer.",
+    });
+    if (err instanceof TransfersUnavailable) return jsonError(err.message, err.status);
+    return jsonError("The payment provider refused that transfer. Nothing was sent.", 502);
+  }
+}
+
+export const GET = observed("/api/admin/payouts", _get);
+export const POST = observed("/api/admin/payouts", _post);

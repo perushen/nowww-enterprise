@@ -170,5 +170,26 @@ export async function handlePaystackWebhook(event: {event?:string;data?:Record<s
     if (!attempt) throw new Error("Refund reference not found");
     return reconcilePaystackRefund(attempt,refund);
   }
+  /**
+   * Money leaving, rather than arriving.
+   *
+   * Handled here so there is one webhook endpoint and one signature check. The
+   * event's own status is not believed: readTransferEvent asks the provider what
+   * actually happened, and settleTransferPayout only ever moves a PENDING row, so
+   * a replayed or out-of-order event changes nothing.
+   */
+  if (event.event?.startsWith("transfer.")) {
+    const transfers = await import("@/lib/paystack-transfers");
+    const outcome = await transfers.readTransferEvent(event);
+    if (!outcome) return {ignored:true};
+    const payouts = await import("@/lib/payouts");
+    const moved = await payouts.settleTransferPayout({
+      reference: outcome.reference,
+      status: outcome.status,
+      transferCode: outcome.transferCode,
+      note: outcome.status === "REVERSED" ? `Provider reported ${outcome.providerStatus}` : null,
+    });
+    return {transfer: outcome.status, settled: moved.count};
+  }
   return {ignored:true};
 }

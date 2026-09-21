@@ -188,3 +188,32 @@ export function payoutStatusFor(providerStatus: string): "PENDING" | "RECORDED" 
       return "PENDING";
   }
 }
+
+/**
+ * A transfer event from the provider's webhook.
+ *
+ * The payload's own status is deliberately NOT believed. The signature proves
+ * the event came from Paystack, but the amount of care that question deserves is
+ * different when the answer decides whether a merchant has been paid, so the
+ * reference is taken from the event and the outcome is fetched from the API --
+ * exactly as the charge path already does. A webhook that arrives twice, out of
+ * order, or replayed therefore cannot record a payment that Paystack does not
+ * agree happened.
+ *
+ * Returns the reference and the status to record, or null when the event is not
+ * about a transfer this platform started.
+ */
+export async function readTransferEvent(event: { event?: string; data?: Record<string, unknown> }) {
+  if (typeof event.event !== "string" || !event.event.startsWith("transfer.")) return null;
+  const reference = event.data?.reference;
+  if (typeof reference !== "string" || !reference.startsWith("nowww-payout-")) return null;
+
+  const confirmed = await verifyTransfer(reference);
+  return {
+    reference,
+    status: payoutStatusFor(confirmed.status),
+    transferCode: confirmed.transferCode || null,
+    providerStatus: confirmed.status,
+    amountCents: confirmed.amountCents,
+  };
+}
