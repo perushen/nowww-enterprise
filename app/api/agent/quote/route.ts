@@ -1,7 +1,7 @@
 import { resolveIdentity } from "@/lib/auth/identity";
 import { CommerceError, prepareQuote, signQuote } from "@/lib/agent-commerce";
 import { jsonError, jsonOk } from "@/lib/api";
-import { enforce } from "@/lib/rate-limit";
+import { enforceShared } from "@/lib/rate-limit-store";
 import { observed } from "@/lib/observed-route";
 import { ValidationError, only, readJsonObject } from "@/lib/validate";
 import { getErrorReason, logEvent } from "@/lib/observability";
@@ -9,8 +9,11 @@ export const runtime = "nodejs";
 const _post = async (req: Request, _context: unknown, requestId: string) => {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Sign in to review and place your order.", 401);
-  // A delivery quote prices a real road route, which is billed.
-  const limited = enforce(req, "routing", identity.userId, "You have requested a lot of quotes. Wait a moment and try again.");
+  // A delivery quote prices a real road route, which is billed. Counted on the
+  // shared counter for the same reason /api/transport/quote is: per-instance,
+  // the effective ceiling is twenty times however many instances the caller's
+  // own traffic has caused to exist, which is not a ceiling.
+  const limited = await enforceShared(req, "routing", identity.userId, "You have requested a lot of quotes. Wait a moment and try again.");
   if (limited) return limited;
   try {
     const body = await readJsonObject(req);
