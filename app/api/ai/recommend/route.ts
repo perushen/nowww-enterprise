@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { enforce } from "@/lib/rate-limit";
+import { enforceShared } from "@/lib/rate-limit-store";
 
 export const runtime = "nodejs";
 
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
   }
 
   // Each call is billed by the provider.
-  const limited = enforce(req, "externalAi", identity.userId, "Too many suggestion requests. Wait a moment and try again.");
+  const limited = await enforceShared(req, "externalAi", identity.userId, "Too many suggestion requests. Wait a moment and try again.");
   if (limited) return limited;
 
   if (!externalAiAllowed()) {

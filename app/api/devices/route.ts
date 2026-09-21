@@ -5,6 +5,7 @@ import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { isExpoToken, webPushConfigured } from "@/lib/push/transports";
 import { vapidPublicKey } from "@/lib/push/vapid";
 import { enforce } from "@/lib/rate-limit";
+import { ValidationError, only, readJsonObject } from "@/lib/validate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,14 +44,16 @@ export async function POST(req: Request) {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Unauthorized", 401);
 
-  let body: {
-    token?: unknown; platform?: unknown; audience?: unknown;
-    publicKey?: unknown; authSecret?: unknown;
-  };
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
-  } catch {
-    return jsonError("Invalid JSON", 400);
+    body = await readJsonObject(req);
+    // The web client sends publicKey and authSecret; the Expo app sends
+    // audience. Anything else is a caller believing in a field this route
+    // does not read.
+    only(body, ["token", "platform", "audience", "publicKey", "authSecret"]);
+  } catch (err) {
+    if (err instanceof ValidationError) return jsonError(err.message, 400);
+    throw err;
   }
 
   const limited = enforce(req, "devices", identity.userId);

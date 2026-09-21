@@ -7,9 +7,19 @@ type Place={address:string;lat:number;lng:number};
 type Suggestion={id:string;place_name:string;center:[number,number]};
 type Props={label:string;value:string;onChange:(value:string)=>void;onSelect?:(place:Place)=>void;placeholder?:string;searchOnLoad?:boolean;
  /** Off where standing here does not answer the question, e.g. a ride destination. */
- allowCurrentLocation?:boolean};
-export function AddressSearch({label,value,onChange,onSelect,placeholder,searchOnLoad=false,allowCurrentLocation=true}:Props){
+ allowCurrentLocation?:boolean;
+ /**
+  * Fill this field from the device on load, when permission is already held.
+  *
+  * For the field where the answer is almost always "here": a ride pickup. It
+  * never prompts -- see autoLocate below for why -- and never overwrites
+  * something already in the field.
+  */
+ autoLocate?:boolean};
+export function AddressSearch({label,value,onChange,onSelect,placeholder,searchOnLoad=false,allowCurrentLocation=true,autoLocate=false}:Props){
  const id=useId(),selected=useRef("");
+ /** Tried once per mount, whatever the answer was. */
+ const autoTried=useRef(false);
  const [suggestions,setSuggestions]=useState<Suggestion[]>([]),[focused,setFocused]=useState(false),[active,setActive]=useState(-1),[status,setStatus]=useState("");
  const [locating,setLocating]=useState(false);
  /**
@@ -33,6 +43,51 @@ export function AddressSearch({label,value,onChange,onSelect,placeholder,searchO
    }finally{setLocating(false);}
  }
 
+
+ /**
+  * Fill the pickup in without being asked, when that costs the person nothing.
+  *
+  * A ride pickup is almost always where the phone is, so making someone type it
+  * is the wrong default. What this deliberately does NOT do is prompt: it asks
+  * the Permissions API first and only reads the device when permission is
+  * already granted, so a first visit is never met with a browser dialog before
+  * anyone has said what they want. After one press of "Use my location", every
+  * later visit fills itself in.
+  *
+  * Three things it refuses to do, because each of them would be the feature
+  * fighting the person:
+  *   - overwrite a field that already has something in it, including a restored
+  *     draft or a pickup passed in the URL;
+  *   - run twice in a mount;
+  *   - lock the field. The address stays editable and typing clears the pin, so
+  *     an automatic answer is a starting point and never a decision.
+  *
+  * Safari does not implement Permissions for geolocation, so the query throws
+  * and this does nothing there -- the press still works.
+  *
+  * TIMING. The caller is responsible for not switching this on until it knows
+  * the field should be empty. The ride form restores a saved route in a
+  * setTimeout, so a mount-time decision here would race it: locateDevice takes
+  * a few hundred milliseconds, the draft would land first, and the device
+  * address would then overwrite the route the person had saved. So the ride form
+  * turns this on only once it has established there is no draft and no pickup in
+  * the URL. The value check below is the second line of defence, not the first.
+  */
+ useEffect(()=>{
+   if(!autoLocate||!allowCurrentLocation||autoTried.current)return;
+   if(value.trim()||selected.current||locating)return;
+   autoTried.current=true;
+   void (async()=>{
+     try{
+       const permission=await navigator.permissions?.query({name:"geolocation" as PermissionName});
+       if(permission?.state!=="granted")return;
+     }catch{return;/* Permissions unsupported: leave it to the press. */}
+     await pinCurrentLocation();
+   })();
+ // pinCurrentLocation is recreated on every render and cannot usefully be a
+ // dependency; autoTried is what makes this run once.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[autoLocate,allowCurrentLocation,value,locating]);
 
  useEffect(()=>{
    if(!(focused||searchOnLoad)||value.trim().length<3||selected.current===value||locating)return;

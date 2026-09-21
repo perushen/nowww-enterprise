@@ -4,12 +4,15 @@ import { prisma } from "@/lib/prisma";
 import { appUrl, paymentMode, paymentProvider } from "@/lib/env";
 import { getErrorMessage } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
+import { enforceShared } from "@/lib/rate-limit-store";
 import {
   availablePaymentProviders,
   createStripeCheckout,
   markBookingPaid,
   resolveProvider,
 } from "@/lib/payments";
+import { observed } from "@/lib/observed-route";
+import { ValidationError, only, readJsonObject, requireId } from "@/lib/validate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,23 +25,27 @@ export const dynamic = "force-dynamic";
  *  - stripe: { mode: "stripe", url }
  *  - demo:   { mode: "demo", url }
  */
-export async function POST(req: Request) {
-  let body: { bookingId?: unknown; provider?: unknown } | null;
+const _post = async (req: Request) => {
+  let body: Record<string, unknown>;
+  let bookingId: string;
   try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    body = await readJsonObject(req);
+    // Refused rather than ignored: a field this route does not read is a field
+    // the caller believes in, and silence about it is how a client thinks it
+    // set something it did not.
+    only(body, ["bookingId", "provider"]);
+    bookingId = requireId(body, "bookingId", "bookingId");
+  } catch (err) {
+    if (err instanceof ValidationError) return NextResponse.json({ error: err.message }, { status: 400 });
+    throw err;
   }
 
-  const bookingId = typeof body?.bookingId === "string" ? body.bookingId.trim() : "";
-  if (!bookingId) {
-    return NextResponse.json({ error: "bookingId required" }, { status: 400 });
-  }
-
-  if (body?.provider !== undefined && typeof body.provider !== "string") {
+  if (body.provider !== undefined && typeof body.provider !== "string") {
     return NextResponse.json({ error: "Invalid payment provider" }, { status: 400 });
   }
-  const requestedProvider = typeof body?.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
+  // Provider is validated here rather than by the helper so that the reply can
+  // keep telling the caller which providers are actually available.
+  const requestedProvider = typeof body.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
   if (!["auto", "stripe", "paystack", "demo"].includes(requestedProvider)) {
     return NextResponse.json({ error: "Unsupported payment provider", available: availablePaymentProviders() }, { status: 400 });
   }
@@ -47,7 +54,7 @@ export async function POST(req: Request) {
     const identity = await resolveIdentity(req);
     if (!identity) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     // Each attempt opens a provider session.
-    const limited = enforce(req, "checkout", identity.userId, "Too many payment attempts. Wait a moment and try again.");
+    const limited = await enforceShared(req, "checkout", identity.userId, "Too many payment attempts. Wait a moment and try again.");
     if (limited) return limited;
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
@@ -144,7 +151,7 @@ export async function POST(req: Request) {
   }
 }
 
-export async function GET() {
+const _get = async (_req: Request) => {
   return NextResponse.json({
     available: availablePaymentProviders(),
     provider: paymentProvider(),
@@ -152,3 +159,7 @@ export async function GET() {
     currency: "zar",
   });
 }
+
+export const POST = observed("/api/checkout", _post);
+
+export const GET = observed("/api/checkout", _get);

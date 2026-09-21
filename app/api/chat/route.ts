@@ -16,6 +16,8 @@ import {
   type ChatBooking,
 } from "@/lib/chat";
 import type { ConversationKind } from "@prisma/client";
+import { observed } from "@/lib/observed-route";
+import { ValidationError, only, readJsonObject } from "@/lib/validate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +30,7 @@ export const dynamic = "force-dynamic";
  */
 
 /** Every thread this person is currently party to. */
-export async function GET(req: Request) {
+const _get = async (req: Request) => {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Unauthorized", 401);
 
@@ -113,15 +115,19 @@ export async function GET(req: Request) {
  * thread. The kind is requested rather than inferred, because a customer with a
  * merchant order and an assigned driver has two different conversations.
  */
-export async function POST(req: Request) {
+const _post = async (req: Request) => {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Unauthorized", 401);
 
-  let body: { bookingId?: unknown; kind?: unknown };
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
-  } catch {
-    return jsonError("Invalid JSON", 400);
+    // A null body used to reach `body.bookingId` and become a 500 with a
+    // reference. It is a malformed request, so it is a 400 that says so.
+    body = await readJsonObject(req);
+    only(body, ["bookingId", "kind"]);
+  } catch (err) {
+    if (err instanceof ValidationError) return jsonError(err.message, 400);
+    throw err;
   }
 
   const limited = enforce(req, "chat", identity.userId);
@@ -185,3 +191,7 @@ export async function POST(req: Request) {
     return jsonError(getErrorMessage(err, "Could not open this chat"), 500);
   }
 }
+
+export const POST = observed("/api/chat", _post);
+
+export const GET = observed("/api/chat", _get);

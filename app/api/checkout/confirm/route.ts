@@ -10,12 +10,13 @@ import {
   validatePaidSession,
 } from "@/lib/payments";
 import { getErrorMessage } from "@/lib/api";
+import { observed } from "@/lib/observed-route";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Client-side success page confirmation (also covered by webhooks). */
-export async function GET(req: Request) {
+const _get = async (req: Request) => {
   const sessionId = new URL(req.url).searchParams.get("session_id");
   if (!sessionId) {
     return NextResponse.json({ error: "session_id required" }, { status: 400 });
@@ -85,3 +86,5 @@ export async function GET(req: Request) {
     );
   }
 }
+
+export const GET = observed("/api/checkout/confirm", _get);

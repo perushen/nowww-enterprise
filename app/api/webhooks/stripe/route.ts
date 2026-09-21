@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
 import { receiveStripeEvent } from "@/lib/payments";
 import type Stripe from "stripe";
+import { observed } from "@/lib/observed-route";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
  *           checkout.session.async_payment_succeeded/failed,
  *           payment_intent.payment_failed, charge.refunded
  */
-export async function POST(req: Request) {
+const _post = async (req: Request) => {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret || !process.env.STRIPE_SECRET_KEY) {
     return NextResponse.json(
@@ -55,3 +56,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const POST = observed("/api/webhooks/stripe", _post);

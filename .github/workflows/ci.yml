@@ -160,6 +160,32 @@ jobs:
         env:
           ALLOW_MOCK_DATA: "true"
 
+      # The Supabase policies are applied by hand in a dashboard, against a
+      # database this repository holds no credential for, so nothing ever
+      # executed them. That is how 001 shipped with a recursion that makes every
+      # non-admin profile read fail. This applies the migration files themselves
+      # to a disposable database and asserts what the policies actually do.
+      - name: Supabase row-level security policies
+        run: npm run verify:rls
+        env:
+          ALLOW_MOCK_DATA: "true"
+
+      # Every transition is proved in isolation by the unit suite. This proves
+      # they compose: the two journeys the business sells, walked end to end
+      # through the real dispatch and ledger functions, each finishing with
+      # books that balance to zero.
+      - name: Two journeys end to end, and the books afterwards
+        run: npm run verify:lifecycle
+        env:
+          ALLOW_MOCK_DATA: "true"
+
+      # The one property the in-process limiter cannot have: thirty callers
+      # arriving at once, as thirty instances would, sharing one counter.
+      - name: The rate-limit counter is shared across instances
+        run: npm run verify:ratelimit
+        env:
+          ALLOW_MOCK_DATA: "true"
+
   mobile-typecheck:
     name: Mobile typecheck
     runs-on: ubuntu-latest

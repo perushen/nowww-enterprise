@@ -8,8 +8,8 @@
 #   - It never runs on its own. A build, a merge and a deploy cannot reach it.
 #   - It runs `migrate status` first and prints it, so what is about to happen is
 #     visible before it happens.
-#   - Deploying takes a typed confirmation, or a request file naming the exact
-#     migration. Neither can happen by accident.
+#   - Deploying takes mode=deploy plus a confirmation typed in full. Neither can
+#     happen by accident, and no other trigger can reach it.
 #   - It only ever runs `migrate status` and `migrate deploy`. It cannot reset a
 #     database, push a schema, or run a seed.
 #   - The credential lives in GitHub's secret store, scoped to the `production`
@@ -34,14 +34,6 @@ on:
         description: 'For deploy, type exactly: migrate the pilot database'
         required: false
         type: string
-
-  # GitHub only allows workflow_dispatch from the default branch, so until this
-  # file is merged the request file is the route. Pushing `ops/migrate-request.txt`
-  # containing the name of a migration that `migrate status` reports as pending
-  # applies it. Any other content is a no-op that says so.
-  push:
-    branches: [claude/agentic-commerce-e2e-nw7b26]
-    paths: ["ops/migrate-request.txt"]
 
 # Two migration runs must never overlap on one database.
 concurrency:
@@ -148,22 +140,11 @@ jobs:
               reason="dispatched with mode=status, which is read-only"
             fi
           else
-            requested=$(tr -d '[:space:]' < ops/migrate-request.txt || true)
-            if [ -z "$requested" ]; then
-              reason="ops/migrate-request.txt is empty"
-            elif [ ! -d "prisma/migrations/$requested" ]; then
-              echo "::error::ops/migrate-request.txt names '$requested', which is not a migration in this commit."
-              exit 1
-            # Captured rather than piped: `migrate status` exits 1 whenever
-            # anything is pending, and under `pipefail` that failure would win
-            # over grep's match and read as "not pending" — the exact inversion
-            # that would make this check quietly refuse to do its job.
-            elif ! printf '%s' "$(npx prisma migrate status 2>&1 || true)" | grep -qF "$requested"; then
-              reason="'$requested' is not reported as pending; nothing to do"
-            else
-              apply=yes
-              reason="ops/migrate-request.txt names '$requested', which is pending"
-            fi
+            # Unreachable: workflow_dispatch is the only trigger. Kept as a
+            # refusal rather than a fallthrough, so that adding a trigger later
+            # cannot quietly inherit permission to migrate.
+            echo "::error::This workflow only runs from a manual dispatch. Event was '${{ github.event_name }}'."
+            exit 1
           fi
 
           echo "apply=$apply" >> "$GITHUB_OUTPUT"
