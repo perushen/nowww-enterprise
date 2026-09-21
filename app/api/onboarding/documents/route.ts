@@ -5,11 +5,13 @@ import { resolveIdentity } from "@/lib/auth/identity";
 import { enforceShared } from "@/lib/rate-limit-store";
 import { DRIVER_DOC_CHECKLIST, MERCHANT_DOC_CHECKLIST } from "@/lib/onboarding";
 import {
+  ACCEPTED_CONTENT_TYPES,
   DocumentError,
+  MAX_DOCUMENT_BYTES,
   assertReportedUpload,
   displayName,
 } from "@/lib/onboarding-documents";
-import { StorageError, storageForCaller } from "@/lib/storage/onboarding-bucket";
+import { ONBOARDING_BUCKET, StorageError, storageForCaller } from "@/lib/storage/onboarding-bucket";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -74,6 +76,11 @@ async function _get(req: Request) {
     })),
     checklist,
     outstanding: checklist.filter((c) => c.required && !c.uploaded).map((c) => c.label),
+    // Sent rather than hard-coded in the picker, so the file types a person is
+    // offered cannot drift from the ones the server and the bucket accept.
+    accept: ACCEPTED_CONTENT_TYPES,
+    maxBytes: MAX_DOCUMENT_BYTES,
+    bucket: ONBOARDING_BUCKET,
   });
 }
 

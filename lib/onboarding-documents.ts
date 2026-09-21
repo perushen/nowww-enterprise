@@ -38,6 +38,16 @@ const ALLOWED: Record<string, string> = {
   "application/pdf": "pdf",
 };
 
+/**
+ * The same list, for a file picker's `accept`.
+ *
+ * Handed to the browser by the API rather than imported by the component: this
+ * module reads node:crypto, so importing it into client code would break the
+ * browser build, and duplicating the list in a component is how a picker ends up
+ * offering a type the server refuses.
+ */
+export const ACCEPTED_CONTENT_TYPES: readonly string[] = Object.keys(ALLOWED);
+
 /** A phone photo of an ID is a couple of megabytes. Ten is generous. */
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 

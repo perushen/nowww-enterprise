@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ApplicationDocuments, type Uploads } from "@/components/admin/application-documents";
 
 type Approval = "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
 
@@ -18,6 +19,7 @@ type Merchant = {
   user: Person;
   _count: { products: number };
   declarations: Declarations;
+  uploads: Uploads | null;
 };
 
 type DeclaredItem = { id: string; label: string; required: boolean; declared: boolean };
@@ -45,6 +47,7 @@ type Driver = {
   vehicleColour: string | null;
   user: Person;
   declarations: Declarations;
+  uploads: Uploads | null;
 };
 
 /**
@@ -53,7 +56,12 @@ type Driver = {
  * The operator was previously deciding on a name, a phone number and a vehicle
  * string. This shows the checklist they filled in -- and says plainly what it
  * is, because a row of green ticks that reads as "verified" would be worse than
- * showing nothing at all. Nothing is uploaded anywhere in this product yet.
+ * showing nothing at all.
+ *
+ * Kept deliberately separate from the uploaded documents below it. A tick here
+ * is something the applicant typed; a file there is something they sent. Merging
+ * the two into one progress bar would erase the only distinction that matters
+ * when the decision is whether somebody may carry passengers.
  */
 function Declared({ declarations, notice }: { declarations: Declarations; notice: string }) {
   const { items, missingRequired, safetyAccepted, city } = declarations;
@@ -258,6 +266,7 @@ export default function AdminApprovalsPage() {
                     </p>
                     {m.approvalNote && <p className="mt-2 text-sm text-muted">Note: {m.approvalNote}</p>}
                     <Declared declarations={m.declarations} notice={notice} />
+                    <ApplicationDocuments actor="MERCHANT" id={m.id} uploads={m.uploads} />
                     <Actions actor="MERCHANT" id={m.id} status={m.approvalStatus} />
                   </article>
                 ))}
@@ -306,6 +315,7 @@ export default function AdminApprovalsPage() {
                     </p>
                     {d.approvalNote && <p className="mt-2 text-sm text-muted">Note: {d.approvalNote}</p>}
                     <Declared declarations={d.declarations} notice={notice} />
+                    <ApplicationDocuments actor="DRIVER" id={d.id} uploads={d.uploads} />
                     <Actions actor="DRIVER" id={d.id} status={d.approvalStatus} />
                   </article>
                 ))}
