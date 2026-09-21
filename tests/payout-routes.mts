@@ -405,3 +405,47 @@ test("a malformed body is a 400, not a 500", async () => {
   }));
   assert.equal(res.status, 400);
 });
+
+test("the queue names which variable is missing, not just that transfers are off", async () => {
+  reset();
+  // Four variables decide this, and a deployment with three set behaves exactly
+  // like one with none. "false" alone sends somebody to re-read a dashboard they
+  // have already read.
+  type Config = { ready: boolean; mode: string; missing: string[]; hint: string | null };
+  const configuration = async (): Promise<Config> =>
+    (await json(await route.GET(get("/api/admin/payouts")))).transferConfiguration as unknown as Config;
+
+  const was = { ...process.env };
+  try {
+    delete process.env.PAYSTACK_TRANSFERS_ENABLED;
+    let config = await configuration();
+    assert.equal(config.ready, false);
+    assert.ok(config.missing.some((m) => /PAYSTACK_TRANSFERS_ENABLED/.test(m)), config.missing.join("; "));
+    // The step people skip.
+    assert.match(String(config.hint), /redeploy/i);
+
+    process.env.PAYSTACK_TRANSFERS_ENABLED = "true";
+    delete process.env.PAYSTACK_SECRET_KEY;
+    config = await configuration();
+    assert.ok(config.missing.some((m) => /PAYSTACK_SECRET_KEY/.test(m)), config.missing.join("; "));
+
+    process.env.PAYSTACK_SECRET_KEY = "sk_live_pretend";
+    config = await configuration();
+    assert.equal(config.mode, "live");
+    assert.ok(config.missing.some((m) => /PAYSTACK_LIVE_ENABLED/.test(m)), config.missing.join("; "));
+
+    process.env.PAYSTACK_SECRET_KEY = "sk_test_payout_routes";
+    config = await configuration();
+    assert.equal(config.ready, true);
+    assert.deepEqual(config.missing, []);
+    assert.equal(config.hint, null);
+  } finally {
+    Object.assign(process.env, was);
+  }
+});
+
+test("no variable's value is ever returned, only whether it is set", async () => {
+  reset();
+  const body = await (await route.GET(get("/api/admin/payouts"))).text();
+  assert.ok(!body.includes("sk_test_payout_routes"), "a key value reached the response");
+});

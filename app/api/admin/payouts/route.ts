@@ -3,7 +3,7 @@ import { observed } from "@/lib/observed-route";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession, requireAdminApi } from "@/lib/auth/admin";
 import { enforceShared } from "@/lib/rate-limit-store";
-import { transfersConfigured } from "@/lib/env";
+import { paymentProvider, paystackMode, transfersConfigured } from "@/lib/env";
 import {
   PayoutError, beginTransferPayout, owedToDriver, owedToMerchant,
   payoutRecipientFor, recordPayout, settleTransferPayout,
@@ -28,6 +28,41 @@ export const dynamic = "force-dynamic";
 
 const ACTORS = ["MERCHANT", "DRIVER"] as const;
 type Actor = (typeof ACTORS)[number];
+
+/**
+ * Why transfers are off, named variable by variable.
+ *
+ * Four environment variables decide this and a deployment with three of them set
+ * behaves exactly like one with none, so "transfersAvailable: false" on its own
+ * sends somebody to re-read a dashboard they have already read. This says which
+ * one is missing.
+ *
+ * Deliberately behind the admin guard rather than on /api/health, which is
+ * public. Whether a deployment can send money out is not something to announce
+ * to anybody who can reach the internet, and no value is returned here either --
+ * only whether each name is set to what it needs to be.
+ */
+function transferConfiguration() {
+  const missing: string[] = [];
+  if (paymentProvider() !== "paystack") missing.push("PAYMENT_PROVIDER must be paystack");
+  if (paystackMode() === "unset") missing.push("PAYSTACK_SECRET_KEY is not set, or is not a Paystack key");
+  if (paystackMode() === "live" && process.env.PAYSTACK_LIVE_ENABLED !== "true") {
+    missing.push("the key is live but PAYSTACK_LIVE_ENABLED is not true");
+  }
+  if (process.env.PAYSTACK_TRANSFERS_ENABLED !== "true") {
+    missing.push("PAYSTACK_TRANSFERS_ENABLED must be exactly true");
+  }
+  return {
+    ready: transfersConfigured(),
+    mode: paystackMode(),
+    missing,
+    // A saved variable does nothing until the deployment restarts. This is the
+    // step people skip.
+    hint: missing.length
+      ? "Set these in the hosting project, then redeploy: a saved variable does not reach a running deployment."
+      : null,
+  };
+}
 
 async function partiesOwed() {
   const [vendors, drivers] = await Promise.all([
@@ -96,6 +131,8 @@ async function _get(req: Request) {
      * that works without the provider having enabled anything.
      */
     transfersAvailable: transfersConfigured(),
+    /** Which variable is missing, when transfers are not available. */
+    transferConfiguration: transferConfiguration(),
     notice:
       "A recorded payout is a statement that money left. Nothing in this platform can confirm a manual EFT; a transfer is confirmed by the provider.",
   });
