@@ -125,12 +125,20 @@ jobs:
         if: steps.decide.outputs.apply == 'yes'
         run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/APPLY_IN_DASHBOARD.sql
 
-      # Applying is not the same as having worked. This is the part 001 never had.
-      # The assertions live in supabase/checks/policies-are-correct.sql, which
-      # scripts/verify-rls.mts also runs against a disposable database on every
-      # pull request -- so the SQL used against the live project is itself tested.
-      - name: Assert the policies are now correct
-        if: steps.decide.outputs.apply == 'yes'
+      # Applying is not the same as having worked, and neither is not applying.
+      #
+      # This runs in BOTH modes, because the check is entirely read-only and the
+      # question it answers -- are the policies correct right now -- is exactly
+      # what someone dispatching `status` wants to know. Printing the table's
+      # policies, as the step above does, cannot answer it: whether the helpers
+      # are still callable before sign-in is a grant, not a policy, and the first
+      # draft of 002 revoked from `anon` rather than PUBLIC, which revokes
+      # nothing. A database carrying that older draft looks perfectly correct in
+      # the listing above and is not.
+      #
+      # It fails the run only when we applied. In status mode it reports, because
+      # status is for looking.
+      - name: Check the policies against the rules
         run: |
           set -euo pipefail
           out=$(psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -At -f supabase/checks/policies-are-correct.sql)
@@ -144,12 +152,22 @@ jobs:
           fi
 
           problems=$(printf '%s\n' "$out" | grep -vx 'ok_marker' || true)
-          if [ -n "$problems" ]; then
+
+          if [ -z "$problems" ]; then
+            echo "Correct: non-recursive, both helpers present, callable only after sign-in, RLS enabled."
+            echo "### Policies are correct" >> "$GITHUB_STEP_SUMMARY"
+            echo "Non-recursive, both helpers present, callable only after sign-in, RLS enabled." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "### Policies need attention" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$problems" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${{ steps.decide.outputs.apply }}" = "yes" ]; then
             echo "::error::The policies are not correct after applying:"
             printf '%s\n' "$problems"
             exit 1
           fi
 
-          echo "Non-recursive, both helpers present, callable only after sign-in, RLS enabled."
-          echo "### Policies verified" >> "$GITHUB_STEP_SUMMARY"
-          echo "Non-recursive, both helpers present, callable only after sign-in, RLS enabled." >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::The policies are not correct. Re-run with mode=apply to fix them."
+          printf '%s\n' "$problems"
