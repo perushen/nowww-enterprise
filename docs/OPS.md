@@ -145,6 +145,30 @@ It never completes a payment — a hosted checkout needs a browser and a card. I
 initialises a transaction and abandons it, which is what an unfinished checkout
 already looks like to Paystack. It writes nothing here and touches no booking.
 
+### Running it from a phone
+
+You should not paste a secret key into a chat, and the agent working on this
+repository is instructed never to hold one. So the key lives in GitHub's secret
+store and you trigger the run:
+
+1. **Settings -> Secrets and variables -> Actions -> New repository secret.**
+   Name it `PAYSTACK_TEST_SECRET_KEY` and paste the **secret** test key
+   (`sk_test_...`) from the Paystack dashboard under Settings -> API Keys.
+2. **Actions -> "Smoke test the payment path" -> Run workflow.** Type
+   `initialise a test transaction` to confirm.
+
+The secret name is deliberately not `PAYSTACK_SECRET_KEY`, so the workflow
+cannot pick up the live credential even if both are installed on the same
+repository. It refuses a live key, a public key and anything unrecognised
+before reaching the network, and the key is masked in the logs.
+
+The workflow only appears in the Actions tab once the file is on the default
+branch.
+
+**A public key (`pk_...`) is not needed anywhere in this project.** Checkout is
+a hosted redirect, so the only credential that does anything is the secret key,
+server-side. If you are handed a `pk_` key, there is nothing to do with it.
+
 The hundredfold check is the one to watch. ZAR's subunit is cents, so it sends
 1234 and requires Paystack to hold 1234. If that ever fails, the provider is
 holding R1 234,00 for something priced R12,34, and no test in this repo would
