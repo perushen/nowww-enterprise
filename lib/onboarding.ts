@@ -45,6 +45,12 @@ export const DRIVER_DOC_CHECKLIST = [
   { id: "registration", label: "Vehicle registration (disc)", required: true },
   { id: "photo", label: "Profile photo", required: true },
   { id: "pdp", label: "Professional Driving Permit (optional)", required: false },
+  // Needed to be paid, not to be approved. A General who has passed their
+  // documents can start earning while this is outstanding; they simply cannot
+  // be paid out until an operator has a letter to read the account off. Marking
+  // it required would block approval on a document nobody needs until the first
+  // payout run.
+  { id: "bank", label: "Bank confirmation letter (needed before you can be paid)", required: false },
 ] as const;
 
 export const MERCHANT_DOC_CHECKLIST = [
