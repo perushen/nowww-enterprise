@@ -548,6 +548,15 @@ model Payout {
   recordedById String
   paidAt       DateTime
   note         String?
+  /// How the money moved: MANUAL for an EFT a person made and recorded,
+  /// PAYSTACK_TRANSFER for one this platform initiated.
+  rail         String        @default("MANUAL")
+  /// The provider's handle for the bank account it went to. Never the account
+  /// number, which this platform does not store.
+  recipientCode String?
+  /// The provider's handle for this transfer, for reconciliation in their
+  /// dashboard.
+  transferCode String?       @unique
   createdAt    DateTime      @default(now())
 
   @@index([vendorId, paidAt])
@@ -555,8 +564,49 @@ model Payout {
   @@index([status])
 }
 
+/// A bank account the platform can pay, held by the payment provider.
+///
+/// THE ACCOUNT NUMBER IS NOT HERE, AND THAT IS THE POINT.
+///
+/// An operator reads the applicant's uploaded bank letter and enters the
+/// details once. They are sent straight to the provider, which returns an
+/// opaque code standing for that account. Only the code is kept, with the last
+/// four digits and the bank name so an operator can check a payout is aimed at
+/// the account the letter shows. The number itself transits this server once
+/// and is never written down, which is the smallest POPIA footprint that still
+/// allows an automated transfer.
+///
+/// One row per party, updated in place when the details change. No history is
+/// lost by that: every Payout stores the recipientCode it actually went to, so a
+/// payment made to a previous account still says which account it was.
+model PayoutRecipient {
+  id            String        @id @default(cuid())
+  /// MERCHANT or DRIVER. The other two ledger accounts are not paid out.
+  recipient     LedgerAccount
+  vendorId      String?       @unique
+  driverId      String?       @unique
+  /// The provider's opaque handle for the bank account.
+  recipientCode String        @unique
+  bankName      String
+  /// Last four digits only, so an operator can check it against the letter.
+  last4         String
+  /// The account holder as the bank returned it, not as it was typed.
+  accountName   String
+  currency      String        @default("ZAR")
+  /// The operator who last read the letter and entered the details.
+  createdById   String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([recipient])
+}
+
 enum PayoutStatus {
-  /// Money left, as far as the operator who recorded it knows.
+  /// Handed to the bank, outcome unknown. Not counted as paid, and not
+  /// available to pay again: a transfer in flight is the one state where
+  /// double-paying is easy.
+  PENDING
+  /// Money left, as far as the operator or the provider who reported it knows.
   RECORDED
   /// It did not, or it came back. Excluded from what has been paid.
   REVERSED

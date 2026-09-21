@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -26,7 +27,9 @@ export type Owed = {
   owedCents: number;
   /** The part of that which relates to orders still in progress. */
   unsettledCents: number;
-  /** owedCents minus unsettledCents: what is safe to pay today. */
+  /** Handed to the bank and not yet resolved. Still owed, but not payable again. */
+  inFlightCents: number;
+  /** owedCents minus what is unsettled and what is already moving. */
   readyCents: number;
   paidCents: number;
   currency: string;
@@ -69,7 +72,31 @@ async function paid(where: { vendorId?: string; driverId?: string }) {
   return rows.reduce((sum, row) => sum + row.amountCents, 0);
 }
 
-function balance(alloc: { totalCents: number; unsettledCents: number; currency: string }, paidCents: number): Owed {
+/**
+ * Money handed to the bank whose outcome is unknown.
+ *
+ * Deliberately separate from paid. A PENDING transfer must not count as paid --
+ * it may bounce -- and must not count as payable either, or an operator refreshing
+ * the screen sends the same money twice. It is the one state where double-paying
+ * is easy, so it has its own number on the screen.
+ */
+async function inFlight(where: { vendorId?: string; driverId?: string }) {
+  const rows = await prisma.payout.findMany({
+    where: {
+      status: "PENDING",
+      ...(where.vendorId ? { vendorId: where.vendorId } : {}),
+      ...(where.driverId ? { driverId: where.driverId } : {}),
+    },
+    select: { amountCents: true },
+  });
+  return rows.reduce((sum, row) => sum + row.amountCents, 0);
+}
+
+function balance(
+  alloc: { totalCents: number; unsettledCents: number; currency: string },
+  paidCents: number,
+  inFlightCents = 0,
+): Owed {
   const owedCents = alloc.totalCents - paidCents;
   // A merchant cannot be owed a negative amount by an operator reading a screen.
   // If payouts exceed allocations -- an over-payment, or a refund after a payout
@@ -78,26 +105,29 @@ function balance(alloc: { totalCents: number; unsettledCents: number; currency: 
   return {
     owedCents,
     unsettledCents: alloc.unsettledCents,
-    readyCents: owedCents - alloc.unsettledCents,
+    inFlightCents,
+    readyCents: owedCents - alloc.unsettledCents - inFlightCents,
     paidCents,
     currency: alloc.currency,
   };
 }
 
 export async function owedToMerchant(vendorId: string): Promise<Owed> {
-  const [alloc, paidCents] = await Promise.all([
+  const [alloc, paidCents, movingCents] = await Promise.all([
     allocated({ account: "MERCHANT", vendorId }),
     paid({ vendorId }),
+    inFlight({ vendorId }),
   ]);
-  return balance(alloc, paidCents);
+  return balance(alloc, paidCents, movingCents);
 }
 
 export async function owedToDriver(driverId: string): Promise<Owed> {
-  const [alloc, paidCents] = await Promise.all([
+  const [alloc, paidCents, movingCents] = await Promise.all([
     allocated({ account: "DRIVER", driverId }),
     paid({ driverId }),
+    inFlight({ driverId }),
   ]);
-  return balance(alloc, paidCents);
+  return balance(alloc, paidCents, movingCents);
 }
 
 export type PayoutRecord = {
@@ -169,4 +199,162 @@ export async function reversePayout(reference: string, note?: string) {
     data: { status: "REVERSED", note: note ?? null },
   });
   return updated.count > 0;
+}
+
+/**
+ * The bank account a party is paid into, as the provider holds it.
+ *
+ * Returns the display facts only. There is no account number to return: this
+ * platform never stored one. See the comment on PayoutRecipient in the schema.
+ */
+export async function payoutRecipientFor(where: { vendorId?: string; driverId?: string }) {
+  if (!where.vendorId && !where.driverId) return null;
+  return prisma.payoutRecipient.findFirst({
+    where: where.vendorId ? { vendorId: where.vendorId } : { driverId: where.driverId },
+    select: {
+      id: true, recipientCode: true, bankName: true, last4: true,
+      accountName: true, currency: true, updatedAt: true,
+    },
+  });
+}
+
+/**
+ * Remember the provider's code for a bank account.
+ *
+ * One row per party, replaced in place. No history is lost: every Payout keeps
+ * the recipientCode it actually went to, so a payment made to a previous account
+ * still says which account that was.
+ */
+export async function rememberRecipient(input: {
+  recipient: "MERCHANT" | "DRIVER";
+  vendorId?: string | null;
+  driverId?: string | null;
+  recipientCode: string;
+  bankName: string;
+  last4: string;
+  accountName: string;
+  currency?: string;
+  createdById: string;
+}) {
+  if (input.recipient === "MERCHANT" && !input.vendorId) throw new PayoutError("A merchant account needs a merchant.");
+  if (input.recipient === "DRIVER" && !input.driverId) throw new PayoutError("A General's account needs a General.");
+
+  const key = input.recipient === "MERCHANT" ? { vendorId: input.vendorId! } : { driverId: input.driverId! };
+  const data = {
+    recipient: input.recipient,
+    vendorId: input.recipient === "MERCHANT" ? input.vendorId! : null,
+    driverId: input.recipient === "DRIVER" ? input.driverId! : null,
+    recipientCode: input.recipientCode,
+    bankName: input.bankName,
+    last4: input.last4,
+    accountName: input.accountName,
+    currency: input.currency ?? "ZAR",
+    createdById: input.createdById,
+  };
+  return prisma.payoutRecipient.upsert({ where: key, update: data, create: data });
+}
+
+/**
+ * The local record of a transfer, written BEFORE the transfer is asked for.
+ *
+ * The order is the whole point. A transfer initiated with no local row is money
+ * that left the account with nothing in this system pointing at it, and the only
+ * way to find it again is a human reading the provider's dashboard. So the row
+ * exists first, as PENDING, and its id is what the provider reference is built
+ * from -- which also makes the provider refuse a duplicate, so a retry after a
+ * timeout cannot pay twice.
+ *
+ * PENDING is not paid and is not payable again. `owedToMerchant` reports it
+ * separately for exactly that reason.
+ */
+export async function beginTransferPayout(input: {
+  recipient: "MERCHANT" | "DRIVER";
+  vendorId?: string | null;
+  driverId?: string | null;
+  amountCents: number;
+  currency?: string;
+  recipientCode: string;
+  recordedById: string;
+  note?: string;
+}) {
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new PayoutError("A payout must be a whole number of cents above zero.");
+  }
+  if (input.recipient === "MERCHANT" && !input.vendorId) throw new PayoutError("A merchant payout needs a merchant.");
+  if (input.recipient === "DRIVER" && !input.driverId) throw new PayoutError("A General payout needs a General.");
+  if (!input.recordedById.trim()) throw new PayoutError("A payout must record who entered it.");
+  if (!input.recipientCode.trim()) throw new PayoutError("A transfer needs the account it is going to.");
+
+  // One at a time per party. Two transfers in flight to the same merchant is the
+  // shape of an accidental double payment, and refusing is cheap.
+  const moving = await prisma.payout.findFirst({
+    where: {
+      status: "PENDING",
+      ...(input.vendorId ? { vendorId: input.vendorId } : {}),
+      ...(input.driverId ? { driverId: input.driverId } : {}),
+    },
+    select: { id: true, reference: true, amountCents: true },
+  });
+  if (moving) {
+    throw new PayoutError("A payment to this account is already in progress. Wait for it to clear before sending another.");
+  }
+
+  return prisma.payout.create({
+    data: {
+      recipient: input.recipient,
+      vendorId: input.recipient === "MERCHANT" ? input.vendorId! : null,
+      driverId: input.recipient === "DRIVER" ? input.driverId! : null,
+      amountCents: input.amountCents,
+      currency: input.currency ?? "zar",
+      reference: transferReference(),
+      status: "PENDING",
+      rail: "PAYSTACK_TRANSFER",
+      recipientCode: input.recipientCode,
+      recordedById: input.recordedById,
+      paidAt: new Date(),
+      note: input.note ?? null,
+    },
+  });
+}
+
+/**
+ * The provider reference for one payout.
+ *
+ * Generated once, when the PENDING row is written, and never again for that row:
+ * a retry re-reads the row and reuses its reference, and the provider refuses a
+ * duplicate. So the reference is the idempotency key on both sides without
+ * needing to encode anything -- it is unique and the column is unique, which is
+ * all a webhook needs to find the payout it is about.
+ *
+ * Prefixed so a person reading a bank statement or the provider's dashboard can
+ * tell what it is.
+ */
+export function transferReference() {
+  return `nowww-payout-${randomUUID()}`;
+}
+
+/**
+ * Record what the provider says became of a transfer.
+ *
+ * Only ever moves a PENDING row, and only to a settled state. A webhook that
+ * arrives twice, or after an operator has already reversed the payout by hand,
+ * changes nothing -- which is what makes it safe to accept the same event from
+ * both a webhook and a verification call.
+ */
+export async function settleTransferPayout(input: {
+  reference: string;
+  status: "PENDING" | "RECORDED" | "REVERSED";
+  transferCode?: string | null;
+  note?: string | null;
+}) {
+  if (input.status === "PENDING") return { count: 0 };
+  return prisma.payout.updateMany({
+    where: { reference: input.reference.trim(), status: "PENDING" },
+    data: {
+      status: input.status,
+      ...(input.transferCode ? { transferCode: input.transferCode } : {}),
+      ...(input.note ? { note: input.note } : {}),
+      ...(input.status === "RECORDED" ? { paidAt: new Date() } : {}),
+    },
+  });
 }

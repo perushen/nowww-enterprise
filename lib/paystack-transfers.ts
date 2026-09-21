@@ -1,0 +1,190 @@
+import { paystackRequest } from "@/lib/paystack";
+import { transfersConfigured } from "@/lib/env";
+
+/**
+ * Sending money out through Paystack.
+ *
+ * The provider half only: every function here talks to Paystack and none of them
+ * touches the database. What a transfer means for what a merchant is owed lives
+ * in lib/payouts.ts, which owns every write to Payout.
+ *
+ * THE ACCOUNT NUMBER PASSES THROUGH HERE AND IS NEVER KEPT.
+ *
+ * `createRecipient` is the only function that sees one. It hands it to Paystack,
+ * which returns an opaque recipient code, and that code is what the platform
+ * stores. The number is not logged, not returned, and not written down. It is in
+ * memory for the length of one request and then gone. That is why this file must
+ * never grow a console.log.
+ *
+ * ON AMOUNTS. Paystack takes the subunit of the currency, and for ZAR that is
+ * cents, so `amountCents` is passed straight through with no multiplication. A
+ * hundredfold error here is the most expensive mistake available in this
+ * codebase, so there is a test asserting the number is not scaled, and the first
+ * live transfer must still be a deliberate low-value one -- the same acceptance
+ * check docs/PAYSTACK_SETUP.md already demands of the charge side.
+ */
+
+export class TransfersUnavailable extends Error {
+  readonly status = 503;
+  constructor(message = "Transfers are not enabled on this deployment.") {
+    super(message);
+    this.name = "TransfersUnavailable";
+  }
+}
+
+function assertEnabled() {
+  if (!transfersConfigured()) throw new TransfersUnavailable();
+}
+
+export type Bank = { name: string; code: string; currency: string };
+
+/** The banks Paystack will pay, for the operator's picker. */
+export async function listBanks(currency = "ZAR"): Promise<Bank[]> {
+  assertEnabled();
+  const banks = await paystackRequest<Array<{ name: string; code: string; currency: string }>>(
+    `/bank?currency=${encodeURIComponent(currency)}`,
+  );
+  return banks
+    .filter((b) => typeof b?.code === "string" && typeof b?.name === "string")
+    .map((b) => ({ name: b.name, code: b.code, currency: b.currency }));
+}
+
+export type CreatedRecipient = {
+  recipientCode: string;
+  bankName: string;
+  /** Last four digits, which is all the platform keeps. */
+  last4: string;
+  /** The holder as the bank returned it, which is not always what was typed. */
+  accountName: string;
+  currency: string;
+};
+
+/**
+ * Register a bank account with Paystack and get back a code for it.
+ *
+ * The returned account name is the bank's, not the operator's typing. That
+ * matters: it is the one chance to notice that the letter says one company and
+ * the account belongs to another, so it is surfaced for the operator to confirm
+ * rather than quietly accepted.
+ */
+export async function createRecipient(input: {
+  accountNumber: string;
+  bankCode: string;
+  name: string;
+  currency?: string;
+}): Promise<CreatedRecipient> {
+  assertEnabled();
+  const accountNumber = input.accountNumber.replace(/\s/g, "");
+  const created = await paystackRequest<{
+    recipient_code: string;
+    currency?: string;
+    details?: { account_number?: string; account_name?: string | null; bank_name?: string | null };
+  }>("/transferrecipient", {
+    type: "basa",
+    name: input.name,
+    account_number: accountNumber,
+    bank_code: input.bankCode,
+    currency: input.currency ?? "ZAR",
+  });
+
+  if (!created?.recipient_code) throw new Error("The payment provider did not return a recipient for that account.");
+  return {
+    recipientCode: created.recipient_code,
+    bankName: created.details?.bank_name || "Unknown bank",
+    // Derived from what Paystack echoes back, so a typo that reached the
+    // provider is visible rather than masked by what was typed locally.
+    last4: (created.details?.account_number || accountNumber).slice(-4),
+    accountName: created.details?.account_name || input.name,
+    currency: created.currency || input.currency || "ZAR",
+  };
+}
+
+/**
+ * What Paystack said about a transfer.
+ *
+ * `otp` is its own outcome rather than an error. An account with Transfers OTP
+ * switched on cannot be paid from a server, and the fix is a setting in the
+ * Paystack dashboard, not a retry. Telling an operator "pending" when Paystack is
+ * waiting for a one-time pin would have them watching a payment that is never
+ * going to move.
+ */
+export type TransferOutcome = {
+  transferCode: string;
+  reference: string;
+  /** Paystack's own word: success, pending, otp, failed, reversed, abandoned. */
+  status: string;
+  amountCents: number;
+  currency: string;
+};
+
+function readTransfer(data: {
+  transfer_code?: string; reference?: string; status?: string; amount?: number; currency?: string;
+}): TransferOutcome {
+  return {
+    transferCode: String(data.transfer_code ?? ""),
+    reference: String(data.reference ?? ""),
+    status: String(data.status ?? "unknown").toLowerCase(),
+    // Back out in the same unit it went in. No division: ZAR's subunit is cents.
+    amountCents: Number.isFinite(data.amount) ? Number(data.amount) : 0,
+    currency: String(data.currency ?? "ZAR"),
+  };
+}
+
+/**
+ * Send one payment.
+ *
+ * `reference` is ours and is the idempotency key: Paystack refuses a duplicate,
+ * so a retry after a timeout cannot pay twice. It is derived from the Payout row
+ * created before this is called, which is the order that matters -- a transfer
+ * initiated with no local record is money that left with nothing pointing at it.
+ */
+export async function initiateTransfer(input: {
+  recipientCode: string;
+  amountCents: number;
+  reference: string;
+  reason: string;
+  currency?: string;
+}): Promise<TransferOutcome> {
+  assertEnabled();
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new Error("A transfer must be a whole number of cents above zero.");
+  }
+  const data = await paystackRequest<Parameters<typeof readTransfer>[0]>("/transfer", {
+    source: "balance",
+    amount: input.amountCents,
+    recipient: input.recipientCode,
+    reference: input.reference,
+    reason: input.reason.slice(0, 100),
+    currency: input.currency ?? "ZAR",
+  });
+  return readTransfer(data);
+}
+
+/** Ask Paystack what actually happened, rather than believing a webhook alone. */
+export async function verifyTransfer(reference: string): Promise<TransferOutcome> {
+  assertEnabled();
+  const data = await paystackRequest<Parameters<typeof readTransfer>[0]>(
+    `/transfer/verify/${encodeURIComponent(reference)}`,
+  );
+  return readTransfer(data);
+}
+
+/**
+ * How a provider status maps onto what the platform records.
+ *
+ * Anything unrecognised stays PENDING rather than becoming either answer. A
+ * status this code has not seen must not silently mean "paid", and must not
+ * silently mean "failed" either -- one loses money and the other pays twice.
+ */
+export function payoutStatusFor(providerStatus: string): "PENDING" | "RECORDED" | "REVERSED" {
+  switch (providerStatus.toLowerCase()) {
+    case "success":
+      return "RECORDED";
+    case "failed":
+    case "reversed":
+    case "abandoned":
+      return "REVERSED";
+    default:
+      return "PENDING";
+  }
+}

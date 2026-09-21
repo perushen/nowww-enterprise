@@ -68,7 +68,13 @@ function eq(name: string, actual: unknown, expected: unknown) {
   check(name, actual === expected, `expected ${String(expected)}, got ${String(actual)}`);
 }
 
-const created = { users: [] as string[], vendors: [] as string[], products: [] as string[], bookings: [] as string[] };
+const created = {
+  users: [] as string[], vendors: [] as string[], products: [] as string[], bookings: [] as string[],
+  // Transfer payouts carry a uuid reference rather than the run tag, and
+  // PayoutRecipient has no foreign key to cascade from, so both are tracked by
+  // hand or this script leaves fixtures behind in a real database.
+  payouts: [] as string[], payoutRecipients: [] as string[],
+};
 
 async function makeUser(role: "USER" | "VENDOR" | "DRIVER", label: string) {
   const user = await prisma.user.create({
@@ -89,6 +95,8 @@ async function cleanup() {
     // Payouts are not tied to a booking, so they are removed by the run tag
     // every reference in this script carries.
     await prisma.payout.deleteMany({ where: { reference: { startsWith: `${tag}-` } } });
+    await prisma.payout.deleteMany({ where: { reference: { in: created.payouts } } });
+    await prisma.payoutRecipient.deleteMany({ where: { id: { in: created.payoutRecipients } } });
     await prisma.rewardEntry.deleteMany({ where: { userId: { in: created.users } } });
     await prisma.referral.deleteMany({ where: { referrerId: { in: created.users } } });
     await prisma.message.deleteMany({ where: { conversation: { bookingId: { in: created.bookings } } } });
@@ -519,6 +527,123 @@ try {
 
   // And the books are still what they were: payouts are not ledger entries.
   eq("recording payouts did not disturb the booking ledger", await ledger.bookingLedgerBalance(ride.id), 0);
+
+  console.log("\nTransfers: money in flight, and the two ways it goes wrong");
+
+  // The provider's code for a bank account. The account number itself is never
+  // stored, so there is nothing here that looks like one.
+  const remembered = await payouts.rememberRecipient({
+    recipient: "MERCHANT", vendorId: payVendor.id, recipientCode: `RCP_${tag}`,
+    bankName: "FNB", last4: "5678", accountName: `${tag} Payable`, createdById: operatorId,
+  });
+  created.payoutRecipients.push(remembered.id);
+  check("a bank account is remembered by the provider's code, not its number",
+    remembered.recipientCode === `RCP_${tag}` && remembered.last4 === "5678");
+  const storedColumns = Object.keys(remembered);
+  check("and the row has no column that could hold an account number",
+    !storedColumns.some((column) => /accountnumber|account_no|iban/i.test(column)),
+    storedColumns.join(", "));
+
+  // Re-entering the details replaces them in place rather than making a second
+  // live account for the same merchant.
+  const replaced = await payouts.rememberRecipient({
+    recipient: "MERCHANT", vendorId: payVendor.id, recipientCode: `RCP_${tag}_new`,
+    bankName: "Standard Bank", last4: "4321", accountName: `${tag} Payable`, createdById: operatorId,
+  });
+  eq("re-entering the details replaces them rather than adding a second account", replaced.id, remembered.id);
+  eq("and the new code is the one that will be paid", replaced.recipientCode, `RCP_${tag}_new`);
+
+  owed = await payouts.owedToMerchant(payVendor.id);
+  const owedBeforeTransfer = owed.owedCents;
+  eq("nothing is in flight before a transfer is started", owed.inFlightCents, 0);
+
+  // A row exists BEFORE the provider is asked, so money cannot leave with
+  // nothing in this system pointing at it.
+  const inFlight = await payouts.beginTransferPayout({
+    recipient: "MERCHANT", vendorId: payVendor.id, amountCents: 20_000,
+    recipientCode: `RCP_${tag}_new`, recordedById: operatorId, note: "First transfer",
+  });
+  created.payouts.push(inFlight.reference);
+  eq("a started transfer is pending, not paid", inFlight.status, "PENDING");
+  check("and carries the account it is going to", inFlight.recipientCode === `RCP_${tag}_new`);
+  check("under a reference the provider will refuse to take twice",
+    /^nowww-payout-[0-9a-f-]{36}$/.test(inFlight.reference), inFlight.reference);
+
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("money in flight is not counted as paid", owed.paidCents, 0);
+  eq("it is still owed", owed.owedCents, owedBeforeTransfer);
+  eq("but it is reported as moving", owed.inFlightCents, 20_000);
+  eq("and it is not available to send again", owed.readyCents, owedBeforeTransfer - owed.unsettledCents - 20_000);
+
+  // THE DOUBLE PAYMENT. An operator refreshing a screen and pressing pay twice
+  // is the likeliest way this platform sends the same money twice, so the second
+  // attempt is refused rather than queued.
+  let secondRefused = "";
+  try {
+    await payouts.beginTransferPayout({
+      recipient: "MERCHANT", vendorId: payVendor.id, amountCents: 20_000,
+      recipientCode: `RCP_${tag}_new`, recordedById: operatorId,
+    });
+  } catch (err) {
+    secondRefused = err instanceof Error ? err.message : String(err);
+  }
+  check("a second transfer while one is in flight is refused", /already in progress/i.test(secondRefused), secondRefused);
+  eq("and no second row was written", (await prisma.payout.count({ where: { vendorId: payVendor.id, status: "PENDING" } })), 1);
+
+  // The provider reports success. Only then is it paid.
+  await payouts.settleTransferPayout({ reference: inFlight.reference, status: "RECORDED", transferCode: `TRF_${tag}` });
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("a successful transfer becomes paid", owed.paidCents, 20_000);
+  eq("and stops being in flight", owed.inFlightCents, 0);
+  eq("and comes off what is owed", owed.owedCents, owedBeforeTransfer - 20_000);
+
+  // The same webhook twice, and a webhook that contradicts a settled row. Both
+  // must change nothing: accepting the same event from a webhook and from a
+  // verification call is only safe if replaying it is inert.
+  const replay = await payouts.settleTransferPayout({ reference: inFlight.reference, status: "REVERSED", note: "late contradiction" });
+  eq("a later contradicting report does not move a settled payout", replay.count, 0);
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("so the balance is unchanged by the replay", owed.paidCents, 20_000);
+
+  // A transfer that fails goes back on the balance, and the party is payable again.
+  const failing = await payouts.beginTransferPayout({
+    recipient: "MERCHANT", vendorId: payVendor.id, amountCents: 5_000,
+    recipientCode: `RCP_${tag}_new`, recordedById: operatorId,
+  });
+  created.payouts.push(failing.reference);
+  await payouts.settleTransferPayout({ reference: failing.reference, status: "REVERSED", note: "Rejected by the bank" });
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("a failed transfer is not paid", owed.paidCents, 20_000);
+  eq("and is not left in flight", owed.inFlightCents, 0);
+  const afterFailure = await payouts.beginTransferPayout({
+    recipient: "MERCHANT", vendorId: payVendor.id, amountCents: 5_000,
+    recipientCode: `RCP_${tag}_new`, recordedById: operatorId,
+  });
+  created.payouts.push(afterFailure.reference);
+  check("and the merchant can be paid again once it has failed", afterFailure.status === "PENDING");
+  await payouts.settleTransferPayout({ reference: afterFailure.reference, status: "REVERSED", note: "tidy up" });
+
+  // A transfer with no account to go to, and one of nothing.
+  let noAccount = "";
+  try {
+    await payouts.beginTransferPayout({
+      recipient: "MERCHANT", vendorId: payVendor.id, amountCents: 1_000,
+      recipientCode: "  ", recordedById: operatorId,
+    });
+  } catch (err) { noAccount = err instanceof Error ? err.message : String(err); }
+  check("a transfer with no account is refused", /account it is going to/i.test(noAccount), noAccount);
+
+  let noOperator = "";
+  try {
+    await payouts.beginTransferPayout({
+      recipient: "MERCHANT", vendorId: payVendor.id, amountCents: 1_000,
+      recipientCode: `RCP_${tag}_new`, recordedById: "",
+    });
+  } catch (err) { noOperator = err instanceof Error ? err.message : String(err); }
+  check("and one nobody is accountable for is refused", /who entered it/i.test(noOperator), noOperator);
+
+  // The books, again. A transfer is still not a ledger entry.
+  eq("transfers did not disturb the booking ledger", await ledger.bookingLedgerBalance(ride.id), 0);
 } catch (error) {
   failures.push(`threw: ${error instanceof Error ? error.stack || error.message : String(error)}`);
   console.error("\nUnhandled failure:", error);
