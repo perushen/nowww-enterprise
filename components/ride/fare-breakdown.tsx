@@ -1,65 +1,47 @@
 "use client";
+import { formatZar } from "@/lib/utils";
 
+/**
+ * The fare, itemised exactly as the tariff computes it.
+ *
+ * This takes `fareForDistance`'s own output rather than a display shape of its
+ * own. The version it replaced listed "Time (N min)", "Booking fee" and a surge
+ * row; the interim tariff has no time component, no booking fee and no surge, so
+ * those rows were always R 0.00 and the time row implied a time-based price that
+ * does not exist. What the tariff actually has is a base, a per-kilometre
+ * charge, and a top-up when the two come to less than the minimum -- so those
+ * are the rows, and the top-up is only shown when it applied.
+ */
 export type FareParts = {
-  base: number;
-  distance: number;
-  time: number;
-  bookingFee: number;
-  surge: number;
-  subtotal: number;
-  total: number;
-  minimumApplied?: boolean;
+  baseCents: number;
+  perKmCents: number;
+  distanceCents: number;
+  minimumCents: number;
+  minimumAdjustmentCents: number;
+  totalCents: number;
 };
 
-export function FareBreakdown({
-  fare,
-  distanceKm,
-  tripMin,
-  surgeReason,
-  productName,
-}: {
-  fare: FareParts;
-  distanceKm: number;
-  tripMin: number;
-  surgeReason?: string;
-  productName?: string;
-}) {
-  const rows = [
-    { label: "Base fare", value: fare.base },
-    {
-      label: `Distance (${distanceKm.toFixed(1)} km)`,
-      value: fare.distance,
-    },
-    { label: `Time (${tripMin} min)`, value: fare.time },
-    { label: "Booking fee", value: fare.bookingFee },
+export function FareBreakdown({ fare, distanceKm }: { fare: FareParts; distanceKm: number }) {
+  const rows: Array<{ label: string; cents: number }> = [
+    { label: "Base fare", cents: fare.baseCents },
+    { label: `${distanceKm.toFixed(1)} km at ${formatZar(fare.perKmCents / 100)}/km`, cents: fare.distanceCents },
   ];
-  if (fare.surge > 0) {
-    rows.push({
-      label: surgeReason ? `Surge · ${surgeReason}` : "Demand adjustment",
-      value: fare.surge,
-    });
+  if (fare.minimumAdjustmentCents > 0) {
+    rows.push({ label: `Minimum fare top-up to ${formatZar(fare.minimumCents / 100)}`, cents: fare.minimumAdjustmentCents });
   }
-
   return (
-    <div className="space-y-3">
-      {productName && (
-        <p className="text-sm font-semibold text-foreground">{productName}</p>
-      )}
-      <dl className="space-y-2 text-sm">
-        {rows.map((r) => (
-          <div key={r.label} className="flex justify-between gap-4">
-            <dt className="text-muted">{r.label}</dt>
-            <dd className="tabular-nums text-foreground">R {r.value.toFixed(2)}</dd>
-          </div>
-        ))}
-        {fare.minimumApplied && (
-          <p className="text-[11px] text-warning/90">Minimum fare applied</p>
-        )}
-        <div className="flex justify-between border-t border-foreground/10 pt-2 text-base font-bold">
-          <dt>Total</dt>
-          <dd className="text-primary">R {fare.total.toFixed(2)}</dd>
+    <dl className="fare-rows">
+      {rows.map((row) => (
+        <div key={row.label}>
+          <dt>{row.label}</dt>
+          <dd>{formatZar(row.cents / 100)}</dd>
         </div>
-      </dl>
-    </div>
+      ))}
+      <div className="fare-total">
+        <dt>Total</dt>
+        <dd>{formatZar(fare.totalCents / 100)}</dd>
+      </div>
+      <p className="fare-note">No time fee and no surge. This fare does not change while it is valid.</p>
+    </dl>
   );
 }

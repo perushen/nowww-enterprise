@@ -6,6 +6,8 @@ import Link from "next/link";
 import { AppShell } from "@/components/site/app-shell";
 import { AddressSearch } from "@/components/map/address-search";
 import { LiveMap } from "@/components/map/live-map";
+import { RideOptions } from "@/components/ride/ride-options";
+import { FareBreakdown } from "@/components/ride/fare-breakdown";
 import { apiFetch } from "@/lib/store";
 import type { Place,TransportQuote } from "@/lib/transport";
 import { formatZar } from "@/lib/utils";
@@ -59,16 +61,62 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
    window.location.assign(url);
   }catch(e){setError(e instanceof Error?e.message:"Request failed");}finally{setBusy(false);}
  }
- return <AppShell><main id="main-content" className="container-app pb-24"><div className="page-intro"><span className="eyebrow">{service==="RIDE"?"YOUR NEXT JOURNEY":"FROM HERE TO THERE"}</span><h1>{service==="RIDE"?"Where to next?":"Send a parcel."}</h1><p>Choose your route. Review the fare. Follow your General from pickup to arrival.</p></div><div className="ride-layout"><section className="surface-panel p-6 sm:p-8"><div className="space-y-5">
- {(promptPickup||promptDestination)&&<p role="status" className="text-sm text-primary">Your ride request is started. Select the matching address below and confirm your pickup to get a fare.</p>}
- <AddressSearch autoLocate={autoPickup} searchOnLoad={!!promptPickup} label="Pickup" value={pickup} onChange={v=>{setPickup(v);setFrom(null);reset();}} onSelect={p=>{setFrom(p);reset();}} placeholder="Choose a pickup address"/>
- <AddressSearch allowCurrentLocation={false} searchOnLoad={!!promptDestination} label="Destination" value={destination} onChange={v=>{setDestination(v);setTo(null);reset();}} onSelect={p=>{setTo(p);reset();}} placeholder="Choose a destination"/>
- {service==="RIDE"&&<label className="block text-sm">Ride option<select className="input-field mt-2" value={product} onChange={e=>{setProduct(e.target.value);reset();}}>{["go","comfort","xl","black","moto"].map(id=><option key={id} value={id}>{id==="xl"?"XL":id[0].toUpperCase()+id.slice(1)}</option>)}</select></label>}
- {service==="DELIVERY"&&<p className="text-sm text-muted">For ordinary parcels only. The sender provides a pickup code; the recipient provides a delivery code. Arrange for both to be available.</p>}
- <button className="action-primary w-full" disabled={!from||!to||busy} onClick={()=>void quote()}>{busy?"Working…":"Get route & fare"}</button>
- {review&&<div className="noah-review"><h2 className="text-xl">{review.quote.testMode?"Test fare":"Confirmed fare"} {formatZar(review.quote.totalCents/100)}</h2><p>{review.quote.route.distanceKm.toFixed(1)} km · Road travel estimate {Math.ceil(review.quote.route.durationMin)} min</p>{review.quote.fare && <p className="text-sm">Base {formatZar(review.quote.fare.baseCents/100)} + {formatZar(review.quote.fare.perKmCents/100)}/km. Minimum {formatZar(review.quote.fare.minimumCents/100)}. No time fee or surge.</p>}<p>{review.quote.availableDrivers} nearby available General{review.quote.availableDrivers===1?"":"s"}. Assignment is confirmed only when a General accepts.</p>{!review.quote.availableDrivers&&<p className="text-sm text-muted">No nearby General is currently available. Refresh your quote after a General goes online.</p>}<p className="text-sm">Quote valid for 10 minutes. {review.quote.testMode?"Test payment mode; no real payment will be collected.":""}</p><label className="noah-confirm"><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/>I approve this route and fare and want to request {service==="RIDE"?"a ride":"parcel delivery"}.</label><button className="action-primary w-full" disabled={!approved||busy||!review.quote.availableDrivers} onClick={()=>void confirm()}>{busy?"Opening checkout…":bookingId?"Retry payment":"Confirm & continue to payment"}</button></div>}
- {error&&<p role="alert" className="text-danger text-sm">{error}</p>}{login&&<Link onClick={saveRoute} className="text-link" href={`/auth/sign-in?next=${service==="RIDE"?"/ride":"/delivery"}`}>Sign in to continue</Link>}{bookingId&&<Link className="text-link" href={`/track/${bookingId}`}>View your request and payment status</Link>}
- </div></section><aside><LiveMap pickup={from||undefined} dropoff={to||undefined} routeCoords={review?.quote.route.geometry.coordinates} height={460}/><p className="text-sm text-muted mt-4">Track actual driver location and order status after assignment. GPS updates require the General’s device to stay connected.</p></aside></div></main></AppShell>;
+ /**
+  * The fare on the selected card, but only while it is still this route's fare.
+  *
+  * A quote is for one tier and one route. Changing tier clears the review via
+  * reset(), so there is never a price shown against a card it was not priced
+  * for -- which is the one way this screen could mislead about money.
+  */
+ const shown=review&&review.quote.productId===product?review.quote.totalCents:null;
+ return <AppShell><main id="main-content" className="container-app pb-24">
+  <div className="page-intro">
+   <span className="eyebrow">{service==="RIDE"?"YOUR NEXT JOURNEY":"FROM HERE TO THERE"}</span>
+   <h1>{service==="RIDE"?"Where to next?":"Send a parcel."}</h1>
+   <p>Choose your route. Review the fare. Follow your General from pickup to arrival.</p>
+  </div>
+  <div className="ride-layout">
+   <section className="surface-panel p-6 sm:p-8"><div className="space-y-5">
+    {(promptPickup||promptDestination)&&<p role="status" className="text-sm text-primary">Your ride request is started. Select the matching address below and confirm your pickup to get a fare.</p>}
+
+    {/* The two ends of one journey, joined, rather than two unrelated fields. */}
+    <div className="route-rail">
+     <span className="route-rail-track" aria-hidden><i className="route-dot-from"/><i className="route-line"/><i className="route-dot-to"/></span>
+     <div className="route-rail-fields">
+      <AddressSearch autoLocate={autoPickup} searchOnLoad={!!promptPickup} label="Pickup" value={pickup} onChange={v=>{setPickup(v);setFrom(null);reset();}} onSelect={p=>{setFrom(p);reset();}} placeholder="Choose a pickup address"/>
+      <AddressSearch allowCurrentLocation={false} searchOnLoad={!!promptDestination} label="Destination" value={destination} onChange={v=>{setDestination(v);setTo(null);reset();}} onSelect={p=>{setTo(p);reset();}} placeholder="Choose a destination"/>
+     </div>
+    </div>
+
+    {service==="RIDE"&&<div className="space-y-2">
+     <p className="text-sm text-muted">Ride option</p>
+     <RideOptions selected={product} onSelect={id=>{setProduct(id);reset();}} price={shown} disabled={busy}/>
+    </div>}
+    {service==="DELIVERY"&&<p className="text-sm text-muted">For ordinary parcels only. The sender provides a pickup code; the recipient provides a delivery code. Arrange for both to be available.</p>}
+
+    <button className="action-primary w-full" disabled={!from||!to||busy} onClick={()=>void quote()}>{busy?"Working…":"Get route & fare"}</button>
+
+    {review&&<div className="noah-review">
+     <h2 className="text-xl">{review.quote.testMode?"Test fare":"Confirmed fare"} {formatZar(review.quote.totalCents/100)}</h2>
+     <p>{review.quote.route.distanceKm.toFixed(1)} km · Road travel estimate {Math.ceil(review.quote.route.durationMin)} min</p>
+     {review.quote.fare&&<FareBreakdown fare={review.quote.fare} distanceKm={review.quote.route.distanceKm}/>}
+     <p>{review.quote.availableDrivers} nearby available General{review.quote.availableDrivers===1?"":"s"}. Assignment is confirmed only when a General accepts.</p>
+     {!review.quote.availableDrivers&&<p className="text-sm text-muted">No nearby General is currently available. Refresh your quote after a General goes online.</p>}
+     <p className="text-sm">Quote valid for 10 minutes. {review.quote.testMode?"Test payment mode; no real payment will be collected.":""}</p>
+     <label className="noah-confirm"><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/>I approve this route and fare and want to request {service==="RIDE"?"a ride":"parcel delivery"}.</label>
+     <button className="action-primary w-full" disabled={!approved||busy||!review.quote.availableDrivers} onClick={()=>void confirm()}>{busy?"Opening checkout…":bookingId?"Retry payment":"Confirm & continue to payment"}</button>
+    </div>}
+
+    {error&&<p role="alert" className="text-danger text-sm">{error}</p>}
+    {login&&<Link onClick={saveRoute} className="text-link" href={`/auth/sign-in?next=${service==="RIDE"?"/ride":"/delivery"}`}>Sign in to continue</Link>}
+    {bookingId&&<Link className="text-link" href={`/track/${bookingId}`}>View your request and payment status</Link>}
+   </div></section>
+   <aside>
+    <LiveMap pickup={from||undefined} dropoff={to||undefined} routeCoords={review?.quote.route.geometry.coordinates} height={460}/>
+    <p className="text-sm text-muted mt-4">Track actual driver location and order status after assignment. GPS updates require the General’s device to stay connected.</p>
+   </aside>
+  </div>
+ </main></AppShell>;
 }
 
 
