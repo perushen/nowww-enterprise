@@ -88,6 +88,11 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
+  // null and [] are valid JSON: req.json() returns them and the catch above
+  // never runs, so body.userLocation below would be an uncaught TypeError.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Send a JSON object." }, { status: 400 });
+  }
 
   const userLocation = body.userLocation?.trim().slice(0, 200);
   if (!userLocation) {

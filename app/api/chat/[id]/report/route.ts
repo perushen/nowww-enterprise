@@ -40,6 +40,11 @@ export async function POST(req: Request, { params }: Params) {
   } catch {
     return jsonError("Invalid JSON", 400);
   }
+  // null and [] are valid JSON: req.json() returns them and the catch
+  // above never runs, so a property access on one is an uncaught TypeError.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonError("Send a JSON object.", 400);
+  }
 
   const limited = enforce(req, "support", identity.userId, "You have reported this already. An operator will look at it.");
   if (limited) return limited;

@@ -318,3 +318,17 @@ test("a re-upload leaves the first in place and the newest is what the checklist
   const parsed = (await res.json()) as { checklist: Array<{ id: string; originalName: string | null }> };
   assert.equal(parsed.checklist.find((c) => c.id === "license")?.originalName, "clear.jpg");
 });
+
+test("a null body is a 400, not a 500", async () => {
+  reset();
+  // `null` is valid JSON, so req.json() returns it without throwing and the
+  // catch never runs. Reaching body.kind on null is a TypeError, which observed()
+  // turns into a 500 with a reference number for something the caller could have
+  // been told plainly. tests/referral-route.mts exists because of this exact bug.
+  for (const route of [target.POST, documentsRoute.POST]) {
+    const res = await route(new Request("https://nowww.invalid/api/onboarding/documents", {
+      method: "POST", headers: asUser("driver"), body: "null",
+    }));
+    assert.equal(res.status, 400, `got ${res.status}`);
+  }
+});

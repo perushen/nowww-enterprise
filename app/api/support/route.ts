@@ -53,6 +53,13 @@ export async function POST(req: Request) {
   } catch {
     return jsonError("Invalid JSON", 400);
   }
+  // `null` and `[]` are valid JSON, so req.json() returns them without throwing
+  // and the catch above never runs. Reaching a property on null is a TypeError,
+  // which this route does not catch and Next turns into a bare 500.
+  // tests/referral-route.mts exists because of exactly this bug on another route.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonError("Send a JSON object.", 400);
+  }
 
   // Enough for a real problem, not enough to flood the operator queue.
   const limited = enforce(req, "support", identity.userId, "You have opened several cases already. An operator will reply to them.");
@@ -121,6 +128,11 @@ export async function PATCH(req: Request) {
     body = await req.json();
   } catch {
     return jsonError("Invalid JSON", 400);
+  }
+  // `null` and `[]` are valid JSON, so req.json() returns them without throwing
+  // and the catch above never runs.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonError("Send a JSON object.", 400);
   }
 
   const caseId = typeof body.caseId === "string" ? body.caseId.trim() : "";

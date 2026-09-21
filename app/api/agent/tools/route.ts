@@ -48,6 +48,11 @@ export async function POST(req: Request) {
   } catch {
     return jsonError("Invalid JSON", 400);
   }
+  // null and [] are valid JSON: req.json() returns them and the catch
+  // above never runs, so a property access on one is an uncaught TypeError.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonError("Send a JSON object.", 400);
+  }
 
   // A consequential tool is a funnel step; a read is not. Counted separately so
   // reading your own orders cannot be starved by someone else's retries.

@@ -147,6 +147,12 @@ export async function POST(req: Request, { params }: Params) {
   } catch {
     return jsonError("Invalid JSON", 400);
   }
+  // `null` and `[]` are valid JSON, so req.json() returns them without throwing
+  // and the catch above never runs. Reaching a property on null is a TypeError,
+  // which this route does not catch and Next turns into a bare 500.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonError("Send a JSON object.", 400);
+  }
 
   const limited = enforce(req, "chat", identity.userId, "Slow down — too many messages at once.");
   if (limited) return limited;
@@ -262,6 +268,12 @@ export async function PATCH(req: Request, { params }: Params) {
     body = await req.json();
   } catch {
     return jsonError("Invalid JSON", 400);
+  }
+  // `null` and `[]` are valid JSON, so req.json() returns them without throwing
+  // and the catch above never runs. Reaching a property on null is a TypeError,
+  // which this route does not catch and Next turns into a bare 500.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonError("Send a JSON object.", 400);
   }
 
   const action = String(body.action || "").toLowerCase();

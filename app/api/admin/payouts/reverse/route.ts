@@ -42,6 +42,11 @@ async function _post(req: Request) {
   } catch {
     return jsonError("Invalid JSON", 400);
   }
+  // null and [] are valid JSON: req.json() returns them and the catch
+  // above never runs, so a property access on one is an uncaught TypeError.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonError("Send a JSON object.", 400);
+  }
 
   const reference = typeof body.reference === "string" ? body.reference.trim() : "";
   const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
