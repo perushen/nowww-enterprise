@@ -34,6 +34,10 @@ export type SweepResult = {
   rewardLotsExpired: number;
   referralsReleased: number;
   referralsRejected: number;
+  /** Pending transfers asked about, resolved, and still unexplained. */
+  transfersChecked: number;
+  transfersSettled: number;
+  transfersUnknown: number;
   errors: string[];
 };
 
@@ -189,6 +193,75 @@ async function retryStuckRefunds(take = 20) {
   return { retried: candidates.length, recovered };
 }
 
+/**
+ * Transfers the provider never told us about.
+ *
+ * A payout that has been handed to the bank is PENDING, and PENDING money is not
+ * payable again -- which is right while it is genuinely moving, and wrong
+ * forever. If the webhook is missed, the endpoint is down when it arrives, or the
+ * provider stops retrying, that merchant's money stays "moving" and nobody can
+ * pay them. Depending on a webhook arriving is depending on somebody else's
+ * network.
+ *
+ * So the provider is asked. Only about rows that have had time to resolve, only
+ * a bounded number per sweep, and only where the provider gave us a handle.
+ *
+ * WHAT THIS DELIBERATELY DOES NOT DO: guess. A transfer the provider has no
+ * record of is left PENDING and counted, not reversed. "No record" almost
+ * certainly means the request never landed and the money never left -- but
+ * almost certainly is not good enough to free money for a second attempt. The
+ * cost of leaving it is an operator clicking a button; the cost of being wrong
+ * is paying twice.
+ *
+ * A transfer waiting for a one-time pin answers "otp", which maps to PENDING, so
+ * it stays exactly where it is. That is correct: it has not failed.
+ */
+async function reconcileStuckTransfers(take = 20) {
+  const { transfersConfigured } = await import("@/lib/env");
+  if (!transfersConfigured()) return { checked: 0, settled: 0, unknown: 0 };
+
+  // Long enough that a healthy transfer has had every chance to report itself,
+  // so this is reconciliation rather than polling.
+  const olderThan = new Date(Date.now() - 10 * 60_000);
+  const stuck = await prisma.payout.findMany({
+    where: {
+      status: "PENDING",
+      rail: "PAYSTACK_TRANSFER",
+      transferCode: { not: null },
+      createdAt: { lt: olderThan },
+    },
+    orderBy: { createdAt: "asc" },
+    take,
+    select: { reference: true },
+  });
+  if (!stuck.length) return { checked: 0, settled: 0, unknown: 0 };
+
+  const transfers = await import("@/lib/paystack-transfers");
+  const payouts = await import("@/lib/payouts");
+
+  let settled = 0;
+  let unknown = 0;
+  for (const row of stuck) {
+    try {
+      const outcome = await transfers.verifyTransfer(row.reference);
+      const status = transfers.payoutStatusFor(outcome.status);
+      if (status === "PENDING") continue;
+      const moved = await payouts.settleTransferPayout({
+        reference: row.reference,
+        status,
+        transferCode: outcome.transferCode || null,
+        note: status === "REVERSED" ? `Provider reported ${outcome.status} on reconciliation` : null,
+      });
+      settled += moved.count;
+    } catch {
+      // The provider has no record, or could not be reached. Either way this is
+      // not evidence the money did not leave, so nothing is written.
+      unknown++;
+    }
+  }
+  return { checked: stuck.length, settled, unknown };
+}
+
 /** Paid orders a merchant has not started preparing inside its window. */
 async function flagMerchantTimeouts(take = 50) {
   const config = pilotConfig();
@@ -299,7 +372,8 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     merchantTimeouts: 0, refundsRetried: 0, refundsRecovered: 0,
     pushSent: 0, pushFailed: 0, pushAbandoned: 0,
     chatsClosed: 0, chatsPurged: 0,
-    rewardLotsExpired: 0, referralsReleased: 0, referralsRejected: 0, errors: [],
+    rewardLotsExpired: 0, referralsReleased: 0, referralsRejected: 0,
+    transfersChecked: 0, transfersSettled: 0, transfersUnknown: 0, errors: [],
   };
 
   try {
@@ -334,6 +408,15 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     result.refundsRecovered = refunds.recovered;
   } catch (e) {
     result.errors.push(`refunds: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  try {
+    const transfers = await reconcileStuckTransfers();
+    result.transfersChecked = transfers.checked;
+    result.transfersSettled = transfers.settled;
+    result.transfersUnknown = transfers.unknown;
+  } catch (e) {
+    result.errors.push(`transfers: ${e instanceof Error ? e.message : "failed"}`);
   }
 
   try {

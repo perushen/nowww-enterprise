@@ -52,6 +52,18 @@ export const POLICIES = {
    * stop a client looping on every keystroke.
    */
   chatPresence: { limit: 120, windowMs: 60_000 },
+  /**
+   * Issuing an upload path, recording an upload, or signing a link to read one.
+   *
+   * Each upload costs two calls -- a path, then a report -- so a driver's five
+   * documents are ten and a merchant's four are eight. Sixty in five minutes
+   * therefore leaves room for retaking every photo several times, which people
+   * do, while still bounding a signed-link endpoint that must not become a way
+   * to enumerate storage or to hold a link open indefinitely by refreshing it.
+   * Locking an applicant out of their own onboarding is the more expensive
+   * failure here, and a report is worthless without a file that really arrived.
+   */
+  documents: { limit: 60, windowMs: 300_000 },
 } as const satisfies Record<string, Policy>;
 
 type Window = { count: number; resetAt: number };

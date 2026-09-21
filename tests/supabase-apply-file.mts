@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 /**
  * The file handed to a person applying these by hand.
@@ -15,35 +15,50 @@ import { readFileSync } from "node:fs";
  * that someone runs against the real database. That is what this checks. It
  * needs no database -- scripts/verify-rls.mts applies the file to a real one.
  */
+const dir = new URL("../supabase/migrations/", import.meta.url);
 const read = (path: string) => readFileSync(new URL(`../supabase/${path}`, import.meta.url), "utf8");
 
-const first = read("migrations/001_profiles_rls.sql");
-const second = read("migrations/002_profiles_rls_recursion_fix.sql");
+/** Every migration, in the order they must be applied. */
+const names = readdirSync(dir).filter((n) => n.endsWith(".sql")).sort();
+const migrations = names.map((name) => ({ name, sql: readFileSync(new URL(name, dir), "utf8") }));
 const combined = read("APPLY_IN_DASHBOARD.sql");
 
-test("the dashboard file contains both migrations, unaltered", () => {
-  assert.ok(combined.includes(first), "001 is missing or has been edited inside the dashboard file");
-  assert.ok(combined.includes(second), "002 is missing or has been edited inside the dashboard file");
+test("there is more than one migration, so this is not vacuous", () => {
+  assert.ok(migrations.length >= 2, `found ${migrations.length} migration(s)`);
 });
 
-test("in that order, because 002 replaces the policies 001 creates", () => {
-  // Reversed, the recursive policies from 001 would be the ones left behind and
-  // every non-admin profile read would fail.
-  assert.ok(combined.indexOf(first) < combined.indexOf(second));
+test("the dashboard file contains every migration, unaltered", () => {
+  for (const { name, sql } of migrations) {
+    assert.ok(combined.includes(sql), `${name} is missing from the dashboard file, or has been edited inside it`);
+  }
+});
+
+test("in the order they must be applied", () => {
+  // 001 creates the recursive policies 002 replaces, and 002's create-or-replace
+  // re-grants EXECUTE to anon under Supabase's default privileges, which 003
+  // revokes. Out of order, the database ends up in the state each later file
+  // exists to fix.
+  const positions = migrations.map(({ name, sql }) => ({ name, at: combined.indexOf(sql) }));
+  for (let i = 1; i < positions.length; i++) {
+    assert.ok(
+      positions[i - 1].at < positions[i].at,
+      `${positions[i].name} appears before ${positions[i - 1].name}`,
+    );
+  }
 });
 
 test("and adds nothing but comments", () => {
-  // Anything executable that is in the file but in neither migration has never
-  // been reviewed as a migration and has never been run by verify:rls.
+  // Anything executable in the file but in no migration has never been reviewed
+  // as a migration and has never been run by verify:rls.
   const statements = (sql: string) =>
     sql
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line && !line.startsWith("--"));
 
-  const fromMigrations = new Set([...statements(first), ...statements(second)]);
+  const fromMigrations = new Set(migrations.flatMap(({ sql }) => statements(sql)));
   const extra = statements(combined).filter((line) => !fromMigrations.has(line));
-  assert.deepEqual(extra, [], `the dashboard file carries SQL that is in neither migration:\n  ${extra.join("\n  ")}`);
+  assert.deepEqual(extra, [], `the dashboard file carries SQL that is in no migration:\n  ${extra.join("\n  ")}`);
 });
 
 test("it says it is generated, so nobody edits it by hand", () => {

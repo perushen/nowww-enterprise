@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import { validSouthAfricanPhone } from "@/lib/auth/profile-validation";
 import { SERVICE_TYPES } from "@/lib/service-types";
+import { readVehicleIdentity, vehicleChanged } from "@/lib/vehicle";
 import { enforce } from "@/lib/rate-limit";
 import { enforceShared } from "@/lib/rate-limit-store";
 import type { Prisma, Role, ServiceType } from "@prisma/client";
@@ -65,8 +66,16 @@ export async function POST(req:Request){
    if(role==="DRIVER"){
      const current=await tx.driver.findUnique({where:{userId:user.id}});
      if(current?.status==="BUSY")throw new Error("Finish your active job before updating onboarding");
-     const vehicleChanged=Boolean(current)&&(current!.vehicle!==vehicle||current!.rideProduct!==rideProduct);
-     driver=await tx.driver.upsert({where:{userId:user.id},update:{vehicle,rideProduct,...(vehicleChanged&&current!.approvalStatus==="APPROVED"?{...reReview,status:"OFFLINE" as const}:{})},create:{userId:user.id,vehicle,rideProduct,status:"OFFLINE"}});
+     // The registration and the rest of the car, as fields. Onboarding has always
+     // sent these; they were being folded into the `vehicle` display string and
+     // filed in a JSON blob on the User row, where no query reaches them.
+     const identity=readVehicleIdentity(onboarding);
+     // A different car is a change to what this driver was approved for, so a
+     // new plate returns them to review exactly as a new category does. Before
+     // this, someone approved on one car could swap the registration and stay
+     // approved, because only the display string was compared.
+     const changed=Boolean(current)&&(current!.vehicle!==vehicle||current!.rideProduct!==rideProduct||vehicleChanged(current!,identity));
+     driver=await tx.driver.upsert({where:{userId:user.id},update:{vehicle,rideProduct,...identity,...(changed&&current!.approvalStatus==="APPROVED"?{...reReview,status:"OFFLINE" as const}:{})},create:{userId:user.id,vehicle,rideProduct,...identity,status:"OFFLINE"}});
    }
    return {user,vendor,driver};
  });

@@ -32,6 +32,7 @@ model User {
   referredBy    Referral?                 @relation("ReferralReceived")
   /// The code this account shares. Allocated on first use, never reused.
   referralCode  String?                   @unique
+  documents     OnboardingDocument[]
 }
 
 model Vendor {
@@ -105,7 +106,21 @@ model Order {
 model Driver {
   id                String          @id @default(cuid())
   userId            String          @unique
+  /// Human-readable, assembled for display: "Toyota Corolla (2019) White · CA123456 · GO".
+  /// Kept because it is what every existing row has and what screens show today.
   vehicle           String
+  /// The registration, normalised: upper case, no spaces or punctuation.
+  ///
+  /// A rider is told which car is arriving and an operator has to be able to find
+  /// it after an incident, so this cannot stay buried in a JSON blob on the User
+  /// row, which is where onboarding was filing it. Deliberately NOT format-checked:
+  /// South African plates differ by province and personalised plates are legal, so
+  /// a pattern would refuse real registrations.
+  plate             String?
+  vehicleMake       String?
+  vehicleModel      String?
+  vehicleYear       Int?
+  vehicleColour     String?
   status            DriverStatus    @default(OFFLINE)
   currentLat        Float?
   currentLng        Float?
@@ -122,6 +137,8 @@ model Driver {
   offers            DispatchOffer[]
 
   @@index([approvalStatus, status])
+  /// An operator searching after an incident starts from the registration.
+  @@index([plate])
 }
 
 model Booking {
@@ -501,6 +518,134 @@ enum LedgerAccount {
   MERCHANT
   DRIVER
   PLATFORM
+}
+
+/// An operator's record that money actually left the bank.
+///
+/// Deliberately NOT a LedgerEntry. That ledger allocates each booking's money
+/// -- who it belongs to -- and a settled booking's entries sum to zero because
+/// every cent is accounted for, not because anyone has been paid. Posting
+/// payouts into it would break that invariant, which verify:lifecycle and
+/// verify:db both assert. So what is owed is read from the ledger, what has
+/// been paid is read from here, and the difference is the balance.
+///
+/// Nothing in this codebase moves money. A row here is a human saying an EFT
+/// went out, which is why it records who said so.
+model Payout {
+  id           String        @id @default(cuid())
+  /// MERCHANT or DRIVER. The other two accounts are not paid out.
+  recipient    LedgerAccount
+  vendorId     String?
+  driverId     String?
+  amountCents  Int
+  currency     String        @default("zar")
+  /// The bank's own reference, and the idempotency key. Recording the same
+  /// transfer twice must not double-count it away from what is owed.
+  reference    String        @unique
+  status       PayoutStatus  @default(RECORDED)
+  /// The operator who asserts this money left. A payout is a claim, so it is
+  /// attributable.
+  recordedById String
+  paidAt       DateTime
+  note         String?
+  /// How the money moved: MANUAL for an EFT a person made and recorded,
+  /// PAYSTACK_TRANSFER for one this platform initiated.
+  rail         String        @default("MANUAL")
+  /// The provider's handle for the bank account it went to. Never the account
+  /// number, which this platform does not store.
+  recipientCode String?
+  /// The provider's handle for this transfer, for reconciliation in their
+  /// dashboard.
+  transferCode String?       @unique
+  createdAt    DateTime      @default(now())
+
+  @@index([vendorId, paidAt])
+  @@index([driverId, paidAt])
+  @@index([status])
+}
+
+/// A bank account the platform can pay, held by the payment provider.
+///
+/// THE ACCOUNT NUMBER IS NOT HERE, AND THAT IS THE POINT.
+///
+/// An operator reads the applicant's uploaded bank letter and enters the
+/// details once. They are sent straight to the provider, which returns an
+/// opaque code standing for that account. Only the code is kept, with the last
+/// four digits and the bank name so an operator can check a payout is aimed at
+/// the account the letter shows. The number itself transits this server once
+/// and is never written down, which is the smallest POPIA footprint that still
+/// allows an automated transfer.
+///
+/// One row per party, updated in place when the details change. No history is
+/// lost by that: every Payout stores the recipientCode it actually went to, so a
+/// payment made to a previous account still says which account it was.
+model PayoutRecipient {
+  id            String        @id @default(cuid())
+  /// MERCHANT or DRIVER. The other two ledger accounts are not paid out.
+  recipient     LedgerAccount
+  vendorId      String?       @unique
+  driverId      String?       @unique
+  /// The provider's opaque handle for the bank account.
+  recipientCode String        @unique
+  bankName      String
+  /// Last four digits only, so an operator can check it against the letter.
+  last4         String
+  /// The account holder as the bank returned it, not as it was typed.
+  accountName   String
+  currency      String        @default("ZAR")
+  /// The operator who last read the letter and entered the details.
+  createdById   String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([recipient])
+}
+
+enum PayoutStatus {
+  /// Handed to the bank, outcome unknown. Not counted as paid, and not
+  /// available to pay again: a transfer in flight is the one state where
+  /// double-paying is easy.
+  PENDING
+  /// Money left, as far as the operator or the provider who reported it knows.
+  RECORDED
+  /// It did not, or it came back. Excluded from what has been paid.
+  REVERSED
+}
+
+/// A document an applicant actually uploaded, as opposed to a box they ticked.
+///
+/// Onboarding collected checklists of booleans and nothing else, so an operator
+/// approving a driver to carry passengers had no evidence of any kind. A row
+/// here is the first thing in this product that is evidence: a file exists, at a
+/// path only its owner and an operator can read.
+///
+/// The file itself lives in private object storage. This table exists so the
+/// approval queue can list what was supplied without enumerating a bucket, and
+/// so that an operator having LOOKED at something is recordable -- which is the
+/// step that turns "declared" into "seen", and the only honest basis for the
+/// word verified ever appearing anywhere.
+model OnboardingDocument {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The checklist item this satisfies: id, license, registration, photo, pdp,
+  /// cipc, bank, liquor. Validated against lib/onboarding.ts, not free text.
+  kind         String
+  /// Path inside the private bucket, always prefixed with the owner's id so that
+  /// one storage policy can express "your own documents only".
+  storagePath  String    @unique
+  contentType  String
+  sizeBytes    Int
+  /// The name the applicant's device gave it. Shown to an operator, never used
+  /// to build a path.
+  originalName String?
+  uploadedAt   DateTime  @default(now())
+  /// Set when an operator has actually opened it. Null means nobody has looked.
+  reviewedAt   DateTime?
+  reviewedById String?
+
+  @@index([userId, kind])
+  @@index([reviewedAt])
 }
 
 enum LedgerEntryType {

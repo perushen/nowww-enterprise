@@ -34,9 +34,35 @@ function reset() {
     status: "OFFLINE", approvalStatus: "SUBMITTED",
     currentLat: pickup.lat, currentLng: pickup.lng,
     locationUpdatedAt: new Date(), locationAccuracy: 10,
-    user: { name: "General" },
+    plate: "CA123456", vehicleMake: "Toyota", vehicleModel: "Corolla", vehicleYear: 2019, vehicleColour: "White",
+    // Shaped as the route actually selects it: the approval queue reads what the
+    // applicant declared at sign-up out of this blob.
+    user: {
+      name: "General", email: "driver@test.invalid", phone: "+27821111112",
+      address: { city: "Durban", onboarding: { submittedAt: "2026-09-01T00:00:00.000Z", declarations: { documents: { id: true, license: true, registration: false, photo: false }, safety: true } } },
+      // Note what the declarations above say and what these do not: this
+      // applicant ticked two boxes and uploaded four files. The queue reports
+      // both, and only the uploads decide whether an approval goes through.
+      documents: [
+        { kind: "id", uploadedAt: new Date() },
+        { kind: "license", uploadedAt: new Date() },
+        { kind: "registration", uploadedAt: new Date() },
+        { kind: "photo", uploadedAt: new Date() },
+      ],
+    },
   };
-  vendorRow = { id: "store", userId: "merchant", businessName: "Store", approvalStatus: "SUBMITTED" };
+  vendorRow = {
+    id: "store", userId: "merchant", businessName: "Store", approvalStatus: "SUBMITTED",
+    user: {
+      name: "Merchant", email: "merchant@test.invalid", phone: "+27821111113",
+      address: { city: "Durban", onboarding: { submittedAt: "2026-09-01T00:00:00.000Z", declarations: { documents: { cipc: true, id: true, bank: false } } } },
+      documents: [
+        { kind: "cipc", uploadedAt: new Date() },
+        { kind: "id", uploadedAt: new Date() },
+        { kind: "bank", uploadedAt: new Date() },
+      ],
+    },
+  };
   bookingRow = {
     id: "order", userId: "customer", type: "GROCERY", status: "PENDING", paymentStatus: "PAID",
     dispatchReady: true, driverId: null, fulfillment: "delivery", vendorId: "store",
@@ -52,7 +78,9 @@ Object.assign(globalThis, {
     user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
     driver: {
       findUnique: async () => structuredClone(driverRow),
-      findMany: async ({ where }: { where: Row }) => { driverQueryWhere = where; return []; },
+      // Returns the row: the approval queue reads it, and the dispatch tests
+      // below assert on the recorded `where` rather than on emptiness.
+      findMany: async ({ where }: { where: Row }) => { driverQueryWhere = where; return [structuredClone(driverRow)]; },
       updateMany: async ({ data }: { data: Row }) => { driverUpdates.push(data); Object.assign(driverRow, data); return { count: 1 }; },
       update: async ({ data }: { data: Row }) => { driverUpdates.push(data); Object.assign(driverRow, data); return driverRow; },
       count: async () => 1,
@@ -181,6 +209,50 @@ test("the approval queue is closed to applicants and open to operators", async (
   assert.equal((await approvals.GET(req("operator"))).status, 200);
 });
 
+test("an operator is shown what the applicant declared, and told it is only a declaration", async () => {
+  // Before this, the queue selected a name, a phone number and a vehicle string.
+  // Somebody was clicking Approve on a driver who would carry passengers with no
+  // evidence of any kind in front of them.
+  reset();
+  const body = (await (await approvals.GET(req("operator"))).json()) as {
+    drivers: Array<{ plate?: string | null; declarations: { items: Array<{ id: string; declared: boolean }>; missingRequired: string[] } ; user: Record<string, unknown> }>;
+    declarationNotice: string;
+  };
+  const driver = body.drivers[0];
+
+  const declared = Object.fromEntries(driver.declarations.items.map((i) => [i.id, i.declared]));
+  assert.equal(declared.id, true, "a ticked item did not come through");
+  assert.equal(declared.license, true);
+  assert.equal(declared.registration, false, "an unticked item was reported as declared");
+  assert.deepEqual(driver.declarations.missingRequired, ["Vehicle registration (disc)", "Profile photo"]);
+
+  // The registration, as a value rather than buried in prose.
+  assert.equal(driver.plate, "CA123456");
+
+  // And the screen cannot render ticks without the sentence that says what they are.
+  assert.match(body.declarationNotice, /no document has been uploaded, seen or checked/i);
+});
+
+test("the raw profile blob never leaves the server", async () => {
+  // `address` accumulates over time and is not the queue's business. Only the
+  // three contact fields and the reduced declarations go out.
+  reset();
+  const raw = await (await approvals.GET(req("operator"))).text();
+  assert.ok(!raw.includes("profileCompletedAt"), "the address blob was serialised into the response");
+  const body = JSON.parse(raw) as { drivers: Array<{ user: Record<string, unknown> }> };
+  assert.deepEqual(Object.keys(body.drivers[0].user).sort(), ["email", "name", "phone"]);
+});
+
+test("an applicant with an unexpected profile shape still appears in the queue", async () => {
+  // One odd row must not take the queue down for everyone behind it.
+  reset();
+  driverRow.user = { name: "General", email: "d@test.invalid", phone: "+27821111112", address: "not an object" };
+  const res = await approvals.GET(req("operator"));
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { drivers: Array<{ declarations: { items: Array<{ declared: boolean }> } }> };
+  assert.ok(body.drivers[0].declarations.items.every((i) => i.declared === false));
+});
+
 test("an operator approves, and a rejection requires a reason", async () => {
   reset();
   const noReason = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "reject" }));
@@ -210,4 +282,181 @@ test("a General mid-job is not yanked offline, the operator is told", async () =
   assert.equal(payload.stillOnJob, true);
   assert.equal(driverRow.status, "BUSY");
   assert.equal(driverRow.approvalStatus, "SUSPENDED");
+});
+
+/**
+ * A tick and a file are not the same evidence.
+ *
+ * readDeclarations reports what the applicant said about themselves.
+ * readUploads reports what they actually sent. The queue carries both, and the
+ * two must never be readable as one number, because approving a driver to carry
+ * passengers on the strength of a tick is the thing this whole path exists to
+ * stop.
+ */
+const { readUploads, UPLOAD_NOTICE } = await import("../lib/onboarding-uploads");
+
+test("an applicant who uploaded nothing has every required item missing", () => {
+  const uploads = readUploads([], "DRIVER");
+  assert.equal(uploads.requiredUploaded, 0);
+  assert.equal(uploads.requiredTotal, 4);
+  assert.deepEqual(uploads.missingRequired.length, 4);
+  assert.ok(uploads.items.every((i) => !i.uploaded));
+});
+
+test("a null relation is an empty checklist, not a crash", () => {
+  for (const input of [null, undefined, "nonsense" as unknown as null]) {
+    const uploads = readUploads(input as null, "MERCHANT");
+    assert.equal(uploads.requiredUploaded, 0);
+    assert.equal(uploads.requiredTotal, 3);
+  }
+});
+
+test("the newest upload of a kind is the one reported", () => {
+  const older = new Date("2026-01-01T00:00:00.000Z");
+  const newer = new Date("2026-02-01T00:00:00.000Z");
+  const uploads = readUploads(
+    [
+      { kind: "id", uploadedAt: older },
+      { kind: "id", uploadedAt: newer },
+      { kind: "license", uploadedAt: older },
+    ],
+    "DRIVER",
+  );
+  assert.equal(uploads.items.find((i) => i.id === "id")?.uploadedAt, newer.toISOString());
+  assert.equal(uploads.requiredUploaded, 2);
+  assert.deepEqual(uploads.missingRequired.sort(), ["Profile photo", "Vehicle registration (disc)"]);
+});
+
+test("a kind this checklist does not ask for is ignored rather than counted", () => {
+  const uploads = readUploads([{ kind: "cipc", uploadedAt: new Date() }], "DRIVER");
+  assert.equal(uploads.requiredUploaded, 0);
+});
+
+test("an unreadable date does not become an upload", () => {
+  const uploads = readUploads([{ kind: "id", uploadedAt: "not a date" }], "DRIVER");
+  assert.equal(uploads.items.find((i) => i.id === "id")?.uploaded, false);
+});
+
+test("the optional item never counts towards the required total", () => {
+  const driver = readUploads([{ kind: "pdp", uploadedAt: new Date() }], "DRIVER");
+  assert.equal(driver.requiredUploaded, 0);
+  assert.equal(driver.items.find((i) => i.id === "pdp")?.uploaded, true);
+});
+
+test("the notice names the registers nobody has checked", () => {
+  assert.match(UPLOAD_NOTICE, /Home Affairs/);
+  assert.match(UPLOAD_NOTICE, /NaTIS/);
+  assert.match(UPLOAD_NOTICE, /CIPC/);
+});
+
+/**
+ * An approval needs the documents, or a reason it went ahead without them.
+ *
+ * Without this gate the upload path is decorative: an operator could still click
+ * Approve on an applicant who had sent nothing, which is the exact state the
+ * uploads were built to end. It is a gate rather than a wall because real
+ * drivers and stores signed up before uploads existed, and refusing to approve
+ * any of them until they re-onboard would break a working pilot on the day it
+ * deploys. What it must never be is silent.
+ */
+const { OVERRIDE_PREFIX, MIN_OVERRIDE_REASON } = await import("../lib/onboarding-approval-gate");
+
+test("an applicant who uploaded nothing is not approved, and is told what is missing", async () => {
+  reset();
+  (driverRow.user as Row).documents = [];
+  const res = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "approve" }));
+  assert.equal(res.status, 409);
+  const body = await res.json();
+  assert.equal(body.requiresOverride, true);
+  assert.deepEqual(body.missingRequired.sort(), ["Profile photo", "SA ID or passport", "Valid driving licence", "Vehicle registration (disc)"]);
+  assert.equal(driverRow.approvalStatus, "SUBMITTED", "nothing may be approved");
+  assert.deepEqual(driverUpdates, []);
+});
+
+test("one missing document is still a missing document", async () => {
+  reset();
+  (driverRow.user as Row).documents = [
+    { kind: "id", uploadedAt: new Date() },
+    { kind: "license", uploadedAt: new Date() },
+    { kind: "registration", uploadedAt: new Date() },
+  ];
+  const res = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "approve" }));
+  assert.equal(res.status, 409);
+  assert.deepEqual((await res.json()).missingRequired, ["Profile photo"]);
+  assert.equal(driverRow.approvalStatus, "SUBMITTED");
+});
+
+test("the optional document is not required to approve", async () => {
+  reset();
+  // The PDP is optional, and an applicant who has not got one must not be stuck.
+  assert.ok(!(driverRow.user as { documents: Row[] }).documents.some((d) => d.kind === "pdp"));
+  const res = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "approve" }));
+  assert.equal(res.status, 200);
+  assert.equal(driverRow.approvalStatus, "APPROVED");
+});
+
+test("an override without a reason is refused, and says what it needs", async () => {
+  reset();
+  (driverRow.user as Row).documents = [];
+  const res = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "approve", override: true, note: "ok" }));
+  assert.equal(res.status, 409);
+  const body = await res.json();
+  assert.equal(body.requiresOverride, false, "the operator already asked; it is the reason that is missing");
+  assert.equal(body.minReasonLength, MIN_OVERRIDE_REASON);
+  assert.equal(driverRow.approvalStatus, "SUBMITTED");
+});
+
+test("an override with a reason goes through and is impossible to miss afterwards", async () => {
+  reset();
+  (driverRow.user as Row).documents = [];
+  const res = await approvals.POST(req("operator", {
+    actor: "DRIVER", id: "general", action: "approve", override: true,
+    note: "Pilot driver from March, documents held on file at the Durban office",
+  }));
+  assert.equal(res.status, 200);
+  assert.equal(driverRow.approvalStatus, "APPROVED");
+  // There is no separate audit table for approvals, so the note is the trail.
+  const stored = String(driverRow.approvalNote);
+  assert.ok(stored.startsWith(OVERRIDE_PREFIX), stored);
+  assert.match(stored, /SA ID or passport/, "the note names what was missing");
+  assert.match(stored, /Durban office/, "the note keeps the operator's reason");
+});
+
+test("a merchant is gated on the merchant checklist", async () => {
+  reset();
+  (vendorRow.user as Row).documents = [{ kind: "cipc", uploadedAt: new Date() }];
+  const res = await approvals.POST(req("operator", { actor: "MERCHANT", id: "store", action: "approve" }));
+  assert.equal(res.status, 409);
+  assert.deepEqual((await res.json()).missingRequired.sort(), ["Business bank account", "Owner SA ID"]);
+  assert.equal(vendorRow.approvalStatus, "SUBMITTED");
+});
+
+test("lifting a suspension does not demand a fresh upload", async () => {
+  reset();
+  // Reinstating restores an approval already made on whatever evidence existed
+  // then. Demanding documents to lift a suspension would make suspension a
+  // harsher act than it is meant to be.
+  Object.assign(driverRow, { approvalStatus: "SUSPENDED", status: "OFFLINE" });
+  (driverRow.user as Row).documents = [];
+  const res = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "reinstate" }));
+  assert.equal(res.status, 200);
+  assert.equal(driverRow.approvalStatus, "APPROVED");
+});
+
+test("rejecting and suspending are never blocked by missing documents", async () => {
+  reset();
+  (driverRow.user as Row).documents = [];
+  const rejected = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "reject", note: "No documents after three weeks" }));
+  assert.equal(rejected.status, 200);
+  assert.equal(driverRow.approvalStatus, "REJECTED");
+  assert.equal(driverRow.approvalNote, "No documents after three weeks");
+});
+
+test("a missing uploads relation is treated as nothing uploaded, not as unknown", async () => {
+  reset();
+  // Failing open here would mean a query change silently disabling the gate.
+  delete (driverRow.user as Row).documents;
+  const res = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "approve" }));
+  assert.equal(res.status, 409);
+  assert.equal(driverRow.approvalStatus, "SUBMITTED");
 });

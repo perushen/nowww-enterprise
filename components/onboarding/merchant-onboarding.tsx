@@ -172,7 +172,12 @@ if(draft.hours !== undefined) setHours(draft.hours);}
         city,
         onboarded: true,
       });
-      router.push("/merchant");
+      // Straight to the upload screen rather than the dashboard. This is the
+      // first moment a document can be stored -- the account now exists, so
+      // there is an auth.uid() to own the folder -- and an applicant who lands
+      // on a dashboard instead has no reason to ever find the page that
+      // unblocks their approval.
+      router.push("/merchant/documents");
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
@@ -326,6 +331,19 @@ if(draft.hours !== undefined) setHours(draft.hours);}
 
       {step === 3 && (
         <div className="space-y-3">
+          {/*
+            Declarations, not documents. The account is created when this form
+            finishes, and a document can only be stored once it exists, because
+            the bucket's policies match a path against the signed-in person.
+            /merchant/documents is where the files actually go.
+          */}
+          <div className="rounded-2xl border border-foreground/10 bg-foreground/[0.02] p-3.5 text-sm">
+            <p className="font-medium text-foreground">Confirm what you have</p>
+            <p className="mt-1 text-xs text-muted">
+              Ticking a box does not upload anything. Once your store exists you will be asked to upload each
+              document, and an operator has to see them before you can trade.
+            </p>
+          </div>
           {MERCHANT_DOC_CHECKLIST.map((d) => {
             const required =
               d.required ||
@@ -385,10 +403,18 @@ if(draft.hours !== undefined) setHours(draft.hours);}
               {storefront || "Storefront TBD"} · {city}
             </p>
           </div>
+          {/*
+            The old copy sent them to the console as though the store were open.
+            It is not: nothing trades until an operator approves it, and an
+            operator cannot approve a store with no documents.
+          */}
+          <p className="text-warning">
+            <strong className="font-medium">Next: upload your documents.</strong> Your CIPC registration, the
+            owner&apos;s ID and a bank letter. An operator has to see them before your store can trade.
+          </p>
           <p className="text-muted">
-            Next: add products, toggle availability, and watch local demand in
-            your merchant console. New and paid orders ping you live — Accept
-            &amp; prepare notifies the customer instantly.
+            After that: add products, toggle availability, and watch local demand in your merchant console. New
+            and paid orders ping you live — Accept &amp; prepare notifies the customer instantly.
           </p>
         </div>
       )}

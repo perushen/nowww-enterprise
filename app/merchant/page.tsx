@@ -14,6 +14,7 @@ import { formatZar } from "@/lib/utils";
 
 const nav = [
   { href: "/merchant", label: "Dashboard" },
+  { href: "/merchant/documents", label: "Documents" },
   { href: "/join", label: "All portals" },
 ];
 

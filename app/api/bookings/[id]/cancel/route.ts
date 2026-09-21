@@ -3,9 +3,20 @@ import { resolveIdentity } from "@/lib/auth/identity";
 import { getStripe } from "@/lib/stripe";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { recordBookingEvent } from "@/lib/booking-events";
+import { observed } from "@/lib/observed-route";
+import { enforceShared } from "@/lib/rate-limit-store";
 export const runtime="nodejs";
-export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
+
+/**
+ * Cancelling reaches the payment provider: it expires a checkout session and,
+ * on a paid order, asks for a refund. Those are billed calls to somebody else's
+ * API, and they were unlimited. The provider round trip is what the checkout
+ * policy exists to bound, so it is the one used here.
+ */
+const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);
+ const limited=await enforceShared(req,"checkout",actor.userId);
+ if(limited)return limited;
  const {id}=await params;
  const booking=await prisma.booking.findUnique({where:{id}});
  if(!booking||(booking.userId!==actor.userId&&actor.role!=="ADMIN"))return jsonError("Booking not found",404);
@@ -59,4 +70,6 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   return jsonOk({booking:await prisma.booking.findUnique({where:{id}})});
  }catch(e){return jsonError(getErrorMessage(e,"We could not cancel that. Refresh and check its current status."),409);}
 }
+
+export const POST = observed("/api/bookings/[id]/cancel", _post);
 

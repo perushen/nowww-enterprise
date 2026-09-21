@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Loader2 } from "lucide-react";
+import { ArrowRight, Check, Loader2, Upload } from "lucide-react";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/store";
@@ -170,7 +170,12 @@ if(draft.color !== undefined) setColor(draft.color);}
         city,
         onboarded: true,
       });
-      router.push("/driver");
+      // Straight to the upload screen rather than the dashboard. This is the
+      // first moment a document can be stored -- the account now exists, so
+      // there is an auth.uid() to own the folder -- and an applicant who lands
+      // on a dashboard instead has no reason to ever find the page that
+      // unblocks their approval.
+      router.push("/driver/documents");
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
@@ -314,6 +319,20 @@ if(draft.color !== undefined) setColor(draft.color);}
 
       {step === 3 && (
         <div className="space-y-3">
+          {/*
+            These are declarations, not documents. The account does not exist
+            yet -- it is created when this form finishes -- and a document can
+            only be stored once it does, because the bucket's policies match a
+            path against the signed-in person. So this step asks what you have,
+            and /driver/documents is where you send it.
+          */}
+          <div className="rounded-2xl border border-foreground/10 bg-foreground/[0.02] p-3.5 text-sm">
+            <p className="font-medium text-foreground">Confirm what you have</p>
+            <p className="mt-1 text-xs text-muted">
+              Ticking a box does not upload anything. Once your account exists you will be asked to upload each
+              document, and an operator has to see them before you can drive.
+            </p>
+          </div>
           {DRIVER_DOC_CHECKLIST.map((d) => (
             <label
               key={d.id}
@@ -358,13 +377,22 @@ if(draft.color !== undefined) setColor(draft.color);}
             <Check className="mt-0.5 h-4 w-4 text-primary" />
             Profile and vehicle captured
           </div>
+          {/*
+            This step used to claim the checklist was complete and that you were
+            ready to claim jobs. Neither was true: the checklist was four ticks,
+            and nothing dispatches until an operator approves the account. What
+            it says now is what actually happens next.
+          */}
           <div className="flex gap-2">
-            <Check className="mt-0.5 h-4 w-4 text-primary" />
-            Documents checklist complete
+            <Upload className="mt-0.5 h-4 w-4 text-warning" />
+            <span>
+              <strong className="font-medium text-foreground">Next: upload your documents.</strong> Your ID,
+              licence and registration disc. An operator has to see them.
+            </span>
           </div>
           <div className="flex gap-2">
             <Check className="mt-0.5 h-4 w-4 text-primary" />
-            Ready to claim marketplace jobs
+            An operator reviews your application, then you can go online
           </div>
           <p className="pt-2 text-muted">
             Tip: go online during peak hours for higher demand and better

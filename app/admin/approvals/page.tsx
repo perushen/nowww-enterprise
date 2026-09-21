@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ApplicationDocuments, type Uploads } from "@/components/admin/application-documents";
 
 type Approval = "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
 
@@ -17,6 +18,17 @@ type Merchant = {
   approvalUpdatedAt: string;
   user: Person;
   _count: { products: number };
+  declarations: Declarations;
+  uploads: Uploads | null;
+};
+
+type DeclaredItem = { id: string; label: string; required: boolean; declared: boolean };
+type Declarations = {
+  items: DeclaredItem[];
+  missingRequired: string[];
+  safetyAccepted: boolean | null;
+  submittedAt: string | null;
+  city: string | null;
 };
 
 type Driver = {
@@ -28,8 +40,59 @@ type Driver = {
   approvalNote: string | null;
   approvalUpdatedAt: string;
   locationUpdatedAt: string | null;
+  plate: string | null;
+  vehicleMake: string | null;
+  vehicleModel: string | null;
+  vehicleYear: number | null;
+  vehicleColour: string | null;
   user: Person;
+  declarations: Declarations;
+  uploads: Uploads | null;
 };
+
+/**
+ * What the applicant said about themselves.
+ *
+ * The operator was previously deciding on a name, a phone number and a vehicle
+ * string. This shows the checklist they filled in -- and says plainly what it
+ * is, because a row of green ticks that reads as "verified" would be worse than
+ * showing nothing at all.
+ *
+ * Kept deliberately separate from the uploaded documents below it. A tick here
+ * is something the applicant typed; a file there is something they sent. Merging
+ * the two into one progress bar would erase the only distinction that matters
+ * when the decision is whether somebody may carry passengers.
+ */
+function Declared({ declarations, notice }: { declarations: Declarations; notice: string }) {
+  const { items, missingRequired, safetyAccepted, city } = declarations;
+  return (
+    <div className="mt-3 rounded-xl border border-foreground/10 bg-foreground/[0.02] p-3">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-warning">Declared, not verified</p>
+      <p className="mt-1 text-[11px] text-muted">{notice}</p>
+      <ul className="mt-2 space-y-1">
+        {items.map((item) => (
+          <li key={item.id} className="flex items-start gap-2 text-xs">
+            <span aria-hidden className={item.declared ? "text-foreground" : "text-muted"}>
+              {item.declared ? "▣" : "▢"}
+            </span>
+            <span className={item.declared ? "" : "text-muted"}>
+              {item.label}
+              {item.required && !item.declared && <strong className="text-danger"> — required, not declared</strong>}
+              <span className="sr-only">{item.declared ? ": declared by the applicant" : ": not declared"}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {missingRequired.length > 0 && (
+        <p className="mt-2 text-xs text-danger">
+          {missingRequired.length} required item{missingRequired.length === 1 ? " was" : "s were"} not declared.
+        </p>
+      )}
+      {safetyAccepted === false && <p className="mt-2 text-xs text-danger">The safety undertaking was not accepted.</p>}
+      {city && <p className="mt-2 text-xs text-muted">Applied in {city}.</p>}
+    </div>
+  );
+}
 
 const TONE: Record<Approval, string> = {
   DRAFT: "border-foreground/15 text-muted",
@@ -51,11 +114,22 @@ function Badge({ status }: { status: Approval }) {
 export default function AdminApprovalsPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  /** Sent with the queue so this screen cannot render ticks without saying what they are. */
+  const [notice, setNotice] = useState("Declared by the applicant. Nothing has been verified.");
   const [pending, setPending] = useState({ merchants: 0, drivers: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  /**
+   * Whether this operator can open documents at all.
+   *
+   * Checked once, ahead of anybody needing it. The failure it catches -- this
+   * platform's operator list and the auth database's profiles.role disagreeing
+   * -- otherwise appears as a queue where every document refuses to open, at the
+   * moment somebody is trying to check a driving licence.
+   */
+  const [access, setAccess] = useState<{ ready: boolean; reason: string | null; sql: string | null } | null>(null);
 
   const apply = useCallback(async () => {
     const res = await fetch("/api/admin/approvals", { cache: "no-store" });
@@ -64,6 +138,7 @@ export default function AdminApprovalsPage() {
     setMerchants(data.merchants ?? []);
     setDrivers(data.drivers ?? []);
     setPending(data.pending ?? { merchants: 0, drivers: 0 });
+    if (typeof data.declarationNotice === "string") setNotice(data.declarationNotice);
   }, []);
 
   const load = useCallback(async () => {
@@ -77,6 +152,23 @@ export default function AdminApprovalsPage() {
       setLoading(false);
     }
   }, [apply]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/admin/document-access", { cache: "no-store" });
+        if (!res.ok) return; // Not being able to ask is not worth a banner of its own.
+        const body = await res.json();
+        if (!cancelled && body && body.ready === false) setAccess(body);
+      } catch {
+        /* the queue still works; this is a warning, not a dependency */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // The first load runs without a synchronous setState: loading already starts
   // true, and the refresh button reuses load().
@@ -96,17 +188,35 @@ export default function AdminApprovalsPage() {
     };
   }, [apply]);
 
-  async function act(actor: "MERCHANT" | "DRIVER", id: string, action: string) {
+  /**
+   * An approval blocked on missing documents comes back as a 409 naming them.
+   * Kept per applicant so a blocked approval on one card does not put a warning
+   * on every other card in the queue.
+   */
+  const [blocked, setBlocked] = useState<Record<string, { message: string; canOverride: boolean }>>({});
+
+  async function act(actor: "MERCHANT" | "DRIVER", id: string, action: string, override = false) {
     setBusy(id + action);
     setError(null);
     try {
       const res = await fetch("/api/admin/approvals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor, id, action, note: notes[id] || "" }),
+        body: JSON.stringify({ actor, id, action, note: notes[id] || "", ...(override ? { override: true } : {}) }),
       });
       const data = await res.json();
+      if (res.status === 409 && Array.isArray(data.missingRequired)) {
+        // Not a failure to report at the top of the page: it is this applicant's
+        // state, and the operator can act on it right here.
+        setBlocked((b) => ({ ...b, [id]: { message: data.error, canOverride: true } }));
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "The change was not applied");
+      setBlocked((b) => {
+        const next = { ...b };
+        delete next[id];
+        return next;
+      });
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "The change was not applied");
@@ -117,8 +227,28 @@ export default function AdminApprovalsPage() {
 
   function Actions({ actor, id, status }: { actor: "MERCHANT" | "DRIVER"; id: string; status: Approval }) {
     const approved = status === "APPROVED";
+    const stop = blocked[id];
     return (
       <div className="mt-4 space-y-2">
+        {stop && (
+          <div className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs" role="alert">
+            <p className="font-semibold text-danger">Not approved</p>
+            <p className="mt-1">{stop.message}</p>
+            <p className="mt-1 text-muted">
+              Ask the applicant to upload them, or approve anyway with a reason in the box below. The reason is
+              kept on the account and starts the note, so the next person to look will see it.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              disabled={busy !== null}
+              onClick={() => void act(actor, id, "approve", true)}
+            >
+              Approve without documents
+            </Button>
+          </div>
+        )}
         <label className="sr-only" htmlFor={`note-${id}`}>
           Reason or note
         </label>
@@ -126,7 +256,7 @@ export default function AdminApprovalsPage() {
           id={`note-${id}`}
           value={notes[id] ?? ""}
           onChange={(e) => setNotes((n) => ({ ...n, [id]: e.target.value }))}
-          placeholder="Reason — required to reject or suspend"
+          placeholder="Reason — required to reject, suspend, or approve without documents"
           className="w-full rounded-lg border border-foreground/10 bg-background/40 px-3 py-2 text-sm outline-none focus:border-primary/40"
         />
         <div className="flex flex-wrap gap-2">
@@ -171,6 +301,18 @@ export default function AdminApprovalsPage() {
         </Button>
       </div>
 
+      {access && !access.ready && (
+        <div className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm" role="alert">
+          <p className="font-semibold text-warning">Documents will not open for this account</p>
+          <p className="mt-1 text-muted">{access.reason}</p>
+          {access.sql && (
+            <pre className="mt-2 overflow-x-auto rounded-lg border border-foreground/10 bg-background/50 p-2 text-[11px]">
+              {access.sql}
+            </pre>
+          )}
+        </div>
+      )}
+
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
       {loading ? (
@@ -199,6 +341,8 @@ export default function AdminApprovalsPage() {
                       {m._count.products === 1 ? "" : "s"}
                     </p>
                     {m.approvalNote && <p className="mt-2 text-sm text-muted">Note: {m.approvalNote}</p>}
+                    <Declared declarations={m.declarations} notice={notice} />
+                    <ApplicationDocuments actor="MERCHANT" id={m.id} uploads={m.uploads} />
                     <Actions actor="MERCHANT" id={m.id} status={m.approvalStatus} />
                   </article>
                 ))}
@@ -224,12 +368,30 @@ export default function AdminApprovalsPage() {
                     <p className="mt-2 text-sm text-muted">
                       {d.vehicle} · category {d.rideProduct} · {d.status.toLowerCase()}
                     </p>
+                    <p className="mt-1 text-sm">
+                      {d.plate ? (
+                        <>Registration <strong className="font-mono tracking-wide">{d.plate}</strong></>
+                      ) : (
+                        // Every driver who signed up before the registration was a
+                        // field reads like this. Saying so is better than parsing
+                        // the display string above and guessing.
+                        <span className="text-warning">No registration on record</span>
+                      )}
+                      {(d.vehicleMake || d.vehicleModel || d.vehicleYear || d.vehicleColour) && (
+                        <span className="text-muted">
+                          {" · "}
+                          {[d.vehicleMake, d.vehicleModel, d.vehicleYear, d.vehicleColour].filter(Boolean).join(" ")}
+                        </span>
+                      )}
+                    </p>
                     <p className="mt-1 text-sm text-muted">
                       {d.locationUpdatedAt
                         ? `Location last reported ${new Date(d.locationUpdatedAt).toLocaleString("en-ZA")}`
                         : "No location has ever been reported"}
                     </p>
                     {d.approvalNote && <p className="mt-2 text-sm text-muted">Note: {d.approvalNote}</p>}
+                    <Declared declarations={d.declarations} notice={notice} />
+                    <ApplicationDocuments actor="DRIVER" id={d.id} uploads={d.uploads} />
                     <Actions actor="DRIVER" id={d.id} status={d.approvalStatus} />
                   </article>
                 ))}

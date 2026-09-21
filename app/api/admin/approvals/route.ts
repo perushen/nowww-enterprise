@@ -3,6 +3,9 @@ import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { requireAdminApi, getAdminSession } from "@/lib/auth/admin";
 import { notifyCustomer } from "@/lib/notifications";
 import type { ApprovalStatus } from "@prisma/client";
+import { DECLARATION_NOTICE, readDeclarations } from "@/lib/onboarding-declarations";
+import { UPLOAD_NOTICE, readUploads } from "@/lib/onboarding-uploads";
+import { MIN_OVERRIDE_REASON, gateApproval } from "@/lib/onboarding-approval-gate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +48,21 @@ export async function GET(req: Request) {
         select: {
           id: true, businessName: true, services: true, approvalStatus: true,
           approvalNote: true, approvalUpdatedAt: true,
-          user: { select: { name: true, email: true, phone: true } },
+          // `address` carries what the applicant declared at sign-up. It was not
+          // selected before, so the operator was deciding on a name and a phone
+          // number. It is read into a tidy shape below rather than returned raw,
+          // so whatever else accumulates in that blob is not handed out with it.
+          user: {
+            select: {
+              name: true, email: true, phone: true, address: true,
+              // What the applicant actually uploaded. Only the kind and the
+              // time: a storage path in a queue response is a durable pointer
+              // to a stranger's identity document sitting in a browser cache.
+              // The links are minted one at a time by
+              // /api/admin/approvals/documents and last two minutes.
+              documents: { select: { kind: true, uploadedAt: true } },
+            },
+          },
           _count: { select: { products: true } },
         },
       }),
@@ -57,7 +74,13 @@ export async function GET(req: Request) {
           id: true, vehicle: true, rideProduct: true, status: true,
           approvalStatus: true, approvalNote: true, approvalUpdatedAt: true,
           locationUpdatedAt: true,
-          user: { select: { name: true, email: true, phone: true } },
+          plate: true, vehicleMake: true, vehicleModel: true, vehicleYear: true, vehicleColour: true,
+          user: {
+            select: {
+              name: true, email: true, phone: true, address: true,
+              documents: { select: { kind: true, uploadedAt: true } },
+            },
+          },
         },
       }),
       Promise.all([
@@ -66,10 +89,41 @@ export async function GET(req: Request) {
       ]),
     ]);
 
+    // The raw `address` blob never leaves the server. Each applicant is reduced
+    // to the checklist they filled in, and the contact fields are named rather
+    // than spread, so whatever else accumulates in that blob cannot be handed
+    // out by accident later.
+    const withDeclarations = <T extends {
+      user?: {
+        name?: string | null; email?: string | null; phone?: string | null; address?: unknown;
+        documents?: Array<{ kind: string; uploadedAt: Date }> | null;
+      } | null;
+    }>(
+      row: T,
+      actor: "DRIVER" | "MERCHANT",
+    ) => {
+      // Tolerant of a missing relation for the same reason readDeclarations is
+      // tolerant of an odd blob: one unusual row must not take down the queue for
+      // every applicant behind it.
+      const person = row.user ?? {};
+      return {
+        ...row,
+        user: { name: person.name ?? null, email: person.email ?? null, phone: person.phone ?? null },
+        declarations: readDeclarations(person.address, actor),
+        // The distinction the operator needs at a glance: a tick is something
+        // the applicant typed, an upload is a file they sent. Only the kinds
+        // and the latest time; the files themselves are a separate request.
+        uploads: readUploads(person.documents, actor),
+      };
+    };
+
     return jsonOk({
-      merchants,
-      drivers,
+      merchants: merchants.map((m) => withDeclarations(m, "MERCHANT")),
+      drivers: drivers.map((d) => withDeclarations(d, "DRIVER")),
       pending: { merchants: counts[0], drivers: counts[1] },
+      // Sent with the data so a screen cannot render the ticks without it.
+      declarationNotice: DECLARATION_NOTICE,
+      uploadNotice: UPLOAD_NOTICE,
     });
   } catch (err) {
     return jsonError(getErrorMessage(err, "Approval queue unavailable"), 500);
@@ -81,7 +135,7 @@ export async function POST(req: Request) {
   if (denied) return denied;
   const session = await getAdminSession(req);
 
-  let body: { actor?: string; id?: string; action?: string; note?: string };
+  let body: { actor?: string; id?: string; action?: string; note?: string; override?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -102,10 +156,47 @@ export async function POST(req: Request) {
     return jsonError("A reason is required to reject or suspend an account", 400);
   }
 
+  /**
+   * An approval needs the documents, or a reason it went ahead without them.
+   *
+   * Only `approve` is gated. Reinstating a suspended account restores an
+   * approval that was already made on whatever evidence existed then, and
+   * demanding a fresh upload to lift a suspension would make suspension a
+   * harsher act than it is meant to be.
+   */
+  let noteToStore: string | null = note || null;
+  if (action === "approve") {
+    const applicantUser =
+      actor === "MERCHANT"
+        ? await prisma.vendor.findUnique({
+            where: { id },
+            select: { user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
+          })
+        : await prisma.driver.findUnique({
+            where: { id },
+            select: { user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
+          });
+    if (!applicantUser) return jsonError(actor === "MERCHANT" ? "Merchant not found" : "General not found", 404);
+
+    const verdict = gateApproval({
+      uploads: readUploads(applicantUser.user?.documents, actor),
+      override: body.override === true,
+      note,
+    });
+    if (!verdict.allowed) {
+      return jsonError(verdict.reason, 409, {
+        missingRequired: verdict.missingRequired,
+        requiresOverride: verdict.requiresOverride,
+        minReasonLength: MIN_OVERRIDE_REASON,
+      });
+    }
+    noteToStore = verdict.note;
+  }
+
   try {
     const data = {
       approvalStatus: next,
-      approvalNote: note || null,
+      approvalNote: noteToStore,
       approvalUpdatedAt: new Date(),
       approvedById: session.email || "operator",
     };

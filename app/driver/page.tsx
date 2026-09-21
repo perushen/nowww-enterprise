@@ -23,6 +23,7 @@ import { asPlace } from "@/lib/utils";
 
 const nav = [
   { href: "/driver", label: "Dashboard" },
+  { href: "/driver/documents", label: "Documents" },
   { href: "/join", label: "All portals" },
 ];
 

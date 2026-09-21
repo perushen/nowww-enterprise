@@ -102,6 +102,62 @@ async function main() {
         if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
       end $$`);
 
+    /**
+     * Supabase's default privileges, which are the whole reason 003 exists.
+     *
+     * A Supabase project ships with
+     *
+     *     alter default privileges in schema public
+     *       grant all on functions to anon, authenticated, service_role;
+     *
+     * so every `create or replace function` hands `anon` its OWN grant on top of
+     * the one it inherits from PUBLIC. 002 revokes from PUBLIC, which on a plain
+     * PostgreSQL is sufficient and provably so -- and on Supabase leaves the
+     * direct grant in place, so the helpers stay callable before sign-in.
+     *
+     * Without this line the fixture is a plain PostgreSQL, every check below
+     * passes, and the bug ships. It did: `mode=apply` against the real project
+     * reported callable_by_anon for both helpers after applying 001 and 002
+     * cleanly. This makes the disposable database resemble the one that matters.
+     */
+    await admin.query(`alter default privileges in schema public grant execute on functions to anon`);
+
+    /**
+     * Supabase Storage, stubbed to the shape 004 depends on.
+     *
+     * 004 creates a bucket and the policies deciding who may put a document in
+     * it. Those policies are a real security surface -- they are what stops one
+     * applicant reading another's identity document -- so they are exercised
+     * here rather than only existing. Without this the file could not be applied
+     * to a plain PostgreSQL at all.
+     *
+     * `storage.foldername` matches Supabase's: the path's folder parts, without
+     * the filename, so `abc/id/x.jpg` gives `{abc,id}` and `[1]` is the owner.
+     */
+    await admin.query(`create schema if not exists storage`);
+    await admin.query(`
+      create table if not exists storage.buckets (
+        id text primary key,
+        name text,
+        public boolean default false,
+        file_size_limit bigint,
+        allowed_mime_types text[]
+      )`);
+    await admin.query(`
+      create table if not exists storage.objects (
+        id uuid primary key default gen_random_uuid(),
+        bucket_id text,
+        name text,
+        owner uuid
+      )`);
+    await admin.query(`
+      create or replace function storage.foldername(name text) returns text[]
+      language sql immutable
+      as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$`);
+    await admin.query(`alter table storage.objects enable row level security`);
+    await admin.query(`grant usage on schema storage to anon, authenticated`);
+    await admin.query(`grant select, insert, delete on storage.objects to authenticated`);
+
     await admin.query(`drop table if exists public.profiles cascade`);
 
     // ---- 001 alone: the defect, executed rather than described -------------
@@ -132,6 +188,8 @@ async function main() {
 
     // ---- 002 on top: the fix ----------------------------------------------
     await admin.query(migration("002_profiles_rls_recursion_fix.sql"));
+    await admin.query(migration("003_revoke_anon_execute.sql"));
+    await admin.query(migration("004_onboarding_documents_storage.sql"));
 
     await client.query("begin");
     await asUser(client, ALICE, async () => {
@@ -210,6 +268,23 @@ async function main() {
     // two-file sequence above is the one this repository commits; the combined
     // file is what a person on a phone is asked to run, so it is executed here
     // rather than assumed to be equivalent.
+    // 004's storage policies go first, and this is not tidiness: two of them
+    // call public.is_admin(), so PostgreSQL refuses to drop the function while
+    // they exist and the run dies here instead of testing the paste. The stub
+    // tables stay -- the combined file needs them -- and 004 recreates every
+    // policy and the bucket row, so this really is a database that never saw
+    // any of these files.
+    for (const policy of [
+      "onboarding_docs_insert_own",
+      "onboarding_docs_read_own",
+      "onboarding_docs_read_operator",
+      "onboarding_docs_operator_removes",
+    ]) {
+      await admin.query(`drop policy if exists "${policy}" on storage.objects`);
+    }
+    await admin.query(`delete from storage.objects where bucket_id = 'onboarding-docs'`);
+    await admin.query(`delete from storage.buckets where id = 'onboarding-docs'`);
+
     await admin.query(`drop table if exists public.profiles cascade`);
     await admin.query(`drop function if exists public.is_admin()`);
     await admin.query(`drop function if exists public.my_role()`);
@@ -235,22 +310,43 @@ async function main() {
 
     const after = new Client({ connectionString: process.env.DATABASE_URL });
     await after.connect();
-    await after.query(`insert into auth.users (id, email) values ($1,$2) on conflict (id) do nothing`,
-      [ALICE, "alice@example.invalid"]);
+
+    /**
+     * Rebuild the people, because the paste dropped the table they lived in.
+     *
+     * 001 has no backfill -- it creates a trigger on auth.users and nothing
+     * else -- so an `on conflict do nothing` insert of somebody who is already
+     * in auth.users leaves public.profiles empty. That is why the checks below
+     * are written against real rows: an empty table answers "no recursion" to
+     * every question, and a read that returns nothing looked exactly like a
+     * read that succeeded.
+     *
+     * Deleting and re-inserting makes the paste's own trigger create the
+     * profiles, so the trigger is exercised rather than worked around.
+     */
+    await after.query(`delete from auth.users where id = any($1::uuid[])`, [[ALICE, BONGANI, OPERATOR]]);
+    await after.query(`insert into auth.users (id, email) values ($1,$2),($3,$4),($5,$6)`,
+      [ALICE, "alice@example.invalid", BONGANI, "bongani@example.invalid", OPERATOR, "op@example.invalid"]);
+    const reborn = await after.query(`select id from public.profiles where id = any($1::uuid[])`,
+      [[ALICE, BONGANI, OPERATOR]]);
+    check("the paste's trigger gives a new sign-up a profile", reborn.rowCount === 3,
+      `found ${reborn.rowCount} of 3`);
+    await after.query(`update public.profiles set role = 'ADMIN' where id = $1`, [OPERATOR]);
 
     let readsOwnRow = false;
     await after.query("begin");
     await asUser(after, ALICE, async () => {
       try {
-        await after.query("select id from public.profiles where id = $1", [ALICE]);
-        readsOwnRow = true;
+        const own = await after.query("select id from public.profiles where id = $1", [ALICE]);
+        readsOwnRow = own.rowCount === 1;
       } catch {
         readsOwnRow = false;
       }
     });
     await after.query("rollback");
     // The whole point: after the single paste, an ordinary sign-in can read its
-    // own profile rather than hitting infinite recursion.
+    // own profile rather than hitting infinite recursion. Asserting the row
+    // comes back, not merely that nothing threw.
     check("and a non-admin can then read their own profile", readsOwnRow);
 
     const helpers = await after.query(
@@ -291,12 +387,90 @@ async function main() {
       detected.some((p) => p.startsWith("recursive_policy:")),
       `reported: ${detected.join(", ") || "nothing"}`);
 
+    // ---- who may read an applicant's identity document ---------------------
+    // The policies in 004 are what stops one applicant reading another's ID.
+    const bucket = await after.query<{ public: boolean }>(
+      `select public from storage.buckets where id = 'onboarding-docs'`);
+    check("the documents bucket exists", bucket.rows.length === 1);
+    check("and is private, so a guessed path is not a download", bucket.rows[0]?.public === false);
+
+    const docs = new Client({ connectionString: process.env.DATABASE_URL });
+    await docs.connect();
+
+    let wroteOwn = false, wroteOther = false, readOwn = false, readOther = false, deletedOwn = false;
+    await docs.query("begin");
+    await asUser(docs, ALICE, async () => {
+      try {
+        await docs.query(`insert into storage.objects (bucket_id, name) values ('onboarding-docs', $1)`, [`${ALICE}/id/a.jpg`]);
+        wroteOwn = true;
+      } catch { wroteOwn = false; }
+    });
+    await docs.query("rollback");
+    check("an applicant can upload into their own folder", wroteOwn);
+
+    await docs.query("begin");
+    await asUser(docs, ALICE, async () => {
+      try {
+        await docs.query(`insert into storage.objects (bucket_id, name) values ('onboarding-docs', $1)`, [`${BONGANI}/id/stolen.jpg`]);
+        wroteOther = true;
+      } catch { wroteOther = false; }
+    });
+    await docs.query("rollback");
+    // The one that matters. An applicant who could write into another's folder
+    // could overwrite an approved driver's checklist.
+    check("and cannot upload into somebody else's", !wroteOther);
+
+    // A document to read back, owned by Bongani.
+    await admin.query(`insert into storage.objects (bucket_id, name) values ('onboarding-docs', $1)`, [`${BONGANI}/id/real.jpg`]);
+
+    await docs.query("begin");
+    await asUser(docs, BONGANI, async () => {
+      const own = await docs.query(`select name from storage.objects where bucket_id = 'onboarding-docs'`);
+      readOwn = own.rows.length === 1;
+    });
+    await docs.query("rollback");
+    check("an applicant can see their own document", readOwn);
+
+    await docs.query("begin");
+    await asUser(docs, ALICE, async () => {
+      const other = await docs.query(`select name from storage.objects where bucket_id = 'onboarding-docs'`);
+      readOther = other.rows.length > 0;
+    });
+    await docs.query("rollback");
+    check("and cannot see anybody else's", !readOther);
+
+    await docs.query("begin");
+    await asUser(docs, OPERATOR, async () => {
+      const all = await docs.query(`select name from storage.objects where bucket_id = 'onboarding-docs'`);
+      check("an operator can read every document, which is the point of the queue", all.rows.length > 0);
+    });
+    await docs.query("rollback");
+
+    await docs.query("begin");
+    await asUser(docs, BONGANI, async () => {
+      try {
+        const removed = await docs.query(`delete from storage.objects where name = $1`, [`${BONGANI}/id/real.jpg`]);
+        deletedOwn = (removed.rowCount ?? 0) > 0;
+      } catch { deletedOwn = false; }
+    });
+    await docs.query("rollback");
+    // Evidence an operator may already have approved against must not be
+    // removable by the applicant. A correction is a new upload.
+    check("an applicant cannot delete a document they have uploaded", !deletedOwn);
+
+    await docs.end();
+
     await after.end();
   } finally {
+    // Order matters here, and getting it wrong failed a run: 004's storage
+    // policies depend on public.is_admin(), so dropping the function first is
+    // refused. Whatever depends on a thing goes before the thing.
+    await admin.query(`drop schema if exists storage cascade`);
     await admin.query(`drop table if exists public.profiles cascade`);
     await admin.query(`drop function if exists public.is_admin()`);
     await admin.query(`drop function if exists public.my_role()`);
     await admin.query(`drop function if exists public.handle_new_user() cascade`);
+    await admin.query(`alter default privileges in schema public revoke execute on functions from anon`).catch(() => {});
     await admin.query(`drop schema if exists auth cascade`);
     await admin.end();
   }

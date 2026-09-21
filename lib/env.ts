@@ -46,6 +46,29 @@ export function hasPaystack() {
   const mode = paystackMode();
   return mode === "test" || (mode === "live" && process.env.PAYSTACK_LIVE_ENABLED === "true");
 }
+/**
+ * Whether this deployment may move money OUT.
+ *
+ * A separate switch from `hasPaystack()` on purpose. A key that can take a
+ * payment and a key that can send one are the same string, but they are not the
+ * same risk: a leaked charging key lets somebody bill a card and get refused by
+ * the bank, while a leaked transfer key empties the balance. So transfers stay
+ * off until somebody turns them on deliberately, and they are off by default in
+ * every environment including production.
+ *
+ * It also fails closed for the thing this codebase cannot check: whether
+ * Paystack has enabled Transfers for this South African account at all. Until
+ * that is confirmed with the provider, this stays false and payouts are
+ * recorded by hand, which works and is proven.
+ */
+export function transfersConfigured() {
+  return (
+    paymentProvider() === "paystack" &&
+    hasPaystack() &&
+    process.env.PAYSTACK_TRANSFERS_ENABLED === "true"
+  );
+}
+
 export function hasPayments() {
   return paymentProvider() === "paystack" ? hasPaystack() : hasStripe();
 }
