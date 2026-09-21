@@ -164,3 +164,38 @@ test("the quote route refuses a field it does not read", async () => {
   assert.equal(res.status, 400);
   assert.match(((await res.json()) as { error: string }).error, /Unexpected field: totalCents/);
 });
+
+/**
+ * Chat and device registration: both were already carefully validated, and
+ * both turned a null body into a 500. That is the whole of what changed here,
+ * plus refusing a field the route does not read.
+ */
+const chat = await import("../app/api/chat/route");
+
+test("a null body to chat is a 400 that says what is wrong, not a 500", async () => {
+  // Measured before the change: 500, "Cannot read properties of null
+  // (reading 'bookingId')" in the log and a bare reference to the caller.
+  const res = await chat.POST(
+    new Request("https://nowww.invalid/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-nowww-user-id": "rider" },
+      body: "null",
+    }),
+  );
+  assert.equal(res.status, 400);
+  assert.match(((await res.json()) as { error: string }).error, /JSON object/);
+});
+
+test("chat still accepts exactly what both clients send", async () => {
+  // The web button and the Expo app both post { bookingId, kind }. If this
+  // starts failing, the field guard has broken a shipped client.
+  const res = await chat.POST(
+    new Request("https://nowww.invalid/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-nowww-user-id": "rider" },
+      body: JSON.stringify({ bookingId: "abc123", kind: "CUSTOMER_DRIVER" }),
+    }),
+  );
+  // Not a validation refusal: it gets as far as looking for the booking.
+  assert.notEqual(res.status, 400);
+});
