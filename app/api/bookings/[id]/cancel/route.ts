@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { getStripe } from "@/lib/stripe";
-import { jsonError,jsonOk } from "@/lib/api";
+import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { recordBookingEvent } from "@/lib/booking-events";
 export const runtime="nodejs";
 export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
@@ -57,6 +57,6 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   const {notifyBookingLifecycle}=await import("@/lib/notifications");
   await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type});
   return jsonOk({booking:await prisma.booking.findUnique({where:{id}})});
- }catch(e){return jsonError(e instanceof Error?e.message:"Cancellation unavailable",409);}
+ }catch(e){return jsonError(getErrorMessage(e,"We could not cancel that. Refresh and check its current status."),409);}
 }
 

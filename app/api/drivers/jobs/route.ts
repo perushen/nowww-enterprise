@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity,requireRole } from "@/lib/auth/identity";
-import { jsonError,jsonOk } from "@/lib/api";
+import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { publicBookingForDriver,otpMatches } from "@/lib/otp";
 import { notifyBookingLifecycle,notifyCustomer } from "@/lib/notifications";
 import { haversineKm } from "@/lib/ride/geo";
@@ -134,6 +134,6 @@ export async function POST(req:Request){
   }
   await notifyBookingLifecycle({userId:booking.userId,bookingId:booking.id,event:status,driverName:driver.user.name,bookingType:booking.type});
   return jsonOk({booking:publicBookingForDriver(updated),action});
- }catch(e){return jsonError(e instanceof Error?e.message:"Job action failed",409);}
+ }catch(e){return jsonError(getErrorMessage(e,"That job action could not be completed. Refresh and try again."),409);}
 }
 

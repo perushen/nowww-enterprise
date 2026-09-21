@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getErrorMessage } from "@/lib/api";
 import { getStripe } from "@/lib/stripe";
 import { receiveStripeEvent } from "@/lib/payments";
 import type Stripe from "stripe";
@@ -38,9 +39,10 @@ const _post = async (req: Request) => {
   try {
     event = getStripe().webhooks.constructEvent(body, sig, secret);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Invalid signature";
-    console.error("[stripe.webhook] signature", message);
-    return NextResponse.json({ error: message }, { status: 400 });
+    // Reachable by anyone who can POST here, so the reply says only that it was
+    // refused. The reason stays in the log.
+    console.error("[stripe.webhook] signature", getErrorMessage(err, "signature verification failed"));
+    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
   try {
@@ -50,10 +52,9 @@ const _post = async (req: Request) => {
     console.info("[stripe.webhook]", event.type, event.id, result.status);
     return NextResponse.json({ received: true, ...result });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Handler failed";
-    console.error("[stripe.webhook] handler", message);
-    // 500 so Stripe retries
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[stripe.webhook] handler", getErrorMessage(err, "handler failed"));
+    // 500 so Stripe retries. It reads the status, not the body.
+    return NextResponse.json({ error: "Event processing failed; retry required" }, { status: 500 });
   }
 }
 
