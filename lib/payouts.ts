@@ -200,7 +200,9 @@ export async function reversePayout(reference: string, note?: string) {
     // merchant's money could be frozen with nothing able to release it. An
     // already REVERSED row is left alone, so a second attempt is inert.
     where: { reference, status: { in: ["RECORDED", "PENDING"] } },
-    data: { status: "REVERSED", note: note ?? null },
+    // Cleared with the same write that settles it, so the party is payable
+    // again the instant this row stops being in flight.
+    data: { status: "REVERSED", note: note ?? null, inFlightKey: null },
   });
   return updated.count > 0;
 }
@@ -271,6 +273,26 @@ export async function rememberRecipient(input: {
  * PENDING is not paid and is not payable again. `owedToMerchant` reports it
  * separately for exactly that reason.
  */
+const ALREADY_IN_FLIGHT =
+  "A payment to this account is already in progress. Wait for it to clear before sending another.";
+
+/**
+ * Prisma's unique-constraint error, without importing its error classes.
+ *
+ * `instanceof PrismaClientKnownRequestError` needs the generated client, which
+ * the route tests deliberately do not load -- they stub `prisma` wholesale. So
+ * this reads the two fields the error carries, which is also what makes it
+ * testable: a stub can raise the same shape.
+ */
+function isUniqueViolation(err: unknown, field: string): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: unknown; meta?: { target?: unknown } };
+  if (e.code !== "P2002") return false;
+  const target = e.meta?.target;
+  if (Array.isArray(target)) return target.some((t) => String(t).includes(field));
+  return target === undefined || String(target).includes(field);
+}
+
 export async function beginTransferPayout(input: {
   recipient: "MERCHANT" | "DRIVER";
   vendorId?: string | null;
@@ -291,6 +313,14 @@ export async function beginTransferPayout(input: {
 
   // One at a time per party. Two transfers in flight to the same merchant is the
   // shape of an accidental double payment, and refusing is cheap.
+  //
+  // This read is the friendly half: it answers the common case without raising.
+  // It is NOT what makes the rule true. Between this and the create below there
+  // is a window in which a double-clicked Pay button, or two operators on the
+  // same merchant, both read "none in flight" and both write -- and because
+  // each row gets its own reference, the provider's de-duplication never sees
+  // it either. The unique `inFlightKey` set on the create is the enforcement;
+  // the database refuses the second write however close together they arrive.
   const moving = await prisma.payout.findFirst({
     where: {
       status: "PENDING",
@@ -299,26 +329,33 @@ export async function beginTransferPayout(input: {
     },
     select: { id: true, reference: true, amountCents: true },
   });
-  if (moving) {
-    throw new PayoutError("A payment to this account is already in progress. Wait for it to clear before sending another.");
-  }
+  if (moving) throw new PayoutError(ALREADY_IN_FLIGHT);
 
-  return prisma.payout.create({
-    data: {
-      recipient: input.recipient,
-      vendorId: input.recipient === "MERCHANT" ? input.vendorId! : null,
-      driverId: input.recipient === "DRIVER" ? input.driverId! : null,
-      amountCents: input.amountCents,
-      currency: input.currency ?? "zar",
-      reference: transferReference(),
-      status: "PENDING",
-      rail: "PAYSTACK_TRANSFER",
-      recipientCode: input.recipientCode,
-      recordedById: input.recordedById,
-      paidAt: new Date(),
-      note: input.note ?? null,
-    },
-  });
+  try {
+    return await prisma.payout.create({
+      data: {
+        inFlightKey: input.recipient === "MERCHANT" ? `vendor:${input.vendorId}` : `driver:${input.driverId}`,
+        recipient: input.recipient,
+        vendorId: input.recipient === "MERCHANT" ? input.vendorId! : null,
+        driverId: input.recipient === "DRIVER" ? input.driverId! : null,
+        amountCents: input.amountCents,
+        currency: input.currency ?? "zar",
+        reference: transferReference(),
+        status: "PENDING",
+        rail: "PAYSTACK_TRANSFER",
+        recipientCode: input.recipientCode,
+        recordedById: input.recordedById,
+        paidAt: new Date(),
+        note: input.note ?? null,
+      },
+    });
+  } catch (err) {
+    // P2002 on inFlightKey is the race arriving: another request won, and its
+    // payout is in flight. Same refusal the read above gives, so the caller
+    // cannot tell which path refused -- only that it did.
+    if (isUniqueViolation(err, "inFlightKey")) throw new PayoutError(ALREADY_IN_FLIGHT);
+    throw err;
+  }
 }
 
 /**
@@ -375,6 +412,8 @@ export async function settleTransferPayout(input: {
     where: { reference: input.reference.trim(), status: "PENDING" },
     data: {
       status: input.status,
+      // The row is no longer in flight, so it no longer holds the party's slot.
+      inFlightKey: null,
       ...(input.transferCode ? { transferCode: input.transferCode } : {}),
       ...(input.note ? { note: input.note } : {}),
       ...(input.status === "RECORDED" ? { paidAt: new Date() } : {}),

@@ -387,6 +387,39 @@ async function main() {
       detected.some((p) => p.startsWith("recursive_policy:")),
       `reported: ${detected.join(", ") || "nothing"}`);
 
+    /**
+     * And the storage half of that query must detect its own defects.
+     *
+     * It was extended to cover 004 because it previously covered profiles only,
+     * so a run could report "correct" while document upload was unconfigured. An
+     * assertion that has never failed is not yet a check, so each one is broken
+     * deliberately here and the query is asked again.
+     */
+    const askChecks = async () => {
+      const rows = await after.query<{ problem: string }>(checks);
+      return rows.rows.map((r) => r.problem).filter((p) => p !== "ok_marker");
+    };
+
+    await admin.query(`update storage.buckets set public = true where id = 'onboarding-docs'`);
+    const publicBucket = await askChecks();
+    check("the query notices if the documents bucket is made public",
+      publicBucket.includes("onboarding_bucket_is_public"), publicBucket.join(", ") || "nothing");
+    await admin.query(`update storage.buckets set public = false where id = 'onboarding-docs'`);
+
+    await admin.query(`drop policy if exists "onboarding_docs_read_operator" on storage.objects`);
+    const missingPolicy = await askChecks();
+    check("and names a storage policy that has gone missing",
+      missingPolicy.some((p) => p === "onboarding_policy_missing: onboarding_docs_read_operator"),
+      missingPolicy.join(", ") || "nothing");
+    // Put it back, because the checks below depend on it.
+    await admin.query(migration("004_onboarding_documents_storage.sql"));
+
+    // Scoped to the storage half on purpose: 001's recursive policies were
+    // restored a few lines above, deliberately, so the profiles side is expected
+    // to still be complaining here.
+    const restored = (await askChecks()).filter((p) => /^(onboarding_|storage_|row_security_disabled_on_storage)/.test(p));
+    check("and goes quiet about storage once both are put right", restored.length === 0, restored.join(", "));
+
     // ---- who may read an applicant's identity document ---------------------
     // The policies in 004 are what stops one applicant reading another's ID.
     const bucket = await after.query<{ public: boolean }>(

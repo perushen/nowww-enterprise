@@ -8,6 +8,7 @@ import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/store";
+import { emailProblem, nameProblem, normaliseSouthAfricanPhone, phoneProblem } from "@/lib/onboarding-validation";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   MERCHANT_DOC_CHECKLIST,
@@ -91,8 +92,15 @@ if(draft.hours !== undefined) setHours(draft.hours);}
   function next() {
     setError(null);
     if (step === 1) {
-      if (!name.trim() || !email.trim() || !businessName.trim()) {
-        setError("Name, email and business name are required");
+      if (!businessName.trim()) {
+        setError("Enter the trading name of the store.");
+        return;
+      }
+      // Same reason as the driver flow: the server requires a valid South
+      // African phone and refuses four steps later, naming five possible causes.
+      const problem = nameProblem(name) || emailProblem(email) || phoneProblem(phone);
+      if (problem) {
+        setError(problem);
         return;
       }
       // Checked here rather than at the end. The password lives on this step and
@@ -137,7 +145,8 @@ if(draft.hours !== undefined) setHours(draft.hours);}
         body: JSON.stringify({
           name,
           email,
-          phone,
+          // Normalised, not as typed: the server wants +27…
+          phone: normaliseSouthAfricanPhone(phone) ?? phone,
           password: password || undefined,
           role: "VENDOR",
           businessName,
@@ -253,7 +262,7 @@ if(draft.hours !== undefined) setHours(draft.hours);}
         <div className="space-y-4">
           <Field label="Owner full name" value={name} onChange={setName} />
           <Field label="Work email" type="email" value={email} onChange={setEmail} />
-          <Field label="Phone" value={phone} onChange={setPhone} placeholder="+27…" />
+          <Field label="Phone" value={phone} onChange={setPhone} placeholder="082 123 4567" />
           <Field
             label="Business / trading name"
             value={businessName}
@@ -419,7 +428,9 @@ if(draft.hours !== undefined) setHours(draft.hours);}
         </div>
       )}
 
-      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+      {/* role=alert so somebody using a screen reader is told, rather than
+          left on a step that silently will not advance. */}
+      {error && <p className="mt-4 text-sm text-danger" role="alert">{error}</p>}
     </OnboardingShell>
   );
 }

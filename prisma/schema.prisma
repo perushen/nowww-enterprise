@@ -557,6 +557,20 @@ model Payout {
   /// The provider's handle for this transfer, for reconciliation in their
   /// dashboard.
   transferCode String?       @unique
+  /// At most one payment may be in flight to any one party, and this is what
+  /// makes that true rather than merely intended.
+  ///
+  /// beginTransferPayout checked for a PENDING row and then created one, in two
+  /// round trips with nothing between them: a double-clicked Pay button, or two
+  /// operators on the same merchant, both read "none in flight" and both wrote.
+  /// The references differ, so the provider's de-duplication never sees it.
+  ///
+  /// Holds "vendor:<id>" or "driver:<id>" while PENDING and NULL once settled.
+  /// Postgres treats NULLs as distinct in a unique index, so any number of
+  /// settled payouts coexist while a second live one cannot be written at all.
+  /// Manual EFTs are RECORDED on creation and never carry this -- a repeated
+  /// one is caught by the unique on `reference`, which the operator supplies.
+  inFlightKey  String?       @unique
   createdAt    DateTime      @default(now())
 
   @@index([vendorId, paidAt])

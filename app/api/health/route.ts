@@ -41,6 +41,61 @@ export async function GET() {
   const publicAdmin = isPublicAdminAllowed();
   const stripeWebhook = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim());
   const cronConfigured = Boolean(process.env.CRON_SECRET?.trim());
+
+  /**
+   * What stops a release.
+   *
+   * THE HOLE THIS FIXES. The conditions here used to fire for a live key and for
+   * a test key, and said nothing at all when the mode was `unset` -- which is a
+   * deployment that cannot take a single payment. So the most severe payment
+   * state produced no gap while the most harmless one produced one, and a
+   * deployment with no payment credential reported a clean bill of health.
+   */
+  const blocking: string[] = [
+    // Unsafe configuration outranks missing configuration: it can destroy data.
+    ...env.hazards,
+    ...(paymentMode() === "unset"
+      ? [`No ${paymentProvider()} payment credential is configured — checkout is disabled, so nothing can be bought`]
+      : []),
+    // A live key makes transport pricing refuse to quote unless the pilot area
+    // and fares have been signed off, so the two must move together.
+    ...(paymentMode() === "live" && process.env.NOWWW_LIVE_TRANSPORT !== "true"
+      ? ["The selected payment key is live but NOWWW_LIVE_TRANSPORT is not true — every delivery and ride quote will refuse, because live fares have not been approved"]
+      : []),
+    ...(publicAdmin
+      ? ["ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock"]
+      : []),
+    ...(!cronConfigured
+      ? ["CRON_SECRET missing — neither scheduled worker can run: lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered, and no queued push is ever sent"]
+      : []),
+    // The webhook that matters is the selected provider's. Asking for a Stripe
+    // secret on a Paystack deployment reported a gap nobody could close.
+    ...(paymentProvider() === "paystack"
+      ? hasPayments() && process.env.PAYSTACK_WEBHOOK_CONFIGURED !== "true"
+        ? ["PAYSTACK_WEBHOOK_CONFIGURED is not true — a paid order or a completed transfer may never be confirmed"]
+        : []
+      : !stripeWebhook
+        ? ["STRIPE_WEBHOOK_SECRET missing — card payments may not auto-confirm"]
+        : []),
+  ];
+
+  /** Worth saying, and not a reason to hold a release. */
+  const advisory: string[] = [
+    ...(paymentMode() === "test"
+      ? ["The selected payment key is a test key — checkout completes but no real money moves"]
+      : []),
+    ...("webPushConfigured" in push && !push.webPushConfigured
+      ? ["VAPID keys missing — browser push cannot be sent, so only an open tab sees a notification"]
+      : []),
+    // A backlog of due sends is the signature of a worker that is not being
+    // called at all, which otherwise fails in complete silence.
+    ...("workerStalled" in push && push.workerStalled
+      ? [`Push deliveries have been due for ${Math.round((push.oldestDueAgeSeconds ?? 0) / 60)} minutes — the push worker is not running, so nobody is being notified`]
+      : []),
+    ...("abandoned" in push && push.abandoned > 0
+      ? [`${push.abandoned} push deliveries were abandoned — those recipients were never reached`]
+      : []),
+  ];
   const enterprise = {
     adminLocked: !publicAdmin,
     otpStrippedFromLists: true,
@@ -66,9 +121,25 @@ export async function GET() {
       ],
       ecosystems: ["CUSTOMER", "MERCHANT", "GENERAL"],
     },
-    // Configuration and connectivity do not prove a safe release.
-    ready: false,
-    readinessStatus: "NOT_VERIFIED",
+    /**
+     * Derived, at last -- but only from what configuration can actually answer.
+     *
+     * This was hardcoded `false` with the note "configuration and connectivity do
+     * not prove a safe release", which is true and made the field useless: the
+     * pilot readiness gate treats it as a blocker, so the go/no-go tool was
+     * permanently red and therefore ignorable.
+     *
+     * The honest split is between what stops a release and what merely deserves
+     * saying. `ready` is now "nothing blocking is misconfigured", and the name of
+     * the other field carries the caveat the original comment was making: config
+     * being clean is not the same as the release having been verified. Nothing
+     * reachable from here knows whether the journeys were walked.
+     */
+    ready: blocking.length === 0,
+    readinessStatus: blocking.length ? "BLOCKED" : "CONFIG_CLEAN_UNVERIFIED",
+    /** What stops a release, as distinct from what is worth mentioning. */
+    blocking,
+    advisory,
     // Whether production is taking real money. Derived from the key prefix; no
     // part of any key is returned.
     stripeMode: stripeMode(),
@@ -81,40 +152,9 @@ export async function GET() {
     vertexAuth: credentialSource(),
     // How Vertex authenticates. An enum, never a credential.
     vertexCredentialSource: credentialSource(),
-    gaps: [
-      // Unsafe configuration outranks missing configuration: it can destroy data.
-      ...env.hazards,
-      // A live key makes transport pricing refuse to quote unless the pilot area
-      // and fares have been signed off, so the two must move together.
-      ...(paymentMode() === "live" && process.env.NOWWW_LIVE_TRANSPORT !== "true"
-        ? ["The selected payment key is live but NOWWW_LIVE_TRANSPORT is not true — every delivery and ride quote will refuse, because live fares have not been approved"]
-        : []),
-      ...(paymentMode() === "test"
-        ? ["The selected payment key is a test key — checkout completes but no real money moves"]
-        : []),
-      ...(publicAdmin
-        ? [
-            "ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock",
-          ]
-        : []),
-      ...(!stripeWebhook
-        ? ["STRIPE_WEBHOOK_SECRET missing — card payments may not auto-confirm"]
-        : []),
-      ...(!cronConfigured
-        ? ["CRON_SECRET missing — neither scheduled worker can run: lapsed offers, stuck dispatch and failed refunds are never recovered, and no queued push is ever sent"]
-        : []),
-      ...("webPushConfigured" in push && !push.webPushConfigured
-        ? ["VAPID keys missing — browser push cannot be sent, so only an open tab sees a notification"]
-        : []),
-      // A backlog of due sends is the signature of a worker that is not being
-      // called at all, which otherwise fails in complete silence.
-      ...("workerStalled" in push && push.workerStalled
-        ? [`Push deliveries have been due for ${Math.round((push.oldestDueAgeSeconds ?? 0) / 60)} minutes — the push worker is not running, so nobody is being notified`]
-        : []),
-      ...("abandoned" in push && push.abandoned > 0
-        ? [`${push.abandoned} push deliveries were abandoned — those recipients were never reached`]
-        : []),
-    ],
+    // Kept as the combined list, because a screen and the pilot gate both read
+    // it. Severity now lives in `blocking` and `advisory`.
+    gaps: [...blocking, ...advisory],
   };
 
   return NextResponse.json({

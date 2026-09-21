@@ -10,6 +10,11 @@ Object.assign(process.env, {
   NOWWW_DISPATCH_MAX_SECONDS: "600",
   NOWWW_MERCHANT_RESPONSE_SECONDS: "600",
   NOWWW_OFFER_TTL_SECONDS: "45",
+  // The transfer reconciliation is part of the sweep and was never exercised
+  // here, because without these it returns before doing anything.
+  PAYMENT_PROVIDER: "paystack",
+  PAYSTACK_SECRET_KEY: "sk_test_recovery",
+  PAYSTACK_TRANSFERS_ENABLED: "true",
 });
 
 type Row = Record<string, unknown>;
@@ -20,6 +25,10 @@ let events: Row[];
 let notifications: Row[];
 let conversations: Row[];
 let rewardLots: Row[];
+let payouts: Row[];
+/** Every transfer verification the sweep made, by reference. */
+let verified: string[];
+let verifyReply: (reference: string) => { status?: number; payload: unknown };
 let refundCalls: Array<{ paymentIntent: string; idempotencyKey?: string }>;
 let refundOutcome: "succeeded" | "pending" | "throw";
 
@@ -34,6 +43,22 @@ function reset() {
   rewardLots = [];
   refundCalls = [];
   refundOutcome = "succeeded";
+  payouts = [];
+  verified = [];
+  verifyReply = () => ({ status: 404, payload: { status: false, message: "Transfer not found" } });
+}
+
+const ELEVEN_MINUTES_AGO = () => new Date(Date.now() - 11 * 60_000);
+
+function pendingTransfer(overrides: Row = {}): Row {
+  return {
+    id: "po1", recipient: "MERCHANT", vendorId: "ven1", driverId: null,
+    amountCents: 10_000, currency: "zar", reference: "nowww-payout-abc",
+    status: "PENDING", rail: "PAYSTACK_TRANSFER", recordedById: "op",
+    paidAt: ELEVEN_MINUTES_AGO(), createdAt: ELEVEN_MINUTES_AGO(),
+    transferCode: "TRF_known", inFlightKey: "vendor:ven1", note: null,
+    ...overrides,
+  };
 }
 
 function stuckBooking(overrides: Row = {}): Row {
@@ -135,6 +160,14 @@ Object.assign(globalThis, {
       },
     },
     vendor: { findUnique: async () => ({ userId: "merchant" }) },
+    payout: {
+      findMany: async ({ where }: { where: Row }) => structuredClone(payouts.filter((p) => matches(p, where))),
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        const hit = payouts.filter((p) => matches(p, where));
+        hit.forEach((p) => Object.assign(p, data));
+        return { count: hit.length };
+      },
+    },
     ledgerEntry: { createMany: async () => ({ count: 0 }), findMany: async () => [] },
     // Push has its own suite. Inert stubs here keep this one isolated to the
     // dispatch and refund behaviour it is actually asserting.
@@ -164,6 +197,20 @@ Object.assign(globalThis, {
     },
   },
 });
+
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = String(input instanceof Request ? input.url : input);
+  if (url.startsWith("https://api.paystack.co/transfer/verify/")) {
+    const reference = decodeURIComponent(url.split("/transfer/verify/")[1]);
+    verified.push(reference);
+    const answer = verifyReply(reference);
+    return new Response(JSON.stringify(answer.payload), {
+      status: answer.status ?? 200, headers: { "content-type": "application/json" },
+    });
+  }
+  return realFetch(input, init);
+}) as typeof fetch;
 
 const recovery = await import("../lib/recovery");
 
@@ -351,4 +398,101 @@ test("reward credit expires on time, and only what is past its date", async () =
 
   const second = await recovery.runRecoverySweep();
   assert.equal(second.rewardLotsExpired, 0, "and it does not expire the same lot twice");
+});
+
+/**
+ * Reconciling transfers the provider never reported on.
+ *
+ * A PENDING payout is not payable again, so one that never resolves freezes a
+ * merchant's money. Waiting for a webhook is depending on somebody else's
+ * network, so the sweep asks.
+ */
+test("a transfer the provider has since completed is settled without a webhook", async () => {
+  reset();
+  payouts = [pendingTransfer()];
+  verifyReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_known", reference: "nowww-payout-abc", status: "success", amount: 10_000, currency: "ZAR" } } });
+
+  await recovery.runRecoverySweep();
+  assert.deepEqual(verified, ["nowww-payout-abc"]);
+  assert.equal(payouts[0].status, "RECORDED");
+  assert.equal(payouts[0].inFlightKey, null, "and the merchant is payable again");
+});
+
+/**
+ * The gap that made holding a payout unsafe.
+ *
+ * When initiateTransfer fails without saying whether the money moved, the row
+ * is held PENDING on purpose -- but there is no transfer code, because the
+ * reply that would have carried it is exactly what went missing. The sweep used
+ * to filter on `transferCode: { not: null }`, so these rows, the ones most in
+ * need of asking about, were the only ones it never asked about.
+ */
+test("a payout held after a lost reply is reconciled, though it has no transfer code", async () => {
+  reset();
+  payouts = [pendingTransfer({ transferCode: null })];
+  verifyReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_found", reference: "nowww-payout-abc", status: "success", amount: 10_000, currency: "ZAR" } } });
+
+  await recovery.runRecoverySweep();
+  assert.deepEqual(verified, ["nowww-payout-abc"], "it must be asked about at all");
+  assert.equal(payouts[0].status, "RECORDED", "the money did leave, and now it is recorded");
+  assert.equal(payouts[0].transferCode, "TRF_found", "with the handle it was missing");
+});
+
+test("a transfer the provider has no record of is left alone, not freed on a guess", async () => {
+  reset();
+  payouts = [pendingTransfer({ transferCode: null })];
+  // 404 almost certainly means the request never landed. Almost certainly is
+  // not good enough to make money payable again: an operator releases it, with
+  // a reason, and signs their name to the judgement.
+  verifyReply = () => ({ status: 404, payload: { status: false, message: "Transfer not found" } });
+
+  await recovery.runRecoverySweep();
+  assert.equal(payouts[0].status, "PENDING");
+  assert.equal(payouts[0].inFlightKey, "vendor:ven1", "still holding the slot");
+});
+
+test("a transfer waiting for a one-time pin is not mistaken for a failure", async () => {
+  reset();
+  payouts = [pendingTransfer()];
+  verifyReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_known", reference: "nowww-payout-abc", status: "otp", amount: 10_000, currency: "ZAR" } } });
+
+  await recovery.runRecoverySweep();
+  assert.equal(payouts[0].status, "PENDING", "it has not failed; it is waiting for a person");
+});
+
+test("a transfer the provider says failed is reversed and the money freed", async () => {
+  reset();
+  payouts = [pendingTransfer()];
+  verifyReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_known", reference: "nowww-payout-abc", status: "failed", amount: 10_000, currency: "ZAR" } } });
+
+  await recovery.runRecoverySweep();
+  assert.equal(payouts[0].status, "REVERSED");
+  assert.equal(payouts[0].inFlightKey, null);
+  assert.match(String(payouts[0].note), /reconciliation/);
+});
+
+test("a payout too recent to have resolved is not polled", async () => {
+  reset();
+  payouts = [pendingTransfer({ createdAt: new Date(), paidAt: new Date() })];
+  await recovery.runRecoverySweep();
+  assert.deepEqual(verified, [], "reconciliation, not polling");
+  assert.equal(payouts[0].status, "PENDING");
+});
+
+test("a provider outage during the sweep changes nothing and does not stop the rest", async () => {
+  reset();
+  payouts = [pendingTransfer()];
+  bookings = [stuckBooking()];
+  verifyReply = () => ({ status: 503, payload: { status: false, message: "Service unavailable" } });
+
+  await recovery.runRecoverySweep();
+  assert.equal(payouts[0].status, "PENDING", "not evidence the money did not leave");
+  assert.ok(eventNames("stuck").length > 0, "and the rest of the sweep still ran");
+});
+
+test("a manual EFT is never sent to the provider to be reconciled", async () => {
+  reset();
+  payouts = [pendingTransfer({ rail: "MANUAL", transferCode: null, reference: "FNB-88213" })];
+  await recovery.runRecoverySweep();
+  assert.deepEqual(verified, [], "there is no provider record of a payment a person made by hand");
 });

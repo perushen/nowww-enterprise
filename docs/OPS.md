@@ -89,6 +89,91 @@ per request and expire after two minutes.
 
 App bookings still use Prisma Postgres; Supabase holds identity (`profiles`). `/api/auth/sync` upserts Prisma `User`.
 
+### Before a real applicant uses it: prove document upload works
+
+`verify:rls` proves the bucket's policies against a real PostgreSQL with a stub
+of Supabase Storage. `verify:onboarding` proves the domain composes. **Neither
+has ever asked Supabase Storage itself to accept a file.** That path is in the
+onboarding critical path, so exercise it once against the real project before a
+driver or a store does:
+
+```bash
+SMOKE_BASE_URL=https://nowww.co.za NEXT_PUBLIC_SUPABASE_URL=... NEXT_PUBLIC_SUPABASE_ANON_KEY=... SMOKE_APPLICANT_EMAIL=... SMOKE_APPLICANT_PASSWORD=... SMOKE_OPERATOR_EMAIL=... SMOKE_OPERATOR_PASSWORD=... SMOKE_DOCUMENTS_CONFIRM="upload a document to this account" npm run smoke:documents
+```
+
+Use a **dedicated applicant account** created for this. It writes one document to
+that account: the object is removed at the end when operator credentials are
+given, and the `OnboardingDocument` row stays, because no route deletes one —
+deliberately, since an uploaded document is evidence.
+
+It fabricates nothing, which is why it does not use `scripts/fixture-target`.
+That guard refuses production outright and is right to: it protects scripts that
+invent drivers and orders. This one signs in as an account you already own.
+
+The assertion that matters most is the negative one: it tries to upload into
+another account's folder and requires storage to **refuse**. That proves
+`onboarding_docs_insert_own` is enforced on your project rather than merely
+present. If that check fails, one applicant can write into another's folder and
+the queue can be tampered with — stop and fix it before anyone onboards.
+
+It also signs an operator link and **fetches it**, comparing the bytes. A signed
+URL that comes back and does not serve the file is exactly the failure that would
+otherwise be found by an operator trying to check a driving licence.
+
+## Proving the charge path against Paystack
+
+`npm test` proves how we handle shapes we invented, and `verify:lifecycle`
+settles through the `demo` provider, which is in-process and deterministic.
+Neither has ever asked Paystack anything. This does:
+
+```
+PAYSTACK_SECRET_KEY=sk_test_... NEXT_PUBLIC_APP_URL=https://nowww.co.za npm run smoke:payment
+```
+
+**Test keys only, and it checks rather than trusting you.** It refuses anything
+that does not start with `sk_test_` — a live key would make the transactions it
+initialises real. Run it with no key, a live key, or a public key pasted by
+mistake and it exits 1 without touching the network.
+
+It sends the exact payload `createPaystackCheckout` builds and asks five
+questions the first real customer would otherwise answer: does the account take
+this key, does it take ZAR, does the checkout address pass `paystackCheckoutUrl`,
+is the amount **the exact number of cents** rather than a hundred times it, and
+does an unknown reference raise `PaystackError` without naming our internals.
+
+It never completes a payment — a hosted checkout needs a browser and a card. It
+initialises a transaction and abandons it, which is what an unfinished checkout
+already looks like to Paystack. It writes nothing here and touches no booking.
+
+### Running it from a phone
+
+You should not paste a secret key into a chat, and the agent working on this
+repository is instructed never to hold one. So the key lives in GitHub's secret
+store and you trigger the run:
+
+1. **Settings -> Secrets and variables -> Actions -> New repository secret.**
+   Name it `PAYSTACK_TEST_SECRET_KEY` and paste the **secret** test key
+   (`sk_test_...`) from the Paystack dashboard under Settings -> API Keys.
+2. **Actions -> "Smoke test the payment path" -> Run workflow.** Type
+   `initialise a test transaction` to confirm.
+
+The secret name is deliberately not `PAYSTACK_SECRET_KEY`, so the workflow
+cannot pick up the live credential even if both are installed on the same
+repository. It refuses a live key, a public key and anything unrecognised
+before reaching the network, and the key is masked in the logs.
+
+The workflow only appears in the Actions tab once the file is on the default
+branch.
+
+**A public key (`pk_...`) is not needed anywhere in this project.** Checkout is
+a hosted redirect, so the only credential that does anything is the secret key,
+server-side. If you are handed a `pk_` key, there is nothing to do with it.
+
+The hundredfold check is the one to watch. ZAR's subunit is cents, so it sends
+1234 and requires Paystack to hold 1234. If that ever fails, the provider is
+holding R1 234,00 for something priced R12,34, and no test in this repo would
+have caught it.
+
 ## Admin access matrix
 
 | Config | Behaviour |

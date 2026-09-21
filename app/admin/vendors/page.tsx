@@ -55,7 +55,7 @@ export default function AdminVendorsPage() {
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
         </div>
       )}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
       {!loading && vendors.length === 0 && (
         <div className="card-surface p-10 text-center text-muted">

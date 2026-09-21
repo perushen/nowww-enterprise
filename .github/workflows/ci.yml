@@ -170,6 +170,16 @@ jobs:
         env:
           ALLOW_MOCK_DATA: "true"
 
+      # The journey the business is about to launch, walked end to end through
+      # the real route handlers: sign up, be refused for having no documents,
+      # upload, be approved, go online, complete a trip, be owed, be paid.
+      # verify:lifecycle creates its driver already approved, so it skips all of
+      # this; the unit suite proves each piece in isolation and not the chain.
+      - name: The onboarding journey against a real database
+        run: npm run verify:onboarding
+        env:
+          ALLOW_MOCK_DATA: "true"
+
       # Every transition is proved in isolation by the unit suite. This proves
       # they compose: the two journeys the business sells, walked end to end
       # through the real dispatch and ledger functions, each finishing with

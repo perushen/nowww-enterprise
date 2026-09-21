@@ -89,7 +89,17 @@ Object.assign(globalThis, {
         // Both columns have database defaults, which is why recordPayout sets
         // neither. A stub without them made a recorded manual EFT look
         // statusless and railless.
-        const row = { id: `po${payouts.length + 1}`, createdAt: new Date(), status: "RECORDED", rail: "MANUAL", ...data };
+        const row: Row = { id: `po${payouts.length + 1}`, createdAt: new Date(), status: "RECORDED", rail: "MANUAL", ...data };
+        // The unique index on inFlightKey, behaving as Postgres does: NULLs are
+        // distinct, so any number of settled payouts coexist, and a second live
+        // one for the same party is refused. Without this the stub would let a
+        // race through that the real database stops, and the test guarding it
+        // would pass against code that has no enforcement at all.
+        if (row.inFlightKey != null && payouts.some((p) => p.inFlightKey === row.inFlightKey)) {
+          throw Object.assign(new Error("Unique constraint failed"), {
+            code: "P2002", meta: { target: ["inFlightKey"] },
+          });
+        }
         payouts.push(row);
         return row;
       },
@@ -598,4 +608,292 @@ test("releasing twice is inert, and a stranger cannot release at all", async () 
     const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", { reference, reason }, who));
     assert.ok([401, 403].includes(res.status), `${who}: ${res.status}`);
   }
+});
+
+/**
+ * An initiation that fails WITHOUT saying whether the money moved.
+ *
+ * A 15-second timeout and a 502 arrive looking exactly like a refusal. Before
+ * this, all three reversed the row -- which freed the balance, released the
+ * one-at-a-time guard, and let the retry go out under a fresh reference that
+ * the provider's de-duplication had never seen. Two transfers, one record.
+ */
+function withRecipient() {
+  recipients.push({
+    id: "rcp1", vendorId: "ven1", driverId: null, recipientCode: "RCP_x",
+    bankName: "FNB", last4: "5678", accountName: "Corner Store", currency: "zar",
+  });
+}
+
+/** Answer /transfer one way and /transfer/verify/... another. */
+function providerSplit(
+  onInitiate: { status?: number; payload: unknown },
+  onVerify: { status?: number; payload: unknown },
+) {
+  providerReply = (path) => (path.startsWith("/transfer/verify/") ? onVerify : onInitiate);
+}
+
+test("a transfer the provider DID accept is not reversed when the reply is lost", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { status: 502, payload: { status: false, message: "Bad gateway" } },
+    { payload: { status: true, data: { transfer_code: "TRF_sent", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+  );
+
+  const res = await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  assert.equal(res.status, 201, "the transfer exists at the provider, so this succeeded");
+  const body = await json(res);
+  assert.equal(body.recoveredAfterFailedResponse as unknown as boolean, true);
+  assert.equal(payouts.length, 1);
+  assert.equal(payouts[0].status, "PENDING", "not reversed: the money is moving");
+  assert.equal(payouts[0].transferCode, "TRF_sent", "and the code is kept so it can be reconciled");
+});
+
+test("and the money it holds is NOT offered for payment a second time", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { status: 502, payload: { status: false, message: "Bad gateway" } },
+    { payload: { status: true, data: { transfer_code: "TRF_sent", reference: "r", status: "pending", amount: 50_000, currency: "ZAR" } } },
+  );
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 50_000, rail: "TRANSFER" }));
+
+  // This is the double payment, tested directly: the operator, seeing an error,
+  // presses Pay again.
+  const again = await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 50_000, rail: "TRANSFER" }));
+  assert.equal(again.status, 409, "R500 is in flight; there is nothing ready");
+  assert.equal(payouts.length, 1, "exactly one payout row");
+  assert.equal(sent.filter((s) => s.path === "/transfer").length, 1, "and exactly one transfer was attempted");
+
+  const balance = await json(await route.GET(get("/api/admin/payouts")));
+  const merchant = (balance.parties as unknown as Array<{ id: string; balance: Row }>).find((p) => p.id === "ven1")!;
+  assert.equal(merchant.balance.readyCents, 0, "nothing is ready while it is moving");
+  assert.equal(merchant.balance.inFlightCents, 50_000);
+});
+
+test("when the provider cannot be asked either, the row is held rather than freed", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { status: 502, payload: { status: false, message: "Bad gateway" } },
+    { status: 503, payload: { status: false, message: "Service unavailable" } },
+  );
+
+  const res = await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  assert.equal(res.status, 502);
+  const body = await json(res);
+  assert.equal(body.unresolved as unknown as boolean, true, "said plainly, not reported as a clean failure");
+  assert.ok(String(body.error).includes("Do not retry"), body.error);
+  assert.equal(payouts[0].status, "PENDING", "held: sending again could be sending twice");
+
+  const again = await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  assert.equal(again.status, 409, "and the guard still holds");
+  assert.equal(sent.filter((s) => s.path === "/transfer").length, 1);
+});
+
+test("a flat refusal is still reversed, and does not cost an extra provider call", async () => {
+  reset();
+  withRecipient();
+  // A 4xx is the provider refusing the request. Nothing was created, so there
+  // is nothing to ask about and the balance is freed immediately.
+  providerSplit(
+    { status: 400, payload: { status: false, message: "Insufficient balance" } },
+    { payload: { status: true, data: { transfer_code: "TRF_ghost", reference: "r", status: "success", amount: 10_000, currency: "ZAR" } } },
+  );
+
+  const res = await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  assert.equal(res.status, 502);
+  assert.equal(payouts[0].status, "REVERSED");
+  assert.equal(sent.filter((s) => s.path.startsWith("/transfer/verify/")).length, 0, "no verification needed");
+
+  providerSplit(
+    { payload: { status: true, data: { transfer_code: "TRF_ok", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+    { payload: { status: true, data: {} } },
+  );
+  assert.equal((await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }))).status, 201,
+    "and the operator can try again");
+});
+
+test("an ambiguous failure the provider says it never saw is reversed", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { status: 502, payload: { status: false, message: "Bad gateway" } },
+    { status: 404, payload: { status: false, message: "Transfer not found" } },
+  );
+
+  const res = await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  assert.equal(res.status, 502);
+  assert.equal(payouts[0].status, "REVERSED", "404 is the provider being definite");
+  assert.equal(sent.filter((s) => s.path.startsWith("/transfer/verify/")).length, 1, "it was asked");
+
+  providerSplit(
+    { payload: { status: true, data: { transfer_code: "TRF_ok", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+    { payload: { status: true, data: {} } },
+  );
+  assert.equal((await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }))).status, 201);
+});
+
+test("a lost reply for a transfer the provider had already failed settles as reversed", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { status: 502, payload: { status: false, message: "Bad gateway" } },
+    { payload: { status: true, data: { transfer_code: "TRF_f", reference: "r", status: "failed", amount: 10_000, currency: "ZAR" } } },
+  );
+
+  const res = await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  assert.equal(res.status, 201);
+  assert.equal(payouts[0].status, "REVERSED", "the provider's own answer, not a guess");
+  assert.equal(payouts[0].transferCode, "TRF_f");
+});
+
+/**
+ * The window between "is anything in flight?" and "create the payout".
+ *
+ * Both reads happen before either write, so both see none in flight. The
+ * references differ, so the provider de-duplicates nothing. Only the database
+ * can refuse this, and only if something unique says so.
+ */
+test("two Pay presses at the same instant produce one payout, not two", async () => {
+  reset();
+  withRecipient();
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let held = 0;
+
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_1", reference: "r", status: "pending", amount: 25_000, currency: "ZAR" } } });
+
+  // Hold both requests open until each has read the balance and found nothing
+  // in flight, then let them both write.
+  const original = payouts;
+  const findFirst = (globalThis as never as { prisma: { payout: { findFirst: unknown } } }).prisma.payout.findFirst;
+  (globalThis as never as { prisma: { payout: { findFirst: unknown } } }).prisma.payout.findFirst =
+    async (args: { where: Row }) => {
+      const answer = await (findFirst as (a: unknown) => Promise<unknown>)(args);
+      if (args.where?.status === "PENDING" && ++held <= 2) {
+        if (held === 2) release();
+        await gate;
+      }
+      return answer;
+    };
+
+  const body = { actor: "MERCHANT", id: "ven1", amountCents: 25_000, rail: "TRANSFER" };
+  const [a, b] = await Promise.all([
+    route.POST(post("/api/admin/payouts", body)),
+    route.POST(post("/api/admin/payouts", body)),
+  ]);
+
+  (globalThis as never as { prisma: { payout: { findFirst: unknown } } }).prisma.payout.findFirst = findFirst;
+  assert.equal(original, payouts);
+
+  const codes = [a.status, b.status].sort();
+  assert.deepEqual(codes, [201, 409], `one paid, one refused: got ${codes.join(" and ")}`);
+  assert.equal(payouts.length, 1, "one payout row");
+  assert.equal(sent.filter((s) => s.path === "/transfer").length, 1, "one transfer sent");
+
+  const refused = await json((a.status === 409 ? a : b));
+  assert.ok(String(refused.error).includes("already in progress"), refused.error);
+});
+
+test("the party is payable again the moment the payout settles", async () => {
+  reset();
+  withRecipient();
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_a", reference: "r", status: "pending", amount: 20_000, currency: "ZAR" } } });
+  assert.equal((await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 20_000, rail: "TRANSFER" }))).status, 201);
+  assert.equal(payouts[0].inFlightKey, "vendor:ven1", "the slot is held while in flight");
+
+  // Settling must release the slot, or one transfer would block a merchant for
+  // good -- the exact failure the unique index could otherwise introduce.
+  const { settleTransferPayout } = await import("../lib/payouts");
+  await settleTransferPayout({ reference: String(payouts[0].reference), status: "RECORDED", transferCode: "TRF_a" });
+  assert.equal(payouts[0].inFlightKey, null, "and released when it settles");
+
+  providerReply = () => ({ payload: { status: true, data: { transfer_code: "TRF_b", reference: "r", status: "pending", amount: 30_000, currency: "ZAR" } } });
+  assert.equal((await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 30_000, rail: "TRANSFER" }))).status, 201,
+    "so the next payout goes through");
+  assert.equal(payouts.length, 2);
+});
+
+/**
+ * The release hatch, now that it asks the provider first.
+ *
+ * Releasing a payout is the one action that makes money payable again on
+ * nothing but a person's assertion. The provider often simply knows, and the
+ * operator was making the call without that.
+ */
+test("money the provider has already sent cannot be released a second time", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { payload: { status: true, data: { transfer_code: "TRF_gone", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+    { payload: { status: true, data: { transfer_code: "TRF_gone", reference: "r", status: "success", amount: 10_000, currency: "ZAR" } } },
+  );
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+
+  const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", {
+    reference, reason: "Merchant says they never received this payment",
+  }));
+  assert.equal(res.status, 409, "the money has gone; this is not a judgement call");
+  assert.equal(payouts[0].status, "PENDING", "and the row is untouched");
+  const body = await json(res);
+  assert.equal(body.providerStatus, "success");
+});
+
+test("but a transfer stuck at pending is still the operator's call, with the provider's word attached", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { payload: { status: true, data: { transfer_code: "TRF_stuck", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+    { payload: { status: true, data: { transfer_code: "TRF_stuck", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+  );
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+  const reference = String(payouts[0].reference);
+
+  // This is what the hatch is FOR: a transfer the provider never resolves. A
+  // check that blocked it would remove the feature while looking like safety.
+  const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", {
+    reference, reason: "Four days at pending and Paystack support cannot find it",
+  }));
+  assert.equal(res.status, 200);
+  assert.equal(payouts[0].status, "REVERSED");
+  assert.equal(payouts[0].inFlightKey, null, "and the merchant is payable again");
+  const body = await json(res);
+  assert.match(String(body.providerWarning), /still reports this transfer as "pending"/);
+});
+
+test("a transfer held for a one-time pin is released with the warning that matters", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { payload: { status: true, data: { transfer_code: "TRF_otp", reference: "r", status: "otp", amount: 10_000, currency: "ZAR" } } },
+    { payload: { status: true, data: { transfer_code: "TRF_otp", reference: "r", status: "otp", amount: 10_000, currency: "ZAR" } } },
+  );
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+
+  const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", {
+    reference: String(payouts[0].reference), reason: "Paying this one by EFT instead",
+  }));
+  assert.equal(res.status, 200, "otp cannot advance on its own, so it stays releasable");
+  const body = await json(res);
+  assert.match(String(body.providerWarning), /one-time pin/);
+  assert.match(String(body.providerWarning), /Cancel it at the provider/);
+});
+
+test("a provider that cannot be reached does not bolt the hatch shut", async () => {
+  reset();
+  withRecipient();
+  providerSplit(
+    { payload: { status: true, data: { transfer_code: "TRF_x", reference: "r", status: "pending", amount: 10_000, currency: "ZAR" } } },
+    { status: 503, payload: { status: false, message: "Service unavailable" } },
+  );
+  await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10_000, rail: "TRANSFER" }));
+
+  const res = await reverseRoute.POST(post("/api/admin/payouts/reverse", {
+    reference: String(payouts[0].reference), reason: "Paystack is down and this has been stuck all morning",
+  }));
+  assert.equal(res.status, 200, "a hatch a provider outage can close is not a hatch");
+  assert.equal(payouts[0].status, "REVERSED");
 });

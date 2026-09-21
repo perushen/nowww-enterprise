@@ -7,6 +7,7 @@ import { ArrowRight, Check, Loader2, Upload } from "lucide-react";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/store";
+import { emailProblem, nameProblem, normaliseSouthAfricanPhone, phoneProblem } from "@/lib/onboarding-validation";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   DRIVER_DOC_CHECKLIST,
@@ -76,8 +77,9 @@ if(draft.color !== undefined) setColor(draft.color);}
   function next() {
     setError(null);
     if (step === 1) {
-      if (!name.trim() || !email.trim() || !phone.trim()) {
-        setError("Name, email and phone are required");
+      const problem = nameProblem(name) || emailProblem(email) || phoneProblem(phone);
+      if (problem) {
+        setError(problem);
         return;
       }
       // The password lives on this step; the account is created three steps
@@ -133,7 +135,8 @@ if(draft.color !== undefined) setColor(draft.color);}
         body: JSON.stringify({
           name,
           email,
-          phone,
+          // Normalised, not as typed: the server wants +27…
+          phone: normaliseSouthAfricanPhone(phone) ?? phone,
           password: password || undefined,
           role: "DRIVER",
           rideProduct: vehicleType,
@@ -401,7 +404,9 @@ if(draft.color !== undefined) setColor(draft.color);}
         </div>
       )}
 
-      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+      {/* role=alert so somebody using a screen reader is told, rather than
+          left on a step that silently will not advance. */}
+      {error && <p className="mt-4 text-sm text-danger" role="alert">{error}</p>}
     </OnboardingShell>
   );
 }

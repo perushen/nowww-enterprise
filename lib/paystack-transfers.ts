@@ -1,4 +1,4 @@
-import { paystackRequest } from "@/lib/paystack";
+import { PaystackError, paystackRequest } from "@/lib/paystack";
 import { transfersConfigured } from "@/lib/env";
 
 /**
@@ -167,6 +167,71 @@ export async function verifyTransfer(reference: string): Promise<TransferOutcome
     `/transfer/verify/${encodeURIComponent(reference)}`,
   );
   return readTransfer(data);
+}
+
+/**
+ * What became of a transfer whose initiation never returned an answer.
+ *
+ * `paystackRequest` collapses every failure into one `PaystackError`: a flat
+ * refusal, a 502, and the 15-second `AbortSignal.timeout` all arrive here
+ * looking identical. They are not identical. A timeout can mean Paystack
+ * accepted the transfer and the reply was lost -- the money is already moving.
+ *
+ * Treating that as "nothing was sent" is how one failure becomes two payments.
+ * Reversing the row frees the balance AND releases the one-at-a-time guard, so
+ * the operator retries; `beginTransferPayout` mints a NEW reference for the new
+ * row; and the reference is exactly what the provider de-duplicates on, so its
+ * idempotency never sees a duplicate and pays again. The first transfer's
+ * webhook then lands on a row that is no longer PENDING and reconciles nothing.
+ *
+ * So ask rather than assume. Only `never-sent` may reverse a row. `unknown`
+ * must leave it PENDING: a payout stuck in progress delays one payment, and
+ * that is the cheap side of this mistake.
+ */
+export type TransferVerdict =
+  | { outcome: "never-sent" }
+  | { outcome: "sent"; transfer: TransferOutcome }
+  | { outcome: "unknown"; reason: string };
+
+/**
+ * Does this failure prove the transfer never reached the provider?
+ *
+ * A 4xx is Paystack rejecting the request itself -- it read it, refused it, and
+ * created nothing; "Insufficient balance" is the everyday one. 408 and 429 are
+ * the exceptions: the first IS a timeout, and the second can arrive after the
+ * work was already queued. A 5xx, a connection reset and our own 15-second
+ * abort all leave the question open, because the transfer may have been
+ * accepted and only the answer lost.
+ *
+ * Anything this returns false for must be asked about, never assumed.
+ */
+export function definitelyRefused(cause: unknown): boolean {
+  // assertEnabled throws before a request is built, so nothing was sent.
+  if (cause instanceof TransfersUnavailable) return true;
+  if (!(cause instanceof PaystackError)) return false;
+  if (cause.status === 408 || cause.status === 429) return false;
+  return cause.status >= 400 && cause.status < 500;
+}
+
+export async function transferVerdict(reference: string, cause?: unknown): Promise<TransferVerdict> {
+  if (cause !== undefined && definitelyRefused(cause)) return { outcome: "never-sent" };
+  try {
+    return { outcome: "sent", transfer: await verifyTransfer(reference) };
+  } catch (err) {
+    // 404 is the provider stating, definitively, that this reference never
+    // became a transfer. That -- and only that -- makes a reversal safe.
+    if (err instanceof PaystackError && err.status === 404) return { outcome: "never-sent" };
+    if (err instanceof TransfersUnavailable) {
+      // assertEnabled throws before any request is made, so nothing was sent.
+      return { outcome: "never-sent" };
+    }
+    return {
+      outcome: "unknown",
+      reason: err instanceof PaystackError
+        ? `the provider answered ${err.status}`
+        : "the provider could not be reached",
+    };
+  }
 }
 
 /**

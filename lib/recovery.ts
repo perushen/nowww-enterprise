@@ -203,8 +203,16 @@ async function retryStuckRefunds(take = 20) {
  * pay them. Depending on a webhook arriving is depending on somebody else's
  * network.
  *
- * So the provider is asked. Only about rows that have had time to resolve, only
- * a bounded number per sweep, and only where the provider gave us a handle.
+ * So the provider is asked. Only about rows that have had time to resolve, and
+ * only a bounded number per sweep.
+ *
+ * It used to ask only about rows where the provider had given us a transfer
+ * code, which quietly excluded the rows that need asking about most: when
+ * `initiateTransfer` fails without saying whether the money moved, there IS no
+ * transfer code -- the reply that would have carried it is what went missing.
+ * Those rows sat PENDING, unchecked, until a person guessed at them. The
+ * reference is ours and `verifyTransfer` takes a reference, so a missing code
+ * was never a reason not to ask.
  *
  * WHAT THIS DELIBERATELY DOES NOT DO: guess. A transfer the provider has no
  * record of is left PENDING and counted, not reversed. "No record" almost
@@ -227,7 +235,6 @@ async function reconcileStuckTransfers(take = 20) {
     where: {
       status: "PENDING",
       rail: "PAYSTACK_TRANSFER",
-      transferCode: { not: null },
       createdAt: { lt: olderThan },
     },
     orderBy: { createdAt: "asc" },
