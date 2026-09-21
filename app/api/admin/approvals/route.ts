@@ -5,6 +5,7 @@ import { notifyCustomer } from "@/lib/notifications";
 import type { ApprovalStatus } from "@prisma/client";
 import { DECLARATION_NOTICE, readDeclarations } from "@/lib/onboarding-declarations";
 import { UPLOAD_NOTICE, readUploads } from "@/lib/onboarding-uploads";
+import { MIN_OVERRIDE_REASON, gateApproval } from "@/lib/onboarding-approval-gate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -134,7 +135,7 @@ export async function POST(req: Request) {
   if (denied) return denied;
   const session = await getAdminSession(req);
 
-  let body: { actor?: string; id?: string; action?: string; note?: string };
+  let body: { actor?: string; id?: string; action?: string; note?: string; override?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -155,10 +156,47 @@ export async function POST(req: Request) {
     return jsonError("A reason is required to reject or suspend an account", 400);
   }
 
+  /**
+   * An approval needs the documents, or a reason it went ahead without them.
+   *
+   * Only `approve` is gated. Reinstating a suspended account restores an
+   * approval that was already made on whatever evidence existed then, and
+   * demanding a fresh upload to lift a suspension would make suspension a
+   * harsher act than it is meant to be.
+   */
+  let noteToStore: string | null = note || null;
+  if (action === "approve") {
+    const applicantUser =
+      actor === "MERCHANT"
+        ? await prisma.vendor.findUnique({
+            where: { id },
+            select: { user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
+          })
+        : await prisma.driver.findUnique({
+            where: { id },
+            select: { user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
+          });
+    if (!applicantUser) return jsonError(actor === "MERCHANT" ? "Merchant not found" : "General not found", 404);
+
+    const verdict = gateApproval({
+      uploads: readUploads(applicantUser.user?.documents, actor),
+      override: body.override === true,
+      note,
+    });
+    if (!verdict.allowed) {
+      return jsonError(verdict.reason, 409, {
+        missingRequired: verdict.missingRequired,
+        requiresOverride: verdict.requiresOverride,
+        minReasonLength: MIN_OVERRIDE_REASON,
+      });
+    }
+    noteToStore = verdict.note;
+  }
+
   try {
     const data = {
       approvalStatus: next,
-      approvalNote: note || null,
+      approvalNote: noteToStore,
       approvalUpdatedAt: new Date(),
       approvedById: session.email || "operator",
     };

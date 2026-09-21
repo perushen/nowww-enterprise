@@ -162,17 +162,35 @@ export default function AdminApprovalsPage() {
     };
   }, [apply]);
 
-  async function act(actor: "MERCHANT" | "DRIVER", id: string, action: string) {
+  /**
+   * An approval blocked on missing documents comes back as a 409 naming them.
+   * Kept per applicant so a blocked approval on one card does not put a warning
+   * on every other card in the queue.
+   */
+  const [blocked, setBlocked] = useState<Record<string, { message: string; canOverride: boolean }>>({});
+
+  async function act(actor: "MERCHANT" | "DRIVER", id: string, action: string, override = false) {
     setBusy(id + action);
     setError(null);
     try {
       const res = await fetch("/api/admin/approvals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor, id, action, note: notes[id] || "" }),
+        body: JSON.stringify({ actor, id, action, note: notes[id] || "", ...(override ? { override: true } : {}) }),
       });
       const data = await res.json();
+      if (res.status === 409 && Array.isArray(data.missingRequired)) {
+        // Not a failure to report at the top of the page: it is this applicant's
+        // state, and the operator can act on it right here.
+        setBlocked((b) => ({ ...b, [id]: { message: data.error, canOverride: true } }));
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "The change was not applied");
+      setBlocked((b) => {
+        const next = { ...b };
+        delete next[id];
+        return next;
+      });
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "The change was not applied");
@@ -183,8 +201,28 @@ export default function AdminApprovalsPage() {
 
   function Actions({ actor, id, status }: { actor: "MERCHANT" | "DRIVER"; id: string; status: Approval }) {
     const approved = status === "APPROVED";
+    const stop = blocked[id];
     return (
       <div className="mt-4 space-y-2">
+        {stop && (
+          <div className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs" role="alert">
+            <p className="font-semibold text-danger">Not approved</p>
+            <p className="mt-1">{stop.message}</p>
+            <p className="mt-1 text-muted">
+              Ask the applicant to upload them, or approve anyway with a reason in the box below. The reason is
+              kept on the account and starts the note, so the next person to look will see it.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              disabled={busy !== null}
+              onClick={() => void act(actor, id, "approve", true)}
+            >
+              Approve without documents
+            </Button>
+          </div>
+        )}
         <label className="sr-only" htmlFor={`note-${id}`}>
           Reason or note
         </label>
@@ -192,7 +230,7 @@ export default function AdminApprovalsPage() {
           id={`note-${id}`}
           value={notes[id] ?? ""}
           onChange={(e) => setNotes((n) => ({ ...n, [id]: e.target.value }))}
-          placeholder="Reason — required to reject or suspend"
+          placeholder="Reason — required to reject, suspend, or approve without documents"
           className="w-full rounded-lg border border-foreground/10 bg-background/40 px-3 py-2 text-sm outline-none focus:border-primary/40"
         />
         <div className="flex flex-wrap gap-2">

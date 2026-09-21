@@ -82,3 +82,23 @@ test("the operator panel does not fetch documents with the queue", () => {
   assert.match(panel, /useState<Document\[\] \| null>\(null\)/, "documents should start unloaded");
   assert.ok(!/useEffect/.test(panel), "the panel loads on demand, not on mount");
 });
+
+/**
+ * The gate has to be reachable from the screen, or it is just a wall.
+ *
+ * A 409 the operator cannot act on would send them looking for a way round it,
+ * and the way round it -- approving with a recorded reason -- is deliberately
+ * the easy path so that nobody needs one.
+ */
+test("the approvals screen can satisfy the document gate rather than only hit it", () => {
+  const page = code(read("app/admin/approvals/page.tsx"));
+  assert.match(page, /override: true/, "the screen can send an override");
+  assert.match(page, /Approve without documents/, "the operator is offered the deliberate path");
+  assert.match(page, /res\.status === 409/, "the block is handled as this applicant's state");
+});
+
+test("the block is per applicant, not one banner over the whole queue", () => {
+  const page = code(read("app/admin/approvals/page.tsx"));
+  // One blocked approval must not put a warning on every other card.
+  assert.match(page, /Record<string, \{ message: string; canOverride: boolean \}>/);
+});
