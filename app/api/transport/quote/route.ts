@@ -7,7 +7,7 @@ import { observed } from "@/lib/observed-route";
 import { ValidationError, only, readJsonObject } from "@/lib/validate";
 import { getErrorReason, logEvent } from "@/lib/observability";
 export const runtime="nodejs";
-const _post = async (req:Request) => {
+const _post = async (req:Request, _context:unknown, requestId:string) => {
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Sign in to get a confirmed quote.",401);
  // Every quote is a billed Mapbox route.
  const limited=await enforceShared(req,"routing",actor.userId,"You have requested a lot of fares. Wait a moment and try again.");if(limited)return limited;
@@ -24,7 +24,7 @@ const _post = async (req:Request) => {
    // database failure would have answered with its own internals. The reason
    // still reaches the log, with the request id, via the observed() wrapper.
    if (e instanceof ValidationError) return jsonError(e.message,400);
-   logEvent("error","transport_quote_failed",{requestId:req.headers.get("x-request-id")??"unknown",route:"/api/transport/quote",reason:getErrorReason(e)});
+   logEvent("error","transport_quote_failed",{requestId,route:"/api/transport/quote",reason:getErrorReason(e)});
    return jsonError("We could not price that trip. Try again in a moment.",400);
  }
 }

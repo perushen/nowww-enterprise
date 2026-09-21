@@ -100,3 +100,40 @@ test("the route context is passed through untouched", async () => {
   );
   assert.deepEqual(await response.json(), { id: "7" });
 });
+
+test("a handler logs under the same id the caller is told to quote", async () => {
+  // Before the id was passed in, a handler wanting its own log line had to read
+  // it back off `req.headers` — and Next's request headers are read-only, so
+  // the wrapper could never put it there. Three handlers were logging
+  // `requestId: "unknown"`, which is the one value that cannot be searched for.
+  const { logEvent } = await import("../lib/observability.js");
+  const handler = observed("/api/thing", async (_req, _ctx, requestId) => {
+    logEvent("error", "handler_said_so", { requestId, route: "/api/thing", reason: "a reason" });
+    return new Response(JSON.stringify({ error: "generic" }), { status: 400 });
+  });
+  const { response, lines } = await capture(() =>
+    Promise.resolve(handler(new Request("https://x/api/thing", { method: "POST" }), {})),
+  );
+
+  const reference = response.headers.get("x-request-id") ?? "";
+  assert.match(reference, /^[0-9a-f-]{36}$/);
+
+  const own = lines.map((l) => JSON.parse(l)).find((l) => l.event === "handler_said_so");
+  assert.ok(own, "the handler's own line was not written");
+  assert.equal(own.requestId, reference, "the log and the reference name different requests");
+  assert.notEqual(own.requestId, "unknown");
+
+  // And the wrapper's line agrees, so one search finds both.
+  const wrapper = lines.map((l) => JSON.parse(l)).find((l) => l.event === "request");
+  assert.equal(wrapper.requestId, reference);
+});
+
+test("a handler that ignores the extra argument still compiles and runs", async () => {
+  // The parameter is additive: nineteen existing handlers take (req) or
+  // (req, ctx) and must keep working untouched.
+  const handler = observed("/api/thing", async (req: Request) => new Response(req.method, { status: 200 }));
+  const { response } = await capture(() =>
+    Promise.resolve(handler(new Request("https://x/api/thing", { method: "POST" }), {})),
+  );
+  assert.equal(await response.text(), "POST");
+});

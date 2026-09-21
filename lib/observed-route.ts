@@ -25,7 +25,18 @@ import { getErrorReason, logEvent, newRequestId } from "@/lib/observability";
  * one pass, untested, across sixty routes is how a release breaks. Routes are
  * adopted where the value is highest and the list grows.
  */
-type Handler<C> = (req: Request, context: C) => Promise<Response> | Response;
+/**
+ * The request id is handed to the handler rather than left on the request.
+ *
+ * A handler that wants to log its own line needs the same id the wrapper is
+ * using, or the log says one thing and the reference shown to the customer says
+ * another. Reading it back off `req.headers` does not work: Next's request
+ * headers are read-only, so the id could only ever be the one the CALLER chose
+ * to send, which is usually none at all -- three handlers were logging
+ * `requestId: "unknown"` for exactly that reason. TypeScript allows a function
+ * to ignore trailing parameters, so every existing handler is unaffected.
+ */
+type Handler<C> = (req: Request, context: C, requestId: string) => Promise<Response> | Response;
 
 /**
  * The context is optional on the way out. Next always supplies one, but a route
@@ -43,7 +54,7 @@ export function observed<C = unknown>(
     const method = req.method;
 
     try {
-      const response = await handler(req, context as C);
+      const response = await handler(req, context as C, requestId);
       // Headers on a NextResponse are mutable; a plain Response's may not be,
       // so fall back to a copy rather than throwing inside the observer.
       try {

@@ -6,7 +6,7 @@ import { observed } from "@/lib/observed-route";
 import { ValidationError, only, readJsonObject } from "@/lib/validate";
 import { getErrorReason, logEvent } from "@/lib/observability";
 export const runtime = "nodejs";
-const _post = async (req: Request) => {
+const _post = async (req: Request, _context: unknown, requestId: string) => {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Sign in to review and place your order.", 401);
   // A delivery quote prices a real road route, which is billed.
@@ -25,7 +25,7 @@ const _post = async (req: Request) => {
     // ep-...-pooler.eu-central-1.aws.neon.tech:5432" — measured, not supposed.
     // The reason still reaches the log with the request id, via observed().
     if (error instanceof CommerceError || error instanceof ValidationError) return jsonError(error.message, 400);
-    logEvent("error", "agent_quote_failed", { requestId: req.headers.get("x-request-id") ?? "unknown", route: "/api/agent/quote", reason: getErrorReason(error) });
+    logEvent("error", "agent_quote_failed", { requestId, route: "/api/agent/quote", reason: getErrorReason(error) });
     return jsonError("We could not price that basket. Try again in a moment.", 400);
   }
 }

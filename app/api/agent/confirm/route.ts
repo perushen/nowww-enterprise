@@ -6,7 +6,7 @@ import { observed } from "@/lib/observed-route";
 import { ValidationError, only, readJsonObject } from "@/lib/validate";
 import { getErrorReason, logEvent } from "@/lib/observability";
 export const runtime = "nodejs";
-const _post = async (req: Request) => {
+const _post = async (req: Request, _context: unknown, requestId: string) => {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Sign in to place your order.", 401);
   try {
@@ -24,7 +24,7 @@ const _post = async (req: Request) => {
     // 409 is kept for both so no shipped client sees a status it has not seen.
     if (error instanceof ValidationError) return jsonError(error.message, 400);
     if (error instanceof CommerceError) return jsonError(error.message, 409);
-    logEvent("error", "agent_confirm_failed", { requestId: req.headers.get("x-request-id") ?? "unknown", route: "/api/agent/confirm", reason: getErrorReason(error) });
+    logEvent("error", "agent_confirm_failed", { requestId, route: "/api/agent/confirm", reason: getErrorReason(error) });
     return jsonError("We could not place that order. Nothing has been charged. Try again in a moment.", 409);
   }
 }
