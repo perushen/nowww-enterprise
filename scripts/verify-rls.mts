@@ -204,6 +204,73 @@ async function main() {
     check("the admin helper is not callable before sign-in", anonBlocked);
 
     await client.end();
+
+    // ---- the single paste, on a database that never saw 001 ---------------
+    // What someone applying this by hand in the dashboard actually does. The
+    // two-file sequence above is the one this repository commits; the combined
+    // file is what a person on a phone is asked to run, so it is executed here
+    // rather than assumed to be equivalent.
+    await admin.query(`drop table if exists public.profiles cascade`);
+    await admin.query(`drop function if exists public.is_admin()`);
+    await admin.query(`drop function if exists public.my_role()`);
+    await admin.query(`drop function if exists public.handle_new_user() cascade`);
+
+    const onePaste = readFileSync(new URL("../supabase/APPLY_IN_DASHBOARD.sql", import.meta.url), "utf8");
+    let pasteFailed = "";
+    try {
+      await admin.query(onePaste);
+    } catch (err) {
+      pasteFailed = (err as Error).message;
+    }
+    check("the dashboard file applies to a database that never saw 001", !pasteFailed, pasteFailed);
+
+    // Running it twice is the other thing a person will do.
+    let secondRun = "";
+    try {
+      await admin.query(onePaste);
+    } catch (err) {
+      secondRun = (err as Error).message;
+    }
+    check("and applying it a second time changes nothing and raises nothing", !secondRun, secondRun);
+
+    const after = new Client({ connectionString: process.env.DATABASE_URL });
+    await after.connect();
+    await after.query(`insert into auth.users (id, email) values ($1,$2) on conflict (id) do nothing`,
+      [ALICE, "alice@example.invalid"]);
+
+    let readsOwnRow = false;
+    await after.query("begin");
+    await asUser(after, ALICE, async () => {
+      try {
+        await after.query("select id from public.profiles where id = $1", [ALICE]);
+        readsOwnRow = true;
+      } catch {
+        readsOwnRow = false;
+      }
+    });
+    await after.query("rollback");
+    // The whole point: after the single paste, an ordinary sign-in can read its
+    // own profile rather than hitting infinite recursion.
+    check("and a non-admin can then read their own profile", readsOwnRow);
+
+    const helpers = await after.query(
+      `select p.proname,
+              has_function_privilege('anon', p.oid, 'execute') as anon,
+              has_function_privilege('authenticated', p.oid, 'execute') as authed
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname in ('is_admin','my_role')
+        order by p.proname`,
+    );
+    check("both helpers exist after the single paste", helpers.rows.length === 2,
+      `found ${helpers.rows.map((r) => r.proname).join(", ") || "none"}`);
+    check("and neither is callable before sign-in",
+      helpers.rows.every((r) => r.anon === false),
+      helpers.rows.map((r) => `${r.proname} anon=${r.anon}`).join(", "));
+    check("while a signed-in caller can call both",
+      helpers.rows.every((r) => r.authed === true),
+      helpers.rows.map((r) => `${r.proname} authenticated=${r.authed}`).join(", "));
+
+    await after.end();
   } finally {
     await admin.query(`drop table if exists public.profiles cascade`);
     await admin.query(`drop function if exists public.is_admin()`);
