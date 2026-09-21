@@ -437,7 +437,7 @@ try {
   });
   created.products.push(payProduct.id);
 
-  async function payableOrder(suffix: string, status: "PENDING" | "COMPLETED", goodsCents: number) {
+  async function payableOrder(suffix: string, status: "PENDING" | "COMPLETED" | "CANCELLED", goodsCents: number) {
     const id = `${tag}-pay-${suffix}`;
     const b = await prisma.booking.create({
       data: {
@@ -472,6 +472,31 @@ try {
   eq("an order still in progress is still owed", owed.owedCents, 42_000);
   eq("but is reported as unsettled", owed.unsettledCents, 12_000);
   eq("so only the delivered part is ready", owed.readyCents, 30_000);
+
+  /**
+   * CANCELLING AN ORDER MUST NOT MAKE ITS MONEY PAYABLE.
+   *
+   * Allocations are posted when money arrives, not when the service completes,
+   * so a paid order that is cancelled still carries the merchant's goods value.
+   * Its reversal is posted only when a refund PROCESSES. Before this was fixed,
+   * cancelling moved the goods value out of "unsettled" and straight into
+   * "ready" -- so the platform offered a merchant money it was at that moment
+   * trying to return to the customer. Measured: R0 ready before the
+   * cancellation, R150 after.
+   */
+  await payableOrder("cancelled", "CANCELLED", 9_000);
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("a cancelled order is still allocated", owed.owedCents, 51_000);
+  eq("and is held back, because its refund has not cleared", owed.unsettledCents, 21_000);
+  eq("so cancelling does not make money payable", owed.readyCents, 30_000);
+
+  // And once the refund clears, the reversal nets it to zero on its own, so the
+  // hold releases itself rather than needing anything to remember it.
+  await ledger.postFullRefundReversal(`${tag}-pay-cancelled`, "Cancellation refund");
+  owed = await payouts.owedToMerchant(payVendor.id);
+  eq("a refunded cancellation leaves nothing owed for it", owed.owedCents, 42_000);
+  eq("and nothing held for it", owed.unsettledCents, 12_000);
+  eq("and the rest is unaffected", owed.readyCents, 30_000);
 
   // An operator records the EFT they actually made.
   await payouts.recordPayout({
