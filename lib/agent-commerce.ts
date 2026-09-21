@@ -5,6 +5,27 @@ import { generateOtp } from "@/lib/otp";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent } from "@/lib/booking-events";
 
+/**
+ * A message this module wrote for the customer to read.
+ *
+ * Everything else that escapes here is a fault: a database that cannot be
+ * reached, a missing secret, a bug. Those messages are for the log, not for the
+ * caller — before this existed, `prepareQuote` failing on the catalogue query
+ * answered a signed-in caller with "Can't reach database server at
+ * ep-...-pooler.eu-central-1.aws.neon.tech:5432", which names our database host
+ * to anyone who can hold an account. The routes show the message of a
+ * CommerceError and replace anything else with a generic line.
+ *
+ * Deliberately a marker and nothing more: it carries no status, so adopting it
+ * could not change the status any route already returns.
+ */
+export class CommerceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CommerceError";
+  }
+}
+
 export type CommerceProduct = {
   id: string;
   name: string;
@@ -53,10 +74,10 @@ async function eligibleCommerceProducts(productIds?: string[]): Promise<Commerce
     });
 }
 export function validateBasket(value: unknown): BasketItem[] {
-  if (!Array.isArray(value) || !value.length || value.length > 20) throw new Error("Choose 1–20 products");
+  if (!Array.isArray(value) || !value.length || value.length > 20) throw new CommerceError("Choose 1–20 products");
   const seen = new Set<string>();
   return value.map(item => {
-    if (!item || typeof item.productId !== "string" || item.productId.length > 100 || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20 || seen.has(item.productId)) throw new Error("Invalid basket quantities");
+    if (!item || typeof item.productId !== "string" || item.productId.length > 100 || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20 || seen.has(item.productId)) throw new CommerceError("Invalid basket quantities");
     seen.add(item.productId);
     return { productId: item.productId, quantity: item.quantity };
   });
@@ -66,11 +87,11 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
   const catalogue = await eligibleCommerceProducts(basket.map((item) => item.productId));
   const selected = basket.map(item => {
     const product = catalogue.find(p => p.id === item.productId);
-    if (!product) throw new Error("A product is no longer available. Update your basket.");
+    if (!product) throw new CommerceError("A product is no longer available. Update your basket.");
     return { ...item, product };
   });
   const first = selected[0].product;
-  if (selected.some(i => i.product.vendorId !== first.vendorId || commerceType(i.product.category) !== commerceType(first.category))) throw new Error("Checkout supports one merchant and category at a time.");
+  if (selected.some(i => i.product.vendorId !== first.vendorId || commerceType(i.product.category) !== commerceType(first.category))) throw new CommerceError("Checkout supports one merchant and category at a time.");
   const items = selected.map(i => ({ productId: i.productId, quantity: i.quantity, name: i.product.name, unitCents: i.product.priceCents }));
   // Carried on the quote so confirmation and checkout act on the same facts the
   // customer was shown, rather than re-reading a row that may have changed.
@@ -78,12 +99,12 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
   const servedHot = selected.some(i => i.product.servedHot);
   const indicativePricing = selected.some(i => !i.product.priceConfirmed);
   const totalCents = items.reduce((sum, item) => sum + item.quantity * item.unitCents, 0);
-  if (totalCents > 10000000) throw new Error("Basket exceeds checkout limit");
+  if (totalCents > 10000000) throw new CommerceError("Basket exceeds checkout limit");
   if (destination) {
     const { validPlace, roadRoute, transportFare, testTransportMode } = await import("@/lib/transport");
     const vendor = await prisma.vendor.findUnique({where:{id:first.vendorId},include:{user:{select:{address:true}}}});
     const savedPickup = vendor?.user.address;
-    if (!validPlace(savedPickup)) throw new Error("This merchant has not configured a delivery pickup address.");
+    if (!validPlace(savedPickup)) throw new CommerceError("This merchant has not configured a delivery pickup address.");
     const pickup = { address: savedPickup.address, lat: savedPickup.lat, lng: savedPickup.lng };
     const route = await roadRoute(pickup,destination);
     const deliveryCents = transportFare(route,"go","DELIVERY");
@@ -101,34 +122,34 @@ export function signQuote(quote: CommerceQuote) {
   return payload + "." + createHmac("sha256", quoteKey()).update(payload).digest("base64url");
 }
 export function verifyQuote(token: unknown, userId: string): CommerceQuote {
-  if (typeof token !== "string" || token.length > 16000) throw new Error("Invalid quote");
+  if (typeof token !== "string" || token.length > 16000) throw new CommerceError("Invalid quote");
   const [payload, signature, extra] = token.split(".");
-  if (!payload || !signature || extra) throw new Error("Invalid quote");
+  if (!payload || !signature || extra) throw new CommerceError("Invalid quote");
   const expected = createHmac("sha256", quoteKey()).update(payload).digest();
   const actual = Buffer.from(signature, "base64url");
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) throw new Error("Invalid quote");
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) throw new CommerceError("Invalid quote");
   const quote = JSON.parse(Buffer.from(payload, "base64url").toString()) as CommerceQuote;
-  if (quote.userId !== userId) throw new Error("This quote belongs to another account");
-  if (quote.expiresAt <= Date.now()) throw new Error("Quote expired. Review your basket again.");
+  if (quote.userId !== userId) throw new CommerceError("This quote belongs to another account");
+  if (quote.expiresAt <= Date.now()) throw new CommerceError("Quote expired. Review your basket again.");
   return quote;
 }
 export async function confirmQuote(quote: CommerceQuote) {
   const id = "noah_" + quote.id;
   const existing = await prisma.booking.findUnique({ where: { id } });
   if (existing) {
-    if (existing.userId !== quote.userId) throw new Error("Order unavailable");
-    if (["CANCELLED", "COMPLETED"].includes(existing.status)) throw new Error("Order is closed");
+    if (existing.userId !== quote.userId) throw new CommerceError("Order unavailable");
+    if (["CANCELLED", "COMPLETED"].includes(existing.status)) throw new CommerceError("Order is closed");
     return existing;
   }
   const fresh = await prepareQuote(quote.userId, quote.items);
-  if (Boolean(fresh.proposalOnly) !== Boolean(quote.proposalOnly) || Boolean(fresh.indicativePricing) !== Boolean(quote.indicativePricing) || (quote.fulfillment === "collection" && fresh.testMode !== quote.testMode) || fresh.vendorId !== quote.vendorId || fresh.type !== quote.type || JSON.stringify(fresh.items) !== JSON.stringify(quote.items) || fresh.totalCents + (quote.deliveryCents || 0) !== quote.totalCents) throw new Error("Catalogue changed. Review the updated prices before ordering.");
+  if (Boolean(fresh.proposalOnly) !== Boolean(quote.proposalOnly) || Boolean(fresh.indicativePricing) !== Boolean(quote.indicativePricing) || (quote.fulfillment === "collection" && fresh.testMode !== quote.testMode) || fresh.vendorId !== quote.vendorId || fresh.type !== quote.type || JSON.stringify(fresh.items) !== JSON.stringify(quote.items) || fresh.totalCents + (quote.deliveryCents || 0) !== quote.totalCents) throw new CommerceError("Catalogue changed. Review the updated prices before ordering.");
   if (quote.fulfillment === "delivery") {
     const { validPlace, nearbyDrivers, testTransportMode } = await import("@/lib/transport");
-    if (!validPlace(quote.pickup) || !validPlace(quote.dropoff) || quote.testMode !== testTransportMode()) throw new Error("Request a new delivery quote.");
+    if (!validPlace(quote.pickup) || !validPlace(quote.dropoff) || quote.testMode !== testTransportMode()) throw new CommerceError("Request a new delivery quote.");
     const merchant = await prisma.vendor.findUnique({where:{id:quote.vendorId},include:{user:{select:{address:true}}}});
     const currentPickup = merchant?.user.address;
-    if (!validPlace(currentPickup) || currentPickup.address !== quote.pickup.address || currentPickup.lat !== quote.pickup.lat || currentPickup.lng !== quote.pickup.lng) throw new Error("Merchant pickup address changed. Request a new quote.");
-    if (!(await nearbyDrivers(quote.pickup)).length) throw new Error("No nearby General is available for delivery. Try again shortly.");
+    if (!validPlace(currentPickup) || currentPickup.address !== quote.pickup.address || currentPickup.lat !== quote.pickup.lat || currentPickup.lng !== quote.pickup.lng) throw new CommerceError("Merchant pickup address changed. Request a new quote.");
+    if (!(await nearbyDrivers(quote.pickup)).length) throw new CommerceError("No nearby General is available for delivery. Try again shortly.");
   }
   // The signed quote ID is also the booking key: concurrent retries cannot create duplicate orders.
   // A checkout must never see a booking whose immutable basket failed to save.
