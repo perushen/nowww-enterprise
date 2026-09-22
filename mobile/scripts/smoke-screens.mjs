@@ -25,7 +25,7 @@
  * screens, so CI can gate on it.
  */
 import { chromium } from "playwright-core";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -40,11 +40,9 @@ const BASE = process.env.SMOKE_BASE || "http://localhost:8081";
 function findChromium() {
   if (process.env.SMOKE_CHROMIUM) return process.env.SMOKE_CHROMIUM;
   /**
-   * Every place Playwright actually puts browsers, in preference order.
-   * PLAYWRIGHT_BROWSERS_PATH when a host sets one; this container's shared
-   * directory; and the per-user cache, which is where a GitHub runner puts
-   * them and which the first version of this missed entirely -- so CI reported
-   * "No Chromium found" on a machine that had just downloaded one.
+   * Every place Playwright actually puts browsers. PLAYWRIGHT_BROWSERS_PATH
+   * when a host sets one; this container's shared directory; and the per-user
+   * cache, which is where a GitHub runner puts them.
    */
   const home = process.env.HOME || homedir();
   const roots = [
@@ -54,28 +52,51 @@ function findChromium() {
     join(home, "Library", "Caches", "ms-playwright"),
   ].filter((r) => r && existsSync(r));
   if (!roots.length) return undefined;
+
+  /**
+   * The binary is searched for by name rather than at a known path, because
+   * the path is not stable. Playwright build 1194 ships chrome-linux/chrome
+   * and chrome-linux/headless_shell; build 1243 ships chrome-linux64/chrome
+   * and chrome-headless-shell-linux64/chrome-headless-shell. Hardcoding
+   * either layout passes on whichever machine happens to have it and fails on
+   * the other -- which is exactly what happened: two green local runs against
+   * 1194, two red CI runs against 1243, with the same code.
+   */
+  const NAMES = ["chrome", "headless_shell", "chrome-headless-shell"];
   const build = (name) => Number(name.split("-").pop()) || 0;
-  // Newest first: several builds accumulate as Playwright is upgraded, and
-  // directory order is not version order.
+  const executable = (path) => {
+    try { return statSync(path).isFile(); } catch { return false; }
+  };
+
+  /** One level down from a browser directory, which is where all layouts put it. */
+  const binaryIn = (dir) => {
+    let children;
+    try { children = readdirSync(dir, { withFileTypes: true }); } catch { return undefined; }
+    for (const child of children) {
+      if (!child.isDirectory()) continue;
+      for (const name of NAMES) {
+        const candidate = join(dir, child.name, name);
+        if (executable(candidate)) return candidate;
+      }
+    }
+    return undefined;
+  };
+
+  // Newest build first, and full Chromium before the headless shell -- which
+  // runs this perfectly well, so it is a fallback rather than a failure.
   const entries = roots
     .flatMap((root) => readdirSync(root).map((name) => ({ root, name })))
     .sort((a, b) => build(b.name) - build(a.name));
-  // Full Chromium if it is there. `playwright install chromium` may provide
-  // only the headless shell, which runs this perfectly well, so that is a
-  // fallback rather than a failure -- otherwise CI reports "no Chromium found"
-  // on a machine that has one.
-  for (const [prefix, ...parts] of [
-    ["chromium-", "chrome-linux", "chrome"],
-    ["chromium_headless_shell-", "chrome-linux", "headless_shell"],
-  ]) {
+  for (const prefix of ["chromium-", "chromium_headless_shell-"]) {
     for (const { root, name } of entries) {
       if (!name.startsWith(prefix)) continue;
-      const bin = join(root, name, ...parts);
-      if (existsSync(bin)) return bin;
+      const bin = binaryIn(join(root, name));
+      if (bin) return bin;
     }
   }
   return undefined;
 }
+
 
 /** Every route the router exposes. One page each: a screen that cannot render
  *  on its own is a screen that cannot be demonstrated. */
