@@ -7,6 +7,7 @@ import { pilotConfig, chatConfig, chatAttachmentsEnabled } from "@/lib/pilot-con
 import { rewardsConfig } from "@/lib/rewards/config";
 import { deliveryHealth } from "@/lib/push/queue";
 import { lastWebhookAt } from "@/lib/webhook-receipt";
+import { otpChannelsAvailable } from "@/lib/messaging/otp-delivery";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -141,8 +142,19 @@ export async function GET() {
         : []),
   ];
 
+  /**
+   * Advisory rather than blocking, for now. Nothing in the platform sends a
+   * one-time code yet -- the handover code is shown to the customer on their
+   * own order -- so a missing channel costs nothing today. It becomes blocking
+   * the moment anything depends on a code arriving.
+   */
+  const otpChannels = otpChannelsAvailable();
+
   /** Worth saying, and not a reason to hold a release. */
   const advisory: string[] = [
+    ...(otpChannels.length === 0
+      ? ["No message channel is configured — a one-time code cannot be delivered to anyone, so any flow that needs one will fail"]
+      : []),
     ...(paymentMode() === "test"
       ? ["The selected payment key is a test key — checkout completes but no real money moves"]
       : []),
@@ -170,6 +182,7 @@ export async function GET() {
   const enterprise = {
     adminLocked: !publicAdmin,
     stripeWebhookConfigured: stripeWebhook,
+    otpChannels,
     paystackWebhookProven: webhookProven,
     paystackWebhookLastAt: webhookLastAt,
     liveNotifications: {
