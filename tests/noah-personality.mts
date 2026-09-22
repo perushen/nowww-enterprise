@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import ts from "typescript";
 import { detectGravity, gravityInstruction, NOAH_PERSONALITY } from "@/lib/tone";
 import { detectSafety } from "@/lib/safety";
 import { plainReply, systemFor } from "@/lib/ai/noah";
@@ -130,4 +133,53 @@ test("removing the formatting does not damage the sentence", () => {
   ]) {
     assert.equal(plainReply(line), line, line);
   }
+});
+
+test("there is one Noah, not one per endpoint", () => {
+  // Noah's character was written out three times: the live reasoning prompt,
+  // the suggestions endpoint, and a lib/noah.ts nobody imported that described
+  // a different person entirely -- "warm, polished, efficient" -- and offered
+  // HOTEL and FLIGHT bookings this platform cannot dispatch. Dead code that
+  // asserts a personality is worse than dead code, because the next person
+  // reads it and believes it.
+  //
+  // So: every prompt that tells a model it is Noah interpolates the one
+  // disposition. Checked inside the template literal rather than anywhere in
+  // the file, because a leftover import satisfies a search for the name while
+  // the prompt below it says something else entirely -- which is exactly how
+  // the first version of this test passed with the drift planted.
+  const files = execFileSync("git", ["ls-files", "app", "lib"],
+    { encoding: "utf8" }).split("\n").filter(f => f.endsWith(".ts"));
+  const prompts: string[] = [];
+  const adrift: string[] = [];
+
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    if (!text.includes("You are Noah")) continue;
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node) => {
+      const isTemplate = ts.isTemplateExpression(node)
+        || ts.isNoSubstitutionTemplateLiteral(node);
+      if (isTemplate && node.getText(source).includes("You are Noah")) {
+        const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+        const where = `${file}:${line + 1}`;
+        prompts.push(where);
+        // The disposition has to be substituted INTO this prompt.
+        const carries = ts.isTemplateExpression(node)
+          && node.templateSpans.some(span => ts.isIdentifier(span.expression)
+            && span.expression.text === "NOAH_PERSONALITY");
+        if (!carries) adrift.push(where);
+        return;
+      }
+      node.forEachChild(visit);
+    };
+    visit(source);
+  }
+
+  assert.ok(prompts.length >= 2,
+    "expected to find Noah's prompts; the check has stopped looking at them");
+  assert.deepEqual(adrift, [],
+    "these tell a model it is Noah without interpolating the one disposition,"
+    + ` so his character will drift between them:\n  ${adrift.join("\n  ")}\n`
+    + 'import NOAH_PERSONALITY from "@/lib/tone" and put ${NOAH_PERSONALITY} in the prompt');
 });

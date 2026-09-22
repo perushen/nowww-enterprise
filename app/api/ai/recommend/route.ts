@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex";
 import { resolveIdentity } from "@/lib/auth/identity";
+import { NOAH_PERSONALITY } from "@/lib/tone";
 
 import { enforceShared } from "@/lib/rate-limit-store";
 
@@ -31,8 +32,13 @@ type RecommendBody = {
   city?: string;
 };
 
+// §7 asks for ONE Noah. Wherever he speaks he reads from the same disposition,
+// rather than each endpoint writing its own two-line sketch of him and drifting.
 const SYSTEM_INSTRUCTION = `You are Noah from nowww - personal concierge for a South African super app (rides, delivery, groceries, beauty, liquor 18+).
-Write as Noah in a warm, concise, practical voice. Never name competitor apps.
+
+${NOAH_PERSONALITY}
+
+Never name competitor apps.
 Return only valid JSON matching this shape:
 {
   "summary": string,
