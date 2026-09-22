@@ -40,10 +40,23 @@ function findChromium() {
   if (process.env.SMOKE_CHROMIUM) return process.env.SMOKE_CHROMIUM;
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || "/opt/pw-browsers";
   if (!existsSync(root)) return undefined;
-  for (const entry of readdirSync(root)) {
-    if (!entry.startsWith("chromium-")) continue;
-    const bin = join(root, entry, "chrome-linux", "chrome");
-    if (existsSync(bin)) return bin;
+  const build = (name) => Number(name.split("-").pop()) || 0;
+  // Newest first: several builds accumulate as Playwright is upgraded, and
+  // directory order is not version order.
+  const entries = readdirSync(root).sort((a, b) => build(b) - build(a));
+  // Full Chromium if it is there. `playwright install chromium` may provide
+  // only the headless shell, which runs this perfectly well, so that is a
+  // fallback rather than a failure -- otherwise CI reports "no Chromium found"
+  // on a machine that has one.
+  for (const [prefix, ...parts] of [
+    ["chromium-", "chrome-linux", "chrome"],
+    ["chromium_headless_shell-", "chrome-linux", "headless_shell"],
+  ]) {
+    for (const entry of entries) {
+      if (!entry.startsWith(prefix)) continue;
+      const bin = join(root, entry, ...parts);
+      if (existsSync(bin)) return bin;
+    }
   }
   return undefined;
 }

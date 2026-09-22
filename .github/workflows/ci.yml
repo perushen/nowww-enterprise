@@ -211,3 +211,27 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
+      # Typecheck passed for months while the app could not start at all:
+      # tsc reads types, and what was broken was a package resolution Metro
+      # only discovers when it bundles. A bundle proves the app can start; the
+      # screens smoke proves each one can mount. Neither is visible to tsc.
+      - name: Install Chromium for the screen smoke
+        run: npx playwright-core install --with-deps chromium
+      - name: Bundle and open every screen
+        run: |
+          set -euo pipefail
+          npx expo start --web --port 8081 --clear > /tmp/metro.log 2>&1 &
+          # Metro serves the page before it can serve a bundle, so this waits
+          # for the port and the smoke run does the real work.
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:8081/ && break
+            sleep 5
+          done
+          curl -sf -o /dev/null http://localhost:8081/ || { echo "Metro never came up:"; tail -40 /tmp/metro.log; exit 1; }
+          node scripts/smoke-screens.mjs
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+      - name: Metro log on failure
+        if: failure()
+        run: tail -100 /tmp/metro.log || true
