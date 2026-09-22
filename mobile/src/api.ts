@@ -26,34 +26,14 @@ export const API_BASE = resolveApiBase();
  * been doing it properly all along.
  */
 
-export async function recommend(prompt: string, location = "Durban") {
-  const res = await fetch(`${API_BASE}/api/ai/recommend`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      userLocation: location,
-      city: "Durban",
-      preferences: [prompt],
-    }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "AI request failed");
-  return data;
-}
-
 /**
  * A ride is priced by the server, from a real route.
  *
- * `createBooking` used to POST straight to /api/bookings with a fare this app
- * had decided on -- `const estimate = 89`, the same number for every trip. The
- * server stopped accepting that a while ago and now answers "orders are created
- * from a reviewed quote", so the two main customer actions in this app had
- * simply stopped working. The invented fare is the worse half: a price the
- * platform did not calculate is a price it cannot honour.
- *
- * So: quote, show the customer what it actually costs, and confirm what they
- * saw. The token carries the price, which is why the fare cannot be edited
- * between the two calls.
+ * The ride screen used to decide the fare itself -- `const estimate = 89`, the
+ * same number for every trip -- and post it. A price the platform did not
+ * calculate is a price it cannot honour, so it quotes, shows what it actually
+ * costs, and confirms what the customer saw. The price travels in the token,
+ * which is why it cannot be edited between the two calls.
  */
 export type RideQuote = {
   token: string;
@@ -322,5 +302,74 @@ export async function acknowledgeOrder(bookingId: string, action: "prepare" | "r
   return request<{ ok: boolean }>("/api/vendors/orders/ack", {
     method: "POST",
     body: JSON.stringify({ bookingId, action }),
+  });
+}
+
+/**
+ * Noah, doing what Noah does on the platform.
+ *
+ * This app used to call /api/ai/recommend and render the prose it returned.
+ * That is a conversation, not an agent: somebody asked for help planning
+ * dinner, got a nicely written paragraph, and then had to go and find the
+ * items themselves. The platform's Noah proposes from the real catalogue,
+ * prices it, and can place the order.
+ *
+ * Three steps, and the middle one is why the first cannot charge anybody:
+ *
+ *   ask      Noah proposes real products, by id, from the real catalogue
+ *   quote    the server prices those ids and signs the result
+ *   confirm  the signed quote becomes an order
+ *
+ * A proposal is never a booking. The price is set when the server quotes it,
+ * and it travels in a token, so nothing between the proposal and the
+ * confirmation can change what is charged -- including Noah.
+ */
+export type NoahPick = { productId: string; quantity: number };
+
+export type NoahProposal = {
+  reply: string;
+  products: Array<{ id: string; name: string; price: number; merchant?: string }>;
+  picks?: NoahPick[];
+  needsClarification?: boolean;
+  catalogueAvailable?: boolean;
+  mode?: string;
+};
+
+/** Anonymous by design: browsing and asking do not need an account. */
+export async function askNoah(message: string) {
+  const res = await fetch(`${API_BASE}/api/agent/order`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || "Noah could not answer that");
+  return data as NoahProposal;
+}
+
+export type BasketQuote = {
+  token: string;
+  totalCents: number;
+  merchant: string;
+  items: Array<{ name: string; quantity: number; unitCents: number }>;
+};
+
+export async function quoteBasket(input: {
+  items: NoahPick[];
+  fulfillment: "delivery" | "collection";
+  destination?: { address: string; lat: number; lng: number };
+}) {
+  const data = await request<{
+    token: string;
+    quote: { totalCents: number; merchant: string; items: BasketQuote["items"] };
+  }>("/api/agent/quote", { method: "POST", body: JSON.stringify(input) });
+  return { token: data.token, ...data.quote } as BasketQuote;
+}
+
+/** Confirm exactly the basket that was priced. */
+export async function confirmBasket(token: string) {
+  return request<{ bookingId: string; paymentStatus: string }>("/api/agent/confirm", {
+    method: "POST",
+    body: JSON.stringify({ token, confirmed: true }),
   });
 }

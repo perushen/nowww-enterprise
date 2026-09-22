@@ -13,12 +13,33 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { colors, intents } from "../src/theme";
-import { recommend } from "../src/api";
+import {
+  askNoah, quoteBasket, confirmBasket,
+  type NoahProposal, type BasketQuote,
+} from "../src/api";
 
+/**
+ * Noah, as the platform's Noah rather than a chat window.
+ *
+ * This screen used to call /api/ai/recommend and render the prose it returned.
+ * That is a conversation, not an agent: somebody asked for help planning
+ * dinner, got a nicely written paragraph, and then had to go and find the
+ * items themselves. It is the front door of an app named after doing things
+ * for people, and it could not do one.
+ *
+ * It now runs the platform's own chain -- propose, quote, confirm -- so what
+ * Noah suggests is a real basket from real merchants at real prices, and the
+ * confirm button places an actual order.
+ *
+ * A proposal is never a booking. The price is set when the server quotes it
+ * and travels in a signed token, so nothing between the suggestion and the
+ * confirmation can change what is charged, Noah included.
+ */
 export default function HomeScreen() {
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
+  const [proposal, setProposal] = useState<NoahProposal | null>(null);
+  const [quote, setQuote] = useState<BasketQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function run(text: string) {
@@ -26,24 +47,46 @@ export default function HomeScreen() {
     if (!q) return;
     setLoading(true);
     setError(null);
-    setResult(null);
+    setProposal(null);
+    setQuote(null);
     try {
-      const data = await recommend(q);
-      const rec = data.recommendations;
-      if (typeof rec === "string") setResult(rec);
-      else if (rec?.summary) {
-        setResult(
-          [
-            rec.summary,
-            ...(rec.recommendations ?? []).map(
-              (r: { title?: string; reason?: string; etaMinutes?: number }) =>
-                `• ${r.title ?? "Option"}${r.etaMinutes ? ` (~${r.etaMinutes}m)` : ""}${r.reason ? `: ${r.reason}` : ""}`,
-            ),
-          ].join("\n"),
-        );
-      } else setResult(JSON.stringify(rec, null, 2));
+      setProposal(await askNoah(q));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
+      setError(e instanceof Error ? e.message : "Noah could not answer that");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function priceIt() {
+    if (!proposal?.picks?.length) return;
+    setLoading(true);
+    setError(null);
+    try {
+      // Collection, because a delivery address is a thing this screen does not
+      // have and guessing one would price the wrong trip.
+      setQuote(await quoteBasket({ items: proposal.picks, fulfillment: "collection" }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That basket could not be priced");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function placeIt() {
+    if (!quote) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const { bookingId } = await confirmBasket(quote.token);
+      setProposal(null);
+      setQuote(null);
+      setPrompt("");
+      // Straight to payment, for the same reason a confirmed ride goes there:
+      // an order nobody pays for is an order nobody prepares.
+      router.push({ pathname: "/checkout", params: { bookingId } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That order could not be placed");
     } finally {
       setLoading(false);
     }
@@ -103,25 +146,58 @@ export default function HomeScreen() {
           ))}
         </ScrollView>
 
-        {(result || error) && (
+        {error ? (
           <View style={styles.card}>
-            <Text style={styles.cardLabel}>AI recommendations</Text>
-            {error ? (
-              <Text style={styles.error}>{error}</Text>
-            ) : (
-              <Text style={styles.result}>{result}</Text>
-            )}
-            <Pressable style={styles.cta} onPress={() => router.push("/ride")}>
-              <Text style={styles.ctaText}>Book a ride</Text>
-            </Pressable>
+            <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
+              {error}
+            </Text>
           </View>
-        )}
+        ) : null}
+
+        {proposal ? (
+          <View style={styles.card}>
+            <Text style={styles.result}>{proposal.reply}</Text>
+
+            {proposal.products.length ? (
+              <View style={styles.picks}>
+                {proposal.products.map((p) => (
+                  <View key={p.id} style={styles.pick}>
+                    <Text style={styles.pickName}>{p.name}</Text>
+                    <Text style={styles.pickPrice}>R {p.price.toFixed(2)}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            {/* Nothing here is ordered until the server has priced it and the
+                customer has said yes to that price. */}
+            {quote ? (
+              <>
+                <Text style={styles.cardLabel}>
+                  {quote.merchant} · collection
+                </Text>
+                <Text style={styles.total}>R {(quote.totalCents / 100).toFixed(2)}</Text>
+                <Pressable style={styles.cta} onPress={() => void placeIt()} disabled={loading}>
+                  {loading ? <ActivityIndicator color="#000" /> : <Text style={styles.ctaText}>Place this order</Text>}
+                </Pressable>
+                <Pressable style={styles.secondary} onPress={() => setQuote(null)} accessibilityRole="button">
+                  <Text style={styles.secondaryText}>Not this</Text>
+                </Pressable>
+              </>
+            ) : proposal.picks?.length ? (
+              <Pressable style={styles.cta} onPress={() => void priceIt()} disabled={loading}>
+                {loading ? <ActivityIndicator color="#000" /> : <Text style={styles.ctaText}>Price this basket</Text>}
+              </Pressable>
+            ) : proposal.needsClarification ? (
+              <Text style={styles.cardLabel}>Tell Noah a bit more and he will put a basket together.</Text>
+            ) : null}
+          </View>
+        ) : null}
 
         <View style={styles.grid}>
           {[
             { label: "Feed", route: "/feed" as const },
             { label: "Ride", route: "/ride" as const },
-            { label: "Offers", route: "/offers" as const },
             { label: "Orders", route: "/orders" as const },
           ].map((item) => (
             <Pressable
@@ -216,6 +292,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   ctaText: { color: "#000", fontWeight: "700" },
+  picks: { gap: 6, marginTop: 10 },
+  pick: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  pickName: { color: colors.text, fontSize: 15, flexShrink: 1, paddingRight: 12 },
+  pickPrice: { color: colors.muted, fontSize: 15 },
+  total: { color: colors.primary, fontSize: 26, fontWeight: "700", marginTop: 6 },
+  secondary: {
+    minHeight: 48, alignItems: "center", justifyContent: "center", marginTop: 6,
+  },
+  secondaryText: { color: colors.muted, fontSize: 15 },
   grid: {
     marginTop: 24,
     flexDirection: "row",
