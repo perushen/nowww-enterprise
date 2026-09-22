@@ -1,4 +1,5 @@
-import { Tabs } from "expo-router";
+import { Link, Tabs } from "expo-router";
+import { Pressable } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../src/theme";
@@ -38,8 +39,37 @@ export default function RootLayout() {
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.muted,
           sceneStyle: { backgroundColor: colors.bg },
+          /**
+           * Account lives in the header rather than the tab bar.
+           *
+           * There are already nine tabs. On a 390pt phone a tenth leaves each
+           * one about 39pt wide, under the 48pt that makes a target reliably
+           * hittable -- so adding it to the bar would have made every tab
+           * harder to hit in order to reach one screen. A header icon is on
+           * every screen and costs the bar nothing.
+           */
+          headerRight: () => (
+            <Link href="/account" asChild>
+              <Pressable
+                hitSlop={12}
+                style={{ paddingHorizontal: 16 }}
+                accessibilityRole="button"
+                accessibilityLabel="Your account"
+              >
+                <Ionicons name="person-circle-outline" size={28} color={colors.text} />
+              </Pressable>
+            </Link>
+          ),
         }}
       >
+        <Tabs.Screen
+          name="account"
+          options={{
+            title: "Your account",
+            // Routable and reachable from the header, deliberately not a tab.
+            href: null,
+          }}
+        />
         <Tabs.Screen
           name="index"
           options={{
