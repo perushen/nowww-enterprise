@@ -11,6 +11,7 @@ import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { useSession, apiFetch } from "@/lib/store";
 import { MERCHANT_CATEGORIES, MAX_DESCRIPTION } from "@/lib/merchant-validation";
 import { AISLES } from "@/lib/aisles";
+import { ProductPhoto } from "@/components/merchant/product-photo";
 import { formatZar } from "@/lib/utils";
 
 const nav = [
@@ -27,6 +28,7 @@ type Product = {
   available: boolean;
   description?: string | null;
   aisle?: string | null;
+  imageUrl?: string | null;
 };
 
 type Notif = {
@@ -543,6 +545,9 @@ function MerchantDashboard() {
                     >
                       {p.available ? "Hide" : "Show"}
                     </Button>
+                  </div>
+                  <div className="basis-full">
+                    <ProductPhoto productId={p.id} imageUrl={p.imageUrl} onChanged={refresh} />
                   </div>
                 </li>
               ))}
