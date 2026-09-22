@@ -1,5 +1,6 @@
 import type { CommerceProduct } from "@/lib/agent-commerce";
 import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex";
+import { detectGravity, gravityInstruction, NOAH_PERSONALITY, type Gravity } from "@/lib/tone";
 
 /**
  * Noah's reasoning, on Vertex AI.
@@ -51,6 +52,8 @@ import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex
 
 const SYSTEM = `You are Noah, the concierge for NOWWW, a South African super app.
 
+${NOAH_PERSONALITY}
+
 NOWWW does four things, and you must reason across all of them, not only shopping:
 - RIDE: an e-hailing trip for the customer, priced from pickup and destination.
 - DELIVERY: bringing a merchant order to the customer, or sending a parcel.
@@ -101,6 +104,46 @@ Reply ONLY with JSON of this shape:
  "services": [{"type": "RIDE" | "DELIVERY", "title": string, "notes": string,
                "pickupQuery": string, "destinationQuery": string}],
  "needsClarification": boolean}`;
+
+/**
+ * Noah's instructions for one turn.
+ *
+ * The disposition is constant; the last line is not. When the customer's
+ * message carries weight -- a late order, a double charge, a funeral -- the
+ * context is named explicitly, because a model follows an instruction about
+ * this turn far more reliably than a disposition stated once at the top.
+ *
+ * Exported so a test can read what Noah was actually told, rather than trusting
+ * that a prompt written once still says what it used to.
+ */
+export function systemFor(gravity: Gravity | null): string {
+  return gravity ? SYSTEM + "\n\n" + gravityInstruction(gravity) : SYSTEM;
+}
+
+/**
+ * Strips from a reply what the prompt already forbids.
+ *
+ * The prompt asks for plain sentences with no emoji and no markdown. Asking is
+ * not the same as knowing: a model that ignores the instruction would otherwise
+ * put a thumbs-up in front of a customer whose order never arrived. The prompt
+ * requests it and this guarantees it, which is the same division of labour as
+ * the product ids -- the model proposes, the server decides what ships.
+ */
+export function plainReply(text: string): string {
+  return text
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    // Variation selectors and zero-width joiners left behind by a stripped emoji.
+    .replace(/[\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, "")
+    // **bold**, *italic*, __underline__, `code`, ### heading, - bullet.
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/(^|\s)[*_](\S(?:.*?\S)?)[*_](?=\s|[.,!?)]|$)/g, "$1$2")
+    .replace(/`/g, "")
+    .replace(/^\s*#{1,6}\s+/gm, "")
+    .replace(/^\s*[-•]\s+/gm, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s*\n\s*/g, " ")
+    .trim();
+}
 
 /**
  * How much of the catalogue the model is shown.
@@ -174,7 +217,7 @@ function parseProposal(raw: string): NoahProposal | null {
   if (!parsed || typeof parsed !== "object") return null;
 
   const value = parsed as { reply?: unknown; picks?: unknown; services?: unknown; needsClarification?: unknown };
-  const reply = typeof value.reply === "string" ? value.reply.trim().slice(0, 1200) : "";
+  const reply = typeof value.reply === "string" ? plainReply(value.reply).slice(0, 1200) : "";
   if (!reply) return null;
 
   // Bounded before anything is looked up: a model that returns ten thousand
@@ -243,7 +286,7 @@ export async function proposeFromCatalogue(
         "\n\nCUSTOMER:\n" +
         conversation.join("\n"),
       config: {
-        systemInstruction: SYSTEM,
+        systemInstruction: systemFor(detectGravity(message)),
         temperature: 0.2,
         responseMimeType: "application/json",
       },
