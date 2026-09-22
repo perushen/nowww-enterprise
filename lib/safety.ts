@@ -15,6 +15,8 @@
  * It puts the real numbers one press away and says plainly what it cannot do.
  */
 
+import { matchesAny, normalise, stripPhrases } from "@/lib/phrase-match";
+
  type SafetyLevel = "emergency" | "unsafe";
 
 export type SafetyAction =
@@ -60,20 +62,10 @@ const IDIOMS = [
   "safe deposit", "safe to eat", "safe for kids",
 ];
 
-function normalise(text: string) {
-  return " " + text.toLowerCase().replace(/[’']/g, "'").split(/[^a-z0-9'-]+/).filter(Boolean).join(" ") + " ";
-}
-
-function contains(haystack: string, phrase: string) {
-  return haystack.includes(" " + normalise(phrase).trim() + " ");
-}
-
 export function detectSafety(message: string): SafetyLevel | null {
-  const text = normalise(message.slice(0, 2000));
-  let cleaned = text;
-  for (const idiom of IDIOMS) cleaned = cleaned.split(" " + normalise(idiom).trim() + " ").join(" ");
-  if (EMERGENCY.some((p) => contains(cleaned, p))) return "emergency";
-  if (UNSAFE.some((p) => contains(cleaned, p))) return "unsafe";
+  const cleaned = stripPhrases(normalise(message.slice(0, 2000)), IDIOMS);
+  if (matchesAny(cleaned, EMERGENCY)) return "emergency";
+  if (matchesAny(cleaned, UNSAFE)) return "unsafe";
   return null;
 }
 

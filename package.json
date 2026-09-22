@@ -43,7 +43,8 @@
     "verify:rls": "npx tsx scripts/verify-rls.mts",
     "verify:lifecycle": "npx tsx scripts/verify-lifecycle.mts",
     "verify:onboarding": "npx tsx scripts/verify-onboarding.mts",
-    "verify:ratelimit": "npx tsx scripts/verify-rate-limit.mts"
+    "verify:ratelimit": "npx tsx scripts/verify-rate-limit.mts",
+    "smoke:web": "node scripts/smoke-web.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.21.0",
@@ -75,6 +76,7 @@
     "prisma": "^7.8.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "playwright-core": "^1.56.0"
   }
 }

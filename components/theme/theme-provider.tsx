@@ -25,7 +25,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const next = preference === "system" ? (media.matches ? "dark" : "light") : preference;
       document.documentElement.dataset.theme = next;
       document.documentElement.style.colorScheme = next;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#111714" : "#f4f6f2");
+      /**
+       * Read back from the token rather than repeating it. These were
+       * hardcoded as #111714 and #f4f6f2 while --bg is #101418 and #f6f7f9,
+       * so the browser chrome was a slightly different colour from the page
+       * it framed. The mismatch is barely visible; the duplication is the
+       * defect, because the next change to --bg would widen it silently.
+       */
+      const pageBackground = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      if (pageBackground) {
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", pageBackground);
+      }
       setResolved(next);
     };
     // Synchronize with the pre-paint script through a subscription callback.

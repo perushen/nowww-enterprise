@@ -3,6 +3,8 @@ import { jsonError, jsonOk } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
 import { noahAvailable, placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
 import { detectSafety, safetyResponse } from "@/lib/safety";
+import { detectGravity, gravityAcknowledgement, GRAVITY_HAS_ROUTE } from "@/lib/tone";
+import { catalogueWords, scoreProduct } from "@/lib/agent/catalogue-words";
 import { parseRideIntent } from "@/lib/ride/intent";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +37,38 @@ export async function POST(req: Request) {
       bookingIds: [],
       bookings: [],
       model: "safety",
+      needsClarification: false,
+      catalogueAvailable: true,
+    });
+  }
+
+  /**
+   * Below an emergency, and handled differently.
+   *
+   * A double charge, an order that never came or a complaint is not a shopping
+   * request, and keyword-searching the catalogue for it produces "I couldn't
+   * find a matching product. Try a product name, groceries, beauty or fashion."
+   * That is what a person reporting a double charge was being told, on the
+   * surface the pilot actually runs, because reasoning is off by default.
+   *
+   * Answered here, before the catalogue is read and before any model is asked,
+   * so the complaint is not also sent to a third party to no purpose. Grief,
+   * illness and distress are NOT caught here: somebody who mentioned a funeral
+   * and then asked for catering still wants the catering, so they fall through
+   * to the normal path and are acknowledged there.
+   */
+  const weight = detectGravity(message);
+  if (weight && GRAVITY_HAS_ROUTE.has(weight)) {
+    return jsonOk({
+      mode: "concern",
+      reply: gravityAcknowledgement(weight),
+      products: [],
+      actions: [],
+      agent: "Noah",
+      bookingId: null,
+      bookingIds: [],
+      bookings: [],
+      model: "concern",
       needsClarification: false,
       catalogueAvailable: true,
     });
@@ -95,9 +129,9 @@ export async function POST(req: Request) {
       });
     }
 
-    const words = context.toLowerCase().match(/[a-z]{3,}/g) || [];
+    const words = catalogueWords(context);
     const food = /dinner|meal|food|groc|eat|vegetable|braai/i.test(context);
-    const scored = catalogue.map(p => ({ product: p, score: words.filter(w => (p.name + " " + p.category).toLowerCase().includes(w)).length }));
+    const scored = catalogue.map(p => ({ product: p, score: scoreProduct(words, p.name + " " + p.category) }));
     let matches = scored.filter(p => p.score > 0).sort((a,b) => b.score - a.score).map(p => p.product);
     let alternative = false;
     if (!matches.length && food) { matches = catalogue.filter(p => /groc|food/i.test(p.category)); alternative = true; }
@@ -110,6 +144,10 @@ export async function POST(req: Request) {
       : actions.length ? "I can help you plan that service through the option below. Product checkout here is for catalogue purchases."
       : "I couldn’t find a matching product. Try a product name, groceries, beauty or fashion. I can only offer products currently listed.";
     if (!catalogue.length) reply = "There are no eligible products listed for checkout yet. Please try again after merchants add their products.";
+    // Grief, illness or distress, on the path that has no model to instruct.
+    // Only here: the reasoning path was already told about the moment in its own
+    // instructions, and prefixing there would have Noah apologise twice.
+    if (weight) reply = gravityAcknowledgement(weight) + " " + reply;
     return jsonOk({ reply, products, actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: !products.length, catalogueAvailable: true });
   } catch {
     return jsonOk({ reply: "The catalogue is unavailable right now. Please try again shortly; I haven’t created an order.", products: [], actions, bookingIds: [], model: "catalogue-search", catalogueAvailable: false });

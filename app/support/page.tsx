@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, LifeBuoy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AppShell } from "@/components/site/app-shell";
 
 type Message = { id: string; authorType: string; body: string; createdAt: string };
 
@@ -109,28 +110,35 @@ export default function SupportPage() {
     }
   }
 
+  /**
+   * This page never used AppShell, on any branch, so a person on /support had
+   * no header, no bottom bar and nowhere to go -- and "Skip to content"
+   * pointed at a #main-content that did not exist, so the skip link skipped
+   * nothing. Someone arriving here with a problem was stranded on the page
+   * about getting help.
+   */
   if (loading) {
     return (
-      <div className="flex justify-center py-20">
+      <AppShell><main id="main-content" className="flex justify-center py-20">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      </main></AppShell>
     );
   }
 
   if (signedOut) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+      <AppShell><main id="main-content" className="mx-auto max-w-xl px-4 py-16 text-center">
         <h1 className="text-2xl font-bold">Support</h1>
         <p className="mt-2 text-muted">Sign in to open a support case or read your existing ones.</p>
         <Button className="mt-6" onClick={() => { window.location.href = "/auth/sign-in?next=%2Fsupport"; }}>
           Sign in
         </Button>
-      </div>
+      </main></AppShell>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-10">
+    <AppShell><main id="main-content" className="mx-auto max-w-3xl space-y-8 px-4 py-10">
       <header>
         <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
           <LifeBuoy className="h-7 w-7 text-primary" />
@@ -249,6 +257,6 @@ export default function SupportPage() {
           ))
         )}
       </section>
-    </div>
+    </main></AppShell>
   );
 }

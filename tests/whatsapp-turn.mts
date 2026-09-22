@@ -184,3 +184,89 @@ test("a yes with nothing pending does not invent something to confirm", async ()
   assert.equal(invoked.length, 0);
   assert.match(reply.text, /Noah/);
 });
+
+test("a heavy message is not answered with a cheerful introduction", async () => {
+  reset();
+  await verifyNumber();
+  const reply = await handleWhatsAppTurn(msg("Where is my order, I have been waiting an hour"), registry);
+  assert.doesNotMatch(reply.text, /Hi, I'm Noah/,
+    "somebody chasing a late order was introduced to a concierge");
+  assert.match(reply.text, /sorry you're still waiting/);
+  // The capabilities pitch is noise to somebody whose order never came.
+  assert.doesNotMatch(reply.text, /what shops have/);
+  // And it must still point at something real.
+  assert.match(reply.text, /nowww\.co\.za\/orders/);
+  assert.equal(invoked.length, 0, "nothing may run off an unconfirmed complaint");
+  assert.equal(reply.acted, false);
+});
+
+test("nothing is claimed to have been done about it, because nothing was", async () => {
+  reset();
+  await verifyNumber();
+  const reply = await handleWhatsAppTurn(msg("You charged me twice for last night"), registry);
+  assert.match(reply.text, /sorry about that/);
+  assert.match(reply.text, /an operator will review the charge/);
+  // The lie that would cost the most on a channel that cannot act.
+  for (const claim of [/I have logged/i, /I've logged/i, /I have refunded/i,
+    /I've refunded/i, /has been refunded/i, /I have escalated/i, /I've escalated/i]) {
+    assert.doesNotMatch(reply.text, claim, "a claim that something was done");
+  }
+  assert.equal(invoked.length, 0);
+});
+
+test("a death gets an acknowledgement and no support-desk routing", async () => {
+  reset();
+  await verifyNumber();
+  const reply = await handleWhatsAppTurn(msg("My father passed away, I need catering Saturday"), registry);
+  assert.match(reply.text, /sorry for your loss/);
+  // There is nothing honest to route a bereavement to, so it is not routed.
+  assert.doesNotMatch(reply.text, /support/);
+  // They still asked for catering, so the reply still says where to get it.
+  assert.match(reply.text, /nowww\.co\.za/);
+});
+
+test("the roadmap note is not stapled onto a complaint", async () => {
+  // The first version of this change suppressed the capabilities pitch and left
+  // the roadmap line, which produced "I'm sorry for your loss. Ordering from
+  // here is coming shortly." Every assertion above it passed. Only reading the
+  // replies out loud caught it, so the sentence that must not appear is now
+  // named here.
+  reset();
+  await verifyNumber();
+  for (const complaint of ["Where is my order, I have been waiting an hour",
+    "You charged me twice for last night", "This is unacceptable, the driver was rude"]) {
+    const reply = await handleWhatsAppTurn(msg(complaint, "wamid." + complaint.length), registry);
+    assert.doesNotMatch(reply.text, /coming shortly/,
+      `a roadmap note followed a complaint: ${reply.text}`);
+    assert.match(reply.text, /support/, "and it still has to say where to go");
+  }
+});
+
+test("the verification prompt does not gate being heard", async () => {
+  // An unverified number with a billing problem is answered, not asked to prove
+  // itself first: the support route does not need them verified, and telling
+  // somebody to confirm their identity before acknowledging their complaint is
+  // the wrong order of business.
+  reset();
+  const reply = await handleWhatsAppTurn(msg("You charged me twice"), registry);
+  assert.match(reply.text, /an operator will review the charge/);
+  assert.doesNotMatch(reply.text, /really you/i);
+});
+
+test("an ordinary request still gets the ordinary greeting", async () => {
+  reset();
+  await verifyNumber();
+  const reply = await handleWhatsAppTurn(msg("what can I order near me"), registry);
+  assert.match(reply.text, /Hi, I'm Noah/);
+  assert.match(reply.text, /what shops have/);
+  assert.doesNotMatch(reply.text, /sorry/i);
+});
+
+test("an unknown number carrying a complaint is acknowledged before being turned away", async () => {
+  reset();
+  users = [];
+  const reply = await handleWhatsAppTurn(msg("My order never arrived and nobody has replied"), registry);
+  assert.doesNotMatch(reply.text, /Hi, I'm Noah/);
+  assert.match(reply.text, /sorry/i);
+  assert.match(reply.text, /don't recognise this number/i);
+});

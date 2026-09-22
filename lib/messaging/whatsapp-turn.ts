@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { detectSafety, safetyResponse } from "@/lib/safety";
+import { detectGravity, gravityAcknowledgement, GRAVITY_HAS_ROUTE } from "@/lib/tone";
 import { invokeTool } from "@/lib/agent/contract";
 import { AGENT_TOOLS } from "@/lib/agent/tools";
 import { callerForNumber } from "@/lib/messaging/whatsapp-identity";
@@ -136,9 +137,44 @@ export async function handleWhatsAppTurn(
    */
   await remember(message, { clearPending: false });
 
+  /**
+   * Not every heavy message is an emergency, and the ones that are not still
+   * must not be met with a cheerful introduction. Somebody typing "where is my
+   * order, I have been waiting an hour" was being answered with "Hi, I'm Noah.
+   * I can check your orders and what shops have" -- which is both tone-deaf and
+   * no use to them.
+   *
+   * This only changes what is said. It claims nothing has been done, because on
+   * this channel nothing has: the tool seam above is deliberately unwired.
+   */
+  const weight = detectGravity(text);
+
   if (!caller.identity) {
+    const opening = weight ? gravityAcknowledgement(weight) : "Hi, I'm Noah.";
     return {
-      text: "Hi, I'm Noah. I don't recognise this number yet — sign up at nowww.co.za and I'll be able to help you here.",
+      text: `${opening} I don't recognise this number yet — sign up at nowww.co.za and I'll be able to help you here.`,
+      acted: false,
+    };
+  }
+
+  if (weight) {
+    /**
+     * The acknowledgement carries its own next step for the three contexts a
+     * real operator can act on, so nothing is appended to those: a support
+     * route followed by "ordering from here is coming shortly" is a roadmap
+     * note stapled to a complaint. The rest get the honest alternative, because
+     * somebody who mentioned a funeral and then asked for catering still wants
+     * the catering.
+     *
+     * Not the verification prompt either. Asking a person whose order never
+     * came to prove who they are before being heard is the wrong order of
+     * business, and the support route does not need them verified.
+     */
+    const answer = gravityAcknowledgement(weight);
+    return {
+      text: GRAVITY_HAS_ROUTE.has(weight)
+        ? answer
+        : `${answer} You can order at nowww.co.za; ordering from here is coming shortly.`,
       acted: false,
     };
   }

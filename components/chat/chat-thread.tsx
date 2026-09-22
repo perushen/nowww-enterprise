@@ -216,7 +216,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     return (
       <div className="card-surface m-4 space-y-3 p-6 text-center">
         <p className="text-sm text-muted">Sign in to read your messages.</p>
-        <Link href="/auth/sign-in"><Button size="sm">Sign in</Button></Link>
+        <Link href="/auth/sign-in?next=%2Fchat"><Button size="sm">Sign in</Button></Link>
       </div>
     );
   }

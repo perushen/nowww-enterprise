@@ -1,4 +1,20 @@
 /** Shared brand tokens for web + mobile (nowww.co.za + super-app IA) */
+/**
+ * What a General is, in one line, from one place.
+ *
+ * "General" is this platform's word for an independent driver and delivery
+ * partner, and it appears sixty-three times across the interface with no
+ * explanation anywhere. A customer meets it as "General assigned" on their own
+ * order and has no way to know whether somebody is bringing their food or
+ * something has gone wrong.
+ *
+ * §13 of the product directive asks for it to be explained on first exposure.
+ * Kept as one constant so the explanation cannot become three slightly
+ * different explanations.
+ */
+export const GENERAL_GLOSS = "an independent driver and delivery partner";
+export const GENERAL_GLOSS_SENTENCE = "A General is an independent driver and delivery partner.";
+
 export const brand = {
   name: "nowww",
   tagline: "Anything. Anytime. Anywhere.",

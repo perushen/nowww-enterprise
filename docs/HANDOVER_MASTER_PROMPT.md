@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **908 tests pass.** `npm test`
+- **940 tests pass.** `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
   scrolls past with them.
@@ -174,6 +174,46 @@ are not worth acting on. If you find a document contradicting this one, this
 one is newer; if it contradicts `/api/health`, the endpoint is right, because
 it is derived rather than written down.
 
+## Reverting the design work
+
+`docs/DESIGN_REVERT.md`. Commit `59c8a24` is the line between measured defect
+repair and design judgement; every design commit after it is titled `design:`,
+so the revert surface is one grep. **Do not revert past that commit** — behind
+it are a 1.83:1 input border, two pages that stranded a signed-out visitor and
+a menu toggle too small to hit, and the tests will tell you if a revert takes
+one of those with it.
+
+## What the audit found, so it is not repeated
+
+Fixed, each with a test verified by reintroducing the original fault: the dark
+palette declared twice and drifted; `theme-color` disagreeing with `--bg`;
+`/join` inviting the public into a locked admin console; six sign-in links
+losing the page you were on; every text input's border failing WCAG 1.4.11;
+Noah not greeting by time of day while the home page did; merchants reading
+`AWAITING_PAYMENT` about their own orders; the mobile media query shrinking
+the targets fingers use; `/support` and `/rewards` rendering with no
+navigation at all.
+
+Audited and **already sound** — do not spend time here:
+
+- All text contrast passes WCAG AA in both themes, tightest 4.55.
+- Seven of ten surfaces are completely clean on labels, accessible names, alt
+  text, duplicate ids and heading order.
+- Reduced motion is properly handled, including a global `reduce` block.
+- Ratings, review counts, "popular" and struck-through pricing are
+  deliberately absent, with the reasoning written in the code.
+- Unconfirmed prices are already marked *indicative* on the storefront, the
+  review page and mobile.
+- Twelve hardcoded colours exist in the entire component tree.
+
+**The directive assumes more sprawl than this codebase has.** Its §4 token
+list is written for a tree with scattered colour; adding the twelve tokens it
+names before a component needs them would be churn.
+
+Nearly every defect found was one shape: **a value or structure declared
+twice, where the copies drifted.** Most of the new tests guard that
+specifically.
+
 ## Known gaps, stated honestly
 
 - **No mobile screen has been opened on a real device.** A browser runs the
@@ -207,10 +247,13 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 908 tests, node:test
+    npm test                      # 940 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
+
+    npm run build && PORT=3200 npm run start   # one shell
+    node scripts/smoke-web.mjs                  # another — 80/80 expected
 
     cd mobile
     npm install
