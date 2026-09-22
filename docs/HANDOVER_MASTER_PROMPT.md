@@ -213,6 +213,22 @@ it is derived rather than written down.
   `health.live_notify` fails until something has actually been sent, and it
   clears on the first real order — the same moment Gate A clears, because that
   order notifies the customer, the merchant and nearby Generals.
+
+  **The rest of `pilot-ready.ts` was audited the same way, and three more gates
+  could not change their answer.** `health.payments` read
+  `paymentWebhookConfigured`, which health built from the
+  `PAYSTACK_WEBHOOK_CONFIGURED` flag alone while its own blocking list read the
+  evidence — so a deployment a real webhook had reached was `ready` in health
+  and blocked in pilot-ready. Both now read `webhookProven`.
+  `health.no_ozow` required a field health has never published, so it passed
+  by absence; it now probes the three retired routes. `health.verified`
+  compared to `"VERIFIED"`, a value health never emits, so it was red forever;
+  it is now `skipped`, because health cannot answer it.
+  `tests/pilot-ready-gates.mts` scans the script against what health can
+  publish and emit, so the next gate written against a missing field fails a
+  test instead of passing a launch. Not yet audited: the `flow.*`, `merch.*`
+  and DB-count gates further down, which make real requests and so can fail —
+  but whether each fails for the right reason has not been checked.
 - **The radius scale is defined and bypassed.** `--radius-xl` and
   `--radius-2xl` are used twice and once respectively; components reach for
   Tailwind's own scale instead — `rounded-lg` 18 times, `rounded-xl` 26,
