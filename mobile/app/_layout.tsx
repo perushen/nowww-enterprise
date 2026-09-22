@@ -40,6 +40,20 @@ export default function RootLayout() {
           tabBarInactiveTintColor: colors.muted,
           sceneStyle: { backgroundColor: colors.bg },
           /**
+           * Five tabs.
+           *
+           * There were nine, which iOS collapses into "More" -- hiding four of
+           * them behind a list most people never open -- and which Android
+           * simply crowds: on a 390pt screen nine tabs are about 43pt each,
+           * under the 48pt that makes a target reliably hittable.
+           *
+           * The four that left are not gone. Offers has nothing running, Track
+           * needs an order to track, and the General's job screen belongs to
+           * people who have one -- none of them is a destination somebody
+           * reaches by browsing, and every one is still routable from where it
+           * makes sense.
+           */
+          /**
            * Account lives in the header rather than the tab bar.
            *
            * There are already nine tabs. On a 390pt phone a tenth leaves each
@@ -125,9 +139,8 @@ export default function RootLayout() {
           name="offers"
           options={{
             title: "Offers",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="pricetag" size={size} color={color} />
-            ),
+            // Reached from home. Nothing is running, so it does not earn a tab.
+            href: null,
           }}
         />
         <Tabs.Screen
@@ -143,18 +156,16 @@ export default function RootLayout() {
           name="track"
           options={{
             title: "Track",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="navigate" size={size} color={color} />
-            ),
+            // Reached from an order, which is the only way to have one to track.
+            href: null,
           }}
         />
         <Tabs.Screen
           name="driver"
           options={{
             title: "General",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="briefcase" size={size} color={color} />
-            ),
+            // Only Generals have a job screen. A customer seeing a tab for it is confusing, and it is reached from Your account.
+            href: null,
           }}
         />
         <Tabs.Screen

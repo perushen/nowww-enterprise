@@ -116,6 +116,18 @@ export default function AccountScreen() {
           {profile?.role && profile.role !== "USER" ? (
             <Text style={styles.badge}>{profile.role}</Text>
           ) : null}
+          {/* The job screen belongs to Generals. It left the tab bar because a
+              customer seeing a tab for it is confusing, so this is the way in. */}
+          {profile?.role === "DRIVER" ? (
+            <Pressable
+              style={[styles.button, styles.secondary]}
+              onPress={() => router.push("/driver")}
+              accessibilityRole="button"
+            >
+              <Text style={styles.secondaryLabel}>Your jobs</Text>
+            </Pressable>
+          ) : null}
+
           {/* Only applicants have documents to submit, so only they are sent
               there. A customer being offered an ID upload would be alarming. */}
           {profile?.role === "DRIVER" || profile?.role === "VENDOR" ? (
