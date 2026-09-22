@@ -38,10 +38,3 @@ export function estimateDurationMin(
   return Math.max(3, Math.round(raw));
 }
 
-/** Pickup ETA from nearest driver (simulated) */
-export function estimatePickupEtaMin(driverCount: number): number {
-  if (driverCount <= 0) return 8;
-  if (driverCount === 1) return 6;
-  if (driverCount <= 3) return 4;
-  return 2 + Math.floor(Math.random() * 2);
-}

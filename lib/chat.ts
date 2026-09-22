@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { chatConfig } from "@/lib/pilot-config";
-import type { ActorType, ConversationKind, MessageKind, Prisma } from "@prisma/client";
+import type { ActorType, ConversationKind, MessageKind } from "@prisma/client";
 
 /**
  * Role-scoped conversations.
@@ -465,14 +465,3 @@ export async function appendMessage(input: MessageInput) {
   return created;
 }
 
-/**
- * Metadata for the audit trail.
- *
- * Deliberately not the message. A lifecycle trail that quotes what people said
- * turns every operational export into a transcript, so the trail records that a
- * message happened and who sent it, and the thread itself stays the only place
- * the words live.
- */
-export function auditMetadata(extra: Record<string, unknown> = {}): Prisma.InputJsonValue {
-  return extra as Prisma.InputJsonValue;
-}

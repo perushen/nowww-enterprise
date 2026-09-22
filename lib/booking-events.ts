@@ -90,11 +90,3 @@ export async function recordBookingEvent(input: BookingEventInput) {
   }
 }
 
-/** Read the trail for one booking, oldest first. */
-export async function bookingHistory(bookingId: string, take = 200) {
-  return prisma.bookingEvent.findMany({
-    where: { bookingId },
-    orderBy: { createdAt: "asc" },
-    take,
-  });
-}

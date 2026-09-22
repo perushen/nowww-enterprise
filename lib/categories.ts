@@ -1,4 +1,3 @@
-import type { ServiceType } from "@/lib/service-types";
 import { isAgeGated } from "@/lib/service-types";
 
 /** Verticals shown as merchant marketplaces (not rides/hotels) */
@@ -105,20 +104,6 @@ export function getCategoryMeta(type: string): CategoryMeta | null {
   };
 }
 
-export function categoryPath(type: ServiceType | string) {
-  return `/category/${String(type).toLowerCase()}`;
-}
-
-/** Switcher chips - full merchant verticals as on nowww.co.za */
-export const CATEGORY_NAV = [
-  "GROCERY",
-  "LIQUOR",
-  "FASHION",
-  "BEAUTY",
-  "PHARMACY",
-  "DELIVERY",
-] as const;
-
 /**
  * Regulated verticals kept on their own surface (/licensed) rather than mixed
  * into the general storefront: licence-holding merchants only, and liquor +
@@ -129,16 +114,3 @@ export const RESTRICTED_CATEGORY_NAV = [
   "PHARMACY",
 ] as const;
 
-/** Everything a shopper sees by default. */
-export const GENERAL_CATEGORY_NAV = [
-  "GROCERY",
-  "FASHION",
-  "BEAUTY",
-  "DELIVERY",
-] as const;
-
-export function isRestrictedCategory(value: string): boolean {
-  return (RESTRICTED_CATEGORY_NAV as readonly string[]).includes(
-    value.toUpperCase(),
-  );
-}

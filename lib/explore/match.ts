@@ -134,10 +134,6 @@ export function merchantsInCategory(merchants: ExploreMerchant[], categoryId: st
     );
 }
 
-export function countByCategory(merchants: ExploreMerchant[]): Record<string, number> {
-  return Object.fromEntries(CATEGORIES.map((c) => [c.id, merchantsInCategory(merchants, c.id).length]));
-}
-
 /** The nearest merchant, when there is more than one to be nearest among. */
 export function closestOf(merchants: ExploreMerchant[]): string | null {
   const located = merchants.filter((m) => !m.proposalOnly && Number.isFinite(nearest(m)));

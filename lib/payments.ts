@@ -319,11 +319,6 @@ export async function createStripeCheckout(bookingId: string) {
   return { session, reused: false as const };
 }
 
-/** @deprecated use createStripeCheckout */
-export async function createCheckoutSession(bookingId: string) {
-  return createStripeCheckout(bookingId);
-}
-
 export type EventOutcome = {
   /** Terminal states end processing; RECEIVED and FAILED may be retried. */
   status: "PROCESSED" | "IGNORED" | "NEEDS_REVIEW" | "FAILED";

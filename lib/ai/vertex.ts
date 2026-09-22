@@ -75,11 +75,6 @@ export function vertexConfigured() {
   return Boolean(vertexProject()) && credentialSource() !== "none";
 }
 
-/** True when a deployment can authenticate without any stored secret. */
-export function federationReady() {
-  return credentialSource() === "workload-identity-federation";
-}
-
 /**
  * The federated client, when the host gives us an OIDC token to exchange.
  *
