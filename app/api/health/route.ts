@@ -214,8 +214,11 @@ export async function GET() {
       toastFanout: true,
       paymentAlerts: true,
       merchantAck: true,
+      // The booking lifecycle, not every notification type: chat, support and
+      // OTP messages are deliberately absent. Asserted in tests/health-claims.mts,
+      // because an operator reads this as a description of the system, and the
+      // list previously named a type whose emitters had been removed.
       lifecycle: [
-        "BOOKING_CREATED",
         "ORDER_PLACED",
         "JOB_REQUEST",
         "PAYMENT_RECEIVED",

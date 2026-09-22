@@ -186,14 +186,24 @@ it is derived rather than written down.
   is an auth boundary — per constraint 7, ask before changing it.
 - **`assetlinks.json`** cannot be written until a first EAS build is signed,
   so Android app links open a browser until then.
-- **`/api/health` advertises two notification types nothing emits.**
-  `BOOKING_CREATED` and `ORDER_PLACED` are in its hardcoded `lifecycle` list;
-  their only emitters were orphaned duplicates, now removed. This is not a
-  functional gap — payment confirmation notifies the customer, the merchant
-  (`ORDER_PAID`) and nearby Generals (`JOB_REQUEST`) correctly. It is a
-  hardcoded claim that is now false, which is the fault class this codebase
-  has removed before. Left alone rather than changing health's output without
-  asking; worth a test asserting every advertised type is emitted somewhere.
+- ~~**`/api/health` advertises two notification types nothing emits.**~~
+  **Closed, and this entry was half wrong.** `BOOKING_CREATED` was indeed
+  advertised and emitted nowhere; it has been removed from the `lifecycle`
+  list. `ORDER_PLACED` is *not* dead — it is emitted in `lib/notifications.ts`
+  and read by the merchant portal, so deleting it would have been a regression
+  carried out in the name of honesty. The test this entry asked for now exists
+  as `tests/health-claims.mts`: it asserts every advertised type is emitted
+  somewhere, and it was confirmed by reintroducing a phantom type and watching
+  it fail. It deliberately does not assert exhaustiveness — thirty types are
+  emitted and eleven advertised, because the list is the booking lifecycle
+  rather than every message the platform sends.
+
+  Still open beside it: `liveNotifications` carries four permanently-`true`
+  booleans (`inAppPolling`, `toastFanout`, `paymentAlerts`, `merchantAck`),
+  and the comment above them says everything remaining in that object is
+  derived. It is not. The two that a source check can settle are now asserted;
+  the two client-side ones are not, and a grep would prove nothing about
+  them.
 - **Crypto payments do not exist.** Paystack does not provide them, so it
   means a second payment provider end to end, plus an FSCA licensing question
   — crypto assets have been a declared financial product in South Africa since
