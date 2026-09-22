@@ -116,7 +116,13 @@ function SignInForm() {
     try {
       const supabase = createClient();
       const redirectNext = nextPath;
-      const emailRedirectTo = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(redirectNext)}`;
+      /**
+       * `via=email` marks the links we ask Supabase to email, so the callback
+       * can tell an arriving magic link from an arriving OAuth code -- both
+       * come back as `code` under PKCE and are otherwise indistinguishable.
+       * It is evidence only; nothing is authorised by it.
+       */
+      const emailRedirectTo = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(redirectNext)}&via=email`;
 
       // Passwordless magic link (recommended — works without existing password)
       if (mode === "magic") {

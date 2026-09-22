@@ -26,7 +26,7 @@
         "simulator": false
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nowww-enterprise.vercel.app"
+        "EXPO_PUBLIC_API_URL": "https://nowww.co.za"
       }
     },
     "production": {
@@ -38,7 +38,7 @@
         "resourceClass": "m-medium"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nowww-enterprise.vercel.app"
+        "EXPO_PUBLIC_API_URL": "https://nowww.co.za"
       }
     }
   },

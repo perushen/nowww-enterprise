@@ -1,6 +1,33 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { safeNext } from "@/lib/auth/profile-validation";
 
+/**
+ * Was this callback the end of an email round trip?
+ *
+ * Two shapes reach here and only one of them proves an email arrived:
+ *
+ *   - `token_hash` with an email-ish type, which is what Supabase sends when
+ *     its templates use the token_hash flow. Unambiguous.
+ *   - `code`, which is ambiguous on its own: OAuth returns one, and so does a
+ *     magic link under PKCE. So the sign-in page marks the links it asks for
+ *     with `via=email` in its redirect URL, and that marker is what tells the
+ *     two apart.
+ *
+ * Reading `code` alone as email would count every Google sign-in as proof
+ * that email works, which is precisely the false green this is meant to
+ * prevent.
+ */
+export function wasEmailRoundTrip(params: URLSearchParams): boolean {
+  if (params.get("via") === "email") return true;
+  const type = params.get("type");
+  return Boolean(params.get("token_hash")) && (type === "email" || type === "signup" || type === "magiclink");
+}
+
+/** A destination that means the session exists and the person is through. */
+export function succeeded(destination: string): boolean {
+  return destination.startsWith("/auth/complete");
+}
+
 type CallbackAuth = Pick<SupabaseClient["auth"], "exchangeCodeForSession" | "verifyOtp">;
 
 /** Both OAuth PKCE codes and Supabase email-template token hashes are verified. */
