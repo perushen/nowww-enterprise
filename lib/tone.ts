@@ -143,3 +143,50 @@ have not done.
 Never joke when the message involves an emergency, a safety worry, a payment
 problem, a complaint, a death, distress, illness or an order that is late. In
 those moments being warm means being brief, clear and useful.`;
+
+/**
+ * A single sentence acknowledging the moment, for a surface that cannot act.
+ *
+ * Deliberately flat. §7 asks Noah not to perform sympathy or tell anyone how to
+ * feel, so each of these is one short sentence that could be said out loud
+ * without embarrassment, and then it stops.
+ */
+const ACKNOWLEDGEMENT: Record<Gravity, string> = {
+  grief: "I'm sorry for your loss.",
+  distress: "I'm sorry you're having a rough time.",
+  medical: "I'm sorry you're unwell.",
+  payment: "I'm sorry about that - a payment going wrong needs sorting out properly.",
+  delay: "I'm sorry you're still waiting.",
+  complaint: "I'm sorry, that shouldn't have happened.",
+};
+
+/**
+ * Where the platform can genuinely do something about it today.
+ *
+ * Only the three where a real operator reads a real report. Nothing here
+ * promises that anything has already been logged, checked or refunded, because
+ * on a channel that cannot act, saying so would be the lie that costs the most.
+ * Grief, distress and illness get the acknowledgement and no routing, because
+ * there is nothing honest to route them to.
+ */
+const ROUTE: Partial<Record<Gravity, string>> = {
+  payment: "Report it at nowww.co.za/support and an operator will review the charge. Please don't pay again before they do.",
+  delay: "Open nowww.co.za/orders to see where it is. If it has stalled, report it at nowww.co.za/support and an operator will pick it up.",
+  complaint: "Report it at nowww.co.za/support and an operator will read it.",
+};
+
+/** The acknowledgement, and the real next step where one exists. */
+export function gravityAcknowledgement(gravity: Gravity): string {
+  const route = ROUTE[gravity];
+  return route ? `${ACKNOWLEDGEMENT[gravity]} ${route}` : ACKNOWLEDGEMENT[gravity];
+}
+
+/**
+ * The contexts whose acknowledgement already names a next step.
+ *
+ * A caller can then tell the difference between "said something useful" and
+ * "said sorry", instead of appending a second sentence to both and producing
+ * "I'm sorry for your loss. Ordering from here is coming shortly."
+ */
+export const GRAVITY_HAS_ROUTE: ReadonlySet<Gravity> = new Set(
+  Object.keys(ROUTE) as Gravity[]);
