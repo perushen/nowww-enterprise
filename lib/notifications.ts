@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { ServiceType } from "@/lib/service-types";
 
-export type NotifyInput = {
+ type NotifyInput = {
   userId: string;
   title: string;
   body: string;
@@ -172,7 +172,7 @@ export async function notifyCustomer(opts: {
 }
 
 /** Notify a specific General (e.g. after accept) */
-export async function notifyDriverUser(opts: {
+ async function notifyDriverUser(opts: {
   userId: string;
   title: string;
   body: string;
@@ -203,61 +203,6 @@ const COMMERCE_TYPES = [
 ];
 
 const TRIP_TYPES = ["RIDE", "DELIVERY", "GROCERY", "LIQUOR", "CANNABIS", "FASHION", "BEAUTY", "PHARMACY"];
-
-/** Fan-out after a booking is created - customers + Generals + stores */
-export async function fanoutBookingCreated(booking: {
-  id: string;
-  type: string;
-  total: number;
-  userId: string;
-  pickup?: unknown;
-  otpCode?: string | null;
-}) {
-  const pickup =
-    booking.pickup &&
-    typeof booking.pickup === "object" &&
-    booking.pickup !== null &&
-    "address" in booking.pickup
-      ? String((booking.pickup as { address?: string }).address || "")
-      : "";
-
-  const isTripLike = TRIP_TYPES.includes(booking.type);
-  const isCommerce = COMMERCE_TYPES.includes(booking.type);
-
-  const [driverIds, merchantIds] = await Promise.all([
-    isTripLike
-      ? notifyOnlineDrivers({
-          bookingId: booking.id,
-          type: booking.type,
-          total: booking.total,
-          pickupLabel: pickup,
-        })
-      : Promise.resolve([] as string[]),
-    isCommerce
-      ? notifyMerchantsForOrder({
-          bookingId: booking.id,
-          type: booking.type,
-          total: booking.total,
-        })
-      : Promise.resolve([] as string[]),
-  ]);
-
-  await notifyCustomer({
-    userId: booking.userId,
-    title: "Order confirmed",
-    body: booking.otpCode
-      ? `${booking.type} is live. Your handover OTP is ${booking.otpCode}. Share only at delivery.`
-      : `${booking.type} is live. Tracking is available.`,
-    type: "BOOKING_CREATED",
-    bookingId: booking.id,
-  });
-
-  return {
-    driversNotified: driverIds.length,
-    merchantsNotified: merchantIds.length,
-    otp: booking.otpCode ?? null,
-  };
-}
 
 /** Lifecycle alerts for customers (+ merchants on commerce jobs) */
 export async function notifyBookingLifecycle(opts: {
@@ -365,21 +310,6 @@ export async function notifyBookingLifecycle(opts: {
       });
     }
   }
-}
-
-/** Merchant acknowledges they are preparing an order */
-export async function notifyMerchantAccepted(opts: {
-  customerUserId: string;
-  bookingId: string;
-  businessName: string;
-}) {
-  return notifyCustomer({
-    userId: opts.customerUserId,
-    title: "Store preparing your order",
-    body: `${opts.businessName} accepted your order and is preparing it.`,
-    type: "MERCHANT_ACCEPTED",
-    bookingId: opts.bookingId,
-  });
 }
 
 /**

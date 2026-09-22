@@ -9,7 +9,7 @@ import { endpointFingerprint, vapidConfigured, vapidPublicKey, vapidToken } from
  * be retried.
  */
 
-export type SendVerdict = {
+ type SendVerdict = {
   ok: boolean;
   /** True when the device itself is gone: unsubscribed, uninstalled, expired. */
   deviceGone: boolean;
@@ -24,13 +24,6 @@ const sent = (): SendVerdict => ({ ok: true, deviceGone: false, retryable: false
 const gone = (detail: string): SendVerdict => ({ ok: false, deviceGone: true, retryable: false, detail });
 const retry = (detail: string): SendVerdict => ({ ok: false, deviceGone: false, retryable: true, detail });
 const permanent = (detail: string): SendVerdict => ({ ok: false, deviceGone: false, retryable: false, detail });
-
-export function expoConfigured() {
-  // Expo's push service needs no key for unauthenticated sends. An access token
-  // is only required once the project enforces one, so its absence is not a
-  // misconfiguration.
-  return true;
-}
 
 export function webPushConfigured() {
   return vapidConfigured();

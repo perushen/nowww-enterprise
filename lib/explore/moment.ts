@@ -9,7 +9,7 @@ import { dayPartFor, localParts, type DayPart } from "@/lib/context";
  * press away. Nothing here is hidden - only ordered.
  */
 
-export type Shortcut = {
+ type Shortcut = {
   label: string;
   categoryId: string;
   subcategoryId?: string;

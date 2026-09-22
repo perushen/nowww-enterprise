@@ -15,7 +15,7 @@
  * It puts the real numbers one press away and says plainly what it cannot do.
  */
 
-export type SafetyLevel = "emergency" | "unsafe";
+ type SafetyLevel = "emergency" | "unsafe";
 
 export type SafetyAction =
   | { kind: "call"; label: string; number: string; detail: string }

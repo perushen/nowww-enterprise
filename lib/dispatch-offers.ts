@@ -45,7 +45,7 @@ export async function mayClaim(bookingId: string, driverId: string, now = new Da
 }
 
 /** Drivers eligible for this booking at this wave's radius. */
-export async function offerCandidates(booking: {
+ async function offerCandidates(booking: {
   id: string;
   type: string;
   pickup: unknown;

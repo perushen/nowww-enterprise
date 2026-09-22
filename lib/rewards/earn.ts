@@ -17,7 +17,7 @@ import { qualifyReferral } from "@/lib/rewards/referrals";
 
 const rand = (cents: number) => `R${(cents / 100).toFixed(2)}`;
 
-export type EarnResult = {
+ type EarnResult = {
   cashbackCents: number;
   missionCents: number;
   welcomeCents: number;
@@ -31,7 +31,7 @@ export type EarnResult = {
  * Counted, not totalled: a tier that moves faster when you spend more per order is
  * a tier that rewards spending more per order.
  */
-export async function completedOrderCount(userId: string, now = new Date()) {
+ async function completedOrderCount(userId: string, now = new Date()) {
   const since = new Date(now.getTime() - TIER_WINDOW_DAYS * 86_400_000);
   return prisma.booking.count({
     where: { userId, status: "COMPLETED", paymentStatus: "PAID", createdAt: { gte: since } },

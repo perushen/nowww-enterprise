@@ -37,15 +37,25 @@ echo "Recording repository state..."
   echo "main:     $(git rev-parse origin/main 2>/dev/null || echo 'unknown')"
   echo '```'
   echo
-  echo "## Commits ahead of main"
-  echo '```'
-  git log --oneline origin/main..HEAD 2>/dev/null || echo "(could not compare to origin/main)"
-  echo '```'
-  echo
-  echo "## Files changed against main"
-  echo '```'
-  git diff --stat origin/main..HEAD 2>/dev/null | tail -40 || true
-  echo '```'
+  # Unmerged work when there is any; otherwise the history that just landed.
+  # An empty "commits ahead" is accurate and useless -- a successor reading it
+  # learns nothing about what they have inherited.
+  if [ -n "$(git log --oneline origin/main..HEAD 2>/dev/null)" ]; then
+    echo "## Commits ahead of main (not yet merged)"
+    echo '```'
+    git log --oneline origin/main..HEAD
+    echo '```'
+    echo
+    echo "## Files changed against main"
+    echo '```'
+    git diff --stat origin/main..HEAD 2>/dev/null | tail -40 || true
+    echo '```'
+  else
+    echo "## Nothing unmerged. Most recent work on this branch:"
+    echo '```'
+    git log --oneline -20 2>/dev/null || echo "(no history)"
+    echo '```'
+  fi
   echo
   echo "## Uncommitted changes at bundle time"
   echo '```'

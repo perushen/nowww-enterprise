@@ -23,7 +23,7 @@ export type FareBreakdown = {
   minimumApplied: boolean;
 };
 
-export type RideQuote = {
+ type RideQuote = {
   productId: RideProductId;
   product: RideProduct;
   fare: FareBreakdown;
@@ -35,7 +35,7 @@ export type RideQuote = {
   distanceKm: number;
 };
 
-export type TripMetrics = {
+ type TripMetrics = {
   distanceKm: number;
   tripMin: number;
   surgeMultiplier: number;
@@ -43,12 +43,12 @@ export type TripMetrics = {
 };
 
 /** Interim pilot fares do not simulate demand or charge surge. */
-export function computeSurgeMultiplier(now = new Date()): { multiplier: number; reason?: string } {
+ function computeSurgeMultiplier(now = new Date()): { multiplier: number; reason?: string } {
   void now;
   return { multiplier: 1 };
 }
 
-export function getTripMetrics(
+ function getTripMetrics(
   pickup: LatLng,
   dropoff: LatLng,
   now = new Date(),

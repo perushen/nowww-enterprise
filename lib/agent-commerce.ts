@@ -40,11 +40,11 @@ export type CommerceProduct = {
   /** False when nobody at the merchant has confirmed this shelf price. */
   priceConfirmed: boolean;
 };
-export type BasketItem = { productId: string; quantity: number };
+ type BasketItem = { productId: string; quantity: number };
 export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; proposalOnly?: boolean; servedHot?: boolean; indicativePricing?: boolean; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number };
 const categories: Record<string, CommerceQuote["type"]> = { grocery: "GROCERY", groceries: "GROCERY", food: "GROCERY", beauty: "BEAUTY", fashion: "FASHION" };
 export function commerceType(category: string) { return categories[category.trim().toLowerCase()]; }
-export function moneyCents(price: number) {
+ function moneyCents(price: number) {
   const cents = Math.round(price * 100);
   if (!Number.isFinite(price) || !Number.isSafeInteger(cents) || cents < 50 || cents > 10000000) throw new Error("Invalid catalogue price");
   return cents;

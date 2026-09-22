@@ -27,13 +27,13 @@ export class ImportError extends Error {
 }
 
 /** A problem with one row, named by the line a person sees in their editor. */
-export type RowProblem = { line: number; reason: string };
+ type RowProblem = { line: number; reason: string };
 
 export const MAX_IMPORT_ROWS = 2000;
 export const MAX_IMPORT_BYTES = 1_000_000;
 
 /** The columns understood, in the order the template offers them. */
-export const IMPORT_COLUMNS = ["name", "price", "category", "available"] as const;
+ const IMPORT_COLUMNS = ["name", "price", "category", "available"] as const;
 
 /**
  * A CSV parser rather than a `split(",")`.
@@ -96,7 +96,7 @@ function readBoolean(raw: string | undefined): boolean | undefined {
   return undefined;
 }
 
-export type ImportPlan = {
+ type ImportPlan = {
   products: Required<Pick<MerchantProductInput, "name" | "price" | "category" | "available">>[];
   problems: RowProblem[];
 };

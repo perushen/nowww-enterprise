@@ -46,3 +46,15 @@ next-env.d.ts
 
 # Created by CI to replay the base branch's migrations (see .github/workflows/ci.yml)
 .base-schema/
+
+# Service-account and other credential files. `nowww-vertex-key.json` was
+# tracked here as an empty file -- harmless in itself, but a tracked path is a
+# path something will eventually write a real key to, and the commit that
+# would leak it looks like an ordinary file change. Vertex authenticates
+# through Vercel's OIDC token and needs no key file at all; see lib/ai/vertex.ts.
+*-key.json
+*-credentials.json
+service-account*.json
+gcp-*.json
+*.pem
+*.p12

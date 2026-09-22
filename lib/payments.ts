@@ -164,7 +164,7 @@ export async function markBookingPaid(opts: {
   return updated;
 }
 
-export async function markBookingPaymentFailed(bookingId: string, source?: { sessionId?: string; paymentIntentId?: string }) {
+ async function markBookingPaymentFailed(bookingId: string, source?: { sessionId?: string; paymentIntentId?: string }) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
   });
@@ -319,12 +319,7 @@ export async function createStripeCheckout(bookingId: string) {
   return { session, reused: false as const };
 }
 
-/** @deprecated use createStripeCheckout */
-export async function createCheckoutSession(bookingId: string) {
-  return createStripeCheckout(bookingId);
-}
-
-export type EventOutcome = {
+ type EventOutcome = {
   /** Terminal states end processing; RECEIVED and FAILED may be retried. */
   status: "PROCESSED" | "IGNORED" | "NEEDS_REVIEW" | "FAILED";
   detail?: string;

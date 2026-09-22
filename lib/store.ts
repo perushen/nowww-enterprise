@@ -16,8 +16,8 @@ export type CartItem = {
   category?: string;
 };
 
-export type CartAddition = { ok: true; cart: CartItem[] } | { ok: false; message: string };
-export type CartInput = Omit<CartItem, "qty"> & { qty?: number };
+ type CartAddition = { ok: true; cart: CartItem[] } | { ok: false; message: string };
+ type CartInput = Omit<CartItem, "qty"> & { qty?: number };
 
 const cartCommerceType = (category?: string) => {
   const value = category?.trim().toLowerCase();
@@ -53,7 +53,7 @@ export function nextCartAddition(cart: CartItem[], item: CartInput): CartAdditio
  */
 export type DeliveryPoint = { lat: number; lng: number; label: string };
 
-export type SavedPlace = {
+ type SavedPlace = {
   label: string;
   address: string;
   lat?: number;

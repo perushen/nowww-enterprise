@@ -19,7 +19,7 @@ import type { Prisma, RewardKind } from "@prisma/client";
  *   better for the customer rather than better for the platform.
  */
 
-export type LotView = {
+ type LotView = {
   id: string;
   kind: RewardKind;
   reason: string;
@@ -30,7 +30,7 @@ export type LotView = {
   createdAt: Date;
 };
 
-export type RewardBalance = {
+ type RewardBalance = {
   /** Spendable right now, in minor units. */
   availableCents: number;
   /** Earned but not yet spendable, such as a referral inside its hold. */
@@ -120,7 +120,7 @@ export async function rewardBalance(userId: string, now = new Date()): Promise<R
   };
 }
 
-export type GrantInput = {
+ type GrantInput = {
   userId: string;
   amountCents: number;
   kind: RewardKind;
@@ -194,7 +194,7 @@ export async function releaseHeldReward(reference: string) {
   return result.count > 0;
 }
 
-export type Reservation = {
+ type Reservation = {
   groupReference: string;
   amountCents: number;
   lots: { lotId: string; amountCents: number }[];

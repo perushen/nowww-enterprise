@@ -27,9 +27,9 @@ const globalForVertex = globalThis as unknown as { vertexClient?: GoogleGenAI };
 export const VERTEX_MODEL = process.env.VERTEX_MODEL ?? "gemini-2.5-flash";
 
 /** us-central1 has the widest model availability; override per deployment. */
-export const VERTEX_LOCATION = process.env.GOOGLE_CLOUD_LOCATION ?? "us-central1";
+ const VERTEX_LOCATION = process.env.GOOGLE_CLOUD_LOCATION ?? "us-central1";
 
-export function vertexProject() {
+ function vertexProject() {
   return (
     process.env.GOOGLE_CLOUD_PROJECT ||
     process.env.GCP_PROJECT_ID ||
@@ -73,11 +73,6 @@ export function credentialSource(): "workload-identity-federation" | "inline-ser
 /** True when there is a project to bill and some credential to try. */
 export function vertexConfigured() {
   return Boolean(vertexProject()) && credentialSource() !== "none";
-}
-
-/** True when a deployment can authenticate without any stored secret. */
-export function federationReady() {
-  return credentialSource() === "workload-identity-federation";
 }
 
 /**

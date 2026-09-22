@@ -30,7 +30,7 @@ import { grantReward, releaseHeldReward } from "@/lib/rewards/ledger";
  */
 const ALPHABET = "23456789BCDFGHJKLMNPQRSTVWXYZ";
 
-export function newReferralCode() {
+ function newReferralCode() {
   let body = "";
   for (let i = 0; i < 6; i++) body += ALPHABET[randomInt(0, ALPHABET.length)];
   return `NW${body}`;
@@ -62,7 +62,7 @@ export async function referralCodeFor(userId: string): Promise<string | null> {
   return null;
 }
 
-export type RiskFlag = "SHARED_DEVICE" | "VELOCITY" | "SAME_ACCOUNT" | "REFERRER_UNKNOWN";
+ type RiskFlag = "SHARED_DEVICE" | "VELOCITY" | "SAME_ACCOUNT" | "REFERRER_UNKNOWN";
 
 /**
  * Whether these two accounts have shared a handset.
@@ -72,7 +72,7 @@ export type RiskFlag = "SHARED_DEVICE" | "VELOCITY" | "SAME_ACCOUNT" | "REFERRER
  * today is visible. This is a signal for an operator to weigh, not an accusation:
  * families share phones, and a phone gets sold.
  */
-export async function sharedDevice(referrerId: string, refereeId: string) {
+ async function sharedDevice(referrerId: string, refereeId: string) {
   const shared = await prisma.pushDevice.findFirst({
     where: {
       OR: [
@@ -86,7 +86,7 @@ export async function sharedDevice(referrerId: string, refereeId: string) {
 }
 
 /** How many referrals this account has been paid for inside the window. */
-export async function referralVelocity(referrerId: string, now = new Date()) {
+ async function referralVelocity(referrerId: string, now = new Date()) {
   const config = rewardsConfig();
   const since = new Date(now.getTime() - config.referralWindowDays * 86_400_000);
   return prisma.referral.count({
@@ -94,7 +94,7 @@ export async function referralVelocity(referrerId: string, now = new Date()) {
   });
 }
 
-export type ClaimOutcome =
+ type ClaimOutcome =
   | { ok: true; referralId: string; status: string }
   | { ok: false; reason: string; status: number };
 

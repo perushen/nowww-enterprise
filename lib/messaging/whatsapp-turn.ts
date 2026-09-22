@@ -23,9 +23,9 @@ import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
  */
 
 /** How long a proposal can wait for a yes. */
-export const PENDING_MINUTES = 10;
+ const PENDING_MINUTES = 10;
 
-export type TurnReply = {
+ type TurnReply = {
   /** What to send back. Empty means deliberately nothing. */
   text: string;
   /** True when this turn changed something. For the audit trail. */

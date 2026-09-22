@@ -1,4 +1,4 @@
-export type RideIntent = { pickup: string; destination: string };
+ type RideIntent = { pickup: string; destination: string };
 const tidy=(value:string)=>value.trim().replace(/[.!?]+$/, "").replace(/\s+please$/i, "").trim().slice(0,300);
 /** Extract routing text, never coordinates, prices or approval. Ambiguous places stay user-confirmed. */
 export function parseRideIntent(input:string):RideIntent|null {

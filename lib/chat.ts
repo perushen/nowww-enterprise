@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { chatConfig } from "@/lib/pilot-config";
-import type { ActorType, ConversationKind, MessageKind, Prisma } from "@prisma/client";
+import type { ActorType, ConversationKind, MessageKind } from "@prisma/client";
 
 /**
  * Role-scoped conversations.
@@ -131,7 +131,7 @@ export function redactContactDetails(input: string): { body: string; redacted: b
 }
 
 /** Explains itself, because every refusal here is shown to a person. */
-export type Eligibility = { ok: true } | { ok: false; reason: string; status: number };
+ type Eligibility = { ok: true } | { ok: false; reason: string; status: number };
 
 /**
  * Whether this booking puts these two people in contact yet.
@@ -158,7 +158,7 @@ export function conversationEligibility(booking: ChatBooking, kind: Conversation
 }
 
 /** The pair, as the platform currently understands the booking. */
-export function participantsFor(booking: ChatBooking, kind: ConversationKind) {
+ function participantsFor(booking: ChatBooking, kind: ConversationKind) {
   const customer = {
     userId: booking.userId,
     actorType: "CUSTOMER" as ActorType,
@@ -195,7 +195,7 @@ export function participantsFor(booking: ChatBooking, kind: ConversationKind) {
  * Someone arriving at a stranger's door does not need that stranger's surname,
  * and the stranger does not need theirs.
  */
-export function firstName(name?: string | null) {
+ function firstName(name?: string | null) {
   return (name ?? "").trim().split(/\s+/)[0] ?? "";
 }
 
@@ -223,7 +223,7 @@ export function actorOnBooking(
  * marked the job complete, and a thread that slams shut on completion sends that
  * conversation into a support queue for no reason.
  */
-export function closureTimeFor(now = new Date()) {
+ function closureTimeFor(now = new Date()) {
   return new Date(now.getTime() + chatConfig().supportWindowMinutes * 60_000);
 }
 
@@ -437,7 +437,7 @@ export function projectMessage(
   };
 }
 
-export type MessageInput = {
+ type MessageInput = {
   conversationId: string;
   senderId: string;
   senderType: ActorType;
@@ -465,14 +465,3 @@ export async function appendMessage(input: MessageInput) {
   return created;
 }
 
-/**
- * Metadata for the audit trail.
- *
- * Deliberately not the message. A lifecycle trail that quotes what people said
- * turns every operational export into a transcript, so the trail records that a
- * message happened and who sent it, and the thread itself stays the only place
- * the words live.
- */
-export function auditMetadata(extra: Record<string, unknown> = {}): Prisma.InputJsonValue {
-  return extra as Prisma.InputJsonValue;
-}

@@ -45,7 +45,7 @@ export function publicBookingsForDriver<T extends { otpCode?: string | null; pic
 }
 
 /** Never expose OTP in list/admin bulk responses */
-export function stripOtpFields<T extends { otpCode?: string | null; pickupCode?: string | null }>(
+ function stripOtpFields<T extends { otpCode?: string | null; pickupCode?: string | null }>(
   booking: T,
 ): Omit<T, "otpCode"> & { otpCode?: null } {
   if (!booking || typeof booking !== "object") return booking as never;

@@ -15,7 +15,7 @@ import { DRIVER_DOC_CHECKLIST, MERCHANT_DOC_CHECKLIST } from "@/lib/onboarding";
  * filename, not the kind as typed, not an extension.
  */
 
-export const DOCUMENT_KINDS = {
+ const DOCUMENT_KINDS = {
   DRIVER: DRIVER_DOC_CHECKLIST.map((d) => d.id) as readonly string[],
   MERCHANT: MERCHANT_DOC_CHECKLIST.map((d) => d.id) as readonly string[],
 } as const;
@@ -59,7 +59,7 @@ export class DocumentError extends Error {
   }
 }
 
-export function allowedKinds(role: "DRIVER" | "VENDOR"): readonly string[] {
+ function allowedKinds(role: "DRIVER" | "VENDOR"): readonly string[] {
   return role === "DRIVER" ? DOCUMENT_KINDS.DRIVER : DOCUMENT_KINDS.MERCHANT;
 }
 
@@ -128,7 +128,7 @@ export function displayName(raw: unknown): string | null {
   return cleaned ? cleaned.slice(0, 120) : null;
 }
 
-export type ParsedPath = {
+ type ParsedPath = {
   ownerId: string;
   kind: string;
   fileName: string;
@@ -144,7 +144,7 @@ export type ParsedPath = {
  * are checked against the path itself, which is the thing storage actually holds.
  * A mismatch means the report is not about the upload.
  */
-export function parseStoragePath(raw: unknown): ParsedPath | null {
+ function parseStoragePath(raw: unknown): ParsedPath | null {
   if (typeof raw !== "string" || !raw || raw.includes("..") || raw.startsWith("/")) return null;
   const parts = raw.split("/");
   if (parts.length !== 3) return null;

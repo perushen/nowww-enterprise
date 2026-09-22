@@ -40,7 +40,7 @@ const MAX_REASON = 300;
  * The complete set of things a log line may say. Adding a field here is a
  * deliberate act with a reviewer; that is the point.
  */
-export type LogFields = {
+ type LogFields = {
   /** Ties every line of one request together, and is given back to the caller. */
   requestId: string;
   /** The route pattern, never the resolved URL — a URL can carry a query. */
@@ -64,7 +64,7 @@ export type LogFields = {
   durable?: boolean;
 };
 
-export type LogLevel = "info" | "warn" | "error";
+ type LogLevel = "info" | "warn" | "error";
 
 /** Strip anything that reads like a person or a secret out of free text. */
 export function scrubForLog(input: string): string {

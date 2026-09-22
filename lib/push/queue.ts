@@ -184,7 +184,7 @@ export async function flushDeliveries(take = 50) {
  * does not mean a provider is slow — it means nothing is running the worker at
  * all, which is the one push failure that produces no errors anywhere.
  */
-export const STALL_AFTER_SECONDS = 600;
+ const STALL_AFTER_SECONDS = 600;
 
 /** What an operator needs to know about push without reading the table. */
 export async function deliveryHealth(now = new Date()) {

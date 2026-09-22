@@ -12,7 +12,7 @@
  * shared store is the next step if the pilot needs a hard rate ceiling.
  */
 
-export type CachedEta = {
+ type CachedEta = {
   /** Minutes to the current target. */
   etaMin: number;
   /** Age of the underlying routing call, in seconds. */

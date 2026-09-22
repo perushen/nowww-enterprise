@@ -12,7 +12,7 @@ export const TECH_BRIEF_META = {
   updated: "2026-07-17",
 } as const;
 
-export type CodeMilestone = {
+ type CodeMilestone = {
   id: number;
   title: string;
   status: "done" | "partial" | "planned";

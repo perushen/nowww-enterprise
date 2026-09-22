@@ -28,11 +28,11 @@
 import type { Identity } from "@/lib/auth/identity";
 
 /** Roles as they appear on a verified session. */
-export type ToolRole = "USER" | "VENDOR" | "DRIVER" | "ADMIN" | "ANONYMOUS";
+ type ToolRole = "USER" | "VENDOR" | "DRIVER" | "ADMIN" | "ANONYMOUS";
 
-export type ToolFailure = { ok: false; reason: string; status: number };
-export type ToolSuccess<T> = { ok: true; data: T };
-export type ToolResult<T = unknown> = ToolSuccess<T> | ToolFailure;
+ type ToolFailure = { ok: false; reason: string; status: number };
+ type ToolSuccess<T> = { ok: true; data: T };
+ type ToolResult<T = unknown> = ToolSuccess<T> | ToolFailure;
 
 export const fail = (reason: string, status = 400): ToolFailure => ({ ok: false, reason, status });
 export const ok = <T>(data: T): ToolSuccess<T> => ({ ok: true, data });
@@ -43,7 +43,7 @@ export const ok = <T>(data: T): ToolSuccess<T> => ({ ok: true, data });
  * Declared per tool rather than assumed, so a new tool has to say what it exposes
  * and a reviewer can see it without reading the implementation.
  */
-export type Disclosure =
+ type Disclosure =
   /** Public catalogue data: merchants, products, prices. */
   | "PUBLIC_CATALOGUE"
   /** Data belonging to the caller, and only the caller. */
@@ -74,7 +74,7 @@ export type ToolDefinition<Args, Data> = {
   run: (args: Args, context: ToolContext) => Promise<ToolResult<Data>>;
 };
 
-export type ToolContext = {
+ type ToolContext = {
   /** Null for an anonymous caller. Never fabricated, never taken from a header. */
   identity: Identity | null;
   /** True only when the caller said yes to this specific action. */

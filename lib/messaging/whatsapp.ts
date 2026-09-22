@@ -18,7 +18,7 @@
  * that matters -- reaching somebody who has not written in first.
  */
 
-export type WhatsAppVerdict = {
+ type WhatsAppVerdict = {
   ok: boolean;
   /** The number cannot receive WhatsApp at all. Stop trying this channel. */
   unreachable: boolean;

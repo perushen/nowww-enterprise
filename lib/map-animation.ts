@@ -42,7 +42,7 @@ export function sameSpot(a: LngLat, b: LngLat): boolean {
   return Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
 }
 
-export type Camera =
+ type Camera =
   | { kind: "none" }
   | { kind: "approach"; center: LngLat; zoom: number; duration: number }
   | { kind: "frame"; points: LngLat[]; padding: number; maxZoom: number; duration: number };

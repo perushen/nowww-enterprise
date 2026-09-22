@@ -14,6 +14,3 @@ export function withCors(res: NextResponse) {
   return res;
 }
 
-export function corsOptions() {
-  return withCors(new NextResponse(null, { status: 204 }));
-}

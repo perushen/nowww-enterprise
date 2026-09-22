@@ -1,23 +1,23 @@
-> **Latest build: [20 September agentic commerce handover](docs/AGENTIC_COMMERCE_2026-09-20.md).**
+> **Latest build: [20 September agentic commerce handover](AGENTIC_COMMERCE_2026-09-20.md).**
 > Adds role-scoped chat (web and Expo), a reward credit ledger with referrals and
 > redemption, and an allow-listed agent tool contract. 452 isolated tests plus 46
 > checks against a real PostgreSQL database; all 20 migrations replay onto a clean
 > database with an empty diff. Supersedes the test counts below. Still no real
 > payment, no handset and no physical handover.
 
-> Latest payment provider: [Paystack South Africa setup and handover](docs/PAYSTACK_SETUP.md). Owner approved Paystack for OM3GA HOLDINGS (PTY) LTD. Account activation and private credentials are still required; no live payment certification.
+> Latest payment provider: [Paystack South Africa setup and handover](../PAYSTACK_SETUP.md). Owner approved Paystack for OM3GA HOLDINGS (PTY) LTD. Account activation and private credentials are still required; no live payment certification.
 
-> Latest authentication diagnosis and outstanding Supabase settings: [13 September magic-link handover](docs/MAGIC_LINK_FIX_2026-09-13.md). Company SSO removed; live email sign-in is not yet verified end to end.
+> Latest authentication diagnosis and outstanding Supabase settings: [13 September magic-link handover](MAGIC_LINK_FIX_2026-09-13.md). Company SSO removed; live email sign-in is not yet verified end to end.
 
-> Latest payment fixes and South African account activation blocker: [13 September payment handover](docs/PAYMENT_READINESS_2026-09-13.md). Stripe remains in test mode; live payments are not enabled.
+> Latest payment fixes and South African account activation blocker: [13 September payment handover](PAYMENT_READINESS_2026-09-13.md). Stripe remains in test mode; live payments are not enabled.
 
-> Latest Explore implementation and validation: [13 September Explore handover](docs/EXPLORE_2_IMPLEMENTATION_2026-09-13.md). Supersedes earlier Explore/test-count notes; includes current supply and limits.
+> Latest Explore implementation and validation: [13 September Explore handover](EXPLORE_2_IMPLEMENTATION_2026-09-13.md). Supersedes earlier Explore/test-count notes; includes current supply and limits.
 
-> Latest first-merchant pilot handover: [docs/FRESHSTOP_PILOT_HANDOVER.md](docs/FRESHSTOP_PILOT_HANDOVER.md). Includes 9 September onboarding, interim rates and explicit remaining go-live gates.
+> Latest first-merchant pilot handover: [docs/FRESHSTOP_PILOT_HANDOVER.md](FRESHSTOP_PILOT_HANDOVER.md). Includes 9 September onboarding, interim rates and explicit remaining go-live gates.
 
 # NOWWW engineering handover — 8 September 2026
 
-Latest development: [enterprise update](docs/ENTERPRISE_PROGRESS_2026-09-08.md) and [SSO activation](docs/SSO_SETUP.md). These supersede earlier test counts and completed implementation items below.
+Latest development: [enterprise update](ENTERPRISE_PROGRESS_2026-09-08.md) and [SSO activation](../SSO_SETUP.md). These supersede earlier test counts and completed implementation items below.
 
 Prepared for Eyassu (requested GitHub handle: @adapole). Objective: complete and validate merchant delivery, order tracking and e-hailing from customer request through payment, merchant preparation, driver assignment and verified fulfilment.
 

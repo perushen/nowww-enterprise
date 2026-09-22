@@ -18,12 +18,7 @@ export function formatRelative(date: string | Date) {
   });
 }
 
-export function safeJson<T>(value: unknown, fallback: T): T {
-  if (value == null) return fallback;
-  return value as T;
-}
-
-export type LatLngAddress = {
+ type LatLngAddress = {
   address?: string;
   city?: string;
   lat?: number;

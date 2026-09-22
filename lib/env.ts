@@ -1,4 +1,4 @@
-export type IntegrationFlags = {
+ type IntegrationFlags = {
   database: boolean;
   ai: boolean;
   supabase: boolean;
@@ -87,7 +87,7 @@ export function hasMapbox() {
  * Ambient Application Default Credentials cannot be confirmed without asking
  * Google for a token, so a true here means configured, not proven working.
  */
-export function hasAi() {
+ function hasAi() {
   const project = process.env.GOOGLE_CLOUD_PROJECT?.trim() || process.env.GCP_PROJECT_ID?.trim();
   if (!project) return false;
   return Boolean(
@@ -97,7 +97,7 @@ export function hasAi() {
   );
 }
 
-export function hasDatabase() {
+ function hasDatabase() {
   return Boolean(process.env.DATABASE_URL?.trim());
 }
 

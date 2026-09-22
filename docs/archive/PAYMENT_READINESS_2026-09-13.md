@@ -1,4 +1,4 @@
-> Superseded for the selected provider by [Paystack setup](PAYSTACK_SETUP.md). The owner has confirmed the entity is South African and approved Paystack; historical Stripe diagnostics below remain valid for the earlier configuration.
+> Superseded for the selected provider by [Paystack setup](../PAYSTACK_SETUP.md). The owner has confirmed the entity is South African and approved Paystack; historical Stripe diagnostics below remain valid for the earlier configuration.
 
 # Payment readiness — 13 September 2026
 
