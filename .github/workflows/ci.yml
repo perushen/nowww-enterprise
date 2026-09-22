@@ -232,6 +232,14 @@ jobs:
         env:
           CI: "1"
           EXPO_NO_TELEMETRY: "1"
+          # A closed port, on purpose. The app's default API is production, so
+          # without this the feed screen passed or failed on whether nowww.co.za
+          # answered, and CI read production on every run. Pointed here, every
+          # screen renders its "cannot reach NOWWW" state deterministically --
+          # which is also the state a customer on bad signal sees, and it was
+          # showing them "Failed to fetch". Not port 9 or 1: Chromium refuses
+          # those as unsafe before connecting, which is a different error.
+          EXPO_PUBLIC_API_URL: "http://127.0.0.1:59999"
       - name: Metro log on failure
         if: failure()
         run: tail -100 /tmp/metro.log || true

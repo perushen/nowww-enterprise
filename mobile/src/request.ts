@@ -20,6 +20,32 @@ export class ApiError extends Error {
 }
 
 /**
+ * The anonymous half: browsing shops, asking Noah, registering. `fetch` with
+ * the same two protections `request` has always given the signed-in half.
+ *
+ * Before this, a dropped connection reached the screen as the browser's own
+ * words -- the feed showed a customer "Failed to fetch", and on a phone the
+ * native text is "Network request failed". Found by pointing the app at a
+ * closed port on purpose, which is what CI now does so that no screen's test
+ * depends on production answering.
+ *
+ * The message depends on the method. A GET changed nothing, so trying again is
+ * always safe. Anything else may have reached the server before the reply was
+ * lost, so the person is told to check rather than told it was not sent --
+ * "not sent" is a guess, and a wrong one duplicates whatever they did.
+ */
+export async function publicFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE}${path}`, { ...init, signal: AbortSignal.timeout(15_000) });
+  } catch {
+    const method = (init.method ?? "GET").toUpperCase();
+    throw new ApiError(0, method === "GET"
+      ? "No connection. Check your signal and try again."
+      : "Could not reach NOWWW, so we cannot tell whether that went through. Check before trying again.");
+  }
+}
+
+/**
  * Shared by every authenticated caller in the app, chat included, so there is one
  * place that decides what a missing token, a timeout and a non-2xx body mean.
  */

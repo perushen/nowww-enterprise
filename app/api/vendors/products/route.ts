@@ -31,7 +31,7 @@ async function save(req: Request, partial: boolean) {
       const result = await prisma.product.updateMany({ where: { id: body.id, vendorId: vendor.id }, data });
       return result.count ? jsonOk({ updated: result.count }) : jsonError("Product not found in your store", 404);
     }
-    const product = await prisma.product.create({ data: { vendorId: vendor.id, name: data.name!, price: data.price!, category: data.category!, available: data.available! } });
+    const product = await prisma.product.create({ data: { vendorId: vendor.id, name: data.name!, price: data.price!, category: data.category!, available: data.available!, description: data.description ?? null, aisle: data.aisle ?? null } });
     return Response.json({ product }, { status: 201 });
   } catch { return jsonError("Could not save product. Please try again.", 500); }
 }

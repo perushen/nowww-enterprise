@@ -51,3 +51,24 @@ test("public merchant discovery excludes unapproved stores and hidden drafts",as
  assert.equal(result.status,200);
  assert.deepEqual(query.where,{approvalStatus:"APPROVED",services:{has:"GROCERY"},products:{some:{available:true}}});
 });
+test("a merchant can say what an item is and where it sits",()=>{
+ const v=validateProduct({name:"Rice",price:49.99,category:"Grocery",description:"  Long grain  ",aisle:"PANTRY"},["GROCERY"]);
+ assert.equal(v.description,"Long grain");
+ assert.equal(v.aisle,"Pantry");
+ // Clearing, on an edit.
+ const cleared=validateProduct({description:"",aisle:null},["GROCERY"],true);
+ assert.equal(cleared.description,null); assert.equal(cleared.aisle,null);
+ assert.throws(()=>validateProduct({aisle:"Dairy fridge"},["GROCERY"],true),/aisle from the list/);
+ assert.throws(()=>validateProduct({description:"x".repeat(501)},["GROCERY"],true),/under 500/);
+ assert.throws(()=>validateProduct({description:42},["GROCERY"],true));
+ // Still refused: anything that is not a product detail.
+ assert.throws(()=>validateProduct({imageUrl:"https://example.invalid/x.png"},["GROCERY"],true),/Only product details/);
+});
+test("a new product keeps its description and aisle through the API",async()=>{
+ const res=await api.POST(req({name:"Rice",price:49.99,category:"Grocery",description:"Long grain",aisle:"Pantry"}));
+ assert.equal(res.status,201);
+ const {product}=await res.json() as {product:{description:string;aisle:string;vendorId:string}};
+ assert.equal(product.description,"Long grain");
+ assert.equal(product.aisle,"Pantry");
+ assert.equal(product.vendorId,"store");
+});

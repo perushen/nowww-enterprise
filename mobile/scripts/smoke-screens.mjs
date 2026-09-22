@@ -111,8 +111,17 @@ const ROUTES = [
  * screen that shows its network error state because a fetch failed has done
  * exactly the right thing. Counting that as a failure would train everyone to
  * ignore this script's output, which is worse than not having it.
+ *
+ * A refused or tunnelled-away connection is the same case. CI points the app
+ * at a closed port on purpose (see .github/workflows/ci.yml), so every screen
+ * is rendered in its "cannot reach NOWWW" state: the render path is what this
+ * script tests, and a screen that throws when the API is down still fails,
+ * because that arrives as a pageerror, not as a failed request. Before this,
+ * the app's default API was production, so the feed screen passed or failed
+ * on whether nowww.co.za happened to answer -- measured on 22 September, when
+ * a sandbox that cannot reach it reported 15/16 for a tree that is 16/16.
  */
-const ENVIRONMENTAL = /ERR_CERT_|ERR_PROXY_|ERR_NETWORK_CHANGED/;
+const ENVIRONMENTAL = /ERR_CERT_|ERR_PROXY_|ERR_NETWORK_CHANGED|ERR_TUNNEL_CONNECTION_FAILED|ERR_CONNECTION_REFUSED/;
 
 const executablePath = findChromium();
 if (!executablePath) {

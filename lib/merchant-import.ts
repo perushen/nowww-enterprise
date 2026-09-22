@@ -33,7 +33,7 @@ export const MAX_IMPORT_ROWS = 2000;
 export const MAX_IMPORT_BYTES = 1_000_000;
 
 /** The columns understood, in the order the template offers them. */
- const IMPORT_COLUMNS = ["name", "price", "category", "available"] as const;
+ const IMPORT_COLUMNS = ["name", "price", "category", "available", "description", "aisle"] as const;
 
 /**
  * A CSV parser rather than a `split(",")`.
@@ -97,7 +97,8 @@ function readBoolean(raw: string | undefined): boolean | undefined {
 }
 
  type ImportPlan = {
-  products: Required<Pick<MerchantProductInput, "name" | "price" | "category" | "available">>[];
+  products: (Required<Pick<MerchantProductInput, "name" | "price" | "category" | "available">>
+    & { description: string | null; aisle: string | null })[];
   problems: RowProblem[];
 };
 
@@ -177,6 +178,10 @@ export function planImport(text: string, services: string[]): ImportPlan {
        * says so out loud instead of letting a default disagree with intent.
        */
       available: readBoolean(cell("available")) ?? true,
+      // Optional columns, sent only when the file has them, so an older
+      // four-column file imports exactly as it did.
+      ...(cell("description") !== undefined ? { description: cell("description") } : {}),
+      ...(cell("aisle") !== undefined ? { aisle: cell("aisle") } : {}),
     };
 
     let validated: MerchantProductInput;
@@ -200,6 +205,7 @@ export function planImport(text: string, services: string[]): ImportPlan {
     products.push({
       name: validated.name!, price: validated.price!,
       category: validated.category!, available: validated.available!,
+      description: validated.description ?? null, aisle: validated.aisle ?? null,
     });
   });
 
@@ -209,8 +215,8 @@ export function planImport(text: string, services: string[]): ImportPlan {
 /** The file a merchant is given to fill in, so the columns are never guessed. */
 export function importTemplate(): string {
   const example = [
-    ["Rice, 2kg", "49.99", "Grocery", "true"],
-    ['Chips, salt & vinegar 125g', "14.50", "Grocery", "true"],
+    ["Rice, 2kg", "49.99", "Grocery", "true", "Long grain white rice", "Pantry"],
+    ['Chips, salt & vinegar 125g', "14.50", "Grocery", "true", "", "Snacks"],
   ];
   const quote = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   return [IMPORT_COLUMNS.join(","), ...example.map((r) => r.map(quote).join(","))].join("\n") + "\n";

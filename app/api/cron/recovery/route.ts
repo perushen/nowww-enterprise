@@ -1,6 +1,7 @@
-import { timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api";
 import { requireAdminApi } from "@/lib/auth/admin";
+import { cronAuth } from "@/lib/cron-auth";
 import { runRecoverySweep } from "@/lib/recovery";
 
 export const runtime = "nodejs";
@@ -14,21 +15,18 @@ export const dynamic = "force-dynamic";
  * this endpoint cancels orders and moves money.
  */
 
-function authorisedCron(req: Request) {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) return false;
-  const header = req.headers.get("authorization")?.trim();
-  if (!header) return false;
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const actual = Buffer.from(header);
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
-
 async function run(req: Request) {
-  if (!authorisedCron(req)) {
+  const auth = cronAuth(req);
+  if (!auth.ok) {
     // Not the scheduler; an operator may still run it manually.
     const denied = await requireAdminApi(req);
-    if (denied) return denied;
+    if (denied) {
+      // The refusal is unchanged; it now also says why the scheduler's
+      // credential did not match, which is safe to say (lib/cron-auth.ts) and
+      // was otherwise impossible to learn from a phone.
+      const body = (await denied.json()) as Record<string, unknown>;
+      return NextResponse.json({ ...body, cronAuth: auth.diagnostic }, { status: denied.status });
+    }
   }
 
   const startedAt = Date.now();
