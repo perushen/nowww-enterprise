@@ -55,7 +55,11 @@ export function OnboardingShell({
         </div>
       </header>
 
-      <div id="main-content" className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
+      {/* A <main>, not a div. Onboarding deliberately omits the site navigation --
+          a focused flow should not offer six ways out mid-signup -- but that is
+          no reason to leave a screen reader without a main region, or to point
+          "Skip to content" at something that is not one. */}
+      <main id="main-content" className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
         {/* Step pills */}
         <div className="mb-8 flex flex-wrap gap-2">
           {steps.map((label, i) => {
@@ -103,7 +107,7 @@ export function OnboardingShell({
         <p className="mt-8 text-center text-[11px] leading-relaxed text-muted">
           Review your details before finishing. Availability and approval depend on your account and location.
         </p>
-      </div>
+      </main>
     </div>
   );
 }

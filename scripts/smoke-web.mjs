@@ -67,9 +67,15 @@ function findChromium() {
 const SURFACES = [
   { path: "/" }, { path: "/explore" }, { path: "/feed" }, { path: "/ride" },
   { path: "/delivery" }, { path: "/orders" }, { path: "/agent" }, { path: "/join" },
-  { path: "/onboard/customer", auth: true }, { path: "/onboard/merchant", auth: true },
-  { path: "/onboard/driver", auth: true }, { path: "/merchant", auth: true },
-  { path: "/driver", auth: true }, { path: "/customer", auth: true },
+  // `focused` marks a flow that deliberately omits the site navigation: a
+  // signup should not offer six ways out mid-step. They still need a <main>
+  // and a working skip link, so only the nav assertion is lifted.
+  { path: "/onboard/customer", auth: true, focused: true },
+  { path: "/onboard/merchant", auth: true, focused: true },
+  { path: "/onboard/driver", auth: true, focused: true },
+  { path: "/merchant", auth: true, focused: true },
+  { path: "/driver", auth: true, focused: true },
+  { path: "/customer", auth: true, focused: true },
   { path: "/support", auth: true }, { path: "/rewards", auth: true },
   { path: "/profile", auth: true }, { path: "/offers" },
   { path: "/auth/sign-in" }, { path: "/licensed" },
@@ -122,6 +128,36 @@ for (const bp of BREAKPOINTS) {
       status = resp ? resp.status() : "no-response";
       await page.waitForTimeout(1800);
       chars = ((await page.locator("body").innerText().catch(() => "")) || "").trim().length;
+
+      /**
+       * Landmarks, checked where they can actually be seen.
+       *
+       * A source-level check cannot do this: several pages delegate the shell
+       * to the component they render, so grepping the page file reports a
+       * missing shell that is plainly there in the browser. Rendered is the
+       * only honest place.
+       *
+       * /support used AppShell on no branch and /rewards on only one, so a
+       * signed-out visitor to either had no header, no bottom bar and nowhere
+       * to go, and "Skip to content" pointed at a #main-content that did not
+       * exist.
+       */
+      const landmarks = await page.evaluate(() => {
+        const skip = document.querySelector('a[href^="#"]');
+        const href = skip?.getAttribute("href") ?? "";
+        return {
+          main: Boolean(document.querySelector("main")),
+          nav: Boolean(document.querySelector("nav")),
+          skipTargetExists: href ? Boolean(document.querySelector(href)) : null,
+          skipTargetIsMain: href ? document.querySelector(href)?.tagName === "MAIN" : null,
+        };
+      }).catch(() => null);
+      if (landmarks) {
+        if (!landmarks.main) errors.push("no <main> landmark");
+        if (!landmarks.nav && !surface.focused) errors.push("no <nav> landmark — this page has no navigation");
+        if (landmarks.skipTargetExists === false) errors.push('"Skip to content" points at a target that does not exist');
+        if (landmarks.skipTargetExists && !landmarks.skipTargetIsMain) errors.push("the skip target is not a <main>");
+      }
       const file = join(OUT, `${bp.name}${route.replace(/\//g, "_") || "_root"}.png`);
       await page.screenshot({ path: file });
     } catch (e) {

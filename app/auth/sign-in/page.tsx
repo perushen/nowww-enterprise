@@ -356,7 +356,7 @@ function SignInForm() {
 
 export default function SignInPage() {
   return (
-    <AppShell><div id="main-content"><Suspense
+    <AppShell><main id="main-content"><Suspense
       fallback={
         <div className="flex min-h-[100dvh] items-center justify-center bg-bg text-muted">
           Loading…
@@ -364,6 +364,6 @@ export default function SignInPage() {
       }
     >
       <SignInForm />
-    </Suspense></div></AppShell>
+    </Suspense></main></AppShell>
   );
 }

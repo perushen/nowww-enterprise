@@ -103,17 +103,26 @@ export default function RewardsPage() {
     }
   }
 
+  /**
+   * Every branch keeps the shell.
+   *
+   * Loading, signed out and error each returned a bare div, so a signed-out
+   * visitor got a page with no navigation at all -- no header, no bottom bar,
+   * nowhere to go -- and "Skip to content" pointed at a #main-content that did
+   * not exist, so the skip link skipped nothing. Only the signed-in path was
+   * ever inside the shell.
+   */
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center text-muted">
+      <AppShell><main id="main-content" className="flex min-h-[60vh] items-center justify-center text-muted">
         <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading your rewards" />
-      </div>
+      </main></AppShell>
     );
   }
 
   if (signedOut) {
     return (
-      <div className="card-surface m-4 space-y-3 p-6 text-center">
+      <AppShell><main id="main-content" className="card-surface m-4 space-y-3 p-6 text-center">
         {/* Signed out, this said only "Sign in to see your rewards" with no
             heading and a link that did not come back here. Somebody who has
             never earned a reward learned nothing about what they were signing
@@ -123,17 +132,17 @@ export default function RewardsPage() {
           Credit you earn on orders, and what you can put it towards. Sign in to see your balance and how it was earned.
         </p>
         <Link href="/auth/sign-in?next=%2Frewards"><Button size="sm">Sign in to see your credit</Button></Link>
-      </div>
+      </main></AppShell>
     );
   }
 
   if (!data) {
-    return <p className="m-4 rounded-xl border border-danger/40 bg-danger/[0.06] p-4 text-sm text-danger" role="alert">{error}</p>;
+    return <AppShell><main id="main-content"><p className="m-4 rounded-xl border border-danger/40 bg-danger/[0.06] p-4 text-sm text-danger" role="alert">{error}</p></main></AppShell>;
   }
 
   return (
     <AppShell>
-    <div className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-28 pt-6">
+    <main id="main-content" className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-28 pt-6">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Rewards</h1>
         <p className="text-sm text-muted">
@@ -301,7 +310,7 @@ export default function RewardsPage() {
         </ul>
         <p className="pt-1 font-mono text-[0.65rem] text-muted">{data.terms.version}</p>
       </section>
-    </div>
+    </main>
     </AppShell>
   );
 }
