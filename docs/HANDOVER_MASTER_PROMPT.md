@@ -141,6 +141,30 @@ The two gates that matter:
 
 ---
 
+## The product direction
+
+`docs/PRODUCT_DIRECTIVE.md` is the owner's directive for where nowww is going:
+design system, Noah's intelligence and memory, multi-merchant orchestration,
+role portals, and a Control Room safety layer. It is filed unaltered, with an
+editor's note recording four things it assumes that the code does not yet do.
+
+**It is not this document and does not replace it.** That one says what to
+build; this one says what is true. A successor needs both, and needs to know
+which is which — building from a direction while believing it describes the
+tree is how a plan gets reported as progress.
+
+**Sequencing matters more than either.** The directive is months of work. The
+nearer commitment is a 3+3 pilot with real money and real people, and
+`docs/PILOT.md` is its runbook. They only conflict if the directive is started
+first.
+
+One item in it deserves naming here rather than being met as a surprise:
+**Control Room is a regulated safety service**, not a feature. Paid emergency
+coordination, ID verification, dispatch. The directive handles the important
+part well — official emergency services stay reachable without payment or
+onboarding — and that separation is not a detail to compress under deadline.
+Getting it wrong is not a UX defect; it is somebody in danger being misled.
+
 ## Where the documents are
 
 `docs/` holds what is live. `docs/archive/` holds point-in-time records behind
