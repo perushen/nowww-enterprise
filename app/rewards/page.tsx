@@ -114,8 +114,15 @@ export default function RewardsPage() {
   if (signedOut) {
     return (
       <div className="card-surface m-4 space-y-3 p-6 text-center">
-        <p className="text-sm text-muted">Sign in to see your rewards.</p>
-        <Link href="/auth/sign-in"><Button size="sm">Sign in</Button></Link>
+        {/* Signed out, this said only "Sign in to see your rewards" with no
+            heading and a link that did not come back here. Somebody who has
+            never earned a reward learned nothing about what they were signing
+            in for. /orders states what the page is before asking. */}
+        <h1 className="text-2xl font-semibold tracking-tight">Your credit</h1>
+        <p className="text-sm text-muted">
+          Credit you earn on orders, and what you can put it towards. Sign in to see your balance and how it was earned.
+        </p>
+        <Link href="/auth/sign-in?next=%2Frewards"><Button size="sm">Sign in to see your credit</Button></Link>
       </div>
     );
   }

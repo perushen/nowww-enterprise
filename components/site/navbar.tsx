@@ -15,6 +15,17 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 const links = [{ href: "/", label: "Home" }, { href: "/agent", label: "Ask Noah" }, { href: "/explore", label: "Explore" }, { href: "/orders", label: "Your orders" }, { href: "/chat", label: "Messages" }, { href: "/rewards", label: "Rewards" }];
 export function Navbar() {
   const pathname = usePathname();
+  /**
+   * Sign in and come back to where you were. These two links sent everyone to
+   * the default destination instead, so a person reading a conversation or
+   * looking at their rewards signed in and lost the page they were on -- which
+   * reads as the site having forgotten what they were doing.
+   *
+   * /auth/sign-in itself is excluded, because returning there would loop.
+   */
+  const signInHref = pathname && !pathname.startsWith("/auth/")
+    ? `/auth/sign-in?next=${encodeURIComponent(pathname)}`
+    : "/auth/sign-in";
   const router = useRouter();
   const clearSession = useSession((s) => s.clearSession);
   const [email, setEmail] = useState<string | null>(null);
@@ -38,10 +49,10 @@ export function Navbar() {
         <ThemeSelector />
         {email && <Link className="nav-signin" href="/profile">Profile</Link>}
         {email && <NotificationBell compact />}
-        {email ? <button className="nav-signin" onClick={() => void signOut()}>Sign out</button> : <Link prefetch={false} className="nav-signin" href="/auth/sign-in">Sign in <ArrowUpRight size={15} /></Link>}
+        {email ? <button className="nav-signin" onClick={() => void signOut()}>Sign out</button> : <Link prefetch={false} className="nav-signin" href={signInHref}>Sign in <ArrowUpRight size={15} /></Link>}
         <button className="icon-button menu-toggle" aria-expanded={menu} aria-controls="mobile-menu" aria-label={menu ? "Close navigation" : "Open navigation"} onClick={() => setMenu(!menu)}>{menu ? <X size={20} /> : <Menu size={20} />}</button>
       </div>
     </header>
-    {menu && <nav id="mobile-menu" aria-label="Mobile navigation" className="mobile-menu glass-nav">{links.map((item) => <Link prefetch={false} onClick={() => setMenu(false)} href={item.href} key={item.href}>{item.label}</Link>)}<Link prefetch={false} href="/auth/sign-in">Sign in</Link><Link prefetch={false} href="/join">Join the network</Link></nav>}
+    {menu && <nav id="mobile-menu" aria-label="Mobile navigation" className="mobile-menu glass-nav">{links.map((item) => <Link prefetch={false} onClick={() => setMenu(false)} href={item.href} key={item.href}>{item.label}</Link>)}<Link prefetch={false} href={signInHref}>Sign in</Link><Link prefetch={false} href="/join">Join the network</Link></nav>}
   </div>;
 }

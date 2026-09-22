@@ -90,7 +90,7 @@ export default function ChatInboxPage() {
       ) : signedOut ? (
         <div className="card-surface space-y-3 p-6 text-center">
           <p className="text-sm text-muted">Sign in to read your messages.</p>
-          <Link href="/auth/sign-in"><Button size="sm">Sign in</Button></Link>
+          <Link href="/auth/sign-in?next=%2Fchat"><Button size="sm">Sign in</Button></Link>
         </div>
       ) : error ? (
         <p className="rounded-xl border border-danger/40 bg-danger/[0.06] p-4 text-sm text-danger" role="alert">{error}</p>
