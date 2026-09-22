@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import {
-  View, Text, Pressable, FlatList, StyleSheet, RefreshControl, ActivityIndicator,
+  View, Text, Pressable, FlatList, StyleSheet, RefreshControl, ActivityIndicator, ScrollView,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as Location from "expo-location";
@@ -24,7 +24,17 @@ import { catalogue, type CatalogueMerchant, type CatalogueProduct } from "../src
 
 type Row = { merchant: CatalogueMerchant; product: CatalogueProduct };
 
+/**
+ * The service types the catalogue can be narrowed by.
+ *
+ * Taken from the platform's own list rather than invented here, and limited to
+ * the ones a shopper browses. RIDE and DELIVERY are services, not shelves, and
+ * putting them in a shop filter would offer a category with nothing in it.
+ */
+const SERVICES = ["GROCERY", "PHARMACY", "LIQUOR", "FASHION", "BEAUTY"] as const;
+
 export default function FeedScreen() {
+  const [service, setService] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +54,7 @@ export default function FeedScreen() {
         if (fix) where = { lat: fix.coords.latitude, lng: fix.coords.longitude };
       }
 
-      const data = await catalogue(where);
+      const data = await catalogue({ ...where, ...(service ? { service } : {}) });
       setNotice(data.located ? data.coverageNotice : null);
       setRows(
         data.merchants.flatMap((merchant) =>
@@ -57,7 +67,7 @@ export default function FeedScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [service]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
@@ -81,6 +91,29 @@ export default function FeedScreen() {
         ListHeaderComponent={
           <View>
             <Text style={styles.sub}>Groceries and meals near you.</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filters}>
+              <Pressable
+                onPress={() => setService(null)}
+                style={[styles.chip, !service && styles.chipOn]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: !service }}
+              >
+                <Text style={[styles.chipText, !service && styles.chipTextOn]}>All</Text>
+              </Pressable>
+              {SERVICES.map((s) => (
+                <Pressable
+                  key={s}
+                  onPress={() => setService(s)}
+                  style={[styles.chip, service === s && styles.chipOn]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: service === s }}
+                >
+                  <Text style={[styles.chipText, service === s && styles.chipTextOn]}>
+                    {s.toLowerCase()}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
             {notice ? <Text style={styles.notice}>{notice}</Text> : null}
             {error ? (
               <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
@@ -129,6 +162,14 @@ const styles = StyleSheet.create({
   centre: { alignItems: "center", justifyContent: "center" },
   list: { padding: 16, gap: 12 },
   sub: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  filters: { marginTop: 10, marginBottom: 2 },
+  chip: {
+    paddingHorizontal: 14, minHeight: 40, borderRadius: 20, justifyContent: "center",
+    marginRight: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
+  },
+  chipOn: { borderColor: colors.primary },
+  chipText: { color: colors.muted, fontSize: 13, textTransform: "capitalize" },
+  chipTextOn: { color: colors.primary },
   notice: { color: colors.muted, fontSize: 12, marginTop: 6, lineHeight: 17 },
   error: { color: colors.danger, fontSize: 14, marginTop: 10 },
   empty: { paddingVertical: 40, gap: 8 },

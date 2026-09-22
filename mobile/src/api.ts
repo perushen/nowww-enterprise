@@ -373,3 +373,45 @@ export async function confirmBasket(token: string) {
     body: JSON.stringify({ token, confirmed: true }),
   });
 }
+
+/** Reward credit, as the platform accounts for it. */
+export async function rewards() {
+  return request<{
+    enabled: boolean;
+    balance: { availableCents: number; pendingCents: number; reservedCents: number };
+    tier: { label: string; ordersInWindow: number; windowDays: number };
+    referral: { code: string | null; note: string };
+    terms: string[];
+  }>("/api/rewards");
+}
+
+/** Your own support cases, and the categories a new one may use. */
+export type SupportCase = {
+  id: string;
+  reference: string;
+  subject: string;
+  category: string;
+  status: string;
+  createdAt: string;
+  resolution: string | null;
+};
+
+export async function supportCases() {
+  return request<{
+    cases: SupportCase[];
+    categories: string[];
+    safetyNotice: string;
+  }>("/api/support");
+}
+
+export async function openSupportCase(input: {
+  category: string;
+  subject: string;
+  body: string;
+  bookingId?: string;
+}) {
+  return request<{ case: { reference: string } }>("/api/support", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}

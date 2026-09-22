@@ -116,6 +116,22 @@ export default function AccountScreen() {
           {profile?.role && profile.role !== "USER" ? (
             <Text style={styles.badge}>{profile.role}</Text>
           ) : null}
+          <Pressable
+            style={[styles.button, styles.secondary]}
+            onPress={() => router.push("/rewards")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryLabel}>Your credit</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.button, styles.secondary]}
+            onPress={() => router.push("/support")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryLabel}>Support</Text>
+          </Pressable>
+
           {profile?.role === "VENDOR" ? (
             <Pressable
               style={[styles.button, styles.secondary]}

@@ -77,6 +77,14 @@ export default function RootLayout() {
         }}
       >
         <Tabs.Screen
+          name="rewards"
+          options={{ title: "Your credit", href: null }}
+        />
+        <Tabs.Screen
+          name="support"
+          options={{ title: "Support", href: null }}
+        />
+        <Tabs.Screen
           name="merchant"
           options={{
             title: "Your shop",
