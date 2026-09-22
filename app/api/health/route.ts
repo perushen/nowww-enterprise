@@ -106,7 +106,7 @@ export async function GET() {
     : { proven: false, lastAt: null, paymentAlertLastAt: null, merchantAckLastAt: null, pushDeliveredLastAt: null };
 
   const SWEEP_STALE_MINUTES = 120;
-  let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean } =
+  let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean; unreadable?: true } =
     { lastRanAt: null, minutesAgo: null, stalled: false };
   if (db === "up") {
     try {
@@ -120,7 +120,14 @@ export async function GET() {
         stalled: minutesAgo === null || minutesAgo > SWEEP_STALE_MINUTES,
       };
     } catch {
-      sweep = { lastRanAt: null, minutesAgo: null, stalled: false };
+      /**
+       * Unreadable is not the same as fine. This used to report
+       * `stalled: false`, so a database missing the OpsHeartbeat table -- a
+       * migration not yet applied -- read as a healthy sweep, and the blocker
+       * that says the sweep has never run disappeared. Production was seen in
+       * exactly that state: CRON_SECRET set, `lastRanAt: null`, not stalled.
+       */
+      sweep = { lastRanAt: null, minutesAgo: null, stalled: false, unreadable: true };
     }
   }
 
@@ -146,6 +153,12 @@ export async function GET() {
       : []),
     ...(publicAdmin
       ? ["ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock"]
+      : []),
+    // The same table holds the sweep's heartbeat, the webhook receipt and the
+    // sign-in receipt. If it cannot be read, none of the three can ever be
+    // proven, and the blockers they would clear can never clear on their own.
+    ...(sweep.unreadable
+      ? ["Operations receipts cannot be read — the OpsHeartbeat table is missing or unreachable, which usually means database migrations have not been applied. Until it can, the recovery sweep, the Paystack webhook and email sign-in can never be shown to be working."]
       : []),
     ...(cronConfigured && sweep.stalled
       ? [
