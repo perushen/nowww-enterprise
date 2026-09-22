@@ -63,7 +63,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f4f6f2",
+  // The light --bg from app/globals.css. Static metadata cannot read a custom
+  // property, so this is the one place the value is repeated; tests/theme-tokens.mts
+  // asserts it still matches.
+  themeColor: "#f6f7f9",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,

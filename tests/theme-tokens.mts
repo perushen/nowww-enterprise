@@ -79,3 +79,15 @@ test("no dark token silently keeps its light value", () => {
     );
   }
 });
+
+test("the static theme-color matches the light page background", () => {
+  // Static metadata cannot read a custom property, so this one value is
+  // repeated in app/layout.tsx. It was #f4f6f2 against a --bg of #f6f7f9 --
+  // the browser chrome a different colour from the page it framed. Barely
+  // visible, and the kind of duplication that widens the next time --bg moves.
+  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  const declared = layout.match(/themeColor:\s*"(#[0-9a-fA-F]{6})"/)?.[1]?.toLowerCase();
+  assert.ok(declared, "no themeColor found in app/layout.tsx metadata");
+  const lightBg = tokensIn(lightBlocks).get("--bg")?.toLowerCase();
+  assert.equal(declared, lightBg, `themeColor ${declared} does not match the light --bg ${lightBg}`);
+});
