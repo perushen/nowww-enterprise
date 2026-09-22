@@ -12,7 +12,8 @@
     "build:prod:android": "eas build -p android --profile production",
     "build:prod:ios": "eas build -p ios --profile production",
     "submit:android": "eas submit -p android --profile production",
-    "submit:ios": "eas submit -p ios --profile production"
+    "submit:ios": "eas submit -p ios --profile production",
+    "smoke:screens": "node scripts/smoke-screens.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~57.0.16",
@@ -41,7 +42,8 @@
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "playwright-core": "^1.56.0"
   },
   "private": true
 }

@@ -1,0 +1,124 @@
+/**
+ * Open every screen in a browser and report the ones that do not render.
+ *
+ * This exists because "mobile typecheck clean" was true for months while the
+ * app could not start at all: tsc reads types, and the thing that was broken
+ * was a package resolution Metro only discovers when it bundles. A screen that
+ * throws on mount typechecks perfectly.
+ *
+ * A browser is not a phone. react-native-web runs the render path -- imports,
+ * hooks, component trees, the empty and error states -- and does not run the
+ * native modules (secure store, document picker, notifications, maps). So a
+ * pass here means "this screen renders"; it does not mean "this screen works
+ * on a device". It is the floor, not the ceiling, and the floor was missing.
+ *
+ *   npx expo start --web --port 8081 --clear   # in one shell
+ *   node scripts/smoke-screens.mjs             # in another
+ *
+ * Restart the bundler with --clear after changing a screen. Metro serves the
+ * bundle it already has, and under CI=1 it does not watch for changes, so a
+ * run against a stale bundler reports the code you had rather than the code
+ * you have. This is not hypothetical: it passed a screen I had deliberately
+ * broken, and the harness looked trustworthy while testing nothing.
+ *
+ * SMOKE_BASE overrides the bundler URL. Exit code is the number of bad
+ * screens, so CI can gate on it.
+ */
+import { chromium } from "playwright-core";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const BASE = process.env.SMOKE_BASE || "http://localhost:8081";
+
+/**
+ * Playwright's bundled Chromium, whose directory carries a build number that
+ * changes with every upgrade. Resolved rather than hard-coded, because a
+ * hard-coded path turns a routine dependency bump into a broken smoke test
+ * that looks like a broken app.
+ */
+function findChromium() {
+  if (process.env.SMOKE_CHROMIUM) return process.env.SMOKE_CHROMIUM;
+  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || "/opt/pw-browsers";
+  if (!existsSync(root)) return undefined;
+  for (const entry of readdirSync(root)) {
+    if (!entry.startsWith("chromium-")) continue;
+    const bin = join(root, entry, "chrome-linux", "chrome");
+    if (existsSync(bin)) return bin;
+  }
+  return undefined;
+}
+
+/** Every route the router exposes. One page each: a screen that cannot render
+ *  on its own is a screen that cannot be demonstrated. */
+const ROUTES = [
+  "/", "/feed", "/ride", "/track", "/orders", "/chat", "/account",
+  "/join", "/documents", "/checkout", "/merchant", "/rewards",
+  "/support", "/offers", "/driver", "/messages",
+];
+
+/**
+ * Certificate failures are the sandbox's proxy, not the application, and a
+ * screen that shows its network error state because a fetch failed has done
+ * exactly the right thing. Counting that as a failure would train everyone to
+ * ignore this script's output, which is worse than not having it.
+ */
+const ENVIRONMENTAL = /ERR_CERT_|ERR_PROXY_|ERR_NETWORK_CHANGED/;
+
+const executablePath = findChromium();
+if (!executablePath) {
+  console.error("No Chromium found. Set SMOKE_CHROMIUM to its path.");
+  process.exit(1);
+}
+
+const browser = await chromium.launch({
+  executablePath,
+  args: ["--no-sandbox", "--disable-dev-shm-usage"],
+});
+
+let bad = 0;
+for (const route of ROUTES) {
+  // A fresh context per route, so one screen's stored session or crashed
+  // state cannot make the next one pass or fail.
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  const ignored = [];
+  const note = (text) => (ENVIRONMENTAL.test(text) ? ignored : errors).push(text);
+
+  page.on("pageerror", (e) => note(`pageerror: ${e.message.split("\n")[0]}`));
+  page.on("console", (m) => {
+    if (m.type() === "error") note(`console: ${m.text().split("\n")[0].slice(0, 300)}`);
+  });
+
+  let status = "?";
+  let chars = 0;
+  let sample = "";
+  try {
+    const resp = await page.goto(BASE + route, { waitUntil: "load", timeout: 120000 });
+    status = resp ? resp.status() : "no-response";
+    // React mounts after load. Without this, every screen is blank and the
+    // script reports a catastrophe that is entirely its own.
+    await page.waitForTimeout(4000);
+    const text = (await page.locator("#root").innerText().catch(() => "")).trim();
+    chars = text.length;
+    sample = text.slice(0, 110).replace(/\s+/g, " ");
+  } catch (e) {
+    errors.push(`navigation: ${e.message.split("\n")[0]}`);
+  }
+
+  // Blank is a failure even with no error logged: a screen can return null
+  // from a bad conditional and throw nothing at all.
+  const ok = chars > 0 && errors.length === 0;
+  if (!ok) bad++;
+  console.log(`${ok ? "PASS" : "FAIL"} ${route.padEnd(12)} http=${status} chars=${chars}`);
+  if (chars === 0) console.log("     RENDERED NOTHING");
+  for (const e of errors.slice(0, 4)) console.log(`     ${e}`);
+  if (ignored.length) console.log(`     (${ignored.length} environmental, ignored)`);
+  if (ok) console.log(`     "${sample}"`);
+
+  await ctx.close();
+}
+
+await browser.close();
+console.log(`\n${ROUTES.length - bad}/${ROUTES.length} screens rendered clean`);
+process.exit(bad);
