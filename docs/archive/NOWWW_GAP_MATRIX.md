@@ -5,7 +5,7 @@
 > `claude/agentic-commerce-e2e-nw7b26`. Two of the three items in "Dependency order
 > for the remaining work" below are closed: the migration sequence now replays onto
 > a clean database with an empty diff, and `main` is deployed. See
-> [docs/AGENTIC_COMMERCE_2026-09-20.md](docs/AGENTIC_COMMERCE_2026-09-20.md) for
+> [docs/AGENTIC_COMMERCE_2026-09-20.md](AGENTIC_COMMERCE_2026-09-20.md) for
 > the measured gates, the verification commands and the rollback. The changed rows
 > are marked **(20 Sep)**. Where this header and the matrix below disagree, this
 > header is newer.

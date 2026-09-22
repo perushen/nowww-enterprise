@@ -1,6 +1,11 @@
 # Continue development
 
-See [the current engineering handover](HANDOVER.md) for the deployed state, setup, known failures and completion acceptance criteria.
+Start with [the handover master prompt](docs/HANDOVER_MASTER_PROMPT.md): the deployed state, the
+standing constraints, what is proven versus merely built, and what is blocked on whom.
+Then [docs/PILOT.md](docs/PILOT.md) for the operational runbook.
+
+Readiness is not written down anywhere, because a written claim goes stale and reads as
+verified. It is derived, at `https://nowww.co.za/api/health`.
 
 # nowww enterprise
 

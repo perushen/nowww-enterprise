@@ -1,4 +1,4 @@
-> 13 September update: Company SSO has been removed from the application UI at the owner's request. Public provider settings report Google and Apple disabled. See [magic-link diagnosis](MAGIC_LINK_FIX_2026-09-13.md) for the confirmed localhost redirect issue and remaining settings.
+> 13 September update: Company SSO has been removed from the application UI at the owner's request. Public provider settings report Google and Apple disabled. See [magic-link diagnosis](archive/MAGIC_LINK_FIX_2026-09-13.md) for the confirmed localhost redirect issue and remaining settings.
 
 # NOWWW authentication provider activation
 

@@ -11,7 +11,7 @@
  * surfaces respond, retired routes stay gone, the fabrication paths refuse, and
  * the locked things are locked. The transactional lifecycle is covered by the
  * isolated suites (`npx tsx --test tests/*.mts`) and, for real, by
- * PILOT_DRY_RUN.md.
+ * docs/archive/PILOT_DRY_RUN.md.
  *
  * Usage:
  *   npx tsx scripts/e2e-platform.ts                  # localhost:3000
@@ -225,7 +225,7 @@ async function main() {
   log(`\n${results.length - failed.length} passed · ${failed.length} failed · ${results.length} total`);
   log(
     "\nNot covered here: payment, dispatch, handover and tracking. Those need a" +
-      "\nreal card, a real handset and two people. See PILOT_DRY_RUN.md.",
+      "\nreal card, a real handset and two people. See docs/archive/PILOT_DRY_RUN.md.",
   );
   process.exit(failed.length ? 1 : 0);
 }

@@ -1,6 +1,6 @@
 # Apply committed migrations to the pilot database, deliberately.
 #
-# `MOBILE_CONTINUITY.md` says migrations are applied deliberately and never by
+# `docs/archive/MOBILE_CONTINUITY.md` says migrations are applied deliberately and never by
 # the build, and that an agent must not run `prisma migrate deploy` against
 # production. This workflow does not soften either rule; it is what "deliberately"
 # looks like when the person who owns the database is on a phone:
@@ -94,7 +94,7 @@ jobs:
             console.log("::add-mask::" + direct.toString());
           '
 
-      # Read-only. This database has a repaired history (MIGRATION_BASELINE.md),
+      # Read-only. This database has a repaired history (docs/MIGRATION_BASELINE.md),
       # so what is actually in it is worth seeing before anything is applied,
       # rather than inferred from the migration table alone.
       - name: Inspect the schema, read-only
