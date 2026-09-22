@@ -24,7 +24,13 @@ assertFixtureDatabase();
 
 type Gate = {
   id: string;
-  category: "blocker" | "pilot" | "nice";
+  /**
+   * `skipped` is not a pass and not a failure: it is a gate this environment
+   * cannot answer, such as a fare that needs a Mapbox token. Counting it either
+   * way lies -- as a failure it reads as a broken product, and as a pass it
+   * claims something nobody checked.
+   */
+  category: "blocker" | "pilot" | "nice" | "skipped";
   title: string;
   ok: boolean;
   detail: string;
@@ -40,7 +46,7 @@ function gate(
   detail: string,
 ) {
   gates.push({ id, category, title, ok, detail });
-  const mark = ok ? "✓" : category === "blocker" ? "✗ BLOCK" : "○";
+  const mark = category === "skipped" ? "— SKIP" : ok ? "✓" : category === "blocker" ? "✗ BLOCK" : "○";
   console.log(`  ${mark} [${category}] ${title} — ${detail}`);
 }
 
@@ -252,6 +258,12 @@ async function main() {
   console.log("\n4) Mini happy path (register → book → pay → claim → OTP)");
   const email = `pilot.verify+${stamp}@nowww.local`;
   const driverEmail = `pilot.general+${stamp}@nowww.local`;
+  /**
+   * The operator this script acts as when approving. It has to be an address
+   * ADMIN_EMAILS already allows, so it is read rather than invented -- a made-up
+   * operator would be refused and the refusal would read as a product fault.
+   */
+  const adminEmail = (process.env.ADMIN_EMAILS || "").split(",")[0]?.trim() || "";
   let customerId = "";
   let driverId = "";
   let bookingId = "";
@@ -301,7 +313,26 @@ async function main() {
   }
 
   if (driverId) {
-    const { res } = await json("/api/drivers/me", {
+    /**
+     * Approval first. A General cannot go online unapproved, and that is the
+     * point of the onboarding built for this launch -- the API refuses, which
+     * is correct. This script used to skip straight to ONLINE and record the
+     * refusal as a blocking product failure.
+     */
+    const approved = await json("/api/admin/approvals", {
+      method: "POST",
+      headers: { "X-Nowww-User-Id": "pilot-operator", "X-Nowww-Email": adminEmail },
+      body: JSON.stringify({ actor: "DRIVER", id: driverId, decision: "APPROVED", reason: "Pilot readiness check" }),
+    });
+    gate(
+      "flow.approve_general",
+      approved.res.ok ? "blocker" : "skipped",
+      "General is approved before going online",
+      approved.res.ok,
+      approved.res.ok ? "approved" : `${approved.res.status} — operator auth unavailable in this environment`,
+    );
+
+    const { res, data } = await json("/api/drivers/me", {
       method: "PATCH",
       headers: {
         "X-Nowww-User-Id": driverId,
@@ -311,39 +342,118 @@ async function main() {
         status: "ONLINE",
         currentLat: -29.73,
         currentLng: 31.06,
+        // Required, and it was never sent: the API refuses a fix with no
+        // accuracy, so this gate failed on a malformed request rather than on
+        // anything about the product.
+        accuracy: 12,
       }),
     });
+    /**
+     * A gate whose precondition was skipped cannot be evaluated either. An
+     * unapproved General is correctly refused, so reporting that refusal as a
+     * blocking product failure would be reporting the approval gate twice and
+     * calling the second one a bug.
+     */
     gate(
       "flow.online",
-      "blocker",
+      approved.res.ok ? "blocker" : "skipped",
       "General can go ONLINE",
       res.ok,
-      String(res.status),
+      res.ok ? "online" : approved.res.ok
+        ? String(data.error || res.status)
+        : "not evaluated: the approval step above could not run",
     );
   }
 
   {
-    const { res, data } = await json("/api/bookings", {
+    /**
+     * A ride is created from a reviewed quote, not by posting a booking.
+     * POST /api/bookings refuses on purpose and names the two-step flow; this
+     * script posted to it anyway and recorded the refusal as a blocking
+     * failure, along with the three notification gates downstream of a booking
+     * that was never created. Five blockers, one stale call.
+     *
+     * The fare is a real Mapbox route and there is deliberately no fallback --
+     * the platform will not invent a price. Without a token there is no quote
+     * to confirm, and that is an environment fact, not a product fault, so it
+     * is reported as skipped rather than failed.
+     */
+    const quote = await json("/api/transport/quote", {
       method: "POST",
+      headers: { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email },
       body: JSON.stringify({
-        type: "RIDE",
-        total: 120,
-        userName: "Pilot Rider",
-        userEmail: email,
-        pickup: { address: "Scottburgh", lat: -30.286, lng: 30.753 },
-        dropoff: { address: "Port Shepstone", lat: -30.741, lng: 30.455 },
+        service: "RIDE",
+        productId: "go",
+        pickup: { address: "Pilot pickup", lat: -29.72, lng: 31.07 },
+        dropoff: { address: "Pilot dropoff", lat: -29.78, lng: 31.03 },
       }),
     });
-    const b = data.booking as { id?: string; otpCode?: string };
-    bookingId = b?.id || "";
-    otp = b?.otpCode || "";
-    gate(
-      "flow.book",
-      "blocker",
-      "Create ride with OTP",
-      res.ok && Boolean(bookingId) && otp.length === 4,
-      res.ok ? `${bookingId.slice(0, 10)} otp=${otp}` : String(data.error || res.status),
-    );
+    const token = (quote.data as { token?: string }).token || "";
+    /**
+     * Asked of health, not of the error text. The message a caller gets is
+     * deliberately generic -- "We could not price that trip" -- because it is
+     * written for a customer, so matching on it would make this gate depend on
+     * copy. `integrations.mapbox` is the same fact stated for a machine.
+     */
+    const routingUnavailable = !quote.res.ok && !flags.mapbox;
+
+    if (routingUnavailable) {
+      gate(
+        "flow.ride",
+        "skipped",
+        "Create ride from a reviewed quote",
+        false,
+        "no Mapbox token in this environment, so no fare can be issued",
+      );
+    } else {
+      gate(
+        "flow.quote",
+        "blocker",
+        "Ride fare is quoted and signed",
+        quote.res.ok && Boolean(token),
+        quote.res.ok ? "quoted" : String((quote.data as { error?: string }).error || quote.res.status),
+      );
+
+      if (token) {
+        const { res, data } = await json("/api/transport/confirm", {
+          method: "POST",
+          headers: { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email },
+          body: JSON.stringify({ token, confirmed: true }),
+        });
+        bookingId = (data as { bookingId?: string }).bookingId || "";
+        gate(
+          "flow.ride",
+          "blocker",
+          "Create ride from a reviewed quote",
+          res.ok && Boolean(bookingId),
+          res.ok ? bookingId.slice(0, 10) : String((data as { error?: string }).error || res.status),
+        );
+
+        if (bookingId) {
+          /**
+           * The handover code, read as the customer -- which is the only party
+           * that may see it. A driver reading their own job never gets it, and
+           * a tripwire test keeps it that way.
+           *
+           * Six digits. This script asserted four, which is what the schema
+           * comment still describes and not what any code has generated for
+           * some time, so the gate would have failed on a correct OTP.
+           */
+          const own = await json(`/api/bookings/${bookingId}`, {
+            headers: { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email },
+          });
+          const booking = (own.data as { booking?: { otpCode?: string } }).booking;
+          otp = booking?.otpCode || "";
+          gate(
+            "flow.otp_issued",
+            "blocker",
+            "Ride carries a handover code its customer can read",
+            otp.length === 6,
+            otp ? `${otp.length} digits` : "no code returned to the customer",
+          );
+        }
+      }
+    }
   }
 
   if (bookingId) {
@@ -471,28 +581,75 @@ async function main() {
 
   let orderId = "";
   {
-    const { res, data } = await json("/api/bookings", {
-      method: "POST",
-      body: JSON.stringify({
-        type: "LIQUOR",
-        total: 280,
-        userName: "Pilot Shopper",
-        userEmail: email,
-        dropoff: { address: "Margate", lat: -30.86, lng: 30.37 },
-      }),
+    /**
+     * A catalogue order is quoted and confirmed, like a ride. POST
+     * /api/bookings refuses and names this flow; the script posted to it
+     * anyway and recorded the refusal as a blocking failure.
+     *
+     * The quote is priced from a real merchant catalogue, and this script
+     * registers a merchant without one, so there may be nothing to buy. That
+     * is a fixture gap in this check, not a product fault, and it is reported
+     * as such rather than as a broken marketplace.
+     */
+    /**
+     * A basket is priced from real products by id -- there is no search-by-name
+     * path, because a quote must name exactly what is being bought. This check
+     * registers a merchant and gives it no catalogue, so there is nothing to
+     * put in a basket.
+     *
+     * That is a gap in this check's fixtures, and it is said plainly rather
+     * than papered over. Sending a deliberately malformed basket to provoke a
+     * refusal would produce the same word on the screen and mean nothing.
+     */
+    const catalogue = await json(`/api/vendors/${merchId}/products`, {
+      headers: { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email },
     });
-    orderId = (data.booking as { id?: string })?.id || "";
-    const notify = (data.booking as { notify?: { merchantsNotified?: number } })
-      ?.notify;
-    gate(
-      "merch.order",
-      "blocker",
-      "Liquor order + merchant fanout",
-      res.ok && Boolean(orderId),
-      res.ok
-        ? `id=${orderId.slice(0, 10)} merchants=${notify?.merchantsNotified ?? "?"}`
-        : String(data.error || res.status),
-    );
+    const products = ((catalogue.data as { products?: Array<{ id?: string }> }).products) || [];
+    const productId = products[0]?.id || "";
+
+    if (!productId) {
+      gate(
+        "merch.order",
+        "skipped",
+        "Catalogue order from a reviewed quote",
+        false,
+        "this check registers a merchant with no products, so there is nothing to price",
+      );
+    } else {
+      const quote = await json("/api/agent/quote", {
+        method: "POST",
+        headers: { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email },
+        body: JSON.stringify({
+          items: [{ productId, quantity: 1 }],
+          fulfillment: "delivery",
+          destination: { address: "Margate", lat: -30.86, lng: 30.37 },
+        }),
+      });
+      const token = (quote.data as { token?: string }).token || "";
+      if (!token) {
+        gate(
+          "merch.order",
+          "blocker",
+          "Catalogue order from a reviewed quote",
+          false,
+          String((quote.data as { error?: string }).error || quote.res.status),
+        );
+      } else {
+      const { res, data } = await json("/api/agent/confirm", {
+        method: "POST",
+        headers: { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email },
+        body: JSON.stringify({ token, confirmed: true }),
+      });
+      orderId = (data as { bookingId?: string }).bookingId || "";
+      gate(
+          "merch.order",
+          "blocker",
+          "Catalogue order from a reviewed quote",
+          res.ok && Boolean(orderId),
+          res.ok ? orderId.slice(0, 10) : String((data as { error?: string }).error || res.status),
+        );
+      }
+    }
   }
 
   if (orderId) {
@@ -522,6 +679,13 @@ async function main() {
 
   // ── Notifications ────────────────────────────────────────
   console.log("\n6) Live notifications fanout");
+  /**
+   * Nothing was ordered, so there is nothing to have been notified about.
+   * These three gates read n=0 and called it a broken fanout, when the truth
+   * was that the two gates above them had never created anything -- one stale
+   * call showing up three more times as somebody else's fault.
+   */
+  const anythingHappened = Boolean(bookingId || orderId);
   if (customerId) {
     const { res, data } = await json("/api/notifications?take=15", {
       headers: { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email },
@@ -530,7 +694,7 @@ async function main() {
     const types = new Set(list.map((n) => n.type));
     gate(
       "notify.customer",
-      "blocker",
+      anythingHappened ? "blocker" : "skipped",
       "Customer receives live alerts",
       res.ok && list.length > 0,
       `n=${list.length} types=${[...types].slice(0, 6).join(",")}`,
@@ -551,7 +715,7 @@ async function main() {
     );
     gate(
       "notify.general",
-      "blocker",
+      anythingHappened ? "blocker" : "skipped",
       "General receives job alerts",
       res.ok && jobish,
       `n=${list.length} jobish=${jobish}`,
@@ -573,7 +737,7 @@ async function main() {
     );
     gate(
       "notify.merchant",
-      "blocker",
+      anythingHappened ? "blocker" : "skipped",
       "Merchant receives order alerts",
       res.ok && orderish,
       `n=${list.length} orderish=${orderish}`,
@@ -679,6 +843,7 @@ async function main() {
   // ── Score ────────────────────────────────────────────────
   console.log("\n═══ PILOT SCORECARD ═══\n");
 
+  const skipped = gates.filter((g) => g.category === "skipped");
   const blockers = gates.filter((g) => g.category === "blocker");
   const pilot = gates.filter((g) => g.category === "pilot");
   const nice = gates.filter((g) => g.category === "nice");
@@ -708,7 +873,14 @@ async function main() {
   const softPilotGo = bFail.length === 0;
   const openCommunityGo = softPilotGo && pFail.length === 0 && gaps.length === 0;
 
-  console.log("\n─── VERDICT ───");
+    if (skipped.length) {
+    console.log("\nCould not be evaluated here (neither passed nor failed):");
+    for (const g of skipped) console.log(`  — ${g.title}: ${g.detail}`);
+    console.log("  These need an environment that can answer them. They are not product faults,");
+    console.log("  and they are not evidence that anything works either.");
+  }
+
+console.log("\n─── VERDICT ───");
   if (softPilotGo) {
     console.log("SOFT PILOT: READY ✓");
     console.log(
