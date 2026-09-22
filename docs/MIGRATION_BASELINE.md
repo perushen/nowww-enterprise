@@ -122,3 +122,33 @@ npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prism
 - Do not re-run `20260906_transport_lifecycle`; it is already applied.
 - Keep every future migration additive and idempotent until the clean-database
   replay above is passing in CI.
+
+## Applied 22 September 2026, through the migration workflow
+
+Production's `/api/health` reported that the `OpsHeartbeat` table could not be
+read. `migrate status` (run #7) listed seven pending migrations; each was read
+first and is additive only. Applied by the owner with `mode=deploy` (run #9,
+20:26 UTC):
+
+    20260921_driver_vehicle_identity
+    20260921_onboarding_documents
+    20260921_payouts
+    20260922_payout_in_flight_key
+    20260922_payout_recipients
+    20260923_ops_heartbeat
+    20260924_whatsapp_thread
+
+Result, from the run's own log: all seven applied, `migrate status` reports
+"30 migrations found … Database schema is up to date!", and `migrate diff`
+against `schema.prisma` reports "No difference detected."
+
+`20260921_rate_limit_counter` had been applied separately between 21 and 22
+September; it was recorded as `ok` before this run.
+
+Why it mattered beyond the sweep: the deployed code already selected the new
+`Driver` vehicle columns, and the same `OpsHeartbeat` table holds the Paystack
+webhook receipt and the email sign-in receipt, so neither of those blockers
+could have cleared however correctly the provider side was configured.
+
+Run #8 before it failed at "Decide whether to apply" with an empty
+confirmation. Nothing was applied by that run; the guard did what it is for.
