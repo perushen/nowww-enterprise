@@ -226,9 +226,25 @@ it is derived rather than written down.
   it is now `skipped`, because health cannot answer it.
   `tests/pilot-ready-gates.mts` scans the script against what health can
   publish and emit, so the next gate written against a missing field fails a
-  test instead of passing a launch. Not yet audited: the `flow.*`, `merch.*`
-  and DB-count gates further down, which make real requests and so can fail —
-  but whether each fails for the right reason has not been checked.
+  test instead of passing a launch.
+
+  **The journey and database gates were then audited by running the script
+  end to end against a local server — which had never been possible, because
+  it crashed.** The ride payment and the read after it were anonymous, so
+  `flow.pay` could not pass and the read crashed the script before any
+  verdict. The catalogue payment was anonymous and unread, so `merch.ack`
+  failed as a merchant fault. `flow.approve_general` sent the wrong field
+  names, the wrong id and no documents override, and filed every refusal as
+  "operator auth unavailable", so it could neither pass nor fail. Section 7
+  disappeared whenever no ride was created, taking the stuck-payout blocker
+  with it. `db.network` read `>= 0`. All fixed; see commit c30e351 for the
+  reproduction of each.
+
+  **Still not exercised end to end:** the ride and catalogue payment gates,
+  because they need a Mapbox token and a merchant catalogue. The ride fix is
+  proven at the HTTP level only. To exercise them, run `pilot:ready` against
+  a local server with `NEXT_PUBLIC_MAPBOX_TOKEN` set and a merchant catalogue
+  seeded in the fixture database.
 - **The radius scale is defined and bypassed.** `--radius-xl` and
   `--radius-2xl` are used twice and once respectively; components reach for
   Tailwind's own scale instead — `rounded-lg` 18 times, `rounded-xl` 26,
