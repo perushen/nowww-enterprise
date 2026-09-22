@@ -270,7 +270,11 @@ export async function GET() {
     paymentProvider: paymentProvider(),
     paymentMode: paymentMode(),
     paymentsConfigured: hasPayments(),
-    paymentWebhookConfigured: paymentProvider() === "paystack" ? hasPayments() && process.env.PAYSTACK_WEBHOOK_CONFIGURED === "true" : Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+    // The same fact the blocking list uses, so the two cannot disagree. This
+    // read the flag alone, which meant a deployment a signed webhook had
+    // actually reached was reported "not configured" to pilot-ready -- ready
+    // here, blocked there -- until somebody also set a flag promising it.
+    paymentWebhookConfigured: paymentProvider() === "paystack" ? hasPayments() && webhookProven : stripeWebhook,
     // How Vertex authenticates, so a silent fallback to keyword search can be
     // diagnosed without reading runtime logs. An enum, never a credential.
     vertexAuth: credentialSource(),

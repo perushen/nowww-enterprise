@@ -286,3 +286,32 @@ test("the flag still overrides, because a deployment can be right before its fir
   const e = await read(CLEAN);
   assert.equal(e.blocking.some((g) => /webhook/i.test(g)), false, e.blocking.join(" | "));
 });
+
+/**
+ * `paymentWebhookConfigured` is what scripts/pilot-ready.ts gates on, at blocker
+ * severity. It read the flag alone while the blocking list above read the
+ * evidence, so a deployment a signed webhook had actually reached was `ready`
+ * here and blocked there. Two answers to one question is how an operator learns
+ * to ignore both.
+ */
+test("the webhook field pilot-ready reads agrees with the blocking list", async () => {
+  type Ent = { paymentWebhookConfigured: boolean; blocking: string[] };
+  const webhookBlocked = (e: Ent) => e.blocking.some((g) => /webhook/i.test(g));
+
+  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  try {
+    const e = (await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined })) as unknown as Ent;
+    assert.equal(webhookBlocked(e), false);
+    assert.equal(e.paymentWebhookConfigured, true, "a webhook that has arrived is configured");
+  } finally {
+    webhookReceipt = null;
+  }
+
+  const never = (await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined })) as unknown as Ent;
+  assert.equal(webhookBlocked(never), true);
+  assert.equal(never.paymentWebhookConfigured, false, "a webhook that never arrived is not configured");
+
+  // No credential, no webhook worth the name: the flag alone does not configure payments.
+  const keyless = (await read({ ...CLEAN, PAYSTACK_SECRET_KEY: undefined })) as unknown as Ent;
+  assert.equal(keyless.paymentWebhookConfigured, false);
+});
