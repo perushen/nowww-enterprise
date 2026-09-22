@@ -42,6 +42,11 @@ the repository or this session), and set the webhook URL at Paystack to:
 > reads `true`. It flips the moment a signed webhook arrives and not before.
 > Until then a paid order may never be confirmed, and `readinessStatus`
 > stays `BLOCKED`.
+>
+> The test webhook URL can be set and proven today, before live keys: set it
+> in Test Mode, make one test payment on the site with one of the test cards
+> Paystack's own checkout page lists, and the flag flips. Setting it again for
+> live is then a known step rather than a first attempt.
 
 ### 3. Email that actually sends
 
@@ -65,19 +70,42 @@ sign-in fails for the people least able to work around it.
 
 ### 4. The scheduled workers
 
-Set two repository secrets in GitHub (Settings → Secrets → Actions):
+Two workers must be called every few minutes: `/api/cron/recovery` (expires
+lapsed offers, fails dispatch over, retries refunds, and recovers a transfer
+stuck mid-flight — a driver who worked and was not paid) and `/api/cron/push`
+(sends queued notifications). Vercel's free plan only allows one run a day,
+so something outside Vercel has to call them.
 
-    NOWWW_APP_URL      https://nowww.co.za
-    NOWWW_CRON_SECRET  the same value as CRON_SECRET in the Vercel project
+**Use an external scheduler such as cron-job.org, not GitHub Actions.** The
+repository is private, so a five-minute GitHub schedule costs roughly 8,600
+Actions minutes a month against about 2,000 included — and when the minutes
+run out, CI stops with them. `.github/workflows/recovery-sweep.yml` exits
+without calling anything while its secrets are unset, which is the right
+state for it to stay in.
 
-The recovery sweep has run 82 times and done nothing every time, because both
-are unset and the job exits immediately. It is what recovers a transfer that
-got stuck mid-flight — a driver who worked and was not paid — so it matters
-from the first real payout, not later.
+In cron-job.org, two jobs, every 5 minutes, GET, each with one header:
 
-> **Check:** the next scheduled run's log shows `recovery status 200` instead
-> of `NOWWW_APP_URL or NOWWW_CRON_SECRET is not set; nothing to call.`
+    https://nowww.co.za/api/cron/recovery
+    https://nowww.co.za/api/cron/push
+    Authorization: Bearer <the value of CRON_SECRET>
+
+`CRON_SECRET` lives in the Vercel project **that serves `nowww.co.za`** —
+`nowww-enterprise`, not the duplicate `nowww-enterprise-aj6e` — scoped to
+Production. **A changed variable takes effect only on a new deployment:**
+redeploy after every change, and wait for Ready.
+
+> **Check:** the scheduler's test run returns **200**. On a **401**, open
+> `https://nowww.co.za/api/cron/push` in a browser: the refusal names its
+> reason (`no_secret_configured`, `no_header`, `not_bearer`,
+> `token_mismatch`) and a fingerprint of the deployment's secret, never the
+> secret. The scheduler's run history shows the fingerprint of what it sent;
+> if the two differ, the two sides hold different secrets.
 > Then `"readinessStatus"` should no longer mention the sweep.
+>
+> Paste the secret rather than typing it, with the keyboard's suggestions
+> off. On 22 September a phone keyboard ran `Bearer` into the secret, offered
+> "Authorizations" for the key, and displayed the secret in its suggestion
+> bar — that secret was then treated as exposed and replaced.
 
 ### 5. A named operator
 
@@ -99,10 +127,17 @@ set their address.
    > silently failed to upload will not appear. If the checklist still shows
    > it outstanding, it did not arrive — retry rather than proceed.
 3. Operator reviews at `/admin/approvals` and approves.
-4. **Products go in.** `/merchant` → add products, one at a time.
-   > There is no bulk import yet. Budget real time for this, and do it before
-   > the merchant is told they are live. A merchant who logs in to an empty
-   > shop disengages and does not come back.
+4. **Products go in.** `/merchant` → add products one at a time, or load a
+   whole catalogue from a spreadsheet: the page offers a CSV template and an
+   import (`/api/vendors/products/import`). Each product can carry a
+   description and an aisle from the shared list, which is how the storefront
+   groups it; without an aisle it lands under "Other". The import is all-or-nothing — a
+   file with any bad row imports nothing and names the rows by line — so a
+   partly-loaded shop cannot happen.
+   > Do it before the merchant is told they are live. A merchant who logs in
+   > to an empty shop disengages and does not come back. And check the list
+   > after an import: the file is the merchant's word, and a price typed
+   > wrong in a spreadsheet is charged exactly as typed.
 5. Bank letter → operator creates the payout recipient at `/admin/payouts`.
    > **Check:** the account name Paystack returns matches the business. It is
    > the bank's answer, not what was typed, so a mismatch is a real mismatch.
@@ -178,7 +213,11 @@ silently override a method enabled at the provider.
 
     curl -s https://nowww.co.za/api/health | python3 -m json.tool
 
-- `readinessStatus` — anything but `READY` names its own reason in `blocking`
+- `readinessStatus` — `BLOCKED` names its reasons in `blocking`. The best it
+  ever reads is `CONFIG_CLEAN_UNVERIFIED`, with `ready: true`: health can see
+  that nothing is misconfigured, and cannot see whether the journeys were
+  walked. There is no `READY`, deliberately — the first real order is the
+  verification.
 - `paystackWebhookLastAt` — if it stops moving, payments stop confirming
 - `emailSignInProven` — if this is false, nobody new can get in
 - the recovery sweep's last run — a stalled sweep means stuck money is not
@@ -192,8 +231,13 @@ online because the app confused him will not appear in any of the above.
 
 ## Known and deliberately not done yet
 
-- **Bulk catalogue import.** Fine at three merchants; the blocker at twenty.
-  Build it before scaling, not during.
+- ~~**Bulk catalogue import.**~~ Built: a CSV import on `/merchant`, all or
+  nothing, with optional `description` and `aisle` columns. **Photos are the
+  gap:** a merchant cannot add one at all — `imageUrl` is set only by seed
+  scripts. Doing it properly means uploading to storage NOWWW controls rather
+  than accepting any URL, so a storefront never loads images from somewhere a
+  merchant typed. That is a decision to make before twenty merchants, not a
+  quick field.
 - **WhatsApp.** Transport, webhook and Noah's turn handler are written and
   unwired, waiting on Meta Business verification. Nothing in the pilot
   depends on it. Start the verification anyway — the lead time is the reason.
