@@ -407,3 +407,60 @@ test("without the model, a ride sentence still never lands in an address box", a
     assert.equal(ride.destinationQuery, undefined, "a place still carrying a time is dropped");
   });
 });
+
+test("a complaint is not keyword-searched against the catalogue", async () => {
+  // This is the path the pilot runs, because reasoning is off by default. A
+  // person reporting a double charge was being told "I couldn't find a matching
+  // product. Try a product name, groceries, beauty or fashion."
+  await withReasoning(false, async () => {
+    for (const grievance of ["You charged me twice for last night's order",
+      "Where is my order, I have been waiting an hour",
+      "This is unacceptable, the driver was rude"]) {
+      const payload = await (await order.POST(req(grievance))).json();
+      assert.equal(payload.mode, "concern", grievance);
+      assert.doesNotMatch(payload.reply, /matching product|groceries, beauty or fashion/,
+        `answered a grievance with a shopping prompt: ${payload.reply}`);
+      assert.match(payload.reply, /nowww\.co\.za\/support/, grievance);
+      assert.deepEqual(payload.products, [], "a grievance is not a shopping request");
+    }
+  });
+});
+
+test("nor is it sent to a third-party model, which could not help with it", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "Here is some dinner.", picks: [], needsClarification: false });
+    const payload = await (await order.POST(req("You charged me twice and I want my money back"))).json();
+    assert.equal(payload.mode, "concern");
+    assert.deepEqual(sent, [],
+      "a billing complaint left the platform for a model that cannot see a payment");
+  });
+});
+
+test("a person who is grieving is acknowledged and still shown what they asked for", async () => {
+  // The distinction that matters: a complaint is not a shopping request, but
+  // somebody who mentioned a funeral and then asked for catering still wants it.
+  await withReasoning(false, async () => {
+    const payload = await (await order.POST(req("My father passed away, I need a burger for Saturday"))).json();
+    assert.notEqual(payload.mode, "concern", "grief must not be routed to a support desk");
+    assert.match(payload.reply, /sorry for your loss/);
+    assert.ok(payload.products.length, "they still asked for a burger");
+    assert.doesNotMatch(payload.reply, /support/, "there is nothing honest to route a bereavement to");
+  });
+});
+
+test("the reasoning path is told about the moment instead of apologising twice", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({
+      reply: "I am sorry to hear that. These are on the menu for Saturday.",
+      picks: [{ productId: "p_burger", quantity: 12 }], needsClarification: false,
+    });
+    const payload = await (await order.POST(req("My father passed away, I need a burger for Saturday"))).json();
+    // The model was told the context, in its own instructions.
+    assert.equal(sent.length, 1);
+    assert.match(sent[0], /THIS TURN: The customer has mentioned a death/);
+    assert.match(sent[0], /Drop all humour/);
+    // And the server did not prepend a second apology on top of the model's.
+    assert.equal(payload.reply, "I am sorry to hear that. These are on the menu for Saturday.");
+    assert.doesNotMatch(payload.reply, /sorry for your loss/);
+  });
+});
