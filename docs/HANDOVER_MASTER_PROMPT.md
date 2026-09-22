@@ -204,6 +204,16 @@ it is derived rather than written down.
   derived. It is not. The two that a source check can settle are now asserted;
   the two client-side ones are not, and a grep would prove nothing about
   them.
+- **The radius scale is defined and bypassed.** `--radius-xl` and
+  `--radius-2xl` are used twice and once respectively; components reach for
+  Tailwind's own scale instead — `rounded-lg` 18 times, `rounded-xl` 26,
+  `rounded-2xl` 45, `rounded-full` 65 — and Tailwind's `rounded-2xl` is 16px
+  where NOWWW's token is 32px. Three unused sizes were deleted rather than
+  left as fiction. Wiring the remaining scale into `@theme` would change the
+  corner of every card in the product, so it is a design decision with
+  screenshots, not a refactor, and it is left for whoever takes
+  `docs/PRODUCT_DIRECTIVE.md` §4.
+
 - **Crypto payments do not exist.** Paystack does not provide them, so it
   means a second payment provider end to end, plus an FSCA licensing question
   — crypto assets have been a declared financial product in South Africa since
