@@ -25,11 +25,16 @@ type Row = Record<string, unknown>;
  */
 let heartbeat: { name: string; ranAt: Date; detail: unknown } | null =
   { name: "recovery", ranAt: new Date(), detail: null };
+/** Proof a signed provider webhook reached this deployment. */
+let webhookReceipt: { name: string; ranAt: Date; detail: unknown } | null = null;
 
 Object.assign(globalThis, {
   prisma: {
     $queryRaw: async () => [{ one: 1 }],
-    opsHeartbeat: { findUnique: async () => heartbeat },
+    opsHeartbeat: {
+      findUnique: async ({ where }: { where: { name: string } }) =>
+        where.name === "recovery" ? heartbeat : webhookReceipt,
+    },
   },
 });
 
@@ -244,4 +249,40 @@ test("without CRON_SECRET the missing-secret gap is raised, not the staleness on
   } finally {
     heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
   }
+});
+
+/**
+ * The webhook question, answered by evidence instead of a promise.
+ *
+ * PAYSTACK_WEBHOOK_CONFIGURED asked somebody to assert that a webhook existed,
+ * and nothing could check the assertion -- so an unset flag looked exactly
+ * like a webhook nobody had configured, and a flag set too early silenced the
+ * question for good. A signed event arriving proves it, and cannot be faked by
+ * anyone who merely guessed the URL.
+ */
+test("a deployment no webhook has ever reached is blocking, flag or no flag", async () => {
+  webhookReceipt = null;
+  const e = await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined });
+  assert.ok(e.blocking.some((g) => /no signed paystack webhook has ever reached/i.test(g)), e.blocking.join(" | "));
+  assert.equal(e.ready, false);
+});
+
+test("one signed webhook clears it, with no flag set at all", async () => {
+  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  try {
+    const e = await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined });
+    assert.equal(e.blocking.some((g) => /webhook/i.test(g)), false, e.blocking.join(" | "));
+    const body = await readFull({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined });
+    const ent = body.enterprise as { paystackWebhookProven: boolean; paystackWebhookLastAt: string | null };
+    assert.equal(ent.paystackWebhookProven, true);
+    assert.ok(ent.paystackWebhookLastAt, "the time it last arrived is reported");
+  } finally {
+    webhookReceipt = null;
+  }
+});
+
+test("the flag still overrides, because a deployment can be right before its first event", async () => {
+  webhookReceipt = null;
+  const e = await read(CLEAN);
+  assert.equal(e.blocking.some((g) => /webhook/i.test(g)), false, e.blocking.join(" | "));
 });

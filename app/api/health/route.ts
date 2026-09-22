@@ -6,6 +6,7 @@ import { isPublicAdminAllowed } from "@/lib/auth/admin";
 import { pilotConfig, chatConfig, chatAttachmentsEnabled } from "@/lib/pilot-config";
 import { rewardsConfig } from "@/lib/rewards/config";
 import { deliveryHealth } from "@/lib/push/queue";
+import { lastWebhookAt } from "@/lib/webhook-receipt";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,6 +59,21 @@ export async function GET() {
    * the daily Vercel backstop is 24 hours apart, so anything past two hours
    * means the frequent path is not working, whatever the backstop is doing.
    */
+  /**
+   * Whether a provider webhook has actually arrived, which is a different
+   * question from whether somebody set a flag saying it would.
+   *
+   * The flag is kept as an override, because a deployment can be correct
+   * before its first event -- but it is no longer the only way to answer, so
+   * an unset flag stops looking identical to a webhook nobody configured.
+   */
+  let webhookProven = process.env.PAYSTACK_WEBHOOK_CONFIGURED === "true";
+  let webhookLastAt: string | null = null;
+  if (db === "up" && !webhookProven) {
+    const seen = await lastWebhookAt("paystack");
+    if (seen) { webhookProven = true; webhookLastAt = seen.toISOString(); }
+  }
+
   const SWEEP_STALE_MINUTES = 120;
   let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean } =
     { lastRanAt: null, minutesAgo: null, stalled: false };
@@ -113,8 +129,12 @@ export async function GET() {
     // The webhook that matters is the selected provider's. Asking for a Stripe
     // secret on a Paystack deployment reported a gap nobody could close.
     ...(paymentProvider() === "paystack"
-      ? hasPayments() && process.env.PAYSTACK_WEBHOOK_CONFIGURED !== "true"
-        ? ["PAYSTACK_WEBHOOK_CONFIGURED is not true — a paid order or a completed transfer may never be confirmed"]
+      ? hasPayments() && !webhookProven
+        ? [
+            "No signed Paystack webhook has ever reached this deployment — a paid order or a completed transfer may never be confirmed. "
+              + "Set the webhook URL to /api/webhooks/paystack at the provider; this clears itself the moment one arrives. "
+              + "PAYSTACK_WEBHOOK_CONFIGURED=true overrides it.",
+          ]
         : []
       : !stripeWebhook
         ? ["STRIPE_WEBHOOK_SECRET missing — card payments may not auto-confirm"]
@@ -150,6 +170,8 @@ export async function GET() {
   const enterprise = {
     adminLocked: !publicAdmin,
     stripeWebhookConfigured: stripeWebhook,
+    paystackWebhookProven: webhookProven,
+    paystackWebhookLastAt: webhookLastAt,
     liveNotifications: {
       inAppPolling: true,
       toastFanout: true,
