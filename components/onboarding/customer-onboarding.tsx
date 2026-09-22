@@ -15,6 +15,19 @@ import {
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Welcome", "You", "Location", "Interests", "Finish"];
+/**
+ * What the button that advances the flow says at each step. STEPS above holds
+ * progress-chip labels -- "You", "Vehicle" -- which do not read as a sentence:
+ * "Continue to You". §12 asks every important action to say what will happen,
+ * so these name the destination in words a person would use. There is one per
+ * step that has a next one; the final step's button already says what it does.
+ */
+const NEXT_LABELS = [
+  "Create your account",
+  "Continue to your location",
+  "Continue to your interests",
+  "Review your details",
+];
 
 export function CustomerOnboarding() {
   const router = useRouter();
@@ -184,7 +197,7 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
           )}
           {step < STEPS.length - 1 && (
             <Button className="flex-1" onClick={next}>
-              Continue
+              {NEXT_LABELS[step]}
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}

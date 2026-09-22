@@ -17,6 +17,19 @@ import {
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Why drive", "You", "Vehicle", "Documents", "Finish"];
+/**
+ * What the button that advances the flow says at each step. STEPS above holds
+ * progress-chip labels -- "You", "Vehicle" -- which do not read as a sentence:
+ * "Continue to You". §12 asks every important action to say what will happen,
+ * so these name the destination in words a person would use. There is one per
+ * step that has a next one; the final step's button already says what it does.
+ */
+const NEXT_LABELS = [
+  "Create your General profile",
+  "Continue to your vehicle",
+  "Continue to your documents",
+  "Review your details",
+];
 
 export function DriverOnboarding() {
   const router = useRouter();
@@ -220,7 +233,7 @@ if(draft.color !== undefined) setColor(draft.color);}
           )}
           {step < STEPS.length - 1 && (
             <Button className="flex-1" onClick={next}>
-              Continue
+              {NEXT_LABELS[step]}
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}
