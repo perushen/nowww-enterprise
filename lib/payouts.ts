@@ -35,8 +35,28 @@ export type Owed = {
   currency: string;
 };
 
-/** A booking whose money is allocated but whose service is not finished. */
-const IN_PROGRESS = ["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED"] as const;
+/**
+ * A booking whose money is allocated but is not the merchant's to take yet.
+ *
+ * The four in-progress states are obvious: the service has not been delivered.
+ *
+ * CANCELLED is here for a less obvious reason, and leaving it out was a bug
+ * that made cancelling an order INCREASE what was payable. Allocations are
+ * posted when money arrives, not when the service completes, so a paid order
+ * that is then cancelled still carries the merchant's goods value. The reversal
+ * is only posted when a refund actually PROCESSES -- so between the
+ * cancellation and the refund clearing, the platform offered the merchant money
+ * it was at that moment trying to return to the customer. Measured before this
+ * changed: an order in progress reported R0 ready, and cancelling it reported
+ * R150 ready.
+ *
+ * Both cancellation paths request a refund whenever the booking is PAID, so
+ * there is no case where a cancelled paid order legitimately owes a merchant.
+ * Once the refund clears, the reversal nets these entries to zero and the
+ * amount held here becomes zero on its own -- so this holds money only while a
+ * refund is genuinely outstanding, which is exactly when it must be held.
+ */
+const NOT_YET_PAYABLE = ["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "CANCELLED"] as const;
 
 async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: string; driverId?: string }) {
   const entries = await prisma.ledgerEntry.findMany({
@@ -54,7 +74,7 @@ async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: str
   for (const entry of entries) {
     total += entry.amountCents;
     currency = entry.currency;
-    if ((IN_PROGRESS as readonly string[]).includes(entry.booking.status)) unsettled += entry.amountCents;
+    if ((NOT_YET_PAYABLE as readonly string[]).includes(entry.booking.status)) unsettled += entry.amountCents;
   }
   // Negated: owed out is negative in the ledger, and a balance is quoted positive.
   return { totalCents: -total, unsettledCents: -unsettled, currency };

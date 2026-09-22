@@ -1,6 +1,7 @@
 "use client";
 
 import { authMessage, callbackErrorMessage } from "@/lib/auth/messages";
+import { OAUTH_PROVIDERS, oauthErrorMessage, type OAuthProviderId } from "@/lib/auth/oauth";
 import { safeNext } from "@/lib/auth/profile-validation";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -72,14 +73,31 @@ function SignInForm() {
     return syncData.onboarded === true ? nextPath : "/profile?next=" + encodeURIComponent(nextPath);
   }
 
-  async function federated(provider: "google" | "apple") {
-    setLoading(true); setError(null);
+  async function federated(provider: OAuthProviderId) {
+    setLoading(true);
+    setError(null);
     try {
-      const supabase=createClient();
-      const redirectTo=window.location.origin+"/api/auth/callback?next="+encodeURIComponent(nextPath);
-      const {error}=await supabase.auth.signInWithOAuth({provider,options:{redirectTo}});
-      if(error) throw new Error("This sign-in provider is unavailable. Please use email sign-in.");
-    }catch(e){setError(e instanceof Error?e.message:"Sign-in unavailable");setLoading(false);}
+      const supabase = createClient();
+      const redirectTo = window.location.origin + "/api/auth/callback?next=" + encodeURIComponent(nextPath);
+      const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo } });
+      /**
+       * The provider's own reason, not a single sentence covering all of them.
+       * "This sign-in provider is unavailable" was true of a disabled provider,
+       * a blocked pop-up and a rate limit alike, so it told a customer nothing
+       * they could act on -- and it read as though sign-in itself were down,
+       * when another provider or email would have worked.
+       */
+      if (error) {
+        setError(oauthErrorMessage(provider, error));
+        setLoading(false);
+        return;
+      }
+      // On success the browser is navigating away, so `loading` is left set
+      // deliberately: clearing it would flash an enabled button mid-redirect.
+    } catch (e) {
+      setError(oauthErrorMessage(provider, e));
+      setLoading(false);
+    }
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -114,8 +132,15 @@ function SignInForm() {
           throw otpError;
         }
         setResendIn(60);
+        /**
+         * "this browser", not "this device". The PKCE code verifier is stored
+         * by the browser that asked for the link, so opening it in a different
+         * one fails even on the same phone -- which is the usual case, because
+         * a link tapped in a mail app opens in that app's own webview. Saying
+         * "device" reads as satisfied by exactly the action that breaks it.
+         */
         setInfo(
-          `Magic link sent to ${email.trim().toLowerCase()}. Open it on this device to finish signing in.`,
+          `Magic link sent to ${email.trim().toLowerCase()}. Open it in this browser — if you tap it inside your email app it may open somewhere else and fail.`,
         );
         return;
       }
@@ -221,7 +246,21 @@ function SignInForm() {
           </div>
         )}
 
-        {supabaseReady && <div className="grid gap-3" aria-label="Single sign-on"><Button disabled={loading} variant="outline" onClick={()=>void federated("google")}>Continue with Google</Button><Button disabled={loading} variant="outline" onClick={()=>void federated("apple")}>Continue with Apple</Button><p className="text-center text-sm text-muted">Or use your email below</p></div>}
+        {supabaseReady && (
+          <div className="grid gap-3" aria-label="Single sign-on">
+            {OAUTH_PROVIDERS.map((provider) => (
+              <Button
+                key={provider.id}
+                disabled={loading}
+                variant="outline"
+                onClick={() => void federated(provider.id)}
+              >
+                Continue with {provider.label}
+              </Button>
+            ))}
+            <p className="text-center text-sm text-muted">Or use your email below</p>
+          </div>
+        )}
         <form onSubmit={onSubmit} className="card-surface space-y-4 p-6">
           {(mode === "signup" || !supabaseReady) && (
             <label className="block space-y-2 text-sm">

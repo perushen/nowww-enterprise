@@ -6,6 +6,7 @@ import { isPublicAdminAllowed } from "@/lib/auth/admin";
 import { pilotConfig, chatConfig, chatAttachmentsEnabled } from "@/lib/pilot-config";
 import { rewardsConfig } from "@/lib/rewards/config";
 import { deliveryHealth } from "@/lib/push/queue";
+import { lastWebhookAt } from "@/lib/webhook-receipt";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +44,56 @@ export async function GET() {
   const cronConfigured = Boolean(process.env.CRON_SECRET?.trim());
 
   /**
+   * Whether the sweep is RUNNING, which is a different question from whether it
+   * is configured, and the only one that matters.
+   *
+   * `cronConfigured` reads CRON_SECRET in this project. It says nothing about
+   * whether anything ever calls the endpoint. Measured on 2026-09-21: the
+   * GitHub Actions schedule had produced 79 consecutive green runs that each
+   * exited immediately on two unset repository secrets, while this endpoint
+   * reported the sweep configured. A worker that is not running writes nothing
+   * and errors nothing, so the only way to see it is to look for the receipt it
+   * leaves when it does run.
+   *
+   * Stale is generous on purpose: the documented cadence is five minutes and
+   * the daily Vercel backstop is 24 hours apart, so anything past two hours
+   * means the frequent path is not working, whatever the backstop is doing.
+   */
+  /**
+   * Whether a provider webhook has actually arrived, which is a different
+   * question from whether somebody set a flag saying it would.
+   *
+   * The flag is kept as an override, because a deployment can be correct
+   * before its first event -- but it is no longer the only way to answer, so
+   * an unset flag stops looking identical to a webhook nobody configured.
+   */
+  let webhookProven = process.env.PAYSTACK_WEBHOOK_CONFIGURED === "true";
+  let webhookLastAt: string | null = null;
+  if (db === "up" && !webhookProven) {
+    const seen = await lastWebhookAt("paystack");
+    if (seen) { webhookProven = true; webhookLastAt = seen.toISOString(); }
+  }
+
+  const SWEEP_STALE_MINUTES = 120;
+  let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean } =
+    { lastRanAt: null, minutesAgo: null, stalled: false };
+  if (db === "up") {
+    try {
+      const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "recovery" } });
+      const minutesAgo = beat ? Math.floor((Date.now() - beat.ranAt.getTime()) / 60_000) : null;
+      sweep = {
+        lastRanAt: beat ? beat.ranAt.toISOString() : null,
+        minutesAgo,
+        // Never having run is stalled. A deployment whose sweep has not run
+        // once is exactly the case this exists to catch.
+        stalled: minutesAgo === null || minutesAgo > SWEEP_STALE_MINUTES,
+      };
+    } catch {
+      sweep = { lastRanAt: null, minutesAgo: null, stalled: false };
+    }
+  }
+
+  /**
    * What stops a release.
    *
    * THE HOLE THIS FIXES. The conditions here used to fire for a live key and for
@@ -65,14 +116,25 @@ export async function GET() {
     ...(publicAdmin
       ? ["ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock"]
       : []),
+    ...(cronConfigured && sweep.stalled
+      ? [
+          sweep.lastRanAt
+            ? `The recovery sweep last ran ${sweep.minutesAgo} minutes ago — lapsed offers, stuck dispatch, failed refunds and unresolved transfers are not being recovered`
+            : "The recovery sweep has never run — nothing is calling /api/cron/recovery, so lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered",
+        ]
+      : []),
     ...(!cronConfigured
       ? ["CRON_SECRET missing — neither scheduled worker can run: lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered, and no queued push is ever sent"]
       : []),
     // The webhook that matters is the selected provider's. Asking for a Stripe
     // secret on a Paystack deployment reported a gap nobody could close.
     ...(paymentProvider() === "paystack"
-      ? hasPayments() && process.env.PAYSTACK_WEBHOOK_CONFIGURED !== "true"
-        ? ["PAYSTACK_WEBHOOK_CONFIGURED is not true — a paid order or a completed transfer may never be confirmed"]
+      ? hasPayments() && !webhookProven
+        ? [
+            "No signed Paystack webhook has ever reached this deployment — a paid order or a completed transfer may never be confirmed. "
+              + "Set the webhook URL to /api/webhooks/paystack at the provider; this clears itself the moment one arrives. "
+              + "PAYSTACK_WEBHOOK_CONFIGURED=true overrides it.",
+          ]
         : []
       : !stripeWebhook
         ? ["STRIPE_WEBHOOK_SECRET missing — card payments may not auto-confirm"]
@@ -96,11 +158,20 @@ export async function GET() {
       ? [`${push.abandoned} push deliveries were abandoned — those recipients were never reached`]
       : []),
   ];
+  /**
+   * `otpStrippedFromLists` and `bookingsScopedByIdentity` used to sit here as
+   * hardcoded `true`. Neither was derived from anything, and no caller read
+   * either, so both would have gone on reporting a property the code had
+   * stopped having -- the same fault as `ready` being hardcoded `false`, and
+   * worse in this direction: a permanently green security claim reads as
+   * verified. They are now asserted in tests/handover-otp-exposure.mts, where
+   * they can fail. Everything remaining in this object is derived.
+   */
   const enterprise = {
     adminLocked: !publicAdmin,
-    otpStrippedFromLists: true,
-    bookingsScopedByIdentity: true,
     stripeWebhookConfigured: stripeWebhook,
+    paystackWebhookProven: webhookProven,
+    paystackWebhookLastAt: webhookLastAt,
     liveNotifications: {
       inAppPolling: true,
       toastFanout: true,
@@ -165,7 +236,7 @@ export async function GET() {
     integrations: flags,
     enterprise,
     // The limits actually in force, so they are visible rather than assumed.
-    pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured },
+    pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured, recoverySweep: sweep },
     // Retention and closure are promises made to two identifiable people, so the
     // values in force are reported rather than assumed — and so is the sweep that
     // keeps them, because an unset CRON_SECRET reads as what it is: conversations

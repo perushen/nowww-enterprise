@@ -24,7 +24,19 @@ export async function authCallbackDestination(params: URLSearchParams, auth: Cal
       if (["flow_state_not_found", "bad_code_verifier", "flow_state_expired"].includes(result.error.code || "")) return failed("browser");
       return failed("auth");
     }
-    if (!result.data.session || !result.data.user?.email_confirmed_at) return failed("auth");
+    if (!result.data.session) return failed("auth");
+    /**
+     * A verified email is required, and that is not negotiable: it is what
+     * stops an unverified address being used to land on somebody else's
+     * account. But it fails for a reason worth telling apart.
+     *
+     * X in particular often returns no email -- it is not part of the default
+     * scope and many accounts have none verified. Reported as a generic `auth`
+     * failure, that sends an operator to check client secrets that were correct
+     * all along. Google and Apple both supply a verified address, so this
+     * almost always means X, or a provider scope that was never granted.
+     */
+    if (!result.data.user?.email_confirmed_at) return failed("email");
     // Profile creation is retriable on /auth/complete, after session cookies have
     // been saved. A transient database failure must not consume another link.
     return `/auth/complete?next=${next}`;

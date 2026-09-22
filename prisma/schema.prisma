@@ -339,6 +339,28 @@ model LedgerEntry {
   @@index([account, createdAt])
 }
 
+/// Proof that a scheduled worker actually ran.
+///
+/// A worker that is not running fails in complete silence: nothing is written,
+/// nothing errors, and every dashboard stays green. Measured on 2026-09-21 --
+/// the GitHub Actions schedule had produced 79 consecutive successful runs, all
+/// of which exited immediately because two repository secrets were unset, while
+/// /api/health reported `recoverySweepConfigured: true` because a DIFFERENT
+/// secret existed in Vercel. Nothing anywhere could tell the difference between
+/// a sweep that ran and found nothing to do, and a sweep that never ran.
+///
+/// So each run leaves a row. Health reads the timestamp and can say how long it
+/// has been, which is the difference between a silence nobody notices and one
+/// that shows up on the readiness check.
+model OpsHeartbeat {
+  /// The worker's name, e.g. "recovery". One row per worker, rewritten each run.
+  name      String   @id
+  ranAt     DateTime
+  /// What the run did, for an operator reading it back. Never any PII.
+  detail    Json?
+  updatedAt DateTime @updatedAt
+}
+
 /// Durable receipt for one provider event.
 ///
 /// Providers deliver at least once and out of order. Recording the event before

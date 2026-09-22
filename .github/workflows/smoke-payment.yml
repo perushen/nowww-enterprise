@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type exactly: initialise a test transaction'
+        description: 'Type: initialise a test transaction  (initialize also accepted)'
         required: true
         type: string
 
@@ -46,12 +46,22 @@ jobs:
       NEXT_PUBLIC_APP_URL: https://nowww.co.za
       PAYMENT_PROVIDER: paystack
     steps:
+      # The phrase is here to stop an ACCIDENTAL run, not to test spelling.
+      # Requiring it byte-for-byte failed the first real attempt on "initialize"
+      # -- the American spelling, which is what most keyboards autocorrect to,
+      # and which nobody types by accident either. Surrounding whitespace and
+      # capitals are forgiven for the same reason.
       - name: Require the typed confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
         run: |
-          if [ "${{ inputs.confirm }}" != "initialise a test transaction" ]; then
-            echo "::error::Type the confirmation exactly: initialise a test transaction"
-            exit 1
-          fi
+          typed=$(echo "$CONFIRM" | tr '[:upper:]' '[:lower:]' | sed 's/^ *//; s/ *$//; s/  */ /g')
+          case "$typed" in
+            "initialise a test transaction"|"initialize a test transaction") ;;
+            *)
+              echo "::error::Type the confirmation: initialise a test transaction (initialize is accepted too). Received something else, so nothing was run."
+              exit 1 ;;
+          esac
 
       # Masked before anything else can echo it, and checked without printing it.
       - name: Require a TEST key, and mask it

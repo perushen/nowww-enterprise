@@ -3,6 +3,7 @@ import { validPaystackSignature } from "@/lib/paystack";
 import { handlePaystackWebhook } from "@/lib/paystack-payments";
 import { PaymentMismatchError } from "@/lib/payments";
 import { observed } from "@/lib/observed-route";
+import { recordWebhookReceipt } from "@/lib/webhook-receipt";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const _post = async (request: Request) => {
@@ -12,6 +13,17 @@ const _post = async (request: Request) => {
   let event;
   try { event = JSON.parse(payload); if (!event || typeof event.event !== "string") throw new Error(); }
   catch { return NextResponse.json({error:"Invalid event"},{status:400}); }
+  /**
+   * A signed event got here, so the webhook is configured. That is evidence,
+   * not an assertion, and it is recorded before the handler runs: a payload
+   * this platform mishandles still proves the provider can reach it.
+   *
+   * PAYSTACK_WEBHOOK_CONFIGURED asks somebody to promise the same thing.
+   * Nothing could check the promise, so an unset flag looked identical to a
+   * webhook that was never set up, and a flag set too early silenced the
+   * question entirely.
+   */
+  await recordWebhookReceipt("paystack", String(event.event));
   try { await handlePaystackWebhook(event); return NextResponse.json({received:true}); }
   catch (error) {
     // Permanent mismatches are already in the operator review queue.
