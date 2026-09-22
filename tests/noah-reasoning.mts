@@ -464,3 +464,14 @@ test("the reasoning path is told about the moment instead of apologising twice",
     assert.doesNotMatch(payload.reply, /sorry for your loss/);
   });
 });
+
+test("without the model, a plural still finds the product", async () => {
+  // The path the pilot runs. "I need a burger" found the burger and "I need
+  // burgers" found nothing, which is an empty shelf for anybody buying more
+  // than one of something.
+  await withReasoning(false, async () => {
+    const payload = await (await order.POST(req("I need burgers for Saturday"))).json();
+    assert.ok(payload.products.some((p: Row) => p.name === "Beef Snack Burger"),
+      `a plural found nothing: ${payload.reply}`);
+  });
+});

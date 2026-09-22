@@ -4,6 +4,7 @@ import { enforce } from "@/lib/rate-limit";
 import { noahAvailable, placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
 import { detectSafety, safetyResponse } from "@/lib/safety";
 import { detectGravity, gravityAcknowledgement, GRAVITY_HAS_ROUTE } from "@/lib/tone";
+import { catalogueWords, scoreProduct } from "@/lib/agent/catalogue-words";
 import { parseRideIntent } from "@/lib/ride/intent";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -128,9 +129,9 @@ export async function POST(req: Request) {
       });
     }
 
-    const words = context.toLowerCase().match(/[a-z]{3,}/g) || [];
+    const words = catalogueWords(context);
     const food = /dinner|meal|food|groc|eat|vegetable|braai/i.test(context);
-    const scored = catalogue.map(p => ({ product: p, score: words.filter(w => (p.name + " " + p.category).toLowerCase().includes(w)).length }));
+    const scored = catalogue.map(p => ({ product: p, score: scoreProduct(words, p.name + " " + p.category) }));
     let matches = scored.filter(p => p.score > 0).sort((a,b) => b.score - a.score).map(p => p.product);
     let alternative = false;
     if (!matches.length && food) { matches = catalogue.filter(p => /groc|food/i.test(p.category)); alternative = true; }
