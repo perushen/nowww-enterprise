@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { catalogueWords, derivedForms, scoreProduct } from "@/lib/agent/catalogue-words";
+import { catalogueWords, derivedForms, matchesQuery, scoreProduct } from "@/lib/agent/catalogue-words";
 
 /**
  * The search that runs when Noah's reasoning is off, which is the default and
@@ -78,4 +78,35 @@ test("only the derived forms are derived", () => {
 test("words too short to mean anything are not searched", () => {
   assert.deepEqual(catalogueWords("I need a 2L of Coke"), ["need", "coke"]);
   assert.deepEqual(catalogueWords(""), []);
+});
+
+/**
+ * The filter box on a merchant's page, which is the search a shopper uses while
+ * standing in the store. It matched the whole query as one literal substring.
+ */
+const STORE = "Beef Snack Burger | flame-grilled patty on a sesame roll | Hot food";
+
+test("every word narrows the shelf instead of emptying it", () => {
+  // The words are all there, just not adjacent. This found nothing.
+  assert.ok(matchesQuery("beef burger", STORE));
+  assert.ok(matchesQuery("burger sesame", STORE));
+  assert.ok(matchesQuery("hot beef", STORE));
+  // And the plural hole was here too.
+  assert.ok(matchesQuery("burgers", STORE));
+  assert.ok(matchesQuery("patties", STORE));
+});
+
+test("a word that is not there still rules the product out", () => {
+  assert.ok(!matchesQuery("beef chicken", STORE), "an absent word must exclude");
+  assert.ok(!matchesQuery("vegan", STORE));
+  assert.ok(!matchesQuery("burger chicken", STORE));
+});
+
+test("partial typing still filters, rather than clearing the shelf", () => {
+  for (const typed of ["b", "be", "bee", "beef", "beef ", "beef b", "beef bur"]) {
+    assert.ok(matchesQuery(typed, STORE), `typing "${typed}" emptied the store`);
+  }
+  // Including a query with no searchable word in it at all.
+  assert.ok(matchesQuery("2l", "Coca-Cola 2L bottle"));
+  assert.ok(!matchesQuery("2l", STORE));
 });

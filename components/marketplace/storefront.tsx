@@ -5,6 +5,7 @@ import { ArrowUpRight, MapPin, Plus, RefreshCw, Search, Store, X } from "lucide-
 import { AppShell } from "@/components/site/app-shell";
 import { useSession } from "@/lib/store";
 import { formatZar } from "@/lib/utils";
+import { matchesQuery } from "@/lib/agent/catalogue-words";
 import { aisleOf, presentAisles } from "@/lib/aisles";
 import { CartSummary } from "@/components/marketplace/catalogue";
 import { MerchantLogo } from "@/components/marketplace/merchant-logo";
@@ -82,7 +83,19 @@ export function Storefront({ merchantId }: { merchantId: string }) {
     const all = merchant?.products ?? [];
     const q = query.trim().toLowerCase();
     if (!q) return all;
-    return all.filter((p) => `${p.name} ${p.description ?? ""} ${p.aisle ?? ""}`.toLowerCase().includes(q));
+    /**
+     * Every word the shopper typed has to appear, in any order.
+     *
+     * This box matched the whole query as one literal substring, so it found a
+     * product only when the words were adjacent and spelled exactly. "beef
+     * burger" found nothing in "Beef Snack Burger", and "burgers" found none of
+     * the burgers at all -- the same plural hole as Noah's search, on the box a
+     * shopper uses while standing in the store.
+     *
+     * Requiring all of them is what a filter should do: each word you add
+     * narrows the shelf instead of emptying it.
+     */
+    return all.filter((p) => matchesQuery(q, `${p.name} ${p.description ?? ""} ${p.aisle ?? ""}`));
   }, [merchant, query]);
 
   const aisles = useMemo(() => presentAisles(visible.map((p) => p.aisle)), [visible]);

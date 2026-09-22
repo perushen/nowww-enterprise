@@ -69,3 +69,17 @@ export function scoreProduct(words: readonly string[], text: string): number {
   return words.filter((word) =>
     haystack.includes(word) || derivedForms(word).some((form) => bag.has(form))).length;
 }
+
+/**
+ * Whether a product's text satisfies everything the shopper typed.
+ *
+ * For a filter box rather than a ranked search: every word has to appear, in any
+ * order, so each word narrows the shelf instead of emptying it. A query with no
+ * searchable word in it -- one or two letters -- falls back to matching the raw
+ * text, so typing "2l" still filters.
+ */
+export function matchesQuery(query: string, text: string): boolean {
+  const words = catalogueWords(query);
+  if (!words.length) return text.toLowerCase().includes(query.trim().toLowerCase());
+  return scoreProduct(words, text) === words.length;
+}
