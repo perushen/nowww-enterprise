@@ -639,6 +639,9 @@ async function main() {
   console.log("\n5) Merchant commerce path");
   const merchEmail = `pilot.store+${stamp}@nowww.local`;
   let merchId = "";
+  /** The store record an operator approves, as distinct from the login. */
+  let merchVendorId = "";
+  const asMerchant = () => ({ "X-Nowww-User-Id": merchId, "X-Nowww-Email": merchEmail });
   {
     const { res, data } = await json("/api/auth/register", {
       method: "POST",
@@ -653,6 +656,7 @@ async function main() {
       }),
     });
     merchId = (data.user as { id?: string })?.id || "";
+    merchVendorId = (data.vendor as { id?: string } | null)?.id || "";
     gate(
       "merch.register",
       "blocker",
@@ -662,78 +666,95 @@ async function main() {
     );
   }
 
-  let orderId = "";
-  {
-    /**
-     * A catalogue order is quoted and confirmed, like a ride. POST
-     * /api/bookings refuses and names this flow; the script posted to it
-     * anyway and recorded the refusal as a blocking failure.
-     *
-     * The quote is priced from a real merchant catalogue, and this script
-     * registers a merchant without one, so there may be nothing to buy. That
-     * is a fixture gap in this check, not a product fault, and it is reported
-     * as such rather than as a broken marketplace.
-     */
-    /**
-     * A basket is priced from real products by id -- there is no search-by-name
-     * path, because a quote must name exactly what is being bought. This check
-     * registers a merchant and gives it no catalogue, so there is nothing to
-     * put in a basket.
-     *
-     * That is a gap in this check's fixtures, and it is said plainly rather
-     * than papered over. Sending a deliberately malformed basket to provoke a
-     * refusal would produce the same word on the screen and mean nothing.
-     */
-    const catalogue = await json(`/api/vendors/${merchId}/products`, {
-      headers: { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email },
+  /**
+   * The merchant chain -- approve, stock, order, pay, accept -- is Gate A in
+   * docs/PILOT.md, and until now this script could not reach any of it. It
+   * looked for products at `/api/vendors/<id>/products`, a route that does not
+   * exist, so it always found none and skipped the order; and a merchant it
+   * had never approved could not have sold anything anyway.
+   *
+   * Now it does what an operator and a merchant do. The operator approves the
+   * store, with the documents override, because this merchant is a fixture
+   * with no documents by construction -- the reason recorded on it says so,
+   * and the document gates in section 7 exclude this check's own accounts.
+   * The merchant then loads one product through the catalogue import, named
+   * so that nobody could take it for real stock.
+   */
+  let merchApproved = false;
+  if (merchVendorId) {
+    const approved = await json("/api/admin/approvals", {
+      method: "POST",
+      headers: { "X-Nowww-User-Id": "pilot-operator", "X-Nowww-Email": adminEmail },
+      body: JSON.stringify({
+        actor: "MERCHANT",
+        id: merchVendorId,
+        action: "approve",
+        override: true,
+        note: "Pilot readiness check: a fixture merchant, created with no documents",
+      }),
     });
-    const products = ((catalogue.data as { products?: Array<{ id?: string }> }).products) || [];
-    const productId = products[0]?.id || "";
-
-    if (!productId) {
-      gate(
-        "merch.order",
-        "skipped",
-        "Catalogue order from a reviewed quote",
-        false,
-        "this check registers a merchant with no products, so there is nothing to price",
-      );
-    } else {
-      const quote = await json("/api/agent/quote", {
-        method: "POST",
-        headers: { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email },
-        body: JSON.stringify({
-          items: [{ productId, quantity: 1 }],
-          fulfillment: "delivery",
-          destination: { address: "Margate", lat: -30.86, lng: 30.37 },
-        }),
-      });
-      const token = (quote.data as { token?: string }).token || "";
-      if (!token) {
-        gate(
-          "merch.order",
-          "blocker",
-          "Catalogue order from a reviewed quote",
-          false,
-          String((quote.data as { error?: string }).error || quote.res.status),
-        );
-      } else {
-      const { res, data } = await json("/api/agent/confirm", {
-        method: "POST",
-        headers: { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email },
-        body: JSON.stringify({ token, confirmed: true }),
-      });
-      orderId = (data as { bookingId?: string }).bookingId || "";
-      gate(
-          "merch.order",
-          "blocker",
-          "Catalogue order from a reviewed quote",
-          res.ok && Boolean(orderId),
-          res.ok ? orderId.slice(0, 10) : String((data as { error?: string }).error || res.status),
-        );
-      }
-    }
+    const operatorUnavailable = approved.res.status === 401 || approved.res.status === 403;
+    merchApproved = approved.res.ok;
+    gate(
+      "merch.approve",
+      operatorUnavailable ? "skipped" : "blocker",
+      "Merchant is approved before selling",
+      approved.res.ok,
+      approved.res.ok
+        ? "approved"
+        : operatorUnavailable
+          ? `${approved.res.status} — operator auth unavailable in this environment`
+          : String((approved.data as { error?: string }).error || approved.res.status),
+    );
   }
+
+  let productId = "";
+  if (merchApproved) {
+    const imported = await fetch(`${base}/api/vendors/products/import`, {
+      method: "POST",
+      headers: { ...asMerchant(), "Content-Type": "text/csv" },
+      body: "name,price,category,available,description\n"
+        + "Pilot readiness fixture - not for sale,25.00,Grocery,true,Created by scripts/pilot-ready.ts\n",
+    });
+    const own = await json("/api/vendors/products", { headers: asMerchant() });
+    const products = ((own.data as { products?: Array<{ id?: string; name?: string }> }).products) || [];
+    productId = products.find((p) => p.name?.startsWith("Pilot readiness fixture"))?.id || "";
+    gate(
+      "merch.catalogue",
+      "blocker",
+      "Merchant can load a catalogue",
+      imported.ok && Boolean(productId),
+      productId ? "1 product imported" : `import ${imported.status}, ${products.length} products listed`,
+    );
+  }
+
+  /**
+   * The order itself cannot be placed from here, and that is the storefront
+   * working. lib/agent-commerce.ts hides every store whose name begins
+   * "e2e", "smoke" or "pilot", so that a fixture created by a script can never
+   * be sold to a real customer -- and this script's store is "Pilot ...".
+   * Renaming it to get past the rule would defeat the rule on exactly the
+   * occasion it matters, since this script can be pointed at a real
+   * environment with E2E_ALLOW_REMOTE. Measured: approved, stocked, quoted,
+   * and refused with "A product is no longer available".
+   *
+   * The journey from paid order to delivered is exercised against a real
+   * database by `npm run verify:lifecycle`, and the collection path by
+   * tests/collection-flow.mts. The first real order in docs/PILOT.md is the
+   * check that no script can stand in for.
+   */
+  const orderId = "";
+  gate(
+    "merch.order",
+    "skipped",
+    "Catalogue order from a reviewed quote",
+    false,
+    productId
+      ? "fixture stores are hidden from the storefront by design; run verify:lifecycle, then the first real order"
+      : merchApproved
+        ? "the fixture product was not created"
+        : "not evaluated: the merchant could not be approved here",
+  );
 
   /**
    * Gated, and paid as the customer. This call was anonymous and its result
