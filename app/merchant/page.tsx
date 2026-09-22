@@ -169,6 +169,55 @@ function MerchantDashboard() {
     document.getElementById("product-editor")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  /**
+   * Loading a catalogue from a spreadsheet, because adding thirty products one
+   * at a time is what actually stops a merchant finishing onboarding.
+   *
+   * The file is sent as text and the server decides everything. Nothing is
+   * parsed or validated here: a second set of rules in the browser would
+   * disagree with the server's the first time either changed, and the
+   * disagreement would be about prices.
+   */
+  const [importing, setImporting] = useState(false);
+  const [importProblems, setImportProblems] = useState<{ line: number; reason: string }[]>([]);
+
+  async function importCatalogue(file: File) {
+    setImporting(true); setError(null); setNotice(""); setImportProblems([]);
+    try {
+      const res = await apiFetch("/api/vendors/products/import", {
+        method: "POST",
+        headers: { "Content-Type": "text/csv" },
+        body: await file.text(),
+      });
+      const data = await res.json();
+      if (res.status === 422 && Array.isArray(data.problems)) {
+        // Nothing was written. The line numbers match the merchant's own file.
+        setImportProblems(data.problems);
+        setError(data.message || "Nothing was imported.");
+        return;
+      }
+      if (!res.ok) throw new Error(data.error || "That catalogue could not be imported.");
+      setNotice(`${data.imported} products imported. Check the list below before customers see them.`);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That catalogue could not be imported.");
+    } finally { setImporting(false); }
+  }
+
+  async function downloadTemplate() {
+    try {
+      const res = await apiFetch("/api/vendors/products/import");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not fetch the template");
+      const url = URL.createObjectURL(new Blob([data.template], { type: "text/csv" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = "nowww-products.csv"; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not fetch the template");
+    }
+  }
+
   async function savePickup(){if(!pickupPlace)return;setBusy(true);setError(null);try{const res=await apiFetch("/api/vendors/me",{method:"PATCH",body:JSON.stringify({pickup:pickupPlace})});const data=await res.json();if(!res.ok)throw new Error(data.error);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not save pickup");}finally{setBusy(false);}}
   async function renewPickup(bookingId:string){setBusy(true);setError(null);try{const r=await apiFetch("/api/bookings/"+bookingId+"/otp",{method:"POST",body:JSON.stringify({action:"resend",stage:"pickup"})});const d=await r.json();if(!r.ok)throw Error(d.error);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not renew pickup code");}finally{setBusy(false);}}
   async function acceptOrder(bookingId: string, action = "prepare") {
@@ -228,6 +277,40 @@ function MerchantDashboard() {
           <p className="mt-3 text-sm text-muted">New products start hidden. Publish only after checking names, prices and availability.</p>
         </section>
         {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
+        <section className="card-surface p-5">
+          <h2 className="mb-1 text-lg font-semibold">Import your catalogue</h2>
+          <p className="mb-3 text-sm text-muted">
+            Upload a CSV with <code>name</code>, <code>price</code> and <code>category</code> columns.
+            Nothing is saved unless every row is valid, so a file with mistakes changes nothing and tells you which lines to fix.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="action-primary cursor-pointer">
+              {importing ? "Importing…" : "Choose CSV file"}
+              <input
+                type="file" accept=".csv,text/csv" className="hidden" disabled={importing}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  // Cleared so choosing the same corrected file again still fires.
+                  e.target.value = "";
+                  if (file) void importCatalogue(file);
+                }}
+              />
+            </label>
+            <button type="button" className="action-secondary" onClick={() => void downloadTemplate()}>
+              Download template
+            </button>
+          </div>
+          {importProblems.length > 0 && (
+            <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
+              <p className="mb-2 text-sm font-medium">Nothing was imported. Fix these rows and upload again:</p>
+              <ul className="space-y-1 text-sm text-muted">
+                {importProblems.map((p) => (
+                  <li key={p.line}>Line {p.line}: {p.reason}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
         <section className="card-surface p-5"><h2 className="text-lg mb-3">Delivery pickup address</h2><p className="text-sm text-muted mb-3">{vendor?.user?.address?.address || "Set your store address before customers can request delivery."}</p><AddressSearch label="Store pickup" value={pickupAddress} onChange={v=>{setPickupAddress(v);setPickupPlace(null);}} onSelect={setPickupPlace} placeholder="Choose your store address"/><button className="action-primary mt-3" disabled={!pickupPlace||busy} onClick={()=>void savePickup()}>Save pickup address</button></section>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
