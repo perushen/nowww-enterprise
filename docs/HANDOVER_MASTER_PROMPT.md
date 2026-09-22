@@ -159,6 +159,7 @@ The two gates that matter:
 | **Paystack Transfers on the live account** | Separate approval from accepting payments; often off by default. Without it nobody gets paid. | **Days — start first** |
 | Live Paystack keys + webhook URL `https://nowww.co.za/api/webhooks/paystack` | Clears `readinessStatus: BLOCKED` | Minutes |
 | **Custom SMTP in Supabase** | The built-in sender is rate limited to a few an hour and not for production. Failure is silent. Zoho's free plan likely has no SMTP; Resend's free tier works with DNS records on `send.` and `resend._domainkey.` that do not touch the Zoho MX. | Under an hour |
+| **Apply Supabase migration 005** (Actions → Apply Supabase policies, `apply`) | Creates the `product-images` bucket; until then "Add photo" fails at the upload. Needs `SUPABASE_DB_URL` in the `production` environment. `docs/PILOT.md` step 6. | Minutes |
 | Supabase email templates → `token_hash` | `docs/CUSTOMER_LOGIN.md` has the change and the reason | Minutes |
 | **An external scheduler** calling `/api/cron/recovery` and `/api/cron/push` every 5 minutes with `Authorization: Bearer <CRON_SECRET>` | The sweep recovers stuck transfers and lapsed offers. **Not** the GitHub workflow: the repository is private, and five-minute runs cost ~8,600 Actions minutes a month against ~2,000 included, which would stop CI too. `docs/PILOT.md` step 4. | Minutes — in progress 22 Sep |
 | ~~Database migrations~~ | **Done 22 Sep, 20:26 UTC**, through the migration workflow: seven additive migrations, schema matches the datamodel. `docs/MIGRATION_BASELINE.md`. | — |
@@ -211,12 +212,17 @@ it is derived rather than written down.
   Real onboarding dies here if the bucket policies are wrong.
 - **`OPERATOR` role separation.** Operators currently use admin access. This
   is an auth boundary — per constraint 7, ask before changing it.
-- **Merchants cannot add product photos.** Description and aisle are now
-  merchant-editable (form and CSV import, through `validateProduct`);
-  `imageUrl` is still written only by seed scripts. Accepting a typed URL
-  would make the storefront load images from anywhere a merchant pointed it,
-  so this wants uploads to storage NOWWW controls — the same pattern
-  documents already use. A decision before twenty merchants, not a field.
+- **Product photos are built and not yet live.** Merchants upload from
+  `/merchant` into a public `product-images` bucket, under their own folder;
+  the server checks the object exists and writes an `imageUrl` it built
+  itself, and `validateProduct` still refuses a typed URL. The browser
+  re-encodes every photo first, which strips the location a phone writes into
+  it. Proven: the bucket policies against real PostgreSQL (`verify:rls`,
+  42/42), the routes in `tests/product-images.mts`, and the re-encode in
+  Chromium. **Not yet proven against real Supabase storage**, because
+  `supabase/migrations/005_product_images_storage.sql` has not been applied
+  there — `docs/PILOT.md` step 6. Photos on the mobile merchant screen are
+  not built.
 - **`assetlinks.json`** cannot be written until a first EAS build is signed,
   so Android app links open a browser until then.
 - ~~**`/api/health` advertises two notification types nothing emits.**~~
