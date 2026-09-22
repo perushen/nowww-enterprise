@@ -107,12 +107,21 @@ async function main() {
   );
   // Said separately, because a clean configuration is not a verified release and
   // this tool must not be read as claiming it is.
+  /**
+   * Skipped, not failed, because nothing here can answer it. It compared
+   * `readinessStatus` to "VERIFIED", a value health never emits -- its only
+   * states are BLOCKED and CONFIG_CLEAN_UNVERIFIED -- so the gate was red on
+   * every deployment that will ever exist. A gate that cannot pass is the
+   * mirror of one that cannot fail: it is learned, and then scrolled past.
+   * Whether the journeys were walked is answered by verify:onboarding and
+   * verify:lifecycle, and by Gate A in docs/PILOT.md, not by this endpoint.
+   */
   gate(
     "health.verified",
-    "nice",
+    "skipped",
     "The release has been verified, not merely configured",
-    ent.readinessStatus === "VERIFIED",
-    `readinessStatus=${String(ent.readinessStatus)} — run verify:onboarding and verify:lifecycle against a real database`,
+    false,
+    `readinessStatus=${String(ent.readinessStatus)} — health cannot answer this; run verify:onboarding and verify:lifecycle against a real database`,
   );
   gate(
     "health.admin_lock",
@@ -178,14 +187,31 @@ async function main() {
       ? `last at ${live.paymentAlertLastAt}`
       : "no payment notification has been sent yet",
   );
-  gate(
-    "health.no_ozow",
-    "pilot",
-    "Ozow fully retired",
-    ent.ozowConfigured === undefined &&
-      !gaps.some((g) => /ozow/i.test(g)),
-    "no ozow surface",
-  );
+  /**
+   * Asked of the routes, not of health. This read `ent.ozowConfigured`, a
+   * field health has never published, and scanned gaps for a word nothing
+   * writes -- so it passed by absence and would have gone on passing with
+   * every Ozow route restored. A route that answers is the thing that would
+   * actually matter, so that is what is probed.
+   */
+  {
+    const retired = ["/checkout/ozow", "/api/webhooks/ozow", "/api/checkout/ozow/confirm"];
+    const answered: string[] = [];
+    for (const path of retired) {
+      const res = await fetch(`${base}${path}`, {
+        method: path.startsWith("/api") ? "POST" : "GET",
+        redirect: "manual",
+      });
+      if (res.status !== 404 && res.status !== 405) answered.push(`${path} → ${res.status}`);
+    }
+    gate(
+      "health.no_ozow",
+      "pilot",
+      "Ozow fully retired",
+      answered.length === 0,
+      answered.join(" | ") || `${retired.length} retired routes are gone`,
+    );
+  }
   gate(
     "health.gaps",
     "nice",
