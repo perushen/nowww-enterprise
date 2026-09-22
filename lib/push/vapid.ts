@@ -30,7 +30,7 @@ export function vapidPublicKey() {
 }
 
 /** Push services require a contact for the sender. */
-export function vapidSubject() {
+ function vapidSubject() {
   const subject = process.env.VAPID_SUBJECT?.trim();
   if (!subject) return "";
   return subject.startsWith("mailto:") || subject.startsWith("https://") ? subject : `mailto:${subject}`;

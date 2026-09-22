@@ -29,7 +29,7 @@ const BOOKING_SELECT = {
 
 export const CHAT_BOOKING_SELECT = BOOKING_SELECT;
 
-export type ThreadView = {
+ type ThreadView = {
   conversation: {
     id: string;
     bookingId: string;

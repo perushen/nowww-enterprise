@@ -49,7 +49,7 @@ export async function listBanks(currency = "ZAR"): Promise<Bank[]> {
     .map((b) => ({ name: b.name, code: b.code, currency: b.currency }));
 }
 
-export type CreatedRecipient = {
+ type CreatedRecipient = {
   recipientCode: string;
   bankName: string;
   /** Last four digits, which is all the platform keeps. */
@@ -108,7 +108,7 @@ export async function createRecipient(input: {
  * waiting for a one-time pin would have them watching a payment that is never
  * going to move.
  */
-export type TransferOutcome = {
+ type TransferOutcome = {
   transferCode: string;
   reference: string;
   /** Paystack's own word: success, pending, otp, failed, reversed, abandoned. */
@@ -188,7 +188,7 @@ export async function verifyTransfer(reference: string): Promise<TransferOutcome
  * must leave it PENDING: a payout stuck in progress delays one payment, and
  * that is the cheap side of this mistake.
  */
-export type TransferVerdict =
+ type TransferVerdict =
   | { outcome: "never-sent" }
   | { outcome: "sent"; transfer: TransferOutcome }
   | { outcome: "unknown"; reason: string };
@@ -205,7 +205,7 @@ export type TransferVerdict =
  *
  * Anything this returns false for must be asked about, never assumed.
  */
-export function definitelyRefused(cause: unknown): boolean {
+ function definitelyRefused(cause: unknown): boolean {
   // assertEnabled throws before a request is built, so nothing was sent.
   if (cause instanceof TransfersUnavailable) return true;
   if (!(cause instanceof PaystackError)) return false;

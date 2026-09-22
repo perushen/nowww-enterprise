@@ -1,7 +1,7 @@
 import { isAgeGated } from "@/lib/service-types";
 
 /** Verticals shown as merchant marketplaces (not rides/hotels) */
-export const MERCHANT_CATEGORY_TYPES = [
+ const MERCHANT_CATEGORY_TYPES = [
   "LIQUOR",
   "FASHION",
   "BEAUTY",
@@ -10,9 +10,9 @@ export const MERCHANT_CATEGORY_TYPES = [
   "DELIVERY",
 ] as const;
 
-export type MerchantCategoryType = (typeof MERCHANT_CATEGORY_TYPES)[number];
+ type MerchantCategoryType = (typeof MERCHANT_CATEGORY_TYPES)[number];
 
-export type CategoryMeta = {
+ type CategoryMeta = {
   type: MerchantCategoryType;
   slug: string;
   title: string;

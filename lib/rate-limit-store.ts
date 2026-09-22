@@ -34,7 +34,7 @@ const SWEEP_BATCH = 500;
 /** Belt and braces for a caller that passes something unbounded. */
 const MAX_KEY_LENGTH = 200;
 
-export type DurableVerdict = Verdict & {
+ type DurableVerdict = Verdict & {
   /** True when the shared counter answered; false when this fell back. */
   shared: boolean;
 };

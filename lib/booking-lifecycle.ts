@@ -11,7 +11,7 @@ import type { BookingStatus } from "@prisma/client";
  */
 
 /** Merchant fulfilment runs alongside the trip, not inside it. */
-export type MerchantStatus =
+ type MerchantStatus =
   | "NOT_REQUIRED"
   | "AWAITING_PAYMENT"
   | "PENDING"

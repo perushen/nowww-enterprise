@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { ServiceType } from "@/lib/service-types";
 
-export type NotifyInput = {
+ type NotifyInput = {
   userId: string;
   title: string;
   body: string;
@@ -172,7 +172,7 @@ export async function notifyCustomer(opts: {
 }
 
 /** Notify a specific General (e.g. after accept) */
-export async function notifyDriverUser(opts: {
+ async function notifyDriverUser(opts: {
   userId: string;
   title: string;
   body: string;

@@ -26,7 +26,7 @@ export function driverKeepRate() {
   return raw;
 }
 
-export type BookingMoney = {
+ type BookingMoney = {
   bookingId: string;
   currency: string;
   /** What the order is worth. Unchanged by any credit applied to it. */

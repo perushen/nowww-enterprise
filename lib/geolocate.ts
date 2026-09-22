@@ -23,7 +23,7 @@ export type Located = {
   area?: string;
 };
 
-export type LocateFailure = "unsupported" | "denied" | "timeout" | "unavailable";
+ type LocateFailure = "unsupported" | "denied" | "timeout" | "unavailable";
 
 export class LocateError extends Error {
   readonly reason: LocateFailure;

@@ -14,7 +14,7 @@ const MAX_TEXT = 40;
 /** A car older than the first motor car is a typo; next year's model is not. */
 const EARLIEST_YEAR = 1900;
 
-export type VehicleIdentity = {
+ type VehicleIdentity = {
   plate: string | null;
   vehicleMake: string | null;
   vehicleModel: string | null;

@@ -16,7 +16,7 @@ function positiveNumber(raw: string | undefined, fallback: number, max = Number.
   return value;
 }
 
-export type PilotConfig = {
+ type PilotConfig = {
   /** How long a driver has to accept an offer before it lapses. */
   offerTtlSeconds: number;
   /** How long the platform keeps trying to find a driver before giving up. */
@@ -58,7 +58,7 @@ export function pilotConfig(): PilotConfig {
  * decisions rather than operational ones, and because someone reviewing how
  * long a conversation is kept should not have to read past offer waves.
  */
-export type ChatConfig = {
+ type ChatConfig = {
   /** How long after a booking ends the two sides can still sort something out. */
   supportWindowMinutes: number;
   /** Longest single message. Long enough for an address, short enough not to be a document. */

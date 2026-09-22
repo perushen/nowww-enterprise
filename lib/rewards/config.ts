@@ -29,7 +29,7 @@ function rate(raw: string | undefined, fallback: number) {
 
 export const REWARD_RULES_VERSION = "nowww-rewards-2026-09-20";
 
-export type RewardsConfig = {
+ type RewardsConfig = {
   enabled: boolean;
   /** Credit on a first completed order. Zero means no welcome credit. */
   welcomeCents: number;

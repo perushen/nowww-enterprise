@@ -16,7 +16,7 @@ import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex
  * With it off, the caller falls back to local keyword search, which still works.
  */
 
-export type NoahPick = { productId: string; quantity: number };
+ type NoahPick = { productId: string; quantity: number };
 
 /**
  * A service Noah proposes the customer explore.
@@ -25,9 +25,9 @@ export type NoahPick = { productId: string; quantity: number };
  * never a booking: the customer still gets a signed quote from the real flow,
  * and the server sets createBooking false rather than trusting the model.
  */
-export const NOAH_SERVICES = ["RIDE", "DELIVERY"] as const;
-export type NoahServiceType = (typeof NOAH_SERVICES)[number];
-export type NoahService = {
+ const NOAH_SERVICES = ["RIDE", "DELIVERY"] as const;
+ type NoahServiceType = (typeof NOAH_SERVICES)[number];
+ type NoahService = {
   type: NoahServiceType;
   title: string;
   notes?: string;
@@ -42,7 +42,7 @@ export type NoahService = {
   destinationQuery?: string;
 };
 
-export type NoahProposal = {
+ type NoahProposal = {
   reply: string;
   picks: NoahPick[];
   services: NoahService[];

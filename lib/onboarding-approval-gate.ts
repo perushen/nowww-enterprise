@@ -31,7 +31,7 @@ export const MIN_OVERRIDE_REASON = 10;
  */
 export const OVERRIDE_PREFIX = "APPROVED WITHOUT DOCUMENTS";
 
-export type GateVerdict =
+ type GateVerdict =
   | { allowed: true; note: string | null }
   | { allowed: false; reason: string; missingRequired: string[]; requiresOverride: boolean };
 

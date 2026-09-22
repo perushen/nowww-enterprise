@@ -150,7 +150,7 @@ export async function owedToDriver(driverId: string): Promise<Owed> {
   return balance(alloc, paidCents, movingCents);
 }
 
-export type PayoutRecord = {
+ type PayoutRecord = {
   recipient: "MERCHANT" | "DRIVER";
   vendorId?: string | null;
   driverId?: string | null;
@@ -390,7 +390,7 @@ export async function beginTransferPayout(input: {
  * Prefixed so a person reading a bank statement or the provider's dashboard can
  * tell what it is.
  */
-export function transferReference() {
+ function transferReference() {
   return `nowww-payout-${randomUUID()}`;
 }
 

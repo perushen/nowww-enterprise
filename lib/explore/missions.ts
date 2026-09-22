@@ -26,7 +26,7 @@ export const NEEDS: Need[] = [
   { id: "now", label: "Help right now", categoryId: "safety", icon: "ShieldAlert" },
 ];
 
-export type MissionStep = { label: string; categoryId: string; subcategoryId?: string };
+ type MissionStep = { label: string; categoryId: string; subcategoryId?: string };
 
 export type Mission = {
   id: string;

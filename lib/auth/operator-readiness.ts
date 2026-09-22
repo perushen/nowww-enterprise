@@ -27,7 +27,7 @@ import { supabaseForCaller } from "@/lib/storage/onboarding-bucket";
  * A refusal and an unreachable database are different problems with different
  * remedies, so they are different answers rather than one null.
  */
-export type ProfileAnswer =
+ type ProfileAnswer =
   | { ok: true; role: string | null }
   | { ok: false; kind: "refused" | "unreachable" };
 
@@ -60,7 +60,7 @@ async function readProfileRole(req: Request): Promise<ProfileAnswer> {
   }
 }
 
-export type OperatorReadiness = {
+ type OperatorReadiness = {
   ready: boolean;
   /** The role the auth database holds for this operator, when it could be read. */
   profileRole: string | null;

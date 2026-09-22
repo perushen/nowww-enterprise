@@ -18,7 +18,7 @@ export function formatRelative(date: string | Date) {
   });
 }
 
-export type LatLngAddress = {
+ type LatLngAddress = {
   address?: string;
   city?: string;
   lat?: number;

@@ -29,9 +29,9 @@ import type { Identity } from "@/lib/auth/identity";
  */
 
 /** How long a verified WhatsApp thread stays verified. */
-export const WHATSAPP_SESSION_MINUTES = 60;
+ const WHATSAPP_SESSION_MINUTES = 60;
 
-export type WhatsAppCaller = {
+ type WhatsAppCaller = {
   /** The user this number matches, if any. Null for a number nobody has. */
   identity: Identity | null;
   /** True when a code was confirmed on this number recently. */

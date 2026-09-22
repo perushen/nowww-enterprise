@@ -14,9 +14,9 @@
 
 export type DayPart = "morning" | "lunch" | "afternoon" | "evening" | "late";
 
-export type Occasion = { name: string; kind: "public-holiday" | "occasion"; daysAway: number };
+ type Occasion = { name: string; kind: "public-holiday" | "occasion"; daysAway: number };
 
-export type MomentContext = {
+ type MomentContext = {
   dayPart: DayPart;
   greeting: string;
   /** Four to six things worth offering right now, in priority order. */
@@ -113,7 +113,7 @@ export function publicHolidays(year: number) {
 }
 
 /** Occasions people shop for that are not public holidays. */
-export function occasions(year: number) {
+ function occasions(year: number) {
   return [
     { name: "Valentine's Day", at: utc(year, 2, 14) },
     { name: "Mother's Day", at: utc(year, 5, nthWeekday(year, 5, 0, 2)) },

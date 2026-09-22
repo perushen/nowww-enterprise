@@ -32,7 +32,7 @@ export class StorageError extends Error {
   }
 }
 
-export type CallerStorage = {
+ type CallerStorage = {
   /** A short-lived link to one object, or null when it is absent or not theirs. */
   signedReadUrl(path: string, seconds?: number): Promise<string | null>;
   /** Readable by this caller and present. Absence and refusal are the same answer. */

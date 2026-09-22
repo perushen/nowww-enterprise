@@ -9,7 +9,7 @@ import { endpointFingerprint, vapidConfigured, vapidPublicKey, vapidToken } from
  * be retried.
  */
 
-export type SendVerdict = {
+ type SendVerdict = {
   ok: boolean;
   /** True when the device itself is gone: unsubscribed, uninstalled, expired. */
   deviceGone: boolean;

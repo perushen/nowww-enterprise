@@ -15,7 +15,7 @@ import type { ActorType, Prisma } from "@prisma/client";
  * A union rather than a database enum so that adding an event never needs a
  * migration, while the call sites still cannot invent a name by accident.
  */
-export type BookingEventName =
+ type BookingEventName =
   | "CREATED"
   | "QUOTED"
   | "PAYMENT_INITIATED"
@@ -52,7 +52,7 @@ export type BookingEventName =
   | "REFUND_SUCCEEDED"
   | "REFUND_FAILED";
 
-export type BookingEventInput = {
+ type BookingEventInput = {
   bookingId: string;
   event: BookingEventName;
   actorType: ActorType;

@@ -83,14 +83,14 @@ function wordsCount(product: ExploreProduct, category: Category) {
   return allowed ? allowed.includes(aisle) : !PREPARED.includes(aisle);
 }
 
-export function productInSubcategory(product: ExploreProduct, sub: Subcategory, category: Category) {
+ function productInSubcategory(product: ExploreProduct, sub: Subcategory, category: Category) {
   if (sub.aisles?.some((a) => a === product.aisle)) return true;
   if (!wordsCount(product, category)) return false;
   const hay = productTokens(product);
   return sub.keywords.some((k) => mentions(hay, k));
 }
 
-export function productInCategory(product: ExploreProduct, category: Category, sub?: Subcategory | null) {
+ function productInCategory(product: ExploreProduct, category: Category, sub?: Subcategory | null) {
   if (sub) return productInSubcategory(product, sub, category);
   if (category.aisles.some((a) => a === product.aisle)) return true;
   return category.subcategories.some((s) => productInSubcategory(product, s, category));
@@ -105,7 +105,7 @@ export function categoriesForMerchant(merchant: ExploreMerchant): string[] {
   ).map((c) => c.id);
 }
 
-export type CategoryResult = {
+ type CategoryResult = {
   merchant: ExploreMerchant;
   /** The merchant's own products that belong here, for the preview. */
   matches: ExploreProduct[];
@@ -141,7 +141,7 @@ export function closestOf(merchants: ExploreMerchant[]): string | null {
   return located.reduce((best, m) => (nearest(m) < nearest(best) ? m : best)).id;
 }
 
-export type ProductHit = { product: ExploreProduct; merchant: ExploreMerchant; score: number };
+ type ProductHit = { product: ExploreProduct; merchant: ExploreMerchant; score: number };
 
 /**
  * One search across every merchant's shelf.
@@ -191,7 +191,7 @@ export function merchantsNamed(merchants: ExploreMerchant[], query: string) {
   });
 }
 
-export type CategoryHit = { categoryId: string; subcategoryId?: string; label: string; icon: string };
+ type CategoryHit = { categoryId: string; subcategoryId?: string; label: string; icon: string };
 
 /** Where in Explore a query points: "coffee" is Cafés, "tow" is Tow Truck. */
 export function categoriesNamed(query: string, limit = 6): CategoryHit[] {

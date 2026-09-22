@@ -18,9 +18,9 @@ import { sendWhatsAppTemplate, whatsappConfigured, whatsappNumber } from "@/lib/
  * result, and the channel below keeps them out of its errors too.
  */
 
-export type OtpChannel = "whatsapp";
+ type OtpChannel = "whatsapp";
 
-export type OtpDelivery = {
+ type OtpDelivery = {
   delivered: boolean;
   channel: OtpChannel | null;
   /** True when trying again could work. False when a person must fix something. */
@@ -39,7 +39,7 @@ export function otpDeliveryConfigured(): boolean {
 }
 
 /** The template names, so a rename is one edit rather than a search. */
-export const OTP_TEMPLATES = {
+ const OTP_TEMPLATES = {
   /** Signing in. An authentication-category template at Meta. */
   signIn: process.env.WHATSAPP_TEMPLATE_SIGN_IN?.trim() || "nowww_sign_in_code",
   /** The handover code a customer reads to their General. */

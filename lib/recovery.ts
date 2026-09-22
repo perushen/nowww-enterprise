@@ -19,7 +19,7 @@ import { flushDeliveries } from "@/lib/push/queue";
  * twice concurrently, must not double-refund, double-cancel or double-offer.
  */
 
-export type SweepResult = {
+ type SweepResult = {
   offersExpired: number;
   wavesOpened: number;
   dispatchFailures: number;
@@ -105,7 +105,7 @@ async function failDispatch(booking: {
  * The idempotency key is derived from the booking, so a retry asks about the
  * same refund rather than creating a second one.
  */
-export async function requestRefund(
+ async function requestRefund(
   bookingId: string,
   paymentIntentId: string | null,
   reason: string,

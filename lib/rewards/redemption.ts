@@ -22,7 +22,7 @@ import { redeemableCeiling, releaseReservation, reserveCredit } from "@/lib/rewa
  * at least this much on the card. Without it, a nearly-free order would fail at
  * the provider with an error the customer cannot act on.
  */
-export const MIN_CARD_CHARGE_CENTS = 500;
+ const MIN_CARD_CHARGE_CENTS = 500;
 
 /** What the provider should charge: the order less the credit covering it. */
 export function amountDueCents(booking: { totalCents: number | null; total: number; creditAppliedCents?: number }) {
@@ -38,7 +38,7 @@ export function creditCeilingFor(totalCents: number, config = rewardsConfig()) {
   return Math.min(byPolicy, byProvider);
 }
 
-export type ApplyOutcome =
+ type ApplyOutcome =
   | { ok: true; creditAppliedCents: number; amountDueCents: number }
   | { ok: false; reason: string; status: number };
 

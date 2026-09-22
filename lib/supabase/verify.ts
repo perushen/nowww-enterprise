@@ -9,7 +9,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
  * needs are met by narrowing the provider down to this one small answer.
  */
 
-export type VerifiedSubject = {
+ type VerifiedSubject = {
   /** The auth service's own identifier. The only thing an account is matched on. */
   id: string;
   email: string | null;
