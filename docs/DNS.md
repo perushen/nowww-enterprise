@@ -1,123 +1,94 @@
-# nowww.co.za DNS — why the registrar says "invalid"
+# nowww.co.za DNS — measured state, and why the nameserver change is a trap
 
-Vercel's email asks for **nameservers**, not DNS records:
+Measured 2026-09-22 over DNS-over-HTTPS and HTTPS against the live domain.
+Everything below is observed, not assumed.
 
-    ns1.vercel-dns.com
-    ns2.vercel-dns.com
+## What is actually true right now
 
-That is a delegation change, and it does not go in the zone editor. A
-nameserver hostname typed into a field that wants a record type, a name and a
-value is rejected as invalid every time, correctly. This is the most likely
-cause of what you saw.
+**The domain is already on Vercel and already serving this application.**
 
-There are two ways to finish this. They are alternatives, not steps.
+    nowww.co.za.       A     76.76.21.21      (Vercel's apex address)
+    www.nowww.co.za.   A     76.76.21.21
 
----
+    $ curl https://nowww.co.za/api/health
+    {"ok":true,"service":"nowww-enterprise","db":"up",
+     "integrations":{"database":true,"paystack":true,"supabase":true,...}}
 
-## Route A — hand the whole zone to Vercel (what the email asks for)
+    $ curl -X POST https://nowww.co.za/api/webhooks/paystack -d '{}'
+    400          # the route exists and rejected an unsigned body. Not a 404.
 
-**Where it goes.** Not "DNS management" / "zone editor" / "manage records".
-Look for **Nameservers**, **Delegation**, or **Name Server Update** — usually
-on the domain's own page rather than under DNS. It is a list of hostnames with
-no type and no value.
+**The zone is served by Cloudflare, not by the registrar.**
 
-**Three things that make a .co.za registrar refuse it anyway:**
+    nowww.co.za.   NS   yadiel.ns.cloudflare.com.
+    nowww.co.za.   NS   heidi.ns.cloudflare.com.
 
-1. **ZACR checks before it accepts.** The `.co.za` registry queries the
-   nameservers you name and rejects the change if they do not already answer
-   authoritatively for `nowww.co.za`. So add the domain in Vercel **first** —
-   the email says it is already set up there, which means `ns1`/`ns2` should
-   answer and the check should pass. If it still refuses, that check is what
-   is failing, and the registrar's error text will usually say so.
-2. **A panel demanding an IP address for each nameserver.** Leave it blank.
-   `vercel-dns.com` is a different zone from `nowww.co.za`, so glue records
-   are neither needed nor permitted. If the field is mandatory, the panel is
-   in the wrong mode — there is normally a "use external nameservers" or
-   "hostname only" option.
-3. **A trailing dot.** Some panels want `ns1.vercel-dns.com.`, some reject the
-   dot. Try the other one before assuming the hostname is wrong.
+So DNS records are edited in the **Cloudflare dashboard**, not in the
+registrar's panel. The registrar only holds the delegation. That alone
+explains a lot of confusion about which screen to use.
 
-**What it costs.** Delegation moves the *entire* zone, not just the website.
-Anything currently served from the existing DNS provider — **MX records and
-email above all**, plus any subdomain, SPF/DKIM TXT records, or a CNAME for a
-third-party service — stops resolving at cutover unless it has been recreated
-in Vercel's DNS **before** you switch. Nothing in this repository configures
-mail, so I cannot tell from here whether `nowww.co.za` carries email. Open the
-current zone and read it before switching. If it holds anything but the
-website, copy those records into Vercel's DNS first.
+The A records return `76.76.21.21` rather than a Cloudflare address, which
+means they are **DNS-only (grey cloud)**, not proxied. That is the correct
+setting for Vercel and it is already right. Turning the orange cloud on would
+break certificate issuance and, with Cloudflare SSL on Flexible, produce a
+redirect loop.
 
-Propagation is genuinely up to 48 hours for a nameserver change, unlike a
-record change.
+**Zoho Mail is live on this domain.**
 
----
+    nowww.co.za.   MX    10 mx.zoho.com.
+                         20 mx2.zoho.com.
+                         50 mx3.zoho.com.
+    nowww.co.za.   TXT   v=spf1 include:zohomail.com ~all
+    nowww.co.za.   TXT   zoho-verification=zb21367613.zmverify.zoho.com
 
-## Route B — keep the current DNS provider (the email's "Alternative setup")
+## Therefore: do not change the nameservers
 
-This changes nothing about email and stays inside the panel you already have.
-Vercel's Domains page shows the exact records. Two rules cover almost every
-rejection:
+Vercel's email is a standing nudge sent to every domain not using its
+nameservers. It is not an error report, and nothing is broken. Acting on it
+would:
 
-**A CNAME cannot exist at the apex.** The apex is `nowww.co.za` with nothing
-in front of it. It already holds SOA and NS records, and a CNAME is only legal
-on a name holding nothing else (RFC 1912 §2.4). A panel refusing
-`CNAME @ → cname.vercel-dns.com` is enforcing the spec.
+- **take email down.** Delegation moves the entire zone. The three Zoho MX
+  records, the SPF record and the Zoho verification TXT are held at
+  Cloudflare. The moment `nowww.co.za` delegates to `ns1/ns2.vercel-dns.com`,
+  none of them resolve. Mail to the domain bounces or silently fails, and the
+  Zoho verification lapsing can cost the mailbox configuration too.
+- **gain nothing.** The apex and `www` already resolve to Vercel, HTTPS
+  already serves, and the certificate is already valid. There is no capability
+  on the other side of that switch that this domain does not have today.
+- **take up to 48 hours to reverse**, unlike a record change.
 
-| Registrar offers | Enter at the apex |
-| --- | --- |
-| `ALIAS`, `ANAME`, or CNAME flattening | that, pointing at the hostname Vercel gave |
-| only A / AAAA / CNAME / MX / TXT | an **A** record with the IPv4 address from Vercel's Domains page |
+The "invalid" the registrar reported was correct and was doing you a favour:
+`ns1.vercel-dns.com` is a nameserver hostname, and it was almost certainly
+being entered into a field that wanted a record type, a name and a value.
 
-Take that address from Vercel's own panel, not from memory and not from this
-file. Vercel has used more than one apex address; an A record pointing at a
-retired one resolves and then fails to answer, which reads as an outage rather
-than a wrong record.
+**If the nameservers are moved anyway**, every record in the Cloudflare zone —
+the three MX records, both TXT records, and the two A records above — must be
+recreated in Vercel's DNS *before* the delegation changes, and mail verified
+afterwards with `dig nowww.co.za MX +short`. This is a deliberate migration
+with an outage window, not a checkbox.
 
-`www.nowww.co.za` is a subdomain, so a CNAME there is legal and is what Vercel
-wants.
+## The real remaining blocker
 
-**The name field wants the label, not the hostname.** Most South African
-panels append the zone for you, so enter `@` (or empty) for the apex, `www`
-for `www`, `_vercel` for a verification record. Typing `www.nowww.co.za` into
-a field that appends the zone creates `www.nowww.co.za.nowww.co.za` — some
-panels catch it, and the ones that do not are worse, because the record exists
-and never matches.
+From the health endpoint just now:
 
-And if a TXT value is involved: enter it bare. Vercel displays it with quotes,
-and a panel that adds its own quoting turns that into `""abc123""`, which
-never verifies.
+    "paystackWebhookProven": false,
+    "paystackWebhookLastAt": null,
+    "readinessStatus": "BLOCKED"
 
----
+No signed Paystack webhook has ever reached this deployment. DNS is not what
+is holding the platform back — this is. Set the webhook URL in the Paystack
+dashboard to:
 
-## Which one
+    https://nowww.co.za/api/webhooks/paystack
 
-**Route B, unless the zone holds nothing but the website.** It is reversible,
-it cannot take email down, and it unblocks the deployment today rather than in
-up to 48 hours. Route A is tidier afterwards and gives automatic certificate
-renewal with no records to maintain — worth doing later, deliberately, once
-the zone's contents have been copied across.
+That URL resolves and answers today, as measured above. Until a signed
+webhook arrives, a paid order or a completed transfer may never be confirmed.
 
-## Why this matters more than it looks
+Also visible and separately outstanding: `"otpChannels": []` — no OTP channel
+is configured, so the WhatsApp delivery path has nothing to send through yet.
+That is waiting on Meta Business verification.
 
-`NEXT_PUBLIC_APP_URL` and the Paystack webhook URL
-(`https://nowww.co.za/api/webhooks/paystack`) both name this domain. Until it
-resolves to the deployment the webhook has nowhere to arrive, and a payment
-that succeeds at Paystack is never recorded here. That is the live
-consequence.
+## Checking, any time
 
-## Checking
-
-    dig nowww.co.za NS +short        # has the delegation moved (Route A)
-    dig nowww.co.za A +short         # does the apex answer (Route B)
-    dig www.nowww.co.za CNAME +short
-    dig nowww.co.za MX +short        # run this BEFORE Route A, and after
-
-`dig` answers whether the record exists. Vercel's Domains page answers whether
-Vercel can see it. Both have to agree.
-
-## What I cannot do from here
-
-I cannot see the registrar's panel, Vercel's Domains page, or the current
-zone, and I will not guess at exact values — a wrong A record is
-indistinguishable from an outage, and a nameserver switch over live MX records
-takes down mail. Send the registrar's error text and a list of the records
-currently in the zone, and the remaining ambiguity disappears.
+    curl -s -H 'accept: application/dns-json' \
+      'https://dns.google/resolve?name=nowww.co.za&type=MX'
+    curl -s https://nowww.co.za/api/health | head -c 300
