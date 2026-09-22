@@ -12,17 +12,21 @@ relationships instead of forty.
 
 ## Before anybody is invited
 
-These are in dependency order. Step 1 has the longest lead time and nothing
-downstream works without it.
+Steps 2 to 5 must be done before anyone is invited. Step 1 has the longest
+lead time, so it is started first even though it blocks nothing until the
+first payout is due.
 
-### 1. Paystack Transfers on the live account — START THIS FIRST
+### 1. Paystack Transfers on the live account — START TODAY, blocks nothing yet
 
 Accepting payments and sending payouts are **separate approvals** at
 Paystack. Transfers is commonly disabled by default and needs business
 documents. It can take days.
 
-If this is not approved, your drivers work and are not paid. That is the one
-pilot failure there is no recovering from.
+It does not block taking orders: money in and money out are independent rails,
+and customers pay by card regardless. What it blocks is paying anybody. Start
+it first because of the lead time, not because orders wait on it — but see
+"the float" below, because the window between the first order and the first
+payout is money held on someone else's behalf, and it closes or it festers.
 
 > **Check:** the Paystack dashboard shows Transfers enabled, and the balance
 > can be topped up. Do not take "we submitted the documents" as done.
@@ -103,8 +107,13 @@ set their address.
    > **Check:** the account name Paystack returns matches the business. It is
    > the bank's answer, not what was typed, so a mismatch is a real mismatch.
 
-> **Gate:** do not start merchant #2 until merchant #1 has taken a real paid
-> order and been paid out. The point of three is to learn from the first.
+> **Gate A — before merchant #2:** merchant #1 has taken a real paid order
+> that confirmed *by itself*. That is what proves the money-in rail, and it
+> does not depend on anybody's bank account.
+
+> **Gate B — within days, not before order #2:** the payout has landed. This
+> is a separate rail and it does not block orders. But see the float note
+> below, because the gap between the two is a liability and not a free pass.
 
 ## Driver #1
 
@@ -133,9 +142,37 @@ Run this yourself, with your own card, before any customer sees it.
    > **Check:** money actually lands in both bank accounts. Not "the transfer
    > was created" — landed. Ask them.
 
-Only after all four are true does merchant #2 start.
+Steps 1 to 3 are Gate A and gate merchant #2. Step 4 is Gate B and does not.
+
+### The float, which is the reason Gate B has a deadline
+
+Customers pay onto the platform's Paystack balance, and the platform pays the
+merchant and the driver out of it. So every order taken before payouts work is
+money the platform is **holding on somebody else's behalf**.
+
+That is survivable for days and corrosive for weeks, and it is far worse for a
+driver than a merchant: a driver is settling fuel weekly out of their own
+pocket. If Transfers is not approved by the time real orders start, tell them
+that plainly and give them a date. A driver who was told is a driver who
+waits; a driver who found out is gone, and tells the other drivers.
 
 ---
+
+## What customers can actually pay with
+
+The checkout pins **no channel list**, so whatever Paystack has enabled on the
+account is what appears. That is deliberate: a hardcoded list here would
+silently override a method enabled at the provider.
+
+- **Card** — works today.
+- **Apple Pay / Google Pay** — an account and region question at Paystack, not
+  a code one. If Paystack enables them for this account they appear with no
+  change here. Confirm in the dashboard rather than assuming either way.
+- **Crypto** — not supported, and not a small addition. Paystack does not
+  provide it, so it means integrating a second payment provider end to end:
+  its own checkout, webhook, reconciliation and refund path. It also carries a
+  licensing question, crypto assets having been declared a financial product
+  by the FSCA in 2022. Post-pilot work, scoped honestly, or not at all.
 
 ## What to watch daily during the pilot
 
