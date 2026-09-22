@@ -26,6 +26,7 @@
  */
 import { chromium } from "playwright-core";
 import { existsSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 const BASE = process.env.SMOKE_BASE || "http://localhost:8081";
@@ -38,12 +39,27 @@ const BASE = process.env.SMOKE_BASE || "http://localhost:8081";
  */
 function findChromium() {
   if (process.env.SMOKE_CHROMIUM) return process.env.SMOKE_CHROMIUM;
-  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || "/opt/pw-browsers";
-  if (!existsSync(root)) return undefined;
+  /**
+   * Every place Playwright actually puts browsers, in preference order.
+   * PLAYWRIGHT_BROWSERS_PATH when a host sets one; this container's shared
+   * directory; and the per-user cache, which is where a GitHub runner puts
+   * them and which the first version of this missed entirely -- so CI reported
+   * "No Chromium found" on a machine that had just downloaded one.
+   */
+  const home = process.env.HOME || homedir();
+  const roots = [
+    process.env.PLAYWRIGHT_BROWSERS_PATH,
+    "/opt/pw-browsers",
+    join(home, ".cache", "ms-playwright"),
+    join(home, "Library", "Caches", "ms-playwright"),
+  ].filter((r) => r && existsSync(r));
+  if (!roots.length) return undefined;
   const build = (name) => Number(name.split("-").pop()) || 0;
   // Newest first: several builds accumulate as Playwright is upgraded, and
   // directory order is not version order.
-  const entries = readdirSync(root).sort((a, b) => build(b) - build(a));
+  const entries = roots
+    .flatMap((root) => readdirSync(root).map((name) => ({ root, name })))
+    .sort((a, b) => build(b.name) - build(a.name));
   // Full Chromium if it is there. `playwright install chromium` may provide
   // only the headless shell, which runs this perfectly well, so that is a
   // fallback rather than a failure -- otherwise CI reports "no Chromium found"
@@ -52,9 +68,9 @@ function findChromium() {
     ["chromium-", "chrome-linux", "chrome"],
     ["chromium_headless_shell-", "chrome-linux", "headless_shell"],
   ]) {
-    for (const entry of entries) {
-      if (!entry.startsWith(prefix)) continue;
-      const bin = join(root, entry, ...parts);
+    for (const { root, name } of entries) {
+      if (!name.startsWith(prefix)) continue;
+      const bin = join(root, name, ...parts);
       if (existsSync(bin)) return bin;
     }
   }
@@ -82,6 +98,10 @@ if (!executablePath) {
   console.error("No Chromium found. Set SMOKE_CHROMIUM to its path.");
   process.exit(1);
 }
+
+// Printed because "No Chromium found" in CI is otherwise a guess about which
+// of four directories was looked in.
+console.log(`Chromium: ${executablePath}`);
 
 const browser = await chromium.launch({
   executablePath,
