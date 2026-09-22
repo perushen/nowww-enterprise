@@ -288,3 +288,39 @@ export async function registerAccount(input: {
   if (!res.ok) throw new Error(data?.error || "That account could not be created");
   return data as { user?: { id: string; role: string }; next?: string };
 }
+
+/**
+ * A merchant's own shop: what has been ordered, and moving an order along.
+ *
+ * The same two endpoints the web merchant console uses. A VENDOR could
+ * register from this app and then had nowhere to go, which made the role a
+ * dead end -- the app offered to make somebody a merchant and then could not
+ * show them a single order.
+ */
+export type MerchantOrder = {
+  id: string;
+  type: string;
+  status: string;
+  total: number;
+  paymentStatus: string;
+  merchantStatus: string;
+  fulfillment: string;
+  createdAt: string;
+  dropoff?: { address?: string } | null;
+};
+
+export async function merchantDashboard() {
+  return request<{
+    vendor: { id: string; businessName: string; approvalStatus: string };
+    recentDemand: MerchantOrder[];
+    metrics: { productCount: number; weekDemand: number; weekGmvPaid: number };
+  }>("/api/vendors/me");
+}
+
+/** Move an order to preparing, or to ready. The server enforces the order. */
+export async function acknowledgeOrder(bookingId: string, action: "prepare" | "ready") {
+  return request<{ ok: boolean }>("/api/vendors/orders/ack", {
+    method: "POST",
+    body: JSON.stringify({ bookingId, action }),
+  });
+}

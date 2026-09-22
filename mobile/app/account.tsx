@@ -116,6 +116,16 @@ export default function AccountScreen() {
           {profile?.role && profile.role !== "USER" ? (
             <Text style={styles.badge}>{profile.role}</Text>
           ) : null}
+          {profile?.role === "VENDOR" ? (
+            <Pressable
+              style={[styles.button, styles.secondary]}
+              onPress={() => router.push("/merchant")}
+              accessibilityRole="button"
+            >
+              <Text style={styles.secondaryLabel}>Your shop</Text>
+            </Pressable>
+          ) : null}
+
           {/* The job screen belongs to Generals. It left the tab bar because a
               customer seeing a tab for it is confusing, so this is the way in. */}
           {profile?.role === "DRIVER" ? (

@@ -77,6 +77,14 @@ export default function RootLayout() {
         }}
       >
         <Tabs.Screen
+          name="merchant"
+          options={{
+            title: "Your shop",
+            // Merchants reach it from Your account; nobody else has a shop.
+            href: null,
+          }}
+        />
+        <Tabs.Screen
           name="join"
           options={{
             title: "Join NOWWW",
