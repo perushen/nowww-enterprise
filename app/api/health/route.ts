@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProvider, hasPayments, validateEnv } from "@/lib/env";
+import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProvider, hasPayments, hasSupabase, validateEnv } from "@/lib/env";
 import { credentialSource } from "@/lib/ai/vertex";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
 import { pilotConfig, chatConfig, chatAttachmentsEnabled } from "@/lib/pilot-config";
 import { rewardsConfig } from "@/lib/rewards/config";
 import { deliveryHealth } from "@/lib/push/queue";
 import { lastWebhookAt } from "@/lib/webhook-receipt";
+import { lastEmailSignInAt } from "@/lib/auth/sign-in-receipt";
 import { otpChannelsAvailable } from "@/lib/messaging/otp-delivery";
 
 export const runtime = "nodejs";
@@ -74,6 +75,21 @@ export async function GET() {
     const seen = await lastWebhookAt("paystack");
     if (seen) { webhookProven = true; webhookLastAt = seen.toISOString(); }
   }
+
+  /**
+   * Whether anybody has ever completed an email sign-in here. Supabase's
+   * built-in sender is rate limited to a few messages an hour and is not
+   * meant for production, and a deployment using it looks entirely healthy
+   * from this endpoint: the form accepts the address, Supabase accepts the
+   * request, and the message never arrives. Only the round trip tells them
+   * apart, so only the round trip is counted.
+   */
+  let emailSignInLastAt: string | null = null;
+  if (db === "up") {
+    const seen = await lastEmailSignInAt();
+    if (seen) emailSignInLastAt = seen.toISOString();
+  }
+  const emailSignInProven = emailSignInLastAt !== null;
 
   const SWEEP_STALE_MINUTES = 120;
   let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean } =
@@ -158,6 +174,12 @@ export async function GET() {
     ...(paymentMode() === "test"
       ? ["The selected payment key is a test key — checkout completes but no real money moves"]
       : []),
+    // Advisory, not blocking: a deployment nobody has signed into yet is new,
+    // not broken. It becomes the first thing to check the moment a real
+    // person cannot get in, which is when a rate-limited sender shows itself.
+    ...(hasSupabase() && !emailSignInProven
+      ? ["No email sign-in has ever completed on this deployment — the address is accepted and the message may simply never arrive. Supabase's built-in sender is rate limited and not for production; configure custom SMTP before onboarding anyone."]
+      : []),
     ...("webPushConfigured" in push && !push.webPushConfigured
       ? ["VAPID keys missing — browser push cannot be sent, so only an open tab sees a notification"]
       : []),
@@ -185,6 +207,8 @@ export async function GET() {
     otpChannels,
     paystackWebhookProven: webhookProven,
     paystackWebhookLastAt: webhookLastAt,
+    emailSignInProven,
+    emailSignInLastAt,
     liveNotifications: {
       inAppPolling: true,
       toastFanout: true,
