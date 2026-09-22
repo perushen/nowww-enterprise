@@ -16,7 +16,7 @@ export type DayPart = "morning" | "lunch" | "afternoon" | "evening" | "late";
 
  type Occasion = { name: string; kind: "public-holiday" | "occasion"; daysAway: number };
 
- type MomentContext = {
+export type MomentContext = {
   dayPart: DayPart;
   greeting: string;
   /** Four to six things worth offering right now, in priority order. */

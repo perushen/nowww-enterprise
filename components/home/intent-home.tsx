@@ -5,27 +5,14 @@ import { useRotatingSuggestion } from "@/components/agent/use-rotating-suggestio
 import { useNoah } from "@/components/agent/use-noah";
 import { NoahThread } from "@/components/agent/noah-thread";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, ShoppingBag, Car, Package, Heart, MapPin, Crosshair, CornerDownLeft, Check, Store, Route, Plus } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
-import { momentFor } from "@/lib/context";
+import { useMoment } from "@/lib/use-moment";
 import { useSession } from "@/lib/store";
 
 const categories = [{ icon: ShoppingBag, name: "Food & groceries", detail: "A little less on your list.", href: "/explore", color: "peach" }, { icon: Car, name: "Rides", detail: "Your next place to be.", href: "/ride", color: "blue" }, { icon: Heart, name: "Beauty & care", detail: "Everyday essentials.", href: "/explore/beauty", color: "rose" }, { icon: Package, name: "Send a parcel", detail: "From here to there.", href: "/order?type=DELIVERY", color: "mint" }];
-
-/**
- * The moment, read on the client only.
- *
- * The home page is prerendered, so the server's idea of "now" is build time.
- * Reading the clock through useSyncExternalStore gives the server an empty
- * snapshot and the browser its real one, with no hydration mismatch and no
- * state set inside an effect. The key changes once a minute at most, so the
- * suggestions do not churn while someone is reading them.
- */
-const noSubscription = () => () => {};
-const minuteKey = () => String(Math.floor(Date.now() / 60_000));
-const serverKey = () => "";
 
 export function IntentHome() {
   const [intent, setIntent] = useState("");
@@ -40,8 +27,7 @@ export function IntentHome() {
   const noah = useNoah({ city: city || undefined });
   const working = noah.messages.length > 0 || noah.loading;
   const suggestion = useRotatingSuggestion(composerFocused || intent.length > 0 || working);
-  const momentKey = useSyncExternalStore(noSubscription, minuteKey, serverKey);
-  const moment = momentKey ? momentFor(new Date(Number(momentKey) * 60_000)) : null;
+  const moment = useMoment();
   const workspace = useRef<HTMLDivElement>(null);
   const threadEnd = useRef<HTMLDivElement>(null);
 
