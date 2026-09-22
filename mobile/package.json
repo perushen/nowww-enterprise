@@ -13,7 +13,8 @@
     "build:prod:ios": "eas build -p ios --profile production",
     "submit:android": "eas submit -p android --profile production",
     "submit:ios": "eas submit -p ios --profile production",
-    "smoke:screens": "node scripts/smoke-screens.mjs"
+    "smoke:screens": "node scripts/smoke-screens.mjs",
+    "preflight:build": "node scripts/preflight-build.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~57.0.16",

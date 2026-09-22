@@ -49,12 +49,16 @@ const nowwwExpoConfig = ({ config }: ConfigContext): ExpoConfig => ({
       {
         action: "VIEW",
         autoVerify: true,
+        /**
+         * Both hosts. The apex is the canonical one -- it is what the DNS
+         * points at, what NEXT_PUBLIC_APP_URL names and what every link this
+         * platform sends out carries -- and it was missing, so exactly the
+         * links customers actually receive opened in a browser instead of the
+         * app. `www` is kept because it resolves too and somebody will type it.
+         */
         data: [
-          {
-            scheme: "https",
-            host: "www.nowww.co.za",
-            pathPrefix: "/",
-          },
+          { scheme: "https", host: "nowww.co.za", pathPrefix: "/" },
+          { scheme: "https", host: "www.nowww.co.za", pathPrefix: "/" },
         ],
         category: ["BROWSABLE", "DEFAULT"],
       },
@@ -120,7 +124,7 @@ const nowwwExpoConfig = ({ config }: ConfigContext): ExpoConfig => ({
     apiUrl:
       process.env.EXPO_PUBLIC_API_URL ||
       process.env.API_URL ||
-      "https://nowww-enterprise.vercel.app",
+      "https://nowww.co.za",
     eas: {
       projectId: process.env.EAS_PROJECT_ID || "replace-with-eas-project-id",
     },
