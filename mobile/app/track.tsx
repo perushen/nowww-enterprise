@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { useFocusEffect, router } from "expo-router";
 import { colors } from "../src/theme";
-import { API_BASE } from "../src/api";
+import { getBooking } from "../src/api";
 
 export default function TrackScreen() {
   const [id, setId] = useState("");
@@ -25,53 +25,50 @@ export default function TrackScreen() {
     dropoff?: { address?: string };
   } | null>(null);
 
-  async function load(bookingId: string) {
+  /**
+   * Stable across renders, so the focus effect can depend on it honestly
+   * rather than being told to ignore a dependency. A plain function here is
+   * redefined every render, which makes the dependency array either a lie or
+   * a loop.
+   */
+  const load = useCallback(async (bookingId: string) => {
     if (!bookingId.trim()) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/bookings/${bookingId.trim()}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Not found");
-      setBooking(data.booking);
+      /**
+       * Through the authenticated client. This used to call fetch directly,
+       * so it asked the server as a stranger -- and the server scopes a
+       * booking to its owner, which is the whole reason tracking somebody
+       * else's order is not possible.
+       */
+      setBooking((await getBooking(bookingId.trim())) as typeof booking);
     } catch (e) {
       Alert.alert("Error", e instanceof Error ? e.message : "Failed");
       setBooking(null);
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      // optional auto-refresh if we have an id
+      // Re-read on focus when there is something to re-read.
       if (booking?.id) void load(booking.id);
-    }, [booking?.id]),
+    }, [booking, load]),
   );
 
-  async function pay() {
+  function pay() {
     if (!booking) return;
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_BASE}/api/checkout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId: booking.id }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Checkout failed");
-      if (data.mode === "demo") {
-        Alert.alert("Paid (demo)", "Booking marked paid");
-        void load(booking.id);
-      } else if (data.url) {
-        Alert.alert("Stripe", "Open checkout URL on device browser", [
-          { text: "OK" },
-        ]);
-      }
-    } catch (e) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Pay failed");
-    } finally {
-      setLoading(false);
-    }
+    /**
+     * The payment screen, rather than a second implementation here.
+     *
+     * What was here called /api/checkout without a token -- so it asked the
+     * server as a stranger about somebody's order -- then announced "Stripe"
+     * on a deployment that uses Paystack, and told the customer to open a
+     * checkout URL it never gave them. Three ways to fail, in a function whose
+     * job the checkout screen already does properly.
+     */
+    router.push({ pathname: "/checkout", params: { bookingId: booking.id } });
   }
 
   return (

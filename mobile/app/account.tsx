@@ -3,7 +3,7 @@ import {
   View, Text, TextInput, Pressable, StyleSheet,
   ActivityIndicator, ScrollView, RefreshControl,
 } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { colors } from "../src/theme";
 import { currentSession, signIn, signOut, supabaseConfigured } from "../src/session";
 import { API_BASE } from "../src/api";
@@ -118,6 +118,56 @@ export default function AccountScreen() {
           ) : null}
           <Pressable
             style={[styles.button, styles.secondary]}
+            onPress={() => router.push("/rewards")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryLabel}>Your credit</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.button, styles.secondary]}
+            onPress={() => router.push("/support")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryLabel}>Support</Text>
+          </Pressable>
+
+          {profile?.role === "VENDOR" ? (
+            <Pressable
+              style={[styles.button, styles.secondary]}
+              onPress={() => router.push("/merchant")}
+              accessibilityRole="button"
+            >
+              <Text style={styles.secondaryLabel}>Your shop</Text>
+            </Pressable>
+          ) : null}
+
+          {/* The job screen belongs to Generals. It left the tab bar because a
+              customer seeing a tab for it is confusing, so this is the way in. */}
+          {profile?.role === "DRIVER" ? (
+            <Pressable
+              style={[styles.button, styles.secondary]}
+              onPress={() => router.push("/driver")}
+              accessibilityRole="button"
+            >
+              <Text style={styles.secondaryLabel}>Your jobs</Text>
+            </Pressable>
+          ) : null}
+
+          {/* Only applicants have documents to submit, so only they are sent
+              there. A customer being offered an ID upload would be alarming. */}
+          {profile?.role === "DRIVER" || profile?.role === "VENDOR" ? (
+            <Pressable
+              style={[styles.button, styles.secondary]}
+              onPress={() => router.push("/documents")}
+              accessibilityRole="button"
+            >
+              <Text style={styles.secondaryLabel}>Your documents</Text>
+            </Pressable>
+          ) : null}
+
+          <Pressable
+            style={[styles.button, styles.secondary]}
             onPress={() => void handleSignOut()}
             disabled={busy}
             accessibilityRole="button"
@@ -169,6 +219,14 @@ export default function AccountScreen() {
             accessibilityRole="button"
           >
             {busy ? <ActivityIndicator color="#000" /> : <Text style={styles.buttonLabel}>Sign in</Text>}
+          </Pressable>
+
+          <Pressable
+            style={[styles.button, styles.secondary]}
+            onPress={() => router.push("/join")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryLabel}>Create an account</Text>
           </Pressable>
 
           <Text style={styles.note}>

@@ -26,34 +26,14 @@ export const API_BASE = resolveApiBase();
  * been doing it properly all along.
  */
 
-export async function recommend(prompt: string, location = "Durban") {
-  const res = await fetch(`${API_BASE}/api/ai/recommend`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      userLocation: location,
-      city: "Durban",
-      preferences: [prompt],
-    }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "AI request failed");
-  return data;
-}
-
 /**
  * A ride is priced by the server, from a real route.
  *
- * `createBooking` used to POST straight to /api/bookings with a fare this app
- * had decided on -- `const estimate = 89`, the same number for every trip. The
- * server stopped accepting that a while ago and now answers "orders are created
- * from a reviewed quote", so the two main customer actions in this app had
- * simply stopped working. The invented fare is the worse half: a price the
- * platform did not calculate is a price it cannot honour.
- *
- * So: quote, show the customer what it actually costs, and confirm what they
- * saw. The token carries the price, which is why the fare cannot be edited
- * between the two calls.
+ * The ride screen used to decide the fare itself -- `const estimate = 89`, the
+ * same number for every trip -- and post it. A price the platform did not
+ * calculate is a price it cannot honour, so it quotes, shows what it actually
+ * costs, and confirms what the customer saw. The price travels in the token,
+ * which is why it cannot be edited between the two calls.
  */
 export type RideQuote = {
   token: string;
@@ -194,4 +174,244 @@ export async function catalogue(input?: { lat?: number; lng?: number; service?: 
     coverageNotice: string;
     merchants: CatalogueMerchant[];
   };
+}
+
+/**
+ * Submitting an identity document.
+ *
+ * Three steps, and the middle one does not go through this server at all:
+ *
+ *   1. ask for a path        the server derives it from the caller's own id
+ *   2. upload the bytes      straight to storage, as the signed-in person
+ *   3. report it             the server checks the object is really there
+ *
+ * The upload is direct because the bucket's own policies are the enforcement:
+ * a path begins with the uploader's auth id, and the policy refuses anything
+ * that does not. Routing bytes through the API would put this platform between
+ * a person and their own folder and prove nothing extra.
+ *
+ * The path is never composed here. A client that invents its own path is a
+ * client that can try to write into somebody else's, and being refused by a
+ * policy is a worse way to find that out than never being able to ask.
+ */
+export type DocumentChecklistItem = {
+  id: string;
+  label: string;
+  required: boolean;
+  uploaded: boolean;
+  uploadedAt: string | null;
+  originalName: string | null;
+};
+
+export async function documentChecklist() {
+  return request<{
+    checklist: DocumentChecklistItem[];
+    outstanding: string[];
+    accept: string[];
+    maxBytes: number;
+    bucket: string;
+  }>("/api/onboarding/documents");
+}
+
+export async function documentTarget(input: {
+  kind: string;
+  contentType: string;
+  sizeBytes: number;
+}) {
+  return request<{ bucket: string; storagePath: string; maxBytes: number }>(
+    "/api/onboarding/documents/target",
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+
+export async function reportDocument(input: {
+  kind: string;
+  contentType: string;
+  sizeBytes: number;
+  storagePath: string;
+  originalName: string;
+}) {
+  return request<{ document: { id: string; kind: string } }>("/api/onboarding/documents", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * Creating an account.
+ *
+ * Every rule about what is acceptable lives on the server, and its message is
+ * what gets shown. This sends what was typed, tidied into the shape the server
+ * reads, and never decides for itself that something is invalid -- a client
+ * rule that disagrees with the server either blocks a number it would accept
+ * or promises one it will refuse.
+ *
+ * Unauthenticated by definition, so this one does not go through `request`.
+ */
+export async function registerAccount(input: {
+  name: string;
+  email: string;
+  phone: string;
+  city: string;
+  password: string;
+  role: "USER" | "DRIVER" | "VENDOR";
+  businessName?: string;
+  vehicle?: string;
+  rideProduct?: string;
+}) {
+  const res = await fetch(`${API_BASE}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || "That account could not be created");
+  return data as { user?: { id: string; role: string }; next?: string };
+}
+
+/**
+ * A merchant's own shop: what has been ordered, and moving an order along.
+ *
+ * The same two endpoints the web merchant console uses. A VENDOR could
+ * register from this app and then had nowhere to go, which made the role a
+ * dead end -- the app offered to make somebody a merchant and then could not
+ * show them a single order.
+ */
+export type MerchantOrder = {
+  id: string;
+  type: string;
+  status: string;
+  total: number;
+  paymentStatus: string;
+  merchantStatus: string;
+  fulfillment: string;
+  createdAt: string;
+  dropoff?: { address?: string } | null;
+};
+
+export async function merchantDashboard() {
+  return request<{
+    vendor: { id: string; businessName: string; approvalStatus: string };
+    recentDemand: MerchantOrder[];
+    metrics: { productCount: number; weekDemand: number; weekGmvPaid: number };
+  }>("/api/vendors/me");
+}
+
+/** Move an order to preparing, or to ready. The server enforces the order. */
+export async function acknowledgeOrder(bookingId: string, action: "prepare" | "ready") {
+  return request<{ ok: boolean }>("/api/vendors/orders/ack", {
+    method: "POST",
+    body: JSON.stringify({ bookingId, action }),
+  });
+}
+
+/**
+ * Noah, doing what Noah does on the platform.
+ *
+ * This app used to call /api/ai/recommend and render the prose it returned.
+ * That is a conversation, not an agent: somebody asked for help planning
+ * dinner, got a nicely written paragraph, and then had to go and find the
+ * items themselves. The platform's Noah proposes from the real catalogue,
+ * prices it, and can place the order.
+ *
+ * Three steps, and the middle one is why the first cannot charge anybody:
+ *
+ *   ask      Noah proposes real products, by id, from the real catalogue
+ *   quote    the server prices those ids and signs the result
+ *   confirm  the signed quote becomes an order
+ *
+ * A proposal is never a booking. The price is set when the server quotes it,
+ * and it travels in a token, so nothing between the proposal and the
+ * confirmation can change what is charged -- including Noah.
+ */
+export type NoahPick = { productId: string; quantity: number };
+
+export type NoahProposal = {
+  reply: string;
+  products: Array<{ id: string; name: string; price: number; merchant?: string }>;
+  picks?: NoahPick[];
+  needsClarification?: boolean;
+  catalogueAvailable?: boolean;
+  mode?: string;
+};
+
+/** Anonymous by design: browsing and asking do not need an account. */
+export async function askNoah(message: string) {
+  const res = await fetch(`${API_BASE}/api/agent/order`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || "Noah could not answer that");
+  return data as NoahProposal;
+}
+
+export type BasketQuote = {
+  token: string;
+  totalCents: number;
+  merchant: string;
+  items: Array<{ name: string; quantity: number; unitCents: number }>;
+};
+
+export async function quoteBasket(input: {
+  items: NoahPick[];
+  fulfillment: "delivery" | "collection";
+  destination?: { address: string; lat: number; lng: number };
+}) {
+  const data = await request<{
+    token: string;
+    quote: { totalCents: number; merchant: string; items: BasketQuote["items"] };
+  }>("/api/agent/quote", { method: "POST", body: JSON.stringify(input) });
+  return { token: data.token, ...data.quote } as BasketQuote;
+}
+
+/** Confirm exactly the basket that was priced. */
+export async function confirmBasket(token: string) {
+  return request<{ bookingId: string; paymentStatus: string }>("/api/agent/confirm", {
+    method: "POST",
+    body: JSON.stringify({ token, confirmed: true }),
+  });
+}
+
+/** Reward credit, as the platform accounts for it. */
+export async function rewards() {
+  return request<{
+    enabled: boolean;
+    balance: { availableCents: number; pendingCents: number; reservedCents: number };
+    tier: { label: string; ordersInWindow: number; windowDays: number };
+    referral: { code: string | null; note: string };
+    terms: string[];
+  }>("/api/rewards");
+}
+
+/** Your own support cases, and the categories a new one may use. */
+export type SupportCase = {
+  id: string;
+  reference: string;
+  subject: string;
+  category: string;
+  status: string;
+  createdAt: string;
+  resolution: string | null;
+};
+
+export async function supportCases() {
+  return request<{
+    cases: SupportCase[];
+    categories: string[];
+    safetyNotice: string;
+  }>("/api/support");
+}
+
+export async function openSupportCase(input: {
+  category: string;
+  subject: string;
+  body: string;
+  bookingId?: string;
+}) {
+  return request<{ case: { reference: string } }>("/api/support", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }

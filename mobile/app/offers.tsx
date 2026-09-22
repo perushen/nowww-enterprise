@@ -1,65 +1,53 @@
-import { Text, Pressable, StyleSheet, ScrollView } from "react-native";
+import { Text, Pressable, StyleSheet, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { colors } from "../src/theme";
 
-const offers = [
-  {
-    title: "R50 off first ride",
-    detail: "New users · min fare R80",
-    route: "/ride" as const,
-  },
-  {
-    title: "Free delivery over R350",
-    detail: "Feed in Umhlanga and Ballito",
-    route: "/feed" as const,
-  },
-  {
-    title: "Braai weekend 10% off",
-    detail: "Bulk packs and ice included",
-    route: "/feed" as const,
-  },
-];
-
+/**
+ * Offers, when there are none.
+ *
+ * This screen used to list three: "R50 off first ride", "Free delivery over
+ * R350", "Braai weekend 10% off". None of them existed. There is no offers API
+ * and no promotion system anywhere in this platform, so tapping one navigated
+ * somewhere and the customer paid full price.
+ *
+ * A fabricated discount is worse than a fabricated merchant, because it is a
+ * promise about money made to somebody who will act on it. So the screen says
+ * plainly that nothing is running. When promotions exist it will show them,
+ * and until then it will not invent any.
+ */
 export default function OffersScreen() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
-      <Text style={styles.sub}>Deals that stack with AI planning.</Text>
-      {offers.map((o) => (
-        <Pressable
-          key={o.title}
-          style={styles.card}
-          onPress={() => router.push(o.route)}
-        >
-          <Text style={styles.badge}>Offer</Text>
-          <Text style={styles.title}>{o.title}</Text>
-          <Text style={styles.detail}>{o.detail}</Text>
-          <Text style={styles.cta}>Claim →</Text>
-        </Pressable>
-      ))}
+      <View style={styles.card}>
+        <Text style={styles.heading}>No offers are running yet</Text>
+        <Text style={styles.sub}>
+          When NOWWW runs a promotion it will appear here. Nothing is being held
+          back and there is no code to enter.
+        </Text>
+      </View>
+
+      <Pressable style={styles.link} onPress={() => router.push("/feed")} accessibilityRole="button">
+        <Text style={styles.linkText}>See what shops have</Text>
+      </Pressable>
+      <Pressable style={styles.link} onPress={() => router.push("/ride")} accessibilityRole="button">
+        <Text style={styles.linkText}>Get a fare for a ride</Text>
+      </Pressable>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16 },
-  sub: { color: colors.muted, marginBottom: 16 },
+  content: { padding: 16, gap: 12 },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(0,255,159,0.2)",
-    padding: 18,
-    marginBottom: 12,
+    backgroundColor: colors.surface, borderRadius: 16, padding: 20, gap: 8,
+    borderWidth: 1, borderColor: colors.border,
   },
-  badge: {
-    color: colors.primary,
-    fontSize: 11,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    marginBottom: 8,
+  heading: { color: colors.text, fontSize: 20, fontWeight: "700" },
+  sub: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  link: {
+    minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center",
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  title: { color: colors.text, fontSize: 18, fontWeight: "700" },
-  detail: { color: colors.muted, marginTop: 6 },
-  cta: { color: colors.primary, marginTop: 14, fontWeight: "600" },
+  linkText: { color: colors.text, fontSize: 15, fontWeight: "600" },
 });
