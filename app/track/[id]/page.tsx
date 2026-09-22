@@ -23,6 +23,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Money } from "@/components/ui/money";
 import { asPlace, formatRelative } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { GENERAL_GLOSS_SENTENCE } from "@/lib/brand";
 import { useSession } from "@/lib/store";
 
 type Booking = {
@@ -323,6 +324,15 @@ export default function TrackPage() {
                     );
                   })}
                 </ol>
+              )}
+              {/* The word explained where a customer first meets it.
+                  "General assigned" is the first time most people see it, on
+                  their own order, and until now there was nothing anywhere
+                  telling them whether somebody was bringing their food or
+                  something had gone wrong. Shown once the step is reached
+                  rather than always, so it informs rather than decorates. */}
+              {step >= 1 && (
+                <p className="mt-4 text-xs text-muted">{GENERAL_GLOSS_SENTENCE}</p>
               )}
             </div>
 
