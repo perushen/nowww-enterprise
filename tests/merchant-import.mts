@@ -126,3 +126,33 @@ test("an unquoted decimal comma is named for what it is", () => {
   assert.equal(problems.length, 1);
   assert.match(problems[0].reason, /must be in quotes/);
 });
+
+test("description and aisle import when the file has them, and only then", () => {
+  const withBoth = planImport(csv(
+    "name,price,category,description,aisle",
+    'Rice,49.99,Grocery,"Long grain, 2kg",pantry',
+    "Coke 2L,32.00,Grocery,,Beverages",
+  ), GROCER);
+  assert.deepEqual(withBoth.problems, [], JSON.stringify(withBoth.problems));
+  assert.equal(withBoth.products[0].description, "Long grain, 2kg");
+  // Matched without regard to case, stored in the shared list's spelling.
+  assert.equal(withBoth.products[0].aisle, "Pantry");
+  // An empty cell clears rather than storing an empty string.
+  assert.equal(withBoth.products[1].description, null);
+
+  // A four-column file from before these columns existed imports as it did.
+  const old = planImport(csv("name,price,category,available", "Milk,20.00,Grocery,true"), GROCER);
+  assert.deepEqual(old.problems, []);
+  assert.equal(old.products[0].description, null);
+  assert.equal(old.products[0].aisle, null);
+});
+
+test("an aisle outside the shared list is named by line, not invented", () => {
+  // Free text per merchant is how one town ends up with "Cool drinks" and
+  // "Beverages" side by side, so an unknown aisle fails the whole file.
+  const { products, problems } = planImport(csv(
+    "name,price,category,aisle", "Milk,20.00,Grocery,Dairy fridge"), GROCER);
+  assert.equal(products.length, 0);
+  assert.equal(problems[0].line, 2);
+  assert.match(problems[0].reason, /aisle from the list/);
+});

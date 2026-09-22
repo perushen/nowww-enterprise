@@ -9,7 +9,8 @@ import { PortalShell } from "@/components/portals/portal-shell";
 import { Button } from "@/components/ui/button";
 import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { useSession, apiFetch } from "@/lib/store";
-import { MERCHANT_CATEGORIES } from "@/lib/merchant-validation";
+import { MERCHANT_CATEGORIES, MAX_DESCRIPTION } from "@/lib/merchant-validation";
+import { AISLES } from "@/lib/aisles";
 import { formatZar } from "@/lib/utils";
 
 const nav = [
@@ -24,6 +25,8 @@ type Product = {
   price: number;
   category: string;
   available: boolean;
+  description?: string | null;
+  aisle?: string | null;
 };
 
 type Notif = {
@@ -80,6 +83,8 @@ function MerchantDashboard() {
   const [category, setCategory] = useState("Grocery");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [available, setAvailable] = useState(false);
+  const [description, setDescription] = useState("");
+  const [aisle, setAisle] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -137,6 +142,9 @@ function MerchantDashboard() {
           price: Number(price),
           category: selectedCategory,
           available,
+          // Sent even when empty, so clearing a field while editing clears it.
+          description,
+          aisle: aisle || null,
         }),
       });
       const data = await res.json();
@@ -145,6 +153,8 @@ function MerchantDashboard() {
       setPrice("");
       setEditingId(null);
       setAvailable(false);
+      setDescription("");
+      setAisle("");
       setNotice("Product saved. Hidden products are not offered to customers.");
       await refresh();
     } catch (err) {
@@ -166,6 +176,7 @@ function MerchantDashboard() {
   }
   function editProduct(p: Product) {
     setEditingId(p.id); setName(p.name); setPrice(String(p.price)); setCategory(p.category); setAvailable(p.available);
+    setDescription(p.description ?? ""); setAisle(p.aisle ?? "");
     document.getElementById("product-editor")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
@@ -280,7 +291,8 @@ function MerchantDashboard() {
         <section className="card-surface p-5">
           <h2 className="mb-1 text-lg font-semibold">Import your catalogue</h2>
           <p className="mb-3 text-sm text-muted">
-            Upload a CSV with <code>name</code>, <code>price</code> and <code>category</code> columns.
+            Upload a CSV with <code>name</code>, <code>price</code> and <code>category</code> columns,
+            and optionally <code>description</code> and <code>aisle</code>.
             Nothing is saved unless every row is valid, so a file with mistakes changes nothing and tells you which lines to fix.
           </p>
           <div className="flex flex-wrap items-center gap-3">
@@ -416,8 +428,27 @@ function MerchantDashboard() {
                   </option>
                 ))}
               </select>
+              <select
+                className="input-field appearance-none"
+                aria-label="Aisle"
+                value={aisle}
+                onChange={(e) => setAisle(e.target.value)}
+              >
+                <option value="" className="bg-background">Aisle (optional) — where customers find it</option>
+                {AISLES.map((a) => (
+                  <option key={a} value={a} className="bg-background">{a}</option>
+                ))}
+              </select>
+              <textarea
+                className="input-field min-h-20"
+                aria-label="Description"
+                maxLength={MAX_DESCRIPTION}
+                placeholder="Description (optional) — size, flavour, what is in it"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />Make available to customers</label>
-              {editingId && <button type="button" className="text-sm underline" onClick={() => { setEditingId(null); setName(""); setPrice(""); setAvailable(false); }}>Cancel editing</button>}
+              {editingId && <button type="button" className="text-sm underline" onClick={() => { setEditingId(null); setName(""); setPrice(""); setAvailable(false); setDescription(""); setAisle(""); }}>Cancel editing</button>}
               <Button type="submit" disabled={busy || !selectedCategory} className="w-full">
                 {editingId ? "Save changes" : "Save product"}
               </Button>
@@ -496,7 +527,7 @@ function MerchantDashboard() {
                   <div>
                     <p className="font-medium">{p.name}</p>
                     <p className="text-xs text-muted">
-                      {p.category} · {p.available ? "Available" : "Hidden"}
+                      {p.category}{p.aisle ? ` · ${p.aisle}` : ""} · {p.available ? "Available" : "Hidden"}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

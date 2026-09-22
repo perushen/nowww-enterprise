@@ -1,11 +1,21 @@
 import { isServiceType, type ServiceType } from "@/lib/service-types";
+import { AISLES } from "@/lib/aisles";
 
 export const MERCHANT_CATEGORIES = { Food: "GROCERY", Grocery: "GROCERY", Beauty: "BEAUTY", Fashion: "FASHION" } as const;
-export type MerchantProductInput = { name?: string; price?: number; category?: string; available?: boolean };
+export type MerchantProductInput = {
+  name?: string; price?: number; category?: string; available?: boolean;
+  /** The merchant's own words for the item. Null clears it. */
+  description?: string | null;
+  /** One of the shared aisles (lib/aisles.ts). Null means "Other". */
+  aisle?: string | null;
+};
+
+/** Long enough for ingredients or a size note, short enough to stay a line. */
+export const MAX_DESCRIPTION = 500;
 export function validateProduct(value: unknown, services: string[], partial = false): MerchantProductInput {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Invalid product");
   const body = value as Record<string, unknown>;
-  if (Object.keys(body).some(k => !["id", "name", "price", "category", "available"].includes(k))) throw Error("Only product details can be changed");
+  if (Object.keys(body).some(k => !["id", "name", "price", "category", "available", "description", "aisle"].includes(k))) throw Error("Only product details can be changed");
   const result: MerchantProductInput = {};
   if (!partial || "name" in body) {
     if (typeof body.name !== "string" || body.name.trim().length < 2 || body.name.trim().length > 160) throw Error("Product name must contain 2–160 characters");
@@ -24,6 +34,30 @@ export function validateProduct(value: unknown, services: string[], partial = fa
   if ("available" in body && typeof body.available !== "boolean") throw Error("Availability must be true or false");
   if ("available" in body) result.available = body.available as boolean;
   else if (!partial) result.available = false;
+  /**
+   * Description and aisle were set only by seed scripts: a real merchant had
+   * no way to say what an item is or where it sits, so their shop was a list
+   * of names and prices under "Other". Both are optional, and an empty value
+   * clears rather than being stored as an empty string.
+   */
+  if ("description" in body) {
+    const d = body.description;
+    if (d !== null && typeof d !== "string") throw Error("Description must be text");
+    const text = typeof d === "string" ? d.trim() : "";
+    if (text.length > MAX_DESCRIPTION) throw Error(`Keep the description under ${MAX_DESCRIPTION} characters`);
+    result.description = text || null;
+  }
+  if ("aisle" in body) {
+    const a = body.aisle;
+    if (a !== null && typeof a !== "string") throw Error("Choose an aisle from the list");
+    const wanted = typeof a === "string" ? a.trim().toLowerCase() : "";
+    // From the shared list only, so two stores never end up with "Cool drinks"
+    // and "Beverages" side by side. Matched without regard to case, because
+    // spreadsheets vary; stored in the list's own spelling.
+    const aisle = AISLES.find(x => x.toLowerCase() === wanted);
+    if (wanted && !aisle) throw Error(`Choose an aisle from the list: ${AISLES.join(", ")}`);
+    result.aisle = aisle ?? null;
+  }
   if (!Object.keys(result).length) throw Error("No product changes supplied");
   return result;
 }
