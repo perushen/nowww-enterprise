@@ -102,6 +102,36 @@ with problems as (
           and polname = w.wanted)
 
   union all
+  -- ---- 005: where product photos live -------------------------------------
+  --
+  -- The inverse of 004's bucket: this one must be public, because customers
+  -- read photos with no session. A private one breaks every photo silently --
+  -- the page loads and every image 404s -- so it is named here.
+  select 'product_images_bucket_missing'
+   where to_regclass('storage.buckets') is not null
+     and not exists (select 1 from storage.buckets where id = 'product-images')
+
+  union all
+  select 'product_images_bucket_not_public'
+   where exists (select 1 from storage.buckets where id = 'product-images' and not public)
+
+  union all
+  -- The insert policy is what stops one merchant putting a photo into another's
+  -- folder, and so onto another's product.
+  select 'product_images_policy_missing: ' || wanted
+    from (values
+      ('product_images_insert_own'),
+      ('product_images_read'),
+      ('product_images_delete_own'),
+      ('product_images_operator_removes')
+    ) as w(wanted)
+   where to_regclass('storage.objects') is not null
+     and not exists (
+       select 1 from pg_policy
+        where polrelid = to_regclass('storage.objects')
+          and polname = w.wanted)
+
+  union all
   -- Unenforced policies on the object table would be decoration, exactly as on
   -- profiles.
   select 'row_security_disabled_on_storage_objects'

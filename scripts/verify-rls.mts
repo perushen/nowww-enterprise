@@ -157,6 +157,10 @@ async function main() {
     await admin.query(`alter table storage.objects enable row level security`);
     await admin.query(`grant usage on schema storage to anon, authenticated`);
     await admin.query(`grant select, insert, delete on storage.objects to authenticated`);
+    // As on Supabase, where anon may select and the policies decide what. 005's
+    // photos are read before sign-in, so the stub must not hide that behind a
+    // missing grant and make a policy look stricter than it is.
+    await admin.query(`grant select on storage.objects to anon`);
 
     await admin.query(`drop table if exists public.profiles cascade`);
 
@@ -190,6 +194,7 @@ async function main() {
     await admin.query(migration("002_profiles_rls_recursion_fix.sql"));
     await admin.query(migration("003_revoke_anon_execute.sql"));
     await admin.query(migration("004_onboarding_documents_storage.sql"));
+    await admin.query(migration("005_product_images_storage.sql"));
 
     await client.query("begin");
     await asUser(client, ALICE, async () => {
@@ -279,11 +284,15 @@ async function main() {
       "onboarding_docs_read_own",
       "onboarding_docs_read_operator",
       "onboarding_docs_operator_removes",
+      "product_images_insert_own",
+      "product_images_read",
+      "product_images_delete_own",
+      "product_images_operator_removes",
     ]) {
       await admin.query(`drop policy if exists "${policy}" on storage.objects`);
     }
-    await admin.query(`delete from storage.objects where bucket_id = 'onboarding-docs'`);
-    await admin.query(`delete from storage.buckets where id = 'onboarding-docs'`);
+    await admin.query(`delete from storage.objects where bucket_id in ('onboarding-docs', 'product-images')`);
+    await admin.query(`delete from storage.buckets where id in ('onboarding-docs', 'product-images')`);
 
     await admin.query(`drop table if exists public.profiles cascade`);
     await admin.query(`drop function if exists public.is_admin()`);
@@ -417,8 +426,23 @@ async function main() {
     // Scoped to the storage half on purpose: 001's recursive policies were
     // restored a few lines above, deliberately, so the profiles side is expected
     // to still be complaining here.
-    const restored = (await askChecks()).filter((p) => /^(onboarding_|storage_|row_security_disabled_on_storage)/.test(p));
+    const restored = (await askChecks()).filter((p) => /^(onboarding_|product_images_|storage_|row_security_disabled_on_storage)/.test(p));
     check("and goes quiet about storage once both are put right", restored.length === 0, restored.join(", "));
+
+    // The same, for 005: its bucket must be public, and a private one breaks
+    // every photo silently, so the query must say so.
+    await admin.query(`update storage.buckets set public = false where id = 'product-images'`);
+    const privatePhotos = await askChecks();
+    check("the query notices if the photos bucket is made private",
+      privatePhotos.includes("product_images_bucket_not_public"), privatePhotos.join(", ") || "nothing");
+    await admin.query(`drop policy if exists "product_images_insert_own" on storage.objects`);
+    const missingPhotoPolicy = await askChecks();
+    check("and names a photo policy that has gone missing",
+      missingPhotoPolicy.includes("product_images_policy_missing: product_images_insert_own"),
+      missingPhotoPolicy.join(", ") || "nothing");
+    await admin.query(migration("005_product_images_storage.sql"));
+    const photosRestored = (await askChecks()).filter((p) => p.startsWith("product_images_"));
+    check("and goes quiet about photos once 005 is re-applied", photosRestored.length === 0, photosRestored.join(", "));
 
     // ---- who may read an applicant's identity document ---------------------
     // The policies in 004 are what stops one applicant reading another's ID.
@@ -490,6 +514,65 @@ async function main() {
     // Evidence an operator may already have approved against must not be
     // removable by the applicant. A correction is a new upload.
     check("an applicant cannot delete a document they have uploaded", !deletedOwn);
+
+    // ---- who may put a photo on a product ----------------------------------
+    // 005. The bucket is public to read, so the insert policy is the whole of
+    // the protection: it is what stops one merchant putting a picture into
+    // another merchant's folder, and so onto another merchant's product.
+    const photos = await after.query<{ public: boolean }>(
+      `select public from storage.buckets where id = 'product-images'`);
+    check("the photos bucket exists", photos.rows.length === 1);
+    check("and is public, because customers read photos without signing in", photos.rows[0]?.public === true);
+
+    const photoAttempt = async (who: string, path: string, verb: "insert" | "delete") => {
+      let ok = false;
+      await docs.query("begin");
+      await asUser(docs, who, async () => {
+        try {
+          const r = verb === "insert"
+            ? await docs.query(`insert into storage.objects (bucket_id, name) values ('product-images', $1)`, [path])
+            : await docs.query(`delete from storage.objects where bucket_id = 'product-images' and name = $1`, [path]);
+          ok = (r.rowCount ?? 0) > 0;
+        } catch { ok = false; }
+      });
+      await docs.query("rollback");
+      return ok;
+    };
+
+    check("a merchant can add a photo under their own folder",
+      await photoAttempt(ALICE, `${ALICE}/product-1/a.webp`, "insert"));
+    check("and cannot add one under somebody else's",
+      !(await photoAttempt(ALICE, `${BONGANI}/product-2/planted.webp`, "insert")));
+    check("nor at the top of the bucket, outside any folder",
+      !(await photoAttempt(ALICE, `loose.webp`, "insert")));
+
+    await admin.query(`insert into storage.objects (bucket_id, name) values ('product-images', $1)`, [`${BONGANI}/product-2/b.webp`]);
+    check("a merchant can remove their own photo",
+      await photoAttempt(BONGANI, `${BONGANI}/product-2/b.webp`, "delete"));
+    check("and cannot remove somebody else's",
+      !(await photoAttempt(ALICE, `${BONGANI}/product-2/b.webp`, "delete")));
+
+    // Read before sign-in, which is how every customer sees the shop.
+    let anonSees = false;
+    await docs.query("begin");
+    await docs.query("set local role anon");
+    try {
+      const r = await docs.query(`select name from storage.objects where bucket_id = 'product-images'`);
+      anonSees = r.rows.length > 0;
+    } catch { anonSees = false; }
+    await docs.query("rollback");
+    check("a photo is readable before sign-in", anonSees);
+
+    // And the public read must not leak into the private bucket.
+    let anonSeesDocs = true;
+    await docs.query("begin");
+    await docs.query("set local role anon");
+    try {
+      const r = await docs.query(`select name from storage.objects where bucket_id = 'onboarding-docs'`);
+      anonSeesDocs = r.rows.length > 0;
+    } catch { anonSeesDocs = false; }
+    await docs.query("rollback");
+    check("while identity documents stay invisible before sign-in", !anonSeesDocs);
 
     await docs.end();
 
