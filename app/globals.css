@@ -227,6 +227,20 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 .mobile-dock a[aria-current],.desktop-links a[aria-current]{box-shadow:inset 0 1px 0 var(--material-highlight),0 4px 8px -6px var(--material-shadow)}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){.role-card:hover{transform:translateY(-4px);border-color:var(--border-strong);box-shadow:inset 0 1px 0 var(--material-highlight),0 22px 32px -25px var(--material-shadow)}.role-card:hover .sculpted-icon-body,.discovery-item:hover .sculpted-icon-body{transform:var(--object-tilt-hover)}.idea-row:hover .idea-icon{transform:translateY(-2px)}.action-primary:active,.action-secondary:active,.send-button:active{transform:translateY(1px)}}
 @media(max-width:767px){.discovery-art{height:135px;padding:14px}.sculpted-icon{width:83px;height:90px}.sculpted-icon-body{width:64px;height:64px;border-radius:21px}.role-card{padding:24px}.conversation-new{display:inline-flex}.conversation-header>.quiet-badge{display:none}.conversation-new{width:44px;height:44px;align-items:center;justify-content:center;border-radius:12px;background:var(--surface);border:1px solid var(--border)}}
+/**
+ * Reduced transparency and higher contrast.
+ *
+ * The sculpted objects lose their reflection streak and the glass surfaces
+ * lose their gradient wash here. That is deliberate and it is not a paint-cost
+ * decision: somebody who has asked their operating system for less
+ * transparency or more contrast is telling us that a translucent sheen over
+ * content is costing them legibility.
+ *
+ * Reading this rule near the mobile block and assuming it was a phone
+ * optimisation is an easy mistake -- I made it, and nearly removed it on the
+ * grounds that §5 of the product directive wants one highlight treatment
+ * everywhere. It does, and this is the exception §17 asks for by name.
+ */
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.surface-panel,.card-surface,.glass-nav,.intent-panel,.discovery-art{background-image:none}.sculpted-icon-body::after,.discovery-art::after{display:none}}
 /* Small sculpted navigation objects preserve the familiar glyph silhouette. */
 .dock-icon{display:grid;place-items:center;position:relative;width:35px;height:33px;border-radius:12px;border:1px solid var(--material-rim);background:linear-gradient(145deg,var(--material-highlight),var(--surface) 58%,var(--material-shade));box-shadow:inset 1px 1px 1px var(--material-highlight),inset -1px -2px 2px var(--material-shade),0 3px 0 color-mix(in srgb,var(--border) 80%,var(--surface)),0 5px 7px -4px var(--material-shadow);color:var(--muted);isolation:isolate}

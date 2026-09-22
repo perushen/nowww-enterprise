@@ -63,3 +63,17 @@ test("the extrusion is a hard edge, never blurred", () => {
     assert.equal(Number(m[3]), 0, `the extrusion edge is blurred by ${m[3]}px`);
   }
 });
+
+test("the reflection is dropped for reduced transparency and high contrast", () => {
+  // Not a mobile optimisation, though it sits near the mobile rules and reads
+  // like one. Somebody who asked their system for less transparency or more
+  // contrast is saying a sheen over content costs them legibility, and §17
+  // asks for that to be honoured. Removing it in the name of §5's "one
+  // highlight treatment" would trade an accessibility feature for consistency.
+  const query = css.match(/@media\(prefers-reduced-transparency:reduce\),\(prefers-contrast:more\)\{([\s\S]*?)\n\}/)?.[1];
+  assert.ok(query, "the reduced-transparency / high-contrast query is gone");
+  assert.match(query, /\.sculpted-icon-body::after[^}]*display:none/,
+    "the sculpted reflection is no longer dropped for reduced transparency");
+  assert.match(query, /background-image:none/,
+    "glass surfaces no longer drop their gradient for reduced transparency");
+});
