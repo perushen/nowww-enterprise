@@ -286,3 +286,57 @@ test("the flag still overrides, because a deployment can be right before its fir
   const e = await read(CLEAN);
   assert.equal(e.blocking.some((g) => /webhook/i.test(g)), false, e.blocking.join(" | "));
 });
+
+/**
+ * `paymentWebhookConfigured` is what scripts/pilot-ready.ts gates on, at blocker
+ * severity. It read the flag alone while the blocking list above read the
+ * evidence, so a deployment a signed webhook had actually reached was `ready`
+ * here and blocked there. Two answers to one question is how an operator learns
+ * to ignore both.
+ */
+test("the webhook field pilot-ready reads agrees with the blocking list", async () => {
+  type Ent = { paymentWebhookConfigured: boolean; blocking: string[] };
+  const webhookBlocked = (e: Ent) => e.blocking.some((g) => /webhook/i.test(g));
+
+  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  try {
+    const e = (await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined })) as unknown as Ent;
+    assert.equal(webhookBlocked(e), false);
+    assert.equal(e.paymentWebhookConfigured, true, "a webhook that has arrived is configured");
+  } finally {
+    webhookReceipt = null;
+  }
+
+  const never = (await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined })) as unknown as Ent;
+  assert.equal(webhookBlocked(never), true);
+  assert.equal(never.paymentWebhookConfigured, false, "a webhook that never arrived is not configured");
+
+  // No credential, no webhook worth the name: the flag alone does not configure payments.
+  const keyless = (await read({ ...CLEAN, PAYSTACK_SECRET_KEY: undefined })) as unknown as Ent;
+  assert.equal(keyless.paymentWebhookConfigured, false);
+});
+
+/**
+ * Seen in production: CRON_SECRET set, a sweep that had never run, and no
+ * blocker saying so -- because reading the heartbeat threw, and the catch
+ * reported the sweep as not stalled. The likeliest cause is the OpsHeartbeat
+ * migration not having been applied, and the same table holds the webhook and
+ * sign-in receipts, so every proof built on it was silently impossible.
+ */
+test("a heartbeat table that cannot be read is a blocker, not a healthy sweep", async () => {
+  const db = (globalThis as unknown as { prisma: { opsHeartbeat: { findUnique: unknown } } }).prisma;
+  const original = db.opsHeartbeat.findUnique;
+  db.opsHeartbeat.findUnique = async () => {
+    throw new Error('relation "OpsHeartbeat" does not exist');
+  };
+  try {
+    const e = await read(CLEAN);
+    assert.equal(e.ready, false, "an unreadable heartbeat must not read as ready");
+    assert.ok(e.blocking.some((g) => /OpsHeartbeat/.test(g) && /migrations/.test(g)), e.blocking.join(" | "));
+    const body = await readFull(CLEAN);
+    const sweep = (body.pilot as { recoverySweep: { stalled: boolean; unreadable?: boolean } }).recoverySweep;
+    assert.equal(sweep.unreadable, true);
+  } finally {
+    db.opsHeartbeat.findUnique = original;
+  }
+});

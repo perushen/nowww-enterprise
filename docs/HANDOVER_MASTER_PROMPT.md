@@ -186,14 +186,75 @@ it is derived rather than written down.
   is an auth boundary — per constraint 7, ask before changing it.
 - **`assetlinks.json`** cannot be written until a first EAS build is signed,
   so Android app links open a browser until then.
-- **`/api/health` advertises two notification types nothing emits.**
-  `BOOKING_CREATED` and `ORDER_PLACED` are in its hardcoded `lifecycle` list;
-  their only emitters were orphaned duplicates, now removed. This is not a
-  functional gap — payment confirmation notifies the customer, the merchant
-  (`ORDER_PAID`) and nearby Generals (`JOB_REQUEST`) correctly. It is a
-  hardcoded claim that is now false, which is the fault class this codebase
-  has removed before. Left alone rather than changing health's output without
-  asking; worth a test asserting every advertised type is emitted somewhere.
+- ~~**`/api/health` advertises two notification types nothing emits.**~~
+  **Closed, and this entry was half wrong.** `BOOKING_CREATED` was indeed
+  advertised and emitted nowhere; it has been removed from the `lifecycle`
+  list. `ORDER_PLACED` is *not* dead — it is emitted in `lib/notifications.ts`
+  and read by the merchant portal, so deleting it would have been a regression
+  carried out in the name of honesty. The test this entry asked for now exists
+  as `tests/health-claims.mts`: it asserts every advertised type is emitted
+  somewhere, and it was confirmed by reintroducing a phantom type and watching
+  it fail. It deliberately does not assert exhaustiveness — thirty types are
+  emitted and eleven advertised, because the list is the booking lifecycle
+  rather than every message the platform sends.
+
+  **The four booleans beside it are also closed, and they were worse.**
+  `inAppPolling`, `toastFanout`, `paymentAlerts` and `merchantAck` were all
+  hardcoded `true`, and `scripts/pilot-ready.ts` gated on all four at
+  **blocker** severity under the label "Live notification stack declared". A
+  blocker gate reading four constants cannot fail, so the go/no-go tool
+  reported the notification stack as verified on a deployment that had never
+  notified anybody. They are replaced by `lib/notification-receipt.ts`, which
+  counts rows the way `paystackWebhookProven` and `emailSignInProven` do. The
+  two that were claims about a browser are gone rather than faked from the
+  server.
+
+  **This means `npm run pilot:ready` now reports one more blocker, correctly.**
+  `health.live_notify` fails until something has actually been sent, and it
+  clears on the first real order — the same moment Gate A clears, because that
+  order notifies the customer, the merchant and nearby Generals.
+
+  **The rest of `pilot-ready.ts` was audited the same way, and three more gates
+  could not change their answer.** `health.payments` read
+  `paymentWebhookConfigured`, which health built from the
+  `PAYSTACK_WEBHOOK_CONFIGURED` flag alone while its own blocking list read the
+  evidence — so a deployment a real webhook had reached was `ready` in health
+  and blocked in pilot-ready. Both now read `webhookProven`.
+  `health.no_ozow` required a field health has never published, so it passed
+  by absence; it now probes the three retired routes. `health.verified`
+  compared to `"VERIFIED"`, a value health never emits, so it was red forever;
+  it is now `skipped`, because health cannot answer it.
+  `tests/pilot-ready-gates.mts` scans the script against what health can
+  publish and emit, so the next gate written against a missing field fails a
+  test instead of passing a launch.
+
+  **The journey and database gates were then audited by running the script
+  end to end against a local server — which had never been possible, because
+  it crashed.** The ride payment and the read after it were anonymous, so
+  `flow.pay` could not pass and the read crashed the script before any
+  verdict. The catalogue payment was anonymous and unread, so `merch.ack`
+  failed as a merchant fault. `flow.approve_general` sent the wrong field
+  names, the wrong id and no documents override, and filed every refusal as
+  "operator auth unavailable", so it could neither pass nor fail. Section 7
+  disappeared whenever no ride was created, taking the stuck-payout blocker
+  with it. `db.network` read `>= 0`. All fixed; see commit c30e351 for the
+  reproduction of each.
+
+  **Still not exercised end to end:** the ride and catalogue payment gates,
+  because they need a Mapbox token and a merchant catalogue. The ride fix is
+  proven at the HTTP level only. To exercise them, run `pilot:ready` against
+  a local server with `NEXT_PUBLIC_MAPBOX_TOKEN` set and a merchant catalogue
+  seeded in the fixture database.
+- **The radius scale is defined and bypassed.** `--radius-xl` and
+  `--radius-2xl` are used twice and once respectively; components reach for
+  Tailwind's own scale instead — `rounded-lg` 18 times, `rounded-xl` 26,
+  `rounded-2xl` 45, `rounded-full` 65 — and Tailwind's `rounded-2xl` is 16px
+  where NOWWW's token is 32px. Three unused sizes were deleted rather than
+  left as fiction. Wiring the remaining scale into `@theme` would change the
+  corner of every card in the product, so it is a design decision with
+  screenshots, not a refactor, and it is left for whoever takes
+  `docs/PRODUCT_DIRECTIVE.md` §4.
+
 - **Crypto payments do not exist.** Paystack does not provide them, so it
   means a second payment provider end to end, plus an FSCA licensing question
   — crypto assets have been a declared financial product in South Africa since

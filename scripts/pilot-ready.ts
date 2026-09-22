@@ -107,12 +107,21 @@ async function main() {
   );
   // Said separately, because a clean configuration is not a verified release and
   // this tool must not be read as claiming it is.
+  /**
+   * Skipped, not failed, because nothing here can answer it. It compared
+   * `readinessStatus` to "VERIFIED", a value health never emits -- its only
+   * states are BLOCKED and CONFIG_CLEAN_UNVERIFIED -- so the gate was red on
+   * every deployment that will ever exist. A gate that cannot pass is the
+   * mirror of one that cannot fail: it is learned, and then scrolled past.
+   * Whether the journeys were walked is answered by verify:onboarding and
+   * verify:lifecycle, and by Gate A in docs/PILOT.md, not by this endpoint.
+   */
   gate(
     "health.verified",
-    "nice",
+    "skipped",
     "The release has been verified, not merely configured",
-    ent.readinessStatus === "VERIFIED",
-    `readinessStatus=${String(ent.readinessStatus)} — run verify:onboarding and verify:lifecycle against a real database`,
+    false,
+    `readinessStatus=${String(ent.readinessStatus)} — health cannot answer this; run verify:onboarding and verify:lifecycle against a real database`,
   );
   gate(
     "health.admin_lock",
@@ -149,29 +158,60 @@ async function main() {
     flags.ai === true,
     `ai=${flags.ai}`,
   );
+  /**
+   * This gate used to read four booleans that were hardcoded `true` in the
+   * health endpoint, under the label "declared". It could not fail, which made
+   * it worse than absent: it reported the notification stack as verified on a
+   * deployment that had never notified anybody.
+   *
+   * It now reads rows. It fails until something has actually been sent, and it
+   * clears on the first real order — the same moment Gate A in docs/PILOT.md
+   * clears, because that order is what notifies the customer, the merchant and
+   * nearby Generals.
+   */
   gate(
     "health.live_notify",
     "blocker",
-    "Live notification stack declared",
-    live.inAppPolling === true &&
-      live.toastFanout === true &&
-      live.paymentAlerts === true &&
-      live.merchantAck === true,
-    JSON.stringify({
-      poll: live.inAppPolling,
-      toast: live.toastFanout,
-      pay: live.paymentAlerts,
-      ack: live.merchantAck,
-    }),
+    "A notification has actually been sent",
+    live.proven === true,
+    live.proven === true
+      ? `last at ${live.lastAt}`
+      : "nothing has been sent from this deployment yet",
   );
   gate(
-    "health.no_ozow",
+    "health.payment_alerts",
     "pilot",
-    "Ozow fully retired",
-    ent.ozowConfigured === undefined &&
-      !gaps.some((g) => /ozow/i.test(g)),
-    "no ozow surface",
+    "A customer has been told about a payment",
+    live.paymentAlertLastAt !== null,
+    live.paymentAlertLastAt
+      ? `last at ${live.paymentAlertLastAt}`
+      : "no payment notification has been sent yet",
   );
+  /**
+   * Asked of the routes, not of health. This read `ent.ozowConfigured`, a
+   * field health has never published, and scanned gaps for a word nothing
+   * writes -- so it passed by absence and would have gone on passing with
+   * every Ozow route restored. A route that answers is the thing that would
+   * actually matter, so that is what is probed.
+   */
+  {
+    const retired = ["/checkout/ozow", "/api/webhooks/ozow", "/api/checkout/ozow/confirm"];
+    const answered: string[] = [];
+    for (const path of retired) {
+      const res = await fetch(`${base}${path}`, {
+        method: path.startsWith("/api") ? "POST" : "GET",
+        redirect: "manual",
+      });
+      if (res.status !== 404 && res.status !== 405) answered.push(`${path} → ${res.status}`);
+    }
+    gate(
+      "health.no_ozow",
+      "pilot",
+      "Ozow fully retired",
+      answered.length === 0,
+      answered.join(" | ") || `${retired.length} retired routes are gone`,
+    );
+  }
   gate(
     "health.gaps",
     "nice",
@@ -266,6 +306,8 @@ async function main() {
   const adminEmail = (process.env.ADMIN_EMAILS || "").split(",")[0]?.trim() || "";
   let customerId = "";
   let driverId = "";
+  /** The General's own record, which is what an operator approves -- not the login. */
+  let generalId = "";
   let bookingId = "";
   let otp = "";
 
@@ -303,6 +345,7 @@ async function main() {
       }),
     });
     driverId = (data.user as { id?: string })?.id || "";
+    generalId = (data.driver as { id?: string } | null)?.id || "";
     gate(
       "flow.register_general",
       "blocker",
@@ -319,17 +362,45 @@ async function main() {
      * is correct. This script used to skip straight to ONLINE and record the
      * refusal as a blocking product failure.
      */
+    /**
+     * The request the approvals API actually reads. This sent `decision` and
+     * `reason`, where the API reads `action` and `note`; it sent the login's
+     * id where the API looks up the General's record; and it sent no
+     * documents without the override an operator must give for that. Any one
+     * of the three is refused.
+     *
+     * And every refusal was filed as "operator auth unavailable" and skipped,
+     * so this gate could neither pass nor fail. Only an auth refusal is an
+     * environment fact now; anything else is the product saying no, and is a
+     * blocker.
+     *
+     * The override is the honest path, not a shortcut: this General is a
+     * fixture with no documents by construction, and the reason recorded on
+     * it says so. The document gates in section 7 exclude this check's own
+     * accounts for the same reason.
+     */
     const approved = await json("/api/admin/approvals", {
       method: "POST",
       headers: { "X-Nowww-User-Id": "pilot-operator", "X-Nowww-Email": adminEmail },
-      body: JSON.stringify({ actor: "DRIVER", id: driverId, decision: "APPROVED", reason: "Pilot readiness check" }),
+      body: JSON.stringify({
+        actor: "DRIVER",
+        id: generalId,
+        action: "approve",
+        override: true,
+        note: "Pilot readiness check: a fixture General, created with no documents",
+      }),
     });
+    const operatorUnavailable = approved.res.status === 401 || approved.res.status === 403;
     gate(
       "flow.approve_general",
-      approved.res.ok ? "blocker" : "skipped",
+      operatorUnavailable ? "skipped" : "blocker",
       "General is approved before going online",
       approved.res.ok,
-      approved.res.ok ? "approved" : `${approved.res.status} — operator auth unavailable in this environment`,
+      approved.res.ok
+        ? "approved"
+        : operatorUnavailable
+          ? `${approved.res.status} — operator auth unavailable in this environment`
+          : String((approved.data as { error?: string }).error || approved.res.status),
     );
 
     const { res, data } = await json("/api/drivers/me", {
@@ -456,9 +527,21 @@ async function main() {
     }
   }
 
+  /**
+   * Paid and read back as the customer. Both calls were anonymous, and both
+   * routes refuse an anonymous caller -- so on any environment that could
+   * price a ride, `flow.pay` was a blocker that could not pass, and the read
+   * after it came back as a 401 with no booking, which crashed the script on
+   * `booking.status` before it could print a verdict. Reproduced against a
+   * local server: 401 and 401 as written; 200 "demo", then PENDING/PAID with
+   * no General, as the customer.
+   */
+  const asCustomer = { "X-Nowww-User-Id": customerId, "X-Nowww-Email": email };
+
   if (bookingId) {
     const { res, data } = await json("/api/checkout", {
       method: "POST",
+      headers: asCustomer,
       body: JSON.stringify({ bookingId, provider: "demo" }),
     });
     gate(
@@ -469,21 +552,21 @@ async function main() {
       String(data.mode || data.error || res.status),
     );
 
-    const { res: br, data: bd } = await json(`/api/bookings/${bookingId}`);
+    const { res: br, data: bd } = await json(`/api/bookings/${bookingId}`, { headers: asCustomer });
     const booking = bd.booking as {
       status?: string;
       paymentStatus?: string;
       driverId?: string | null;
-    };
+    } | undefined;
     gate(
       "flow.pay_claimable",
       "blocker",
       "Paid ride stays claimable (PENDING)",
       br.ok &&
-        booking.paymentStatus === "PAID" &&
+        booking?.paymentStatus === "PAID" &&
         booking.status === "PENDING" &&
         !booking.driverId,
-      `${booking.status}/${booking.paymentStatus}`,
+      booking ? `${booking.status}/${booking.paymentStatus}` : String(bd.error || br.status),
     );
   }
 
@@ -652,11 +735,25 @@ async function main() {
     }
   }
 
+  /**
+   * Gated, and paid as the customer. This call was anonymous and its result
+   * was never read, so it was refused in silence -- and a merchant can only
+   * accept a paid order, so `merch.ack` below then failed as though the
+   * merchant portal were broken.
+   */
   if (orderId) {
-    await json("/api/checkout", {
+    const { res, data } = await json("/api/checkout", {
       method: "POST",
+      headers: asCustomer,
       body: JSON.stringify({ bookingId: orderId, provider: "demo" }),
     });
+    gate(
+      "merch.pay",
+      "blocker",
+      "Demo payment settles for a catalogue order",
+      res.ok && data.mode === "demo",
+      String(data.mode || data.error || res.status),
+    );
   }
 
   if (orderId && merchId) {
@@ -745,17 +842,24 @@ async function main() {
   }
 
   // ── DB optional ──────────────────────────────────────────
-  if (process.env.DATABASE_URL && bookingId) {
+  /**
+   * Gated on a database, not on a ride. This section was guarded by
+   * `bookingId` as well, so wherever the ride step was skipped -- every
+   * environment without a Mapbox token -- the stuck-payout blocker and both
+   * identity-document gates silently disappeared, none of which involve a
+   * ride, and the log blamed a missing DATABASE_URL that was in fact set.
+   */
+  if (process.env.DATABASE_URL) {
     console.log("\n7) Database integrity");
     const adapter = new PrismaPg({
       connectionString: process.env.DATABASE_URL,
     });
     const prisma = new PrismaClient({ adapter });
     try {
-      const b = await prisma.booking.findUnique({ where: { id: bookingId } });
+      const b = bookingId ? await prisma.booking.findUnique({ where: { id: bookingId } }) : null;
       gate(
         "db.ride",
-        "blocker",
+        bookingId ? "blocker" : "skipped",
         "DB ride COMPLETED + PAID + OTP verified",
         Boolean(
           b &&
@@ -765,7 +869,7 @@ async function main() {
         ),
         b
           ? `${b.status}/${b.paymentStatus}/otp=${b.otpVerified}`
-          : "missing",
+          : bookingId ? "missing" : "no ride was created above, so there is none to read",
       );
       if (orderId) {
         const o = await prisma.booking.findUnique({ where: { id: orderId } });
@@ -777,16 +881,26 @@ async function main() {
           o ? `${o.status}/${o.paymentStatus}` : "missing",
         );
       }
-      const onlineDrivers = await prisma.driver.count({
-        where: { status: { in: ["ONLINE", "BUSY"] } },
+      /**
+       * Approved, and not made by this script. The gate read
+       * `onlineDrivers >= 0`, which no count can fail, and `vendors >= 1`,
+       * which the merchant this script registers in section 5 satisfies on
+       * its own -- so it passed on an empty network. The accounts this tool
+       * creates are all `pilot.*@nowww.local`, and they are what is excluded.
+       */
+      const notThisCheck = { user: { NOT: { email: { startsWith: "pilot.", endsWith: "@nowww.local" } } } };
+      const approvedGenerals = await prisma.driver.count({
+        where: { approvalStatus: "APPROVED", ...notThisCheck },
       });
-      const vendors = await prisma.vendor.count();
+      const approvedMerchants = await prisma.vendor.count({
+        where: { approvalStatus: "APPROVED", ...notThisCheck },
+      });
       gate(
         "db.network",
         "pilot",
-        "Network has Generals / vendors",
-        onlineDrivers >= 0 && vendors >= 1,
-        `drivers_activeish=${onlineDrivers} vendors=${vendors}`,
+        "Network has approved Generals and merchants",
+        approvedGenerals >= 1 && approvedMerchants >= 1,
+        `approved Generals=${approvedGenerals} merchants=${approvedMerchants}, excluding this check's own accounts`,
       );
 
       /**
@@ -798,7 +912,10 @@ async function main() {
        * being launched.
        */
       const approvedNeedingDocuments = await prisma.driver.count({
-        where: { approvalStatus: "APPROVED", user: { documents: { none: { kind: "id" } } } },
+        where: {
+          approvalStatus: "APPROVED",
+          user: { documents: { none: { kind: "id" } }, NOT: notThisCheck.user.NOT },
+        },
       });
       gate(
         "docs.approved_have_evidence",
@@ -811,7 +928,7 @@ async function main() {
       // An override is legitimate and deliberate, and it must never be silent.
       // This surfaces the count so a pilot is not quietly running on them.
       const overridden = await prisma.driver.count({
-        where: { approvalNote: { startsWith: "APPROVED WITHOUT DOCUMENTS" } },
+        where: { approvalNote: { startsWith: "APPROVED WITHOUT DOCUMENTS" }, ...notThisCheck },
       });
       gate(
         "docs.overrides_visible",

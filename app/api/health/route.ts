@@ -8,6 +8,7 @@ import { rewardsConfig } from "@/lib/rewards/config";
 import { deliveryHealth } from "@/lib/push/queue";
 import { lastWebhookAt } from "@/lib/webhook-receipt";
 import { lastEmailSignInAt } from "@/lib/auth/sign-in-receipt";
+import { notificationEvidence } from "@/lib/notification-receipt";
 import { otpChannelsAvailable } from "@/lib/messaging/otp-delivery";
 
 export const runtime = "nodejs";
@@ -91,8 +92,21 @@ export async function GET() {
   }
   const emailSignInProven = emailSignInLastAt !== null;
 
+  /**
+   * Whether this deployment has ever told anybody anything.
+   *
+   * These four were `inAppPolling`, `toastFanout`, `paymentAlerts` and
+   * `merchantAck`, all hardcoded `true`, and pilot-ready gated on all four at
+   * blocker severity. A blocker reading constants cannot fail. The two that
+   * were claims about a browser are gone rather than faked from the server;
+   * the two that were claims about notifications are now counted from rows.
+   */
+  const notifications = db === "up"
+    ? await notificationEvidence()
+    : { proven: false, lastAt: null, paymentAlertLastAt: null, merchantAckLastAt: null, pushDeliveredLastAt: null };
+
   const SWEEP_STALE_MINUTES = 120;
-  let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean } =
+  let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean; unreadable?: true } =
     { lastRanAt: null, minutesAgo: null, stalled: false };
   if (db === "up") {
     try {
@@ -106,7 +120,14 @@ export async function GET() {
         stalled: minutesAgo === null || minutesAgo > SWEEP_STALE_MINUTES,
       };
     } catch {
-      sweep = { lastRanAt: null, minutesAgo: null, stalled: false };
+      /**
+       * Unreadable is not the same as fine. This used to report
+       * `stalled: false`, so a database missing the OpsHeartbeat table -- a
+       * migration not yet applied -- read as a healthy sweep, and the blocker
+       * that says the sweep has never run disappeared. Production was seen in
+       * exactly that state: CRON_SECRET set, `lastRanAt: null`, not stalled.
+       */
+      sweep = { lastRanAt: null, minutesAgo: null, stalled: false, unreadable: true };
     }
   }
 
@@ -132,6 +153,12 @@ export async function GET() {
       : []),
     ...(publicAdmin
       ? ["ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock"]
+      : []),
+    // The same table holds the sweep's heartbeat, the webhook receipt and the
+    // sign-in receipt. If it cannot be read, none of the three can ever be
+    // proven, and the blockers they would clear can never clear on their own.
+    ...(sweep.unreadable
+      ? ["Operations receipts cannot be read — the OpsHeartbeat table is missing or unreachable, which usually means database migrations have not been applied. Until it can, the recovery sweep, the Paystack webhook and email sign-in can never be shown to be working."]
       : []),
     ...(cronConfigured && sweep.stalled
       ? [
@@ -210,12 +237,14 @@ export async function GET() {
     emailSignInProven,
     emailSignInLastAt,
     liveNotifications: {
-      inAppPolling: true,
-      toastFanout: true,
-      paymentAlerts: true,
-      merchantAck: true,
+      // Derived from rows. `proven` is false until something has actually been
+      // sent, which is the honest state of a deployment nobody has ordered from.
+      ...notifications,
+      // The booking lifecycle, not every notification type: chat, support and
+      // OTP messages are deliberately absent. Asserted in tests/health-claims.mts,
+      // because an operator reads this as a description of the system, and the
+      // list previously named a type whose emitters had been removed.
       lifecycle: [
-        "BOOKING_CREATED",
         "ORDER_PLACED",
         "JOB_REQUEST",
         "PAYMENT_RECEIVED",
@@ -254,7 +283,11 @@ export async function GET() {
     paymentProvider: paymentProvider(),
     paymentMode: paymentMode(),
     paymentsConfigured: hasPayments(),
-    paymentWebhookConfigured: paymentProvider() === "paystack" ? hasPayments() && process.env.PAYSTACK_WEBHOOK_CONFIGURED === "true" : Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+    // The same fact the blocking list uses, so the two cannot disagree. This
+    // read the flag alone, which meant a deployment a signed webhook had
+    // actually reached was reported "not configured" to pilot-ready -- ready
+    // here, blocked there -- until somebody also set a flag promising it.
+    paymentWebhookConfigured: paymentProvider() === "paystack" ? hasPayments() && webhookProven : stripeWebhook,
     // How Vertex authenticates, so a silent fallback to keyword search can be
     // diagnosed without reading runtime logs. An enum, never a credential.
     vertexAuth: credentialSource(),
