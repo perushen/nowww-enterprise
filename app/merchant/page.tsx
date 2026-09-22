@@ -7,6 +7,7 @@ import type { Place } from "@/lib/transport";
 import { Bell } from "lucide-react";
 import { PortalShell } from "@/components/portals/portal-shell";
 import { Button } from "@/components/ui/button";
+import { merchantLabel } from "@/components/ui/status-badge";
 import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { useSession, apiFetch } from "@/lib/store";
 import { MERCHANT_CATEGORIES } from "@/lib/merchant-validation";
@@ -444,7 +445,7 @@ function MerchantDashboard() {
                 >
                   <div className="min-w-0">
                     <p className="font-medium">
-                      {d.type} · {d.merchantStatus || d.status}
+                      {d.type}{merchantLabel(d.merchantStatus) ? ` · ${merchantLabel(d.merchantStatus)}` : d.status ? ` · ${d.status}` : ""}
                     </p>
                     <p className="text-[11px] text-muted">
                       {d.paymentStatus || "UNPAID"} · {d.id.slice(0, 10)}…
