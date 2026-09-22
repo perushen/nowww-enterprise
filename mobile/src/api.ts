@@ -256,3 +256,35 @@ export async function reportDocument(input: {
     body: JSON.stringify(input),
   });
 }
+
+/**
+ * Creating an account.
+ *
+ * Every rule about what is acceptable lives on the server, and its message is
+ * what gets shown. This sends what was typed, tidied into the shape the server
+ * reads, and never decides for itself that something is invalid -- a client
+ * rule that disagrees with the server either blocks a number it would accept
+ * or promises one it will refuse.
+ *
+ * Unauthenticated by definition, so this one does not go through `request`.
+ */
+export async function registerAccount(input: {
+  name: string;
+  email: string;
+  phone: string;
+  city: string;
+  password: string;
+  role: "USER" | "DRIVER" | "VENDOR";
+  businessName?: string;
+  vehicle?: string;
+  rideProduct?: string;
+}) {
+  const res = await fetch(`${API_BASE}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || "That account could not be created");
+  return data as { user?: { id: string; role: string }; next?: string };
+}

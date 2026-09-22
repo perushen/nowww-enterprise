@@ -63,6 +63,14 @@ export default function RootLayout() {
         }}
       >
         <Tabs.Screen
+          name="join"
+          options={{
+            title: "Join NOWWW",
+            // Reached from the sign-in screen by people who have no account.
+            href: null,
+          }}
+        />
+        <Tabs.Screen
           name="documents"
           options={{
             title: "Your documents",

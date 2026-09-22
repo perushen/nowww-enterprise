@@ -183,6 +183,14 @@ export default function AccountScreen() {
             {busy ? <ActivityIndicator color="#000" /> : <Text style={styles.buttonLabel}>Sign in</Text>}
           </Pressable>
 
+          <Pressable
+            style={[styles.button, styles.secondary]}
+            onPress={() => router.push("/join")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryLabel}>Create an account</Text>
+          </Pressable>
+
           <Text style={styles.note}>
             Signing in with a magic link is not available in the app yet — it opens
             in a browser. Use your password here, or set one on nowww.co.za if your
