@@ -11,7 +11,13 @@ export type Identity = {
   name: string;
   phone: string;
   role: AppRole;
-  mode: "supabase" | "demo";
+  /**
+   * How this identity was established, for provenance rather than permission.
+   * Nothing switches on it today, and that is exactly why a WhatsApp thread
+   * must not borrow "demo": the day something does gate on this, a message
+   * from a phone would be treated as the local development header path.
+   */
+  mode: "supabase" | "demo" | "whatsapp";
   /**
    * The auth service's own id for this person, when there is one.
    *
