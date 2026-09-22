@@ -94,6 +94,24 @@ const nowwwExpoConfig = ({ config }: ConfigContext): ExpoConfig => ({
         color: "#0a0a0a",
       },
     ],
+    [
+      "expo-image-picker",
+      {
+        /**
+         * Both strings say what the document is for and who sees it.
+         *
+         * A permission prompt is the only place most people read why an app
+         * wants their camera, and "NOWWW would like to access your camera" tells
+         * them nothing they can weigh. An identity document is the most
+         * sensitive thing this platform asks for, so the ask names the purpose
+         * and the audience.
+         */
+        photosPermission:
+          "NOWWW uses your photo library so you can submit your ID or licence for approval. Only NOWWW operators reviewing your application can open it.",
+        cameraPermission:
+          "NOWWW uses your camera so you can photograph your ID or licence for approval. Only NOWWW operators reviewing your application can open it.",
+      },
+    ],
   ],
   experiments: {
     typedRoutes: true,

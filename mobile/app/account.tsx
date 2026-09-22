@@ -3,7 +3,7 @@ import {
   View, Text, TextInput, Pressable, StyleSheet,
   ActivityIndicator, ScrollView, RefreshControl,
 } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { colors } from "../src/theme";
 import { currentSession, signIn, signOut, supabaseConfigured } from "../src/session";
 import { API_BASE } from "../src/api";
@@ -116,6 +116,18 @@ export default function AccountScreen() {
           {profile?.role && profile.role !== "USER" ? (
             <Text style={styles.badge}>{profile.role}</Text>
           ) : null}
+          {/* Only applicants have documents to submit, so only they are sent
+              there. A customer being offered an ID upload would be alarming. */}
+          {profile?.role === "DRIVER" || profile?.role === "VENDOR" ? (
+            <Pressable
+              style={[styles.button, styles.secondary]}
+              onPress={() => router.push("/documents")}
+              accessibilityRole="button"
+            >
+              <Text style={styles.secondaryLabel}>Your documents</Text>
+            </Pressable>
+          ) : null}
+
           <Pressable
             style={[styles.button, styles.secondary]}
             onPress={() => void handleSignOut()}

@@ -63,6 +63,14 @@ export default function RootLayout() {
         }}
       >
         <Tabs.Screen
+          name="documents"
+          options={{
+            title: "Your documents",
+            // Reached from the account screen by people who are applying.
+            href: null,
+          }}
+        />
+        <Tabs.Screen
           name="checkout"
           options={{
             title: "Payment",

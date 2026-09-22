@@ -195,3 +195,64 @@ export async function catalogue(input?: { lat?: number; lng?: number; service?: 
     merchants: CatalogueMerchant[];
   };
 }
+
+/**
+ * Submitting an identity document.
+ *
+ * Three steps, and the middle one does not go through this server at all:
+ *
+ *   1. ask for a path        the server derives it from the caller's own id
+ *   2. upload the bytes      straight to storage, as the signed-in person
+ *   3. report it             the server checks the object is really there
+ *
+ * The upload is direct because the bucket's own policies are the enforcement:
+ * a path begins with the uploader's auth id, and the policy refuses anything
+ * that does not. Routing bytes through the API would put this platform between
+ * a person and their own folder and prove nothing extra.
+ *
+ * The path is never composed here. A client that invents its own path is a
+ * client that can try to write into somebody else's, and being refused by a
+ * policy is a worse way to find that out than never being able to ask.
+ */
+export type DocumentChecklistItem = {
+  id: string;
+  label: string;
+  required: boolean;
+  uploaded: boolean;
+  uploadedAt: string | null;
+  originalName: string | null;
+};
+
+export async function documentChecklist() {
+  return request<{
+    checklist: DocumentChecklistItem[];
+    outstanding: string[];
+    accept: string[];
+    maxBytes: number;
+    bucket: string;
+  }>("/api/onboarding/documents");
+}
+
+export async function documentTarget(input: {
+  kind: string;
+  contentType: string;
+  sizeBytes: number;
+}) {
+  return request<{ bucket: string; storagePath: string; maxBytes: number }>(
+    "/api/onboarding/documents/target",
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+
+export async function reportDocument(input: {
+  kind: string;
+  contentType: string;
+  sizeBytes: number;
+  storagePath: string;
+  originalName: string;
+}) {
+  return request<{ document: { id: string; kind: string } }>("/api/onboarding/documents", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
