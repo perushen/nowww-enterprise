@@ -212,6 +212,15 @@ it is derived rather than written down.
   Real onboarding dies here if the bucket policies are wrong.
 - **`OPERATOR` role separation.** Operators currently use admin access. This
   is an auth boundary — per constraint 7, ask before changing it.
+- **Some web screens still show the browser's own words on a lost
+  connection** ("Failed to fetch", "Load failed"). The shared `apiFetch` and
+  the pay button now say something a person can act on, proven offline in a
+  browser before and after; 59 direct `fetch` calls in 32 files, mostly
+  `/admin`, do not go through `apiFetch` and were deliberately not swept in
+  one change. Moving a screen onto `apiFetch` fixes it; `connectionLostMessage`
+  in `lib/store.ts` is the wording. Separately, `/track/[id]` calls the API
+  without the demo identity, so it only works with a real Supabase session —
+  a local-demo limitation, not a production one.
 - **Product photos are built and not yet live.** Merchants upload from
   `/merchant` into a public `product-images` bucket, under their own folder;
   the server checks the object exists and writes an `imageUrl` it built
