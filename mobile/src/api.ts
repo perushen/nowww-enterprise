@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { request } from "./request";
+import { publicFetch, request } from "./request";
 import { Platform } from "react-native";
 
 /**
@@ -121,7 +121,7 @@ export async function checkout(bookingId: string) {
 }
 
 export async function health() {
-  const res = await fetch(`${API_BASE}/api/health`);
+  const res = await publicFetch("/api/health");
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || "Health failed");
   return data;
@@ -165,7 +165,7 @@ export async function catalogue(input?: { lat?: number; lng?: number; service?: 
     params.set("lng", String(input.lng));
   }
   const query = params.toString();
-  const res = await fetch(`${API_BASE}/api/vendors/catalog${query ? `?${query}` : ""}`);
+  const res = await publicFetch(`/api/vendors/catalog${query ? `?${query}` : ""}`);
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(data?.error || "Could not load shops");
   return data as {
@@ -259,7 +259,7 @@ export async function registerAccount(input: {
   vehicle?: string;
   rideProduct?: string;
 }) {
-  const res = await fetch(`${API_BASE}/api/auth/register`, {
+  const res = await publicFetch("/api/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -337,7 +337,7 @@ export type NoahProposal = {
 
 /** Anonymous by design: browsing and asking do not need an account. */
 export async function askNoah(message: string) {
-  const res = await fetch(`${API_BASE}/api/agent/order`, {
+  const res = await publicFetch("/api/agent/order", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message }),
