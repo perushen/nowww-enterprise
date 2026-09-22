@@ -66,8 +66,9 @@ claim; this codebase has removed one already.
 ## Current state, measured
 
 - **908 tests pass.** `npm test`
-- **Lint: 5 pre-existing warnings, 0 errors.** Do not "fix" them in an
-  unrelated commit.
+- **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
+  warnings are things a reader learns to scroll past, and the real one
+  scrolls past with them.
 - **Build clean.** `npm run build`
 - **Mobile: 16/16 screens render.** `cd mobile && npm run smoke:screens`
   (needs `npx expo start --web --port 8081 --clear` running in another shell)
@@ -140,6 +141,15 @@ The two gates that matter:
 
 ---
 
+## Where the documents are
+
+`docs/` holds what is live. `docs/archive/` holds point-in-time records behind
+an index naming what each was and what replaced it — they carry reasoning the
+code does not, and are worth reading when a decision looks strange later, but
+are not worth acting on. If you find a document contradicting this one, this
+one is newer; if it contradicts `/api/health`, the endpoint is right, because
+it is derived rather than written down.
+
 ## Known gaps, stated honestly
 
 - **No mobile screen has been opened on a real device.** A browser runs the
@@ -152,6 +162,14 @@ The two gates that matter:
   is an auth boundary — per constraint 7, ask before changing it.
 - **`assetlinks.json`** cannot be written until a first EAS build is signed,
   so Android app links open a browser until then.
+- **`/api/health` advertises two notification types nothing emits.**
+  `BOOKING_CREATED` and `ORDER_PLACED` are in its hardcoded `lifecycle` list;
+  their only emitters were orphaned duplicates, now removed. This is not a
+  functional gap — payment confirmation notifies the customer, the merchant
+  (`ORDER_PAID`) and nearby Generals (`JOB_REQUEST`) correctly. It is a
+  hardcoded claim that is now false, which is the fault class this codebase
+  has removed before. Left alone rather than changing health's output without
+  asking; worth a test asserting every advertised type is emitted somewhere.
 - **Crypto payments do not exist.** Paystack does not provide them, so it
   means a second payment provider end to end, plus an FSCA licensing question
   — crypto assets have been a declared financial product in South Africa since
@@ -166,7 +184,7 @@ The two gates that matter:
 
     npm install
     npm test                      # 908 tests, node:test
-    npm run lint                  # 5 pre-existing warnings is the baseline
+    npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
 
@@ -183,8 +201,8 @@ rather than the code you have. This has already fooled one person.
 
 ### Branch and commits
 
-Work has been on `claude/agentic-commerce-e2e-nw7b26`. Nine commits ahead of
-`main` at handover. Commit messages here are long and explain *why* — match
+All work is merged to `main`. The working branch was
+`claude/agentic-commerce-e2e-nw7b26`; nothing is outstanding on it. Commit messages here are long and explain *why* — match
 that. They are the only record of reasoning that survives.
 
 ---
