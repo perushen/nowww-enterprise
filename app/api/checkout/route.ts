@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { appUrl, paymentMode, paymentProvider } from "@/lib/env";
 import { getErrorMessage } from "@/lib/api";
-import { enforce } from "@/lib/rate-limit";
+
 import { enforceShared } from "@/lib/rate-limit-store";
 import {
   availablePaymentProviders,
@@ -151,7 +151,7 @@ const _post = async (req: Request) => {
   }
 }
 
-const _get = async (_req: Request) => {
+const _get = async () => {
   return NextResponse.json({
     available: availablePaymentProviders(),
     provider: paymentProvider(),

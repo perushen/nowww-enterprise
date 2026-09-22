@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex";
 import { resolveIdentity } from "@/lib/auth/identity";
-import { enforce } from "@/lib/rate-limit";
+
 import { enforceShared } from "@/lib/rate-limit-store";
 
 export const runtime = "nodejs";

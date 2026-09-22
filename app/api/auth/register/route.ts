@@ -6,7 +6,7 @@ import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import { validSouthAfricanPhone } from "@/lib/auth/profile-validation";
 import { SERVICE_TYPES } from "@/lib/service-types";
 import { readVehicleIdentity, vehicleChanged } from "@/lib/vehicle";
-import { enforce } from "@/lib/rate-limit";
+
 import { enforceShared } from "@/lib/rate-limit-store";
 import type { Prisma, Role, ServiceType } from "@prisma/client";
 export const runtime="nodejs";
