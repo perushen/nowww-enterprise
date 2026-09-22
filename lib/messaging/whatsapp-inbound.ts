@@ -1,0 +1,116 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+/**
+ * Messages arriving from WhatsApp.
+ *
+ * Anyone can find this URL. The only thing separating a real customer from
+ * somebody posting invented messages is the signature, so it is verified
+ * against the raw body before a single field is read -- parsing first would
+ * mean acting on a shape an attacker chose.
+ */
+
+export function whatsappInboundConfigured(): boolean {
+  return Boolean(process.env.WHATSAPP_APP_SECRET?.trim());
+}
+
+/**
+ * Meta signs the exact bytes it sent, so the raw text is what must be hashed.
+ * Re-serialising a parsed body changes key order and whitespace and the
+ * signature stops matching, which reads as an attack rather than a bug.
+ */
+export function validWhatsAppSignature(rawBody: string, header: string | null): boolean {
+  const secret = process.env.WHATSAPP_APP_SECRET?.trim();
+  if (!secret || !header) return false;
+  const match = /^sha256=([a-f0-9]{64})$/i.exec(header.trim());
+  if (!match) return false;
+  const expected = createHmac("sha256", secret).update(rawBody, "utf8").digest();
+  const actual = Buffer.from(match[1], "hex");
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+/**
+ * The handshake Meta performs when a webhook URL is first registered.
+ *
+ * It answers with the challenge only when the verify token matches, compared
+ * in constant time: a token that leaks through timing is a webhook anyone can
+ * claim.
+ */
+export function verificationChallenge(params: URLSearchParams): string | null {
+  const token = process.env.WHATSAPP_VERIFY_TOKEN?.trim();
+  if (!token) return null;
+  if (params.get("hub.mode") !== "subscribe") return null;
+  const sent = params.get("hub.verify_token") || "";
+  const challenge = params.get("hub.challenge");
+  if (!challenge) return null;
+  const a = Buffer.from(token);
+  const b = Buffer.from(sent);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return challenge;
+}
+
+export type InboundMessage = {
+  /** The sender's number as WhatsApp reports it: digits, country code, no plus. */
+  from: string;
+  /** WhatsApp's id for this message. The idempotency key: deliveries repeat. */
+  messageId: string;
+  /** Plain text the person typed, or the title of a button they tapped. */
+  text: string;
+  /** True when this came from tapping a button rather than typing. */
+  fromButton: boolean;
+  timestamp: number;
+};
+
+/**
+ * The messages in one delivery, ignoring everything else.
+ *
+ * A single payload can carry several entries, several changes, and a mix of
+ * messages and status receipts. Statuses are deliberately dropped: a read
+ * receipt is not something to answer, and treating one as a message would have
+ * Noah reply to himself.
+ */
+export function readInboundMessages(payload: unknown): InboundMessage[] {
+  const out: InboundMessage[] = [];
+  const body = payload as {
+    object?: string;
+    entry?: Array<{ changes?: Array<{ value?: { messages?: unknown[] } }> }>;
+  } | null;
+  if (!body || body.object !== "whatsapp_business_account") return out;
+
+  for (const entry of body.entry ?? []) {
+    for (const change of entry.changes ?? []) {
+      for (const raw of change.value?.messages ?? []) {
+        const message = raw as {
+          from?: unknown; id?: unknown; timestamp?: unknown; type?: unknown;
+          text?: { body?: unknown };
+          button?: { text?: unknown };
+          interactive?: { button_reply?: { title?: unknown }; list_reply?: { title?: unknown } };
+        };
+        const from = typeof message.from === "string" ? message.from.replace(/[^\d]/g, "") : "";
+        const messageId = typeof message.id === "string" ? message.id : "";
+        if (!from || !messageId) continue;
+
+        const fromButton =
+          message.type === "button" || message.type === "interactive";
+        const text =
+          (typeof message.text?.body === "string" && message.text.body) ||
+          (typeof message.button?.text === "string" && message.button.text) ||
+          (typeof message.interactive?.button_reply?.title === "string" && message.interactive.button_reply.title) ||
+          (typeof message.interactive?.list_reply?.title === "string" && message.interactive.list_reply.title) ||
+          "";
+        // An image, a location or a voice note is a message this cannot read.
+        // It is dropped rather than answered with an empty string, which would
+        // look to Noah like somebody sending nothing.
+        if (!text.trim()) continue;
+
+        out.push({
+          from,
+          messageId,
+          text: text.slice(0, 2000),
+          fromButton,
+          timestamp: Number(message.timestamp) || Math.floor(Date.now() / 1000),
+        });
+      }
+    }
+  }
+  return out;
+}

@@ -339,6 +339,33 @@ model LedgerEntry {
   @@index([account, createdAt])
 }
 
+/// One WhatsApp conversation, and what it is waiting on.
+///
+/// Two jobs, both about not doing something twice. Meta redelivers a message
+/// whenever it is unsure the first attempt landed, so the last message's id is
+/// kept and a repeat is dropped -- without it, a redelivered "yes" would
+/// confirm the same order again.
+///
+/// And a consequential tool needs an explicit confirmation, which in a chat is
+/// a separate message arriving later. The proposal is held here so the "yes"
+/// can be matched to exactly what was offered, rather than to whatever the
+/// model last thought of. A confirmation that cannot name what it confirms is
+/// not a confirmation.
+model WhatsAppThread {
+  /// Digits, country code, no plus, as WhatsApp reports it.
+  phone          String   @id
+  /// The last message acted on. A repeat of it is a redelivery.
+  lastMessageId  String?
+  /// The tool offered and awaiting a yes, with the arguments it was offered with.
+  pendingTool    String?
+  pendingArgs    Json?
+  /// When it was offered. A stale proposal is not confirmable.
+  pendingAt      DateTime?
+  /// A short summary of the offer, so the reply can restate it.
+  pendingSummary String?
+  updatedAt      DateTime @updatedAt
+}
+
 /// Proof that a scheduled worker actually ran.
 ///
 /// A worker that is not running fails in complete silence: nothing is written,

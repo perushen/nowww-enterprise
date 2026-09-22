@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import { request } from "./request";
 import { Platform } from "react-native";
 
 /**
@@ -17,6 +18,14 @@ function resolveApiBase() {
 
 export const API_BASE = resolveApiBase();
 
+/**
+ * Anything below that belongs to a person goes through `request`, which
+ * attaches the session token. These calls used to use `fetch` directly and
+ * sent nothing, so every one of them reached the server anonymously -- the
+ * orders list, the booking detail, checkout. The driver half of this app had
+ * been doing it properly all along.
+ */
+
 export async function recommend(prompt: string, location = "Durban") {
   const res = await fetch(`${API_BASE}/api/ai/recommend`, {
     method: "POST",
@@ -32,30 +41,62 @@ export async function recommend(prompt: string, location = "Durban") {
   return data;
 }
 
-export async function createBooking(body: {
-  type: string;
-  total: number;
-  pickup?: object;
-  dropoff?: object;
-  userName?: string;
-  userEmail?: string;
-  userPhone?: string;
-  aiAgentLog?: object;
-}) {
-  const res = await fetch(`${API_BASE}/api/bookings`, {
+/**
+ * A ride is priced by the server, from a real route.
+ *
+ * `createBooking` used to POST straight to /api/bookings with a fare this app
+ * had decided on -- `const estimate = 89`, the same number for every trip. The
+ * server stopped accepting that a while ago and now answers "orders are created
+ * from a reviewed quote", so the two main customer actions in this app had
+ * simply stopped working. The invented fare is the worse half: a price the
+ * platform did not calculate is a price it cannot honour.
+ *
+ * So: quote, show the customer what it actually costs, and confirm what they
+ * saw. The token carries the price, which is why the fare cannot be edited
+ * between the two calls.
+ */
+export type RideQuote = {
+  token: string;
+  totalCents: number;
+  distanceKm: number;
+  durationMin: number;
+};
+
+export async function quoteRide(input: {
+  pickup: { address: string; lat: number; lng: number };
+  dropoff: { address: string; lat: number; lng: number };
+  productId?: string;
+}): Promise<RideQuote> {
+  const data = await request<{
+    token: string;
+    quote: { totalCents: number; route: { distanceKm: number; durationMin: number } };
+  }>("/api/transport/quote", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      service: "RIDE",
+      productId: input.productId ?? "go",
+      pickup: input.pickup,
+      dropoff: input.dropoff,
+    }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Booking failed");
-  return data as { booking: { id: string; status: string; total: number } };
+  return {
+    token: data.token,
+    totalCents: data.quote.totalCents,
+    distanceKm: data.quote.route.distanceKm,
+    durationMin: data.quote.route.durationMin,
+  };
+}
+
+/** Confirm exactly the quote that was shown. The price rides in the token. */
+export async function confirmRide(token: string) {
+  return request<{ bookingId: string; paymentStatus: string }>("/api/transport/confirm", {
+    method: "POST",
+    body: JSON.stringify({ token, confirmed: true }),
+  });
 }
 
 export async function listBookings() {
-  const res = await fetch(`${API_BASE}/api/bookings`);
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Failed to load orders");
+  const data = await request<{ bookings: unknown }>("/api/bookings");
   return data.bookings as Array<{
     id: string;
     type: string;
@@ -69,21 +110,34 @@ export async function listBookings() {
 }
 
 export async function getBooking(id: string) {
-  const res = await fetch(`${API_BASE}/api/bookings/${id}`);
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Not found");
+  const data = await request<{ booking: unknown }>(`/api/bookings/${encodeURIComponent(id)}`);
   return data.booking;
 }
 
+/**
+ * Open a payment for an order.
+ *
+ * Reaching the server anonymously was the worst of the unauthenticated calls,
+ * because the server scopes the booking to the caller -- an unauthenticated
+ * checkout is one that cannot prove the order is yours.
+ *
+ * `url` is the provider's hosted page. The amount is never sent from here: the
+ * server prices the booking it already holds, so nothing this app says can
+ * change what is charged.
+ */
+export type CheckoutOpened = {
+  mode: "paystack" | "stripe" | "demo" | "proposal" | string;
+  url?: string;
+  reference?: string;
+  testMode?: boolean;
+  notice?: string;
+};
+
 export async function checkout(bookingId: string) {
-  const res = await fetch(`${API_BASE}/api/checkout`, {
+  return request<CheckoutOpened>("/api/checkout", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ bookingId }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Checkout failed");
-  return data as { mode: string; url?: string; booking?: unknown };
 }
 
 export async function health() {
@@ -91,4 +145,53 @@ export async function health() {
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || "Health failed");
   return data;
+}
+
+/**
+ * Real merchants, with real products, at real prices.
+ *
+ * The feed used to ship four invented shops -- FreshMart, Farm Gate, Snack Hub,
+ * Cellar Door -- with prices this app made up and a R35 delivery fee it also
+ * made up, all of it presented as orderable. None of those businesses exist.
+ *
+ * `located` says whether the list was filtered to what can actually reach the
+ * shopper, and `priceConfirmed` says whether a merchant has agreed to supply at
+ * that price. Both are passed through rather than flattened away, because a
+ * shopper needs to see an unconfirmed price as unconfirmed.
+ */
+export type CatalogueProduct = {
+  id: string;
+  name: string;
+  price: number;
+  category: string;
+  priceConfirmed?: boolean;
+  description?: string | null;
+  imageUrl?: string | null;
+};
+
+export type CatalogueMerchant = {
+  id: string;
+  businessName: string;
+  proposalOnly?: boolean;
+  distanceKm?: number | null;
+  products: CatalogueProduct[];
+};
+
+export async function catalogue(input?: { lat?: number; lng?: number; service?: string }) {
+  const params = new URLSearchParams();
+  if (input?.service) params.set("service", input.service);
+  if (typeof input?.lat === "number" && typeof input?.lng === "number") {
+    params.set("lat", String(input.lat));
+    params.set("lng", String(input.lng));
+  }
+  const query = params.toString();
+  const res = await fetch(`${API_BASE}/api/vendors/catalog${query ? `?${query}` : ""}`);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || "Could not load shops");
+  return data as {
+    located: boolean;
+    count: number;
+    coverageNotice: string;
+    merchants: CatalogueMerchant[];
+  };
 }

@@ -1,105 +1,150 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
-  View,
-  Text,
-  Pressable,
-  FlatList,
-  StyleSheet,
-  Alert,
+  View, Text, Pressable, FlatList, StyleSheet, RefreshControl, ActivityIndicator,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import * as Location from "expo-location";
 import { colors } from "../src/theme";
-import { createBooking } from "../src/api";
+import { catalogue, type CatalogueMerchant, type CatalogueProduct } from "../src/api";
 
-const products = [
-  { id: "1", name: "Braai pack for 6", vendor: "FreshMart", price: 489 },
-  { id: "2", name: "Weekly veg box", vendor: "Farm Gate", price: 220 },
-  { id: "3", name: "Movie night snacks", vendor: "Snack Hub", price: 159 },
-  { id: "4", name: "Wine pair", vendor: "Cellar Door", price: 269 },
-];
+/**
+ * What is actually for sale, from merchants that actually exist.
+ *
+ * This screen used to ship four invented shops -- FreshMart, Farm Gate, Snack
+ * Hub, Cellar Door -- with prices this app made up and a R35 delivery fee it
+ * also made up, all of it presented as orderable. Tapping Order posted a
+ * fabricated total to an endpoint that had stopped accepting it, so nothing
+ * could be bought and everything shown was fiction.
+ *
+ * Ordering is deliberately not wired back up here yet: a basket is priced from
+ * a reviewed quote and confirming one is money, so it belongs on a screen that
+ * shows what is being charged before it charges it. Until then this browses
+ * honestly and says so, which is better than a button that lies.
+ */
+
+type Row = { merchant: CatalogueMerchant; product: CatalogueProduct };
 
 export default function FeedScreen() {
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  async function order(p: (typeof products)[0]) {
-    setBusyId(p.id);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      const { booking } = await createBooking({
-        type: "GROCERY",
-        total: p.price + 35,
-        pickup: { address: p.vendor },
-        dropoff: { address: "Home · Umhlanga" },
-        aiAgentLog: { product: p, source: "mobile-feed" },
-      });
-      Alert.alert("Ordered", `Booking ${booking.id.slice(0, 10)}…`, [
-        { text: "View orders", onPress: () => router.push("/orders") },
-        { text: "OK" },
-      ]);
+      // A position narrows the list to shops that can reach you. Without it the
+      // list is still real, just not filtered -- so permission is asked for,
+      // not required.
+      let where: { lat?: number; lng?: number } = {};
+      const permission = await Location.getForegroundPermissionsAsync();
+      if (permission.granted) {
+        const fix = await Location.getLastKnownPositionAsync();
+        if (fix) where = { lat: fix.coords.latitude, lng: fix.coords.longitude };
+      }
+
+      const data = await catalogue(where);
+      setNotice(data.located ? data.coverageNotice : null);
+      setRows(
+        data.merchants.flatMap((merchant) =>
+          merchant.products.map((product) => ({ merchant, product })),
+        ),
+      );
     } catch (e) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed");
+      setError(e instanceof Error ? e.message : "Could not load shops");
+      setRows([]);
     } finally {
-      setBusyId(null);
+      setLoading(false);
     }
+  }, []);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  if (loading && !rows.length) {
+    return (
+      <View style={[styles.root, styles.centre]}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
   }
 
   return (
     <View style={styles.root}>
       <FlatList
-        data={products}
-        keyExtractor={(i) => i.id}
+        data={rows}
+        keyExtractor={(r) => r.product.id}
         contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+        }
         ListHeaderComponent={
-          <Text style={styles.sub}>Groceries and meals near you.</Text>
+          <View>
+            <Text style={styles.sub}>Groceries and meals near you.</Text>
+            {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+            {error ? (
+              <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
+                {error}
+              </Text>
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          error ? null : (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>No shops are listed near you yet</Text>
+              <Text style={styles.sub}>
+                This is the real list. When merchants in your area come online they appear here.
+              </Text>
+            </View>
+          )
         }
         renderItem={({ item }) => (
           <View style={styles.card}>
-            <Text style={styles.name}>{item.name}</Text>
-            <Text style={styles.vendor}>{item.vendor}</Text>
+            <Text style={styles.name}>{item.product.name}</Text>
+            <Text style={styles.vendor}>
+              {item.merchant.businessName}
+              {typeof item.merchant.distanceKm === "number" ? ` · ${item.merchant.distanceKm} km` : ""}
+            </Text>
             <View style={styles.row}>
-              <Text style={styles.price}>R {item.price.toFixed(2)}</Text>
-              <Pressable
-                style={styles.btn}
-                onPress={() => void order(item)}
-                disabled={busyId === item.id}
-              >
-                <Text style={styles.btnText}>
-                  {busyId === item.id ? "…" : "Order"}
-                </Text>
-              </Pressable>
+              <Text style={styles.price}>R {item.product.price.toFixed(2)}</Text>
+              {/* A merchant that has not agreed to supply at this price must be
+                  visible as such before somebody reads the number, not after. */}
+              {item.product.priceConfirmed === false || item.merchant.proposalOnly ? (
+                <Text style={styles.unconfirmed}>Price to be confirmed</Text>
+              ) : null}
             </View>
           </View>
         )}
       />
+      <Pressable style={styles.askBtn} onPress={() => router.push("/")} accessibilityRole="button">
+        <Text style={styles.askText}>Ask Noah to put an order together</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  centre: { alignItems: "center", justifyContent: "center" },
   list: { padding: 16, gap: 12 },
-  sub: { color: colors.muted, marginBottom: 12 },
+  sub: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  notice: { color: colors.muted, fontSize: 12, marginTop: 6, lineHeight: 17 },
+  error: { color: colors.danger, fontSize: 14, marginTop: 10 },
+  empty: { paddingVertical: 40, gap: 8 },
+  emptyTitle: { color: colors.text, fontSize: 17, fontWeight: "700" },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    marginBottom: 10,
+    backgroundColor: colors.surface, borderRadius: 14, padding: 16, gap: 6,
+    borderWidth: 1, borderColor: colors.border,
   },
-  name: { color: colors.text, fontSize: 17, fontWeight: "700" },
-  vendor: { color: colors.muted, marginTop: 4 },
-  row: {
-    marginTop: 14,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+  name: { color: colors.text, fontSize: 16, fontWeight: "700" },
+  vendor: { color: colors.muted, fontSize: 13 },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6 },
+  price: { color: colors.primary, fontSize: 18, fontWeight: "700" },
+  unconfirmed: { color: colors.muted, fontSize: 12 },
+  askBtn: {
+    margin: 16, minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center",
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  price: { color: colors.primary, fontSize: 18, fontWeight: "800" },
-  btn: {
-    backgroundColor: colors.primary,
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  btnText: { color: "#000", fontWeight: "700" },
+  askText: { color: colors.text, fontSize: 15, fontWeight: "600" },
 });

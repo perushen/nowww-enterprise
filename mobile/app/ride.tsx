@@ -6,34 +6,63 @@ import {
   Pressable,
   StyleSheet,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { router } from "expo-router";
 import { colors } from "../src/theme";
-import { createBooking } from "../src/api";
+import { confirmRide, quoteRide, type RideQuote } from "../src/api";
+import * as Location from "expo-location";
 
 export default function RideScreen() {
   const [pickup, setPickup] = useState("Umhlanga Rocks");
   const [dropoff, setDropoff] = useState("King Shaka International Airport");
   const [loading, setLoading] = useState(false);
-  const estimate = 89;
+  const [quote, setQuote] = useState<RideQuote | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  /**
+   * Addresses become coordinates on the device, because the fare is priced
+   * from a real road route and a route needs points rather than words.
+   */
+  async function coordsFor(address: string) {
+    const [hit] = await Location.geocodeAsync(address);
+    if (!hit) throw new Error(`Could not find "${address}". Try a more specific address.`);
+    return { address, lat: hit.latitude, lng: hit.longitude };
+  }
+
+  async function getQuote() {
+    setLoading(true);
+    setError(null);
+    setQuote(null);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) {
+        throw new Error("Location permission is needed to work out the fare for this trip.");
+      }
+      const [from, to] = await Promise.all([coordsFor(pickup), coordsFor(dropoff)]);
+      setQuote(await quoteRide({ pickup: from, dropoff: to }));
+    } catch (e) {
+      // No fare is shown when none was issued. Showing an estimate here is how
+      // this screen came to have a hardcoded R89 in the first place.
+      setError(e instanceof Error ? e.message : "Could not price that trip");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function book() {
+    if (!quote) return;
     setLoading(true);
+    setError(null);
     try {
-      const { booking } = await createBooking({
-        type: "RIDE",
-        total: estimate,
-        pickup: { address: pickup, city: "Durban" },
-        dropoff: { address: dropoff, city: "Durban" },
-        aiAgentLog: { source: "mobile-ride" },
-      });
-      Alert.alert("Ride booked", `Ref ${booking.id.slice(0, 12)}…`, [
-        { text: "Orders", onPress: () => router.push("/orders") },
-        { text: "OK" },
-      ]);
+      // The price travels in the token, so what is charged is what was shown.
+      const { bookingId } = await confirmRide(quote.token);
+      setQuote(null);
+      // Straight to payment. A booked ride that is never paid for is a ride
+      // nobody is dispatched to, and leaving the customer on this screen with
+      // an alert was how that happened.
+      router.push({ pathname: "/checkout", params: { bookingId } });
     } catch (e) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed");
+      setError(e instanceof Error ? e.message : "Could not book that ride");
     } finally {
       setLoading(false);
     }
@@ -56,23 +85,52 @@ export default function RideScreen() {
         onChangeText={setDropoff}
         placeholderTextColor={colors.muted}
       />
-      <View style={styles.fare}>
-        <Text style={styles.fareLabel}>Estimated fare</Text>
-        <Text style={styles.fareValue}>R {estimate.toFixed(2)}</Text>
-      </View>
-      <Pressable style={styles.btn} onPress={() => void book()} disabled={loading}>
+      {error ? (
+        <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+
+      {quote ? (
+        <View style={styles.fare}>
+          {/* The server's number, for this route. Not an estimate, and not this
+              app's opinion -- confirming charges exactly this. */}
+          <Text style={styles.fareLabel}>Your fare</Text>
+          <Text style={styles.fareValue}>R {(quote.totalCents / 100).toFixed(2)}</Text>
+          <Text style={styles.fareDetail}>
+            {quote.distanceKm.toFixed(1)} km · about {Math.round(quote.durationMin)} min
+          </Text>
+        </View>
+      ) : null}
+
+      <Pressable
+        style={styles.btn}
+        onPress={() => void (quote ? book() : getQuote())}
+        disabled={loading || !pickup.trim() || !dropoff.trim()}
+        accessibilityRole="button"
+      >
         {loading ? (
           <ActivityIndicator color="#000" />
         ) : (
-          <Text style={styles.btnText}>Confirm ride</Text>
+          <Text style={styles.btnText}>{quote ? "Confirm ride" : "Get a fare"}</Text>
         )}
       </Pressable>
+
+      {quote ? (
+        <Pressable onPress={() => setQuote(null)} accessibilityRole="button" style={styles.change}>
+          <Text style={styles.changeText}>Change the trip</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, padding: 16 },
+  error: { color: colors.danger, fontSize: 14, marginTop: 12 },
+  fareDetail: { color: colors.muted, fontSize: 13, marginTop: 4 },
+  change: { alignItems: "center", paddingVertical: 14, minHeight: 48, justifyContent: "center" },
+  changeText: { color: colors.muted, fontSize: 15 },
   sub: { color: colors.muted, marginBottom: 20 },
   label: { color: colors.muted, marginBottom: 6, fontSize: 13 },
   input: {
