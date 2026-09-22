@@ -65,24 +65,50 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **908 tests pass.** `npm test`
+- **931 tests pass** on the branch behind PR #18 (927 on `main` after #16
+  and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
   scrolls past with them.
 - **Build clean.** `npm run build`
 - **Mobile: 16/16 screens render.** `cd mobile && npm run smoke:screens`
-  (needs `npx expo start --web --port 8081 --clear` running in another shell)
+  (needs `npx expo start --web --port 8081 --clear` running in another shell).
+  **Point the app away from production when you run it:** start the bundler
+  with `EXPO_PUBLIC_API_URL=http://127.0.0.1:59999` (a closed port) or a local
+  API. The app's default is `https://nowww.co.za`, so without this the feed
+  screen passes or fails on whether production answers — a sandbox that
+  cannot reach it reports 15/16 for a tree that is 16/16. CI does this now.
+  Run `npm ci` in `mobile/` first if `npm ls expo` reports "invalid": a stale
+  `node_modules` tests versions the lockfile no longer names.
 - **No schema drift.**
 
 ### Production readiness right now
 
     curl -s https://nowww.co.za/api/health | python3 -m json.tool
 
-Reads `readinessStatus: BLOCKED`, for one reason: **no signed Paystack webhook
-has ever reached the deployment.** It clears itself the moment one arrives.
+Measured from the owner's phone at 20:31 UTC on 22 September, after #16
+deployed and the seven pending migrations were applied:
+`readinessStatus: BLOCKED`, for two reasons, both setup rather than code:
 
-Also true and separately tracked: no OTP channel is configured, and the
-Paystack key in production is a test key.
+1. **The recovery sweep has never run.** `CRON_SECRET` is set in production,
+   but no scheduler calls the workers yet. The owner's external scheduler
+   (cron-job.org) got 401 all evening; the likeliest cause is that the
+   deployment predates the secret's last change. PR #18 makes the 401 say
+   which of four causes it is.
+2. **No signed Paystack webhook has ever arrived.** Clears itself on the
+   first one; a test-mode payment proves it before live keys.
+
+Advisory, not blocking: no OTP channel, a test Paystack key (correct until
+Paystack activates the account), and no email sign-in ever completed.
+
+**Two Vercel projects deploy this repository.** `nowww-enterprise` serves
+`nowww.co.za` and is the only one that matters. `nowww-enterprise-aj6e` is an
+accidental second import that serves nothing and doubles every push against
+the free plan's 100-deployments-a-day limit. The owner was advised to
+disconnect its Git integration, compare its variables with the live project,
+and delete it once nothing is missing. Set variables on the live project,
+and **redeploy after every change** — a variable takes effect only on a new
+deployment.
 
 ---
 
@@ -132,9 +158,10 @@ The two gates that matter:
 |---|---|---|
 | **Paystack Transfers on the live account** | Separate approval from accepting payments; often off by default. Without it nobody gets paid. | **Days — start first** |
 | Live Paystack keys + webhook URL `https://nowww.co.za/api/webhooks/paystack` | Clears `readinessStatus: BLOCKED` | Minutes |
-| **Custom SMTP in Supabase** | The built-in sender is rate limited to a few an hour and not for production. Failure is silent. The Zoho account on this domain can do it. | Under an hour |
+| **Custom SMTP in Supabase** | The built-in sender is rate limited to a few an hour and not for production. Failure is silent. Zoho's free plan likely has no SMTP; Resend's free tier works with DNS records on `send.` and `resend._domainkey.` that do not touch the Zoho MX. | Under an hour |
 | Supabase email templates → `token_hash` | `docs/CUSTOMER_LOGIN.md` has the change and the reason | Minutes |
-| GitHub secrets `NOWWW_APP_URL`, `NOWWW_CRON_SECRET` | The recovery sweep has run 82+ times and done nothing every time — both unset, job exits immediately. It recovers stuck transfers. | Minutes |
+| **An external scheduler** calling `/api/cron/recovery` and `/api/cron/push` every 5 minutes with `Authorization: Bearer <CRON_SECRET>` | The sweep recovers stuck transfers and lapsed offers. **Not** the GitHub workflow: the repository is private, and five-minute runs cost ~8,600 Actions minutes a month against ~2,000 included, which would stop CI too. `docs/PILOT.md` step 4. | Minutes — in progress 22 Sep |
+| ~~Database migrations~~ | **Done 22 Sep, 20:26 UTC**, through the migration workflow: seven additive migrations, schema matches the datamodel. `docs/MIGRATION_BASELINE.md`. | — |
 | `ADMIN_EMAILS` — a named operator | Somebody must approve documents and create payout recipients daily | Decision |
 | Expo account (`eas init`) | No device build without it. `cd mobile && npm run preflight:build` reports it. | Minutes |
 | Meta Business verification | WhatsApp layer is written and unwired. Nothing in the pilot depends on it. | Weeks — start anyway |
@@ -184,6 +211,12 @@ it is derived rather than written down.
   Real onboarding dies here if the bucket policies are wrong.
 - **`OPERATOR` role separation.** Operators currently use admin access. This
   is an auth boundary — per constraint 7, ask before changing it.
+- **Merchants cannot add product photos.** Description and aisle are now
+  merchant-editable (form and CSV import, through `validateProduct`);
+  `imageUrl` is still written only by seed scripts. Accepting a typed URL
+  would make the storefront load images from anywhere a merchant pointed it,
+  so this wants uploads to storage NOWWW controls — the same pattern
+  documents already use. A decision before twenty merchants, not a field.
 - **`assetlinks.json`** cannot be written until a first EAS build is signed,
   so Android app links open a browser until then.
 - ~~**`/api/health` advertises two notification types nothing emits.**~~
@@ -268,7 +301,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 908 tests, node:test
+    npm test                      # 931 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -295,7 +328,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 908 passing, a clean build, and 16/16
+to work here" and confirming you see 931 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.
