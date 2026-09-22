@@ -63,6 +63,14 @@ export default function RootLayout() {
         }}
       >
         <Tabs.Screen
+          name="checkout"
+          options={{
+            title: "Payment",
+            // Reached from an order, not browsed to.
+            href: null,
+          }}
+        />
+        <Tabs.Screen
           name="account"
           options={{
             title: "Your account",

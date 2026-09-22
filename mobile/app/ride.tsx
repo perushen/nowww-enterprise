@@ -6,7 +6,6 @@ import {
   Pressable,
   StyleSheet,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { router } from "expo-router";
 import { colors } from "../src/theme";
@@ -58,10 +57,10 @@ export default function RideScreen() {
       // The price travels in the token, so what is charged is what was shown.
       const { bookingId } = await confirmRide(quote.token);
       setQuote(null);
-      Alert.alert("Ride booked", `Ref ${bookingId.slice(0, 12)}…`, [
-        { text: "Orders", onPress: () => router.push("/orders") },
-        { text: "OK" },
-      ]);
+      // Straight to payment. A booked ride that is never paid for is a ride
+      // nobody is dispatched to, and leaving the customer on this screen with
+      // an alert was how that happened.
+      router.push({ pathname: "/checkout", params: { bookingId } });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not book that ride");
     } finally {

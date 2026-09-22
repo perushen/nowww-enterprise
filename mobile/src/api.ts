@@ -114,9 +114,27 @@ export async function getBooking(id: string) {
   return data.booking;
 }
 
+/**
+ * Open a payment for an order.
+ *
+ * Reaching the server anonymously was the worst of the unauthenticated calls,
+ * because the server scopes the booking to the caller -- an unauthenticated
+ * checkout is one that cannot prove the order is yours.
+ *
+ * `url` is the provider's hosted page. The amount is never sent from here: the
+ * server prices the booking it already holds, so nothing this app says can
+ * change what is charged.
+ */
+export type CheckoutOpened = {
+  mode: "paystack" | "stripe" | "demo" | "proposal" | string;
+  url?: string;
+  reference?: string;
+  testMode?: boolean;
+  notice?: string;
+};
+
 export async function checkout(bookingId: string) {
-  // Money. This one reaching the server anonymously was the worst of them.
-  return request<{ mode: string; url?: string; booking?: unknown }>("/api/checkout", {
+  return request<CheckoutOpened>("/api/checkout", {
     method: "POST",
     body: JSON.stringify({ bookingId }),
   });
