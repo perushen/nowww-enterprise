@@ -198,12 +198,21 @@ it is derived rather than written down.
   emitted and eleven advertised, because the list is the booking lifecycle
   rather than every message the platform sends.
 
-  Still open beside it: `liveNotifications` carries four permanently-`true`
-  booleans (`inAppPolling`, `toastFanout`, `paymentAlerts`, `merchantAck`),
-  and the comment above them says everything remaining in that object is
-  derived. It is not. The two that a source check can settle are now asserted;
-  the two client-side ones are not, and a grep would prove nothing about
-  them.
+  **The four booleans beside it are also closed, and they were worse.**
+  `inAppPolling`, `toastFanout`, `paymentAlerts` and `merchantAck` were all
+  hardcoded `true`, and `scripts/pilot-ready.ts` gated on all four at
+  **blocker** severity under the label "Live notification stack declared". A
+  blocker gate reading four constants cannot fail, so the go/no-go tool
+  reported the notification stack as verified on a deployment that had never
+  notified anybody. They are replaced by `lib/notification-receipt.ts`, which
+  counts rows the way `paystackWebhookProven` and `emailSignInProven` do. The
+  two that were claims about a browser are gone rather than faked from the
+  server.
+
+  **This means `npm run pilot:ready` now reports one more blocker, correctly.**
+  `health.live_notify` fails until something has actually been sent, and it
+  clears on the first real order — the same moment Gate A clears, because that
+  order notifies the customer, the merchant and nearby Generals.
 - **The radius scale is defined and bypassed.** `--radius-xl` and
   `--radius-2xl` are used twice and once respectively; components reach for
   Tailwind's own scale instead — `rounded-lg` 18 times, `rounded-xl` 26,

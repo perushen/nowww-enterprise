@@ -96,27 +96,48 @@ test("the lifecycle array is types, not prose", () => {
 });
 
 /**
- * The booleans beside the array are the same shape of claim, so the two that a
- * source check can actually settle are settled here. `inAppPolling` and
- * `toastFanout` are client behaviours and are deliberately left alone rather
- * than asserted by a grep that would prove nothing.
+ * The booleans that used to sit beside the array are gone, and this is the
+ * tripwire that keeps them gone.
+ *
+ * `inAppPolling`, `toastFanout`, `paymentAlerts` and `merchantAck` were all
+ * hardcoded `true`, and `scripts/pilot-ready.ts` gated on all four at blocker
+ * severity. A blocker reading constants cannot fail, so the go/no-go tool
+ * reported the notification stack as verified on a deployment that had never
+ * notified anybody. They are replaced by `lib/notification-receipt.ts`, which
+ * counts rows.
  */
-test("the payment and merchant claims beside it have code behind them", () => {
-  assert.ok(
-    /paymentAlerts:\s*true/.test(healthSource),
-    "health no longer claims paymentAlerts — update this test",
-  );
-  assert.ok(
-    isEmittedAnywhere("PAYMENT_RECEIVED") && isEmittedAnywhere("PAYMENT_FAILED"),
-    "health claims paymentAlerts, but the payment notification types are not emitted",
-  );
+test("health does not publish hardcoded notification capability claims", () => {
+  for (const claim of ["inAppPolling", "toastFanout", "paymentAlerts", "merchantAck"]) {
+    assert.ok(
+      !new RegExp(`${claim}:\\s*(true|false)`).test(healthSource),
+      `health publishes ${claim} as a constant again. A capability claim nobody ` +
+        "can falsify reads as verified; derive it from rows the way " +
+        "lib/notification-receipt.ts does, or do not publish it.",
+    );
+  }
+});
 
-  assert.ok(
-    /merchantAck:\s*true/.test(healthSource),
-    "health no longer claims merchantAck — update this test",
-  );
-  assert.ok(
-    isEmittedAnywhere("MERCHANT_ACCEPTED") && isEmittedAnywhere("MERCHANT_READY"),
-    "health claims merchantAck, but the merchant acknowledgement types are not emitted",
+test("the notification types the evidence counts are types something emits", () => {
+  const receiptPath = new URL("../lib/notification-receipt.ts", import.meta.url).pathname;
+  const receipt = readFileSync(receiptPath, "utf8");
+  const counted = [...receipt.matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]);
+  assert.ok(counted.length > 0, "the receipt module counts no notification types");
+
+  // The receipt module is itself under lib/, so its own literals are in the
+  // corpus and would satisfy the search. An earlier version of this test could
+  // not fail for that reason — found by adding a phantom type and watching
+  // nothing happen, which is the whole argument for breaking a guard on purpose.
+  const elsewhere = files
+    .filter((file) => !file.endsWith(HEALTH_ROUTE) && file !== receiptPath)
+    .map((file) => readFileSync(file, "utf8"));
+  const emittedOutsideReceipt = (type: string) =>
+    elsewhere.some((source) => new RegExp(`["']${type}["']`).test(source));
+
+  const phantom = counted.filter((type) => !emittedOutsideReceipt(type));
+  assert.deepEqual(
+    phantom,
+    [],
+    `lib/notification-receipt.ts looks for ${phantom.join(", ")}, which nothing emits. ` +
+      "Evidence gathered on a type that is never written is evidence that can never arrive.",
   );
 });

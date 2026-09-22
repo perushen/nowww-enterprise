@@ -149,20 +149,34 @@ async function main() {
     flags.ai === true,
     `ai=${flags.ai}`,
   );
+  /**
+   * This gate used to read four booleans that were hardcoded `true` in the
+   * health endpoint, under the label "declared". It could not fail, which made
+   * it worse than absent: it reported the notification stack as verified on a
+   * deployment that had never notified anybody.
+   *
+   * It now reads rows. It fails until something has actually been sent, and it
+   * clears on the first real order — the same moment Gate A in docs/PILOT.md
+   * clears, because that order is what notifies the customer, the merchant and
+   * nearby Generals.
+   */
   gate(
     "health.live_notify",
     "blocker",
-    "Live notification stack declared",
-    live.inAppPolling === true &&
-      live.toastFanout === true &&
-      live.paymentAlerts === true &&
-      live.merchantAck === true,
-    JSON.stringify({
-      poll: live.inAppPolling,
-      toast: live.toastFanout,
-      pay: live.paymentAlerts,
-      ack: live.merchantAck,
-    }),
+    "A notification has actually been sent",
+    live.proven === true,
+    live.proven === true
+      ? `last at ${live.lastAt}`
+      : "nothing has been sent from this deployment yet",
+  );
+  gate(
+    "health.payment_alerts",
+    "pilot",
+    "A customer has been told about a payment",
+    live.paymentAlertLastAt !== null,
+    live.paymentAlertLastAt
+      ? `last at ${live.paymentAlertLastAt}`
+      : "no payment notification has been sent yet",
   );
   gate(
     "health.no_ozow",

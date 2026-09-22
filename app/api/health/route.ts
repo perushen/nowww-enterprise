@@ -8,6 +8,7 @@ import { rewardsConfig } from "@/lib/rewards/config";
 import { deliveryHealth } from "@/lib/push/queue";
 import { lastWebhookAt } from "@/lib/webhook-receipt";
 import { lastEmailSignInAt } from "@/lib/auth/sign-in-receipt";
+import { notificationEvidence } from "@/lib/notification-receipt";
 import { otpChannelsAvailable } from "@/lib/messaging/otp-delivery";
 
 export const runtime = "nodejs";
@@ -90,6 +91,19 @@ export async function GET() {
     if (seen) emailSignInLastAt = seen.toISOString();
   }
   const emailSignInProven = emailSignInLastAt !== null;
+
+  /**
+   * Whether this deployment has ever told anybody anything.
+   *
+   * These four were `inAppPolling`, `toastFanout`, `paymentAlerts` and
+   * `merchantAck`, all hardcoded `true`, and pilot-ready gated on all four at
+   * blocker severity. A blocker reading constants cannot fail. The two that
+   * were claims about a browser are gone rather than faked from the server;
+   * the two that were claims about notifications are now counted from rows.
+   */
+  const notifications = db === "up"
+    ? await notificationEvidence()
+    : { proven: false, lastAt: null, paymentAlertLastAt: null, merchantAckLastAt: null, pushDeliveredLastAt: null };
 
   const SWEEP_STALE_MINUTES = 120;
   let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean } =
@@ -210,10 +224,9 @@ export async function GET() {
     emailSignInProven,
     emailSignInLastAt,
     liveNotifications: {
-      inAppPolling: true,
-      toastFanout: true,
-      paymentAlerts: true,
-      merchantAck: true,
+      // Derived from rows. `proven` is false until something has actually been
+      // sent, which is the honest state of a deployment nobody has ordered from.
+      ...notifications,
       // The booking lifecycle, not every notification type: chat, support and
       // OTP messages are deliberately absent. Asserted in tests/health-claims.mts,
       // because an operator reads this as a description of the system, and the
