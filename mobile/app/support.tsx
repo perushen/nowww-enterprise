@@ -5,6 +5,7 @@ import {
 import { useFocusEffect } from "expo-router";
 import { colors } from "../src/theme";
 import { openSupportCase, supportCases, type SupportCase } from "../src/api";
+import { SAFETY_NOTICE } from "../src/safety";
 
 /**
  * Raising a support case, and reading your own.
@@ -12,7 +13,9 @@ import { openSupportCase, supportCases, type SupportCase } from "../src/api";
  * The safety notice is the server's own words and is shown before the form,
  * not after it. Somebody in real trouble must not have to read a support form
  * to find out that this is not how to get help -- which is also why the
- * agent's safety check runs before its model and before identity.
+ * agent's safety check runs before its model and before identity. Until the
+ * server's words arrive, or if they cannot, the app's own copy is shown: the
+ * emergency numbers must not depend on a connection.
  *
  * Categories come from the server too. A list hard-coded here would drift from
  * the ones the server accepts, and the failure would look like a bug in the
@@ -82,7 +85,7 @@ export default function SupportScreen() {
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} tintColor={colors.primary} />}
     >
       {/* Before the form, deliberately. */}
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      <Text style={styles.notice}>{notice ?? SAFETY_NOTICE}</Text>
 
       <View style={styles.card}>
         <Text style={styles.heading}>Open a case</Text>

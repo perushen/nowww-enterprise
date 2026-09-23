@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **955 tests pass** on the branch behind PR #19 (931 on `main` after #18,
+- **958 tests pass** on the branch behind PR #19 (931 on `main` after #18,
   which carried #16 and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -235,6 +235,17 @@ it is derived rather than written down.
   `reachFetch`, for a route reached before sign-in) fixes it, and
   `connectionLostMessage` in `lib/store.ts` is the wording.
   `components/portals/register-form.tsx` is imported by nothing.
+- ~~**The emergency numbers depended on a request succeeding.**~~ **Closed.**
+  The support page's "call 10111 (police) or 10177 (ambulance)" arrived only in
+  the `/api/support` response, so the web page showed no numbers signed out or
+  offline, and the app showed none offline — the moments they matter most.
+  The wording now lives in `lib/safety-notice.ts` (no server imports), the web
+  page renders it from the bundle with the numbers as `tel:` links, the
+  signed-out view carries the emergency line, and the app falls back to a
+  bundled copy (`mobile/src/safety.ts`) that `tests/support.mts` holds equal to
+  the server's. Proven in Chromium against the old and new page: signed out
+  and offline, old showed no number, new shows both, tappable. The app's
+  fallback is proven by typecheck and test only, not on a device.
 - **Product photos are built and not yet live.** Merchants upload from
   `/merchant` into a public `product-images` bucket, under their own folder;
   the server checks the object exists and writes an `imageUrl` it built
@@ -330,7 +341,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 955 tests, node:test
+    npm test                      # 958 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -357,7 +368,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 955 passing, a clean build, and 16/16
+to work here" and confirming you see 958 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

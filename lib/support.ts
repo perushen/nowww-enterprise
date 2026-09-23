@@ -15,15 +15,7 @@ export const CATEGORIES = [
   "SAFETY", "LOST_ITEM", "INCORRECT_ORDER", "APP_PROBLEM", "OTHER",
 ] as const;
 
-/**
- * What NOWWW is not.
- *
- * A safety report must never read as though help is being dispatched. The
- * platform can escalate to an operator; it cannot send an ambulance, and saying
- * otherwise could get someone hurt.
- */
-export const SAFETY_NOTICE =
-  "NOWWW is not an emergency service. If anyone is in immediate danger, call 10111 (police) or 10177 (ambulance) now. This report goes to a NOWWW operator, who may take time to respond.";
+export { SAFETY_NOTICE } from "@/lib/safety-notice";
 
 /**
  * Severity the platform assigns, not the reporter.
