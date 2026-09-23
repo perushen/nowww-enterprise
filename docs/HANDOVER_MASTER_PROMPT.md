@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **983 tests pass** (963 on `main` after #19 merged on 23 September).
+- **984 tests pass** (963 on `main` after #19 merged on 23 September).
   `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -233,7 +233,15 @@ change money movement, dispatch rules or auth first, each proven in a browser.
   waiting", and each order is named in words from `lib/merchant-orders.ts`
   ("Paid — waiting for you to accept", "Not paid yet — do not prepare",
   "Ready — waiting for the General"). Proven in Chromium with a local store
-  and a paid order, including accepting from the banner.
+  and a paid order, including accepting from the banner. **The app's merchant
+  screen** had the same raw labels, offered "Start preparing" on unpaid orders
+  (which the server refuses), and never refreshed on its own — a merchant
+  watching it never saw a new order arrive. It now polls every 10 s while
+  open, lists waiting orders first under "A paid order is waiting for you",
+  uses the same wording through `mobile/src/merchant-orders.ts` (a
+  byte-for-byte copy the tests hold equal), and starts only paid orders.
+  Proven by typecheck, tests and the screen smoke only — the app cannot be
+  signed into here.
 
 ## Where the documents are
 
@@ -446,7 +454,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 983 tests, node:test
+    npm test                      # 984 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -473,7 +481,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 983 passing, a clean build, and 16/16
+to work here" and confirming you see 984 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

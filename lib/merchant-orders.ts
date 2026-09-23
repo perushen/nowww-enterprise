@@ -8,6 +8,10 @@
  * tab in the background had no sign of it at all. An order left waiting is
  * flagged to the operator after NOWWW_MERCHANT_RESPONSE_SECONDS; the customer
  * has already paid.
+ *
+ * No imports, so the app carries it too: mobile/src/merchant-orders.ts is a
+ * byte-for-byte copy (the app cannot import from outside mobile/), and
+ * tests/merchant-orders.mts fails if the two differ. Change this, then copy it.
  */
 
 export type MerchantOrder = {

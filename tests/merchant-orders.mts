@@ -54,3 +54,18 @@ test("the portal puts waiting orders first and in the tab", async () => {
   assert.match(page, /<title>\{merchantTabTitle\(waiting\.length\)\}<\/title>/);
   assert.doesNotMatch(page, /\{d\.type\} · \{d\.merchantStatus \|\| d\.status\}/, "raw status codes are back");
 });
+
+test("the app names orders the same way, refreshes by itself, and starts only paid orders", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  assert.equal(read("../mobile/src/merchant-orders.ts"), read("../lib/merchant-orders.ts"),
+    "mobile/src/merchant-orders.ts has drifted from lib/merchant-orders.ts -- copy it again");
+
+  const app = read("../mobile/app/merchant.tsx");
+  // It loaded on opening or a pull only, so a new paid order never appeared.
+  assert.match(app, /setInterval\(\(\) => void load\(\), POLL_MS\)/, "the app no longer refreshes while open");
+  assert.match(app, /const sorted = \[\.\.\.waiting, \.\.\.orders\.filter/, "waiting orders are no longer first");
+  assert.match(app, /\{merchantOrderLabel\(item\)\}/, "raw status codes are back");
+  // "Start preparing" on an unpaid order only invited the server's refusal.
+  assert.match(app, /item\.merchantStatus === "PENDING" && !waitingForMerchant\(item\) \? undefined/);
+});
