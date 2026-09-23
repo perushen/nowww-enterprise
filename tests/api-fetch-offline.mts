@@ -55,3 +55,18 @@ test("the two wordings match the mobile app's", async () => {
   assert.ok(mobile.includes(connectionLostMessage("GET")));
   assert.ok(mobile.includes(connectionLostMessage("POST")));
 });
+
+test("the tracking page keeps the order on screen when a poll cannot connect", async () => {
+  // Measured in Chromium on 23 September: with the network cut, one failed
+  // 10-second poll replaced the whole order -- the handover code included --
+  // with "This request is unavailable. Sign in with the account that placed
+  // it". The page is open at the door, which is where signal drops. A failed
+  // connection must mark the view stale, never clear it; only a refusal from
+  // the server may say the order is unavailable.
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../app/track/[id]/page.tsx", import.meta.url), "utf8");
+  const connect = /res = await apiFetch\(`\/api\/bookings\/\$\{id\}`[^;]*\);\s*\} catch \{([\s\S]*?)\n\s*\}/.exec(page);
+  assert.ok(connect, "the booking poll no longer separates a failed connection from a refusal");
+  assert.match(connect[1], /setOffline\(true\)/);
+  assert.doesNotMatch(connect[1], /setBooking\(null\)/, "a dropped connection clears the order again");
+});

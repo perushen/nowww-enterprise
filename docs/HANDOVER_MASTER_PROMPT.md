@@ -65,8 +65,8 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **931 tests pass** on the branch behind PR #18 (927 on `main` after #16
-  and #17). `npm test`
+- **946 tests pass** on the branch behind PR #19 (931 on `main` after #18,
+  which carried #16 and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
   scrolls past with them.
@@ -215,12 +215,14 @@ it is derived rather than written down.
 - **Some web screens still show the browser's own words on a lost
   connection** ("Failed to fetch", "Load failed"). The shared `apiFetch` and
   the pay button now say something a person can act on, proven offline in a
-  browser before and after; 59 direct `fetch` calls in 32 files, mostly
-  `/admin`, do not go through `apiFetch` and were deliberately not swept in
-  one change. Moving a screen onto `apiFetch` fixes it; `connectionLostMessage`
-  in `lib/store.ts` is the wording. Separately, `/track/[id]` calls the API
-  without the demo identity, so it only works with a real Supabase session —
-  a local-demo limitation, not a production one.
+  browser before and after. The customer-facing screens — order tracking,
+  orders, credits and chat — now go through `apiFetch` too, and the tracking
+  page keeps the order (and its handover code) on screen when a poll cannot
+  connect, instead of replacing it with "This request is unavailable"; proven
+  offline in a browser against the old and new code. The remaining direct
+  `fetch` calls are mostly `/admin`, onboarding and sign-in, and were
+  deliberately not swept in one change; moving a screen onto `apiFetch` fixes
+  it, and `connectionLostMessage` in `lib/store.ts` is the wording.
 - **Product photos are built and not yet live.** Merchants upload from
   `/merchant` into a public `product-images` bucket, under their own folder;
   the server checks the object exists and writes an `imageUrl` it built
@@ -316,7 +318,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 931 tests, node:test
+    npm test                      # 946 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -343,7 +345,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 931 passing, a clean build, and 16/16
+to work here" and confirming you see 946 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

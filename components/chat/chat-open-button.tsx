@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/store";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, MessageSquare } from "lucide-react";
@@ -33,7 +34,7 @@ export function ChatOpenButton({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/chat", {
+      const res = await apiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bookingId, kind }),

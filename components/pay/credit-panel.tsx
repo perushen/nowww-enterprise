@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/store";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,7 @@ export function CreditPanel({ bookingId, onChange }: { bookingId: string; onChan
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/rewards/redeem?bookingId=${encodeURIComponent(bookingId)}`, { cache: "no-store" });
+    const res = await apiFetch(`/api/rewards/redeem?bookingId=${encodeURIComponent(bookingId)}`, { cache: "no-store" });
     if (!res.ok) return;
     setSnapshot((await res.json()) as Snapshot);
   }, [bookingId]);
@@ -52,7 +53,7 @@ export function CreditPanel({ bookingId, onChange }: { bookingId: string; onChan
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/rewards/redeem", {
+      const res = await apiFetch("/api/rewards/redeem", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bookingId, creditCents }),
@@ -72,7 +73,7 @@ export function CreditPanel({ bookingId, onChange }: { bookingId: string; onChan
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/rewards/redeem?bookingId=${encodeURIComponent(bookingId)}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/rewards/redeem?bookingId=${encodeURIComponent(bookingId)}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not remove your credit");
       await load();
