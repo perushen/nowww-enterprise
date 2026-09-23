@@ -16,6 +16,12 @@
  * send names a template and supplies its variables; free text is not an option
  * this file offers, because it would fail at the provider in exactly the case
  * that matters -- reaching somebody who has not written in first.
+ *
+ * The one exception is a reply. When somebody writes in, WhatsApp opens a
+ * 24-hour window in which the business may answer in its own words, and that
+ * is the only thing `sendWhatsAppReply` is for: answering a message that has
+ * just arrived. It is not a way to start a conversation, and Meta refuses it
+ * outside the window, which is reported as unreachable rather than retried.
  */
 
  type WhatsAppVerdict = {
@@ -94,6 +100,48 @@ export async function sendWhatsAppTemplate(input: TemplateSend): Promise<WhatsAp
     });
   }
 
+  return deliver({
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to,
+    type: "template",
+    template: {
+      name: input.template,
+      language: { code: input.language || "en" },
+      ...(components.length ? { components } : {}),
+    },
+  });
+}
+
+/**
+ * The most a reply may carry: Meta refuses a text body over 4,096 characters.
+ * Anything longer is cut rather than refused, because an answer that arrives
+ * shortened is better than one that never arrives. The replies composed for
+ * Noah are kept far shorter than this; it is a ceiling, not a target.
+ */
+export const WHATSAPP_REPLY_LIMIT = 4096;
+
+/** Answer a message somebody has just sent, in plain text. */
+export async function sendWhatsAppReply(input: { phone: string; text: string }): Promise<WhatsAppVerdict> {
+  if (!whatsappConfigured()) return refused("WhatsApp is not configured on this deployment");
+  const to = whatsappNumber(input.phone);
+  if (!to) return unreachable("the number could not be read as a WhatsApp destination");
+  const body = input.text.trim();
+  if (!body) return refused("there was nothing to send");
+
+  return deliver({
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to,
+    type: "text",
+    // A link in the reply is to this platform; a preview card of it adds
+    // nothing a person on a slow connection wants to download.
+    text: { body: body.slice(0, WHATSAPP_REPLY_LIMIT), preview_url: false },
+  });
+}
+
+/** One request to Meta, read into a verdict that holds neither the number nor the text. */
+async function deliver(payload: Record<string, unknown>): Promise<WhatsAppVerdict> {
   let response: Response;
   try {
     response = await fetch(
@@ -104,17 +152,7 @@ export async function sendWhatsAppTemplate(input: TemplateSend): Promise<WhatsAp
           Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN!.trim()}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
-          to,
-          type: "template",
-          template: {
-            name: input.template,
-            language: { code: input.language || "en" },
-            ...(components.length ? { components } : {}),
-          },
-        }),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(TIMEOUT_MS),
         cache: "no-store",
         redirect: "error",

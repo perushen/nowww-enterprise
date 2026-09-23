@@ -39,7 +39,7 @@ function unconfigured() {
   delete process.env.WHATSAPP_ACCESS_TOKEN;
 }
 
-const { whatsappNumber, sendWhatsAppTemplate } = await import("../lib/messaging/whatsapp");
+const { whatsappNumber, sendWhatsAppTemplate, sendWhatsAppReply, WHATSAPP_REPLY_LIMIT } = await import("../lib/messaging/whatsapp");
 const { deliverOtp, otpDeliveryConfigured } = await import("../lib/messaging/otp-delivery");
 
 const NUMBER = "+27821234567";
@@ -145,4 +145,48 @@ test("the transport writes nothing to a log, because everything it holds is sens
     "a log call was added to a file that holds phone numbers and one-time codes");
   const delivery = readFileSync(new URL("../lib/messaging/otp-delivery.ts", import.meta.url).pathname, "utf8");
   assert.equal(/console\./.test(delivery), false, "a log call was added to the delivery layer");
+});
+
+/**
+ * Noah's replies. Free text is allowed only as an answer inside the window a
+ * customer's own message opens, which is the one thing this send is used for.
+ */
+test("a reply goes out as plain text to the number that wrote in, without a link preview", async () => {
+  configured();
+  calls = [];
+  reply = { status: 200, payload: { messages: [{ id: "wamid.r" }] } };
+  const result = await sendWhatsAppReply({ phone: "27821234567", text: "  Hi, I'm Noah.  " });
+  assert.equal(result.ok, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.type, "text");
+  assert.equal(calls[0].body.to, "27821234567");
+  assert.deepEqual(calls[0].body.text, { body: "Hi, I'm Noah.", preview_url: false });
+});
+
+test("a reply longer than Meta accepts is cut, not refused", async () => {
+  configured();
+  calls = [];
+  reply = { status: 200, payload: {} };
+  await sendWhatsAppReply({ phone: NUMBER, text: "x".repeat(WHATSAPP_REPLY_LIMIT + 500) });
+  assert.equal((calls[0].body.text as { body: string }).body.length, WHATSAPP_REPLY_LIMIT);
+});
+
+test("nothing is sent when there is nothing to say, or nowhere to say it", async () => {
+  configured();
+  calls = [];
+  assert.equal((await sendWhatsAppReply({ phone: NUMBER, text: "   " })).ok, false);
+  assert.equal((await sendWhatsAppReply({ phone: "12", text: "hello" })).unreachable, true);
+  unconfigured();
+  assert.equal((await sendWhatsAppReply({ phone: NUMBER, text: "hello" })).ok, false);
+  assert.equal(calls.length, 0, "a reply was sent with nothing to say, no number or no configuration");
+});
+
+test("a reply outside the customer's window is unreachable, and its failure names nobody", async () => {
+  configured();
+  // 131047: more than 24 hours since the customer last wrote. Retrying cannot help.
+  reply = { status: 400, payload: { error: { code: 131047, message: `Re-engagement message to ${NUMBER}` } } };
+  const result = await sendWhatsAppReply({ phone: NUMBER, text: "Your order is ready" });
+  assert.equal(result.unreachable, true);
+  assert.equal(result.retryable, false);
+  assert.equal(JSON.stringify(result).includes("821234567"), false, "the number leaked into the verdict");
 });
