@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **975 tests pass** (963 on `main` after #19 merged on 23 September).
+- **977 tests pass** (963 on `main` after #19 merged on 23 September).
   `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -206,6 +206,12 @@ change money movement, dispatch rules or auth first, each proven in a browser.
   numbers on the phone, with no request. The home page already greeted by
   time. Returning-user greetings ("your previous order is complete") need a
   signed-in orders read and are not built.
+- **§13 "General" explained on first exposure — done.** `lib/terms.ts` holds
+  the directive's wording ("an independent driver and delivery partner"),
+  shown on `/ride`, on the tracking page's driver card (assigned and not), and
+  in the home page's recruitment link, now "Drive or deliver as a General".
+  `components/home/offerings-grid.tsx` has a tab labelled "General" meaning
+  everyday items — a collision with the role — but is imported by nothing.
 
 ## Where the documents are
 
@@ -418,7 +424,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 975 tests, node:test
+    npm test                      # 977 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -445,7 +451,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 975 passing, a clean build, and 16/16
+to work here" and confirming you see 977 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

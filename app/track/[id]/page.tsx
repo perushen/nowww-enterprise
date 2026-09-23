@@ -24,6 +24,7 @@ import { Money } from "@/components/ui/money";
 import { asPlace, formatRelative } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { apiFetch, useSession } from "@/lib/store";
+import { GENERAL_MEANS } from "@/lib/terms";
 
 type Booking = {
   id: string;
@@ -395,10 +396,11 @@ export default function TrackPage() {
                     {booking.driver.vehicle}
                     {isOutside ? " · Outside now" : ""}
                   </p>
+                  <p className="text-xs text-muted">Your General: {GENERAL_MEANS}.</p>
                 </div>
               ) : (
                 <p className="border-t border-foreground/10 pt-3 text-muted">
-                  No General has been assigned yet.
+                  No General has been assigned yet. A General is {GENERAL_MEANS}.
                 </p>
               )}
               {/* Messaging keeps the conversation on NOWWW, where support and the
