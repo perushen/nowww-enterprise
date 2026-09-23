@@ -12,6 +12,7 @@ import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
 import { momentFor } from "@/lib/context";
 import { useSession } from "@/lib/store";
 import { GENERAL_MEANS } from "@/lib/terms";
+import { ActiveOrder } from "@/components/home/active-order";
 
 const categories = [{ icon: ShoppingBag, name: "Food & groceries", detail: "A little less on your list.", href: "/explore", color: "peach" }, { icon: Car, name: "Rides", detail: "Your next place to be.", href: "/ride", color: "blue" }, { icon: Heart, name: "Beauty & care", detail: "Everyday essentials.", href: "/explore/beauty", color: "rose" }, { icon: Package, name: "Send a parcel", detail: "From here to there.", href: "/order?type=DELIVERY", color: "mint" }];
 
@@ -70,6 +71,8 @@ export function IntentHome() {
     {locationOpen && <form className="location-sheet surface-panel" onSubmit={(e) => { e.preventDefault(); if (location.trim()) { setProfile({ city: location.trim() }); setSaved(true); setLocationOpen(false); } }}><label htmlFor="home-location">Where should we look?</label><div className="flex gap-2"><input className="input-field" id="home-location" value={location} onChange={(e) => setLocation(e.target.value)} required placeholder="Enter a city or area" /><button className="action-primary">Save</button></div><button type="button" className="location-chip mt-3" disabled={locating} onClick={() => { setLocating(true); setLocateNote(""); void locateDevice().then(found => { setLocation(found.area || found.address); setProfile({ location: { lat: found.lat, lng: found.lng, label: found.area || found.address } }); setLocateNote(found.area ? "" : "We could not name your area, so the full address is shown. Edit it if you prefer."); }).catch(e => setLocateNote(e instanceof LocateError ? e.message : locateMessage("unavailable"))).finally(() => setLocating(false)); }}><Crosshair size={13} aria-hidden />{locating ? "Locating…" : "Use my location"}</button>{locateNote && <p role="status" className="text-sm text-muted">{locateNote}</p>}<p className="text-sm text-muted">We use this to show the stores that can deliver to you.</p></form>}
 
     <section className={"home-heading fade-up" + (working ? " is-working" : "")}><h1>What do you need<br /><span>done?</span></h1><p>Anything. Anytime. Anywhere. <br />You bring the need. Noah brings the solution.</p></section>
+
+    <ActiveOrder />
 
     <section className={"intent-layout fade-up-delay" + (working ? " is-working" : "")} aria-label="Plan with Noah">
       <div className={"intent-panel" + (working ? " is-working" : "")} ref={workspace}>

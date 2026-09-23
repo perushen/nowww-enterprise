@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **984 tests pass** (963 on `main` after #19 merged on 23 September).
+- **987 tests pass** (963 on `main` after #19 merged on 23 September).
   `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -242,6 +242,17 @@ change money movement, dispatch rules or auth first, each proven in a browser.
   byte-for-byte copy the tests hold equal), and starts only paid orders.
   Proven by typecheck, tests and the screen smoke only — the app cannot be
   signed into here.
+- **§8/§10/§15 a returning customer sees their order first.** The home page
+  said nothing about an order in progress. A line above Noah now reads, for
+  example, "Your order · Ref 6YVWE7 — Payment is waiting. — Track this
+  order", with the directive's precise states from
+  `lib/customer-order-status.ts` ("The store is preparing your order", "A
+  General has accepted your ride", never "Done"). It shows only an answer
+  scoped to the customer (`scope: "self"`) and never the handover code.
+  Locally, `/api/bookings` answers even a signed-in customer with the demo
+  operator view unless `ADMIN_REQUIRE_AUTH=true` is set on the dev server, so
+  the line only appears locally with that set; production has no operator
+  view for customers.
 
 ## Where the documents are
 
@@ -454,7 +465,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 984 tests, node:test
+    npm test                      # 987 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -481,7 +492,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 984 passing, a clean build, and 16/16
+to work here" and confirming you see 987 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.
