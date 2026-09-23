@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **961 tests pass** on the branch behind PR #19 (931 on `main` after #18,
+- **962 tests pass** on the branch behind PR #19 (931 on `main` after #18,
   which carried #16 and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -272,9 +272,18 @@ it is derived rather than written down.
   leaving the phone. The server's check stays first in the route (it only
   answers; it records nothing, so nothing is lost by not asking it). Proven
   in Chromium, old against new; `tests/safety-and-context.mts` holds the
-  order. **The mobile app's Noah is not yet fixed and is worse:** it renders
-  only the reply text of a safety answer, not its call buttons, so it says
-  "call for help first" and shows no number even online (`mobile/app/index.tsx`).
+  order. **The mobile app's Noah was worse, and is fixed the same way:** it
+  rendered only the reply text of a safety answer, so even online it said
+  "call the police now" and showed no number. It now renders the call
+  buttons (`tel:` via `Linking`), and `askNoah` answers a danger message
+  before any request using `mobile/src/safety-check.ts`, a byte-for-byte copy
+  of `lib/safety.ts` (the app cannot import from outside `mobile/`; the test
+  fails if they differ, so edit `lib/safety.ts` and copy it). Proven in the
+  app's web render, old against new: offline, old sent a request and showed
+  only the connection error; online, old showed the sentence and no number;
+  new shows "Call the police · 10111" and "Emergency from a mobile · 112" with
+  no request. Not yet pressed on a device, and "Share my location" is not
+  built in the app.
 - **Product photos are built and not yet live.** Merchants upload from
   `/merchant` into a public `product-images` bucket, under their own folder;
   the server checks the object exists and writes an `imageUrl` it built
@@ -370,7 +379,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 961 tests, node:test
+    npm test                      # 962 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -397,7 +406,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 961 passing, a clean build, and 16/16
+to work here" and confirming you see 962 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

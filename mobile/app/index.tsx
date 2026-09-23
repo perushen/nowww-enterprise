@@ -10,6 +10,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Linking,
 } from "react-native";
 import { router } from "expo-router";
 import { colors, intents } from "../src/theme";
@@ -158,6 +159,30 @@ export default function HomeScreen() {
           <View style={styles.card}>
             <Text style={styles.result}>{proposal.reply}</Text>
 
+            {/* A safety answer is its numbers. This screen used to show only the
+                sentence -- "call for help first" -- and no number to call. Each
+                button dials the real service; sharing a location is on the web
+                and not built here yet. */}
+            {proposal.safety ? (
+              <View style={styles.safety} accessibilityRole="alert">
+                {proposal.safety.actions.map((action) =>
+                  action.kind === "call" ? (
+                    <Pressable
+                      key={action.number}
+                      style={styles.call}
+                      onPress={() => void Linking.openURL(`tel:${action.number}`)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${action.label}, ${action.number}`}
+                    >
+                      <Text style={styles.callText}>{action.label} · {action.number}</Text>
+                      <Text style={styles.callDetail}>{action.detail}</Text>
+                    </Pressable>
+                  ) : null,
+                )}
+                <Text style={styles.safetyNotice}>{proposal.safety.notice}</Text>
+              </View>
+            ) : null}
+
             {proposal.products.length ? (
               <View style={styles.picks}>
                 {proposal.products.map((p) => (
@@ -284,6 +309,14 @@ const styles = StyleSheet.create({
   },
   result: { color: colors.text, fontSize: 14, lineHeight: 20 },
   error: { color: colors.danger, fontSize: 14 },
+  safety: { gap: 8, marginTop: 12 },
+  call: {
+    minHeight: 48, justifyContent: "center", backgroundColor: colors.danger,
+    borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14,
+  },
+  callText: { color: "#000", fontWeight: "700", fontSize: 16 },
+  callDetail: { color: "#000", fontSize: 12, marginTop: 2 },
+  safetyNotice: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 },
   cta: {
     marginTop: 14,
     backgroundColor: colors.primary,

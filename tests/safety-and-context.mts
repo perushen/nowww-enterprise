@@ -116,3 +116,24 @@ test("Noah answers a person in danger before any request, so it works offline", 
   const route = readFileSync(new URL("../app/api/agent/order/route.ts", import.meta.url), "utf8");
   assert.ok(route.indexOf("detectSafety(message)") < route.indexOf("commerceCatalogue("), "the server's check no longer runs first");
 });
+
+test("the app answers a person in danger with numbers to call, with or without signal", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  // The app cannot import from outside mobile/, so it carries a copy of the
+  // check; a copy that drifts would answer different sentences differently.
+  assert.equal(read("../mobile/src/safety-check.ts"), read("../lib/safety.ts"),
+    "mobile/src/safety-check.ts has drifted from lib/safety.ts -- copy it again");
+
+  const api = read("../mobile/src/api.ts");
+  const ask = api.slice(api.indexOf("export async function askNoah"));
+  assert.ok(ask.indexOf("detectSafety(message)") > 0, "askNoah no longer checks for danger");
+  assert.ok(ask.indexOf("detectSafety(message)") < ask.indexOf('publicFetch("/api/agent/order"'),
+    "askNoah asks the server before checking for danger");
+
+  // The screen used to render only the reply text: "call for help first",
+  // and no number to call.
+  const screen = read("../mobile/app/index.tsx");
+  assert.match(screen, /proposal\.safety\.actions\.map/);
+  assert.match(screen, /Linking\.openURL\(`tel:\$\{action\.number\}`\)/);
+});
