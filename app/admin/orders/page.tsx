@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 type Booking = {
   id: string;
@@ -33,7 +34,7 @@ export default function AdminOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/bookings");
+      const res = await apiFetch("/api/bookings");
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load");
       setBookings(data.bookings ?? []);

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 /**
  * Conversations, for an operator.
@@ -46,7 +47,7 @@ export default function AdminChatPage() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/admin/chat${flaggedOnly ? "?flagged=true" : ""}`, { cache: "no-store" });
+    const res = await apiFetch(`/api/admin/chat${flaggedOnly ? "?flagged=true" : ""}`, { cache: "no-store" });
     const payload = await res.json();
     if (!res.ok) throw new Error(payload.error || "Could not load conversations");
     setRows(payload.conversations ?? []);
@@ -71,7 +72,7 @@ export default function AdminChatPage() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/chat/${id}`, { cache: "no-store" });
+      const res = await apiFetch(`/api/admin/chat/${id}`, { cache: "no-store" });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || "Could not open that conversation");
       setOpen(payload.conversation as Thread);

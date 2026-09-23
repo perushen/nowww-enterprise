@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 type UserRow = {
   id: string;
@@ -29,7 +30,7 @@ export default function AdminUsersPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/users", { cache: "no-store" });
+      const res = await apiFetch("/api/users", { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
       setUsers(data.users ?? []);

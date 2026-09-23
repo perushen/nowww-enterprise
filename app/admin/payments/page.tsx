@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 type PaymentEvent = {
   id: string;
@@ -135,7 +136,7 @@ export default function AdminPaymentsPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   const fetchReport = useCallback(async () => {
-    const res = await fetch("/api/admin/payments", { cache: "no-store" });
+    const res = await apiFetch("/api/admin/payments", { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load reconciliation");
     setReport(data);
@@ -174,7 +175,7 @@ export default function AdminPaymentsPage() {
     setBusy(id + action);
     setError(null);
     try {
-      const res = await fetch("/api/admin/payments", {
+      const res = await apiFetch("/api/admin/payments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, action, note: notes[id] || "" }),

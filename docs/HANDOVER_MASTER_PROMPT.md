@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **959 tests pass** on the branch behind PR #19 (931 on `main` after #18,
+- **960 tests pass** on the branch behind PR #19 (931 on `main` after #18,
   which carried #16 and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -235,10 +235,22 @@ it is derived rather than written down.
   threw an uncaught "Failed to fetch"; new code re-sent it on the next poll and
   the row was marked). `tests/api-fetch-offline.mts` lists every
   customer-facing screen moved so far and fails if one calls `fetch` directly
-  again. The remaining direct `fetch` calls are
-  mostly `/admin` and sign-in, and were
-  deliberately not swept in one change; moving a screen onto `apiFetch` (or
-  `reachFetch`, for a route reached before sign-in) fixes it, and
+  again. Every operator screen followed
+  (`app/admin`, `components/admin`), which matters most on Send payout: "Failed
+  to fetch" there reads as a failure and invites a second press, where the
+  shared wording says we cannot tell and to check first. Measured: approvals
+  and payouts lists offline, old "Failed to fetch", new the plain message; the
+  payout Send itself was not pressed in a browser, because the local data has
+  nobody with a balance. A test walks both admin folders, so a new admin screen
+  is covered without being listed. What still calls `fetch` directly, and
+  why: sign-in and `/auth/complete` (auth flow, left alone deliberately);
+  `checkout-button.tsx` (maps the failure itself, with a payment-specific
+  message); `storefront.tsx`, `use-explore-data.ts`, `address-search.tsx` and
+  `use-noah.ts` (public or aborting reads — worth moving next);
+  `live-map.tsx` (needs a Mapbox token to prove, and a lost poll there clears
+  the driver pin, which should instead be marked stale); the tech brief;
+  the push worker (runs outside the page). Moving a screen onto `apiFetch`
+  (or `reachFetch`, for a route reached before sign-in) fixes it, and
   `connectionLostMessage` in `lib/store.ts` is the wording.
   `components/portals/register-form.tsx` is imported by nothing.
 - ~~**The emergency numbers depended on a request succeeding.**~~ **Closed.**
@@ -347,7 +359,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 959 tests, node:test
+    npm test                      # 960 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -374,7 +386,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 959 passing, a clean build, and 16/16
+to work here" and confirming you see 960 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

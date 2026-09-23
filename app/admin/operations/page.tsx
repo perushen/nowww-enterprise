@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 type Driver = {
   name: string | null;
@@ -88,7 +89,7 @@ export default function AdminOperationsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchReport = useCallback(async () => {
-    const res = await fetch("/api/admin/operations", { cache: "no-store" });
+    const res = await apiFetch("/api/admin/operations", { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load live operations");
     setReport(data);

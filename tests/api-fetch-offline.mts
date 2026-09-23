@@ -126,3 +126,21 @@ test("customer-facing screens go through the shared fetch", async () => {
     assert.doesNotMatch(source, /(^|[^A-Za-z.])fetch\(/m, `${path} calls fetch directly`);
   }
 });
+
+test("no operator screen calls fetch directly", async () => {
+  // The operator approves applicants and sends payouts from these screens. On
+  // a lost connection "Failed to fetch" after pressing Send reads like a
+  // failure, and the natural response is to press it again; the shared wording
+  // says we cannot tell and to check first. Walks the folders, so a new admin
+  // screen is covered without being listed.
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const root = new URL("..", import.meta.url).pathname;
+  const walk = (dir: string): string[] => readdirSync(join(root, dir), { withFileTypes: true })
+    .flatMap((e) => e.isDirectory() ? walk(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []);
+  const files = [...walk("app/admin"), ...walk("components/admin")];
+  assert.ok(files.length >= 15, `only ${files.length} admin files found; the walk is broken`);
+  for (const path of files) {
+    assert.doesNotMatch(readFileSync(join(root, path), "utf8"), /(^|[^A-Za-z.])fetch\(/m, `${path} calls fetch directly`);
+  }
+});

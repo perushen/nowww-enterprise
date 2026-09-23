@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ExternalLink, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 /**
  * The documents behind one application, opened on demand.
@@ -75,7 +76,7 @@ export function ApplicationDocuments({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/approvals/documents?actor=${actor}&id=${encodeURIComponent(id)}`, {
+      const res = await apiFetch(`/api/admin/approvals/documents?actor=${actor}&id=${encodeURIComponent(id)}`, {
         cache: "no-store",
       });
       const data = await res.json();
