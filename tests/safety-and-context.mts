@@ -97,3 +97,43 @@ test("an ordinary day offers four to six intents and nothing invented", () => {
   assert.equal(upcomingOccasion(new Date("2026-09-15T05:30:00Z")), undefined);
   for (const intent of plain.intents) assert.doesNotMatch(intent, /trending|popular|rain|springbok/i);
 });
+
+test("Noah answers a person in danger before any request, so it works offline", async () => {
+  // Measured in Chromium with the agent route cut off: "someone is following
+  // me" got "I couldn't reach the marketplace just then" and no number. The
+  // server's check only answers -- it records nothing -- so the page runs the
+  // same check on the same string first and never waits on the network.
+  const { readFileSync } = await import("node:fs");
+  const hook = readFileSync(new URL("../components/agent/use-noah.ts", import.meta.url), "utf8");
+  const check = hook.indexOf("detectSafety(message)");
+  const request = hook.indexOf('apiFetch("/api/agent/order"');
+  assert.ok(check > 0 && request > 0, "the check or the request is gone");
+  assert.ok(check < request, "the safety check runs after the request again");
+  assert.match(hook.slice(check, request), /safetyResponse\(danger\)[\s\S]*return;/, "a safety message still goes on to the network");
+  assert.match(hook.slice(request, request + 400), /body: JSON\.stringify\(\{\s*message,/, "the page checks a different string from the one the server checks");
+
+  // And the server still checks too, for the app and anything else that calls it.
+  const route = readFileSync(new URL("../app/api/agent/order/route.ts", import.meta.url), "utf8");
+  assert.ok(route.indexOf("detectSafety(message)") < route.indexOf("commerceCatalogue("), "the server's check no longer runs first");
+});
+
+test("the app answers a person in danger with numbers to call, with or without signal", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  // The app cannot import from outside mobile/, so it carries a copy of the
+  // check; a copy that drifts would answer different sentences differently.
+  assert.equal(read("../mobile/src/safety-check.ts"), read("../lib/safety.ts"),
+    "mobile/src/safety-check.ts has drifted from lib/safety.ts -- copy it again");
+
+  const api = read("../mobile/src/api.ts");
+  const ask = api.slice(api.indexOf("export async function askNoah"));
+  assert.ok(ask.indexOf("detectSafety(message)") > 0, "askNoah no longer checks for danger");
+  assert.ok(ask.indexOf("detectSafety(message)") < ask.indexOf('publicFetch("/api/agent/order"'),
+    "askNoah asks the server before checking for danger");
+
+  // The screen used to render only the reply text: "call for help first",
+  // and no number to call.
+  const screen = read("../mobile/app/index.tsx");
+  assert.match(screen, /proposal\.safety\.actions\.map/);
+  assert.match(screen, /Linking\.openURL\(`tel:\$\{action\.number\}`\)/);
+});

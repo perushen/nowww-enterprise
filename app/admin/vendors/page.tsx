@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 type Vendor = {
   id: string;
@@ -21,7 +22,7 @@ export default function AdminVendorsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/vendors", { cache: "no-store" });
+      const res = await apiFetch("/api/vendors", { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
       setVendors(data.vendors ?? []);

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApplicationDocuments, type Uploads } from "@/components/admin/application-documents";
+import { apiFetch } from "@/lib/store";
 
 type Approval = "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
 
@@ -132,7 +133,7 @@ export default function AdminApprovalsPage() {
   const [access, setAccess] = useState<{ ready: boolean; reason: string | null; sql: string | null } | null>(null);
 
   const apply = useCallback(async () => {
-    const res = await fetch("/api/admin/approvals", { cache: "no-store" });
+    const res = await apiFetch("/api/admin/approvals", { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load the approval queue");
     setMerchants(data.merchants ?? []);
@@ -157,7 +158,7 @@ export default function AdminApprovalsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch("/api/admin/document-access", { cache: "no-store" });
+        const res = await apiFetch("/api/admin/document-access", { cache: "no-store" });
         if (!res.ok) return; // Not being able to ask is not worth a banner of its own.
         const body = await res.json();
         if (!cancelled && body && body.ready === false) setAccess(body);
@@ -199,7 +200,7 @@ export default function AdminApprovalsPage() {
     setBusy(id + action);
     setError(null);
     try {
-      const res = await fetch("/api/admin/approvals", {
+      const res = await apiFetch("/api/admin/approvals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor, id, action, note: notes[id] || "", ...(override ? { override: true } : {}) }),

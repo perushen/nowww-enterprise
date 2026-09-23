@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Bell, BellOff, Loader2, Send, ShieldAlert } from "lucide-react";
@@ -78,7 +79,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
   const readUpTo = useRef<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/chat/${conversationId}`, { cache: "no-store" });
+    const res = await apiFetch(`/api/chat/${conversationId}`, { cache: "no-store" });
     if (res.status === 401) { setSignedOut(true); return; }
     if (res.status === 404) { setMissing(true); return; }
     const data = await res.json();
@@ -122,16 +123,19 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     const newest = thread?.messages.at(-1);
     if (!newest || newest.mine || readUpTo.current === newest.id) return;
     readUpTo.current = newest.id;
-    void fetch(`/api/chat/${conversationId}`, {
+    void apiFetch(`/api/chat/${conversationId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "read" }),
+    }).then((res) => { if (!res.ok) throw new Error(); }).catch(() => {
+      // Not marked, so let the next poll try again rather than believing it was.
+      if (readUpTo.current === newest.id) readUpTo.current = null;
     });
   }, [conversationId, thread?.messages]);
 
   async function loadOlder() {
     if (!thread?.nextBefore) return;
-    const res = await fetch(`/api/chat/${conversationId}?before=${encodeURIComponent(thread.nextBefore)}`, { cache: "no-store" });
+    const res = await apiFetch(`/api/chat/${conversationId}?before=${encodeURIComponent(thread.nextBefore)}`, { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) { setError(data.error || "Could not load earlier messages"); return; }
     setOlder((current) => [...(data.messages as Message[]), ...current]);
@@ -143,7 +147,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`/api/chat/${conversationId}`, {
+      const res = await apiFetch(`/api/chat/${conversationId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -166,15 +170,16 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     const now = Date.now();
     if (now - typedAt.current < 4000) return;
     typedAt.current = now;
-    void fetch(`/api/chat/${conversationId}`, {
+    // Best effort: a missed "typing" is harmless, and not worth an error.
+    void apiFetch(`/api/chat/${conversationId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "typing" }),
-    });
+    }).catch(() => {});
   }
 
   async function setMuted(muted: boolean) {
-    await fetch(`/api/chat/${conversationId}`, {
+    await apiFetch(`/api/chat/${conversationId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: muted ? "mute" : "unmute" }),
@@ -186,7 +191,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     setSending(true);
     setError(null);
     try {
-      const res = await fetch(`/api/chat/${conversationId}/report`, {
+      const res = await apiFetch(`/api/chat/${conversationId}/report`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category: reportSafety ? "SAFETY" : "OTHER", reason: reportReason }),

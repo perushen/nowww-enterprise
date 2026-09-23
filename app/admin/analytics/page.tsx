@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 type Rate = { value: number | null; numerator: number; denominator: number; note?: string };
 
@@ -66,7 +67,7 @@ export default function AdminAnalyticsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchReport = useCallback(async () => {
-    const res = await fetch("/api/admin/analytics", { cache: "no-store" });
+    const res = await apiFetch("/api/admin/analytics", { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load analytics");
     setReport(data);

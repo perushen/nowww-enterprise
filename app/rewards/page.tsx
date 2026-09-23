@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Gift, Loader2, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/site/app-shell";
+import { apiFetch } from "@/lib/store";
 
 /**
  * What you have earned, what it is worth, and when it runs out.
@@ -59,7 +60,7 @@ export default function RewardsPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/rewards", { cache: "no-store" });
+    const res = await apiFetch("/api/rewards", { cache: "no-store" });
     if (res.status === 401) { setSignedOut(true); return; }
     const payload = await res.json();
     if (!res.ok) throw new Error(payload.error || "Could not load your rewards");
@@ -86,7 +87,7 @@ export default function RewardsPage() {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch("/api/rewards/referral", {
+      const res = await apiFetch("/api/rewards/referral", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),

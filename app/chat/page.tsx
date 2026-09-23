@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/store";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2, MessageSquare } from "lucide-react";
@@ -49,7 +50,7 @@ export default function ChatInboxPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/chat", { cache: "no-store" });
+    const res = await apiFetch("/api/chat", { cache: "no-store" });
     if (res.status === 401) { setSignedOut(true); return; }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load your messages");

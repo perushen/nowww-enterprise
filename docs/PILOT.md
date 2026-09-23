@@ -12,7 +12,7 @@ relationships instead of forty.
 
 ## Before anybody is invited
 
-Steps 2 to 5 must be done before anyone is invited. Step 1 has the longest
+Steps 2 to 6 must be done before anyone is invited. Step 1 has the longest
 lead time, so it is started first even though it blocks nothing until the
 first payout is due.
 
@@ -115,6 +115,18 @@ set their address.
 
 > **Check:** that person can open `https://nowww.co.za/admin/approvals` and
 > somebody else cannot.
+
+### 6. Storage for product photos
+
+Run **Actions → Apply Supabase policies** with mode `status`, then `apply` and
+the confirmation it asks for. It applies every file in `supabase/migrations/`,
+each safe to run twice, and 005 adds the public `product-images` bucket and
+the rule that a merchant may only upload into their own folder. It needs the
+`SUPABASE_DB_URL` secret in the repository's `production` environment.
+
+> **Check:** the workflow's final check reports no `product_images_` problem.
+> Then add a photo to a product on `/merchant` and open the storefront: the
+> photo shows. Until 005 is applied, "Add photo" fails at the upload step.
 
 ---
 
@@ -232,12 +244,11 @@ online because the app confused him will not appear in any of the above.
 ## Known and deliberately not done yet
 
 - ~~**Bulk catalogue import.**~~ Built: a CSV import on `/merchant`, all or
-  nothing, with optional `description` and `aisle` columns. **Photos are the
-  gap:** a merchant cannot add one at all — `imageUrl` is set only by seed
-  scripts. Doing it properly means uploading to storage NOWWW controls rather
-  than accepting any URL, so a storefront never loads images from somewhere a
-  merchant typed. That is a decision to make before twenty merchants, not a
-  quick field.
+  nothing, with optional `description` and `aisle` columns. **Photos** are
+  added one product at a time on `/merchant` ("Add photo" under each product),
+  uploaded to NOWWW's own storage and never taken as a typed URL. They need
+  `supabase/migrations/005_product_images_storage.sql` applied first — see
+  step 6 below.
 - **WhatsApp.** Transport, webhook and Noah's turn handler are written and
   unwired, waiting on Meta Business verification. Nothing in the pilot
   depends on it. Start the verification anyway — the lead time is the reason.

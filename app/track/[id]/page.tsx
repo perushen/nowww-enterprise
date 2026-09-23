@@ -23,7 +23,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Money } from "@/components/ui/money";
 import { asPlace, formatRelative } from "@/lib/utils";
 import { cn } from "@/lib/utils";
-import { useSession } from "@/lib/store";
+import { apiFetch, useSession } from "@/lib/store";
 
 type Booking = {
   id: string;
@@ -72,6 +72,13 @@ export default function TrackPage() {
   const [copied, setCopied] = useState(false);
   const lastStatus = useRef("");
   const [updated, setUpdated] = useState("");
+  /**
+   * True while polls are failing to reach the server at all. The last booking
+   * stays on screen: this page is open at the door, with the handover code on
+   * it, which is exactly where signal drops -- and a dropped poll used to wipe
+   * the whole order and tell the customer to sign in with another account.
+   */
+  const [offline, setOffline] = useState(false);
   const [outsideBanner, setOutsideBanner] = useState(false);
 
   useEffect(() => {
@@ -79,8 +86,16 @@ export default function TrackPage() {
     let cancelled = false;
 
     async function load() {
+      let res: Response;
       try {
-        const res = await fetch(`/api/bookings/${id}`, { cache: "no-store" });
+        res = await apiFetch(`/api/bookings/${id}`, { cache: "no-store" });
+      } catch {
+        // No answer at all. Keep what the customer already has; say it is stale.
+        if (!cancelled) { setOffline(true); setLoading(false); }
+        return;
+      }
+      if (!cancelled) setOffline(false);
+      try {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Not found");
         if (!cancelled) {
@@ -110,7 +125,7 @@ export default function TrackPage() {
     if (!booking) return;
     setCancelling(true);
     try {
-      const res = await fetch(`/api/bookings/${booking.id}/cancel`, {
+      const res = await apiFetch(`/api/bookings/${booking.id}/cancel`, {
         method: "POST",
       });
       const data = await res.json();
@@ -127,7 +142,7 @@ export default function TrackPage() {
     if (!booking) return;
     setOtpBusy(true);
     try {
-      const res = await fetch(`/api/bookings/${booking.id}/otp`, {
+      const res = await apiFetch(`/api/bookings/${booking.id}/otp`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -176,6 +191,11 @@ export default function TrackPage() {
     <AppShell>
       <div id="main-content" className="container-app max-w-2xl py-6 sm:py-8">
         <h1 className="text-3xl my-5">Your request</h1>
+        {offline && booking && (
+          <p role="status" className="mb-3 text-sm text-danger">
+            No connection. Showing what we last knew{updated ? ` at ${updated}` : ""}; this will update when you are back online.
+          </p>
+        )}
         {updated && booking && <p className="text-xs text-muted mb-5">Status last checked at {updated}. Location freshness is shown separately on the map.</p>}
         <Link
           href="/orders"
@@ -188,6 +208,12 @@ export default function TrackPage() {
         {loading && (
           <div className="flex justify-center py-20">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        )}
+
+        {offline && !booking && !error && (
+          <div className="card-surface p-6 text-center text-sm text-danger" role="alert">
+            No connection. Your order will appear here when you are back online.
           </div>
         )}
 

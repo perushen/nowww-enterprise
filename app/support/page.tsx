@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, LifeBuoy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmergencyText } from "@/components/support/emergency-notice";
+import { EMERGENCY_LINE, SAFETY_NOTICE } from "@/lib/safety-notice";
+import { apiFetch } from "@/lib/store";
 
 type Message = { id: string; authorType: string; body: string; createdAt: string };
 
@@ -29,7 +32,6 @@ const LABELS: Record<string, string> = {
 export default function SupportPage() {
   const [cases, setCases] = useState<Case[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
-  const [safetyNotice, setSafetyNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [signedOut, setSignedOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export default function SupportPage() {
   const [reply, setReply] = useState<Record<string, string>>({});
 
   const fetchCases = useCallback(async () => {
-    const res = await fetch("/api/support", { cache: "no-store" });
+    const res = await apiFetch("/api/support", { cache: "no-store" });
     if (res.status === 401) {
       setSignedOut(true);
       return;
@@ -51,7 +53,6 @@ export default function SupportPage() {
     if (!res.ok) throw new Error(data.error || "Could not load your support cases");
     setCases(data.cases ?? []);
     setCategories(data.categories ?? []);
-    setSafetyNotice(data.safetyNotice ?? "");
     setSignedOut(false);
   }, []);
 
@@ -73,7 +74,7 @@ export default function SupportPage() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/support", {
+      const res = await apiFetch("/api/support", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category, subject, body: detail, bookingId: bookingId.trim() || undefined }),
@@ -93,7 +94,7 @@ export default function SupportPage() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/support", {
+      const res = await apiFetch("/api/support", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ caseId, body: reply[caseId] ?? "" }),
@@ -122,6 +123,8 @@ export default function SupportPage() {
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <h1 className="text-2xl font-bold">Support</h1>
         <p className="mt-2 text-muted">Sign in to open a support case or read your existing ones.</p>
+        {/* Signed out is not a reason to withhold the numbers that matter most. */}
+        <p className="mt-6 text-sm text-danger" role="note"><EmergencyText text={EMERGENCY_LINE} /></p>
         <Button className="mt-6" onClick={() => { window.location.href = "/auth/sign-in?next=%2Fsupport"; }}>
           Sign in
         </Button>
@@ -141,10 +144,11 @@ export default function SupportPage() {
         </p>
       </header>
 
-      {/* Shown before the form, not after submitting, because by then it is too late. */}
-      {category === "SAFETY" && safetyNotice ? (
+      {/* Shown before the form, not after submitting, because by then it is too
+          late -- and from the bundle, not the server, so no connection is needed. */}
+      {category === "SAFETY" ? (
         <p className="rounded-xl border border-danger/40 bg-danger/[0.06] p-4 text-sm text-danger" role="alert">
-          {safetyNotice}
+          <EmergencyText text={SAFETY_NOTICE} />
         </p>
       ) : null}
 

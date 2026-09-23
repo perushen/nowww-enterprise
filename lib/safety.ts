@@ -13,6 +13,11 @@
  *
  * NOWWW does not dispatch police, ambulance or security. Nothing here claims to.
  * It puts the real numbers one press away and says plainly what it cannot do.
+ *
+ * Pure, with no imports, so the web page runs it before asking the server and
+ * the app carries it too: mobile/src/safety-check.ts is a byte-for-byte copy,
+ * because the app cannot import from outside mobile/. tests/safety-and-context
+ * .mts fails if the two differ, so change this file and copy it.
  */
 
  type SafetyLevel = "emergency" | "unsafe";

@@ -296,3 +296,39 @@ test("references are readable aloud and do not repeat", () => {
   }
   assert.ok(seen.size > 495, "references should not collide in a small sample");
 });
+
+test("the emergency numbers reach the screen without a request succeeding", async () => {
+  // They arrived only in the /api/support response, so the web page showed no
+  // numbers when it could not load (offline) or would not (signed out), and the
+  // app showed none offline. Those are the moments they matter.
+  const { readFileSync } = await import("node:fs");
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+  const page = read("../app/support/page.tsx");
+  assert.doesNotMatch(page, /safetyNotice/, "the web page reads the notice from the server again");
+  assert.match(page, /category === "SAFETY" \? \(/, "the safety notice is conditional on something besides the category");
+  const signedOut = page.slice(page.indexOf("if (signedOut)"), page.indexOf("return (", page.indexOf("if (signedOut)") + 30));
+  assert.match(signedOut, /EMERGENCY_LINE/, "the signed-out view no longer gives the emergency numbers");
+
+  const app = read("../mobile/app/support.tsx");
+  assert.match(app, /\{notice \?\? SAFETY_NOTICE\}/, "the app shows nothing until the server answers again");
+});
+
+test("the app's bundled notice is the server's, word for word", async () => {
+  const { readFileSync } = await import("node:fs");
+  const app = readFileSync(new URL("../mobile/src/safety.ts", import.meta.url), "utf8");
+  assert.ok(app.includes(JSON.stringify(SAFETY_NOTICE)), "mobile/src/safety.ts has drifted from lib/safety-notice.ts");
+});
+
+test("the numbers in the notice can be dialled from a phone", async () => {
+  const React = (await import("react")).default;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { EmergencyText } = await import("../components/support/emergency-notice.js");
+  const { EMERGENCY_NUMBERS } = await import("../lib/safety-notice");
+  const html = renderToStaticMarkup(React.createElement(EmergencyText, { text: SAFETY_NOTICE }));
+  for (const { number } of EMERGENCY_NUMBERS) assert.match(html, new RegExp(`<a href="tel:${number}"[^>]*>${number}</a>`));
+  // Linking changes nothing a person reads.
+  assert.equal(html.replace(/<[^>]+>/g, ""), SAFETY_NOTICE);
+  // And the numbers are South Africa's.
+  assert.deepEqual(EMERGENCY_NUMBERS.map((e) => e.number), ["10111", "10177"]);
+});

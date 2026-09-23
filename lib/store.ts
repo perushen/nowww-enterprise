@@ -156,11 +156,46 @@ export const useSession = create<SessionState>()(
   ),
 );
 
+/**
+ * What a person is told when the request never got an answer.
+ *
+ * `fetch` rejects on a dropped connection with the browser's own words --
+ * "Failed to fetch" in Chrome, "Load failed" in Safari, "NetworkError when
+ * attempting to fetch resource." in Firefox -- and screens that show
+ * `error.message` showed exactly that. A read changed nothing, so trying again
+ * is safe. Anything else may have reached the server before the reply was
+ * lost, so the person is told to check rather than told it failed: "it did not
+ * go through" is a guess, and a wrong one duplicates an order. Same wording as
+ * the mobile app's publicFetch (mobile/src/request.ts).
+ */
+export function connectionLostMessage(method = "GET") {
+  return method.toUpperCase() === "GET"
+    ? "No connection. Check your signal and try again."
+    : "Could not reach NOWWW, so we cannot tell whether that went through. Check before trying again.";
+}
+
+/**
+ * `fetch`, except that a lost connection is reported in words a person can act
+ * on rather than the browser's own ("Failed to fetch", "Load failed"). Sends no
+ * identity of its own: for routes that must be reached before there is one,
+ * such as registration.
+ */
+export async function reachFetch(input: string, init: RequestInit = {}) {
+  try {
+    return await fetch(input, init);
+  } catch (err) {
+    // A caller that aborted on purpose keeps its AbortError, so it can tell a
+    // cancel from a failure.
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new Error(connectionLostMessage(init.method));
+  }
+}
+
 /** Authenticated fetch with demo identity headers */
 export async function apiFetch(input: string, init: RequestInit = {}) {
   const headers = {
     ...useSession.getState().authHeaders(),
     ...(init.headers as Record<string, string> | undefined),
   };
-  return fetch(input, { ...init, headers });
+  return reachFetch(input, { ...init, headers });
 }

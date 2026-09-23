@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 type Message = {
   id: string; authorType: string; body: string; internal: boolean; createdAt: string;
@@ -40,7 +41,7 @@ export default function AdminSupportPage() {
   const [showResolved, setShowResolved] = useState(false);
 
   const fetchQueue = useCallback(async (resolved: boolean) => {
-    const res = await fetch(`/api/admin/support${resolved ? "?status=RESOLVED" : ""}`, { cache: "no-store" });
+    const res = await apiFetch(`/api/admin/support${resolved ? "?status=RESOLVED" : ""}`, { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load the support queue");
     setReport(data);
@@ -76,7 +77,7 @@ export default function AdminSupportPage() {
     setBusy(caseId + action);
     setError(null);
     try {
-      const res = await fetch("/api/admin/support", {
+      const res = await apiFetch("/api/admin/support", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ caseId, action, body: drafts[caseId] ?? "", ...extra }),

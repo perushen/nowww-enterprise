@@ -65,8 +65,8 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **931 tests pass** on the branch behind PR #18 (927 on `main` after #16
-  and #17). `npm test`
+- **963 tests pass** on the branch behind PR #19 (931 on `main` after #18,
+  which carried #16 and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
   scrolls past with them.
@@ -159,6 +159,7 @@ The two gates that matter:
 | **Paystack Transfers on the live account** | Separate approval from accepting payments; often off by default. Without it nobody gets paid. | **Days — start first** |
 | Live Paystack keys + webhook URL `https://nowww.co.za/api/webhooks/paystack` | Clears `readinessStatus: BLOCKED` | Minutes |
 | **Custom SMTP in Supabase** | The built-in sender is rate limited to a few an hour and not for production. Failure is silent. Zoho's free plan likely has no SMTP; Resend's free tier works with DNS records on `send.` and `resend._domainkey.` that do not touch the Zoho MX. | Under an hour |
+| **Apply Supabase migration 005** (Actions → Apply Supabase policies, `apply`) | Creates the `product-images` bucket; until then "Add photo" fails at the upload. Needs `SUPABASE_DB_URL` in the `production` environment. `docs/PILOT.md` step 6. | Minutes |
 | Supabase email templates → `token_hash` | `docs/CUSTOMER_LOGIN.md` has the change and the reason | Minutes |
 | **An external scheduler** calling `/api/cron/recovery` and `/api/cron/push` every 5 minutes with `Authorization: Bearer <CRON_SECRET>` | The sweep recovers stuck transfers and lapsed offers. **Not** the GitHub workflow: the repository is private, and five-minute runs cost ~8,600 Actions minutes a month against ~2,000 included, which would stop CI too. `docs/PILOT.md` step 4. | Minutes — in progress 22 Sep |
 | ~~Database migrations~~ | **Done 22 Sep, 20:26 UTC**, through the migration workflow: seven additive migrations, schema matches the datamodel. `docs/MIGRATION_BASELINE.md`. | — |
@@ -211,12 +212,97 @@ it is derived rather than written down.
   Real onboarding dies here if the bucket policies are wrong.
 - **`OPERATOR` role separation.** Operators currently use admin access. This
   is an auth boundary — per constraint 7, ask before changing it.
-- **Merchants cannot add product photos.** Description and aisle are now
-  merchant-editable (form and CSV import, through `validateProduct`);
-  `imageUrl` is still written only by seed scripts. Accepting a typed URL
-  would make the storefront load images from anywhere a merchant pointed it,
-  so this wants uploads to storage NOWWW controls — the same pattern
-  documents already use. A decision before twenty merchants, not a field.
+- **Some web screens still show the browser's own words on a lost
+  connection** ("Failed to fetch", "Load failed"). The shared `apiFetch` and
+  the pay button now say something a person can act on, proven offline in a
+  browser before and after. The customer-facing screens — order tracking,
+  orders, credits and chat — now go through `apiFetch` too, and the tracking
+  page keeps the order (and its handover code) on screen when a poll cannot
+  connect, instead of replacing it with "This request is unavailable"; proven
+  offline in a browser against the old and new code. The page a customer
+  returns to after paying (`/checkout/success`) no longer reports a dropped
+  connection as "Payment not confirmed ... before making another payment" —
+  the words that invite a second charge. It says it could not check, says not
+  to pay again yet, and checks again by itself when the phone is back online
+  (`lib/payment-return.ts`, `tests/payment-return.mts`; proven in Chromium
+  against the old and new page). Registration in all three onboarding flows
+  goes through `reachFetch` — the same plain wording, and deliberately none of
+  `apiFetch`'s demo identity headers, because it runs before there is an
+  account; measured in Chromium, the customer flow said "Failed to fetch"
+  before and the plain message after. Profile, rewards and
+  support followed, and chat's "mark as read" is now retried when it is lost
+  instead of being believed (measured: old code sent it once, lost it, and
+  threw an uncaught "Failed to fetch"; new code re-sent it on the next poll and
+  the row was marked). `tests/api-fetch-offline.mts` lists every
+  customer-facing screen moved so far and fails if one calls `fetch` directly
+  again. Every operator screen followed
+  (`app/admin`, `components/admin`), which matters most on Send payout: "Failed
+  to fetch" there reads as a failure and invites a second press, where the
+  shared wording says we cannot tell and to check first. Measured: approvals
+  and payouts lists offline, old "Failed to fetch", new the plain message; the
+  payout Send itself was not pressed in a browser, because the local data has
+  nobody with a balance. A test walks both admin folders, so a new admin screen
+  is covered without being listed. What still calls `fetch` directly, and
+  why: sign-in and `/auth/complete` (auth flow, left alone deliberately);
+  `checkout-button.tsx` (maps the failure itself, with a payment-specific
+  message); `storefront.tsx`, `use-explore-data.ts` and `address-search.tsx`
+  (public or aborting reads, each already showing its own fixed wording);
+  the tech brief;
+  the push worker (runs outside the page). Moving a screen onto `apiFetch`
+  (or `reachFetch`, for a route reached before sign-in) fixes it, and
+  `connectionLostMessage` in `lib/store.ts` is the wording.
+  `components/portals/register-form.tsx` is imported by nothing.
+- ~~**The emergency numbers depended on a request succeeding.**~~ **Closed.**
+  The support page's "call 10111 (police) or 10177 (ambulance)" arrived only in
+  the `/api/support` response, so the web page showed no numbers signed out or
+  offline, and the app showed none offline — the moments they matter most.
+  The wording now lives in `lib/safety-notice.ts` (no server imports), the web
+  page renders it from the bundle with the numbers as `tel:` links, the
+  signed-out view carries the emergency line, and the app falls back to a
+  bundled copy (`mobile/src/safety.ts`) that `tests/support.mts` holds equal to
+  the server's. Proven in Chromium against the old and new page: signed out
+  and offline, old showed no number, new shows both, tappable. The app's
+  fallback is proven by typecheck and test only, not on a device.
+  **Noah, on the web, now does the same for a person in danger.** "someone is
+  following me" with the agent route unreachable used to get "I couldn't
+  reach the marketplace just then" and no number; the page now runs
+  `detectSafety` on the same string the server checks, before any request,
+  and answers with the call buttons at once — offline, and without the words
+  leaving the phone. The server's check stays first in the route (it only
+  answers; it records nothing, so nothing is lost by not asking it). Proven
+  in Chromium, old against new; `tests/safety-and-context.mts` holds the
+  order. **The mobile app's Noah was worse, and is fixed the same way:** it
+  rendered only the reply text of a safety answer, so even online it said
+  "call the police now" and showed no number. It now renders the call
+  buttons (`tel:` via `Linking`), and `askNoah` answers a danger message
+  before any request using `mobile/src/safety-check.ts`, a byte-for-byte copy
+  of `lib/safety.ts` (the app cannot import from outside `mobile/`; the test
+  fails if they differ, so edit `lib/safety.ts` and copy it). Proven in the
+  app's web render, old against new: offline, old sent a request and showed
+  only the connection error; online, old showed the sentence and no number;
+  new shows "Call the police · 10111" and "Emergency from a mobile · 112" with
+  no request. Not yet pressed on a device, and "Share my location" is not
+  built in the app.
+- ~~**A lost location poll removed the General's pin.**~~ **Closed.** On
+  `/track/[id]` the live map cleared the driver's pin and said location
+  updates were unavailable after one failed poll — at the door, where signal
+  drops. A lost connection now keeps the pin, dimmed, with "No connection.
+  The pin shows where the General was at <time>"; only a refusal from the
+  server clears it. Proven in Chromium with a stand-in for Mapbox (a dummy
+  `pk.` token and an empty style served by the test, which is how the map can
+  be exercised without a real token): old — pin gone; new — pin kept at
+  opacity 0.45 with the time, restored on reconnect; a 403 still clears it.
+- **Product photos are built and not yet live.** Merchants upload from
+  `/merchant` into a public `product-images` bucket, under their own folder;
+  the server checks the object exists and writes an `imageUrl` it built
+  itself, and `validateProduct` still refuses a typed URL. The browser
+  re-encodes every photo first, which strips the location a phone writes into
+  it. Proven: the bucket policies against real PostgreSQL (`verify:rls`,
+  42/42), the routes in `tests/product-images.mts`, and the re-encode in
+  Chromium. **Not yet proven against real Supabase storage**, because
+  `supabase/migrations/005_product_images_storage.sql` has not been applied
+  there — `docs/PILOT.md` step 6. Photos on the mobile merchant screen are
+  not built.
 - **`assetlinks.json`** cannot be written until a first EAS build is signed,
   so Android app links open a browser until then.
 - ~~**`/api/health` advertises two notification types nothing emits.**~~
@@ -301,7 +387,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 931 tests, node:test
+    npm test                      # 963 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -328,7 +414,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 931 passing, a clean build, and 16/16
+to work here" and confirming you see 963 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

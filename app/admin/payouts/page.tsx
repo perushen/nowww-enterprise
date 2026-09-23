@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Banknote, FileText, Loader2, RefreshCw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 /**
  * Paying merchants and Generals.
@@ -89,7 +90,7 @@ export default function AdminPayoutsPage() {
   const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/admin/payouts", { cache: "no-store" });
+    const res = await apiFetch("/api/admin/payouts", { cache: "no-store" });
     const body = await res.json();
     if (!res.ok) throw new Error(body.error || "The payout queue could not be loaded");
     setParties(body.parties ?? []);
@@ -108,7 +109,7 @@ export default function AdminPayoutsPage() {
         // The bank list only exists when the provider is reachable, and a picker
         // is the point: a typed bank code is a wrong bank code.
         if (available && !cancelled) {
-          const res = await fetch("/api/admin/payouts/banks", { cache: "no-store" });
+          const res = await apiFetch("/api/admin/payouts/banks", { cache: "no-store" });
           const body = await res.json();
           if (!cancelled && res.ok) setBanks(body.banks ?? []);
         }
@@ -276,7 +277,7 @@ function PartyCard({
     setBusy(key + "letter");
     setProblem(null);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `/api/admin/approvals/documents?actor=${party.actor}&id=${encodeURIComponent(party.id)}&kind=bank`,
         { cache: "no-store" },
       );
@@ -305,7 +306,7 @@ function PartyCard({
     setProblem(null);
     setResult(null);
     try {
-      const res = await fetch("/api/admin/payouts", {
+      const res = await apiFetch("/api/admin/payouts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -353,7 +354,7 @@ function PartyCard({
     setBusy(key + "pin");
     setProblem(null);
     try {
-      const res = await fetch("/api/admin/payouts/finalize", {
+      const res = await apiFetch("/api/admin/payouts/finalize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reference: awaitingPin.reference, ...(resend ? { resend: true } : { otp: pin.trim() }) }),
@@ -380,7 +381,7 @@ function PartyCard({
     setProblem(null);
     setResult(null);
     try {
-      const res = await fetch("/api/admin/payouts/recipients", {
+      const res = await apiFetch("/api/admin/payouts/recipients", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

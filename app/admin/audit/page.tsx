@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 type AuditEvent = {
   id: string;
@@ -52,7 +53,7 @@ export default function AdminAuditPage() {
     const url = filter
       ? `/api/admin/audit?bookingId=${encodeURIComponent(filter)}`
       : "/api/admin/audit";
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await apiFetch(url, { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load the audit trail");
     setReport(data);

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatZar } from "@/lib/utils";
+import { apiFetch } from "@/lib/store";
 
 type StatsPayload = {
   stats: {
@@ -63,7 +64,7 @@ export default function AdminDashboard() {
       setError(null);
     }
     try {
-      const res = await fetch("/api/stats", { cache: "no-store" });
+      const res = await apiFetch("/api/stats", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to load stats");
       setData(json);

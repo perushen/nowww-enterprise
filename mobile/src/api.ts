@@ -1,6 +1,7 @@
 import Constants from "expo-constants";
 import { publicFetch, request } from "./request";
 import { Platform } from "react-native";
+import { detectSafety, safetyResponse, type SafetyResponse } from "./safety-check";
 
 /**
  * Android emulator reaches host via 10.0.2.2; iOS simulator via localhost.
@@ -333,10 +334,23 @@ export type NoahProposal = {
   needsClarification?: boolean;
   catalogueAvailable?: boolean;
   mode?: string;
+  safety?: SafetyResponse;
 };
 
-/** Anonymous by design: browsing and asking do not need an account. */
-export async function askNoah(message: string) {
+/**
+ * Anonymous by design: browsing and asking do not need an account.
+ *
+ * Somebody in danger is answered here, before any request, with the same
+ * answer the server would give -- the server's check only answers, it records
+ * nothing -- so the emergency numbers need no signal and the words never leave
+ * the phone.
+ */
+export async function askNoah(message: string): Promise<NoahProposal> {
+  const danger = detectSafety(message);
+  if (danger) {
+    const safety = safetyResponse(danger);
+    return { reply: safety.reply, products: [], mode: "safety", safety };
+  }
   const res = await publicFetch("/api/agent/order", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

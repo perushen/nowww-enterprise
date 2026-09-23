@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, RefreshCw, CheckCircle2, Circle, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 type Milestone = {
   id: string;
@@ -30,7 +31,7 @@ export default function MilestonesPage() {
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch("/api/health", { cache: "no-store" });
+      const res = await apiFetch("/api/health", { cache: "no-store" });
       setData(await res.json());
     } finally {
       setLoading(false);

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/store";
 
 /**
  * What the platform is giving away, and the referrals waiting on a person.
@@ -49,7 +50,7 @@ export default function AdminRewardsPage() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/admin/rewards", { cache: "no-store" });
+    const res = await apiFetch("/api/admin/rewards", { cache: "no-store" });
     const payload = await res.json();
     if (!res.ok) throw new Error(payload.error || "Could not load rewards");
     setData(payload as Data);
@@ -73,7 +74,7 @@ export default function AdminRewardsPage() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/rewards", {
+      const res = await apiFetch("/api/admin/rewards", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "referral", referralId, approve, reason: reason[referralId] ?? "" }),

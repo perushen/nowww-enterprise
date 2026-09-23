@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/store";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ListChecks, RefreshCw, LockKeyhole, ArrowRight } from "lucide-react";
@@ -14,10 +15,10 @@ export default function OrdersPage() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState("active");
-  useEffect(() => { let active = true; async function load() { try { const res = await fetch("/api/bookings?take=40", { cache: "no-store" }); const data = await res.json(); if (res.status === 401) { if (active) { setScope("anonymous"); setBookings([]); setError(""); } return; } if (!res.ok) throw new Error(); if (active) { setBookings(data.bookings || []); setScope(data.scope || "self"); setError(""); } } catch { if (active) setError("Your orders couldn’t be refreshed. Please try again."); } finally { if (active) setLoading(false); } } void load(); const timer = setInterval(() => void load(), 10000); return () => { active = false; clearInterval(timer); }; }, [attempt]);
+  useEffect(() => { let active = true; async function load() { try { const res = await apiFetch("/api/bookings?take=40", { cache: "no-store" }); const data = await res.json(); if (res.status === 401) { if (active) { setScope("anonymous"); setBookings([]); setError(""); } return; } if (!res.ok) throw new Error(); if (active) { setBookings(data.bookings || []); setScope(data.scope || "self"); setError(""); } } catch { if (active) setError("Your orders couldn’t be refreshed. Please try again."); } finally { if (active) setLoading(false); } } void load(); const timer = setInterval(() => void load(), 10000); return () => { active = false; clearInterval(timer); }; }, [attempt]);
   async function confirmCollected(id: string) {
     try {
-      const res = await fetch("/api/agent/collected", { method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bookingId:id,confirmed:true}) });
+      const res = await apiFetch("/api/agent/collected", { method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bookingId:id,confirmed:true}) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setAttempt(value=>value+1);
