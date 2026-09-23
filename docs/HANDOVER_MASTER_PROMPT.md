@@ -195,6 +195,12 @@ Getting it wrong is not a UX defect; it is somebody in danger being misled.
 
 ### Directive progress (`docs/PRODUCT_DIRECTIVE.md`)
 
+The four items that change money movement, collect special personal
+information or depend on an unchosen partner — the multi-merchant basket,
+customer memory, Control Room and web search — are set out for the owner's
+decision in `docs/DIRECTIVE_DECISIONS.md`, with a recommendation each. Do not
+start them before that is answered.
+
 Worked in the order the directive's sequencing note allows: items that do not
 change money movement, dispatch rules or auth first, each proven in a browser.
 

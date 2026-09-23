@@ -1,0 +1,131 @@
+# Directive: the four items that need the owner's decision
+
+`docs/PRODUCT_DIRECTIVE.md` asks for four things that are not safe to build
+without a decision, because each changes money movement, collects sensitive
+personal information, or depends on a partner or provider nobody has
+chosen yet. Everything else in the directive is being built in small, proven
+steps (see "Directive progress" in `docs/HANDOVER_MASTER_PROMPT.md`).
+
+Each item below says what the directive asks, what exists today, what it
+would touch, and a recommendation you can answer yes or no to.
+
+---
+
+## 1. One basket across several merchants (§9)
+
+**Asked:** "Get me everything for a curry for 12", split across the stores
+that stock each ingredient, reviewed as one plan, then ordered.
+
+**Today:** checkout takes one merchant at a time, and
+`lib/agent-commerce.ts` refuses more on purpose: *"Checkout supports one
+merchant and category at a time."*
+
+**Two ways to build it:**
+
+| | A. One plan, one checkout per store | B. One payment for everything |
+| --- | --- | --- |
+| What the customer sees | Noah's plan grouped by store, each with its own subtotal, fee and time; "Pay Store 1", then "Pay Store 2" | One "Pay R___" |
+| Money path | **Unchanged.** Each store is an ordinary order | **Changes.** One card charge split across stores; a refund or a store that cannot fill becomes a partial refund |
+| Risk | Low; honest about being several orders | High; touches payouts, refunds and reconciliation |
+| The directive allows it | Yes: "If a true multi-merchant transaction is not yet technically supported, implement a transparent orchestration layer and clearly label the current limitation." | Yes, later |
+
+**Recommendation: A for the pilot, B after it.** A gives the planning and the
+one review screen now, without touching the money path during the one period
+when every payment is being watched by hand.
+
+**Decision needed:** approve A?
+
+---
+
+## 2. Noah remembering the customer (§11)
+
+**Asked:** remember preferences (diet, spice, household size, saved places,
+usual orders), with consent, and let the customer see, change, export and
+delete it.
+
+**Today:** nothing. It needs a new table and a new screen.
+
+**The POPIA point that changes the scope.** Two things on the directive's
+list are *special personal information* under POPIA section 26, which needs
+explicit consent and a stated reason before it may be stored at all:
+
+- **"Allergies"** is health information.
+- **"Halal"** records a religious belief.
+
+**Recommendation.** Build v1 with only what the customer types in themselves:
+- household size
+- spice level
+- vegetarian or not
+- saved places
+- favourite stores
+
+Include "What do you remember about me?", edit, delete and export controls.
+Keep allergies and religious diet out of v1 until the privacy notice covers
+them and explicit consent is designed. Nothing is inferred from orders
+without the customer turning it on.
+
+**Decision needed:** approve that v1 scope? Also, who signs off the privacy
+notice wording? That can be the owner or an adviser.
+
+---
+
+## 3. Control Room (§16)
+
+**Asked:** a paid, verified private safety service, covering:
+- ID-verified customers
+- private security, medical and roadside partners
+- an operator console with case queues, audit and fees
+
+**Today:** the free public part is done. The emergency numbers (10111, 10177,
+112) show on support and in Noah without sign-in, payment or signal, and
+Noah answers danger before anything else. Nothing of the private service
+exists.
+
+**What it depends on, none of which code can supply:**
+- an ID-verification provider
+- response partners (private security in South Africa must be
+  PSIRA-registered)
+- operators on shift for as long as the service is advertised as available
+- fee terms
+- legal review
+
+A safety service that promises help and cannot deliver it is worse than
+none.
+
+**Recommendation:** not in the pilot. Keep the free emergency path, which is
+what the directive says must never wait on payment. Start the partner and
+legal conversations now; the build follows the first signed partner.
+
+**Decision needed:** agree it waits for a partner? Any partners already in
+mind?
+
+---
+
+## 4. Noah searching the web (§6)
+
+**Asked:** Noah answers from the web, and says what he found there versus what
+NOWWW can do.
+
+**Today:** Noah runs on Vertex with no search. Asked to fill a "found on the
+web" section without one, a model makes things up, which the directive
+forbids.
+
+**What it needs:** a search provider. Grounding with Google Search on Vertex
+is the nearest fit. It is billed per request, so this is a cost decision
+before a code one. No key would be pasted anywhere: it would be a server
+environment variable, named when you decide.
+
+**Recommendation:** after the pilot. It adds cost and a new way to be wrong
+exactly when the pilot needs Noah to be dull and reliable. Until then Noah
+should say plainly that he cannot search the web. His instructions do not
+say so yet. That is a small change to his prompt, best made when it can be
+tested against the live model, and it is on the list.
+
+**Decision needed:** agree it waits?
+
+---
+
+## Answering
+
+A one-line reply covers all four: for example, *"1 A yes, 2 yes, 3 agreed,
+4 agreed"*.
