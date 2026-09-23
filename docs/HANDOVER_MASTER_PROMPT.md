@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **946 tests pass** on the branch behind PR #19 (931 on `main` after #18,
+- **953 tests pass** on the branch behind PR #19 (931 on `main` after #18,
   which carried #16 and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -219,7 +219,13 @@ it is derived rather than written down.
   orders, credits and chat — now go through `apiFetch` too, and the tracking
   page keeps the order (and its handover code) on screen when a poll cannot
   connect, instead of replacing it with "This request is unavailable"; proven
-  offline in a browser against the old and new code. The remaining direct
+  offline in a browser against the old and new code. The page a customer
+  returns to after paying (`/checkout/success`) no longer reports a dropped
+  connection as "Payment not confirmed ... before making another payment" —
+  the words that invite a second charge. It says it could not check, says not
+  to pay again yet, and checks again by itself when the phone is back online
+  (`lib/payment-return.ts`, `tests/payment-return.mts`; proven in Chromium
+  against the old and new page). The remaining direct
   `fetch` calls are mostly `/admin`, onboarding and sign-in, and were
   deliberately not swept in one change; moving a screen onto `apiFetch` fixes
   it, and `connectionLostMessage` in `lib/store.ts` is the wording.
@@ -318,7 +324,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 946 tests, node:test
+    npm test                      # 953 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -345,7 +351,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 946 passing, a clean build, and 16/16
+to work here" and confirming you see 953 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

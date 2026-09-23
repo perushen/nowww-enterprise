@@ -1,23 +1,93 @@
 "use client";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Clock, ShieldCheck, ArrowRight, Loader2 } from "lucide-react";
+import { Check, Clock, ShieldCheck, ArrowRight, Loader2, WifiOff, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
+import { apiFetch } from "@/lib/store";
+import { checkPayment, returnParams, type PaymentReturn } from "@/lib/payment-return";
+
+const TITLE: Record<PaymentReturn["status"], string> = {
+  checking: "Checking your payment…",
+  paid: "Payment confirmed.",
+  pending: "Your payment is pending.",
+  unverified: "Payment not confirmed.",
+  offline: "We could not check your payment.",
+};
+
+const BODY: Record<PaymentReturn["status"], string> = {
+  checking: "Waiting for a verified status from the payment service.",
+  paid: "Your payment has been recorded. Check your request for the latest fulfilment status.",
+  pending: "We haven’t received a successful payment confirmation yet. Check your orders for updates before trying again.",
+  unverified: "We couldn’t verify a successful payment. Sign in and check your order before making another payment.",
+  // Nothing is known, so nothing is claimed -- only that paying again now
+  // could charge twice.
+  offline: "No connection, so we could not ask whether your payment went through. Do not pay again yet. This page checks again as soon as you are back online.",
+};
+
 function Confirmation() {
-  const params = useSearchParams();
-  const reference = params.get("provider") === "paystack" ? params.get("reference") || params.get("trxref") : null;
-  const sessionId = params.get("session_id");
-  const requestedId = params.get("booking_id");
-  const [result, setResult] = useState<{ status: "checking" | "paid" | "pending" | "unverified"; id?: string; testMode?: boolean }>({ status: "checking" });
-  useEffect(() => { let active = true; async function verify() { try {
-    if (!sessionId && !reference && !requestedId) { if (active) setResult({ status: "unverified" }); return; }
-    const res = await fetch(reference ? `/api/checkout/paystack/confirm?reference=${encodeURIComponent(reference)}` : sessionId ? `/api/checkout/confirm?session_id=${encodeURIComponent(sessionId)}` : `/api/bookings/${encodeURIComponent(requestedId!)}`);
-    const data = await res.json(); if (!res.ok) throw new Error();
-    const paid = sessionId || reference ? data.paymentStatus === "paid" : data.booking?.paymentStatus === "PAID";
-    if (active) setResult({ status: paid ? "paid" : "pending", id: data.bookingId || data.booking?.id, testMode: sessionId || reference ? data.testMode === true : data.booking?.aiAgentLog?.testMode === true });
-  } catch { if (active) setResult({ status: "unverified" }); } } void verify(); return () => { active = false; }; }, [sessionId, reference, requestedId]);
-  const title = result.status === "paid" && result.testMode ? "Test payment confirmed." : { checking: "Checking your payment…", paid: "Payment confirmed.", pending: "Your payment is pending.", unverified: "Payment not confirmed." }[result.status];
-  return <AppShell><main id="main-content" className="container-narrow py-16"><div className="confirmation-panel surface-panel"><span className="noah-orb">{result.status === "checking" ? <Loader2 className="animate-spin" size={30} /> : result.status === "paid" ? <Check size={30} /> : <Clock size={30} />}</span><span className="eyebrow"><ShieldCheck size={14} /> PAYMENT STATUS</span><h1>{title}</h1>{result.testMode && <p role="note">This was a test checkout. No real money was charged.</p>}<p>{result.status === "paid" ? "Your payment has been recorded. Check your request for the latest fulfilment status." : result.status === "pending" ? "We haven’t received a successful payment confirmation yet. Check your orders for updates before trying again." : result.status === "unverified" ? "We couldn’t verify a successful payment. Sign in and check your order before making another payment." : "Waiting for a verified status from the payment service."}</p><Link href={result.id ? `/track/${result.id}` : "/orders"} className="action-primary">{result.id ? "View request" : "View orders"} <ArrowRight size={16} /></Link></div></main></AppShell>;
+  const search = useSearchParams();
+  const params = useMemo(() => returnParams(new URLSearchParams(search.toString())), [search]);
+  const [result, setResult] = useState<PaymentReturn>({ status: "checking" });
+  const latest = useRef(0);
+
+  // Only the newest check may write: a slow answer to an earlier one must not
+  // overwrite a later one.
+  const verify = useCallback(async () => {
+    const run = ++latest.current;
+    const next = await checkPayment(params, (url) => apiFetch(url, { cache: "no-store" }));
+    if (run === latest.current) setResult(next);
+  }, [params]);
+
+  const recheck = useCallback(() => {
+    setResult({ status: "checking" });
+    void verify();
+  }, [verify]);
+
+  useEffect(() => {
+    void verify();
+    // Back online is the moment an answer becomes possible; do not make the
+    // customer find a button to get it.
+    window.addEventListener("online", recheck);
+    return () => window.removeEventListener("online", recheck);
+  }, [verify, recheck]);
+
+  const { status } = result;
+  const id = "id" in result ? result.id : undefined;
+  const testMode = "testMode" in result && result.testMode;
+  const title = status === "paid" && testMode ? "Test payment confirmed." : TITLE[status];
+  const canRetry = status === "offline" || status === "pending";
+
+  return (
+    <AppShell>
+      <main id="main-content" className="container-narrow py-16">
+        <div className="confirmation-panel surface-panel">
+          <span className="noah-orb">
+            {status === "checking" ? <Loader2 className="animate-spin" size={30} />
+              : status === "paid" ? <Check size={30} />
+              : status === "offline" ? <WifiOff size={30} />
+              : <Clock size={30} />}
+          </span>
+          <span className="eyebrow"><ShieldCheck size={14} /> PAYMENT STATUS</span>
+          <h1 aria-live="polite">{title}</h1>
+          {testMode && <p role="note">This was a test checkout. No real money was charged.</p>}
+          <p>{BODY[status]}</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            {canRetry && (
+              <button type="button" className="action-secondary" onClick={recheck}>
+                <RefreshCw size={16} /> Check again
+              </button>
+            )}
+            <Link href={id ? `/track/${id}` : "/orders"} className="action-primary">
+              {id ? "View request" : "View orders"} <ArrowRight size={16} />
+            </Link>
+          </div>
+        </div>
+      </main>
+    </AppShell>
+  );
 }
-export default function CheckoutSuccessPage() { return <Suspense fallback={<div className="loading-page">Checking payment…</div>}><Confirmation /></Suspense>; }
+
+export default function CheckoutSuccessPage() {
+  return <Suspense fallback={<div className="loading-page">Checking payment…</div>}><Confirmation /></Suspense>;
+}
