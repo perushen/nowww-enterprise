@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **977 tests pass** (963 on `main` after #19 merged on 23 September).
+- **978 tests pass** (963 on `main` after #19 merged on 23 September).
   `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -212,6 +212,13 @@ change money movement, dispatch rules or auth first, each proven in a browser.
   in the home page's recruitment link, now "Drive or deliver as a General".
   `components/home/offerings-grid.tsx` has a tab labelled "General" meaning
   everyday items — a collision with the role — but is imported by nothing.
+- **§12 precise actions — the basket's pay button names the amount.** "Confirm
+  & continue to payment" is now "Place order and pay R 18.50", from the signed
+  quote's total, still disabled until the "I have reviewed" tick. The tracking
+  page's pay button deliberately does **not** show an amount: reward credit can
+  be applied just above it, so the order total may not be the charge there.
+  Walking the basket locally needs `NOAH_QUOTE_SECRET` (≥32 chars) set on the
+  dev server; without it every quote answers "We could not price that basket".
 
 ## Where the documents are
 
@@ -424,7 +431,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 977 tests, node:test
+    npm test                      # 978 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -451,7 +458,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 977 passing, a clean build, and 16/16
+to work here" and confirming you see 978 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

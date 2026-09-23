@@ -20,3 +20,17 @@ test("each place a customer first meets the word explains it", async () => {
     assert.match(source, /GENERAL_MEANS/, `${path} names a General without saying what one is`);
   }
 });
+
+test("the basket's pay button names the amount it is about to charge", async () => {
+  // Directive §12: "Pay R___", not "Confirm & continue". Measured in Chromium
+  // with a local store: the review showed "Total R 18.50" and the button now
+  // reads "Place order and pay R 18.50". Credit is applied only by the
+  // customer on the tracking page, never here, so the quote total is the
+  // charge at this step.
+  const { readFileSync } = await import("node:fs");
+  const basket = readFileSync(new URL("../components/agent/commerce-basket.tsx", import.meta.url), "utf8");
+  assert.match(basket, /`Place order and pay \$\{money\(review\.quote\.totalCents\)\}`/);
+  assert.doesNotMatch(basket, /Confirm & continue to payment/);
+  // Still gated on the explicit "I have reviewed" tick.
+  assert.match(basket, /disabled=\{!confirmed \|\| busy\} onClick=\{\(\)=>void checkout\(\)\}/);
+});
