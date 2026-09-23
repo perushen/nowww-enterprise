@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+/**
+ * Noah's answer written out for WhatsApp.
+ *
+ * A chat has no Add buttons and no basket beside it, so the risks are about
+ * what the words imply: that a list of products is a purchase, that a price is
+ * firmer than it is, or that a store listed only as a preview will take an
+ * order. Each test pins one of those down.
+ */
+
+const { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction, NOT_AN_ORDER, WHATSAPP_PRODUCT_LIMIT } =
+  await import("../lib/messaging/whatsapp-noah");
+const { safetyResponse } = await import("../lib/safety");
+
+const SITE = "https://nowww.example/";
+const product = (over: Record<string, unknown> = {}) => ({
+  id: "p1", name: "Brown bread", priceCents: 2199, vendorId: "v1", merchant: "Corner Grocer",
+  proposalOnly: false, priceConfirmed: true, servedHot: false, ...over,
+});
+
+test("products are listed with our price and store, and one link to review and pay", () => {
+  const text = noahForWhatsApp({ reply: "I found bread.", products: [product(), product({ id: "p2", name: "Milk 1L", priceCents: 1850 })] }, SITE);
+  assert.match(text, /^I found bread\./);
+  assert.match(text, /• Brown bread — R\s?21[.,]99, Corner Grocer/);
+  assert.match(text, /• Milk 1L — R\s?18[.,]50, Corner Grocer/);
+  assert.match(text, /Review and pay: https:\/\/nowww\.example\/merchants\/v1/);
+  assert.equal(text.includes("//merchants"), false, "a trailing slash on the site doubled up");
+});
+
+test("every list says plainly that nothing has been ordered", () => {
+  const text = noahForWhatsApp({ reply: "Here you go.", products: [product()] }, SITE);
+  assert.ok(text.includes(NOT_AN_ORDER), "a product list could be read as a purchase");
+});
+
+test("a shelf price nobody at the store confirmed is marked, and hot food is flagged", () => {
+  const text = noahForWhatsApp({ reply: "x", products: [product({ priceConfirmed: false, servedHot: true })] }, SITE);
+  assert.match(text, /\(price not yet confirmed by the store; served hot\)/);
+});
+
+test("a store listed only as a preview is not offered as somewhere to order", () => {
+  const text = noahForWhatsApp({ reply: "x", products: [product({ proposalOnly: true, merchant: "Kota Palace" })] }, SITE);
+  assert.match(text, /Kota Palace is listed as a preview and can't take orders yet\./);
+  assert.doesNotMatch(text, /Review and pay/, "a preview store was offered as a checkout");
+  assert.equal(text.includes(NOT_AN_ORDER), false);
+});
+
+test("products from several stores lead to Noah, because one basket holds one store", () => {
+  const text = noahForWhatsApp({
+    reply: "x",
+    products: [product(), product({ id: "p9", vendorId: "v2", merchant: "Other Store" })],
+  }, SITE);
+  assert.match(text, /Choose and pay with Noah: https:\/\/nowww\.example\/agent/);
+  assert.doesNotMatch(text, /\/merchants\//, "a single-store link was offered for two stores");
+});
+
+test("a long answer is cut to a phone screen, and says how many more there are", () => {
+  const many = Array.from({ length: WHATSAPP_PRODUCT_LIMIT + 3 }, (_, i) => product({ id: `p${i}`, name: `Item ${i}` }));
+  const text = noahForWhatsApp({ reply: "x", products: many }, SITE);
+  assert.equal(text.match(/^• /gm)?.length, WHATSAPP_PRODUCT_LIMIT);
+  assert.match(text, /…and 3 more on NOWWW\./);
+});
+
+test("the same product twice is listed once", () => {
+  const text = noahForWhatsApp({ reply: "x", products: [product(), product()] }, SITE);
+  assert.equal(text.match(/Brown bread/g)?.length, 1);
+});
+
+test("a ride carries the place names into the form, never the sentence", () => {
+  const text = noahForWhatsApp({
+    reply: "I can help with a ride.",
+    actions: [{ type: "RIDE", title: "Ride to the airport", destinationQuery: "King Shaka International Airport, Durban" }],
+  }, SITE);
+  assert.match(text, /Ride to the airport: https:\/\/nowww\.example\/ride\?destination=King\+Shaka\+International\+Airport%2C\+Durban/);
+});
+
+test("an answer with nothing to list is just Noah's words", () => {
+  const text = noahForWhatsApp({ reply: "I couldn’t find a matching product.", products: [], actions: [] }, SITE);
+  assert.equal(text, "I couldn’t find a matching product.");
+});
+
+test("the introduction says what Noah cannot do here", () => {
+  const text = whatsappIntroduction(SITE);
+  assert.match(text, /can't take payment in WhatsApp/);
+  assert.match(text, /can't search the web/);
+  assert.match(text, /danger/);
+  assert.match(text, /https:\/\/nowww\.example$/);
+});
+
+test("the safety answer gives every number, and never mentions a button a chat does not have", () => {
+  for (const level of ["emergency", "unsafe"] as const) {
+    const answer = safetyResponse(level);
+    const text = safetyForWhatsApp(answer);
+    assert.ok(text.startsWith(answer.reply), level);
+    for (const action of answer.actions) {
+      if (action.kind === "call") assert.ok(text.includes(action.number), `${level}: ${action.number} is missing`);
+    }
+    assert.doesNotMatch(text, /button/i, `${level}: told to press a button that is not there`);
+    assert.match(text, /cannot send police, an ambulance or security/, `${level}: could be read as help being sent`);
+    assert.match(text, /live location in WhatsApp/, `${level}: the share-location step was dropped`);
+  }
+});

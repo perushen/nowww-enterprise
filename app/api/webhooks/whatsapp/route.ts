@@ -1,7 +1,11 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { logEvent } from "@/lib/observability";
 import { observed } from "@/lib/observed-route";
 import { recordWebhookReceipt } from "@/lib/webhook-receipt";
+import { sendWhatsAppReply, whatsappConfigured } from "@/lib/messaging/whatsapp";
+import { handleWhatsAppTurn } from "@/lib/messaging/whatsapp-turn";
 import {
+  type InboundMessage,
   readInboundMessages,
   validWhatsAppSignature,
   verificationChallenge,
@@ -10,6 +14,10 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Replies are composed after Meta has its 200, and one can wait on the model.
+export const maxDuration = 60;
+
+const ROUTE = "/api/webhooks/whatsapp";
 
 /**
  * Messages from WhatsApp.
@@ -34,7 +42,7 @@ const _get = async (request: Request) => {
   });
 };
 
-const _post = async (request: Request) => {
+const _post = async (request: Request, _context: unknown, requestId: string) => {
   if (!whatsappInboundConfigured()) {
     return NextResponse.json({ error: "Webhook not configured" }, { status: 503 });
   }
@@ -53,16 +61,52 @@ const _post = async (request: Request) => {
   await recordWebhookReceipt("whatsapp", "inbound");
 
   const messages = readInboundMessages(payload);
+
   /**
-   * Nothing answers yet. The transport and its identity rules land first,
-   * because who is on the other end decides what Noah may do for them, and
-   * that question is worth settling before anything can act on an answer.
-   *
-   * Accepted rather than refused: Meta disables a subscription that keeps
-   * failing, and these deliveries are genuinely fine.
+   * Answered after the response, not before it. Meta waits only briefly and
+   * retries anything slow, and a reply can wait on the catalogue and the model;
+   * answering first and replying afterwards is what keeps one message from
+   * being answered twice. Nothing is replied to unless this deployment can
+   * send, so a half-configured channel stays silent rather than half-working.
    */
+  if (messages.length && whatsappConfigured()) after(() => answerAll(messages, requestId));
+
   return NextResponse.json({ received: true, messages: messages.length });
 };
 
-export const GET = observed("/api/webhooks/whatsapp", _get);
-export const POST = observed("/api/webhooks/whatsapp", _post);
+/**
+ * One at a time, in the order they arrived, so "bread" and "and milk" are not
+ * answered out of order.
+ *
+ * The log line says what happened and never to whom: no number, no text, and
+ * not the provider's error, which echoes the number back.
+ */
+async function answerAll(messages: InboundMessage[], requestId: string) {
+  for (const message of messages) {
+    let reply: string;
+    let acted = false;
+    try {
+      const turn = await handleWhatsAppTurn(message);
+      reply = turn.text;
+      acted = turn.acted;
+    } catch (err) {
+      // The error's name only: a database error's message can quote the row.
+      logEvent("error", "whatsapp_turn", {
+        requestId, route: ROUTE, outcome: "turn_failed",
+        reason: err instanceof Error ? err.name : "unknown",
+      });
+      // Not "nothing happened": a failure part-way cannot promise that.
+      reply = "Sorry, I couldn't answer that just now. Please try again in a minute.";
+    }
+    if (!reply) continue;
+    const sent = await sendWhatsAppReply({ phone: message.from, text: reply });
+    logEvent(sent.ok ? "info" : "warn", "whatsapp_reply", {
+      requestId, route: ROUTE,
+      outcome: sent.ok ? (acted ? "delivered_after_action" : "delivered") : sent.retryable ? "not_delivered_retryable" : "not_delivered",
+      reason: sent.detail,
+    });
+  }
+}
+
+export const GET = observed(ROUTE, _get);
+export const POST = observed(ROUTE, _post);
