@@ -65,8 +65,8 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **963 tests pass** on the branch behind PR #19 (931 on `main` after #18,
-  which carried #16 and #17). `npm test`
+- **970 tests pass** (963 on `main` after #19 merged on 23 September).
+  `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
   scrolls past with them.
@@ -292,6 +292,23 @@ it is derived rather than written down.
   `pk.` token and an empty style served by the test, which is how the map can
   be exercised without a real token): old — pin gone; new — pin kept at
   opacity 0.45 with the time, restored on reconnect; a 403 still clears it.
+- ~~**An online General could be invisible to dispatch and not know it.**~~
+  **Closed.** Dispatch only offers jobs to a driver whose fix is under
+  `NOWWW_LOCATION_FRESHNESS_SECONDS` (90 s) old, and both apps reported only on
+  movement: the web page used `watchPosition`, the app used a 50 m
+  `distanceInterval` in the background and, without "Always" location, nothing
+  at all after going online. A General waiting at a rank dropped out of every
+  offer after 90 s while their screen said "Online" — `docs/PILOT.md`'s "looks
+  to everyone like the platform is ignoring them". Now `/api/drivers/me`
+  returns `dispatch` from `dispatchVisibility` in `lib/dispatch.ts` — the same
+  `freshLocation` rule dispatch applies, with the reason and one sentence
+  saying what to do — and both apps show it; the web page restarts its watch
+  every 20 s, and the app reports on a 20 s timer while open and uses a zero
+  distance interval (throttled to one report per 15 s) in the background.
+  Proven in Chromium, standing still with the page open for 100 s: old page —
+  server `stale_location`, page silent; new page — `visible` throughout. **The
+  app half is proven by typecheck, tests and the screen smoke only**: it
+  cannot be signed into here, and background location needs a real phone.
 - **Product photos are built and not yet live.** Merchants upload from
   `/merchant` into a public `product-images` bucket, under their own folder;
   the server checks the object exists and writes an `imageUrl` it built
@@ -387,7 +404,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 963 tests, node:test
+    npm test                      # 970 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -414,7 +431,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 963 passing, a clean build, and 16/16
+to work here" and confirming you see 970 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

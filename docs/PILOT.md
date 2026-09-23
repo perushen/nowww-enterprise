@@ -171,7 +171,9 @@ the rule that a merchant may only upload into their own folder. It needs the
    > **Check:** they appear as a dispatch candidate. Dispatch requires a
    > *fresh* location — a driver whose app has not reported a position
    > recently is invisible to it, and looks to everyone like the platform is
-   > ignoring them.
+   > ignoring them. Their screen now says so: under "Online" it reads
+   > "Visible to dispatch", or "Not receiving offers" with the reason and what
+   > to do. Ask them to read it to you.
 
 ## The first real order
 

@@ -5,6 +5,7 @@ import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { enforce } from "@/lib/rate-limit";
 
 import { publicBookingForDriver } from "@/lib/otp";
+import { dispatchVisibility } from "@/lib/dispatch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +48,9 @@ export async function GET(req: Request) {
       ...driver,
       bookings: driver.bookings.map(publicBookingForDriver),
     },
+    // Whether a job offered now could reach this driver, from dispatch's own
+    // rule -- so "Online" on their screen cannot quietly mean invisible.
+    dispatch: dispatchVisibility({ ...driver, activeJobs: driver.bookings.length }),
     onboarded: true,
   });
 }

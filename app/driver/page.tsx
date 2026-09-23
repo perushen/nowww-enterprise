@@ -87,6 +87,7 @@ function DriverDashboard() {
   const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
 
   const gpsLastSent=useRef(0);
+  const [dispatch, setDispatch] = useState<{ visible: boolean; reason: string; message: string } | null>(null);
   const [gpsStatus,setGpsStatus]=useState("Location sharing is off.");
   const signedIn = Boolean(session.userId && session.role === "DRIVER");
 
@@ -101,7 +102,7 @@ function DriverDashboard() {
         apiFetch("/api/notifications?take=8"),
       ]);
       const meData = await me.json();
-      if (me.ok) setDriver(meData.driver);
+      if (me.ok) { setDriver(meData.driver); setDispatch(meData.dispatch ?? null); }
       else setError(meData.error || "Not onboarded");
 
       const jData = await j.json();
@@ -139,12 +140,24 @@ function DriverDashboard() {
   useEffect(()=>{
     if(!signedIn || !driverStatus || !["ONLINE","BUSY"].includes(driverStatus))return;
     if(!navigator.geolocation)return;
-    const watcher=navigator.geolocation.watchPosition(position=>{
+    const send=(position:GeolocationPosition)=>{
       if(Date.now()-gpsLastSent.current<5000)return;
       gpsLastSent.current=Date.now();
       void apiFetch("/api/drivers/me",{method:"PATCH",body:JSON.stringify({currentLat:position.coords.latitude,currentLng:position.coords.longitude,accuracy:position.coords.accuracy})}).then(res=>setGpsStatus(res.ok?"Sharing your current GPS location.":"GPS update rejected. Check location accuracy.")).catch(()=>setGpsStatus("Location update failed. Check connectivity."));
-    },()=>setGpsStatus("GPS unavailable. Allow location access and keep this page open."),{enableHighAccuracy:true,maximumAge:0,timeout:15000});
-    return ()=>navigator.geolocation.clearWatch(watcher);
+    };
+    const watch=()=>navigator.geolocation.watchPosition(send,()=>setGpsStatus("GPS unavailable. Allow location access and keep this page open."),{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+    let watcher=watch();
+    // watchPosition fires when the position changes, so a General waiting at a
+    // rank sent nothing and fell out of dispatch after its freshness window
+    // while the page still said "Online". Restarting the watch makes it deliver
+    // a fresh fix at once; asking for one alongside the watch instead timed out
+    // in Chromium. Every 20s, the rate the app reports at.
+    const heartbeat=setInterval(()=>{
+      if(Date.now()-gpsLastSent.current<15000)return;
+      navigator.geolocation.clearWatch(watcher);
+      watcher=watch();
+    },20000);
+    return ()=>{navigator.geolocation.clearWatch(watcher);clearInterval(heartbeat);};
   },[signedIn,driverStatus]);
   async function setStatus(status: "ONLINE" | "OFFLINE") {
     setBusy(true);
@@ -222,6 +235,18 @@ function DriverDashboard() {
           </p>
         )}
         <p className="text-sm text-muted" role="status">{gpsStatus} Keep this page open during your trip; background browser tracking is not guaranteed.</p>
+        {/* Dispatch's own answer, so "Online" can never quietly mean invisible. */}
+        {dispatch && (online || dispatch.reason === "on_job") && (
+          <p
+            className={dispatch.visible || dispatch.reason === "on_job"
+              ? "rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm"
+              : "rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-medium"}
+            role="status"
+            data-dispatch-reason={dispatch.reason}
+          >
+            {dispatch.message}
+          </p>
+        )}
         {/* Status bar - General home */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

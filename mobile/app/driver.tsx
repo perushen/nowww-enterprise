@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView,
+  ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView,
   StyleSheet, Switch, Text, TextInput, View,
 } from "react-native";
 import * as Notifications from "expo-notifications";
 import { colors } from "../src/theme";
-import { ApiError, driverApi, type DriverProfile, type Job } from "../src/driver-api";
+import { ApiError, driverApi, type DispatchVisibility, type DriverProfile, type Job } from "../src/driver-api";
 import { currentSession, signIn, signOut } from "../src/session";
 import { registerForPush } from "../src/push";
-import { currentPosition, prepareTracking, startTracking, stopTracking, reportPosition } from "../src/location";
+import { currentPosition, prepareTracking, startTracking, stopTracking, reportPosition, REPORT_INTERVAL_MS } from "../src/location";
 
 /**
  * The General app.
@@ -30,6 +30,7 @@ export default function DriverScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [driver, setDriver] = useState<DriverProfile | null>(null);
+  const [dispatch, setDispatch] = useState<DispatchVisibility | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [feedReason, setFeedReason] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,6 +51,7 @@ export default function DriverScreen() {
     try {
       const [me, feed] = await Promise.all([driverApi.me(), driverApi.jobs()]);
       setDriver(me.driver);
+      setDispatch(me.dispatch ?? null);
       setJobs(feed.jobs ?? []);
       setFeedReason(feed.reason ?? null);
       setError(null);
@@ -80,6 +82,19 @@ export default function DriverScreen() {
     const clock = setInterval(() => setTick((t) => t + 1), 1000);
     return () => { clearInterval(poll); clearInterval(clock); };
   }, [signedIn, load]);
+
+  // While the app is open and online, a fix on the clock. Without "Always"
+  // location there is no background task at all, so the only report was the
+  // one sent on going online: 90 s later dispatch stopped seeing the driver
+  // while this screen still said "Online".
+  useEffect(() => {
+    if (!signedIn || driver?.status !== "ONLINE") return;
+    const beat = setInterval(() => {
+      if (AppState.currentState !== "active") return;
+      void currentPosition().then(reportPosition).catch(() => undefined);
+    }, REPORT_INTERVAL_MS);
+    return () => clearInterval(beat);
+  }, [signedIn, driver?.status]);
 
   // A push about a new offer should refresh the list immediately.
   useEffect(() => {
@@ -277,6 +292,15 @@ export default function DriverScreen() {
         />
       </View>
 
+      {/* Dispatch's own answer, so "Online" can never quietly mean invisible. */}
+      {dispatch && (online || dispatch.reason === "on_job") ? (
+        <Text
+          style={dispatch.visible || dispatch.reason === "on_job" ? styles.visible : styles.invisible}
+          accessibilityLiveRegion="polite"
+        >
+          {dispatch.message}
+        </Text>
+      ) : null}
       {pushState ? <Text style={styles.warn}>{pushState}</Text> : null}
       {notice ? <Text style={styles.warn}>{notice}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -388,4 +412,6 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.4 },
   error: { color: "#ff8a8a", fontSize: 14 },
   warn: { color: "#f5c451", fontSize: 14 },
+  visible: { color: colors.primary, fontSize: 14 },
+  invisible: { color: "#f5c451", fontSize: 15, fontWeight: "600" },
 });
