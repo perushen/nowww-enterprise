@@ -1,4 +1,4 @@
-# Directive: the four items that need the owner's decision
+# Directive: the items that need the owner's decision
 
 `docs/PRODUCT_DIRECTIVE.md` asks for four things that are not safe to build
 without a decision, because each changes money movement, collects sensitive
@@ -117,15 +117,51 @@ environment variable, named when you decide.
 
 **Recommendation:** after the pilot. It adds cost and a new way to be wrong
 exactly when the pilot needs Noah to be dull and reliable. Until then Noah
-should say plainly that he cannot search the web. His instructions do not
-say so yet. That is a small change to his prompt, best made when it can be
-tested against the live model, and it is on the list.
+should say plainly that he cannot search the web. On WhatsApp he already
+says so in his introduction. His instructions on the website do not say so
+yet. That is a small change to his prompt, best made when it can be tested
+against the live model, and it is on the list.
 
 **Decision needed:** agree it waits?
 
 ---
 
+## 5. Noah on WhatsApp knowing who is writing
+
+**Asked:** Noah on WhatsApp, which is where South Africa already is.
+
+**Today:** built, and on as soon as Meta is set up (`docs/PILOT.md`,
+"Switching on Noah on WhatsApp"). It does what the website does for somebody
+not signed in:
+- the emergency numbers first
+- what is listed, at NOWWW's prices
+- a link to review and pay
+
+It reads nothing from any account, and nothing is ordered in the chat.
+
+**Why it stops there.** WhatsApp proves which number sent a message, not
+who holds that number now. South African numbers are recycled. If a number
+alone could read "your order" or spend "your credit", the next holder of a
+recycled number would inherit the account without doing anything.
+
+**Two ways to go further:**
+
+| | A. Code first | B. Number is enough for reading |
+| --- | --- | --- |
+| Order status in WhatsApp | After a one-time code sent to the number, valid for an hour | Straight away for a number matching an account |
+| Ordering in WhatsApp | After the same code, with an explicit yes to a named order | Still needs the code |
+| Risk | A code step every hour | A recycled number sees the previous owner's order status |
+| Needs | An approved authentication template in Meta; the code rail is written | Nothing more |
+
+**Recommendation: A**, and only after the pilot's first real orders. Order
+status is not needed in WhatsApp while the tracking link works. The code step
+is what makes ordering from the chat safe later.
+
+**Decision needed:** approve A, and when?
+
+---
+
 ## Answering
 
-A one-line reply covers all four: for example, *"1 A yes, 2 yes, 3 agreed,
-4 agreed"*.
+A one-line reply covers all five: for example, *"1 A yes, 2 yes, 3 agreed,
+4 agreed, 5 A after the pilot"*.

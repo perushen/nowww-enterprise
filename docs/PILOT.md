@@ -251,11 +251,49 @@ online because the app confused him will not appear in any of the above.
   uploaded to NOWWW's own storage and never taken as a typed URL. They need
   `supabase/migrations/005_product_images_storage.sql` applied first — see
   step 6 below.
-- **WhatsApp.** Transport, webhook and Noah's turn handler are written and
-  unwired, waiting on Meta Business verification. Nothing in the pilot
-  depends on it. Start the verification anyway — the lead time is the reason.
+- **WhatsApp.** Noah answers on WhatsApp once Meta is set up (see
+  "Switching on Noah on WhatsApp" below). Nothing in the pilot depends on it.
+  Start Meta Business verification anyway — the lead time is the reason.
 - **Mobile on a device.** Every screen renders (`npm run smoke:screens`,
   16/16) but a browser does not exercise the secure store, the document
   picker, notifications or maps. Those need a real phone.
 - **`OPERATOR` role separation.** Operators currently use admin access. That
   is an auth boundary and it deserves a decision before the pilot widens.
+
+## Switching on Noah on WhatsApp
+
+What he does there is exactly what he does on the website for somebody not
+signed in. He finds what is listed, with NOWWW's own prices, and sends a link
+to review and pay on NOWWW. He answers danger with the emergency numbers
+before anything else, even if the number is sending too fast. He never takes
+an order or payment in the chat and never reads the account a phone number
+may belong to. He says that he cannot search the web.
+
+Owner steps, in order:
+
+1. **Meta Business verification** for the business (weeks; start now).
+2. In Meta for Developers, create an app with the **WhatsApp** product and add
+   the business phone number.
+3. In Vercel → Project → Settings → Environment Variables (Production), set
+   the four names below. The values come from Meta; never paste them into a
+   chat.
+   - `WHATSAPP_APP_SECRET`: App settings → Basic → App secret.
+   - `WHATSAPP_VERIFY_TOKEN`: any long random string you choose.
+   - `WHATSAPP_PHONE_NUMBER_ID`: WhatsApp → API setup → Phone number ID.
+   - `WHATSAPP_ACCESS_TOKEN`: a **System User** token with
+     `whatsapp_business_messaging` (the 24-hour test token stops working
+     overnight).
+   Then redeploy.
+4. WhatsApp → Configuration → Webhook: callback URL
+   `https://nowww.co.za/api/webhooks/whatsapp`, verify token = the same string
+   as step 3. Press Verify, then subscribe to the **messages** field.
+5. Send "hi" from your own phone. Noah should introduce himself. Then send
+   "bread". He should list what is listed, with a link.
+
+Without `NOWWW_ALLOW_EXTERNAL_AI=true` and Vertex he uses keyword search, as
+on the website. With them he reasons, and only the words typed are sent to
+the model, never the number.
+
+Not built, on purpose: order status by WhatsApp and ordering in the chat.
+Both need proof of who holds a number, because South African numbers are
+recycled. See decision 5 in `docs/DIRECTIVE_DECISIONS.md`.

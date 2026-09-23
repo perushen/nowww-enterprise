@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **987 tests pass** (963 on `main` after #19 merged on 23 September).
+- **1008 tests pass** (963 on `main` after #19 merged on 23 September).
   `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -165,7 +165,7 @@ The two gates that matter:
 | ~~Database migrations~~ | **Done 22 Sep, 20:26 UTC**, through the migration workflow: seven additive migrations, schema matches the datamodel. `docs/MIGRATION_BASELINE.md`. | — |
 | `ADMIN_EMAILS` — a named operator | Somebody must approve documents and create payout recipients daily | Decision |
 | Expo account (`eas init`) | No device build without it. `cd mobile && npm run preflight:build` reports it. | Minutes |
-| Meta Business verification | WhatsApp layer is written and unwired. Nothing in the pilot depends on it. | Weeks — start anyway |
+| Meta Business verification, then four `WHATSAPP_*` variables and the webhook URL | Noah answers on WhatsApp once they are set: `docs/PILOT.md`, "Switching on Noah on WhatsApp". Nothing in the pilot depends on it. | Weeks — start anyway |
 
 ---
 
@@ -253,6 +253,30 @@ change money movement, dispatch rules or auth first, each proven in a browser.
   operator view unless `ADMIN_REQUIRE_AUTH=true` is set on the dev server, so
   the line only appears locally with that set; production has no operator
   view for customers.
+- **§6/§7 Noah on WhatsApp — built, waits on Meta.** The webhook checks
+  Meta's signature, answers 200 at once and replies after the response
+  (`after()`), one message at a time. The steps:
+  - A redelivery gets no second reply.
+  - Danger is answered before anything else, including the per-number
+    allowance. It uses the same numbers as the website, worded for a chat
+    with no buttons.
+  - Everything else goes to the same catalogue answer as the website,
+    `lib/noah-answer.ts`, moved out of the web route so the two channels
+    cannot drift.
+  - "hi" gets an introduction that says he cannot take payment in WhatsApp
+    or search the web.
+  - A list always ends "Nothing is ordered until you review it and pay on
+    NOWWW", with one link to the store, and marks prices the store has not
+    confirmed.
+  - Only the typed words reach the model, never the number. No account is
+    read. Nothing is ordered.
+  - Log lines carry the outcome and never the number or the text.
+
+  Proven locally end to end, with messages signed as Meta signs them and a
+  stand-in for Meta's send API, on Postgres, including the link opening the
+  store. The Vertex path was not exercised here (no credentials), so the
+  keyword answer is what was seen. Account reads and ordering in the chat
+  are decision 5 in `docs/DIRECTIVE_DECISIONS.md`.
 
 ## Where the documents are
 
@@ -465,7 +489,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 987 tests, node:test
+    npm test                      # 1008 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -492,7 +516,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 987 passing, a clean build, and 16/16
+to work here" and confirming you see 1008 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.
