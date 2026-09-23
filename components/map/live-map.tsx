@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { getMapboxToken } from "@/lib/mapbox";
+import { apiFetch } from "@/lib/store";
 import { useTheme } from "@/components/theme/theme-provider";
 import { GLIDE_MS, cameraFor, ease, interpolate, sameSpot, stillness, type LngLat } from "@/lib/map-animation";
 
@@ -136,9 +137,25 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
     if (!ready || !map.current || !bookingId) return;
 
     let cancelled = false;
+    /** When the device last reported, as of the last answer we had. */
+    let lastFix: Date | null = null;
     async function update() {
+      let response: Response;
       try {
-        const response = await fetch(`/api/drivers/live?bookingId=${encodeURIComponent(bookingId!)}`, { cache: "no-store" });
+        response = await apiFetch(`/api/drivers/live?bookingId=${encodeURIComponent(bookingId!)}`, { cache: "no-store" });
+      } catch {
+        // No answer at all -- usually the customer's own signal, at the door.
+        // Clearing the pin here told them their General had vanished. Keep it,
+        // dimmed, and say how old it is; only a refusal from the server clears it.
+        if (cancelled) return;
+        for (const { marker } of drivers.current.values()) marker.getElement().style.opacity = "0.45";
+        const at = lastFix?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        setLive(drivers.current.size && at
+          ? `No connection. The pin shows where the General was at ${at}; it will move again when you are back online.`
+          : "No connection. Location updates will resume when you are back online.");
+        return;
+      }
+      try {
         if (!response.ok) throw new Error("Location unavailable");
         const data = await response.json();
         if (cancelled || !map.current) return;
@@ -150,6 +167,7 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
           seen.add(key);
           const at: LngLat = [d.currentLng, d.currentLat];
           const held = drivers.current.get(key);
+          held?.marker.getElement().style.removeProperty("opacity");
           if (!held) {
             drivers.current.set(key, { marker: new mapboxgl.Marker({ color: DRIVER }).setLngLat(at).setPopup(new mapboxgl.Popup().setText("General location")).addTo(map.current) });
           } else {
@@ -163,6 +181,8 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
           held.marker.remove();
           drivers.current.delete(key);
         }
+
+        lastFix = new Date(Date.now() - (Number(data.ageSeconds) || 0) * 1000);
 
         // A reused estimate is labelled rather than presented as current.
         const eta = data.etaMin == null ? "" : data.etaFresh === false ? " Estimated arrival in " + data.etaMin + " min, calculated " + (data.etaAgeSeconds ?? 0) + "s ago; routing is currently unavailable." : " Estimated arrival in " + data.etaMin + " min.";

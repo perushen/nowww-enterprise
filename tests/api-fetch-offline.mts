@@ -117,7 +117,7 @@ test("customer-facing screens go through the shared fetch", async () => {
     "app/checkout/success/page.tsx", "app/support/page.tsx",
     "app/rewards/page.tsx", "app/profile/page.tsx",
     "components/pay/credit-panel.tsx", "components/chat/chat-open-button.tsx",
-    "components/chat/chat-thread.tsx",
+    "components/chat/chat-thread.tsx", "components/map/live-map.tsx",
     "components/onboarding/customer-onboarding.tsx",
     "components/onboarding/driver-onboarding.tsx",
     "components/onboarding/merchant-onboarding.tsx",
@@ -143,4 +143,17 @@ test("no operator screen calls fetch directly", async () => {
   for (const path of files) {
     assert.doesNotMatch(readFileSync(join(root, path), "utf8"), /(^|[^A-Za-z.])fetch\(/m, `${path} calls fetch directly`);
   }
+});
+
+test("the live map keeps the General's pin when a poll cannot connect", async () => {
+  // Measured in Chromium with a stand-in map style on 23 September: one
+  // failed location poll removed the driver's pin and said location updates
+  // were unavailable -- at the door, where signal drops. A lost connection
+  // must dim the pin and date it; only a refusal from the server clears it.
+  const { readFileSync } = await import("node:fs");
+  const map = readFileSync(new URL("../components/map/live-map.tsx", import.meta.url), "utf8");
+  const lost = /response = await apiFetch\(`\/api\/drivers\/live[^;]*;\s*\} catch \{([\s\S]*?)\n\s*return;\n\s*\}/.exec(map);
+  assert.ok(lost, "the location poll no longer separates a lost connection from a refusal");
+  assert.doesNotMatch(lost[1], /\.remove\(\)|drivers\.current\.clear\(\)/, "a lost connection removes the pin again");
+  assert.match(lost[1], /No connection/);
 });

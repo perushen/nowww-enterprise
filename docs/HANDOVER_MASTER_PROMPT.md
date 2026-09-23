@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **962 tests pass** on the branch behind PR #19 (931 on `main` after #18,
+- **963 tests pass** on the branch behind PR #19 (931 on `main` after #18,
   which carried #16 and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -247,8 +247,7 @@ it is derived rather than written down.
   `checkout-button.tsx` (maps the failure itself, with a payment-specific
   message); `storefront.tsx`, `use-explore-data.ts` and `address-search.tsx`
   (public or aborting reads, each already showing its own fixed wording);
-  `live-map.tsx` (needs a Mapbox token to prove, and a lost poll there clears
-  the driver pin, which should instead be marked stale); the tech brief;
+  the tech brief;
   the push worker (runs outside the page). Moving a screen onto `apiFetch`
   (or `reachFetch`, for a route reached before sign-in) fixes it, and
   `connectionLostMessage` in `lib/store.ts` is the wording.
@@ -284,6 +283,15 @@ it is derived rather than written down.
   new shows "Call the police · 10111" and "Emergency from a mobile · 112" with
   no request. Not yet pressed on a device, and "Share my location" is not
   built in the app.
+- ~~**A lost location poll removed the General's pin.**~~ **Closed.** On
+  `/track/[id]` the live map cleared the driver's pin and said location
+  updates were unavailable after one failed poll — at the door, where signal
+  drops. A lost connection now keeps the pin, dimmed, with "No connection.
+  The pin shows where the General was at <time>"; only a refusal from the
+  server clears it. Proven in Chromium with a stand-in for Mapbox (a dummy
+  `pk.` token and an empty style served by the test, which is how the map can
+  be exercised without a real token): old — pin gone; new — pin kept at
+  opacity 0.45 with the time, restored on reconnect; a 403 still clears it.
 - **Product photos are built and not yet live.** Merchants upload from
   `/merchant` into a public `product-images` bucket, under their own folder;
   the server checks the object exists and writes an `imageUrl` it built
@@ -379,7 +387,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 962 tests, node:test
+    npm test                      # 963 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -406,7 +414,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 962 passing, a clean build, and 16/16
+to work here" and confirming you see 963 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.
