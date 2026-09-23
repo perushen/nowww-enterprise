@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Loader2, Upload } from "lucide-react";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { Button } from "@/components/ui/button";
-import { useSession } from "@/lib/store";
+import { apiFetch, reachFetch, useSession } from "@/lib/store";
 import { emailProblem, nameProblem, normaliseSouthAfricanPhone, phoneProblem } from "@/lib/onboarding-validation";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
@@ -53,7 +53,7 @@ export function DriverOnboarding() {
     let active=true;
     void (async()=>{
       try{
-        const response=await fetch("/api/profile");const current=response.ok?(await response.json()).user:null;
+        const response=await apiFetch("/api/profile");const current=response.ok?(await response.json()).user:null;
         const raw=localStorage.getItem("nowww-onboarding-driver");const saved=raw?JSON.parse(raw):null;
         const draft=saved&&Date.now()-saved.savedAt<86400000&&(!current||current.email===saved.email)?saved:null;
         if(!active)return;
@@ -129,7 +129,7 @@ if(draft.color !== undefined) setColor(draft.color);}
         .filter(Boolean)
         .join(" ");
 
-      const res = await fetch("/api/auth/register", {
+      const res = await reachFetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

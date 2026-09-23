@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **953 tests pass** on the branch behind PR #19 (931 on `main` after #18,
+- **955 tests pass** on the branch behind PR #19 (931 on `main` after #18,
   which carried #16 and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -225,10 +225,16 @@ it is derived rather than written down.
   the words that invite a second charge. It says it could not check, says not
   to pay again yet, and checks again by itself when the phone is back online
   (`lib/payment-return.ts`, `tests/payment-return.mts`; proven in Chromium
-  against the old and new page). The remaining direct
-  `fetch` calls are mostly `/admin`, onboarding and sign-in, and were
-  deliberately not swept in one change; moving a screen onto `apiFetch` fixes
-  it, and `connectionLostMessage` in `lib/store.ts` is the wording.
+  against the old and new page). Registration in all three onboarding flows
+  goes through `reachFetch` — the same plain wording, and deliberately none of
+  `apiFetch`'s demo identity headers, because it runs before there is an
+  account; measured in Chromium, the customer flow said "Failed to fetch"
+  before and the plain message after. The remaining direct `fetch` calls are
+  mostly `/admin`, sign-in, profile, rewards and support, and were
+  deliberately not swept in one change; moving a screen onto `apiFetch` (or
+  `reachFetch`, for a route reached before sign-in) fixes it, and
+  `connectionLostMessage` in `lib/store.ts` is the wording.
+  `components/portals/register-form.tsx` is imported by nothing.
 - **Product photos are built and not yet live.** Merchants upload from
   `/merchant` into a public `product-images` bucket, under their own folder;
   the server checks the object exists and writes an `imageUrl` it built
@@ -324,7 +330,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 953 tests, node:test
+    npm test                      # 955 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -351,7 +357,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 953 passing, a clean build, and 16/16
+to work here" and confirming you see 955 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

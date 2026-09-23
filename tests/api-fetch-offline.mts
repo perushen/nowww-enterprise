@@ -70,3 +70,39 @@ test("the tracking page keeps the order on screen when a poll cannot connect", a
   assert.match(connect[1], /setOffline\(true\)/);
   assert.doesNotMatch(connect[1], /setBooking\(null\)/, "a dropped connection clears the order again");
 });
+
+test("registration reports a lost connection plainly and sends no identity", async () => {
+  // Registration is reached before there is an account, so reachFetch -- not
+  // apiFetch -- carries it: a demo session left in the browser must not ride
+  // along on somebody else's sign-up.
+  const { reachFetch, useSession } = await import("../lib/store");
+  useSession.setState({ userId: "someone-else", email: "else@test.invalid" });
+  let sent: Headers | undefined;
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    sent = new Headers(init?.headers);
+    return new Response("{}");
+  }) as typeof fetch;
+  try {
+    await reachFetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    assert.equal(sent?.get("x-nowww-user-id"), null);
+    assert.equal(sent?.get("x-nowww-email"), null);
+    await apiFetch("/api/profile");
+    assert.equal(sent?.get("x-nowww-user-id"), "someone-else", "apiFetch stopped carrying the demo identity");
+  } finally { globalThis.fetch = realFetch; useSession.setState({ userId: "", email: "" }); }
+
+  offline(new TypeError("Failed to fetch"));
+  try {
+    await assert.rejects(reachFetch("/api/auth/register", { method: "POST", body: "{}" }),
+      (e: Error) => e.message === connectionLostMessage("POST"));
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("the onboarding flows never show the browser's own words", async () => {
+  // Every pilot merchant and driver starts here, usually on a phone.
+  const { readFileSync } = await import("node:fs");
+  for (const role of ["customer", "driver", "merchant"]) {
+    const source = readFileSync(new URL(`../components/onboarding/${role}-onboarding.tsx`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /[^A-Za-z.]fetch\(/, `${role} onboarding calls fetch directly`);
+    assert.match(source, /reachFetch\("\/api\/auth\/register"/, `${role} onboarding no longer registers through reachFetch`);
+  }
+});

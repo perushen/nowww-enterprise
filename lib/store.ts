@@ -174,18 +174,28 @@ export function connectionLostMessage(method = "GET") {
     : "Could not reach NOWWW, so we cannot tell whether that went through. Check before trying again.";
 }
 
-/** Authenticated fetch with demo identity headers */
-export async function apiFetch(input: string, init: RequestInit = {}) {
-  const headers = {
-    ...useSession.getState().authHeaders(),
-    ...(init.headers as Record<string, string> | undefined),
-  };
+/**
+ * `fetch`, except that a lost connection is reported in words a person can act
+ * on rather than the browser's own ("Failed to fetch", "Load failed"). Sends no
+ * identity of its own: for routes that must be reached before there is one,
+ * such as registration.
+ */
+export async function reachFetch(input: string, init: RequestInit = {}) {
   try {
-    return await fetch(input, { ...init, headers });
+    return await fetch(input, init);
   } catch (err) {
     // A caller that aborted on purpose keeps its AbortError, so it can tell a
     // cancel from a failure.
     if (err instanceof DOMException && err.name === "AbortError") throw err;
     throw new Error(connectionLostMessage(init.method));
   }
+}
+
+/** Authenticated fetch with demo identity headers */
+export async function apiFetch(input: string, init: RequestInit = {}) {
+  const headers = {
+    ...useSession.getState().authHeaders(),
+    ...(init.headers as Record<string, string> | undefined),
+  };
+  return reachFetch(input, { ...init, headers });
 }
