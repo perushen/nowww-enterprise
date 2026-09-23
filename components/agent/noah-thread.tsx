@@ -4,23 +4,15 @@ import Link from "next/link";
 import { ArrowUpRight, Check, Loader2, MapPin, Phone, RotateCcw, Share2, ShieldAlert, ShoppingBag } from "lucide-react";
 import { CommerceBasket } from "@/components/agent/commerce-basket";
 import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
+import { actionHref } from "@/lib/noah-links";
 import type { SafetyResponse } from "@/lib/safety";
-import type { NoahAction, NoahMessage } from "@/components/agent/use-noah";
+import type { NoahMessage } from "@/components/agent/use-noah";
 
 /**
  * The conversation itself, rendered the same way wherever Noah appears.
  */
 
-/** Carries a resolved place into the form rather than the customer's sentence. */
-export function actionHref(action: NoahAction) {
-  const base = action.type === "RIDE" ? "/ride" : action.type === "DELIVERY" ? "/delivery" : "/explore";
-  if (base === "/explore") return base;
-  const params = new URLSearchParams();
-  if (action.pickupQuery) params.set("pickup", action.pickupQuery);
-  if (action.destinationQuery) params.set("destination", action.destinationQuery);
-  const query = params.toString();
-  return query ? base + "?" + query : base;
-}
+export { actionHref };
 
 /**
  * Help, when someone asks for it.
