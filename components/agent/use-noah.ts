@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CommerceProduct } from "@/lib/agent-commerce";
-import type { SafetyResponse } from "@/lib/safety";
+import { detectSafety, safetyResponse, type SafetyResponse } from "@/lib/safety";
+import { apiFetch } from "@/lib/store";
 
 /**
  * One conversation with Noah, usable anywhere.
@@ -82,17 +83,30 @@ export function useNoah({ city }: { city?: string } = {}) {
       const history = options.retry ? before.slice(0, -1) : before;
       if (!options.retry) commit([...before, { role: "user", content: value }]);
 
+      // Where the customer is (a category, a plan they chose) travels with the
+      // message rather than being shown back to them in the conversation.
+      const message = [value, options.budget ? "My budget is R" + options.budget + "." : "", options.context ?? ""]
+        .filter(Boolean)
+        .join("\n");
+
       try {
-        const res = await fetch("/api/agent/order", {
+        // The server runs this same check first and only answers; it records
+        // nothing. Running it here means someone in danger gets the numbers at
+        // once, with no connection needed and without their words leaving the
+        // phone.
+        const danger = detectSafety(message);
+        if (danger) {
+          const safety = safetyResponse(danger);
+          commit([...messagesRef.current, { role: "agent", content: safety.reply, actions: [], products: [], safety }]);
+          return;
+        }
+
+        const res = await apiFetch("/api/agent/order", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: AbortSignal.timeout(45000),
           body: JSON.stringify({
-            // Where the customer is (a category, a plan they chose) travels with the
-            // message rather than being shown back to them in the conversation.
-            message: [value, options.budget ? "My budget is R" + options.budget + "." : "", options.context ?? ""]
-              .filter(Boolean)
-              .join("\n"),
+            message,
             location: city ? { city } : undefined,
             history: history.map((m) => ({ role: m.role, content: m.content })),
           }),

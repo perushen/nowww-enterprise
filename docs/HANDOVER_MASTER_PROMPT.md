@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **960 tests pass** on the branch behind PR #19 (931 on `main` after #18,
+- **961 tests pass** on the branch behind PR #19 (931 on `main` after #18,
   which carried #16 and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -245,8 +245,8 @@ it is derived rather than written down.
   is covered without being listed. What still calls `fetch` directly, and
   why: sign-in and `/auth/complete` (auth flow, left alone deliberately);
   `checkout-button.tsx` (maps the failure itself, with a payment-specific
-  message); `storefront.tsx`, `use-explore-data.ts`, `address-search.tsx` and
-  `use-noah.ts` (public or aborting reads — worth moving next);
+  message); `storefront.tsx`, `use-explore-data.ts` and `address-search.tsx`
+  (public or aborting reads, each already showing its own fixed wording);
   `live-map.tsx` (needs a Mapbox token to prove, and a lost poll there clears
   the driver pin, which should instead be marked stale); the tech brief;
   the push worker (runs outside the page). Moving a screen onto `apiFetch`
@@ -264,6 +264,17 @@ it is derived rather than written down.
   the server's. Proven in Chromium against the old and new page: signed out
   and offline, old showed no number, new shows both, tappable. The app's
   fallback is proven by typecheck and test only, not on a device.
+  **Noah, on the web, now does the same for a person in danger.** "someone is
+  following me" with the agent route unreachable used to get "I couldn't
+  reach the marketplace just then" and no number; the page now runs
+  `detectSafety` on the same string the server checks, before any request,
+  and answers with the call buttons at once — offline, and without the words
+  leaving the phone. The server's check stays first in the route (it only
+  answers; it records nothing, so nothing is lost by not asking it). Proven
+  in Chromium, old against new; `tests/safety-and-context.mts` holds the
+  order. **The mobile app's Noah is not yet fixed and is worse:** it renders
+  only the reply text of a safety answer, not its call buttons, so it says
+  "call for help first" and shows no number even online (`mobile/app/index.tsx`).
 - **Product photos are built and not yet live.** Merchants upload from
   `/merchant` into a public `product-images` bucket, under their own folder;
   the server checks the object exists and writes an `imageUrl` it built
@@ -359,7 +370,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 960 tests, node:test
+    npm test                      # 961 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -386,7 +397,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 960 passing, a clean build, and 16/16
+to work here" and confirming you see 961 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.
