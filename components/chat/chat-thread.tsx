@@ -123,10 +123,13 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     const newest = thread?.messages.at(-1);
     if (!newest || newest.mine || readUpTo.current === newest.id) return;
     readUpTo.current = newest.id;
-    void fetch(`/api/chat/${conversationId}`, {
+    void apiFetch(`/api/chat/${conversationId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "read" }),
+    }).then((res) => { if (!res.ok) throw new Error(); }).catch(() => {
+      // Not marked, so let the next poll try again rather than believing it was.
+      if (readUpTo.current === newest.id) readUpTo.current = null;
     });
   }, [conversationId, thread?.messages]);
 
@@ -167,11 +170,12 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     const now = Date.now();
     if (now - typedAt.current < 4000) return;
     typedAt.current = now;
-    void fetch(`/api/chat/${conversationId}`, {
+    // Best effort: a missed "typing" is harmless, and not worth an error.
+    void apiFetch(`/api/chat/${conversationId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "typing" }),
-    });
+    }).catch(() => {});
   }
 
   async function setMuted(muted: boolean) {

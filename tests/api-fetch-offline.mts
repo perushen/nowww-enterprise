@@ -106,3 +106,23 @@ test("the onboarding flows never show the browser's own words", async () => {
     assert.match(source, /reachFetch\("\/api\/auth\/register"/, `${role} onboarding no longer registers through reachFetch`);
   }
 });
+
+test("customer-facing screens go through the shared fetch", async () => {
+  // Each of these was moved on purpose and proven offline in a browser; a raw
+  // fetch put back would show "Failed to fetch" again and still look fine
+  // online. Admin screens are not listed yet -- see the handover.
+  const { readFileSync } = await import("node:fs");
+  for (const path of [
+    "app/track/[id]/page.tsx", "app/orders/page.tsx", "app/chat/page.tsx",
+    "app/checkout/success/page.tsx", "app/support/page.tsx",
+    "app/rewards/page.tsx", "app/profile/page.tsx",
+    "components/pay/credit-panel.tsx", "components/chat/chat-open-button.tsx",
+    "components/chat/chat-thread.tsx",
+    "components/onboarding/customer-onboarding.tsx",
+    "components/onboarding/driver-onboarding.tsx",
+    "components/onboarding/merchant-onboarding.tsx",
+  ]) {
+    const source = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /(^|[^A-Za-z.])fetch\(/m, `${path} calls fetch directly`);
+  }
+});

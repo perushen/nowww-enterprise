@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **958 tests pass** on the branch behind PR #19 (931 on `main` after #18,
+- **959 tests pass** on the branch behind PR #19 (931 on `main` after #18,
   which carried #16 and #17). `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -229,8 +229,14 @@ it is derived rather than written down.
   goes through `reachFetch` — the same plain wording, and deliberately none of
   `apiFetch`'s demo identity headers, because it runs before there is an
   account; measured in Chromium, the customer flow said "Failed to fetch"
-  before and the plain message after. The remaining direct `fetch` calls are
-  mostly `/admin`, sign-in, profile, rewards and support, and were
+  before and the plain message after. Profile, rewards and
+  support followed, and chat's "mark as read" is now retried when it is lost
+  instead of being believed (measured: old code sent it once, lost it, and
+  threw an uncaught "Failed to fetch"; new code re-sent it on the next poll and
+  the row was marked). `tests/api-fetch-offline.mts` lists every
+  customer-facing screen moved so far and fails if one calls `fetch` directly
+  again. The remaining direct `fetch` calls are
+  mostly `/admin` and sign-in, and were
   deliberately not swept in one change; moving a screen onto `apiFetch` (or
   `reachFetch`, for a route reached before sign-in) fixes it, and
   `connectionLostMessage` in `lib/store.ts` is the wording.
@@ -341,7 +347,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 958 tests, node:test
+    npm test                      # 959 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -368,7 +374,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 958 passing, a clean build, and 16/16
+to work here" and confirming you see 959 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.
