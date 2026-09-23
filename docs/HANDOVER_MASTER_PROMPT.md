@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **970 tests pass** (963 on `main` after #19 merged on 23 September).
+- **975 tests pass** (963 on `main` after #19 merged on 23 September).
   `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -192,6 +192,20 @@ coordination, ID verification, dispatch. The directive handles the important
 part well — official emergency services stay reachable without payment or
 onboarding — and that separation is not a detail to compress under deadline.
 Getting it wrong is not a UX defect; it is somebody in danger being misled.
+
+### Directive progress (`docs/PRODUCT_DIRECTIVE.md`)
+
+Worked in the order the directive's sequencing note allows: items that do not
+change money movement, dispatch rules or auth first, each proven in a browser.
+
+- **§8 time-aware greeting — done on Noah's screen.** `lib/noah-welcome.ts`
+  greets by the Johannesburg hour ("Good morning. What can I help you get done
+  today?" … "It's getting late. Do you need food, a ride home or help right
+  now?") with three starters from `momentFor`. Late at night one starter is
+  "I need help now", which Noah's safety check answers with the emergency
+  numbers on the phone, with no request. The home page already greeted by
+  time. Returning-user greetings ("your previous order is complete") need a
+  signed-in orders read and are not built.
 
 ## Where the documents are
 
@@ -404,7 +418,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 970 tests, node:test
+    npm test                      # 975 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -431,7 +445,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 970 passing, a clean build, and 16/16
+to work here" and confirming you see 975 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.
