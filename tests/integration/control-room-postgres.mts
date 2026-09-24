@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, test } from "node:test";
+
+// Intentionally fail, rather than silently skip, when the dedicated database
+// is absent. Never point this suite at a staging or production database.
+const databaseUrl = new URL(process.env.DATABASE_URL ?? "postgresql://localhost/missing");
+assert.equal(process.env.NOWWW_INTEGRATION_TEST, "1", "Dedicated integration database opt-in required");
+assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(databaseUrl.hostname), "Only a local disposable database is allowed");
+assert.equal(databaseUrl.pathname, "/nowww_ci", "Integration database must be named nowww_ci");
+process.env.NOWWW_CONTROL_ROOM_ENABLED = "true";
+
+/**
+ * Control Room against real PostgreSQL: the things a mock cannot prove.
+ * Two responders pressing Accept in the same instant, a request from somebody
+ * who has not been verified, a responder reaching for a case outside their
+ * area, and a location read that must leave a trace.
+ */
+
+const { prisma } = await import("../../lib/prisma");
+const cases = await import("../../lib/control-room-cases");
+
+const run = randomUUID().slice(0, 8);
+const DURBAN = { lat: -29.8587, lng: 31.0218 };
+const CAPE_TOWN = { lat: -33.9249, lng: 18.4241 };
+const userIds: string[] = [];
+const orgIds: string[] = [];
+
+async function person(label: string, verified = true) {
+  const id = randomUUID();
+  await prisma.user.create({ data: {
+    id, name: `${label} Person`, email: `${id}@example.invalid`, phone: `ci-${id}`,
+    idVerifiedAt: verified ? new Date() : null, safetyTermsAcceptedAt: verified ? new Date() : null,
+  } });
+  userIds.push(id);
+  return id;
+}
+
+async function organisation(label: string, over: Record<string, unknown> = {}) {
+  const org = await prisma.responderOrg.create({ data: {
+    name: `CI ${label} ${run}`, services: ["SECURITY"], regionLabel: "Durban",
+    centreLat: DURBAN.lat, centreLng: DURBAN.lng, radiusKm: 20,
+    fees: { SECURITY: 40000 }, approvalStatus: "APPROVED", ...over,
+  } });
+  orgIds.push(org.id);
+  const member = await person(`${label} responder`);
+  await prisma.responderMember.create({ data: { orgId: org.id, userId: member } });
+  return { org, member };
+}
+
+let first: Awaited<ReturnType<typeof organisation>>;
+let second: Awaited<ReturnType<typeof organisation>>;
+let faraway: Awaited<ReturnType<typeof organisation>>;
+
+before(async () => {
+  // Other runs' approved organisations would change the quote; this suite
+  // prices against its own, so it asks only where only its own cover.
+  first = await organisation("first", { fees: { SECURITY: 40000 } });
+  second = await organisation("second", { fees: { SECURITY: 35000 } });
+  faraway = await organisation("faraway", { centreLat: CAPE_TOWN.lat, centreLng: CAPE_TOWN.lng });
+});
+
+after(async () => {
+  try {
+    const own = await prisma.safetyCase.findMany({ where: { userId: { in: userIds } }, select: { id: true } });
+    await prisma.safetyCaseEvent.deleteMany({ where: { caseId: { in: own.map((c) => c.id) } } });
+    await prisma.safetyCase.deleteMany({ where: { id: { in: own.map((c) => c.id) } } });
+    await prisma.responderOrg.deleteMany({ where: { id: { in: orgIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+  } finally {
+    await prisma.$disconnect();
+  }
+});
+
+async function ask(customer: string, over: Record<string, unknown> = {}) {
+  const priced = await cases.quoteFor(customer, { service: "SECURITY", ...DURBAN });
+  assert.equal(priced.available, true);
+  return cases.requestHelp(customer, {
+    service: "SECURITY", urgency: "URGENT", ...DURBAN, place: "1 Test Street, Morningside, Durban",
+    description: "Someone is trying the gate", agreedFeeCents: priced.available ? priced.maxFeeCents : 0, ...over,
+  });
+}
+
+test("of many responders pressing Accept at once, exactly one gets the case", async () => {
+  const customer = await person("racing");
+  const c = await ask(customer);
+  const results = await Promise.allSettled([
+    ...Array.from({ length: 6 }, () => cases.acceptCase(first.member, c.id)),
+    ...Array.from({ length: 6 }, () => cases.acceptCase(second.member, c.id)),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1, "a case was accepted twice");
+  const row = await prisma.safetyCase.findUniqueOrThrow({ where: { id: c.id } });
+  assert.equal(row.status, "ACCEPTED");
+  assert.equal(await prisma.safetyCaseEvent.count({ where: { caseId: c.id, event: "accepted" } }), 1,
+    "the timeline recorded more than one acceptance");
+});
+
+test("an unverified customer is refused on the server, and told the official numbers", async () => {
+  const customer = await person("unverified", false);
+  await assert.rejects(() => ask(customer), (err: Error & { status?: number }) => {
+    assert.equal(err.status, 403);
+    assert.match(err.message, /10111/);
+    return true;
+  });
+  assert.equal(await prisma.safetyCase.count({ where: { userId: customer } }), 0);
+});
+
+test("a request at a price the customer did not see is refused", async () => {
+  const customer = await person("stale price");
+  await assert.rejects(() => ask(customer, { agreedFeeCents: 1 }), /fee has changed/);
+  assert.equal(await prisma.safetyCase.count({ where: { userId: customer } }), 0);
+});
+
+test("one open request at a time", async () => {
+  const customer = await person("twice");
+  await ask(customer);
+  await assert.rejects(() => ask(customer), /already have an open request/);
+});
+
+test("a responder cannot take a case outside their area, and cannot see it in their queue", async () => {
+  const customer = await person("elsewhere");
+  const c = await ask(customer);
+  const queue = await cases.responderQueue(faraway.member);
+  assert.equal(queue.waiting.some((w) => w.id === c.id), false, "a Cape Town responder was shown a Durban case");
+  await assert.rejects(() => cases.acceptCase(faraway.member, c.id), /does not cover/);
+});
+
+test("before accepting, a queue shows the area; after, only the accepting organisation sees the pin, and every look is logged", async () => {
+  const customer = await person("private");
+  const c = await ask(customer);
+  const waiting = (await cases.responderQueue(first.member)).waiting.find((w) => w.id === c.id);
+  assert.ok(waiting, "the case was missing from a covering responder's queue");
+  assert.equal(JSON.stringify(waiting).includes(String(DURBAN.lat)), false, "the queue leaked the pin");
+  assert.equal(JSON.stringify(waiting).includes("Test Street"), false, "the queue leaked the street");
+
+  await cases.acceptCase(first.member, c.id);
+  const seen = await cases.responderCase(first.member, c.id);
+  assert.equal(seen.location?.lat, DURBAN.lat);
+  await assert.rejects(() => cases.responderCase(second.member, c.id), /not found/, "another organisation read an accepted case");
+  assert.equal(await prisma.safetyCaseEvent.count({ where: { caseId: c.id, event: "location_viewed" } }), 1);
+});
+
+test("the customer's status only says help is coming once a responder has acted, and someone else's case does not exist", async () => {
+  const customer = await person("watching");
+  const stranger = await person("stranger");
+  const c = await ask(customer);
+  assert.doesNotMatch((await cases.customerCase(customer, c.id)).line, /accepted|on the way/i);
+  await assert.rejects(() => cases.customerCase(stranger, c.id), /not found/);
+
+  await cases.acceptCase(second.member, c.id);
+  await cases.advanceByResponder(second.member, c.id, "EN_ROUTE");
+  const view = await cases.customerCase(customer, c.id);
+  assert.match(view.line, /is on the way/);
+  assert.equal(view.responder, `CI second ${run}`);
+
+  await assert.rejects(() => cases.advanceByResponder(second.member, c.id, "CLOSED", ""), /how this was resolved/);
+  await cases.advanceByResponder(second.member, c.id, "CLOSED", "Checked the property, all clear");
+  const closed = await cases.responderCase(second.member, c.id);
+  assert.equal(closed.location, null, "a closed case still handed out the location");
+  const timeline = await prisma.safetyCaseEvent.findMany({ where: { caseId: c.id }, orderBy: { createdAt: "asc" } });
+  assert.deepEqual(timeline.filter((e) => e.nextState).map((e) => e.nextState), ["SUBMITTED", "ACCEPTED", "EN_ROUTE", "CLOSED"]);
+});
+
+test("a customer can call off a false alarm, and a responder cannot then take it", async () => {
+  const customer = await person("false alarm");
+  const c = await ask(customer);
+  await cases.cancelByCustomer(customer, c.id);
+  await assert.rejects(() => cases.acceptCase(first.member, c.id), /already accepted|this stage/);
+  assert.equal((await cases.customerCase(customer, c.id)).status, "CANCELLED");
+});
+
+test("a suspended organisation's members lose the queue at once", async () => {
+  const { org, member } = await organisation("suspended");
+  await prisma.responderOrg.update({ where: { id: org.id }, data: { approvalStatus: "SUSPENDED" } });
+  await assert.rejects(() => cases.responderQueue(member), /approved responder organisation/);
+});
