@@ -101,3 +101,16 @@ test("the safety answer gives every number, and never mentions a button a chat d
     assert.match(text, /live location in WhatsApp/, `${level}: the share-location step was dropped`);
   }
 });
+
+test("general knowledge arrives first and labelled, then what NOWWW has for it", () => {
+  const text = noahForWhatsApp({
+    reply: "NOWWW has brown bread listed.",
+    knowledge: "Bobotie: brown mince with curry powder, add soaked bread, top with egg, bake.",
+    knowledgeNote: "From Noah’s general knowledge — not a NOWWW listing, and not checked on the web.",
+    products: [product()],
+  }, SITE);
+  assert.ok(text.startsWith("From Noah’s general knowledge"), "the knowledge was not labelled, or not first");
+  assert.ok(text.indexOf("Bobotie") < text.indexOf("NOWWW has brown bread"), "what NOWWW has came before the recipe it answers");
+  assert.ok(text.indexOf("NOWWW has brown bread") < text.indexOf("• Brown bread"));
+  assert.match(text, /Bobotie: brown mince/);
+});

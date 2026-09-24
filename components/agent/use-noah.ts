@@ -27,6 +27,9 @@ export type NoahMessage = {
   actions?: NoahAction[];
   products?: CommerceProduct[];
   safety?: SafetyResponse;
+  /** An answer from Noah's general knowledge, shown apart and labelled (directive §6). */
+  knowledge?: string;
+  knowledgeNote?: string;
 };
 
 /**
@@ -124,6 +127,9 @@ export function useNoah({ city }: { city?: string } = {}) {
             actions,
             products: Array.isArray(data.products) ? data.products : [],
             safety: data.mode === "safety" && data.safety ? data.safety : undefined,
+            ...(typeof data.knowledge === "string" && data.knowledge
+              ? { knowledge: data.knowledge, knowledgeNote: typeof data.knowledgeNote === "string" ? data.knowledgeNote : "" }
+              : {}),
           },
         ]);
       } catch {

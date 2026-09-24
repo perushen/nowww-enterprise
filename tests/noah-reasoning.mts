@@ -407,3 +407,76 @@ test("without the model, a ride sentence still never lands in an address box", a
     assert.equal(ride.destinationQuery, undefined, "a place still carrying a time is dropped");
   });
 });
+
+// ---- directive §6 and §7: what Noah knows, apart from what NOWWW has ------
+
+test("Noah is told who he is, that he has no web, and what he must never joke about or claim", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "Here you go.", picks: [], needsClarification: true });
+    await order.POST(req("hello"));
+    const system = sent[0];
+    assert.match(system, /NO web access and NO live information/);
+    assert.match(system, /Never claim to have searched, browsed, looked up or\s+checked anything/);
+    assert.match(system, /never pretend to be human/i);
+    assert.match(system, /Never make a joke[\s\S]*emergency[\s\S]*payment problem[\s\S]*grief[\s\S]*delayed order/);
+    assert.match(system, /never say "done", "ordered" or "booked"/);
+    assert.match(system, /Something you know\s+about is not something NOWWW sells/);
+  });
+});
+
+test("a recipe from general knowledge comes back labelled, and does not become a product search", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({
+      reply: "Of what you'd need, NOWWW has chips listed near you; the lamb and spices aren't listed.",
+      knowledge: "Bobotie: brown mince with onion, curry powder and turmeric, add soaked bread and chutney, top with egg and milk, bake 30 minutes.",
+      picks: [{ productId: "p_chips", quantity: 1 }],
+      needsClarification: false,
+    });
+    const payload = await (await order.POST(req("how do I make bobotie?"))).json();
+    assert.match(payload.knowledge, /^Bobotie:/);
+    assert.match(payload.knowledgeNote, /not a NOWWW listing, and not checked on the web/);
+    assert.deepEqual(payload.products.map((p: Row) => p.id), ["p_chips"]);
+    assert.notEqual(payload.model, "catalogue-search", "a knowledge answer fell through to keyword search");
+  });
+});
+
+test("a knowledge-only answer, with nothing to pick, is still an answer", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({
+      reply: "Want me to find you something to eat while you think of a better one?",
+      knowledge: "Why did the braai master go to school? To improve his grill-ammar.",
+      picks: [], needsClarification: false,
+    });
+    const payload = await (await order.POST(req("tell me a joke"))).json();
+    assert.match(payload.knowledge, /grill-ammar/);
+    assert.deepEqual(payload.products, []);
+    assert.doesNotMatch(payload.reply, /couldn.t find a matching product/);
+  });
+});
+
+test("asking for the weather is answered with the server's own words about having no live information", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "I can help you get home dry with a ride.", liveInfoRequested: true, picks: [], needsClarification: false });
+    const payload = await (await order.POST(req("will it rain in Durban tomorrow?"))).json();
+    assert.match(payload.reply, /^I can’t check live information like the weather/);
+    assert.match(payload.reply, /get home dry/);
+  });
+});
+
+test("a knowledge answer is bounded, so one reply cannot become a page", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "Here.", knowledge: "x".repeat(5000), picks: [], needsClarification: false });
+    const payload = await (await order.POST(req("tell me everything"))).json();
+    assert.equal(payload.knowledge.length, 1500);
+  });
+});
+
+test("without reasoning, a general or live question gets an honest limit rather than 'no matching product'", async () => {
+  await withReasoning(false, async () => {
+    const weather = await (await order.POST(req("what's the weather tomorrow"))).json();
+    assert.match(weather.reply, /can’t check live information/);
+    const recipe = await (await order.POST(req("how do I make bobotie"))).json();
+    assert.match(recipe.reply, /can’t answer that one/);
+    assert.doesNotMatch(recipe.reply, /matching product/);
+  });
+});

@@ -34,6 +34,8 @@ type Suggestion = { type: string; title: string; pickupQuery?: string; destinati
 
 type Answer = {
   reply: string;
+  knowledge?: string;
+  knowledgeNote?: string;
   products?: Product[];
   actions?: Suggestion[];
 };
@@ -48,7 +50,13 @@ export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
   const site = siteUrl.replace(/\/$/, "");
   const products = dedupe(answer.products ?? []);
   const shown = products.slice(0, WHATSAPP_PRODUCT_LIMIT);
-  const sections: string[] = [answer.reply.trim()];
+  // General knowledge first, labelled, then what NOWWW actually has for it:
+  // a recipe, then its ingredients.
+  const sections: string[] = [];
+  if (answer.knowledge?.trim()) {
+    sections.push(`${answer.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}\n${answer.knowledge.trim()}`);
+  }
+  sections.push(answer.reply.trim());
 
   if (shown.length) {
     const lines = shown.map((p) => {

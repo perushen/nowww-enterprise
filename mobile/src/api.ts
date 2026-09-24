@@ -335,6 +335,9 @@ export type NoahProposal = {
   catalogueAvailable?: boolean;
   mode?: string;
   safety?: SafetyResponse;
+  /** Noah's general knowledge, shown apart and labelled: not a NOWWW listing. */
+  knowledge?: string;
+  knowledgeNote?: string;
 };
 
 /**

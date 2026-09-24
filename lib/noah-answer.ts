@@ -16,6 +16,18 @@ import { parseRideIntent } from "@/lib/ride/intent";
  * catalogue or a model.
  */
 
+/**
+ * The labels that go with a knowledge answer, worded here rather than by the
+ * model, so the limits are always said the same way and cannot be talked out
+ * of (directive §6: what Noah knows, apart from what NOWWW has).
+ */
+export const KNOWLEDGE_NOTE = "From Noah’s general knowledge — not a NOWWW listing, and not checked on the web.";
+export const LIVE_INFO_NOTE = "I can’t check live information like the weather, news, traffic or today’s prices elsewhere, so I won’t guess it.";
+
+/** A question for general knowledge or live information, as opposed to something to find or book. */
+const GENERAL_QUESTION = /^(what|what's|whats|how|why|who|when|tell me|explain|can you tell|do you know)\b|\b(recipe|joke|meaning of|history of)\b/i;
+const LIVE_QUESTION = /\b(weather|forecast|rain|news|traffic|load ?shedding|exchange rate|score|results?)\b/i;
+
 export async function answerFromCatalogue(input: {
   message: string;
   /** The customer's own earlier messages, oldest first. */
@@ -47,7 +59,10 @@ export async function answerFromCatalogue(input: {
     // rows. Anything less than a usable answer falls through to keyword search
     // below rather than showing the customer an apology.
     const reasoned = await proposeFromCatalogue(message, history, catalogue, area);
-    if (reasoned && (reasoned.products.length || reasoned.services.length || reasoned.needsClarification)) {
+    // A knowledge answer with no products is still an answer: a recipe, a
+    // plan or a joke must not fall through to keyword search and come back as
+    // "I couldn't find a matching product".
+    if (reasoned && (reasoned.products.length || reasoned.services.length || reasoned.needsClarification || reasoned.knowledge || reasoned.liveInfoRequested)) {
       // The model reasons about which services the errand needs; the server
       // decides what a suggestion is allowed to be. createBooking is set here,
       // never read from the model, because nothing Noah says may create a trip
@@ -63,7 +78,8 @@ export async function answerFromCatalogue(input: {
         createBooking: false,
       }));
       return {
-        reply: reasoned.reply,
+        reply: reasoned.liveInfoRequested ? `${LIVE_INFO_NOTE} ${reasoned.reply}` : reasoned.reply,
+        ...(reasoned.knowledge ? { knowledge: reasoned.knowledge, knowledgeNote: KNOWLEDGE_NOTE } : {}),
         products: reasoned.products,
         picks: reasoned.picks,
         actions: reasonedActions.length ? reasonedActions : actions,
@@ -77,8 +93,15 @@ export async function answerFromCatalogue(input: {
       };
     }
 
+    // Asked for live information, without a model: said plainly, before any
+    // search, so "the weather" is never answered with a list of groceries.
+    if (LIVE_QUESTION.test(message) && !actions.length) {
+      return { reply: `${LIVE_INFO_NOTE} I can help with anything listed on NOWWW, a ride or a delivery.`, products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: true, catalogueAvailable: true };
+    }
+
     const words = context.toLowerCase().match(/[a-z]{3,}/g) || [];
-    const food = /dinner|meal|food|groc|eat|vegetable|braai/i.test(context);
+    // Whole words: "weather" contains "eat", and was answered with groceries.
+    const food = /\b(dinner|meals?|food|groceries|grocery|eat|eating|vegetables?|braai|hungry|starving|lunch|breakfast)\b/i.test(context);
     const scored = catalogue.map(p => ({ product: p, score: words.filter(w => (p.name + " " + p.category).toLowerCase().includes(w)).length }));
     let matches = scored.filter(p => p.score > 0).sort((a,b) => b.score - a.score).map(p => p.product);
     let alternative = false;
@@ -92,6 +115,7 @@ export async function answerFromCatalogue(input: {
       : constrained ? "The catalogue doesn’t include verified dietary or allergen information. Please confirm your requirements with the merchant before choosing a product."
       : matches.length && budgetCents ? "No matching product fits that budget. Try a different item or adjust your budget."
       : actions.length ? "I can help you plan that service through the option below. Product checkout here is for catalogue purchases."
+      : GENERAL_QUESTION.test(message) ? "Right now I can only help with what’s listed on NOWWW, a ride or a delivery, so I can’t answer that one. Tell me what you need and I’ll find it."
       : "I couldn’t find a matching product. Try a product name, groceries, beauty or fashion. I can only offer products currently listed.";
     if (!catalogue.length) reply = "There are no eligible products listed for checkout yet. Please try again after merchants add their products.";
     return { reply, products, actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: !products.length, catalogueAvailable: true };

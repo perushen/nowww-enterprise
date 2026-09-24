@@ -104,6 +104,13 @@ export function NoahThread({
       {messages.map((message, index) => (
         <div className={"message message-" + message.role} key={index}>
           <span className="message-label">{message.role === "user" ? "YOU" : "NOAH"}</span>
+          {/* Knowledge first, then what NOWWW has for it: a recipe, then its ingredients. */}
+          {message.knowledge && (
+            <div className="noah-knowledge">
+              <p className="noah-knowledge-note">{message.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}</p>
+              <p className="whitespace-pre-wrap">{message.knowledge}</p>
+            </div>
+          )}
           <p>{message.content}</p>
           {message.safety && <SafetyPanel safety={message.safety} />}
           {!!message.actions?.length && (
