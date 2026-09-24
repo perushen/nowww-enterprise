@@ -14,6 +14,7 @@ import { BasketBar } from "./basket-bar";
 import { ExploreNoah } from "./explore-noah";
 import { useExploreData } from "./use-explore-data";
 import { useExploreFilters } from "./use-explore-filters";
+import { ControlRoomEntry } from "@/components/control-room/control-room-entry";
 import { AskNoahRow, categoryHref, LoadState, OfficialHelp, PlaceLine, PlacePrompt, scrollBehavior, useAddToBasket } from "./explore-parts";
 
 export function CategoryView({ categoryId }: { categoryId: string }) {
@@ -73,7 +74,7 @@ export function CategoryView({ categoryId }: { categoryId: string }) {
       <span className="category-hero-icon"><ExploreSculptedIcon name={category.icon} categoryId={category.id} /></span>
     </header>
     <PlaceLine data={data} />
-    {category.kind === "urgent" && <OfficialHelp />}
+    {category.kind === "urgent" && <><OfficialHelp /><ControlRoomEntry /></>}
     {category.notice && <p role="note" className="category-notice">{category.notice}</p>}
     {category.journeys && <div className="category-journeys">{category.journeys.map((j) => <Link key={j.href} className="action-primary" href={j.href}><ExploreIcon name={j.icon} size={18} />{j.label}<ArrowUpRight size={16} aria-hidden /></Link>)}<p>Choose your route to check pricing and availability.</p></div>}
     <form role="search" className="explore-search" onSubmit={(e) => e.preventDefault()}><label><Search size={19} aria-hidden /><span className="sr-only">Search {category.label}</span><input type="search" value={query} onChange={(e) => update({ q: e.target.value || null, shown: null })} placeholder={category.searchPlaceholder} enterKeyHint="search" autoComplete="off" maxLength={200} />{query && <button type="button" aria-label="Clear search" onClick={() => update({ q: null, shown: null })}><X size={16} /></button>}</label></form>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, Loader2, MapPin, Phone, RotateCcw, Share2, ShieldAlert, ShoppingBag } from "lucide-react";
 import { CommerceBasket } from "@/components/agent/commerce-basket";
+import { ControlRoomEntry } from "@/components/control-room/control-room-entry";
 import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
 import { actionHref } from "@/lib/noah-links";
 import type { SafetyResponse } from "@/lib/safety";
@@ -77,6 +78,8 @@ function SafetyPanel({ safety }: { safety: SafetyResponse }) {
           ),
         )}
       </div>
+      {/* After the official numbers, never before them (directive §16, "Noah and Control Room"). */}
+      <div className="safety-actions mt-2"><ControlRoomEntry compact /></div>
       {shareNote && <p role="status" className="safety-note"><MapPin size={14} aria-hidden /> {shareNote}</p>}
       <p className="safety-disclaimer">{safety.notice}</p>
     </div>
