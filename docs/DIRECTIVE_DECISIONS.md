@@ -33,7 +33,15 @@ merchant and category at a time."*
 one review screen now, without touching the money path during the one period
 when every payment is being watched by hand.
 
-**Decision needed:** approve A?
+**Built as A, 24 September**, when the owner asked for "a braai for 10,
+halaal, with dessert" and "mutton bunnies for 4" to become a basket.
+- Noah plans the whole meal across up to three stores.
+- Each store is shown on its own with its own subtotal and its own "Put
+  these in my basket", and each is paid as an ordinary order. The payment
+  side is unchanged.
+- See `lib/meal-plans.ts`.
+
+B (one payment for everything) is still a later decision.
 
 ---
 
