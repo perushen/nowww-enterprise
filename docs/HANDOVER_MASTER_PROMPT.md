@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **1008 tests pass** (963 on `main` after #19 merged on 23 September).
+- **1025 tests pass**, plus **16 PostgreSQL integration tests** (963 on `main` after #19 merged on 23 September).
   `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -165,6 +165,7 @@ The two gates that matter:
 | ~~Database migrations~~ | **Done 22 Sep, 20:26 UTC**, through the migration workflow: seven additive migrations, schema matches the datamodel. `docs/MIGRATION_BASELINE.md`. | — |
 | `ADMIN_EMAILS` — a named operator | Somebody must approve documents and create payout recipients daily | Decision |
 | Expo account (`eas init`) | No device build without it. `cd mobile && npm run preflight:build` reports it. | Minutes |
+| Control Room: responder organisations, their fees, the terms sign-off, Twilio (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `NOWWW_VOICE_NUMBER`), then `NOWWW_CONTROL_ROOM_ENABLED=true` | `docs/CONTROL_ROOM.md`, "What the owner supplies". Charging the fee is decided and built first | Per region |
 | Meta Business verification, then four `WHATSAPP_*` variables and the webhook URL | Noah answers on WhatsApp once they are set: `docs/PILOT.md`, "Switching on Noah on WhatsApp". Nothing in the pilot depends on it. | Weeks — start anyway |
 
 ---
@@ -253,6 +254,20 @@ change money movement, dispatch rules or auth first, each proven in a browser.
   operator view unless `ADMIN_REQUIRE_AUTH=true` is set on the dev server, so
   the line only appears locally with that set; production has no operator
   view for customers.
+- **§16 Control Room — built, switched off, fee not yet charged.** Asking
+  for help works like booking a ride:
+  - pick what help, confirm where
+  - see the fee, then request
+  - responder organisations near you are asked, and the first to accept
+    takes it
+  - live status, with masked calls in both directions
+
+  The official numbers are Call buttons on every screen. Only verified
+  customers who have accepted the terms can ask, and this is enforced on
+  the server. Only the accepting organisation sees the pin, and every look
+  is logged. `docs/CONTROL_ROOM.md` has the design, what is proven, and
+  what is not built. The fee is the one open money decision, and the
+  switch stays off until it is taken.
 - **§6/§7 Noah on WhatsApp — built, waits on Meta.** The webhook checks
   Meta's signature, answers 200 at once and replies after the response
   (`after()`), one message at a time. The steps:
@@ -489,7 +504,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 1008 tests, node:test
+    npm test                      # 1025 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -516,7 +531,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 1008 passing, a clean build, and 16/16
+to work here" and confirming you see 1025 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

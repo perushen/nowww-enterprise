@@ -96,8 +96,11 @@ export function ResponderDashboard() {
   }
   if (!queue) return <p className="help-card" role="status"><Loader2 className="animate-spin" size={18} aria-hidden /> Loading your queue…</p>;
 
+  const waitingCount = queue.waiting.length;
   return (
     <div className="help-flow" style={{ maxWidth: 880 }}>
+      {/* The tab shows what is waiting, so a request is seen even with the dashboard behind another window. */}
+      <title>{waitingCount ? `(${waitingCount}) Waiting · NOWWW Responder` : "NOWWW Responder"}</title>
       <header className="page-intro">
         <span className="eyebrow">RESPONDER · {queue.organisation.regionLabel.toUpperCase()}</span>
         <h1>{queue.organisation.name}</h1>

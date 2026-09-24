@@ -109,6 +109,39 @@ approved organisation is what opens `/responder`. A member sees:
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `NOWWW_VOICE_NUMBER` | The masked line: Twilio calls both sides from a NOWWW number | Vercel |
 | Safety-service terms and privacy notice | Customers must accept them before requesting. The wording needs sign-off | Owner or adviser |
 
-## Built so far
+## Built so far (24 September)
 
-Kept current as each step lands. See the bottom of this file.
+| Part | Where | Proven by |
+| --- | --- | --- |
+| Rules: states, eligibility, coverage, quote, what each side may see | `lib/control-room.ts` | `tests/control-room.mts` |
+| Requests, accept (first wins), updates, cancel, location reads logged | `lib/control-room-cases.ts`, `/api/control-room`, `/api/responder` | `tests/integration/control-room-postgres.mts`, on PostgreSQL |
+| Operator: organisations, staff, identity checks, ending a stuck case | `lib/control-room-admin.ts`, `/api/admin/control-room` | the same integration file |
+| Masked calls through Twilio | `lib/voice/masked-call.ts` | `tests/masked-call.mts`, plus the integration file |
+| Customer screens: `/help`, `/help/[id]`, `/help/verify` | `components/control-room/` | Chromium, end to end, on a phone-sized screen |
+| Responder dashboard `/responder` and operator page `/admin/control-room` | the same | the same run |
+| Entry points: Safety & Assistance, and under Noah's emergency numbers | `ControlRoomEntry`, shown only when switched on | the same run |
+
+Several guards were tested by breaking them on purpose, and each time a
+test failed:
+- a second responder accepting the same case
+- the system marking a case accepted
+- a responder calling a customer who said it is not safe to talk
+
+## Not built yet, in the order it matters
+
+1. **Taking the fee.** The fee is shown and agreed before asking, and it is
+   recorded on the case, but it is **not charged**. How and when to charge
+   changes money movement, so it needs the owner's decision first:
+   - (a) charge when a responder accepts, or
+   - (b) charge before the request goes out.
+
+   **Keep `NOWWW_CONTROL_ROOM_ENABLED` off until this is done,** or agree
+   in writing with each organisation that the pilot is free to customers.
+2. **Telling a responder a request has arrived** when the dashboard is not
+   open. Today the dashboard checks every 5 seconds and shows the count in
+   the browser tab. A push notification to the organisation's staff should
+   come before any organisation is relied on at night.
+3. **The mobile app screens.** Today the app keeps its existing emergency
+   numbers, and Control Room is web only.
+4. **Trusted contacts, discreet mode, evidence uploads, and the
+   organisations' payouts.** All are in §16, and none is started.

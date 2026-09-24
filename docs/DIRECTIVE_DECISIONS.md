@@ -96,8 +96,14 @@ none.
 what the directive says must never wait on payment. Start the partner and
 legal conversations now; the build follows the first signed partner.
 
-**Decision needed:** agree it waits for a partner? Any partners already in
-mind?
+**Decided 24 September:** build it live. The owner onboards responder
+organisations region by region, with:
+- logins and a dashboard for their staff
+- masked calls
+- ID-verified, paid customers
+
+Built as `docs/CONTROL_ROOM.md` describes. The fee is not yet charged:
+that is the one remaining money decision, set out there.
 
 ---
 
