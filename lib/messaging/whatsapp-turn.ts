@@ -3,6 +3,9 @@ import { detectSafety, safetyResponse } from "@/lib/safety";
 import { invokeTool } from "@/lib/agent/contract";
 import { AGENT_TOOLS } from "@/lib/agent/tools";
 import { noahAvailable } from "@/lib/ai/noah";
+import { controlRoomEnabled } from "@/lib/control-room";
+import { controlRoomTurn } from "@/lib/messaging/whatsapp-control-room";
+import { linkCodeIn, linkedUserId, redeemLinkCode, unlinkNumber } from "@/lib/messaging/whatsapp-link";
 import { appUrl } from "@/lib/env";
 import { answerFromCatalogue } from "@/lib/noah-answer";
 import { consume, POLICIES } from "@/lib/rate-limit";
@@ -63,6 +66,9 @@ const GREETING = /^(hi+|hello|hey|hallo|howzit|heita|sawubona|molo|dumela|good (
  */
 const SLOW_DOWN_NOTICE = { limit: 1, windowMs: 300_000 };
 
+/** Link codes tried per number. Six characters from 27 is 387 million codes; five tries in ten minutes. */
+const LINK_ATTEMPTS = { limit: 5, windowMs: 600_000 };
+
 export type AskNoah = typeof answerFromCatalogue;
 
 export async function handleWhatsAppTurn(
@@ -89,6 +95,45 @@ export async function handleWhatsAppTurn(
   }
 
   const text = message.text.trim();
+  const site = appUrl();
+
+  /**
+   * Linking this number to an account, with a code the customer was shown
+   * while signed in. Checked first because it is unambiguous, and bounded,
+   * because a code is worth guessing.
+   */
+  const code = linkCodeIn(text);
+  if (code) {
+    await remember(message, { clearPending: true });
+    if (!consume(`whatsapp-link:${message.from}`, LINK_ATTEMPTS).allowed) {
+      return { text: "Too many codes tried. Wait ten minutes, then get a fresh code on NOWWW.", acted: false };
+    }
+    const linked = await redeemLinkCode(message.from, code);
+    return {
+      text: linked
+        ? `Linked to ${linked.firstName ? `${linked.firstName}'s` : "your"} NOWWW account. You can now ask a private responder from here: reply SOS. Reply UNLINK at any time to undo this.`
+        : "That code didn't work. Codes last ten minutes and work once — get a fresh one on NOWWW and send it again.",
+      acted: Boolean(linked),
+    };
+  }
+  if (/^\s*unlink\s*$/i.test(text)) {
+    await remember(message, { clearPending: true });
+    await unlinkNumber(message.from);
+    return { text: "Unlinked. This number no longer acts for your NOWWW account.", acted: true };
+  }
+
+  /**
+   * Control Room, when this message belongs to it: asking for help, or
+   * CALL, CANCEL and STATUS on an open request. A request part-way through is
+   * continued even if the words would trip the safety check below -- somebody
+   * describing an intruder while asking for security is already on the
+   * emergency path, and every one of its prompts carries the official numbers.
+   */
+  const controlRoom = await controlRoomTurn({ phone: message.from, text, location: message.location, thread, site });
+  if (controlRoom.handled) {
+    await remember(message, { clearPending: true });
+    return { text: controlRoom.text, acted: false };
+  }
 
   /**
    * Before identity, before any model. Somebody describing an emergency gets
@@ -99,8 +144,10 @@ export async function handleWhatsAppTurn(
   if (risk) {
     await remember(message, { clearPending: true });
     // The same reply and numbers as the website, worded for a chat that has
-    // no buttons -- see safetyForWhatsApp.
-    return { text: safetyForWhatsApp(safetyResponse(risk)), acted: false };
+    // no buttons -- see safetyForWhatsApp. Control Room is offered after
+    // them, never before, and only to a linked account.
+    const offer = controlRoomEnabled() && linkedUserId(thread) ? "\n\nFor a private responder near you as well, reply SOS." : "";
+    return { text: safetyForWhatsApp(safetyResponse(risk)) + offer, acted: false };
   }
 
   // The same allowance as Noah on the website: tighter when every answer is a
@@ -169,9 +216,11 @@ export async function handleWhatsAppTurn(
    */
   const firstContact = !thread;
   await remember(message, { clearPending: false });
-  const site = appUrl();
 
-  if (GREETING.test(text)) return { text: whatsappIntroduction(site), acted: false };
+  if (message.location && !text) {
+    return { text: "Thanks. I only use a location while you're asking for help — reply SOS to ask a private responder.", acted: false };
+  }
+  if (GREETING.test(text)) return { text: whatsappIntroduction(site, { controlRoom: controlRoomEnabled() }), acted: false };
 
   if (YES.test(text) || NO.test(text)) {
     return {

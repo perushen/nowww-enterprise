@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api";
+import { notifyCustomerOnWhatsApp } from "@/lib/control-room-notify";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { acceptCase, responderCase } from "@/lib/control-room-cases";
 import { controlRoomFailure } from "@/lib/control-room-http";
@@ -19,6 +21,8 @@ const _post = async (req: Request, { params }: { params: Promise<{ id: string }>
   const { id } = await params;
   try {
     await acceptCase(identity.userId, id);
+    // After the response: the responder is not kept waiting on WhatsApp.
+    after(() => notifyCustomerOnWhatsApp(id).catch(() => null));
     return jsonOk(await responderCase(identity.userId, id));
   } catch (err) {
     return controlRoomFailure(err, requestId, ROUTE);

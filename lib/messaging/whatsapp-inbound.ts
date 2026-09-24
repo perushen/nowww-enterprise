@@ -58,6 +58,11 @@ export type InboundMessage = {
   /** True when this came from tapping a button rather than typing. */
   fromButton: boolean;
   timestamp: number;
+  /**
+   * A shared location pin. The fastest honest answer to "where are you?" in
+   * an emergency, so it is read rather than dropped like other media.
+   */
+  location?: { lat: number; lng: number; name: string | null; address: string | null };
 };
 
 /**
@@ -83,6 +88,7 @@ export function readInboundMessages(payload: unknown): InboundMessage[] {
           from?: unknown; id?: unknown; timestamp?: unknown; type?: unknown;
           text?: { body?: unknown };
           button?: { text?: unknown };
+          location?: { latitude?: unknown; longitude?: unknown; name?: unknown; address?: unknown };
           interactive?: { button_reply?: { title?: unknown }; list_reply?: { title?: unknown } };
         };
         const from = typeof message.from === "string" ? message.from.replace(/[^\d]/g, "") : "";
@@ -97,10 +103,20 @@ export function readInboundMessages(payload: unknown): InboundMessage[] {
           (typeof message.interactive?.button_reply?.title === "string" && message.interactive.button_reply.title) ||
           (typeof message.interactive?.list_reply?.title === "string" && message.interactive.list_reply.title) ||
           "";
-        // An image, a location or a voice note is a message this cannot read.
-        // It is dropped rather than answered with an empty string, which would
-        // look to Noah like somebody sending nothing.
-        if (!text.trim()) continue;
+        const lat = Number(message.location?.latitude);
+        const lng = Number(message.location?.longitude);
+        const location = message.type === "location" && Number.isFinite(lat) && Number.isFinite(lng) &&
+          Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0)
+          ? {
+              lat, lng,
+              name: typeof message.location?.name === "string" ? message.location.name.slice(0, 200) : null,
+              address: typeof message.location?.address === "string" ? message.location.address.slice(0, 200) : null,
+            }
+          : undefined;
+        // An image or a voice note is a message this cannot read. It is
+        // dropped rather than answered with an empty string, which would look
+        // to Noah like somebody sending nothing. A location is kept.
+        if (!text.trim() && !location) continue;
 
         out.push({
           from,
@@ -108,6 +124,7 @@ export function readInboundMessages(payload: unknown): InboundMessage[] {
           text: text.slice(0, 2000),
           fromButton,
           timestamp: Number(message.timestamp) || Math.floor(Date.now() / 1000),
+          ...(location ? { location } : {}),
         });
       }
     }

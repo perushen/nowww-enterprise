@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { jsonCreated, jsonError } from "@/lib/api";
+import { alertResponders } from "@/lib/control-room-notify";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { requestHelp } from "@/lib/control-room-cases";
 import { controlRoomFailure } from "@/lib/control-room-http";
@@ -27,6 +29,8 @@ const _post = async (req: Request, _ctx: unknown, requestId: string) => {
   try { body = await readJsonObject(req); } catch (err) { return jsonError((err as Error).message, 400); }
   try {
     const created = await requestHelp(identity?.userId ?? null, body);
+    // Responders' phones, after the customer already has their answer.
+    after(() => alertResponders(created.id).catch(() => null));
     return jsonCreated({ id: created.id, reference: created.reference });
   } catch (err) {
     return controlRoomFailure(err, requestId, ROUTE);

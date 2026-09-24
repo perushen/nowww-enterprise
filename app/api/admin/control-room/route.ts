@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api";
+import { notifyCustomerOnWhatsApp } from "@/lib/control-room-notify";
 import { getAdminSession, requireAdminApi } from "@/lib/auth/admin";
 import { resolveIdentity } from "@/lib/auth/identity";
 import {
@@ -55,7 +57,12 @@ const _post = async (req: Request, _ctx: unknown, requestId: string) => {
       case "remove_member": await removeMember(orgId, body.userId); break;
       case "verify_identity": await verifyIdentity(body.userId, await operatorId(req)); break;
       case "revoke_identity": await revokeIdentity(body.userId); break;
-      case "end_case": await operatorEnd(body.caseId, body.status, body.reason, await operatorId(req)); break;
+      case "end_case": {
+        await operatorEnd(body.caseId, body.status, body.reason, await operatorId(req));
+        const caseId = String(body.caseId);
+        after(() => notifyCustomerOnWhatsApp(caseId).catch(() => null));
+        break;
+      }
       default: return jsonError("Unknown action.", 400);
     }
     return jsonOk(await operatorOverview());

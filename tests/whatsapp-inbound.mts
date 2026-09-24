@@ -119,3 +119,16 @@ test("text is bounded, so one message cannot become an unbounded prompt", () => 
   const out = readInboundMessages(JSON.parse(inbound(long)));
   assert.equal(out[0].text.length, 2000);
 });
+
+test("a shared location pin is read, because it is the fastest answer to 'where are you?'", () => {
+  const pin = (location: Record<string, unknown>) => readInboundMessages({
+    object: "whatsapp_business_account",
+    entry: [{ changes: [{ value: { messages: [{ from: "27821234567", id: "wamid.loc", timestamp: "1", type: "location", location }] } }] }],
+  });
+  const [m] = pin({ latitude: -29.829, longitude: 31.012, name: "Home", address: "12 Test Road, Morningside" });
+  assert.deepEqual(m.location, { lat: -29.829, lng: 31.012, name: "Home", address: "12 Test Road, Morningside" });
+  assert.equal(m.text, "");
+  assert.equal(pin({ latitude: 0, longitude: 0 }).length, 0, "a zero pin (a failed fix) was taken as a place");
+  assert.equal(pin({ latitude: 200, longitude: 31 }).length, 0, "an impossible latitude was accepted");
+  assert.equal(pin({ latitude: "x", longitude: 31 }).length, 0);
+});

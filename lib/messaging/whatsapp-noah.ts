@@ -90,12 +90,12 @@ export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
  * is, so Noah says it plainly, including the two things he cannot do here:
  * take payment, and search the web.
  */
-export function whatsappIntroduction(siteUrl: string) {
+export function whatsappIntroduction(siteUrl: string, options: { controlRoom?: boolean } = {}) {
   const site = siteUrl.replace(/\/$/, "");
   return [
     "Hi, I'm Noah from NOWWW.",
     "Tell me what you need — groceries, a meal, a ride or a delivery — and I'll find what's listed and send you a link to review and pay on NOWWW. I can't take payment in WhatsApp, and I can't search the web.",
-    `If you're ever in danger, say so and I'll give you the emergency numbers straight away. The full app: ${site}`,
+    `If you're ever in danger, say so and I'll give you the emergency numbers straight away.${options.controlRoom ? " To ask a private responder near you — security, ambulance, towing and more — reply SOS." : ""} The full app: ${site}`,
   ].join("\n\n");
 }
 
