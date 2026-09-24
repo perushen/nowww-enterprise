@@ -1,0 +1,114 @@
+# Control Room: asking for help the way you ask for a ride
+
+The owner's direction (24 September), answering decision 3 in
+`docs/DIRECTIVE_DECISIONS.md`:
+
+- **Live.** Responder organisations use their own logins and a dashboard:
+  - ambulance services
+  - towing
+  - police
+  - security
+
+  The owner onboards them region by region.
+- **Masked calls.** The customer and the responder can call each other
+  without either seeing the other's number.
+- **ID-verified and paid.** Only a signed-in customer whose identity has
+  been checked may request, and the fee is shown and agreed before the
+  request goes out.
+
+The directive's §16 is the specification. This file says how it is built
+here, and what must stay true however it changes.
+
+---
+
+## What the customer sees
+
+It reads like booking a ride:
+
+1. **I need help.** One button on the home screen, on Noah, and in Safety &
+   Assistance.
+2. **Are you in immediate danger?** If yes, "Call 10111" and "Call 10177"
+   are the first things on screen, as large Call buttons. They stay on every
+   screen after that, at every state, whatever the request is doing.
+3. **What help?** Police, ambulance, fire, security, roadside or towing,
+   welfare check. One tap each.
+4. **Where?** The phone's location, confirmed on a map, or typed.
+5. **Anything to add?** A short description. Optional.
+6. **Review.** The service, the place, the fee as the responder set it, and
+   what is and is not included. Then **Request help**.
+7. **Live status**, like a trip:
+
+   | State | What the customer reads |
+   | --- | --- |
+   | Case submitted | "Sent to responders near you." |
+   | Responder accepted | "[Organisation] has accepted. They are getting ready." |
+   | En route | "On the way." |
+   | Arrived | "They are there." |
+   | Unable to dispatch | "No responder has accepted yet. Call 10111 now." |
+
+   There's also a **Call** button to reach the responder, through the masked
+   line, as with a driver.
+
+"Help is on the way" is never shown until a responder has actually accepted.
+That is the directive's rule, and the reason a status comes only from a
+responder's own action.
+
+## What a responder sees
+
+Each organisation (a name, the services it provides, the area it covers) has
+members who sign in with an ordinary NOWWW account. Being a member of an
+approved organisation is what opens `/responder`. A member sees:
+
+- **The queue.** Open cases for the services their organisation provides,
+  inside the area it covers, oldest first, with a timer since submission.
+  Each shows the kind of help, the urgency, the distance and the customer's
+  first name.
+- **Accept.** The first organisation to accept gets the case, and it
+  disappears from everyone else's queue. This is the same rule as a ride
+  offer.
+- **Status.** En route, then arrived, then closed with a reason.
+- **Call the customer**, through the masked line.
+- **The exact location**, but only once the case is accepted, and only to
+  the organisation that accepted it. Before that, a queue shows the distance
+  and the suburb, never a pin.
+
+## What the operator (admin) does
+
+- Onboards organisations: name, services, the area covered (a centre and a
+  radius), the fee for each service, and the PSIRA number for security.
+  Then approves or suspends them.
+- Adds members to an organisation.
+- Verifies customers' identity from the documents they upload (an ID and a
+  selfie). This is the same review drivers get.
+- Sees every case, and the ones nobody has accepted first.
+
+## Rules that do not bend
+
+1. **The official numbers never wait.** They stay on every screen, and they
+   need no sign-in, payment, verification or signal.
+2. **No false comfort.** A state is shown only when it is true. If nobody
+   accepts within the acknowledgement window, the customer is told so
+   plainly, with the official numbers.
+3. **Eligibility is checked on the server.** A request from someone who is
+   not signed in, not ID-verified, or who has not accepted the service terms
+   is refused by the API, not only hidden by the screen.
+4. **Location is shared only with the organisation that accepts, and only
+   while the case is open.** Every time anyone reads a case, the read is
+   written to its event log.
+5. **Every change is an event.** Cases have an append-only timeline: who did
+   what, when, and from which state. Nothing is edited after the fact.
+6. **No phone number is shown to the other side.** Calls go through the
+   masked line. Numbers never appear in a list response or a log.
+
+## What the owner supplies
+
+| What | Why | Where |
+| --- | --- | --- |
+| Responder organisations, their areas and fees | Nobody can be dispatched without them, and fees are theirs to set, never invented | Admin → Control Room |
+| `NOWWW_CONTROL_ROOM_ENABLED=true` | The switch. Off by default, so the button never appears before a responder is ready | Vercel |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `NOWWW_VOICE_NUMBER` | The masked line: Twilio calls both sides from a NOWWW number | Vercel |
+| Safety-service terms and privacy notice | Customers must accept them before requesting. The wording needs sign-off | Owner or adviser |
+
+## Built so far
+
+Kept current as each step lands. See the bottom of this file.
