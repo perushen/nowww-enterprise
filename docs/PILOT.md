@@ -294,6 +294,11 @@ Without `NOWWW_ALLOW_EXTERNAL_AI=true` and Vertex he uses keyword search, as
 on the website. With them he reasons, and only the words typed are sent to
 the model, never the number.
 
+Control Room works on WhatsApp too, for customers who link their number
+from `/help/verify`. It needs the `control_room_new_request` template
+approved in Meta for responder alerts; see `docs/CONTROL_ROOM.md`, "On
+WhatsApp".
+
 Not built, on purpose: order status by WhatsApp and ordering in the chat.
 Both need proof of who holds a number, because South African numbers are
 recycled. See decision 5 in `docs/DIRECTIVE_DECISIONS.md`.

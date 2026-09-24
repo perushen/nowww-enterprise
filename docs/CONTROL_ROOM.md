@@ -127,6 +127,79 @@ test failed:
 - the system marking a case accepted
 - a responder calling a customer who said it is not safe to talk
 
+## On WhatsApp, through Noah
+
+Everything above also works in a WhatsApp chat with Noah, using the same
+server rules.
+
+1. **Link once.** On `/help/verify`, a verified customer taps **Link
+   WhatsApp**. They see a code such as `LINK 7K3M9Q` and an Open WhatsApp
+   button that types it for them.
+   - Sending the code links that number to the account for 90 days
+     (`NOWWW_WHATSAPP_LINK_DAYS`).
+   - The code works only once, lasts ten minutes, and only its hash is
+     stored.
+   - Guesses are limited to five per ten minutes.
+   - Linking a new number unlinks the old one, and UNLINK undoes it.
+
+   *Why the code goes this way:* WhatsApp proves which number wrote, not
+   who holds it now. A code sent *to* the number would be passed by
+   whoever has a recycled number. A code shown to the signed-in account
+   holder is not.
+2. **SOS** starts a request, asking the website's questions one per
+   message:
+   - danger
+   - how soon
+   - which help, by number
+   - where: a WhatsApp location pin, or a typed address that is looked up
+     and confirmed
+   - safe to phone
+   - a note
+   - the fee
+
+   Then **YES** sends it. Every prompt opens with 10111 and 10177. STOP
+   ends it with nothing requested. Words that would normally trigger the
+   safety answer, such as "a man with a gun is at the gate", stay part of
+   the request.
+3. **Updates arrive by themselves** when the responder accepts, is on the
+   way, arrives or closes the case. After that, the customer can reply:
+   - **CALL** for a masked call
+   - **STATUS**
+   - **CANCEL**, which asks for a YES first so one stray word cannot call
+     off help
+4. **Responders are alerted on WhatsApp** when a request arrives in their
+   area, through an approved message template (below). The alert names the
+   suburb, never the street.
+5. **Danger words from a linked number** get the official numbers first,
+   then "For a private responder near you as well, reply SOS."
+
+**The message template to submit in Meta** (WhatsApp Manager → Message
+templates):
+- Name: `control_room_new_request`
+- Category: Utility
+- Language: English
+- Body, four variables:
+
+  > New NOWWW Control Room request: {{1}} ({{2}}) in {{3}}. Reference
+  > {{4}}. Open your NOWWW responder dashboard to accept.
+
+Once approved, set `WHATSAPP_RESPONDER_TEMPLATE=control_room_new_request`.
+Also set `NEXT_PUBLIC_WHATSAPP_NUMBER` to the business number, digits only,
+so the Open WhatsApp button works.
+
+**Known limit.** If nobody accepts, the customer is told up front to call
+10111 or 10177 after about 90 seconds. WhatsApp does not send a separate
+"nobody has accepted" message at that moment. The website's status page
+does show it.
+
+Proven:
+- `tests/integration/whatsapp-control-room-postgres.mts`, 7 tests on
+  PostgreSQL through the real turn handler. The tests failed when a used
+  code was allowed again, and when the safety check was run before an
+  in-progress request.
+- A full run: website, signed webhooks and the responder dashboard, with
+  Meta, Twilio and the map service stood in for.
+
 ## Not built yet, in the order it matters
 
 1. **Taking the fee.** The fee is shown and agreed before asking, and it is
@@ -138,9 +211,9 @@ test failed:
    **Keep `NOWWW_CONTROL_ROOM_ENABLED` off until this is done,** or agree
    in writing with each organisation that the pilot is free to customers.
 2. **Telling a responder a request has arrived** when the dashboard is not
-   open. Today the dashboard checks every 5 seconds and shows the count in
-   the browser tab. A push notification to the organisation's staff should
-   come before any organisation is relied on at night.
+   open. This is done on WhatsApp once the template above is approved.
+   Until then, the dashboard checks every 5 seconds and shows the count in
+   the browser tab.
 3. **The mobile app screens.** Today the app keeps its existing emergency
    numbers, and Control Room is web only.
 4. **Trusted contacts, discreet mode, evidence uploads, and the

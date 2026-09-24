@@ -163,7 +163,17 @@ recycled number would inherit the account without doing anything.
 status is not needed in WhatsApp while the tracking link works. The code step
 is what makes ordering from the chat safe later.
 
-**Decision needed:** approve A, and when?
+**Decided 24 September, for Control Room:** the owner asked for every
+Control Room feature to work through Noah on WhatsApp. It is built with a
+stricter version of A:
+- the code is shown to the signed-in account holder, who sends it to Noah
+  (not sent to the number, which a recycled number's new holder would
+  pass)
+- the link lasts 90 days
+- a linked number acts only for Control Room
+
+Order status and ordering in the chat remain unbuilt, and are still this
+decision. See `docs/CONTROL_ROOM.md`, "On WhatsApp".
 
 ---
 
