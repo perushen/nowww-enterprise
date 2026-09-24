@@ -739,3 +739,22 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 .noah-knowledge{margin:4px 0 10px;padding:12px 14px;border-radius:14px;border:1px dashed var(--border-strong);background:var(--surface)}
 .noah-knowledge p{margin:0;font-size:14px;line-height:1.6}
 .noah-knowledge .noah-knowledge-note{font-size:11.5px;color:var(--muted);margin-bottom:6px;letter-spacing:.01em}
+
+/* Noah's meal plan: one section per store, each its own order (directive §9, §10). */
+.meal-plan{margin-top:10px;display:grid;gap:10px}
+.meal-plan h3{font-size:17px;font-weight:600;margin:0}
+.meal-plan-sub{font-size:12.5px;color:var(--muted);margin:0;line-height:1.5}
+.meal-plan-note{font-size:12.5px;line-height:1.5;margin:0;padding:10px 12px;border-radius:12px;background:var(--intent);color:var(--text)}
+.meal-plan-store{border:1px solid var(--border);border-radius:16px;padding:12px;display:grid;gap:8px;background:var(--surface)}
+.meal-plan-store-head{margin:0;font-size:14px}
+.meal-plan-store ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.meal-plan-store li{display:grid;grid-template-columns:1fr 64px 84px;align-items:center;gap:8px}
+.meal-plan-store li b{display:block;font-size:13.5px;font-weight:600}
+.meal-plan-store li small{display:block;font-size:11.5px;color:var(--muted);line-height:1.4}
+.meal-plan-store li .input-field{min-height:44px;padding:6px 8px;text-align:center}
+.meal-plan-price{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.meal-plan-subtotal{margin:0;font-size:14px;font-weight:600}
+.meal-plan-subtotal small{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:4px}
+.meal-plan-added{margin:0;font-size:13.5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.meal-plan-missing{font-size:13px;line-height:1.5}
+.meal-plan-missing ul{margin:4px 0 0;padding-left:18px}

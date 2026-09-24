@@ -1,3 +1,4 @@
+import type { MealPlan } from "@/lib/meal-plans";
 import { actionHref } from "@/lib/noah-links";
 import type { SafetyResponse } from "@/lib/safety";
 import { formatZar } from "@/lib/utils";
@@ -36,6 +37,7 @@ type Answer = {
   reply: string;
   knowledge?: string;
   knowledgeNote?: string;
+  plan?: MealPlan;
   products?: Product[];
   actions?: Suggestion[];
 };
@@ -57,6 +59,21 @@ export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
     sections.push(`${answer.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}\n${answer.knowledge.trim()}`);
   }
   sections.push(answer.reply.trim());
+
+  // A meal plan: each store its own list, its own subtotal and its own link,
+  // because each is its own order. What isn't listed is named.
+  if (answer.plan) {
+    const plan = answer.plan;
+    plan.stores.forEach((store, i) => {
+      const head = `${plan.stores.length > 1 ? `Store ${i + 1} of ${plan.stores.length}: ` : ""}${store.merchant}`;
+      const lines = store.items.map((it) => `• ${it.quantity} × ${it.name} — ${formatZar((it.quantity * it.unitCents) / 100)}${it.halaalNamed ? " (named halaal by the store)" : ""}`);
+      sections.push([head, ...lines, `Items ${formatZar(store.subtotalCents / 100)}, before delivery.`, `Review and pay: ${site}/merchants/${encodeURIComponent(store.vendorId)}`].join("\n"));
+    });
+    const missing = plan.missing.filter((m) => !m.optional);
+    if (missing.length) sections.push(`Not on NOWWW near you yet: ${missing.map((m) => `${m.item.toLowerCase()} (${m.need})`).join(", ")}.`);
+    if (plan.notes.length) sections.push(plan.notes.join("\n"));
+    if (plan.stores.length) sections.push(NOT_AN_ORDER);
+  }
 
   if (shown.length) {
     const lines = shown.map((p) => {

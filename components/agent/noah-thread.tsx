@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight, Check, Loader2, MapPin, Phone, RotateCcw, Share2, ShieldAlert, ShoppingBag } from "lucide-react";
 import { CommerceBasket } from "@/components/agent/commerce-basket";
 import { ControlRoomEntry } from "@/components/control-room/control-room-entry";
+import { MealPlanView } from "@/components/agent/meal-plan";
 import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
 import { actionHref } from "@/lib/noah-links";
 import type { SafetyResponse } from "@/lib/safety";
@@ -112,6 +113,7 @@ export function NoahThread({
             </div>
           )}
           <p>{message.content}</p>
+          {message.plan && <MealPlanView plan={message.plan} />}
           {message.safety && <SafetyPanel safety={message.safety} />}
           {!!message.actions?.length && (
             <div className="proposal-list">

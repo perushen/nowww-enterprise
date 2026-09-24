@@ -114,3 +114,19 @@ test("general knowledge arrives first and labelled, then what NOWWW has for it",
   assert.ok(text.indexOf("NOWWW has brown bread") < text.indexOf("• Brown bread"));
   assert.match(text, /Bobotie: brown mince/);
 });
+
+test("a meal plan on WhatsApp lists each store with its own subtotal and link, and names what isn't listed", async () => {
+  const { buildMealPlan, readMealRequest } = await import("../lib/meal-plans");
+  const plan = buildMealPlan(readMealRequest("braai for 10 halal")!, [
+    { id: "b", name: "Halaal beef boerewors 1kg", priceCents: 13999, vendorId: "butcher", merchant: "Test Butchery", category: "GROCERY", proposalOnly: false, priceConfirmed: true },
+    { id: "r", name: "Bread rolls 6 pack", priceCents: 2499, vendorId: "grocer", merchant: "Test Grocer", category: "GROCERY", proposalOnly: false, priceConfirmed: true },
+  ]);
+  const text = noahForWhatsApp({ reply: "A braai for 10, halaal.", plan }, SITE);
+  assert.match(text, /Store 1 of 2: Test (Butchery|Grocer)/);
+  assert.match(text, /• 2 × Halaal beef boerewors 1kg — R\s?279[.,]98 \(named halaal by the store\)/);
+  assert.match(text, /• 3 × Bread rolls 6 pack/);
+  assert.match(text, /Review and pay: https:\/\/nowww\.example\/merchants\/butcher/);
+  assert.match(text, /Not on NOWWW near you yet: .*lamb chops/);
+  assert.match(text, /can't check halaal certificates/);
+  assert.ok(text.includes(NOT_AN_ORDER));
+});

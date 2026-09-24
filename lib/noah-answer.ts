@@ -1,5 +1,6 @@
 import { commerceCatalogue } from "@/lib/agent-commerce";
 import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
+import { buildMealPlan, planSummary, readMealRequest } from "@/lib/meal-plans";
 import { parseRideIntent } from "@/lib/ride/intent";
 
 /**
@@ -53,6 +54,21 @@ export async function answerFromCatalogue(input: {
   if (/parcel|courier|deliver a package/i.test(message)) actions.push({ type: "DELIVERY", title: "Plan a parcel delivery", notes: "Parcel pricing and dispatch need to be arranged separately.", createBooking: false });
   try {
     const catalogue = await commerceCatalogue();
+
+    // A meal Noah knows how to plan -- "a braai for 10, halaal, with dessert",
+    // "mutton bunnies for 4" -- is planned from the recipe and the catalogue,
+    // not left to a model: the quantities, the halaal rule and every product
+    // are then the same every time, and checked by tests.
+    const meal = readMealRequest(message);
+    if (meal) {
+      const plan = buildMealPlan(meal, catalogue);
+      return {
+        reply: planSummary(plan), plan,
+        ...(plan.method ? { knowledge: plan.method, knowledgeNote: KNOWLEDGE_NOTE } : {}),
+        products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
+        model: "meal-plan", needsClarification: false, catalogueAvailable: true,
+      };
+    }
 
     // Reasoning first, when it is switched on. The model proposes product ids
     // and the server keeps only the ones that are real, priced from our own

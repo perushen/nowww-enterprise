@@ -1,0 +1,107 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Check, ShoppingBasket } from "lucide-react";
+import type { MealPlan } from "@/lib/meal-plans";
+import { useSession } from "@/lib/store";
+import { formatZar } from "@/lib/utils";
+
+/**
+ * Noah's meal plan, as a customer reviews it (directive §10: understand,
+ * prepare, review, then approve).
+ *
+ * One section per store, because each is its own order and payment. Every
+ * quantity can be changed before anything goes into the basket, nothing is
+ * added until "Put these in my basket" is pressed, and what NOWWW doesn't list
+ * is named rather than hidden.
+ */
+export function MealPlanView({ plan }: { plan: MealPlan }) {
+  const [quantities, setQuantities] = useState<Record<string, number>>(() =>
+    Object.fromEntries(plan.stores.flatMap((s) => s.items.map((i) => [i.productId, i.quantity]))));
+  const [added, setAdded] = useState<Record<string, string>>({});
+  const cart = useSession((s) => s.cart);
+  const addToCart = useSession((s) => s.addToCart);
+  const clearCart = useSession((s) => s.clearCart);
+
+  function put(store: MealPlan["stores"][number], replace = false) {
+    if (replace) clearCart();
+    const items = store.items.filter((i) => (quantities[i.productId] ?? 0) > 0);
+    for (const item of items) {
+      const result = addToCart({
+        id: item.productId, name: item.name, price: item.unitCents / 100, qty: quantities[item.productId],
+        vendor: store.merchant, vendorId: store.vendorId, category: item.category,
+      });
+      if (!result.ok) { setAdded((a) => ({ ...a, [store.vendorId]: `error:${result.message}` })); return; }
+    }
+    setAdded((a) => ({ ...a, [store.vendorId]: "ok" }));
+  }
+
+  const otherStoreInBasket = (vendorId: string) => cart.length > 0 && cart.some((line) => line.vendorId !== vendorId);
+  const required = plan.missing.filter((m) => !m.optional);
+  const optional = plan.missing.filter((m) => m.optional);
+
+  return (
+    <section className="meal-plan" aria-label={plan.title}>
+      <h3>{plan.title}</h3>
+      <p className="meal-plan-sub">Worked out for {plan.people} {plan.people === 1 ? "person" : "people"}. Change any quantity before you add it.</p>
+      {plan.notes.map((note) => <p key={note} role="note" className="meal-plan-note">{note}</p>)}
+
+      {plan.stores.map((store, index) => {
+        const subtotal = store.items.reduce((sum, i) => sum + (quantities[i.productId] ?? 0) * i.unitCents, 0);
+        const count = store.items.filter((i) => (quantities[i.productId] ?? 0) > 0).length;
+        const state = added[store.vendorId];
+        return (
+          <div key={store.vendorId} className="meal-plan-store">
+            <p className="meal-plan-store-head"><b>{plan.stores.length > 1 ? `Store ${index + 1} of ${plan.stores.length}: ` : ""}{store.merchant}</b></p>
+            <ul>
+              {store.items.map((item) => (
+                <li key={item.productId}>
+                  <div>
+                    <b>{item.name}</b>
+                    <small>For {item.for.toLowerCase()} · you need {/\d\s*(kg|g|litres?)$/.test(item.need) ? "about " : ""}{item.need}{item.halaalNamed ? " · named halaal by the store" : ""}{!item.sized ? " · check pack size" : ""}</small>
+                  </div>
+                  <label>
+                    <span className="sr-only">Quantity of {item.name}</span>
+                    <input type="number" min={0} max={20} inputMode="numeric" className="input-field"
+                      value={quantities[item.productId] ?? 0}
+                      onChange={(e) => setQuantities((q) => ({ ...q, [item.productId]: Math.max(0, Math.min(20, Math.round(Number(e.target.value) || 0))) }))} />
+                  </label>
+                  <span className="meal-plan-price">{formatZar(((quantities[item.productId] ?? 0) * item.unitCents) / 100)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="meal-plan-subtotal">Items {formatZar(subtotal / 100)} <small>before delivery, which you’ll see at checkout</small></p>
+            {state === "ok" ? (
+              <p role="status" className="meal-plan-added"><Check size={16} aria-hidden /> In your basket. <Link href="/order" className="underline">Review and pay at {store.merchant}</Link></p>
+            ) : (
+              <div className="help-actions">
+                {otherStoreInBasket(store.vendorId) ? (
+                  <>
+                    <p className="meal-plan-note">Your basket holds another store’s items. Pay for those first, or replace them.</p>
+                    <button type="button" className="action-secondary" onClick={() => { if (window.confirm("Replace the items in your basket with these?")) put(store, true); }}>
+                      Replace my basket with {count === 1 ? "this item" : `these ${count} items`}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="action-primary" disabled={!count} onClick={() => put(store)}>
+                    <ShoppingBasket size={18} aria-hidden /> {count === 1 ? "Put this item in my basket" : `Put these ${count} items in my basket`}
+                  </button>
+                )}
+              </div>
+            )}
+            {state?.startsWith("error:") && <p role="alert" className="text-danger">{state.slice(6)}</p>}
+          </div>
+        );
+      })}
+
+      {required.length > 0 && (
+        <div className="meal-plan-missing">
+          <b>Not on NOWWW near you yet</b>
+          <ul>{required.map((m) => <li key={m.item}>{m.item} — about {m.need}{m.reason === "halaal_unverified" ? " (none listed as halaal)" : ""}</li>)}</ul>
+        </div>
+      )}
+      {optional.length > 0 && <p className="meal-plan-sub">Also useful, not listed: {optional.map((m) => m.item.toLowerCase()).join(", ")}.</p>}
+    </section>
+  );
+}
