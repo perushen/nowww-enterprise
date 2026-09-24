@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { DocumentUpload } from "@/components/onboarding/document-upload";
 import { OfficialCalls } from "@/components/control-room/official-calls";
+import { WhatsAppLink } from "@/components/control-room/whatsapp-link";
 import { apiFetch } from "@/lib/store";
 
 /**
@@ -69,11 +70,14 @@ export function HelpVerify() {
       <OfficialCalls />
 
       {state?.eligible && (
-        <section className="help-card" role="status">
-          <h2><CheckCircle2 size={20} aria-hidden /> You’re ready</h2>
-          <p>Your identity is confirmed and you’ve accepted the terms.</p>
-          <div className="help-actions"><Link className="action-primary" href="/help">Go to Control Room</Link></div>
-        </section>
+        <>
+          <section className="help-card" role="status">
+            <h2><CheckCircle2 size={20} aria-hidden /> You’re ready</h2>
+            <p>Your identity is confirmed and you’ve accepted the terms.</p>
+            <div className="help-actions"><Link className="action-primary" href="/help">Go to Control Room</Link></div>
+          </section>
+          <WhatsAppLink />
+        </>
       )}
 
       {state?.reason === "signed_out" && (

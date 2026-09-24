@@ -710,7 +710,7 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 .official-help.is-leading{border-width:3px;background:color-mix(in srgb,var(--danger) 7%,var(--surface))}
 .help-flow{display:grid;gap:14px;max-width:640px}
 .help-card{padding:20px;border-radius:22px;border:1px solid var(--border);background:var(--surface);display:grid;gap:14px}
-.help-card h2{font-size:20px;font-weight:600;margin:0;letter-spacing:-.01em}
+.help-card h2{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:20px;font-weight:600;margin:0;letter-spacing:-.01em}
 .help-card p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
 .help-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .help-choice{display:grid;gap:3px;min-height:72px;padding:14px 16px;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--text);text-align:left;font:inherit;cursor:pointer}

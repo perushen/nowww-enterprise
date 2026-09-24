@@ -41,6 +41,8 @@ model User {
   safetyTermsAcceptedAt DateTime?
   responderMembership   ResponderMember?
   safetyCases           SafetyCase[]
+  whatsappThreads       WhatsAppThread[]
+  whatsappLinkCodes     WhatsAppLinkCode[]
 }
 
 model Vendor {
@@ -372,6 +374,32 @@ model WhatsAppThread {
   /// A short summary of the offer, so the reply can restate it.
   pendingSummary String?
   updatedAt      DateTime  @updatedAt
+  /// The account this conversation is linked to, by a code the customer
+  /// sent from a signed-in session. WhatsApp alone proves the number, not
+  /// who holds it; the code proves both. See lib/messaging/whatsapp-link.ts.
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  linkedAt       DateTime?
+  /// Where a multi-step conversation stands, such as a Control Room request
+  /// being put together. Replaced at each step, cleared when it ends.
+  flow           Json?
+  flowAt         DateTime?
+
+  @@index([userId])
+}
+
+/// A one-time code linking a WhatsApp conversation to an account.
+///
+/// Issued to a signed-in customer and sent by them to Noah on WhatsApp. Only
+/// its hash is stored, it lasts minutes, and it is deleted when used.
+model WhatsAppLinkCode {
+  codeHash  String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 /// Proof that a scheduled worker actually ran.
