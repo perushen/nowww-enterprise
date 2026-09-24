@@ -254,6 +254,30 @@ change money movement, dispatch rules or auth first, each proven in a browser.
   operator view unless `ADMIN_REQUIRE_AUTH=true` is set on the dev server, so
   the line only appears locally with that set; production has no operator
   view for customers.
+- **§6/§7/§8 Noah's knowledge, personality and returning greeting.**
+  - *Instructions.* Noah's instructions (`lib/ai/noah.ts`) now carry the
+    directive's personality: warm, practical, honest about limits, and an AI
+    that never pretends to be human. He never jokes about emergencies,
+    payment problems, complaints, grief, distress, medical concerns or late
+    orders, and never says "done", "ordered" or "booked".
+  - *General questions.* He can answer from general knowledge: recipes,
+    planning, explanations, a joke. That answer comes back in its own field
+    and is shown first, under a label the server writes: "From Noah's
+    general knowledge — not a NOWWW listing, and not checked on the web."
+    What NOWWW actually has for it follows. This works on the website, the
+    app and WhatsApp.
+  - *Live information.* He has no web access. A question needing live
+    information gets the server's own sentence saying so, with or without
+    the model.
+  - *A bug fixed.* Without the model, "weather" contained "eat" and was
+    answered with groceries.
+  - *Welcome back.* A returning signed-in customer is greeted from their
+    own latest order: "Welcome back. Payment is waiting." or "Welcome back.
+    Your previous order is complete."
+  - *Proven.* Tests with the model stood in. The greeting, the honest
+    weather answer and the labelled knowledge were checked in Chromium. The
+    new instructions have **not** been run against the live model; that
+    needs Vertex.
 - **§16 Control Room — built, switched off, fee not yet charged.** Asking
   for help works like booking a ride:
   - pick what help, confirm where

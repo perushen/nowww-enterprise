@@ -123,10 +123,14 @@ environment variable, named when you decide.
 
 **Recommendation:** after the pilot. It adds cost and a new way to be wrong
 exactly when the pilot needs Noah to be dull and reliable. Until then Noah
-should say plainly that he cannot search the web. On WhatsApp he already
-says so in his introduction. His instructions on the website do not say so
-yet. That is a small change to his prompt, best made when it can be tested
-against the live model, and it is on the list.
+should say plainly that he cannot search the web, and now he does:
+- his instructions say he has no web access and must never claim to have
+  searched or checked anything
+- a question needing live information (weather, news, traffic, prices
+  elsewhere) is answered with the server's own sentence about that limit
+- general knowledge is labelled "not checked on the web"
+
+This has not been tested against the live model yet. That needs Vertex.
 
 **Decision needed:** agree it waits?
 
