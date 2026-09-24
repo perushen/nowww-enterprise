@@ -120,6 +120,9 @@ test("a queue shows roughly where, never the pin or the street", () => {
   assert.equal(view.area, "Umhlanga, Durban");
   assert.equal(text.includes("Lighthouse"), false, "the queue carried the street");
   assert.equal(view.distanceKm % 0.5, 0, "the distance was precise enough to locate");
+  assert.equal(cr.areaOnly("Morningside, Durban, KwaZulu-Natal, South Africa"), "Morningside, Durban");
+  assert.equal(cr.areaOnly("Lighthouse Road, Umhlanga, Durban"), "Umhlanga, Durban", "a street without a number leaked");
+  assert.equal(cr.areaOnly("KwaZulu-Natal, South Africa"), null);
   assert.ok(view.distanceKm > 10 && view.distanceKm < 20);
 });
 

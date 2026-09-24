@@ -248,16 +248,21 @@ test("calls: nobody to call before acceptance, never to a customer who said it i
   }) as typeof fetch;
   Object.assign(process.env, { TWILIO_ACCOUNT_SID: "ACci", TWILIO_AUTH_TOKEN: "t", NOWWW_VOICE_NUMBER: "+27100000000" });
   try {
+    // Unique per run: phone numbers are unique, and a fixed one collides with
+    // anything else in the database that happens to use it.
+    const digits = () => String(Math.floor(Math.random() * 1e7)).padStart(7, "0");
+    const customerPhone = `+2782${digits()}`;
+    const responderPhone = `+2783${digits()}`;
     const customer = await person("caller");
-    await prisma.user.update({ where: { id: customer }, data: { phone: `+2782${run.replace(/\D/g, "").padEnd(7, "1").slice(0, 7)}` } });
-    await prisma.user.update({ where: { id: first.member }, data: { phone: "+27831112222" } });
+    await prisma.user.update({ where: { id: customer }, data: { phone: customerPhone } });
+    await prisma.user.update({ where: { id: first.member }, data: { phone: responderPhone } });
     const c = await ask(customer);
     await assert.rejects(() => cases.customerCallsResponder(customer, c.id), /nobody to call until a responder accepts/);
 
     await cases.acceptCase(first.member, c.id);
     const placed = await cases.customerCallsResponder(customer, c.id);
     assert.equal(placed.placed, true);
-    assert.equal(JSON.stringify(placed).includes("8311122"), false, "the customer was told the responder's number");
+    assert.equal(JSON.stringify(placed).includes(responderPhone.slice(3)), false, "the customer was told the responder's number");
     assert.equal(dialled.at(-1)?.get("From"), "+27100000000");
 
     await cases.responderCallsCustomer(first.member, c.id);
@@ -269,7 +274,9 @@ test("calls: nobody to call before acceptance, never to a customer who said it i
 
     const events = await prisma.safetyCaseEvent.findMany({ where: { caseId: c.id, event: "call_requested" } });
     assert.equal(events.length, 2);
-    assert.equal(/\+27|8311122/.test(JSON.stringify(events)), false, "a phone number was written to the timeline");
+    const timeline = JSON.stringify(events);
+    assert.equal(timeline.includes(responderPhone.slice(3)) || timeline.includes(customerPhone.slice(3)), false,
+      "a phone number was written to the timeline");
 
     const hiding = await person("hiding");
     const quiet = await ask(hiding, { safeToTalk: false });

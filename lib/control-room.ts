@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import { CONTROL_ROOM_TERMS_EFFECTIVE_AT } from "@/lib/control-room-terms";
 import { haversineKm, type LatLng } from "@/lib/ride/geo";
 
@@ -194,9 +193,20 @@ export function quote(covering: ResponderCoverage[], service: ControlRoomService
 /** Short, unambiguous and readable over a phone: no 0/O, 1/I/L, 5/S, 2/Z. */
 const REFERENCE_ALPHABET = "346789ABCDEFGHJKMNPQRTUVWXY";
 
+/**
+ * Web Crypto rather than node:crypto, so this module can also be imported by
+ * the screens for its labels. Rejection sampling keeps every letter equally
+ * likely: a plain modulo would favour the first few.
+ */
 export function newReference() {
+  const n = REFERENCE_ALPHABET.length;
+  const limit = Math.floor(0x1_0000_0000 / n) * n;
+  const buffer = new Uint32Array(1);
   let out = "";
-  for (let i = 0; i < 6; i++) out += REFERENCE_ALPHABET[randomInt(REFERENCE_ALPHABET.length)];
+  while (out.length < 6) {
+    crypto.getRandomValues(buffer);
+    if (buffer[0] < limit) out += REFERENCE_ALPHABET[buffer[0] % n];
+  }
   return `CR-${out}`;
 }
 
@@ -261,10 +271,19 @@ export function queueView(
   };
 }
 
-/** "12 Main Road, Umhlanga, Durban" becomes "Umhlanga, Durban": no street, no number. */
+const STREET = /\b(road|rd|street|st|avenue|ave|drive|dr|lane|ln|crescent|cres|way|close|place|pl|boulevard|blvd|highway|hwy|terrace|circle|grove|walk)\b/i;
+const TOO_BROAD = /^(south africa|eastern cape|free state|gauteng|kwazulu-natal|limpopo|mpumalanga|north west|northern cape|western cape)$/i;
+
+/**
+ * The suburb and town, and nothing that leads to a door.
+ *
+ * "12 Lighthouse Road, Umhlanga, Durban, KwaZulu-Natal, South Africa" becomes
+ * "Umhlanga, Durban": a part with a number or a street word is dropped, and so
+ * are the province and country, which tell a responder nothing.
+ */
 export function areaOnly(place: string | null): string | null {
   if (!place) return null;
   const parts = place.split(",").map((p) => p.trim()).filter(Boolean);
-  const withoutStreet = parts.filter((p) => !/\d/.test(p));
-  return (withoutStreet.length ? withoutStreet : parts.slice(-1)).slice(-2).join(", ") || null;
+  const area = parts.filter((p) => !/\d/.test(p) && !STREET.test(p) && !TOO_BROAD.test(p));
+  return area.slice(0, 2).join(", ") || null;
 }
