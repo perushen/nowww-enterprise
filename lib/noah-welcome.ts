@@ -1,4 +1,5 @@
 import { localParts, momentFor, type DayPart } from "@/lib/context";
+import { customerOrderLine, isOpenOrder, type CustomerOrder } from "@/lib/customer-order-status";
 
 /**
  * What Noah says before anyone has typed.
@@ -51,4 +52,26 @@ export function noahWelcome(now: Date = new Date()): NoahWelcome {
   const starters = moment.intents.slice(0, 3);
   if (moment.dayPart === "late") starters.splice(2, 1, HELP_NOW);
   return { greeting: greetingFor(hour, moment.dayPart), question: QUESTION[moment.dayPart], starters };
+}
+
+/** How long a finished order is still worth mentioning when someone comes back. */
+const RECENT_DAYS = 14;
+
+/**
+ * "Welcome back" for a returning customer, from their own latest order
+ * (directive §8): "Welcome back. Your previous order is complete."
+ *
+ * Only said when it is true and still useful -- an order in progress, or one
+ * finished in the last two weeks -- and never with a code, an address or an
+ * amount, because a greeting is read over a shoulder.
+ */
+export function returningGreeting(orders: Array<CustomerOrder & { createdAt: string }>, now = Date.now()): string | null {
+  const latest = [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+  if (!latest) return null;
+  if (isOpenOrder(latest)) return `Welcome back. ${customerOrderLine(latest)}`;
+  const age = now - Date.parse(latest.createdAt);
+  if (latest.status === "COMPLETED" && age >= 0 && age < RECENT_DAYS * 86_400_000) {
+    return latest.type === "RIDE" ? "Welcome back. Your last ride is complete." : "Welcome back. Your previous order is complete.";
+  }
+  return null;
 }

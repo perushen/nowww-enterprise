@@ -51,3 +51,21 @@ test("Noah's screen uses it, reads the clock after hydration, and sends help at 
   assert.match(page, /useSyncExternalStore\(noSubscription, minuteKey, serverKey\)/);
   assert.match(page, /text === HELP_NOW \? send\(text\) : setInput\(text\)/);
 });
+
+test("a returning customer is welcomed back from their own latest order, only when it is true and recent", async () => {
+  const { returningGreeting } = await import("../lib/noah-welcome");
+  const now = Date.parse("2026-09-24T10:00:00Z");
+  const at = (daysAgo: number) => new Date(now - daysAgo * 86_400_000).toISOString();
+  assert.equal(returningGreeting([], now), null);
+  assert.equal(returningGreeting([{ id: "b1", type: "GROCERY", status: "COMPLETED", paymentStatus: "PAID", createdAt: at(2) }], now),
+    "Welcome back. Your previous order is complete.");
+  assert.equal(returningGreeting([{ id: "b1", type: "RIDE", status: "COMPLETED", paymentStatus: "PAID", createdAt: at(1) }], now),
+    "Welcome back. Your last ride is complete.");
+  assert.equal(returningGreeting([{ id: "b1", type: "GROCERY", status: "COMPLETED", paymentStatus: "PAID", createdAt: at(30) }], now), null,
+    "a month-old order was greeted as news");
+  assert.equal(returningGreeting([
+    { id: "old", type: "GROCERY", status: "COMPLETED", paymentStatus: "PAID", createdAt: at(3) },
+    { id: "new", type: "GROCERY", status: "PENDING", paymentStatus: "UNPAID", createdAt: at(0) },
+  ], now), "Welcome back. Payment is waiting.", "the latest order is the one that matters");
+  assert.equal(returningGreeting([{ id: "c", type: "GROCERY", status: "CANCELLED", paymentStatus: "UNPAID", createdAt: at(1) }], now), null);
+});
