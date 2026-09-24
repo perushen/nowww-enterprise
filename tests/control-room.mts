@@ -62,6 +62,16 @@ test("nobody may ask until they are signed in, verified and have accepted the te
   assert.equal(cr.eligibility({ enabled: true, user: verified }).ok, true);
 });
 
+test("accepting an earlier wording of the terms is not accepting the current one", () => {
+  const effective = new Date("2026-10-01T00:00:00Z");
+  const before = { idVerifiedAt: new Date(), safetyTermsAcceptedAt: new Date("2026-09-30T12:00:00Z") };
+  const after = { idVerifiedAt: new Date(), safetyTermsAcceptedAt: new Date("2026-10-01T08:00:00Z") };
+  const stale = cr.eligibility({ enabled: true, user: before, termsEffectiveAt: effective });
+  assert.equal(stale.ok, false);
+  assert.equal(!stale.ok && stale.reason, "terms_not_accepted");
+  assert.equal(cr.eligibility({ enabled: true, user: after, termsEffectiveAt: effective }).ok, true);
+});
+
 test("a case goes only to approved organisations that provide the service, cover the place and have set a fee", () => {
   const orgs = [
     org({ id: "yes" }),

@@ -117,10 +117,19 @@ test("nobody signed in is asked to sign in, not handed a path", async () => {
   assert.equal((await json(res)).storagePath, undefined);
 });
 
-test("a customer is not an applicant and gets no path", async () => {
+test("a customer may upload their ID and a selfie for Control Room, and nothing an applicant uploads", async () => {
+  // Control Room help needs an operator to confirm identity (docs/CONTROL_ROOM.md),
+  // so a customer is given a path for exactly those two, in their own folder.
   reset();
-  const res = await target.POST(targetRequest("customer", { kind: "id", contentType: "image/jpeg", sizeBytes: 100 }));
-  assert.equal(res.status, 403);
+  for (const kind of ["id", "selfie"]) {
+    const res = await target.POST(targetRequest("customer", { kind, contentType: "image/jpeg", sizeBytes: 100 }));
+    assert.equal(res.status, 200, kind);
+    assert.match(String((await json(res)).storagePath), new RegExp(`^cccccccc-cccc-cccc-cccc-cccccccccccc/${kind}/`));
+  }
+  for (const kind of ["license", "registration", "bank", "cipc"]) {
+    const res = await target.POST(targetRequest("customer", { kind, contentType: "image/jpeg", sizeBytes: 100 }));
+    assert.equal(res.status, 400, `a customer was given a path for ${kind}`);
+  }
 });
 
 test("an account the auth service does not know cannot be given a folder", async () => {

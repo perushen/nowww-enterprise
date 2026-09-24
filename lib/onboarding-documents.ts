@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { DRIVER_DOC_CHECKLIST, MERCHANT_DOC_CHECKLIST } from "@/lib/onboarding";
+import { CUSTOMER_ID_CHECKLIST, DRIVER_DOC_CHECKLIST, MERCHANT_DOC_CHECKLIST } from "@/lib/onboarding";
 
 /**
  * Where an applicant's documents live, and what may be one.
@@ -18,7 +18,11 @@ import { DRIVER_DOC_CHECKLIST, MERCHANT_DOC_CHECKLIST } from "@/lib/onboarding";
  const DOCUMENT_KINDS = {
   DRIVER: DRIVER_DOC_CHECKLIST.map((d) => d.id) as readonly string[],
   MERCHANT: MERCHANT_DOC_CHECKLIST.map((d) => d.id) as readonly string[],
+  CUSTOMER: CUSTOMER_ID_CHECKLIST.map((d) => d.id) as readonly string[],
 } as const;
+
+/** Who uploads documents: an applicant driver or store, or a customer proving their identity. */
+export type DocumentRole = "DRIVER" | "VENDOR" | "USER";
 
 /**
  * What a document may be.
@@ -59,11 +63,11 @@ export class DocumentError extends Error {
   }
 }
 
- function allowedKinds(role: "DRIVER" | "VENDOR"): readonly string[] {
-  return role === "DRIVER" ? DOCUMENT_KINDS.DRIVER : DOCUMENT_KINDS.MERCHANT;
+ function allowedKinds(role: DocumentRole): readonly string[] {
+  return role === "DRIVER" ? DOCUMENT_KINDS.DRIVER : role === "VENDOR" ? DOCUMENT_KINDS.MERCHANT : DOCUMENT_KINDS.CUSTOMER;
 }
 
-export function assertKind(role: "DRIVER" | "VENDOR", kind: unknown): string {
+export function assertKind(role: DocumentRole, kind: unknown): string {
   const kinds = allowedKinds(role);
   if (typeof kind !== "string" || !kinds.includes(kind)) {
     throw new DocumentError(`That is not a document this application asks for.`);
@@ -165,7 +169,7 @@ export function displayName(raw: unknown): string | null {
  */
 export function assertReportedUpload(input: {
   ownerId: string;
-  role: "DRIVER" | "VENDOR";
+  role: DocumentRole;
   kind: unknown;
   contentType: unknown;
   sizeBytes: unknown;

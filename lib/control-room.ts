@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { CONTROL_ROOM_TERMS_EFFECTIVE_AT } from "@/lib/control-room-terms";
 import { haversineKm, type LatLng } from "@/lib/ride/geo";
 
 /**
@@ -97,7 +98,9 @@ export type Eligibility =
 export function eligibility(input: {
   enabled: boolean;
   user: { idVerifiedAt: Date | null; safetyTermsAcceptedAt: Date | null } | null;
+  termsEffectiveAt?: Date;
 }): Eligibility {
+  const termsEffectiveAt = input.termsEffectiveAt ?? CONTROL_ROOM_TERMS_EFFECTIVE_AT;
   const official = "If anyone is in danger right now, call 10111 (police) or 10177 (ambulance).";
   if (!input.enabled) {
     return { ok: false, reason: "switched_off", message: `Control Room is not available yet. ${official}` };
@@ -111,7 +114,7 @@ export function eligibility(input: {
       message: `Control Room help needs your identity checked first. Upload your ID and a selfie, and an operator will confirm it. ${official}`,
     };
   }
-  if (!input.user.safetyTermsAcceptedAt) {
+  if (!input.user.safetyTermsAcceptedAt || input.user.safetyTermsAcceptedAt < termsEffectiveAt) {
     return { ok: false, reason: "terms_not_accepted", message: `Accept the Control Room terms to continue. ${official}` };
   }
   return { ok: true };

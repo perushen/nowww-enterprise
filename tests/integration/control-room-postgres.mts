@@ -174,3 +174,62 @@ test("a suspended organisation's members lose the queue at once", async () => {
   await prisma.responderOrg.update({ where: { id: org.id }, data: { approvalStatus: "SUSPENDED" } });
   await assert.rejects(() => cases.responderQueue(member), /approved responder organisation/);
 });
+
+// ---- the operator's side ----------------------------------------------
+
+const admin = await import("../../lib/control-room-admin");
+
+test("an identity is confirmed only after both documents were uploaded and opened", async () => {
+  const customer = await person("to verify", false);
+  await assert.rejects(() => admin.verifyIdentity(customer, null), /not uploaded: SA ID/);
+
+  const doc = (kind: string, reviewed: boolean) => prisma.onboardingDocument.create({ data: {
+    userId: customer, kind, storagePath: `ci/${customer}/${kind}/${randomUUID()}.jpg`,
+    contentType: "image/jpeg", sizeBytes: 100, reviewedAt: reviewed ? new Date() : null,
+  } });
+  await doc("id", true);
+  await doc("selfie", false);
+  await assert.rejects(() => admin.verifyIdentity(customer, null), /Open this document before confirming: A selfie/,
+    "a customer was verified from a selfie nobody opened");
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: customer } })).idVerifiedAt, null);
+
+  await prisma.onboardingDocument.updateMany({ where: { userId: customer }, data: { reviewedAt: new Date() } });
+  await admin.verifyIdentity(customer, null);
+  assert.ok((await prisma.user.findUniqueOrThrow({ where: { id: customer } })).idVerifiedAt);
+  await prisma.onboardingDocument.deleteMany({ where: { userId: customer } });
+});
+
+test("an organisation cannot be created without a fee for every service, or security without PSIRA", async () => {
+  const base = { name: `CI incomplete ${run}`, regionLabel: "Durban", centreLat: DURBAN.lat, centreLng: DURBAN.lng, radiusKm: 10 };
+  await assert.rejects(() => admin.createOrganisation({ ...base, services: ["AMBULANCE"], fees: {} }), /fee for Ambulance/);
+  await assert.rejects(() => admin.createOrganisation({ ...base, services: ["SECURITY"], fees: { SECURITY: 100 } }), /PSIRA/);
+  await assert.rejects(() => admin.createOrganisation({ ...base, services: ["PIZZA"], fees: { PIZZA: 1 } }), /Choose the services/);
+  const made = await admin.createOrganisation({ ...base, services: ["TOWING"], fees: { TOWING: 65000 } });
+  orgIds.push(made.id);
+  assert.equal(made.approvalStatus, "SUBMITTED", "an organisation was dispatchable before anyone approved it");
+});
+
+test("a driver's account cannot answer cases, and nobody answers for two organisations", async () => {
+  const driverUser = await person("driver account");
+  await prisma.user.update({ where: { id: driverUser }, data: { role: "DRIVER" } });
+  const email = (await prisma.user.findUniqueOrThrow({ where: { id: driverUser } })).email;
+  await assert.rejects(() => admin.addMember(first.org.id, email), /driver or store account/);
+
+  const firstMemberEmail = (await prisma.user.findUniqueOrThrow({ where: { id: first.member } })).email;
+  await assert.rejects(() => admin.addMember(second.org.id, firstMemberEmail), /another organisation/);
+});
+
+test("an operator can end a stuck case with a reason on the timeline, but not cancel one already arrived at", async () => {
+  const customer = await person("stuck");
+  const c = await ask(customer);
+  await assert.rejects(() => admin.operatorEnd(c.id, "CLOSED", "", null), /Reason is required/);
+  await admin.operatorEnd(c.id, "CLOSED", "Nobody accepted; customer called 10111", null);
+  const ended = await prisma.safetyCaseEvent.findFirstOrThrow({ where: { caseId: c.id, event: "closed" } });
+  assert.equal(ended.actorType, "OPERATOR");
+
+  const other = await person("arrived");
+  const d = await ask(other);
+  await cases.acceptCase(first.member, d.id);
+  await cases.advanceByResponder(first.member, d.id, "ARRIVED");
+  await assert.rejects(() => admin.operatorEnd(d.id, "CANCELLED", "Testing a cancel", null), /closed, not cancelled/);
+});

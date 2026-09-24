@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminApi, getAdminSession } from "@/lib/auth/admin";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { enforceShared } from "@/lib/rate-limit-store";
-import { DRIVER_DOC_CHECKLIST, MERCHANT_DOC_CHECKLIST } from "@/lib/onboarding";
+import { CUSTOMER_ID_CHECKLIST, DRIVER_DOC_CHECKLIST, MERCHANT_DOC_CHECKLIST } from "@/lib/onboarding";
 import { UPLOAD_NOTICE } from "@/lib/onboarding-uploads";
 import { SIGNED_URL_SECONDS, StorageError, storageForCaller } from "@/lib/storage/onboarding-bucket";
 
@@ -28,7 +28,8 @@ export const dynamic = "force-dynamic";
  * queue.
  */
 
-const ACTORS = { DRIVER: DRIVER_DOC_CHECKLIST, MERCHANT: MERCHANT_DOC_CHECKLIST } as const;
+/** CUSTOMER is a person proving their identity for Control Room; `id` is then their user id. */
+const ACTORS = { DRIVER: DRIVER_DOC_CHECKLIST, MERCHANT: MERCHANT_DOC_CHECKLIST, CUSTOMER: CUSTOMER_ID_CHECKLIST } as const;
 type Actor = keyof typeof ACTORS;
 
 /** Who to record as having been issued the link. */
@@ -56,7 +57,7 @@ async function _get(req: Request) {
    * documents opened, and more marked as looked at, than the task called for.
    */
   const kind = (url.searchParams.get("kind") || "").trim().toLowerCase();
-  if (!ACTORS[actor]) return jsonError("Ask for a DRIVER or a MERCHANT.", 400);
+  if (!ACTORS[actor]) return jsonError("Ask for a DRIVER, a MERCHANT or a CUSTOMER.", 400);
   if (!id) return jsonError("Which application?", 400);
   if (kind && !ACTORS[actor].some((entry) => entry.id === kind)) {
     return jsonError("That is not a document this application asks for.", 400);
@@ -68,7 +69,9 @@ async function _get(req: Request) {
   const applicant =
     actor === "DRIVER"
       ? await prisma.driver.findUnique({ where: { id }, select: { userId: true } })
-      : await prisma.vendor.findUnique({ where: { id }, select: { userId: true } });
+      : actor === "MERCHANT"
+        ? await prisma.vendor.findUnique({ where: { id }, select: { userId: true } })
+        : await prisma.user.findUnique({ where: { id }, select: { id: true } }).then((u) => (u ? { userId: u.id } : null));
   if (!applicant) return jsonError("That application no longer exists.", 404);
 
   const rows = await prisma.onboardingDocument.findMany({
