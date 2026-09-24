@@ -233,3 +233,51 @@ test("an operator can end a stuck case with a reason on the timeline, but not ca
   await cases.advanceByResponder(first.member, d.id, "ARRIVED");
   await assert.rejects(() => admin.operatorEnd(d.id, "CANCELLED", "Testing a cancel", null), /closed, not cancelled/);
 });
+
+// ---- calling -----------------------------------------------------------
+
+test("calls: nobody to call before acceptance, never to a customer who said it is unsafe, never by a stranger, and no number on the timeline", async () => {
+  const dialled: URLSearchParams[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).startsWith("https://api.twilio.com/")) {
+      dialled.push(new URLSearchParams(String(init?.body ?? "")));
+      return new Response("{}", { status: 201 });
+    }
+    return realFetch(input, init);
+  }) as typeof fetch;
+  Object.assign(process.env, { TWILIO_ACCOUNT_SID: "ACci", TWILIO_AUTH_TOKEN: "t", NOWWW_VOICE_NUMBER: "+27100000000" });
+  try {
+    const customer = await person("caller");
+    await prisma.user.update({ where: { id: customer }, data: { phone: `+2782${run.replace(/\D/g, "").padEnd(7, "1").slice(0, 7)}` } });
+    await prisma.user.update({ where: { id: first.member }, data: { phone: "+27831112222" } });
+    const c = await ask(customer);
+    await assert.rejects(() => cases.customerCallsResponder(customer, c.id), /nobody to call until a responder accepts/);
+
+    await cases.acceptCase(first.member, c.id);
+    const placed = await cases.customerCallsResponder(customer, c.id);
+    assert.equal(placed.placed, true);
+    assert.equal(JSON.stringify(placed).includes("8311122"), false, "the customer was told the responder's number");
+    assert.equal(dialled.at(-1)?.get("From"), "+27100000000");
+
+    await cases.responderCallsCustomer(first.member, c.id);
+    assert.equal(dialled.length, 2);
+
+    const stranger = await person("not on the case");
+    await assert.rejects(() => cases.customerCallsResponder(stranger, c.id), /not found/);
+    await assert.rejects(() => cases.responderCallsCustomer(second.member, c.id), /not found/);
+
+    const events = await prisma.safetyCaseEvent.findMany({ where: { caseId: c.id, event: "call_requested" } });
+    assert.equal(events.length, 2);
+    assert.equal(/\+27|8311122/.test(JSON.stringify(events)), false, "a phone number was written to the timeline");
+
+    const hiding = await person("hiding");
+    const quiet = await ask(hiding, { safeToTalk: false });
+    await cases.acceptCase(first.member, quiet.id);
+    assert.equal((await cases.responderCase(first.member, quiet.id)).canCall, false);
+    await assert.rejects(() => cases.responderCallsCustomer(first.member, quiet.id), /not safe to talk/);
+    assert.equal(dialled.length, 2, "a customer who said it was unsafe to talk was rung");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

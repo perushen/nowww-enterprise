@@ -18,6 +18,7 @@ import {
   type ControlRoomService,
 } from "@/lib/control-room";
 import { haversineKm } from "@/lib/ride/geo";
+import { placeMaskedCall } from "@/lib/voice/masked-call";
 
 /**
  * Control Room cases, against the database.
@@ -161,6 +162,8 @@ export async function customerCase(userId: string, caseId: string) {
     line: view.line,
     officialFirst: view.officialFirst,
     responder: c.org?.name ?? null,
+    // Someone to call exists only once a responder has accepted.
+    canCall: Boolean(c.acceptedById) && ["ACCEPTED", "EN_ROUTE", "ARRIVED"].includes(c.status),
     feeCents: c.feeCents,
     place: c.place,
     safeToTalk: c.safeToTalk,
@@ -331,6 +334,9 @@ export async function responderCase(userId: string, caseId: string) {
     location: open ? { lat: c.lat, lng: c.lng, accuracyM: c.accuracyM, place: c.place } : null,
     description: c.description,
     safeToTalk: c.safeToTalk,
+    // Never offered when the customer said it is not safe to talk: a phone
+    // ringing can be the thing that gives somebody away.
+    canCall: open && c.safeToTalk,
     submittedAt: c.submittedAt,
     acceptedAt: c.acceptedAt,
     enRouteAt: c.enRouteAt,
@@ -348,4 +354,59 @@ export async function advanceByResponder(userId: string, caseId: string, to: unk
     return move(caseId, ["ACCEPTED", "EN_ROUTE", "ARRIVED"], "CLOSED", "RESPONDER", userId, { closeReason: why }, { reason: why });
   }
   throw new ControlRoomError("Unknown status.");
+}
+
+// ---- calling ------------------------------------------------------------
+
+async function recordCall(caseId: string, actorType: CaseActor, actorId: string, placed: boolean) {
+  // Who pressed Call and whether it was placed. Never either number.
+  await prisma.safetyCaseEvent.create({
+    data: { caseId, event: "call_requested", actorType, actorId, metadata: { placed } },
+  });
+}
+
+function callResult(verdict: { ok: boolean; retryable: boolean; detail?: string }) {
+  if (verdict.ok) return { placed: true, message: "Your phone will ring from a NOWWW number. Answer it to be connected." };
+  throw new ControlRoomError(`${verdict.detail ?? "The call could not be placed."} ${OFFICIAL}`, verdict.retryable ? 503 : 502);
+}
+
+/** The customer calls the responder who accepted, through the masked line. */
+export async function customerCallsResponder(userId: string, caseId: string) {
+  const c = await prisma.safetyCase.findFirst({
+    where: { id: caseId, userId },
+    select: { id: true, status: true, acceptedById: true, user: { select: { phone: true } } },
+  });
+  if (!c) throw new ControlRoomError("Request not found.", 404);
+  if (!c.acceptedById || !["ACCEPTED", "EN_ROUTE", "ARRIVED"].includes(c.status)) {
+    throw new ControlRoomError(`There is nobody to call until a responder accepts. ${OFFICIAL}`, 409);
+  }
+  const responder = await prisma.user.findUnique({ where: { id: c.acceptedById }, select: { phone: true } });
+  if (!responder) throw new ControlRoomError(`The responder can't be reached by phone. ${OFFICIAL}`, 409);
+  const verdict = await placeMaskedCall({
+    caller: c.user.phone, callee: responder.phone,
+    announce: "Connecting you to your NOWWW Control Room responder.",
+  });
+  await recordCall(caseId, "CUSTOMER", userId, verdict.ok);
+  return callResult(verdict);
+}
+
+/** The responder calls the customer, unless the customer said it is not safe to talk. */
+export async function responderCallsCustomer(userId: string, caseId: string) {
+  const { c } = await ownCase(userId, caseId);
+  if (!isOpen(c.status)) throw new ControlRoomError("This request is finished.", 409);
+  if (!c.safeToTalk) {
+    throw new ControlRoomError("The customer said it is not safe to talk. Do not call them.", 409);
+  }
+  const [customer, responder] = await Promise.all([
+    prisma.user.findUnique({ where: { id: c.userId }, select: { phone: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { phone: true } }),
+  ]);
+  if (!customer || !responder) throw new ControlRoomError("A phone number on this request is missing.", 409);
+  const verdict = await placeMaskedCall({
+    caller: responder.phone, callee: customer.phone,
+    announce: `Connecting you to the customer on request ${c.reference}.`,
+  });
+  await recordCall(caseId, "RESPONDER", userId, verdict.ok);
+  if (verdict.ok) return { placed: true, message: "Your phone will ring from a NOWWW number. Answer it to be connected." };
+  throw new ControlRoomError(verdict.detail ?? "The call could not be placed.", verdict.retryable ? 503 : 502);
 }
