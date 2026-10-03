@@ -1,6 +1,6 @@
 import { commerceCatalogue } from "@/lib/agent-commerce";
 import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
-import { buildListPlan, buildMealPlan, planSummary, readMealRequest, readShoppingList } from "@/lib/meal-plans";
+import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList } from "@/lib/meal-plans";
 import { recipeNames } from "@/lib/recipes";
 import { parseRideIntent } from "@/lib/ride/intent";
 
@@ -46,7 +46,8 @@ export async function answerFromCatalogue(input: {
 }) {
   const { message, history, area, channel = "web" } = input;
   const context = [...history, message].join(" ");
-  const budgetMatches = [...context.matchAll(/(?:budget(?:\s+is)?\s*(?:R|ZAR)?|under\s*(?:R|ZAR)?|R)\s*(\d+(?:\.\d{1,2})?)/gi)];
+  // \bR: a rand amount ("R350"), never the r that ends "for 10" or "after 6".
+  const budgetMatches = [...context.matchAll(/(?:\bbudget(?:\s+is)?\s*(?:R|ZAR)?|\bunder\s*(?:R|ZAR)?|\bR)\s*(\d+(?:\.\d{1,2})?)/gi)];
   const budgetCents = budgetMatches.length ? Math.round(Number(budgetMatches.at(-1)![1]) * 100) : undefined;
   const actions = [];
   // Without the model, the sentence is still split into places where it cleanly
@@ -62,7 +63,8 @@ export async function answerFromCatalogue(input: {
     // "mutton bunnies for 4" -- is planned from the recipe and the catalogue,
     // not left to a model: the quantities, the halaal rule and every product
     // are then the same every time, and checked by tests.
-    const meal = readMealRequest(message);
+    // "Actually make it for 10" changes the meal just asked about.
+    const meal = readMealRequest(message) ?? readMealFollowUp(message, history);
     if (meal) {
       const plan = buildMealPlan(meal, catalogue);
       return {
@@ -140,9 +142,12 @@ export async function answerFromCatalogue(input: {
       return { reply: `I don't have that recipe yet. I can give you the method and build the shopping list for ${recipeNames().join(", ")} — tell me which, and for how many people.`, products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: true, catalogueAvailable: true };
     }
 
-    const words = context.toLowerCase().match(/[a-z]{3,}/g) || [];
+    // A ride or a parcel is searched for on its own words: after "bobotie for
+    // 6", "a ride to the airport" was answered with mince and chutney.
+    const searched = actions.length ? message : context;
+    const words = searched.toLowerCase().match(/[a-z]{3,}/g) || [];
     // Whole words: "weather" contains "eat", and was answered with groceries.
-    const food = /\b(dinner|meals?|food|groceries|grocery|eat|eating|vegetables?|braai|hungry|starving|lunch|breakfast)\b/i.test(context);
+    const food = /\b(dinner|meals?|food|groceries|grocery|eat|eating|vegetables?|braai|hungry|starving|lunch|breakfast)\b/i.test(searched);
     const scored = catalogue.map(p => ({ product: p, score: words.filter(w => (p.name + " " + p.category).toLowerCase().includes(w)).length }));
     let matches = scored.filter(p => p.score > 0).sort((a,b) => b.score - a.score).map(p => p.product);
     let alternative = false;

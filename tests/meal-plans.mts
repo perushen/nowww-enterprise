@@ -7,7 +7,7 @@ import test from "node:test";
  * product invented to fill a gap, or a missing ingredient quietly dropped.
  */
 
-const { readMealRequest, buildMealPlan, buildListPlan, readShoppingList, packSize, planSummary } = await import("../lib/meal-plans");
+const { readMealRequest, readMealFollowUp, buildMealPlan, buildListPlan, readShoppingList, packSize, planSummary } = await import("../lib/meal-plans");
 
 let n = 0;
 const p = (name: string, priceCents: number, vendorId = "butcher", over: Record<string, unknown> = {}) => ({
@@ -215,4 +215,28 @@ test("each thing on a list is matched to what the person meant, or named as miss
   assert.deepEqual(plan.missing.map((m) => m.item), ["Saffron"], "something not listed was dropped instead of named");
   assert.equal(plan.kind, "list");
   assert.deepEqual(plan.recipes, []);
+});
+
+test("a short follow-up changes the meal just asked about, and only that", () => {
+  const bobotie = ["how do I make bobotie for 6"];
+  const more = readMealFollowUp("actually make it for 10", bobotie)!;
+  assert.equal(more.recipe.id, "bobotie");
+  assert.equal(more.people, 10);
+  assert.equal(more.wantsMethod, true, "the method asked for is still wanted");
+  assert.equal(readMealFollowUp("10 people", bobotie)?.people, 10);
+  assert.equal(readMealFollowUp("there'll be twelve of us", bobotie)?.people, 12);
+
+  const braai = readMealFollowUp("halaal please, and dessert too", ["mutton bunnies for 4"])!;
+  assert.equal(braai.people, 4);
+  assert.equal(braai.options.halaal, true);
+  assert.equal(braai.options.dessert, true);
+  assert.equal(braai.options.protein, "mutton");
+
+  // A request of its own is read as one.
+  assert.equal(readMealFollowUp("and some milk for 10", bobotie), null);
+  assert.equal(readMealFollowUp("a ride home for 2", bobotie), null);
+  assert.equal(readMealFollowUp("thanks", bobotie), null, "nothing changed, so nothing to re-plan");
+  // Only the message just before counts.
+  assert.equal(readMealFollowUp("for 10", ["how do I make bobotie for 6", "I need a ride to the airport"]), null);
+  assert.equal(readMealFollowUp("for 10", []), null);
 });

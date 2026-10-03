@@ -67,6 +67,12 @@ const NUMBER_WORDS: Record<string, number> = {
 };
 
 function readPeople(text: string): number {
+  // No number: a small family, not one person.
+  return namedPeople(text) ?? 4;
+}
+
+/** The headcount the customer said, if they said one. */
+function namedPeople(text: string): number | undefined {
   const digits =
     /\b(?:for|feed|feeds|feeding|serves?|serving|of)\s+(\d{1,3})\b/.exec(text) ??
     /\b(\d{1,3})\s*(?:people|persons|guests|pax|of us|adults|kids|children)\b/.exec(text);
@@ -76,8 +82,7 @@ function readPeople(text: string): number {
   if (words) return clampPeople(NUMBER_WORDS[words[1]]);
   const family = /\bfamily of\s+(\d{1,2})\b/.exec(text);
   if (family) return clampPeople(Number(family[1]));
-  // No number: a small family, not one person.
-  return 4;
+  return undefined;
 }
 
 const clampPeople = (n: number) => Math.min(Math.max(n || 4, 1), 60);
@@ -144,6 +149,42 @@ export function readMealRequest(message: string): MealRequest | null {
       proteinNamed: Boolean(named),
     },
     wantsMethod: METHOD.test(text),
+  };
+}
+
+/**
+ * The words a follow-up to a meal is made of: "actually make it for 10",
+ * "halaal please", "and dessert too". A message of nothing else changes the
+ * meal just asked about. Anything more -- "and some milk", "a ride home" --
+ * is a request of its own and is read as one.
+ */
+const FOLLOW_UP_WORD = new Set(
+  ("ok okay actually and but now rather make it change to let's lets do what how about instead please then " +
+    "for feed feeds people persons guests pax of us adults kids children family party table a " +
+    "halaal halal with dessert pudding something sweet too also as well can you could we're were there'll be will " +
+    "one two three four five six seven eight nine ten eleven twelve fifteen twenty thirty dozen").split(" "),
+);
+
+/**
+ * A short follow-up to the meal in the customer's previous message, read as
+ * that meal changed: the same dishes and protein, with the new headcount, and
+ * halaal or dessert added when asked. Only the message just before counts, so
+ * "for 10" never reaches back past something else to an older meal.
+ */
+export function readMealFollowUp(message: string, history: string[]): MealRequest | null {
+  const previous = history.length ? readMealRequest(history[history.length - 1]) : null;
+  if (!previous) return null;
+  const text = message.toLowerCase().replace(/[’']/g, "'");
+  const words = text.replace(/[.,!?]/g, " ").split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 10 || !words.every((w) => /^\d{1,3}$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
+  const people = namedPeople(text) ?? namedPeople("for " + text.trim());
+  const halaal = /\bhal+a+l\b/.test(text);
+  const dessert = /\b(dessert|pudding|something sweet)\b/.test(text);
+  if (people === undefined && !halaal && !dessert) return null;
+  return {
+    ...previous,
+    people: people ?? previous.people,
+    options: { ...previous.options, halaal: previous.options.halaal || halaal, dessert: previous.options.dessert || dessert },
   };
 }
 

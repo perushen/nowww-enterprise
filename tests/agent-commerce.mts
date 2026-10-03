@@ -115,6 +115,25 @@ test("budget and dietary constraints are respected",async()=>{
   assert.equal(dietary.products.length,0);
 });
 
+test("a number after a word ending in r is not a rand budget",async()=>{
+  // "for 10" read as R10 once answered "No matching product fits that budget".
+  for (const message of ["groceries for 10","veg box after 6","groceries for 300 people"]) {
+    const data=await (await agent.POST(request({message}))).json();
+    assert.equal(data.products[0]?.id,"veg",message);
+  }
+  const budget=await (await agent.POST(request({message:"groceries for 10, under R100"}))).json();
+  assert.equal(budget.products.length,0,"a real budget stopped counting");
+});
+
+test("a ride asked for after groceries is a ride, not the groceries again",async()=>{
+  const data=await (await agent.POST(request({message:"I need a ride to the airport",history:[{role:"user",content:"a weekly veg box"}]}))).json();
+  assert.equal(data.products.length,0,"the earlier groceries were offered for a ride");
+  assert.equal(data.actions[0].type,"RIDE");
+  // A follow-up that is not a service still reads the conversation.
+  const more=await (await agent.POST(request({message:"the box please",history:[{role:"user",content:"a weekly veg box"}]}))).json();
+  assert.equal(more.products[0]?.id,"veg");
+});
+
 test("the legacy booking endpoint no longer creates orders at any price",async()=>{
   const legacy=await import("../app/api/bookings/route");
   const before=writes;
