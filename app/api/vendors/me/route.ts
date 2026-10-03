@@ -39,7 +39,9 @@ export async function GET(req: Request) {
   const weekWhere = { vendorId: vendor.id, createdAt: { gte: new Date(Date.now() - 7 * 86400000) } };
   const select = {
     id: true, type: true, status: true, total: true, paymentStatus: true,
-    createdAt: true, pickup: true, dropoff: true, aiAgentLog: true,
+    // No drop-off: where the customer lives is the General's to know, not the
+    // store's. Of the agent log, only what was ordered leaves (below).
+    createdAt: true, pickup: true, aiAgentLog: true,
     merchantStatus: true, fulfillment: true, pickupCode: true,
   } as const;
   const [activeDemand, recent, weekDemand, paid] = await Promise.all([
@@ -51,7 +53,15 @@ export async function GET(req: Request) {
     prisma.booking.count({ where: weekWhere }),
     prisma.booking.aggregate({ where: { ...weekWhere, paymentStatus: "PAID" }, _sum: { total: true } }),
   ]);
-  const recentDemand = [...new Map([...activeDemand, ...recent].map(order => [order.id, order])).values()];
+  const recentDemand = [...new Map([...activeDemand, ...recent].map(order => [order.id, order])).values()]
+    .map(({ aiAgentLog, ...order }) => {
+      const log = aiAgentLog && typeof aiAgentLog === "object" && !Array.isArray(aiAgentLog) ? (aiAgentLog as { fulfillment?: unknown; items?: unknown }) : {};
+      const items = Array.isArray(log.items)
+        ? log.items.map((i) => ({ name: String((i as { name?: unknown }).name ?? ""), quantity: Number((i as { quantity?: unknown }).quantity ?? 0) }))
+        : undefined;
+      // The route to the customer's door and the payment session were in here too.
+      return { ...order, aiAgentLog: { fulfillment: typeof log.fulfillment === "string" ? log.fulfillment : undefined, items } };
+    });
 
   return NextResponse.json({
     vendor,
