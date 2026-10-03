@@ -34,7 +34,14 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
   });
   const actorType=actor.role==="ADMIN"?"OPERATOR":"CUSTOMER";
   if(booking.status!=="CANCELLED")await recordBookingEvent({bookingId:id,event:"CANCELLED",actorType,actorId:actor.userId,previousState:booking.status,nextState:"CANCELLED",metadata:{hadDriver:Boolean(booking.driverId),paymentStatus:booking.paymentStatus}});
-  if(booking.paymentStatus==="PAID"){
+  // The order is already CANCELLED by this point. A refund request that throws
+  // (the provider down, a reference missing) used to abort the whole route, so
+  // the General kept driving to a cancelled job, the chat stayed open and nobody
+  // was told. The failure is recorded on the order's audit trail, as
+  // lib/recovery.ts records its own, the refund logic itself is untouched, and
+  // everything below still runs.
+  let refundFollowUp=false;
+  if(booking.paymentStatus==="PAID")try{
    if (booking.paymentProvider === "paystack") {
     const { requestPaystackRefund } = await import("@/lib/paystack-payments");
     await requestPaystackRefund(id);
@@ -53,7 +60,12 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
     await recordBookingEvent({bookingId:id,event:"REFUND_FAILED",actorType:"PROVIDER",actorId:refund.id,previousState:"PAID",metadata:{providerStatus:refund.status||"pending"}});
    }
   }
-   }
+  }catch(e){
+   // getErrorMessage keeps a reason written for a person and withholds a raw
+   // provider or database message, which can carry the values it failed on.
+   refundFollowUp=true;
+   await recordBookingEvent({bookingId:id,event:"REFUND_FAILED",actorType:"SYSTEM",previousState:"PAID",metadata:{reason:getErrorMessage(e,"refund request failed")}});
+  }
   // An order that never got paid for gives its credit straight back. A paid one
   // goes through the refund path instead, which returns the credit to its own lot.
   if(booking.paymentStatus!=="PAID"&&booking.creditAppliedCents>0){
@@ -70,8 +82,10 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
   // vanished from their screen on the way to the store.
   // Only on the cancellation itself: a retry of one already cancelled tells nobody twice.
   const driverUserId=booking.driverId&&booking.status!=="CANCELLED"?(await prisma.driver.findUnique({where:{id:booking.driverId},select:{userId:true}}))?.userId:undefined;
-  await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId,cancelledBy:actor.role==="ADMIN"?"operator":"customer"});
-  return jsonOk({booking:await prisma.booking.findUnique({where:{id}})});
+  await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId,cancelledBy:actor.role==="ADMIN"?"operator":"customer",refund:booking.paymentStatus==="PAID"});
+  // Still a success: the order is cancelled. The customer is told the refund
+  // is being followed up rather than shown an error that reads as "not cancelled".
+  return jsonOk({booking:await prisma.booking.findUnique({where:{id}}),...(refundFollowUp?{message:"Your order is cancelled. We could not confirm the refund just now; our team will follow it up."}:{})});
  }catch(e){return jsonError(getErrorMessage(e,"We could not cancel that. Refresh and check its current status."),409);}
 }
 
