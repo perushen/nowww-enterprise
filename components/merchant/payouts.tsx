@@ -28,7 +28,7 @@ export function MerchantPayouts() {
   return (
     <section className="card-surface p-5" aria-label="Your payouts">
       <h2 className="text-lg font-semibold">Your payouts</h2>
-      {error && !data && <p className="mt-2 text-sm text-muted">Payouts could not be loaded just now.</p>}
+      {error && !data && <p className="mt-2 text-sm text-muted" role="alert">Payouts could not be loaded just now.</p>}
       {data && (
         <>
           <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
