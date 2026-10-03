@@ -45,6 +45,17 @@ const NAMED_VENDOR = arg("vendor", false);
 const VENDOR_ID = NAMED_VENDOR || "vendor_freshstop_umkomaas";
 const FORCE = process.argv.includes("--force");
 
+/**
+ * Emails read from the database are shown masked: this output ends up pasted
+ * into chats and tickets, and a list of every General's address is personal
+ * information (POPIA). Enough is kept to recognise whose it is. An email the
+ * operator typed is theirs already and is shown as typed.
+ */
+function masked(email: string) {
+  const [name, domain] = email.split("@");
+  return domain ? `${name.slice(0, 1)}***@${domain}` : "***";
+}
+
 function requireNamedVendor(action: string) {
   if (!NAMED_VENDOR) throw new Error("Name the store to " + action + ": add --vendor <store id>. Nothing was changed.");
 }
@@ -62,7 +73,7 @@ async function report() {
   if (!vendor) console.log("  the vendor row " + VENDOR_ID + " is missing; check --vendor or run its seed first");
   else {
     console.log("  " + vendor.businessName);
-    console.log("  owner account : " + vendor.user.email);
+    console.log("  owner account : " + masked(vendor.user.email));
     console.log(
       "  can sign in   : " +
         (vendor.user.supabaseId
@@ -91,7 +102,7 @@ async function report() {
   if (!drivers.length) console.log("  none");
   for (const d of drivers) {
     console.log(
-      "  " + d.user.email +
+      "  " + masked(d.user.email) +
         "  approval=" + d.approvalStatus +
         "  status=" + d.status +
         (d.user.supabaseId ? "" : "  (no auth identity — cannot sign in)"),
@@ -127,7 +138,7 @@ async function linkMerchant(email: string) {
   // A store with a real owner is theirs. Moving it strands them with no store.
   if (!PLACEHOLDER_OWNER.test(vendor.user.email) && !FORCE) {
     throw new Error(
-      vendor.businessName + " already belongs to " + vendor.user.email + ". Check --vendor; to move it anyway, add --force.",
+      vendor.businessName + " already belongs to " + masked(vendor.user.email) + ". Check --vendor; to move it anyway, add --force.",
     );
   }
 
