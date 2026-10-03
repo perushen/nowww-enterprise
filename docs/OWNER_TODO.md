@@ -5,7 +5,7 @@ pilot is done or listed under "Waiting on your decision". Everything here
 needs your accounts, your money or your judgement. In order of what blocks
 the first real order soonest.
 
-Last updated: 2026-10-03.
+Last updated: 2026-10-03, after 25 commits on the branch since PR #21 was merged.
 
 ## 1. Get the code live
 
@@ -15,6 +15,14 @@ Last updated: 2026-10-03.
 - [ ] After the deploy, open https://nowww.co.za, sign in, and ask Noah one
       thing. Functions now run in Cape Town (`cpt1`); this has not been
       checked on a production deploy.
+- [ ] Quick checks after the deploy, each a minute:
+      - a pilot-proposal store's products show "Pilot proposal · ordering
+        unavailable" in Noah's basket, with no Add button;
+      - a store owner who signs in (email link or password) lands on
+        `/merchant`, sees "Your payouts", "Confirm your prices" (proposal
+        stores) and "Turn on alerts";
+      - a General on `/driver` sees "Turn on alerts", and the screen stays on
+        while online (Chrome on Android, Safari 16.4+ on iPhone).
 
 ## 2. Settings in Vercel (Project → Settings → Environment Variables)
 

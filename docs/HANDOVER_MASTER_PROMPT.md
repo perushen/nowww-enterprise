@@ -189,6 +189,16 @@ Fixed:
 - `scripts/generate-vapid-keys.mts` prints browser-push keys in the PEM
   form the server reads (`npx web-push` output does not work here).
 
+An independent review of the branch then found six more issues, all fixed:
+- magic-link and OAuth sign-in skipped the merchant/General landing;
+- Accept waited on a GPS fix while the offer clock ran;
+- every notification started its own push flush;
+- the chime announced orders that were already waiting;
+- the cancel notice named the wrong party and repeated on retry;
+- a test passed for the wrong reason.
+Real-database checks after the changes: `verify:lifecycle` 22,
+`verify:db` 107, `test:integration` 23, `verify:onboarding` 32, all passing.
+
 **Held back for the owner** (they change refunds, settlement, dispatch or
 account data): self-cancel after preparing, operator cancel/refund/reassign
 buttons, test-mode settlement, Paystack fees in the ledger, the
