@@ -3,7 +3,7 @@ import { Text } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Feather } from "@expo/vector-icons";
 import { colors, fonts, material, scheme } from "../src/theme";
-import { AppHeader, Tile } from "../src/chrome";
+import { AppHeader, NoahMark, Tile } from "../src/chrome";
 import { useFonts } from "@expo-google-fonts/outfit/useFonts";
 import { Outfit_400Regular } from "@expo-google-fonts/outfit/400Regular";
 import { Outfit_500Medium } from "@expo-google-fonts/outfit/500Medium";
@@ -51,7 +51,9 @@ export default function RootLayout() {
            * under the 48pt a target needs. Account lives in the header.
            */
           header: ({ options }) => (
-            <AppHeader title={route.name === "index" ? undefined : String(options.title ?? "")} />
+            // The wordmark on Home and Noah, as the site's bar on / and /agent;
+            // Noah's own screen names him just below.
+            <AppHeader title={route.name === "index" || route.name === "noah" ? undefined : String(options.title ?? "")} />
           ),
           sceneStyle: { backgroundColor: colors.bg, paddingBottom: 92 },
           tabBarStyle: {
@@ -150,12 +152,23 @@ export default function RootLayout() {
           }}
         />
         <Tabs.Screen
+          name="noah"
+          options={{
+            title: "Noah",
+            // The middle of the dock, as on nowww.co.za: Noah is how a ride,
+            // a meal or a shopping list starts.
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><NoahMark size={19} color={focused ? material.iconInk : colors.text} /></Tile>
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="ride"
           options={{
             title: "Ride",
-            tabBarIcon: ({ focused }) => (
-              <Tile active={focused}><Feather name="navigation" size={19} color={focused ? material.iconInk : colors.text} /></Tile>
-            ),
+            // Reached from Noah's ride suggestion and from Offers, as the site
+            // reaches /ride; the dock keeps the site's five.
+            href: null,
           }}
         />
         <Tabs.Screen

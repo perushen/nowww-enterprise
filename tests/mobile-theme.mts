@@ -59,3 +59,16 @@ test("the app greets and suggests exactly as the website does", () => {
     readFileSync(new URL("../lib/context.ts", import.meta.url), "utf8"),
   );
 });
+
+test("Noah welcomes in the app with the website's words, at every hour", async () => {
+  const site = await import("../lib/noah-welcome");
+  const app = await import("../mobile/src/noah-welcome");
+  assert.equal(app.HELP_NOW, site.HELP_NOW);
+  // Every hour of an ordinary day and of a public holiday, in Johannesburg.
+  for (const day of ["2026-10-07", "2026-12-25"]) {
+    for (let hour = 0; hour < 24; hour++) {
+      const when = new Date(`${day}T${String(hour).padStart(2, "0")}:30:00+02:00`);
+      assert.deepEqual(app.noahWelcome(when), site.noahWelcome(when), `${day} ${hour}:30`);
+    }
+  }
+});
