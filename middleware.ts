@@ -2,33 +2,31 @@ import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
 /**
- * DO NOT RENAME THIS TO proxy.ts ON next 16.2.10. IT SILENTLY DOES NOTHING.
+ * Not yet renamed to proxy.ts, deliberately -- read this before you do it.
  *
- * The build prints a deprecation warning telling you to:
+ * Next 16 deprecates this file name in favour of proxy.ts, with the function
+ * renamed to `proxy`, and the build prints a warning saying so. An earlier
+ * attempt concluded the renamed file "silently does nothing" because
+ * .next/server/middleware-manifest.json then has 0 entries. That was the
+ * wrong measure: the proxy runs on Node.js, not the edge runtime, so it is
+ * not listed in that manifest.
  *
- *   ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+ * Measured on 3 October 2026, next 16.2.10, `next build && next start`,
+ * by behaviour rather than manifests:
  *
- * and `PROXY_FILENAME = 'proxy'` really is in next/dist/lib/constants.js, so the
- * migration looks safe. It is not, on this version. Measured, with the file
- * renamed and the function renamed to `proxy` per the official codemod:
+ *   middleware.ts  OPTIONS /api/health -> 204 with CORS; GET has CORS
+ *   proxy.ts       the same, and a temporary `x-proxy-probe` header set
+ *                  after updateSession came back on /api/health and /explore
  *
- *   middleware.ts          .next/server/middleware-manifest.json → 1 entry
- *   proxy.ts (named)       → 0 entries
- *   proxy.ts (default)     → 0 entries
+ * So the rename works locally. It has not been proven on Vercel, and if it
+ * silently stopped running there, every native client would lose CORS and
+ * browser sessions would stop refreshing, with nothing failing loudly. Do it
+ * on a preview deployment first and check there, with curl, not the build log:
  *
- * With zero entries nothing in this file runs: no Supabase session refresh and
- * no CORS headers, so every native client loses the API and every browser
- * session stops being refreshed. The build still reports "Compiled
- * successfully" and even prints "ƒ Proxy (Middleware)" while emitting a
- * 221-byte stub, so nothing fails and nothing warns.
+ *   curl -s -D - -o /dev/null -X OPTIONS https://<preview>/api/health   # 204, access-control-allow-origin
+ *   curl -s -D - -o /dev/null https://<preview>/api/health              # access-control-allow-origin
  *
- * Before trying again on a later version, verify the same way rather than
- * trusting the build output:
- *
- *   rm -rf .next && npm run build
- *   node -e "console.log(Object.keys(require('./.next/server/middleware-manifest.json').middleware).length)"
- *
- * One entry means it is wired. Zero means it is not, whatever the build said.
+ * and sign in, wait out the access token, and confirm the session refreshes.
  */
 
 export async function middleware(request: NextRequest) {

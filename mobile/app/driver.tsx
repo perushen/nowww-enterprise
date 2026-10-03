@@ -4,7 +4,7 @@ import {
   StyleSheet, Switch, Text, TextInput, View,
 } from "react-native";
 import * as Notifications from "expo-notifications";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { ApiError, driverApi, type DispatchVisibility, type DriverProfile, type Job } from "../src/driver-api";
 import { currentSession, signIn, signOut } from "../src/session";
 import { registerForPush } from "../src/push";
@@ -288,7 +288,7 @@ export default function DriverScreen() {
           value={online}
           disabled={busy || !approved || driver?.status === "BUSY"}
           onValueChange={(next) => void toggleOnline(next)}
-          trackColor={{ true: colors.primary, false: "#333" }}
+          trackColor={{ true: colors.primary, false: colors.borderStrong }}
         />
       </View>
 
@@ -393,25 +393,26 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg },
   scroll: { padding: 20, gap: 12, backgroundColor: colors.bg, flexGrow: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  h1: { color: colors.text, fontSize: 26, fontWeight: "700" },
-  h2: { color: colors.text, fontSize: 18, fontWeight: "600", marginTop: 8 },
-  sub: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  link: { color: colors.primary, fontSize: 14, fontWeight: "600" },
-  card: { backgroundColor: "#141414", borderRadius: 16, padding: 16, gap: 6 },
-  cardTitle: { color: colors.text, fontSize: 16, fontWeight: "600" },
-  countdown: { color: colors.primary, fontSize: 16, fontWeight: "700" },
+  h1: { color: colors.text, fontSize: 26, fontFamily: fonts.bold },
+  h2: { color: colors.text, fontSize: 18, marginTop: 8, fontFamily: fonts.semibold },
+  sub: { color: colors.muted, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
+  link: { color: colors.primary, fontSize: 14, fontFamily: fonts.semibold },
+  card: { backgroundColor: colors.surface, borderRadius: 16, padding: 16, gap: 6, borderWidth: 1, borderColor: colors.border },
+  cardTitle: { color: colors.text, fontSize: 16, fontFamily: fonts.semibold },
+  countdown: { color: colors.primary, fontSize: 16, fontFamily: fonts.bold },
   input: {
-    backgroundColor: "#101010", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12,
-    color: colors.text, borderWidth: 1, borderColor: "#262626", marginTop: 8,
+    backgroundColor: colors.bg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12,
+    color: colors.text, borderWidth: 1, borderColor: colors.border, marginTop: 8,
+    fontFamily: fonts.regular,
   },
   actions: { flexDirection: "row", gap: 10, marginTop: 10, flexWrap: "wrap" },
   primary: { backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 14 },
-  primaryText: { color: "#0a0a0a", fontWeight: "700" },
-  secondary: { borderRadius: 12, paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1, borderColor: "#333" },
-  secondaryText: { color: colors.text, fontWeight: "600" },
+  primaryText: { color: colors.onPrimary, fontFamily: fonts.bold },
+  secondary: { borderRadius: 12, paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1, borderColor: colors.borderStrong },
+  secondaryText: { color: colors.text, fontFamily: fonts.semibold },
   disabled: { opacity: 0.4 },
-  error: { color: "#ff8a8a", fontSize: 14 },
-  warn: { color: "#f5c451", fontSize: 14 },
-  visible: { color: colors.primary, fontSize: 14 },
-  invisible: { color: "#f5c451", fontSize: 15, fontWeight: "600" },
+  error: { color: colors.danger, fontSize: 14, fontFamily: fonts.regular },
+  warn: { color: colors.warning, fontSize: 14, fontFamily: fonts.regular },
+  visible: { color: colors.primary, fontSize: 14, fontFamily: fonts.regular },
+  invisible: { color: colors.warning, fontSize: 15, fontFamily: fonts.semibold },
 });

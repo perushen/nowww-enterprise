@@ -104,6 +104,7 @@ const db = {
   },
   product: {
     findMany: async ({ where }: { where?: Row }) => products.filter((p) => !where || matches(p, where)),
+    findFirst: async ({ where }: { where: Row }) => products.find((p) => matches(p, where)) ?? null,
     create: async ({ data }: { data: Row }) => { products.push({ id: `p${products.length}`, ...data }); return data; },
     updateMany: async ({ where, data }: { where: Row; data: Row }) => {
       const hit = products.filter((p) => matches(p, where));

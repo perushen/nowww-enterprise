@@ -28,7 +28,17 @@ async function save(req: Request, partial: boolean) {
   } catch (e) { return jsonError(getErrorMessage(e, "That product could not be saved. Check the details and try again."), 400); }
   try {
     if (partial) {
-      const result = await prisma.product.updateMany({ where: { id: body.id, vendorId: vendor.id }, data });
+      const current = await prisma.product.findFirst({ where: { id: body.id, vendorId: vendor.id }, select: { priceConfirmed: true } });
+      if (!current) return jsonError("Product not found in your store", 404);
+      // The owner saving a price is the owner confirming it. A pilot proposal's
+      // prices were indicative (lib/proposal-go-live.ts), and an unconfirmed
+      // price is never offered to a paying customer: showing one needs its
+      // price saved first.
+      const confirming = data.price !== undefined;
+      if (data.available === true && !current.priceConfirmed && !confirming && !vendor.proposalOnly) {
+        return jsonError("This product's price was never confirmed. Open Edit, check the price and save it to show the product.", 409);
+      }
+      const result = await prisma.product.updateMany({ where: { id: body.id, vendorId: vendor.id }, data: { ...data, ...(confirming ? { priceConfirmed: true } : {}) } });
       return result.count ? jsonOk({ updated: result.count }) : jsonError("Product not found in your store", 404);
     }
     const product = await prisma.product.create({ data: { vendorId: vendor.id, name: data.name!, price: data.price!, category: data.category!, available: data.available!, description: data.description ?? null, aisle: data.aisle ?? null } });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -7,17 +7,17 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
-  Linking,
 } from "react-native";
 import { router } from "expo-router";
-import { colors, intents } from "../src/theme";
-import {
-  askNoah, quoteBasket, confirmBasket,
-  type NoahProposal, type BasketQuote,
-} from "../src/api";
+import * as Location from "expo-location";
+import { Feather } from "@expo/vector-icons";
+import { colors, fonts, material } from "../src/theme";
+import { momentFor } from "../src/context";
+import { NoahMark, Tile } from "../src/chrome";
+import { useNoah } from "../src/useNoah";
+import { NoahAnswer, answerStyles } from "../src/NoahAnswer";
 
 /**
  * Noah, as the platform's Noah rather than a chat window.
@@ -38,59 +38,36 @@ import {
  */
 export default function HomeScreen() {
   const [prompt, setPrompt] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [proposal, setProposal] = useState<NoahProposal | null>(null);
-  const [quote, setQuote] = useState<BasketQuote | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const noah = useNoah({ onPlaced: () => setPrompt("") });
+  const loading = noah.loading;
+  const error = noah.error;
+  // The home card holds one request and its answer; the Noah tab holds the conversation.
+  const last = noah.turns[noah.turns.length - 1];
+  const proposal = last?.role === "noah" ? last.proposal : null;
+  // The site's greeting and suggestions for this time of day (lib/context.ts,
+  // copied to src/context.ts). Read once per visit so they do not churn.
+  const moment = useMemo(() => momentFor(), []);
+  const [place, setPlace] = useState("");
+  const [locating, setLocating] = useState(false);
+
+  /** "Set your location": the town, from the phone, only when asked. */
+  async function locate() {
+    setLocating(true);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") { setPlace("Location is off"); return; }
+      const fix = await Location.getCurrentPositionAsync({});
+      const [found] = await Location.reverseGeocodeAsync({ latitude: fix.coords.latitude, longitude: fix.coords.longitude }).catch(() => []);
+      setPlace(found?.district || found?.city || found?.subregion || "Location set");
+    } catch {
+      setPlace("Location unavailable");
+    } finally {
+      setLocating(false);
+    }
+  }
 
   async function run(text: string) {
-    const q = text.trim();
-    if (!q) return;
-    setLoading(true);
-    setError(null);
-    setProposal(null);
-    setQuote(null);
-    try {
-      setProposal(await askNoah(q));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Noah could not answer that");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function priceIt() {
-    if (!proposal?.picks?.length) return;
-    setLoading(true);
-    setError(null);
-    try {
-      // Collection, because a delivery address is a thing this screen does not
-      // have and guessing one would price the wrong trip.
-      setQuote(await quoteBasket({ items: proposal.picks, fulfillment: "collection" }));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "That basket could not be priced");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function placeIt() {
-    if (!quote) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const { bookingId } = await confirmBasket(quote.token);
-      setProposal(null);
-      setQuote(null);
-      setPrompt("");
-      // Straight to payment, for the same reason a confirmed ride goes there:
-      // an order nobody pays for is an order nobody prepares.
-      router.push({ pathname: "/checkout", params: { bookingId } });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "That order could not be placed");
-    } finally {
-      setLoading(false);
-    }
+    await noah.send(text, { fresh: true });
   }
 
   return (
@@ -99,147 +76,106 @@ export default function HomeScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Image
-          source={require("../assets/nowww-logo.png")}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-        <Text style={styles.h1}>Anything.{"\n"}Anytime.{"\n"}Anywhere.</Text>
-        <Text style={styles.sub}>
-          South Africa&apos;s AI super app. Ask for rides, food, deliveries and more.
-        </Text>
-
-        <View style={styles.inputRow}>
-          <TextInput
-            value={prompt}
-            onChangeText={setPrompt}
-            placeholder="What do you need right now?"
-            placeholderTextColor={colors.muted}
-            style={styles.input}
-            onSubmitEditing={() => void run(prompt)}
-            returnKeyType="send"
-          />
-          <Pressable
-            style={[styles.send, (!prompt.trim() || loading) && styles.sendDisabled]}
-            onPress={() => void run(prompt)}
-            disabled={!prompt.trim() || loading}
-          >
-            {loading ? (
-              <ActivityIndicator color="#000" />
-            ) : (
-              <Text style={styles.sendText}>Go</Text>
-            )}
+        {/* nowww.co.za's home, in its order: the moment and where you are,
+            the heading, Noah's card, then what fits right now. */}
+        <View style={styles.utility}>
+          <View style={styles.eyebrowRow}>
+            <View style={styles.tinyMark} />
+            <Text style={styles.eyebrow}>{moment.greeting.toUpperCase()}</Text>
+          </View>
+          <Pressable style={styles.locationButton} onPress={() => void locate()} accessibilityRole="button" accessibilityLabel={place ? `Location: ${place}. Update` : "Set your location"}>
+            <Feather name="map-pin" size={13} color={colors.muted} />
+            <Text style={styles.locationText} numberOfLines={1}>{locating ? "Finding you…" : place || "Set your location"}</Text>
+            <Feather name="plus" size={13} color={colors.text} />
           </Pressable>
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips}>
-          {intents.map((i) => (
-            <Pressable
-              key={i}
-              style={styles.chip}
-              onPress={() => {
-                setPrompt(i);
-                void run(i);
-              }}
-            >
-              <Text style={styles.chipText}>{i}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        <Text style={styles.h1}>What do you need{"\n"}<Text style={styles.h1Accent}>done?</Text></Text>
+        <Text style={styles.sub}>Anything. Anytime. Anywhere. You bring the need. Noah brings the solution.</Text>
 
-        {error ? (
-          <View style={styles.card}>
-            <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
+        <View style={styles.intentPanel}>
+          <View style={styles.identity}>
+            <Tile size={47} radius={16}><NoahMark size={24} color={colors.text} /></Tile>
+            <View>
+              <Text style={styles.identityTitle}>{proposal ? "Noah" : "Meet Noah"}</Text>
+              <Text style={styles.identitySub}>{proposal ? "Working on it with you" : "Your personal planning assistant"}</Text>
+            </View>
+          </View>
+          <View style={styles.composer}>
+            <TextInput
+              value={prompt}
+              onChangeText={setPrompt}
+              placeholder={moment.intents[0] ? `${moment.intents[0]}…` : "Tell Noah what you need…"}
+              placeholderTextColor={colors.muted}
+              style={styles.composerInput}
+              multiline
+              blurOnSubmit
+              onSubmitEditing={() => void run(prompt)}
+              returnKeyType="send"
+              accessibilityLabel="Tell Noah what you need"
+            />
+            <View style={styles.composerActions}>
+              <View style={styles.captionRow}>
+                <Feather name="check" size={14} color={colors.muted} />
+                <Text style={styles.composerNote} numberOfLines={1} adjustsFontSizeToFit>Nothing is ordered until you approve it</Text>
+              </View>
+              <Pressable
+                style={[styles.send, (!prompt.trim() || loading) && styles.sendDisabled]}
+                onPress={() => void run(prompt)}
+                disabled={!prompt.trim() || loading}
+                accessibilityRole="button"
+                accessibilityLabel="Start planning with Noah"
+              >
+                {loading ? <ActivityIndicator color={colors.onPrimary} /> : <Feather name="arrow-up-right" size={21} color={colors.onPrimary} />}
+              </Pressable>
+            </View>
+          </View>
+          <View style={styles.intentCaption}>
+            <View style={styles.captionRow}>
+              <Feather name="check" size={12} color={colors.muted} />
+              <Text style={styles.captionText}>Review before taking action</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* With an answer on screen, the error shows beside the button that
+            caused it (in the answer); up here it was out of sight of a long plan. */}
+        {error && !proposal ? (
+          <View style={answerStyles.card}>
+            <Text style={answerStyles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
               {error}
             </Text>
           </View>
         ) : null}
 
         {proposal ? (
-          <View style={styles.card}>
-            {proposal.knowledge ? (
-              <View style={styles.knowledge}>
-                <Text style={styles.knowledgeNote}>{proposal.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}</Text>
-                <Text style={styles.result}>{proposal.knowledge}</Text>
-              </View>
-            ) : null}
-            <Text style={styles.result}>{proposal.reply}</Text>
-
-            {/* A safety answer is its numbers. This screen used to show only the
-                sentence -- "call for help first" -- and no number to call. Each
-                button dials the real service; sharing a location is on the web
-                and not built here yet. */}
-            {proposal.safety ? (
-              <View style={styles.safety} accessibilityRole="alert">
-                {proposal.safety.actions.map((action) =>
-                  action.kind === "call" ? (
-                    <Pressable
-                      key={action.number}
-                      style={styles.call}
-                      onPress={() => void Linking.openURL(`tel:${action.number}`)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${action.label}, ${action.number}`}
-                    >
-                      <Text style={styles.callText}>{action.label} · {action.number}</Text>
-                      <Text style={styles.callDetail}>{action.detail}</Text>
-                    </Pressable>
-                  ) : null,
-                )}
-                <Text style={styles.safetyNotice}>{proposal.safety.notice}</Text>
-              </View>
-            ) : null}
-
-            {proposal.products.length ? (
-              <View style={styles.picks}>
-                {proposal.products.map((p) => (
-                  <View key={p.id} style={styles.pick}>
-                    <Text style={styles.pickName}>{p.name}</Text>
-                    <Text style={styles.pickPrice}>R {p.price.toFixed(2)}</Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-
-            {/* Nothing here is ordered until the server has priced it and the
-                customer has said yes to that price. */}
-            {quote ? (
-              <>
-                <Text style={styles.cardLabel}>
-                  {quote.merchant} · collection
-                </Text>
-                <Text style={styles.total}>R {(quote.totalCents / 100).toFixed(2)}</Text>
-                <Pressable style={styles.cta} onPress={() => void placeIt()} disabled={loading}>
-                  {loading ? <ActivityIndicator color="#000" /> : <Text style={styles.ctaText}>Place this order</Text>}
-                </Pressable>
-                <Pressable style={styles.secondary} onPress={() => setQuote(null)} accessibilityRole="button">
-                  <Text style={styles.secondaryText}>Not this</Text>
-                </Pressable>
-              </>
-            ) : proposal.picks?.length ? (
-              <Pressable style={styles.cta} onPress={() => void priceIt()} disabled={loading}>
-                {loading ? <ActivityIndicator color="#000" /> : <Text style={styles.ctaText}>Price this basket</Text>}
-              </Pressable>
-            ) : proposal.needsClarification ? (
-              <Text style={styles.cardLabel}>Tell Noah a bit more and he will put a basket together.</Text>
-            ) : null}
+          <View style={answerStyles.card}>
+            <NoahAnswer proposal={proposal} turn={noah.turns.length - 1} noah={noah} latest />
           </View>
         ) : null}
 
-        <View style={styles.grid}>
-          {[
-            { label: "Feed", route: "/feed" as const },
-            { label: "Ride", route: "/ride" as const },
-            { label: "Orders", route: "/orders" as const },
-          ].map((item) => (
-            <Pressable
-              key={item.label}
-              style={styles.tile}
-              onPress={() => router.push(item.route)}
-            >
-              <Text style={styles.tileText}>{item.label}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {!proposal ? (
+          <View style={styles.ideas}>
+            <Text style={styles.sectionLabel}>{moment.occasion ? moment.greeting.toUpperCase() : "RIGHT NOW"}</Text>
+            {moment.intents.map((text) => (
+              <Pressable
+                key={text}
+                style={styles.ideaRow}
+                disabled={loading}
+                onPress={() => { setPrompt(text); void run(text); }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.ideaText}>{text}</Text>
+                <Feather name="arrow-up-right" size={17} color={colors.text} />
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        <Pressable style={styles.textLink} onPress={() => router.push("/noah")} accessibilityRole="link">
+          <Text style={styles.textLinkText}>Open a full conversation</Text>
+          <Feather name="arrow-right" size={16} color={colors.primary} />
+        </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -248,113 +184,77 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   scroll: { padding: 20, paddingBottom: 40 },
-  logo: { width: 160, height: 48, alignSelf: "center", marginBottom: 16 },
+  // nowww.co.za's home (app/globals.css .home-utility, .home-heading,
+  // .intent-panel, .intent-composer, .send-button, .idea-row), at phone size.
+  utility: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginTop: 8 },
+  eyebrowRow: { flexDirection: "row", alignItems: "center", gap: 9, paddingTop: 10 },
+  tinyMark: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
+  eyebrow: { color: colors.muted, fontSize: 10, letterSpacing: 1.6, fontFamily: fonts.medium },
+  locationButton: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40, maxWidth: 190, borderBottomWidth: 1, borderBottomColor: colors.border },
+  locationText: { color: colors.muted, fontSize: 12, flexShrink: 1, fontFamily: fonts.regular },
   h1: {
     color: colors.text,
-    fontSize: 36,
-    fontWeight: "800",
-    letterSpacing: -1,
-    textAlign: "center",
-    lineHeight: 40,
+    fontSize: 47,
+    letterSpacing: -2.6,
+    lineHeight: 50,
+    marginTop: 28,
+    fontFamily: fonts.medium,
   },
+  h1Accent: { color: colors.primary, fontFamily: fonts.medium },
   sub: {
     color: colors.muted,
-    textAlign: "center",
-    marginTop: 12,
-    marginBottom: 24,
+    marginTop: 16,
+    marginBottom: 25,
     fontSize: 15,
-    lineHeight: 22,
+    lineHeight: 25,
+    fontFamily: fonts.regular,
   },
-  inputRow: {
-    flexDirection: "row",
-    gap: 8,
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: 16,
+  intentPanel: {
+    backgroundColor: colors.intent,
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: "rgba(0,255,159,0.25)",
-    padding: 6,
-    paddingLeft: 14,
+    borderColor: colors.border,
+    borderTopColor: material.rim,
+    padding: 20,
+    shadowColor: material.shadow,
+    shadowOpacity: 0.5,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 2,
   },
-  input: { flex: 1, color: colors.text, height: 44, fontSize: 16 },
+  identity: { flexDirection: "row", alignItems: "center", gap: 12 },
+  identityTitle: { color: colors.text, fontSize: 17, fontFamily: fonts.medium },
+  identitySub: { color: colors.muted, fontSize: 13, marginTop: 2, fontFamily: fonts.regular },
+  composer: {
+    marginTop: 22,
+    borderRadius: 19,
+    backgroundColor: colors.intentInput,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingTop: 16,
+    paddingHorizontal: 15,
+    paddingBottom: 11,
+  },
+  composerInput: { color: colors.text, fontSize: 18, lineHeight: 27, minHeight: 76, textAlignVertical: "top", fontFamily: fonts.regular },
+  composerActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  composerNote: { color: colors.muted, fontSize: 11.5, flexShrink: 1, fontFamily: fonts.regular },
+  captionRow: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   send: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    justifyContent: "center",
-    minWidth: 56,
     alignItems: "center",
+    justifyContent: "center",
   },
   sendDisabled: { opacity: 0.5 },
-  sendText: { color: "#000", fontWeight: "700" },
-  chips: { marginTop: 14, marginBottom: 8, maxHeight: 44 },
-  chip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginRight: 8,
-    backgroundColor: colors.surface,
-  },
-  chipText: { color: colors.muted, fontSize: 12, maxWidth: 200 },
-  card: {
-    marginTop: 16,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-  },
-  cardLabel: {
-    color: colors.primary,
-    fontSize: 11,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 8,
-  },
-  result: { color: colors.text, fontSize: 14, lineHeight: 20 },
-  knowledge: { marginBottom: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border },
-  knowledgeNote: { color: colors.muted, fontSize: 12, marginBottom: 6 },
-  error: { color: colors.danger, fontSize: 14 },
-  safety: { gap: 8, marginTop: 12 },
-  call: {
-    minHeight: 48, justifyContent: "center", backgroundColor: colors.danger,
-    borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14,
-  },
-  callText: { color: "#000", fontWeight: "700", fontSize: 16 },
-  callDetail: { color: "#000", fontSize: 12, marginTop: 2 },
-  safetyNotice: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 },
-  cta: {
-    marginTop: 14,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  ctaText: { color: "#000", fontWeight: "700" },
-  picks: { gap: 6, marginTop: 10 },
-  pick: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  pickName: { color: colors.text, fontSize: 15, flexShrink: 1, paddingRight: 12 },
-  pickPrice: { color: colors.muted, fontSize: 15 },
-  total: { color: colors.primary, fontSize: 26, fontWeight: "700", marginTop: 6 },
-  secondary: {
-    minHeight: 48, alignItems: "center", justifyContent: "center", marginTop: 6,
-  },
-  secondaryText: { color: colors.muted, fontSize: 15 },
-  grid: {
-    marginTop: 24,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  tile: {
-    width: "48%",
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 18,
-  },
-  tileText: { color: colors.text, fontWeight: "700", fontSize: 16 },
+  intentCaption: { flexDirection: "row", justifyContent: "space-between", marginTop: 15 },
+  captionText: { color: colors.muted, fontSize: 10, fontFamily: fonts.regular },
+  ideas: { marginTop: 32 },
+  sectionLabel: { color: colors.muted, fontSize: 10, letterSpacing: 1.4, marginBottom: 4, fontFamily: fonts.medium },
+  ideaRow: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 73, borderBottomWidth: 1, borderBottomColor: colors.border },
+  ideaText: { color: colors.text, fontSize: 16, fontFamily: fonts.medium },
+  // .text-link
+  textLink: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48, marginTop: 14 },
+  textLinkText: { color: colors.primary, fontSize: 14, fontFamily: fonts.medium },
 });

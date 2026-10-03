@@ -8,7 +8,7 @@ import {
   Pressable,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { listBookings } from "../src/api";
 
 type Booking = Awaited<ReturnType<typeof listBookings>>[number];
@@ -89,7 +89,7 @@ export default function OrdersScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   list: { padding: 16, flexGrow: 1 },
-  empty: { color: colors.muted, textAlign: "center", marginTop: 40 },
+  empty: { color: colors.muted, textAlign: "center", marginTop: 40, fontFamily: fonts.regular },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 16,
@@ -99,20 +99,20 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   row: { flexDirection: "row", justifyContent: "space-between" },
-  type: { color: colors.text, fontWeight: "700", fontSize: 16 },
-  status: { color: colors.primary, fontSize: 12, fontWeight: "600" },
-  route: { color: colors.muted, marginTop: 8, fontSize: 13 },
-  total: { color: colors.primary, fontWeight: "800", marginTop: 10, fontSize: 18 },
-  meta: { color: colors.muted, fontSize: 11, marginTop: 4 },
+  type: { color: colors.text, fontSize: 16, fontFamily: fonts.bold },
+  status: { color: colors.primary, fontSize: 12, fontFamily: fonts.semibold },
+  route: { color: colors.muted, marginTop: 8, fontSize: 13, fontFamily: fonts.regular },
+  total: { color: colors.primary, marginTop: 10, fontSize: 18, fontFamily: fonts.extrabold },
+  meta: { color: colors.muted, fontSize: 11, marginTop: 4, fontFamily: fonts.regular },
   errorBox: {
     margin: 16,
     padding: 14,
     borderRadius: 12,
-    backgroundColor: "rgba(248,113,113,0.1)",
+    backgroundColor: colors.dangerSoft,
     borderWidth: 1,
-    borderColor: "rgba(248,113,113,0.3)",
+    borderColor: colors.dangerBorder,
   },
-  error: { color: colors.danger, fontWeight: "600" },
-  hint: { color: colors.muted, fontSize: 12, marginTop: 6 },
-  retry: { color: colors.primary, marginTop: 10, fontWeight: "700" },
+  error: { color: colors.danger, fontFamily: fonts.semibold },
+  hint: { color: colors.muted, fontSize: 12, marginTop: 6, fontFamily: fonts.regular },
+  retry: { color: colors.primary, marginTop: 10, fontFamily: fonts.bold },
 });

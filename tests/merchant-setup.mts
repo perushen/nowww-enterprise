@@ -9,7 +9,7 @@ const products = [{ id: "own", vendorId: "store", name: "Milk", price: 20, categ
 const db = {
  user: { findUnique: async ({where}: {where: {id:string}}) => where.id === owner.id ? owner : null, update: async ({data}: {data: object}) => { writes++; Object.assign(owner, data); return owner; } },
  vendor: { findUnique: async () => ({ id: "store", services: ["GROCERY"], user: owner }), update: async () => { writes++; return {id:"store"}; } },
- product: { updateMany: async ({where,data}: {where: {id:string;vendorId:string};data:object}) => {const row = products.find(p => p.id === where.id && p.vendorId === where.vendorId); if (!row) return {count:0}; writes++; Object.assign(row,data); return {count:1};}, create: async ({data}: {data:object}) => {writes++; return data;} }
+ product: { findFirst: async ({where}: {where: {id:string;vendorId:string}}) => products.find(p => p.id === where.id && p.vendorId === where.vendorId) ?? null, updateMany: async ({where,data}: {where: {id:string;vendorId:string};data:object}) => {const row = products.find(p => p.id === where.id && p.vendorId === where.vendorId); if (!row) return {count:0}; writes++; Object.assign(row,data); return {count:1};}, create: async ({data}: {data:object}) => {writes++; return data;} }
 };
 Object.assign(globalThis,{prisma:{...db,$transaction:async(fn:(tx:typeof db)=>Promise<unknown>)=>fn(db)}});
 const api = await import("../app/api/vendors/products/route");

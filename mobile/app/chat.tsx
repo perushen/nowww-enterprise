@@ -4,7 +4,7 @@ import {
   StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { chatApi, type ChatMessage, type ChatThread, type SendResult } from "../src/chat-api";
 import { ApiError } from "../src/driver-api";
 
@@ -229,46 +229,47 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   centre: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, padding: 24, gap: 8 },
-  muted: { color: colors.muted, textAlign: "center", lineHeight: 20 },
-  emptyTitle: { color: colors.text, fontWeight: "700", fontSize: 16 },
+  muted: { color: colors.muted, textAlign: "center", lineHeight: 20, fontFamily: fonts.regular },
+  emptyTitle: { color: colors.text, fontSize: 16, fontFamily: fonts.bold },
   header: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
-  name: { color: colors.text, fontWeight: "700", fontSize: 16 },
-  meta: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  name: { color: colors.text, fontSize: 16, fontFamily: fonts.bold },
+  meta: { color: colors.muted, fontSize: 12, marginTop: 2, fontFamily: fonts.regular },
   list: { flex: 1 },
   listContent: { padding: 12, gap: 8 },
   earlier: { alignSelf: "center", paddingVertical: 8, paddingHorizontal: 14 },
-  earlierText: { color: colors.primary, fontSize: 12, fontWeight: "600" },
-  system: { color: colors.muted, fontSize: 11, textAlign: "center", paddingHorizontal: 24, paddingVertical: 6 },
+  earlierText: { color: colors.primary, fontSize: 12, fontFamily: fonts.semibold },
+  system: { color: colors.muted, fontSize: 11, textAlign: "center", paddingHorizontal: 24, paddingVertical: 6, fontFamily: fonts.regular },
   bubble: { maxWidth: "82%", borderRadius: 16, paddingHorizontal: 13, paddingVertical: 9 },
   mine: { alignSelf: "flex-end", backgroundColor: colors.primary, borderBottomRightRadius: 5 },
   theirs: {
     alignSelf: "flex-start", backgroundColor: colors.surfaceElevated,
     borderWidth: 1, borderColor: colors.border, borderBottomLeftRadius: 5,
   },
-  mineText: { color: "#000", fontSize: 15 },
-  theirsText: { color: colors.text, fontSize: 15 },
-  stamp: { fontSize: 10, marginTop: 3 },
-  mineStamp: { color: "rgba(0,0,0,0.55)" },
-  theirsStamp: { color: colors.muted },
-  notice: { color: colors.primary, fontSize: 12, paddingHorizontal: 16, paddingBottom: 6 },
-  error: { color: colors.danger, fontSize: 12, paddingHorizontal: 16, paddingBottom: 6 },
+  mineText: { color: colors.onPrimary, fontSize: 15, fontFamily: fonts.regular },
+  theirsText: { color: colors.text, fontSize: 15, fontFamily: fonts.regular },
+  stamp: { fontSize: 10, marginTop: 3, fontFamily: fonts.regular },
+  mineStamp: { color: colors.onPrimary, opacity: 0.7, fontFamily: fonts.regular },
+  theirsStamp: { color: colors.muted, fontFamily: fonts.regular },
+  notice: { color: colors.primary, fontSize: 12, paddingHorizontal: 16, paddingBottom: 6, fontFamily: fonts.regular },
+  error: { color: colors.danger, fontSize: 12, paddingHorizontal: 16, paddingBottom: 6, fontFamily: fonts.regular },
   composer: { borderTopWidth: 1, borderTopColor: colors.border, padding: 12, gap: 8 },
   cannedRow: { flexGrow: 0 },
   canned: {
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
     borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, marginRight: 8,
   },
-  cannedText: { color: colors.text, fontSize: 13 },
+  cannedText: { color: colors.text, fontSize: 13, fontFamily: fonts.regular },
   inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   input: {
     flex: 1, minHeight: 44, maxHeight: 120, color: colors.text, backgroundColor: colors.surface,
     borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10,
+    fontFamily: fonts.regular,
   },
   send: {
     minHeight: 44, justifyContent: "center", paddingHorizontal: 18,
     backgroundColor: colors.primary, borderRadius: 16,
   },
   sendDisabled: { opacity: 0.45 },
-  sendText: { color: "#000", fontWeight: "800" },
-  policy: { color: colors.muted, fontSize: 10, lineHeight: 14 },
+  sendText: { color: colors.onPrimary, fontFamily: fonts.extrabold },
+  policy: { color: colors.muted, fontSize: 10, lineHeight: 14, fontFamily: fonts.regular },
 });

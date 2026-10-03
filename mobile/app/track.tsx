@@ -9,7 +9,7 @@ import {
   Alert,
 } from "react-native";
 import { useFocusEffect, router } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { getBooking } from "../src/api";
 
 export default function TrackScreen() {
@@ -88,7 +88,7 @@ export default function TrackScreen() {
         disabled={loading}
       >
         {loading ? (
-          <ActivityIndicator color="#000" />
+          <ActivityIndicator color={colors.onPrimary} />
         ) : (
           <Text style={styles.btnText}>Load booking</Text>
         )}
@@ -125,7 +125,7 @@ export default function TrackScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, padding: 16 },
-  sub: { color: colors.muted, marginBottom: 14 },
+  sub: { color: colors.muted, marginBottom: 14, fontFamily: fonts.regular },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -135,6 +135,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 48,
     marginBottom: 12,
+    fontFamily: fonts.regular,
   },
   btn: {
     backgroundColor: colors.primary,
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  btnText: { color: "#000", fontWeight: "800" },
+  btnText: { color: colors.onPrimary, fontFamily: fonts.extrabold },
   card: {
     marginTop: 20,
     backgroundColor: colors.surface,
@@ -152,10 +153,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 16,
   },
-  type: { color: colors.text, fontSize: 18, fontWeight: "700" },
-  meta: { color: colors.primary, marginTop: 6, fontSize: 12, fontWeight: "600" },
-  route: { color: colors.muted, marginTop: 10 },
-  total: { color: colors.primary, fontSize: 22, fontWeight: "800", marginTop: 12 },
+  type: { color: colors.text, fontSize: 18, fontFamily: fonts.bold },
+  meta: { color: colors.primary, marginTop: 6, fontSize: 12, fontFamily: fonts.semibold },
+  route: { color: colors.muted, marginTop: 10, fontFamily: fonts.regular },
+  total: { color: colors.primary, fontSize: 22, marginTop: 12, fontFamily: fonts.extrabold },
   pay: {
     marginTop: 16,
     backgroundColor: colors.primary,
@@ -165,5 +166,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   link: { marginTop: 12, alignItems: "center" },
-  linkText: { color: colors.muted },
+  linkText: { color: colors.muted, fontFamily: fonts.regular },
 });

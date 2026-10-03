@@ -4,7 +4,7 @@ import {
   ActivityIndicator, ScrollView, RefreshControl,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { currentSession, signIn, signOut, supabaseConfigured } from "../src/session";
 import { API_BASE } from "../src/api";
 
@@ -218,7 +218,7 @@ export default function AccountScreen() {
             disabled={busy || !email.trim() || !password}
             accessibilityRole="button"
           >
-            {busy ? <ActivityIndicator color="#000" /> : <Text style={styles.buttonLabel}>Sign in</Text>}
+            {busy ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonLabel}>Sign in</Text>}
           </Pressable>
 
           <Pressable
@@ -247,12 +247,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: 16, padding: 20, gap: 10,
     borderWidth: 1, borderColor: colors.border,
   },
-  heading: { color: colors.text, fontSize: 22, fontWeight: "700" },
-  label: { color: colors.muted, fontSize: 13, marginTop: 6 },
-  muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  heading: { color: colors.text, fontSize: 22, fontFamily: fonts.bold },
+  label: { color: colors.muted, fontSize: 13, marginTop: 6, fontFamily: fonts.regular },
+  muted: { color: colors.muted, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
   badge: {
-    color: colors.primary, fontSize: 12, fontWeight: "700",
-    letterSpacing: 1, textTransform: "uppercase",
+    color: colors.primary, fontSize: 12, letterSpacing: 1, textTransform: "uppercase",
+    fontFamily: fonts.bold,
   },
   input: {
     backgroundColor: colors.surfaceElevated, color: colors.text,
@@ -260,15 +260,16 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border, fontSize: 16,
     // 48 is the smallest comfortable touch target; below it people miss.
     minHeight: 48,
+    fontFamily: fonts.regular,
   },
   button: {
     backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14,
     alignItems: "center", justifyContent: "center", marginTop: 14, minHeight: 48,
   },
   buttonBusy: { opacity: 0.7 },
-  buttonLabel: { color: "#000", fontWeight: "700", fontSize: 16 },
+  buttonLabel: { color: colors.onPrimary, fontSize: 16, fontFamily: fonts.bold },
   secondary: { backgroundColor: "transparent", borderWidth: 1, borderColor: colors.border },
-  secondaryLabel: { color: colors.text, fontWeight: "600", fontSize: 16 },
-  error: { color: colors.danger, fontSize: 14, marginTop: 10 },
-  note: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 12 },
+  secondaryLabel: { color: colors.text, fontSize: 16, fontFamily: fonts.semibold },
+  error: { color: colors.danger, fontSize: 14, marginTop: 10, fontFamily: fonts.regular },
+  note: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 12, fontFamily: fonts.regular },
 });

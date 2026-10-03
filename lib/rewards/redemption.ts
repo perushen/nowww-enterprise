@@ -92,7 +92,7 @@ export async function applyCreditToBooking(input: {
   if (booking.vendor?.proposalOnly) {
     return {
       ok: false,
-      reason: `${booking.vendor.businessName} is listed as a proposal, so no payment is taken and credit cannot be used.`,
+      reason: `${booking.vendor.businessName} is a pilot proposal, so no payment is taken and credit cannot be used.`,
       status: 409,
     };
   }

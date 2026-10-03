@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { View, Text, StyleSheet, ActivityIndicator, ScrollView, RefreshControl } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { rewards } from "../src/api";
 
 /**
@@ -118,10 +118,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: 16, padding: 20, gap: 6,
     borderWidth: 1, borderColor: colors.border,
   },
-  label: { color: colors.muted, fontSize: 13 },
-  heading: { color: colors.text, fontSize: 20, fontWeight: "700" },
-  big: { color: colors.primary, fontSize: 30, fontWeight: "700" },
-  code: { color: colors.primary, fontSize: 22, fontWeight: "700", letterSpacing: 2 },
-  muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  error: { color: colors.danger, fontSize: 14 },
+  label: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
+  heading: { color: colors.text, fontSize: 20, fontFamily: fonts.bold },
+  big: { color: colors.primary, fontSize: 30, fontFamily: fonts.bold },
+  code: { color: colors.primary, fontSize: 22, letterSpacing: 2, fontFamily: fonts.bold },
+  muted: { color: colors.muted, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
+  error: { color: colors.danger, fontSize: 14, fontFamily: fonts.regular },
 });

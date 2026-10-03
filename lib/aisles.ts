@@ -16,6 +16,9 @@ export const AISLES = [
   "Ready meals",
   "Bakery",
   "Fresh produce",
+  "Butchery",
+  "Deli",
+  "Dairy & eggs",
   "Beverages",
   "Snacks",
   "Sweets & chocolate",
@@ -33,6 +36,61 @@ export type Aisle = (typeof AISLES)[number];
 
 export function isAisle(value: unknown): value is Aisle {
   return typeof value === "string" && (AISLES as readonly string[]).includes(value);
+}
+
+/**
+ * The words a grocer's own spreadsheet uses for an aisle, mapped onto the shared
+ * list. A store's first import used to fail on "Dairy" and "Meat", which no
+ * merchant would think to rename; the list stays one vocabulary, but a common
+ * word for one of its aisles is understood rather than refused.
+ */
+const ALIASES: Record<string, Aisle> = {
+  "dairy": "Dairy & eggs",
+  "eggs": "Dairy & eggs",
+  "dairy and eggs": "Dairy & eggs",
+  "milk": "Dairy & eggs",
+  "cheese": "Dairy & eggs",
+  "meat": "Butchery",
+  "butcher": "Butchery",
+  "butchers": "Butchery",
+  "poultry": "Butchery",
+  "fish": "Butchery",
+  "seafood": "Butchery",
+  "meat & fish": "Butchery",
+  "meat and fish": "Butchery",
+  "deli counter": "Deli",
+  "delicatessen": "Deli",
+  "cold meats": "Deli",
+  "fruit & veg": "Fresh produce",
+  "fruit and veg": "Fresh produce",
+  "fruit & vegetables": "Fresh produce",
+  "fruit and vegetables": "Fresh produce",
+  "produce": "Fresh produce",
+  "vegetables": "Fresh produce",
+  "fruit": "Fresh produce",
+  "drinks": "Beverages",
+  "cool drinks": "Beverages",
+  "cooldrinks": "Beverages",
+  "soft drinks": "Beverages",
+  "bread": "Bakery",
+  "frozen foods": "Frozen",
+  "food cupboard": "Pantry",
+  "dry goods": "Pantry",
+  "cleaning": "Household",
+  "toiletries": "Personal care",
+  "sweets": "Sweets & chocolate",
+  "chocolates": "Sweets & chocolate",
+};
+
+/**
+ * The shared aisle a merchant meant, from their own word for it. Exact names
+ * match without regard to case; common synonyms map to the shared name. Null
+ * when the word is not one we can place with confidence.
+ */
+export function resolveAisle(word: string): Aisle | null {
+  const wanted = word.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!wanted) return null;
+  return AISLES.find((a) => a.toLowerCase() === wanted) ?? ALIASES[wanted] ?? null;
 }
 
 /** Where an unrecognised or missing aisle goes, so nothing is ever unreachable. */

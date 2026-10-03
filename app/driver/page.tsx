@@ -170,7 +170,13 @@ function DriverDashboard() {
         location = { currentLat: position.coords.latitude, currentLng: position.coords.longitude, accuracy: position.coords.accuracy };
       }
       const response = await apiFetch("/api/drivers/me", { method: "PATCH", body: JSON.stringify({ status, ...location }) });
-      if (!response.ok) throw new Error("Your availability could not be updated. Please try again.");
+      // The server's refusals are written for the General ("awaiting NOWWW
+      // approval", "finish your current job first"); "please try again" in
+      // their place only invited pressing it again.
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(typeof data?.error === "string" && data.error ? data.error : "Your availability could not be updated. Please try again.");
+      }
       await refresh();
     } catch (err) { setError(err instanceof Error ? err.message : "Allow location access to go online."); } finally {
       setBusy(false);
@@ -219,13 +225,14 @@ function DriverDashboard() {
   }
 
   const online = driver?.status === "ONLINE";
+  const notApproved = Boolean(driver && driver.approvalStatus !== "APPROVED");
   const busyStatus = driver?.status === "BUSY";
 
   return (
     <PortalShell title="General" accent="#60a5fa" nav={nav}>
       <div className="space-y-8">
         {driver && driver.approvalStatus !== "APPROVED" && (
-          <p className="card-surface p-4 text-sm" role="status">
+          <p id="approval-status" className="card-surface p-4 text-sm" role="status">
             {driver.approvalStatus === "SUSPENDED"
               ? "Your account is suspended. You cannot go online or accept jobs. Contact NOWWW support."
               : driver.approvalStatus === "REJECTED"
@@ -268,8 +275,11 @@ function DriverDashboard() {
             </p>
           </div>
           <div className="flex gap-2">
+            {/* Not offered until approved: pressing it asked for the phone's
+                location, then failed. The reason is the status line above. */}
             <Button
-              disabled={busy || busyStatus}
+              disabled={busy || busyStatus || notApproved}
+              aria-describedby={notApproved ? "approval-status" : undefined}
               onClick={() => void setStatus("ONLINE")}
               className={online ? "" : "opacity-90"}
             >

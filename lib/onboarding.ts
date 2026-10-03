@@ -1,6 +1,13 @@
 /** Onboarding config - SA-first, multi-vertical */
 
+/**
+ * The pilot runs in Umkomaas. Without it here a store there had to pick the
+ * nearest listed city, and merchant listings then named the wrong town.
+ */
 export const SA_CITIES = [
+  "Umkomaas",
+  "Scottburgh",
+  "Amanzimtoti",
   "Durban",
   "Umhlanga",
   "Ballito",

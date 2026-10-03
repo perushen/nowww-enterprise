@@ -21,7 +21,7 @@ export function MissionComposer({ selected, onSelect, data, onPlan, disabled }: 
         const category = categoryById(step.categoryId);
         const matches = known ? merchantsInCategory(data.merchants, step.categoryId, step.subcategoryId) : [];
         const live = matches.filter((r) => !r.merchant.proposalOnly).length;
-        const status = category?.journeys ? "Check route & quote" : data.error ? "Listings unavailable" : data.needsPlace || data.changing ? "Choose a location" : !known ? "Checking listings…" : live ? live + (live === 1 ? " business listed" : " businesses listed") : matches.length ? "Pilot previews only" : "Not listed yet";
+        const status = category?.journeys ? "Check route & quote" : data.error ? "Listings unavailable" : data.needsPlace || data.changing ? "Choose a location" : !known ? "Checking listings…" : live ? live + (live === 1 ? " business listed" : " businesses listed") : matches.length ? "Pilot proposals only" : "Not listed yet";
         return <Link key={step.label} href={categoryHref(step.categoryId, step.subcategoryId)} className="mission-stop"><span className="mission-stop-number">{String(i + 1).padStart(2, "0")}</span><strong>{step.label}</strong><small>{status}</small><ArrowRight size={16} aria-hidden /></Link>;
       })}
     </div>

@@ -7,7 +7,7 @@ import test from "node:test";
  * product invented to fill a gap, or a missing ingredient quietly dropped.
  */
 
-const { readMealRequest, buildMealPlan, packSize, planSummary } = await import("../lib/meal-plans");
+const { readMealRequest, readMealFollowUp, buildMealPlan, buildListPlan, readShoppingList, packSize, planSummary } = await import("../lib/meal-plans");
 
 let n = 0;
 const p = (name: string, priceCents: number, vendorId = "butcher", over: Record<string, unknown> = {}) => ({
@@ -127,4 +127,116 @@ test("a word inside another word is not a match, and no line is ever silently dr
   const lines = ["Boerewors", "Lamb chops", "Chicken pieces", "Bread rolls", "Maize meal for pap", "Chakalaka", "Potatoes for potato salad", "Mayonnaise", "Tomatoes", "Lettuce", "Braai spice", "Charcoal", "Firelighters", "Soft drinks", "Ice", "Paper plates"];
   const accounted = new Set([...items.map((i) => i.for), ...plan.missing.map((m) => m.item)]);
   for (const line of lines) assert.ok(accounted.has(line), `${line} vanished from the plan`);
+});
+
+test("a dish is read with its own protein, and a takeaway is not turned into a shopping trip", () => {
+  const two = readMealRequest("lasagne and malva pudding for 8")!;
+  assert.deepEqual(two.dishes.map((d) => d.recipe.id), ["lasagne", "malva"]);
+  assert.equal(two.people, 8);
+
+  const curry = readMealRequest("lamb curry for six")!;
+  assert.equal(curry.recipe.id, "curry");
+  assert.equal(curry.dishes[0].protein, "lamb");
+  assert.equal(curry.people, 6, "a number in words was ignored");
+
+  assert.equal(readMealRequest("butter chicken for 4")!.recipe.id, "butter-chicken", "butter chicken was read as a plain curry");
+  assert.equal(readMealRequest("I want a bunny chow"), null, "a takeaway order became a list of ingredients");
+  assert.equal(readMealRequest("potjie on saturday")!.recipe.id, "potjie", "a potjie is always cooked, never bought");
+
+  const how = readMealRequest("how do I make bobotie")!;
+  assert.equal(how.recipe.id, "bobotie");
+  assert.equal(how.wantsMethod, true);
+});
+
+test("a recipe comes with its method, and two dishes share an ingredient once", () => {
+  const cat = [p("Onions 2kg", 3499, "grocer"), p("Beef mince 1kg", 11999, "butcher"), p("Spaghetti 500g", 2199, "grocer")];
+  const plan = buildMealPlan(readMealRequest("spaghetti bolognese and lasagne for 4")!, cat);
+  assert.equal(plan.recipes.length, 2);
+  for (const r of plan.recipes) assert.ok(r.steps.length >= 4, `${r.title} came without its steps`);
+  const onions = plan.stores.flatMap((s) => s.items).filter((i) => i.for === "Onions");
+  assert.equal(onions.length, 1, "an ingredient both dishes use was bought twice");
+  assert.equal(onions[0].need, "400 g", "the shared ingredient was not summed across the dishes");
+  assert.match(plan.method!, /^Spaghetti bolognese — serves 4/);
+});
+
+test("a store that can take an order is used first; a preview store only fills what nobody else lists", () => {
+  const cat = [
+    p("Beef boerewors 1kg", 12999, "butcher"),
+    p("Charcoal 4kg", 5999, "grocer"),
+    p("Big Market boerewors 1kg", 9999, "big", { proposalOnly: true, priceConfirmed: false }),
+    p("Big Market charcoal 4kg", 4999, "big", { proposalOnly: true, priceConfirmed: false }),
+    p("Big Market firelighters 32 pack", 2999, "big", { proposalOnly: true, priceConfirmed: false }),
+  ];
+  const plan = buildMealPlan(readMealRequest("braai for 6")!, cat);
+  const by = (line: string) => plan.stores.find((s) => s.items.some((i) => i.for === line))!;
+  assert.equal(by("Boerewors").vendorId, "butcher", "a preview store displaced one that can be paid");
+  assert.equal(by("Charcoal").vendorId, "grocer");
+  assert.equal(by("Firelighters").vendorId, "big", "the preview store did not fill the gap");
+  assert.equal(by("Firelighters").proposalOnly, true);
+  assert.equal(plan.stores.at(-1)!.proposalOnly, true, "a preview store was listed before a live one");
+  assert.match(plan.notes.join(" "), /is a pilot proposal: its prices are indicative/);
+});
+
+test("the cheapest way to cover the need wins, not the cheapest per kilogram", () => {
+  const cat = [p("Potatoes 2kg", 3999, "grocer"), p("Potatoes 7kg pocket", 10499, "grocer"), p("Coke 2L", 2999, "grocer"), p("Coke 330ml", 1199, "grocer")];
+  const plan = buildMealPlan(readMealRequest("braai for 4")!, cat);
+  const item = (line: string) => plan.stores.flatMap((s) => s.items).find((i) => i.for === line)!;
+  assert.equal(item("Potatoes for potato salad").name, "Potatoes 2kg", "a 7 kg pocket was bought for 600 g");
+  assert.equal(item("Soft drinks").name, "Coke 2L");
+});
+
+test("a shopping list is read line by line, the way a person writes one", () => {
+  assert.equal(readShoppingList("bread and milk"), null, "two words without a list cue became a list");
+  const list = readShoppingList("Hi Noah, I need 2L milk, a dozen eggs, brown bread, 6 apples and 1kg beef mince please")!;
+  assert.deepEqual(list.map((l) => l.item), ["milk", "eggs", "brown bread", "apples", "beef mince"]);
+  assert.deepEqual(list[0], { item: "milk", amount: 2, unit: "litre" });
+  assert.deepEqual(list[1], { item: "eggs", amount: 12, unit: "each" });
+  const lines = readShoppingList("- sugar\n- tea\n- maize meal")!;
+  assert.equal(lines.length, 3, "a list on separate lines was not read");
+});
+
+test("each thing on a list is matched to what the person meant, or named as missing", () => {
+  const cat = [
+    p("Full Cream Milk 2L", 3699, "grocer"), p("Coconut Milk 400ml", 2799, "grocer"), p("Milk Tart", 6999, "bakery"),
+    p("Large Eggs 6s", 2699, "grocer"), p("Large Eggs 18s", 6999, "grocer"),
+    p("White Bread 700g", 1999, "bakery"), p("Brown Bread 700g", 1899, "bakery"), p("Bread Rolls 6 pack", 2299, "bakery"),
+    p("Royal Gala Apples 1.5kg", 3999, "grocer"), p("Apple Juice 1L", 2699, "grocer"),
+  ];
+  const plan = buildListPlan(readShoppingList("get me 2L milk, a dozen eggs, bread, brown bread, 6 apples and saffron")!, cat);
+  const item = (line: string) => plan.stores.flatMap((s) => s.items).find((i) => i.for === line);
+  assert.equal(item("Milk")?.name, "Full Cream Milk 2L", "milk became coconut milk or a milk tart");
+  assert.equal(item("Eggs")?.name, "Large Eggs 6s");
+  assert.equal(item("Eggs")?.quantity, 2, "a dozen eggs was not two packs of six");
+  assert.equal(item("Bread")?.name, "White Bread 700g", "bread became rolls");
+  assert.equal(item("Brown bread")?.name, "Brown Bread 700g");
+  assert.equal(item("Apples")?.name, "Royal Gala Apples 1.5kg", "apples became apple juice");
+  assert.equal(item("Apples")?.quantity, 1, "6 apples became six bags");
+  assert.equal(item("Apples")?.sized, false, "a rough count was not flagged to check");
+  assert.deepEqual(plan.missing.map((m) => m.item), ["Saffron"], "something not listed was dropped instead of named");
+  assert.equal(plan.kind, "list");
+  assert.deepEqual(plan.recipes, []);
+});
+
+test("a short follow-up changes the meal just asked about, and only that", () => {
+  const bobotie = ["how do I make bobotie for 6"];
+  const more = readMealFollowUp("actually make it for 10", bobotie)!;
+  assert.equal(more.recipe.id, "bobotie");
+  assert.equal(more.people, 10);
+  assert.equal(more.wantsMethod, true, "the method asked for is still wanted");
+  assert.equal(readMealFollowUp("10 people", bobotie)?.people, 10);
+  assert.equal(readMealFollowUp("there'll be twelve of us", bobotie)?.people, 12);
+
+  const braai = readMealFollowUp("halaal please, and dessert too", ["mutton bunnies for 4"])!;
+  assert.equal(braai.people, 4);
+  assert.equal(braai.options.halaal, true);
+  assert.equal(braai.options.dessert, true);
+  assert.equal(braai.options.protein, "mutton");
+
+  // A request of its own is read as one.
+  assert.equal(readMealFollowUp("and some milk for 10", bobotie), null);
+  assert.equal(readMealFollowUp("a ride home for 2", bobotie), null);
+  assert.equal(readMealFollowUp("thanks", bobotie), null, "nothing changed, so nothing to re-plan");
+  // Only the message just before counts.
+  assert.equal(readMealFollowUp("for 10", ["how do I make bobotie for 6", "I need a ride to the airport"]), null);
+  assert.equal(readMealFollowUp("for 10", []), null);
 });

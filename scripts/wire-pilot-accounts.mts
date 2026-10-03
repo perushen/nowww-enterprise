@@ -12,25 +12,32 @@ import { prisma } from "../lib/prisma";
  * Usage:
  *   npx tsx --env-file=.env scripts/wire-pilot-accounts.mts
  *   npx tsx --env-file=.env scripts/wire-pilot-accounts.mts --merchant owner@example.com
+ *   npx tsx --env-file=.env scripts/wire-pilot-accounts.mts --vendor vendor_kfc_umkomaas --merchant owner@example.com
  *   npx tsx --env-file=.env scripts/wire-pilot-accounts.mts --driver driver@example.com
+ *
+ *   npx tsx --env-file=.env scripts/wire-pilot-accounts.mts --vendor vendor_kfc_umkomaas --confirm-pickup
+ *
+ * --vendor names which pilot proposal store the owner takes over (FreshStop if
+ * omitted). Linking is the step before an operator switches the store live
+ * from /admin/approvals (lib/proposal-go-live.ts). The owner signs up as a
+ * customer first (/onboard/customer); registering at /onboard/merchant would
+ * give them a second, empty store.
+ *
+ * --confirm-pickup records that someone has stood at the shop door and the pin
+ * is right. Run it only then: drivers are sent to it. It is cleared by itself
+ * if the merchant later moves the pickup point.
  *
  * With no arguments it only reports; it changes nothing.
  */
 
-const VENDOR_ID = "vendor_freshstop_umkomaas";
-
-/** Kept identical to the seed: the merchant's pickup point moves with the account. */
-const PICKUP = {
-  address: "FreshStop at Astron, 117 Craigieburn Drive, Umkomaas, KwaZulu-Natal, 4170",
-  city: "Umkomaas",
-  lat: -30.209745,
-  lng: 30.760615,
-};
-
-function arg(name: string) {
+function arg(name: string, lower = true) {
   const i = process.argv.indexOf("--" + name);
-  return i >= 0 ? process.argv[i + 1]?.trim().toLowerCase() : undefined;
+  const value = i >= 0 ? process.argv[i + 1]?.trim() : undefined;
+  return value && lower ? value.toLowerCase() : value;
 }
+
+/** Which pilot proposal store; FreshStop when not named, as before. */
+const VENDOR_ID = arg("vendor", false) || "vendor_freshstop_umkomaas";
 
 async function report() {
   const vendor = await prisma.vendor.findUnique({
@@ -42,7 +49,7 @@ async function report() {
   });
 
   console.log("\nMERCHANT");
-  if (!vendor) console.log("  the FreshStop vendor row is missing; run seed-proposal-store.mts first");
+  if (!vendor) console.log("  the vendor row " + VENDOR_ID + " is missing; check --vendor or run its seed first");
   else {
     console.log("  " + vendor.businessName);
     console.log("  owner account : " + vendor.user.email);
@@ -95,8 +102,8 @@ async function linkMerchant(email: string) {
     );
   }
 
-  const vendor = await prisma.vendor.findUnique({ where: { id: VENDOR_ID } });
-  if (!vendor) throw new Error("The FreshStop vendor row is missing; run seed-proposal-store.mts first.");
+  const vendor = await prisma.vendor.findUnique({ where: { id: VENDOR_ID }, include: { user: { select: { address: true } } } });
+  if (!vendor) throw new Error("The vendor row " + VENDOR_ID + " is missing; check --vendor or run its seed first.");
 
   const existing = await prisma.vendor.findUnique({ where: { userId: user.id } });
   if (existing && existing.id !== VENDOR_ID) {
@@ -107,7 +114,7 @@ async function linkMerchant(email: string) {
     // The pickup point lives on the owner's address, and delivery quotes refuse
     // to price without it, so it moves with the account rather than being left
     // behind on the placeholder.
-    prisma.user.update({ where: { id: user.id }, data: { role: "VENDOR", address: PICKUP } }),
+    prisma.user.update({ where: { id: user.id }, data: { role: "VENDOR", address: vendor.user.address ?? undefined } }),
     prisma.vendor.update({ where: { id: VENDOR_ID }, data: { userId: user.id } }),
   ]);
 
@@ -137,9 +144,21 @@ async function approveDriver(email: string) {
   console.log("they must go online in the app, and be within the dispatch radius of the store, to be offered a job");
 }
 
+async function confirmPickup() {
+  const vendor = await prisma.vendor.findUnique({ where: { id: VENDOR_ID }, include: { user: { select: { address: true } } } });
+  if (!vendor) throw new Error("The vendor row " + VENDOR_ID + " is missing; check --vendor.");
+  const place = vendor.user.address as { address?: string; lat?: number; lng?: number } | null;
+  if (typeof place?.lat !== "number" || typeof place?.lng !== "number") {
+    throw new Error(vendor.businessName + " has no pickup coordinates. The owner saves the pickup address on /merchant first.");
+  }
+  await prisma.vendor.update({ where: { id: VENDOR_ID }, data: { pickupVerified: true } });
+  console.log("pickup confirmed for " + vendor.businessName + ": " + (place.address ?? "") + " (" + place.lat + ", " + place.lng + ")");
+}
+
 const merchant = arg("merchant");
 const driver = arg("driver");
 
 if (merchant) await linkMerchant(merchant);
+if (process.argv.includes("--confirm-pickup")) await confirmPickup();
 if (driver) await approveDriver(driver);
 await report();

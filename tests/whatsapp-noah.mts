@@ -41,7 +41,7 @@ test("a shelf price nobody at the store confirmed is marked, and hot food is fla
 
 test("a store listed only as a preview is not offered as somewhere to order", () => {
   const text = noahForWhatsApp({ reply: "x", products: [product({ proposalOnly: true, merchant: "Kota Palace" })] }, SITE);
-  assert.match(text, /Kota Palace is listed as a preview and can't take orders yet\./);
+  assert.match(text, /Kota Palace is a pilot proposal and can't take orders yet\./);
   assert.doesNotMatch(text, /Review and pay/, "a preview store was offered as a checkout");
   assert.equal(text.includes(NOT_AN_ORDER), false);
 });

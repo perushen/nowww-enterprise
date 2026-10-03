@@ -27,6 +27,8 @@ type Product = {
   price: number;
   category: string;
   available: boolean;
+  /** False for a pilot proposal's indicative price, until the owner saves it. */
+  priceConfirmed?: boolean;
   description?: string | null;
   aisle?: string | null;
   imageUrl?: string | null;
@@ -560,6 +562,9 @@ function MerchantDashboard() {
                     <p className="text-xs text-muted">
                       {p.category}{p.aisle ? ` · ${p.aisle}` : ""} · {p.available ? "Available" : "Hidden"}
                     </p>
+                    {p.priceConfirmed === false && (
+                      <p className="text-xs font-medium text-warning">Price not confirmed: Edit, check it and save to confirm it.</p>
+                    )}
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-semibold text-primary">

@@ -1,8 +1,15 @@
-import { Link, Tabs } from "expo-router";
-import { Pressable } from "react-native";
+import { Tabs } from "expo-router";
+import { Text } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../src/theme";
+import { Feather } from "@expo/vector-icons";
+import { colors, fonts, material, scheme } from "../src/theme";
+import { AppHeader, NoahMark, Tile } from "../src/chrome";
+import { useFonts } from "@expo-google-fonts/outfit/useFonts";
+import { Outfit_400Regular } from "@expo-google-fonts/outfit/400Regular";
+import { Outfit_500Medium } from "@expo-google-fonts/outfit/500Medium";
+import { Outfit_600SemiBold } from "@expo-google-fonts/outfit/600SemiBold";
+import { Outfit_700Bold } from "@expo-google-fonts/outfit/700Bold";
+import { Outfit_800ExtraBold } from "@expo-google-fonts/outfit/800ExtraBold";
 
 /**
  * Where a tapped notification lands.
@@ -21,60 +28,62 @@ import { colors } from "../src/theme";
  */
 
 export default function RootLayout() {
+  // nowww.co.za's typeface. Nothing is drawn until it has loaded (or failed,
+  // in which case the system font stands in), so no screen flashes in the
+  // wrong face first.
+  const [fontsLoaded, fontError] = useFonts({
+    Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold, Outfit_800ExtraBold,
+  });
+  if (!fontsLoaded && !fontError) return null;
+
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Tabs
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.bg },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontWeight: "700" },
+        screenOptions={({ route }) => ({
+          /**
+           * nowww.co.za's chrome: a floating header bar with the wordmark
+           * (the page's title on inner screens) and a floating dock of
+           * sculpted icon tiles, in the site's order and words. The dock
+           * floats, so every screen keeps room for it at the bottom.
+           *
+           * Five tabs: nine collapse into "More" on iOS and crowd Android
+           * under the 48pt a target needs. Account lives in the header.
+           */
+          header: ({ options }) => (
+            // The wordmark on Home and Noah, as the site's bar on / and /agent;
+            // Noah's own screen names him just below.
+            <AppHeader title={route.name === "index" || route.name === "noah" ? undefined : String(options.title ?? "")} />
+          ),
+          sceneStyle: { backgroundColor: colors.bg, paddingBottom: 92 },
           tabBarStyle: {
-            backgroundColor: "#000",
-            borderTopColor: colors.border,
-            height: 60,
-            paddingBottom: 8,
-            paddingTop: 6,
+            position: "absolute",
+            bottom: 12,
+            marginHorizontal: 22,
+            height: 76,
+            paddingTop: 7,
+            paddingBottom: 7,
+            paddingHorizontal: 7,
+            borderRadius: 24,
+            backgroundColor: colors.surface,
+            borderTopWidth: 1,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderTopColor: material.rim,
+            shadowColor: material.shadow,
+            shadowOpacity: 1,
+            shadowRadius: 15,
+            shadowOffset: { width: 0, height: 10 },
+            elevation: 8,
           },
+          tabBarItemStyle: { borderRadius: 17, overflow: "hidden", marginHorizontal: 2, paddingTop: 4 },
+          tabBarActiveBackgroundColor: colors.intent,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.muted,
-          sceneStyle: { backgroundColor: colors.bg },
-          /**
-           * Five tabs.
-           *
-           * There were nine, which iOS collapses into "More" -- hiding four of
-           * them behind a list most people never open -- and which Android
-           * simply crowds: on a 390pt screen nine tabs are about 43pt each,
-           * under the 48pt that makes a target reliably hittable.
-           *
-           * The four that left are not gone. Offers has nothing running, Track
-           * needs an order to track, and the General's job screen belongs to
-           * people who have one -- none of them is a destination somebody
-           * reaches by browsing, and every one is still routable from where it
-           * makes sense.
-           */
-          /**
-           * Account lives in the header rather than the tab bar.
-           *
-           * There are already nine tabs. On a 390pt phone a tenth leaves each
-           * one about 39pt wide, under the 48pt that makes a target reliably
-           * hittable -- so adding it to the bar would have made every tab
-           * harder to hit in order to reach one screen. A header icon is on
-           * every screen and costs the bar nothing.
-           */
-          headerRight: () => (
-            <Link href="/account" asChild>
-              <Pressable
-                hitSlop={12}
-                style={{ paddingHorizontal: 16 }}
-                accessibilityRole="button"
-                accessibilityLabel="Your account"
-              >
-                <Ionicons name="person-circle-outline" size={28} color={colors.text} />
-              </Pressable>
-            </Link>
+          tabBarLabel: ({ focused, children }) => (
+            <Text style={{ fontSize: 10, marginTop: 6, color: focused ? colors.primary : colors.muted, fontFamily: fonts.medium }}>{children}</Text>
           ),
-        }}
+        })}
       >
         <Tabs.Screen
           name="rewards"
@@ -128,17 +137,28 @@ export default function RootLayout() {
           name="index"
           options={{
             title: "Home",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="home" size={size} color={color} />
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><Feather name="home" size={19} color={focused ? material.iconInk : colors.text} /></Tile>
             ),
           }}
         />
         <Tabs.Screen
           name="feed"
           options={{
-            title: "Feed",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="restaurant" size={size} color={color} />
+            title: "Explore",
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><Feather name="compass" size={19} color={focused ? material.iconInk : colors.text} /></Tile>
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="noah"
+          options={{
+            title: "Noah",
+            // The middle of the dock, as on nowww.co.za: Noah is how a ride,
+            // a meal or a shopping list starts.
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><NoahMark size={19} color={focused ? material.iconInk : colors.text} /></Tile>
             ),
           }}
         />
@@ -146,9 +166,9 @@ export default function RootLayout() {
           name="ride"
           options={{
             title: "Ride",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="car" size={size} color={color} />
-            ),
+            // Reached from Noah's ride suggestion and from Offers, as the site
+            // reaches /ride; the dock keeps the site's five.
+            href: null,
           }}
         />
         <Tabs.Screen
@@ -160,11 +180,20 @@ export default function RootLayout() {
           }}
         />
         <Tabs.Screen
+          name="messages"
+          options={{
+            title: "Messages",
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><Feather name="message-square" size={19} color={focused ? material.iconInk : colors.text} /></Tile>
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="orders"
           options={{
             title: "Orders",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="receipt" size={size} color={color} />
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><Feather name="list" size={19} color={focused ? material.iconInk : colors.text} /></Tile>
             ),
           }}
         />
@@ -182,15 +211,6 @@ export default function RootLayout() {
             title: "General",
             // Only Generals have a job screen. A customer seeing a tab for it is confusing, and it is reached from Your account.
             href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="messages"
-          options={{
-            title: "Messages",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="chatbubbles" size={size} color={color} />
-            ),
           }}
         />
         {/* One thread is opened from the inbox or from a notification, so it is a

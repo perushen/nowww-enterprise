@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApplicationDocuments, type Uploads } from "@/components/admin/application-documents";
+import { GoLivePanel } from "@/components/admin/go-live-panel";
 import { apiFetch } from "@/lib/store";
 
 type Approval = "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
@@ -19,6 +20,8 @@ type Merchant = {
   approvalUpdatedAt: string;
   user: Person;
   _count: { products: number };
+  /** A pilot proposal: listed before the business agreed to supply. */
+  proposalOnly?: boolean;
   declarations: Declarations;
   uploads: Uploads | null;
 };
@@ -344,6 +347,7 @@ export default function AdminApprovalsPage() {
                     {m.approvalNote && <p className="mt-2 text-sm text-muted">Note: {m.approvalNote}</p>}
                     <Declared declarations={m.declarations} notice={notice} />
                     <ApplicationDocuments actor="MERCHANT" id={m.id} uploads={m.uploads} />
+                    {m.proposalOnly && <GoLivePanel vendorId={m.id} businessName={m.businessName} onDone={() => void load()} />}
                     <Actions actor="MERCHANT" id={m.id} status={m.approvalStatus} />
                   </article>
                 ))}

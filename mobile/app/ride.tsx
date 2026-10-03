@@ -7,8 +7,8 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from "react-native";
-import { router } from "expo-router";
-import { colors } from "../src/theme";
+import { router, useLocalSearchParams } from "expo-router";
+import { colors, fonts } from "../src/theme";
 import { confirmRide, quoteRide, type RideQuote } from "../src/api";
 import * as Location from "expo-location";
 
@@ -18,6 +18,19 @@ export default function RideScreen() {
   const [loading, setLoading] = useState(false);
   const [quote, setQuote] = useState<RideQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Opened from Noah's ride suggestion, with the places Noah resolved -- never
+  // the customer's whole sentence (lib/noah-links.ts). A new suggestion
+  // replaces what was there, and an old fare no longer applies.
+  // Taken while rendering, as each suggestion arrives: the screen stays mounted.
+  const params = useLocalSearchParams<{ pickup?: string; destination?: string }>();
+  const suggested = `${params.pickup ?? ""}\n${params.destination ?? ""}`;
+  const [seen, setSeen] = useState("\n");
+  if (suggested !== seen) {
+    setSeen(suggested);
+    if (typeof params.pickup === "string" && params.pickup.trim()) setPickup(params.pickup.slice(0, 200));
+    if (typeof params.destination === "string" && params.destination.trim()) setDropoff(params.destination.slice(0, 200));
+    setQuote(null);
+  }
 
   /**
    * Addresses become coordinates on the device, because the fare is priced
@@ -110,7 +123,7 @@ export default function RideScreen() {
         accessibilityRole="button"
       >
         {loading ? (
-          <ActivityIndicator color="#000" />
+          <ActivityIndicator color={colors.onPrimary} />
         ) : (
           <Text style={styles.btnText}>{quote ? "Confirm ride" : "Get a fare"}</Text>
         )}
@@ -127,12 +140,12 @@ export default function RideScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, padding: 16 },
-  error: { color: colors.danger, fontSize: 14, marginTop: 12 },
-  fareDetail: { color: colors.muted, fontSize: 13, marginTop: 4 },
+  error: { color: colors.danger, fontSize: 14, marginTop: 12, fontFamily: fonts.regular },
+  fareDetail: { color: colors.muted, fontSize: 13, marginTop: 4, fontFamily: fonts.regular },
   change: { alignItems: "center", paddingVertical: 14, minHeight: 48, justifyContent: "center" },
-  changeText: { color: colors.muted, fontSize: 15 },
-  sub: { color: colors.muted, marginBottom: 20 },
-  label: { color: colors.muted, marginBottom: 6, fontSize: 13 },
+  changeText: { color: colors.muted, fontSize: 15, fontFamily: fonts.regular },
+  sub: { color: colors.muted, marginBottom: 20, fontFamily: fonts.regular },
+  label: { color: colors.muted, marginBottom: 6, fontSize: 13, fontFamily: fonts.regular },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -142,6 +155,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 48,
     marginBottom: 14,
+    fontFamily: fonts.regular,
   },
   fare: {
     backgroundColor: colors.surface,
@@ -151,12 +165,12 @@ const styles = StyleSheet.create({
     padding: 16,
     marginVertical: 8,
   },
-  fareLabel: { color: colors.muted, fontSize: 13 },
+  fareLabel: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
   fareValue: {
     color: colors.primary,
     fontSize: 28,
-    fontWeight: "800",
     marginTop: 4,
+    fontFamily: fonts.extrabold,
   },
   btn: {
     backgroundColor: colors.primary,
@@ -166,5 +180,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 12,
   },
-  btnText: { color: "#000", fontWeight: "800", fontSize: 16 },
+  btnText: { color: colors.onPrimary, fontSize: 16, fontFamily: fonts.extrabold },
 });

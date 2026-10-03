@@ -6,6 +6,7 @@ import { AppShell } from "@/components/site/app-shell";
 import { useSession } from "@/lib/store";
 import { formatZar } from "@/lib/utils";
 import { aisleOf, presentAisles } from "@/lib/aisles";
+import { PILOT_PROPOSAL_NO_ORDERS, PILOT_PROPOSAL_STOREFRONT, PILOT_PROPOSAL_TAG } from "@/lib/pilot-proposal";
 import { CartSummary } from "@/components/marketplace/catalogue";
 import { MerchantLogo } from "@/components/marketplace/merchant-logo";
 
@@ -89,7 +90,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
 
   function add(product: Product) {
     if (!merchant || merchant.proposalOnly) {
-      setAdded("This is a pilot preview. Ordering is not available.");
+      setAdded(PILOT_PROPOSAL_NO_ORDERS);
       return;
     }
     const result = addToCart({ id: product.id, name: product.name, price: product.price, vendor: merchant.businessName, vendorId: merchant.id, category: product.category });
@@ -101,18 +102,20 @@ export function Storefront({ merchantId }: { merchantId: string }) {
   }
 
   if (loading) {
-    return <AppShell><div className="empty-panel" role="status"><RefreshCw className="animate-spin" size={24} /><h2>Opening the store…</h2></div></AppShell>;
+    return <AppShell><main id="main-content" className="container-app"><div className="empty-panel" role="status"><RefreshCw className="animate-spin" size={24} /><h2>Opening the store…</h2></div></main></AppShell>;
   }
 
   if (error || !merchant) {
     return (
       <AppShell>
+        <main id="main-content" className="container-app">
         <div className="empty-panel" role="alert">
           <Store size={34} />
           <h2>A moment, please.</h2>
           <p>{error || "This merchant is not listed."}</p>
           <button className="action-secondary" onClick={() => { setLoading(true); setAttempt(attempt + 1); }}><RefreshCw size={15} /> Try again</button>
         </div>
+        </main>
       </AppShell>
     );
   }
@@ -144,6 +147,9 @@ export function Storefront({ merchantId }: { merchantId: string }) {
 
   return (
     <AppShell>
+      {/* The page container every other page uses: without it the store sat
+          flush against both edges of the screen, under a centred header. */}
+      <main id="main-content" className="container-app">
       <header className="storefront-hero">
         <div>
           <p className="eyebrow">THE NOWWW MARKETPLACE</p>
@@ -157,7 +163,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
             {merchant.productCount} items
           </p>
           {merchant.proposalOnly && (
-            <p role="note" className="storefront-flag"><strong>Pilot preview · Ordering unavailable.</strong> This proposed catalogue is for review. Prices and availability require merchant confirmation; no payment or delivery can be requested here.</p>
+            <p role="note" className="storefront-flag"><strong>{PILOT_PROPOSAL_TAG}.</strong> {PILOT_PROPOSAL_STOREFRONT}</p>
           )}
         </div>
 
@@ -196,7 +202,8 @@ export function Storefront({ merchantId }: { merchantId: string }) {
         </nav>
       )}
 
-      <div className="catalogue-layout">
+      {/* A pilot proposal has no basket, so its shelves take the basket's column too. */}
+      <div className={"catalogue-layout" + (merchant.proposalOnly ? " is-single" : "")}>
         <div>
           {!visible.length ? (
             <div className="empty-panel">
@@ -226,6 +233,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
         {!merchant.proposalOnly && <CartSummary href={"/order?fulfillment=" + fulfillment} />}
       </div>
       <p role="status" className="sr-only">{added}</p>
+      </main>
     </AppShell>
   );
 }

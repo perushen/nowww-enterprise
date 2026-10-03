@@ -3,7 +3,7 @@ import {
   View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, ScrollView, RefreshControl,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { openSupportCase, supportCases, type SupportCase } from "../src/api";
 import { SAFETY_NOTICE } from "../src/safety";
 
@@ -135,7 +135,7 @@ export default function SupportScreen() {
           disabled={busy || !subject.trim() || !detail.trim()}
           accessibilityRole="button"
         >
-          {busy ? <ActivityIndicator color="#000" /> : <Text style={styles.buttonLabel}>Open case</Text>}
+          {busy ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonLabel}>Open case</Text>}
         </Pressable>
       </View>
 
@@ -159,25 +159,26 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   centre: { alignItems: "center", justifyContent: "center" },
   content: { padding: 16, gap: 12, paddingBottom: 48 },
-  notice: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  notice: { color: colors.muted, fontSize: 13, lineHeight: 19, fontFamily: fonts.regular },
   card: {
     backgroundColor: colors.surface, borderRadius: 16, padding: 18, gap: 8,
     borderWidth: 1, borderColor: colors.border,
   },
-  heading: { color: colors.text, fontSize: 19, fontWeight: "700" },
-  label: { color: colors.muted, fontSize: 13, marginTop: 4 },
+  heading: { color: colors.text, fontSize: 19, fontFamily: fonts.bold },
+  label: { color: colors.muted, fontSize: 13, marginTop: 4, fontFamily: fonts.regular },
   categories: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     paddingHorizontal: 14, minHeight: 40, borderRadius: 20, justifyContent: "center",
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceElevated,
   },
   chipOn: { borderColor: colors.primary },
-  chipText: { color: colors.muted, fontSize: 13, textTransform: "capitalize" },
-  chipTextOn: { color: colors.primary },
+  chipText: { color: colors.muted, fontSize: 13, textTransform: "capitalize", fontFamily: fonts.regular },
+  chipTextOn: { color: colors.primary, fontFamily: fonts.regular },
   input: {
     backgroundColor: colors.surfaceElevated, color: colors.text, borderRadius: 12,
     paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: colors.border,
     fontSize: 16, minHeight: 48,
+    fontFamily: fonts.regular,
   },
   multiline: { minHeight: 110 },
   button: {
@@ -185,11 +186,11 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center", marginTop: 10, minHeight: 48,
   },
   busy: { opacity: 0.6 },
-  buttonLabel: { color: "#000", fontWeight: "700", fontSize: 15 },
+  buttonLabel: { color: colors.onPrimary, fontSize: 15, fontFamily: fonts.bold },
   rowTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  subject: { color: colors.text, fontSize: 15, fontWeight: "700", flexShrink: 1, paddingRight: 10 },
-  status: { color: colors.primary, fontSize: 12, textTransform: "uppercase", letterSpacing: 1 },
-  muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  error: { color: colors.danger, fontSize: 14 },
-  sent: { color: colors.primary, fontSize: 14 },
+  subject: { color: colors.text, fontSize: 15, flexShrink: 1, paddingRight: 10, fontFamily: fonts.bold },
+  status: { color: colors.primary, fontSize: 12, textTransform: "uppercase", letterSpacing: 1, fontFamily: fonts.regular },
+  muted: { color: colors.muted, fontSize: 13, lineHeight: 19, fontFamily: fonts.regular },
+  error: { color: colors.danger, fontSize: 14, fontFamily: fonts.regular },
+  sent: { color: colors.primary, fontSize: 14, fontFamily: fonts.regular },
 });

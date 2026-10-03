@@ -6,6 +6,7 @@ import { ArrowUpRight, ChevronRight, MapPin, Plus, Store, Truck, Wrench, Info } 
 import { MerchantLogo } from "@/components/marketplace/merchant-logo";
 import { OfferingArt } from "@/components/explore/product-object";
 import { formatZar } from "@/lib/utils";
+import { PILOT_PROPOSAL } from "@/lib/pilot-proposal";
 import type { ListingKind } from "@/lib/explore/taxonomy";
 import type { ExploreMerchant, ExploreProduct } from "@/lib/explore/match";
 import styles from "./merchant-objects.module.css";
@@ -40,7 +41,7 @@ export function MerchantObject({ merchant, kind, reason, preview = [], onAdd, he
     <article className={styles.merchant + (hero ? " " + styles.hero : "") + (kind === "urgent" ? " " + styles.urgent : "")} aria-labelledby={headingId} data-kind={kind}>
       <div className={styles.topline}>
         <span className={styles.reason}><KindIcon size={13} aria-hidden="true" />{trueReason}</span>
-        {demo && <span className={styles.demoBadge}>Pilot preview</span>}
+        {demo && <span className={styles.demoBadge}>{PILOT_PROPOSAL}</span>}
       </div>
       <Link href={href} className={styles.merchantHead}>
         <span className={styles.identity} onErrorCapture={() => setFailedLogo(merchant.logoUrl ?? null)}>
@@ -58,7 +59,7 @@ export function MerchantObject({ merchant, kind, reason, preview = [], onAdd, he
       </Link>
 
       <div className={styles.capabilities}>
-        {demo ? <span><Info size={13} aria-hidden="true" />Preview only · Ordering unavailable</span>
+        {demo ? <span><Info size={13} aria-hidden="true" />Indicative prices · not yet confirmed by the merchant</span>
           : kind === "commerce" && merchant.deliversToYou === true ? <span><Truck size={13} aria-hidden="true" />Estimated delivery coverage</span>
           : kind === "commerce" && merchant.deliversToYou === false ? <span><Info size={13} aria-hidden="true" />Beyond estimated delivery range</span>
           : kind === "location" ? <span><MapPin size={13} aria-hidden="true" />Check opening hours with the merchant</span>
@@ -77,7 +78,7 @@ export function MerchantObject({ merchant, kind, reason, preview = [], onAdd, he
                 <strong>{product.name}</strong>
                 <div className={styles.previewBottom}>
                   <span className={styles.price}>{formatZar(product.price)}{(product.priceConfirmed === false || demo) && <small>Indicative</small>}</span>
-                  {demo ? <Link className={styles.add} href={href} aria-label={"View " + product.name + " in " + merchant.businessName + " pilot preview"}><ArrowUpRight size={18} aria-hidden="true" /></Link>
+                  {demo ? <Link className={styles.add} href={href} aria-label={"View " + product.name + " in " + merchant.businessName + " pilot proposal"}><ArrowUpRight size={18} aria-hidden="true" /></Link>
                     : <button type="button" className={styles.add} aria-label={"Add " + product.name + " from " + merchant.businessName + " to basket"} onClick={() => onAdd(product, merchant)}><Plus size={18} aria-hidden="true" /></button>}
                 </div>
               </li>
@@ -95,7 +96,7 @@ export function MerchantObject({ merchant, kind, reason, preview = [], onAdd, he
       )}
       <div className={styles.footer}>
         <span>{demo ? "Merchant activation pending" : kind === "urgent" ? "No immediate response is guaranteed" : offerings.length === 0 ? "Explore the merchant’s details" : "Listed offerings · Check availability"}</span>
-        <Link href={href}>{demo ? "View preview" : action}<ChevronRight size={15} aria-hidden="true" /></Link>
+        <Link href={href}>{demo ? "View proposal" : action}<ChevronRight size={15} aria-hidden="true" /></Link>
       </div>
     </article>
   );
