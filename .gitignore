@@ -58,3 +58,8 @@ service-account*.json
 gcp-*.json
 *.pem
 *.p12
+
+# Firebase config for Android push (mobile/google-services.json) and the Play
+# service account `eas submit` uses. The service account is a secret.
+google-services.json
+google-service-account.json

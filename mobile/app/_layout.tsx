@@ -1,3 +1,12 @@
+/**
+ * Imported for what they do on load, here because this is the module every
+ * launch evaluates. The OS can relaunch the app in the background to deliver a
+ * location fix or a notification without any screen being opened; the driver
+ * task and the notification handler have to be registered by then, and only
+ * the screens imported them before.
+ */
+import "../src/location";
+import "../src/push";
 import { Tabs } from "expo-router";
 import { Text } from "react-native";
 import { StatusBar } from "expo-status-bar";

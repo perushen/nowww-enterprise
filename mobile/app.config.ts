@@ -1,12 +1,34 @@
+/// <reference types="node" />
+// This file runs in Node when the config is resolved, never in the app, and
+// the base tsconfig no longer includes Node's types by default.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { ExpoConfig, ConfigContext } from "expo/config";
 
-const nowwwExpoConfig = ({ config }: ConfigContext): ExpoConfig => ({
+/**
+ * Android push needs Firebase's google-services.json, which the owner creates
+ * in the Firebase console. Naming a file that is not there fails the build, so
+ * it is only declared once it exists; until then a build works and push on
+ * Android simply has no sender.
+ *
+ * The file is ignored by git, and EAS uploads only what git would, so a cloud
+ * build gets it from a file-type EAS environment variable, GOOGLE_SERVICES_JSON,
+ * whose value on the build server is the path to the uploaded file.
+ */
+const googleServicesFileIn = (projectRoot: string) =>
+  process.env.GOOGLE_SERVICES_JSON ||
+  (existsSync(join(projectRoot, "google-services.json")) ? "./google-services.json" : undefined);
+
+const nowwwExpoConfig = ({ config, projectRoot }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "nowww",
   slug: "nowww",
   version: "1.0.0",
   orientation: "portrait",
-  icon: "./assets/nowww-icon.png",
+  // Opaque, on the brand's dark background. The white mark on transparency
+  // (nowww-icon.png) is what Android's adaptive icon wants, but iOS flattens
+  // transparency onto white, which left a white mark on a white tile.
+  icon: "./assets/app-icon.png",
   scheme: "nowww",
   userInterfaceStyle: "automatic",
   // The new architecture is the default from SDK 57 and the key was dropped
@@ -30,6 +52,7 @@ const nowwwExpoConfig = ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: "co.za.nowww.app",
+    googleServicesFile: googleServicesFileIn(projectRoot),
     adaptiveIcon: {
       backgroundColor: "#0a0a0a",
       foregroundImage: "./assets/nowww-icon.png",
@@ -93,6 +116,12 @@ const nowwwExpoConfig = ({ config }: ConfigContext): ExpoConfig => ({
           "NOWWW shares your location with the customer only while you are on an active job.",
         locationWhenInUsePermission:
           "NOWWW uses your location to offer you nearby jobs and to guide you to pickups.",
+        // The plugin otherwise fills the older "always" key with its generic
+        // "Allow nowww to access your location", which iOS can still show.
+        locationAlwaysPermission:
+          "NOWWW shares your location with the customer only while you are on an active job.",
+        // Nothing here reads motion activity, so the app does not ask for it.
+        motionUsagePermission: false,
         isAndroidBackgroundLocationEnabled: true,
         isAndroidForegroundServiceEnabled: true,
       },
@@ -108,18 +137,24 @@ const nowwwExpoConfig = ({ config }: ConfigContext): ExpoConfig => ({
       "expo-image-picker",
       {
         /**
-         * Both strings say what the document is for and who sees it.
+         * The string says what the document is for and who sees it.
          *
          * A permission prompt is the only place most people read why an app
-         * wants their camera, and "NOWWW would like to access your camera" tells
+         * wants their photos, and "NOWWW would like to access your photos" tells
          * them nothing they can weigh. An identity document is the most
          * sensitive thing this platform asks for, so the ask names the purpose
          * and the audience.
          */
         photosPermission:
           "NOWWW uses your photo library so you can submit your ID or licence for approval. Only NOWWW operators reviewing your application can open it.",
-        cameraPermission:
-          "NOWWW uses your camera so you can photograph your ID or licence for approval. Only NOWWW operators reviewing your application can open it.",
+        /**
+         * Documents are chosen from the library only; nothing opens the camera
+         * or records sound. `false` removes the iOS usage string and blocks the
+         * Android permission, so neither store review nor a user sees a request
+         * the app never makes. A camera option needs cameraPermission restored.
+         */
+        cameraPermission: false,
+        microphonePermission: false,
       },
     ],
   ],
