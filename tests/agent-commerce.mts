@@ -182,3 +182,16 @@ test("a pilot proposal, or a price its store never confirmed, never becomes an o
     assert.equal(saved.has("noah_"+guess.id),false,"an unconfirmed price was ordered");
   } finally { proposalOnly=false; priceConfirmed=true; }
 });
+
+test("a clean quote is refused if the store became a proposal or a price became unconfirmed since", async () => {
+  price=220;available=true;
+  try {
+    const clean=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
+    assert.equal(clean.proposalOnly,false); assert.equal(clean.indicativePricing,false);
+    proposalOnly=true;
+    await assert.rejects(commerce.confirmQuote(clean), /Catalogue changed/, "a store that became a proposal took the order");
+    proposalOnly=false; priceConfirmed=false;
+    await assert.rejects(commerce.confirmQuote(clean), /Catalogue changed/, "a price that became unconfirmed was charged");
+    assert.equal(saved.has("noah_"+clean.id),false);
+  } finally { proposalOnly=false; priceConfirmed=true; }
+});
