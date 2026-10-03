@@ -84,7 +84,11 @@ export async function PATCH(req: Request) {
         const previous = current.user.address && typeof current.user.address === "object" && !Array.isArray(current.user.address) ? current.user.address : {};
         await tx.user.update({ where: { id: identity.userId }, data: { address: { ...previous, ...data.pickup } as Prisma.InputJsonObject } });
       }
-      return tx.vendor.update({ where: { userId: identity.userId }, data: { ...(data.businessName ? { businessName: data.businessName } : {}), ...(data.services ? { services: data.services } : {}) } });
+      const prev = current.user.address as { lat?: unknown; lng?: unknown } | null;
+      // A pickup point an operator confirmed at the door stops being confirmed
+      // the moment it moves: drivers would otherwise trust a pin nobody checked.
+      const moved = Boolean(data.pickup) && (prev?.lat !== data.pickup!.lat || prev?.lng !== data.pickup!.lng);
+      return tx.vendor.update({ where: { userId: identity.userId }, data: { ...(data.businessName ? { businessName: data.businessName } : {}), ...(data.services ? { services: data.services } : {}), ...(moved ? { pickupVerified: false } : {}) } });
     });
     return NextResponse.json({ vendor });
   } catch { return NextResponse.json({ error: "Could not save store details. Complete onboarding and try again." }, { status: 409 }); }
