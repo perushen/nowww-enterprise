@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/store";
+import { SystemHealthStrip, type SystemHealth } from "@/components/admin/system-health-strip";
+import { ageInWords, shortId, typeLabel } from "@/components/admin/labels";
 
 type Driver = {
   name: string | null;
@@ -36,28 +39,51 @@ type MerchantWait = {
 };
 
 type DispatchWait = {
-  id: string; type: string; customer: string | null; amountCents: number;
+  id: string; type: string; customer: string | null; merchant?: string | null; amountCents: number;
   pickup: string | null; wave: number; liveOffers: number;
   waitingSeconds: number | null; exhausted: boolean;
+};
+
+type StoreWait = {
+  id: string; type: string; fulfillment?: string; merchant: string | null; customer: string | null;
+  amountCents: number; waitingSeconds: number | null;
+};
+
+type PaymentWait = {
+  id: string; type: string; paymentStatus: string; merchant: string | null; customer: string | null;
+  amountCents: number; ageSeconds: number | null;
+};
+
+type FleetDriver = {
+  id: string; name: string | null; vehicle: string; plate?: string | null; category: string; status: string;
+  gpsAgeSeconds: number | null; accuracyMetres?: number | null; gpsFresh: boolean;
 };
 
 type Report = {
   active: ActiveTrip[];
   awaitingMerchant: MerchantWait[];
   awaitingDispatch: DispatchWait[];
+  preparing: StoreWait[];
+  readyToCollect: StoreWait[];
+  paymentPending: { items: PaymentWait[]; total: number; olderThanSeconds: number };
   fleet: {
-    drivers: Array<{ id: string; name: string | null; vehicle: string; category: string; status: string; gpsAgeSeconds: number | null; gpsFresh: boolean }>;
-    online: number; busy: number; staleGps: number;
+    drivers: FleetDriver[];
+    online: number; busy: number; freshGps: number; staleGps: number;
   };
   attention: {
     staleGpsOnActiveTrips: number; merchantsOverdue: number;
     dispatchExhausted: number; awaitingDispatch: number; activeTrips: number;
+    preparing: number; readyToCollect: number; paymentPending: number; unconfirmedPickupStores: number;
   };
+  health: SystemHealth;
   recentEvents: Array<{
     id: string; bookingId: string; event: string; actorType: string;
     previousState: string | null; nextState: string | null; createdAt: string;
   }>;
-  config: { offerTtlSeconds: number; dispatchMaxSeconds: number; merchantResponseSeconds: number };
+  config: {
+    offerTtlSeconds: number; dispatchMaxSeconds: number; merchantResponseSeconds: number;
+    locationFreshnessSeconds: number; locationAccuracyMetres: number;
+  };
   checkedAt: string;
 };
 
@@ -74,14 +100,54 @@ function duration(seconds: number | null) {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-function Stat({ label, value, alarm }: { label: string; value: number; alarm?: boolean }) {
-  return (
-    <div className={`rounded-2xl border p-4 ${alarm && value > 0 ? "border-danger/40 bg-danger/[0.06]" : "border-foreground/10 bg-foreground/[0.03]"}`}>
+function Stat({ label, value, alarm, sub, href }: { label: string; value: number; alarm?: boolean; sub?: string; href?: string }) {
+  const body = (
+    <>
       <p className={`text-2xl font-semibold ${alarm && value > 0 ? "text-danger" : ""}`}>{value}</p>
       <p className="mt-1 text-xs text-muted">{label}</p>
-    </div>
+      {sub && <p className="mt-0.5 text-[11px] text-muted">{sub}</p>}
+    </>
+  );
+  const cls = `block rounded-2xl border p-4 ${alarm && value > 0 ? "border-danger/40 bg-danger/[0.06]" : "border-foreground/10 bg-foreground/[0.03]"}`;
+  return href ? <Link href={href} className={`${cls} hover:border-primary/40`}>{body}</Link> : <div className={cls}>{body}</div>;
+}
+
+/** Who and where, in the words an operator would use on the phone. */
+function who(row: { id: string; merchant?: string | null; customer?: string | null }) {
+  return [`#${shortId(row.id)}`, row.merchant, row.customer].filter(Boolean).join(" · ");
+}
+
+function RowList<T extends { id: string }>({
+  title, empty, rows, render, alarm,
+}: {
+  title: string; empty: string; rows: T[]; render: (row: T) => React.ReactNode; alarm?: (row: T) => boolean;
+}) {
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {rows.length === 0 ? (
+        <div className="card-surface p-6 text-center text-muted">{empty}</div>
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              className={`rounded-xl border p-4 text-sm ${alarm?.(row) ? "border-danger/40 bg-danger/[0.05]" : "border-foreground/10 bg-foreground/[0.03]"}`}
+            >
+              {render(row)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
+
+const paymentWords: Record<string, string> = {
+  UNPAID: "Checkout not started or abandoned",
+  PENDING: "Checkout started, not confirmed",
+  FAILED: "Payment failed",
+};
 
 export default function AdminOperationsPage() {
   const [report, setReport] = useState<Report | null>(null);
@@ -153,13 +219,29 @@ export default function AdminOperationsPage() {
         </div>
       ) : report ? (
         <>
-          <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {report.health && <SystemHealthStrip health={report.health} checkedAt={report.checkedAt} />}
+
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <Stat label="Active trips" value={report.attention.activeTrips} />
             <Stat label="Awaiting dispatch" value={report.attention.awaitingDispatch} />
-            <Stat label="Generals online" value={report.fleet.online} />
+            <Stat
+              label="Generals online"
+              value={report.fleet.online + report.fleet.busy}
+              sub={`${report.fleet.freshGps} with fresh GPS · ${report.fleet.busy} on a job`}
+              href="#fleet"
+            />
+            <Stat label="Paid, store preparing" value={report.attention.preparing} href="#preparing" />
+            <Stat label="Ready to collect" value={report.attention.readyToCollect} href="#ready-to-collect" />
             <Stat label="Stale GPS on a trip" value={report.attention.staleGpsOnActiveTrips} alarm />
             <Stat label="Merchants overdue" value={report.attention.merchantsOverdue} alarm />
             <Stat label="Dispatch giving up" value={report.attention.dispatchExhausted} alarm />
+            <Stat label="Payment pending > 15 min" value={report.attention.paymentPending} href="#payment-pending" />
+            <Stat
+              label="Live stores, pickup unconfirmed"
+              value={report.attention.unconfirmedPickupStores}
+              alarm
+              href="/admin/approvals#unconfirmed-pickups"
+            />
           </section>
 
           {report.fleet.staleGps > 0 && (
@@ -168,6 +250,76 @@ export default function AdminOperationsPage() {
               GPS. Dispatch cannot offer them anything, and they probably do not know.
             </p>
           )}
+
+          <section id="fleet" className="scroll-mt-20 space-y-3">
+            <h2 className="text-lg font-semibold">Generals on shift</h2>
+            {report.fleet.drivers.length === 0 ? (
+              <div className="card-surface p-6 text-center text-muted">No approved General is online.</div>
+            ) : (
+              <>
+              {/* Phone: one line per General, freshness first, nothing off-screen. */}
+              <ul className="space-y-2 md:hidden">
+                {report.fleet.drivers.map((d) => (
+                  <li key={d.id} className={`rounded-xl border p-3 text-sm ${d.gpsFresh ? "border-foreground/10 bg-foreground/[0.03]" : "border-danger/40 bg-danger/[0.05]"}`}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="font-medium">{d.name || "General"}</p>
+                      <span className={d.gpsFresh ? "text-primary" : "text-danger"}>{d.gpsFresh ? "Fresh" : "Stale"}</span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {d.status === "BUSY" ? "On a job" : "Online"} · GPS{" "}
+                      {d.gpsAgeSeconds == null ? "never reported" : `${ageInWords(d.gpsAgeSeconds)} ago`}
+                      {d.accuracyMetres != null ? `, ±${Math.round(d.accuracyMetres)} m` : ""}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {d.vehicle}
+                      {d.plate && !d.vehicle.replace(/\s|-/g, "").includes(d.plate) ? ` · ${d.plate}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto rounded-2xl border border-foreground/10 bg-foreground/[0.03] md:block">
+                <table className="w-full min-w-[560px] text-left text-sm">
+                  <thead className="text-xs uppercase tracking-wider text-muted">
+                    <tr className="border-b border-foreground/10">
+                      <th className="px-4 py-2.5 font-medium">General</th>
+                      <th className="px-4 py-2.5 font-medium">Vehicle</th>
+                      <th className="px-4 py-2.5 font-medium">Status</th>
+                      <th className="px-4 py-2.5 font-medium">Last GPS</th>
+                      <th className="px-4 py-2.5 font-medium">Dispatch sees them</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.fleet.drivers.map((d) => (
+                      <tr key={d.id} className="border-b border-foreground/5 last:border-0">
+                        <td className="px-4 py-2.5 font-medium">{d.name || "General"}</td>
+                        <td className="px-4 py-2.5 text-muted">
+                          {d.vehicle}
+                          {d.plate && !d.vehicle.replace(/\s|-/g, "").includes(d.plate) ? ` · ${d.plate}` : ""}
+                        </td>
+                        <td className="px-4 py-2.5">{d.status === "BUSY" ? "On a job" : "Online"}</td>
+                        <td className="px-4 py-2.5 text-muted">
+                          {d.gpsAgeSeconds == null ? "Never reported" : `${ageInWords(d.gpsAgeSeconds)} ago`}
+                          {d.accuracyMetres != null ? `, ±${Math.round(d.accuracyMetres)} m` : ""}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {d.gpsFresh ? (
+                            <span className="text-primary">Fresh</span>
+                          ) : (
+                            <span className="text-danger">Stale — not offered jobs</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              </>
+            )}
+            <p className="text-xs text-muted">
+              Fresh means a fix within {report.config.locationFreshnessSeconds}s and ±{report.config.locationAccuracyMetres} m — the
+              same rule dispatch uses to decide who can be offered a job.
+            </p>
+          </section>
 
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">Active trips</h2>
@@ -182,16 +334,14 @@ export default function AdminOperationsPage() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-semibold">
-                        {trip.type} · {trip.status.toLowerCase().replace("_", " ")}
+                        {typeLabel(trip.type)}
+                        {trip.fulfillment === "collection" ? " (collection)" : ""} ·{" "}
+                        {trip.status.toLowerCase().replace("_", " ")}
                       </h3>
                       <span className="text-sm text-muted">{money(trip.amountCents, trip.currency)}</span>
                     </div>
-                    <p className="mt-1 font-mono text-xs text-muted">{trip.id}</p>
-                    <p className="mt-2 text-sm text-muted">
-                      {trip.customer || "Customer"}
-                      {trip.merchant ? ` · ${trip.merchant}` : ""} · in this state for{" "}
-                      {duration(trip.inStateSeconds)}
-                    </p>
+                    <p className="mt-1 text-sm">{who(trip)}</p>
+                    <p className="mt-1 text-sm text-muted">in this state for {duration(trip.inStateSeconds)}</p>
                     <p className="mt-1 text-sm text-muted">
                       {trip.pickup || "—"} → {trip.dropoff || "—"}
                     </p>
@@ -209,6 +359,8 @@ export default function AdminOperationsPage() {
                           </span>
                         )}
                       </p>
+                    ) : trip.fulfillment === "collection" ? (
+                      <p className="mt-2 text-sm text-muted">Collection order — the customer collects, no General.</p>
                     ) : (
                       <p className="mt-2 text-sm text-danger">No General assigned.</p>
                     )}
@@ -232,9 +384,9 @@ export default function AdminOperationsPage() {
                     key={row.id}
                     className={`rounded-xl border p-4 text-sm ${row.overdue ? "border-danger/40 bg-danger/[0.05]" : "border-foreground/10 bg-foreground/[0.03]"}`}
                   >
-                    <span className="font-mono text-xs text-muted">{row.id}</span>
-                    <p className="mt-1">
-                      {row.merchant || "Merchant"} · {money(row.amountCents)} · waiting{" "}
+                    <p className="font-medium">{typeLabel(row.type)} · {who(row)}</p>
+                    <p className="mt-1 text-muted">
+                      {money(row.amountCents)} · waiting{" "}
                       {duration(row.waitingSeconds)}
                       {row.overdue ? " — past the response window" : ""}
                     </p>
@@ -255,8 +407,8 @@ export default function AdminOperationsPage() {
                     key={row.id}
                     className={`rounded-xl border p-4 text-sm ${row.exhausted ? "border-danger/40 bg-danger/[0.05]" : "border-foreground/10 bg-foreground/[0.03]"}`}
                   >
-                    <span className="font-mono text-xs text-muted">{row.id}</span>
-                    <p className="mt-1">
+                    <p className="font-medium">{typeLabel(row.type)} · {who(row)}</p>
+                    <p className="mt-1 text-muted">
                       {row.pickup || "Pickup"} · {money(row.amountCents)} · wave {row.wave} ·{" "}
                       {row.liveOffers} live offer{row.liveOffers === 1 ? "" : "s"} · waiting{" "}
                       {duration(row.waitingSeconds)}
@@ -272,6 +424,63 @@ export default function AdminOperationsPage() {
             )}
           </section>
 
+          <div id="preparing" className="scroll-mt-20">
+            <RowList
+              title="Paid, store preparing"
+              empty="No store is preparing a paid order."
+              rows={report.preparing}
+              render={(row) => (
+                <>
+                  <p className="font-medium">
+                    {typeLabel(row.type)}
+                    {row.fulfillment === "collection" ? " (collection)" : ""} · {who(row)}
+                  </p>
+                  <p className="mt-1 text-muted">
+                    {money(row.amountCents)} · preparing for {ageInWords(row.waitingSeconds)}
+                  </p>
+                </>
+              )}
+            />
+          </div>
+
+          <div id="ready-to-collect" className="scroll-mt-20">
+            <RowList
+              title="Paid collection orders ready to collect"
+              empty="No collection order is waiting for its customer."
+              rows={report.readyToCollect}
+              render={(row) => (
+                <>
+                  <p className="font-medium">{typeLabel(row.type)} · {who(row)}</p>
+                  <p className="mt-1 text-muted">
+                    {money(row.amountCents)} · ready for {ageInWords(row.waitingSeconds)}
+                  </p>
+                </>
+              )}
+            />
+          </div>
+
+          <div id="payment-pending" className="scroll-mt-20">
+            <RowList
+              title={`Payment pending for more than ${Math.round(report.paymentPending.olderThanSeconds / 60)} minutes`}
+              empty="No open order is stuck before payment."
+              rows={report.paymentPending.items}
+              render={(row) => (
+                <>
+                  <p className="font-medium">{typeLabel(row.type)} · {who(row)}</p>
+                  <p className="mt-1 text-muted">
+                    {paymentWords[row.paymentStatus] ?? row.paymentStatus} · {money(row.amountCents)} · placed{" "}
+                    {ageInWords(row.ageSeconds)} ago
+                  </p>
+                </>
+              )}
+            />
+            {report.paymentPending.total > report.paymentPending.items.length && (
+              <p className="mt-2 text-xs text-muted">
+                Showing the {report.paymentPending.items.length} most recent of {report.paymentPending.total}.
+              </p>
+            )}
+          </div>
+
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">Recent activity</h2>
             {report.recentEvents.length === 0 ? (
@@ -283,7 +492,7 @@ export default function AdminOperationsPage() {
                     <span className="text-muted">{new Date(e.createdAt).toLocaleTimeString("en-ZA")}</span>
                     <span className="font-medium">{e.event.toLowerCase().replace(/_/g, " ")}</span>
                     <span className="text-muted">{e.actorType.toLowerCase()}</span>
-                    <span className="font-mono text-xs text-muted">{e.bookingId}</span>
+                    <span className="font-mono text-xs text-muted">#{shortId(e.bookingId)}</span>
                   </li>
                 ))}
               </ol>

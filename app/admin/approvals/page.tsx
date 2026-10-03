@@ -291,6 +291,12 @@ export default function AdminApprovalsPage() {
     );
   }
 
+  // Live stores whose pickup pin nobody has confirmed at the door. Generals are
+  // sent to that pin, so these come first on the screen, each linking to its card.
+  const unconfirmedPickups = merchants.filter(
+    (m) => !m.proposalOnly && m.approvalStatus === "APPROVED" && m.pickupVerified === false,
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -321,6 +327,31 @@ export default function AdminApprovalsPage() {
 
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
+      {!loading && (
+        <section
+          id="unconfirmed-pickups"
+          className={`scroll-mt-20 rounded-2xl border p-4 text-sm ${unconfirmedPickups.length ? "border-warning/40 bg-warning/10" : "border-foreground/10 bg-foreground/[0.03]"}`}
+          aria-label="Live stores with an unconfirmed pickup point"
+        >
+          <p className="font-semibold">
+            {unconfirmedPickups.length === 0
+              ? "Every live store's pickup point has been confirmed at the door."
+              : `${unconfirmedPickups.length} live store${unconfirmedPickups.length === 1 ? " has" : "s have"} a pickup point nobody has confirmed at the door.`}
+          </p>
+          {unconfirmedPickups.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {unconfirmedPickups.map((m) => (
+                <li key={m.id}>
+                  <a href={`#store-${m.id}`} className="inline-block rounded-full border border-foreground/15 px-3 py-1 text-xs hover:border-primary/50 hover:text-primary">
+                    {m.businessName}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -334,7 +365,7 @@ export default function AdminApprovalsPage() {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {merchants.map((m) => (
-                  <article key={m.id} className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-6">
+                  <article key={m.id} id={`store-${m.id}`} className="scroll-mt-20 rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-6">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="text-lg font-semibold">{m.businessName}</h3>
                       <Badge status={m.approvalStatus} />

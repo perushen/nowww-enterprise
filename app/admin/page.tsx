@@ -6,9 +6,6 @@ import {
   Store,
   Users,
   TrendingUp,
-  Clock,
-  CheckCircle2,
-  Truck,
   Loader2,
   RefreshCw,
   Car,
@@ -16,13 +13,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { formatZar } from "@/lib/utils";
 import { apiFetch } from "@/lib/store";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { SystemHealthStripLoader } from "@/components/admin/system-health-strip";
+import { attentionLabel, shortId, typeLabel } from "@/components/admin/labels";
 
 type StatsPayload = {
   stats: {
     bookingsToday: number;
     totalUsers: number;
     activeVendors: number;
+    proposalVendors?: number;
     onlineDrivers: number;
+    freshGpsDrivers?: number;
     gmv: number;
     paidCount: number;
   };
@@ -32,25 +34,14 @@ type StatsPayload = {
     status: string;
     total: number;
     paymentStatus?: string;
+    merchantStatus?: string | null;
+    fulfillment?: string | null;
+    driverId?: string | null;
     createdAt: string;
     user?: { name: string };
+    vendor?: { businessName: string } | null;
   }>;
   serviceMix: Array<{ name: string; pct: number }>;
-};
-
-const statusStyle: Record<string, string> = {
-  PENDING: "bg-yellow-500/15 text-warning",
-  ASSIGNED: "bg-blue-500/15 text-primary",
-  IN_PROGRESS: "bg-primary/15 text-primary",
-  COMPLETED: "bg-emerald-500/15 text-primary",
-  CANCELLED: "bg-red-500/15 text-danger",
-};
-
-const statusIcon: Record<string, typeof Clock> = {
-  PENDING: Clock,
-  ASSIGNED: CheckCircle2,
-  IN_PROGRESS: Truck,
-  COMPLETED: CheckCircle2,
 };
 
 export default function AdminDashboard() {
@@ -91,8 +82,11 @@ export default function AdminDashboard() {
       icon: Package,
     },
     {
-      label: "Active vendors",
+      label: "Live stores",
       value: s ? String(s.activeVendors) : "—",
+      sub: s?.proposalVendors != null
+        ? `Approved and trading · ${s.proposalVendors} proposal${s.proposalVendors === 1 ? "" : "s"} not trading`
+        : "Approved and trading",
       icon: Store,
     },
     {
@@ -118,10 +112,14 @@ export default function AdminDashboard() {
         </div>
         <div className="flex items-center gap-3">
           {s && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-primary">
+            <a
+              href="/admin/operations#fleet"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${s.onlineDrivers > 0 && s.freshGpsDrivers === 0 ? "bg-amber-400/15 text-warning" : "bg-primary/15 text-primary"}`}
+            >
               <Car className="h-3.5 w-3.5" />
-              {s.onlineDrivers} drivers online
-            </span>
+              {s.onlineDrivers} General{s.onlineDrivers === 1 ? "" : "s"} online
+              {s.freshGpsDrivers != null ? ` · ${s.freshGpsDrivers} with fresh GPS` : ""}
+            </a>
           )}
           <Button variant="outline" size="sm" onClick={() => void load()}>
             <RefreshCw className="h-4 w-4" />
@@ -136,9 +134,42 @@ export default function AdminDashboard() {
         </p>
       )}
 
-      {data && <section className="card-surface p-5"><h2 className="text-xl mb-2">Needs attention</h2><p className="text-sm text-muted mb-4">From the most recent requests returned by the service.</p>{data.recentBookings.filter(b => b.status === "PENDING" || b.paymentStatus === "FAILED").length ? data.recentBookings.filter(b => b.status === "PENDING" || b.paymentStatus === "FAILED").map(b => <a key={b.id} href="/admin/orders" className="flex justify-between gap-4 py-3 border-b border-border text-sm"><span>{b.id.slice(0,10)}</span><span>{b.paymentStatus === "FAILED" ? "Payment needs review" : "Awaiting assignment"}</span></a>) : <p className="text-muted text-sm">No exceptions in this selection.</p>}</section>}
+      <SystemHealthStripLoader refreshMs={8000} />
+
+      {data && (() => {
+        const attention = data.recentBookings
+          .map((b) => ({ b, label: attentionLabel(b) }))
+          .filter((x): x is { b: typeof x.b; label: string } => x.label !== null);
+        return (
+          <section className="card-surface min-w-0 p-5">
+            <h2 className="mb-2 text-xl">Needs attention</h2>
+            <p className="mb-4 text-sm text-muted">
+              From the {data.recentBookings.length} most recent orders, by payment and store status. The full picture is on{" "}
+              <a href="/admin/operations" className="text-primary hover:underline">Live ops</a>.
+            </p>
+            {attention.length ? (
+              <ul>
+                {attention.map(({ b, label }) => (
+                  <li key={b.id} className="border-b border-border last:border-0">
+                    <a href="/admin/operations" className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 text-sm">
+                      <span className="min-w-0">
+                        <span className="font-medium">{typeLabel(b.type)}</span>{" "}
+                        <span className="font-mono text-xs text-muted">#{shortId(b.id)}</span>
+                        {b.vendor?.businessName ? <span className="text-muted"> · {b.vendor.businessName}</span> : null}
+                      </span>
+                      <span className="text-muted">{label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">No exceptions in this selection.</p>
+            )}
+          </section>
+        );
+      })()}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map(({ label, value, icon: Icon }) => (
+        {cards.map(({ label, value, icon: Icon, sub }) => (
           <div
             key={label}
             className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-5"
@@ -150,12 +181,13 @@ export default function AdminDashboard() {
               </div>
             </div>
             <p className="text-2xl font-bold tracking-tight">{value}</p>
+            {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
           </div>
         ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] lg:col-span-2">
+        <div className="min-w-0 rounded-2xl border border-foreground/10 bg-foreground/[0.03] lg:col-span-2">
           <div className="flex items-center justify-between border-b border-foreground/10 px-6 py-4">
             <h2 className="font-semibold">Recent bookings</h2>
             <a
@@ -171,13 +203,14 @@ export default function AdminDashboard() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[560px] text-left text-sm">
                 <thead className="text-xs uppercase tracking-wider text-muted">
                   <tr className="border-b border-foreground/5">
                     <th className="px-6 py-3 font-medium">Booking</th>
                     <th className="px-6 py-3 font-medium">Customer</th>
                     <th className="px-6 py-3 font-medium">Type</th>
                     <th className="px-6 py-3 font-medium">Status</th>
+                    <th className="px-6 py-3 font-medium">Payment</th>
                     <th className="px-6 py-3 font-medium text-right">Total</th>
                   </tr>
                 </thead>
@@ -185,7 +218,7 @@ export default function AdminDashboard() {
                   {(data?.recentBookings ?? []).length === 0 && (
                     <tr>
                       <td
-                        colSpan={5}
+                        colSpan={6}
                         className="px-6 py-10 text-center text-muted"
                       >
                         No bookings yet. Create one from /ride or /order.
@@ -193,28 +226,25 @@ export default function AdminDashboard() {
                     </tr>
                   )}
                   {(data?.recentBookings ?? []).map((order) => {
-                    const StatusIcon = statusIcon[order.status] ?? Clock;
                     return (
                       <tr
                         key={order.id}
                         className="border-b border-foreground/5 last:border-0 hover:bg-foreground/[0.02]"
                       >
                         <td className="px-6 py-3 font-mono text-xs text-muted">
-                          {order.id.slice(0, 12)}…
+                          #{shortId(order.id)}
                         </td>
                         <td className="px-6 py-3">
                           {order.user?.name ?? "—"}
                         </td>
                         <td className="px-6 py-3 text-muted">
-                          {order.type}
+                          {typeLabel(order.type)}
                         </td>
                         <td className="px-6 py-3">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${statusStyle[order.status] ?? "bg-foreground/10"}`}
-                          >
-                            <StatusIcon className="h-3 w-3" />
-                            {order.status.replaceAll("_", " ")}
-                          </span>
+                          <StatusBadge status={order.status} />
+                        </td>
+                        <td className="px-6 py-3">
+                          <StatusBadge status={order.paymentStatus ?? "UNPAID"} />
                         </td>
                         <td className="px-6 py-3 text-right font-medium">
                           {formatZar(Number(order.total))}
@@ -228,14 +258,14 @@ export default function AdminDashboard() {
           )}
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-6">
             <h2 className="mb-4 font-semibold">Service mix</h2>
             <ul className="space-y-4">
               {(data?.serviceMix ?? []).map((item) => (
                 <li key={item.name}>
                   <div className="mb-1.5 flex justify-between text-sm">
-                    <span className="text-muted">{item.name}</span>
+                    <span className="text-muted">{typeLabel(item.name)}</span>
                     <span className="text-muted">{item.pct}%</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-foreground/10">
@@ -253,7 +283,7 @@ export default function AdminDashboard() {
             <h2 className="mb-2 font-semibold text-primary">Ops insight</h2>
             <p className="text-sm leading-relaxed text-muted">
               {s && s.bookingsToday > 0
-                ? `${s.bookingsToday} booking${s.bookingsToday === 1 ? "" : "s"} today · ${s.paidCount} paid · ${s.onlineDrivers} drivers available.`
+                ? `${s.bookingsToday} booking${s.bookingsToday === 1 ? "" : "s"} today · ${s.paidCount} paid · ${s.onlineDrivers} General${s.onlineDrivers === 1 ? "" : "s"} online, ${s.freshGpsDrivers ?? 0} with fresh GPS.`
                 : "No bookings yet today. Seed the DB or place a ride to populate the dashboard."}
             </p>
           </div>

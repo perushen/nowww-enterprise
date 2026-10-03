@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { freshLocation } from "@/lib/dispatch";
 export type { ServiceType } from "@/lib/service-types";
 export {
   SERVICE_TYPES,
@@ -24,6 +25,9 @@ export async function listBookings(
     take,
     include: {
       user: { select: { name: true, email: true, phone: true } },
+      // The store's name only, so an operator can say which shop an order is
+      // waiting on without opening it.
+      vendor: { select: { businessName: true } },
       driver: {
         select: {
           id: true,
@@ -52,15 +56,25 @@ export async function getDashboardStats() {
     bookingsToday,
     totalUsers,
     activeVendors,
-    onlineDrivers,
+    proposalVendors,
+    onlineDriverRows,
     recentBookings,
     paidAgg,
     byType,
   ] = await Promise.all([
     prisma.booking.count({ where: { createdAt: { gte: startOfDay } } }),
     prisma.user.count(),
-    prisma.vendor.count(),
-    prisma.driver.count({ where: { status: { in: ["ONLINE", "BUSY"] } } }),
+    // A store that can take a real order: approved and not a pilot proposal.
+    // This counted every vendor row, applicants and proposals included.
+    prisma.vendor.count({ where: { approvalStatus: "APPROVED", proposalOnly: false } }),
+    prisma.vendor.count({ where: { proposalOnly: true } }),
+    // Only Generals dispatch can use: an unapproved account flipping its own
+    // switch to Online is not a driver on shift.
+    prisma.driver.findMany({
+      where: { approvalStatus: "APPROVED", status: { in: ["ONLINE", "BUSY"] } },
+      select: { currentLat: true, currentLng: true, locationUpdatedAt: true, locationAccuracy: true },
+      take: 500,
+    }),
     listBookings(8),
     prisma.booking.aggregate({
       where: { paymentStatus: "PAID" },
@@ -72,6 +86,10 @@ export async function getDashboardStats() {
       _count: { type: true },
     }),
   ]);
+
+  const onlineDrivers = onlineDriverRows.length;
+  // The same freshness rule dispatch applies, so "fresh" means "can be offered a job".
+  const freshGpsDrivers = onlineDriverRows.filter((d) => freshLocation(d)).length;
 
   const gmv = paidAgg._sum.total ?? 0;
   const typeCounts = byType.map((t) => ({
@@ -89,7 +107,9 @@ export async function getDashboardStats() {
       bookingsToday,
       totalUsers,
       activeVendors,
+      proposalVendors,
       onlineDrivers,
+      freshGpsDrivers,
       gmv,
       paidCount: paidAgg._count,
     },
