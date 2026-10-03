@@ -1,4 +1,4 @@
-import { createHash, createPrivateKey, createSign } from "node:crypto";
+import { createHash, createPrivateKey, createSign, generateKeyPairSync } from "node:crypto";
 
 /**
  * VAPID authentication for Web Push.
@@ -90,4 +90,19 @@ export function vapidToken(endpoint: string, now = Date.now()) {
 /** A stable, non-reversible label for an endpoint, safe to log. */
 export function endpointFingerprint(endpoint: string) {
   return createHash("sha256").update(endpoint).digest("base64url").slice(0, 12);
+}
+
+/**
+ * A fresh VAPID key pair in the form this module reads: the private key as a
+ * one-line PEM (newlines written as \n, which a dashboard field keeps), and
+ * the public key as base64url of the uncompressed point. `npx web-push
+ * generate-vapid-keys` prints a raw private key this module cannot read.
+ * Used by scripts/generate-vapid-keys.mts.
+ */
+export function generateVapidKeys() {
+  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const jwk = publicKey.export({ format: "jwk" }) as { x: string; y: string };
+  const point = Buffer.concat([Buffer.from([0x04]), Buffer.from(jwk.x, "base64url"), Buffer.from(jwk.y, "base64url")]);
+  const pem = privateKey.export({ format: "pem", type: "pkcs8" }).toString().trim();
+  return { privateKeyPem: pem.replace(/\n/g, "\\n"), publicKey: base64url(point) };
 }
