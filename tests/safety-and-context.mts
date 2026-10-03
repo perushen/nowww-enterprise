@@ -135,8 +135,12 @@ test("the app answers a person in danger with numbers to call, with or without s
     "askNoah asks the server before checking for danger");
 
   // The screen used to render only the reply text: "call for help first",
-  // and no number to call.
-  const screen = read("../mobile/app/index.tsx");
-  assert.match(screen, /proposal\.safety\.actions\.map/);
-  assert.match(screen, /Linking\.openURL\(`tel:\$\{action\.number\}`\)/);
+  // and no number to call. Both screens that answer show Noah's answer
+  // through one component, which renders the numbers.
+  const answer = read("../mobile/src/NoahAnswer.tsx");
+  assert.match(answer, /proposal\.safety\.actions\.map/);
+  assert.match(answer, /Linking\.openURL\(`tel:\$\{action\.number\}`\)/);
+  for (const screen of ["../mobile/app/index.tsx", "../mobile/app/noah.tsx"]) {
+    assert.match(read(screen), /<NoahAnswer\b/, `${screen} shows Noah's answer some other way`);
+  }
 });

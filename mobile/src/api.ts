@@ -327,9 +327,25 @@ export async function acknowledgeOrder(bookingId: string, action: "prepare" | "r
  */
 export type NoahPick = { productId: string; quantity: number };
 
+export type NoahProduct = {
+  id: string;
+  name: string;
+  priceCents: number;
+  merchant?: string;
+  /** A pilot proposal store: shown, never ordered from (src/pilot-proposal.ts). */
+  proposalOnly?: boolean;
+  /** False for an indicative price the store has not confirmed. */
+  priceConfirmed?: boolean;
+};
+
 export type NoahProposal = {
   reply: string;
-  products: Array<{ id: string; name: string; price: number; merchant?: string }>;
+  /**
+   * Products Noah found, priced in cents from the store's own rows. This was
+   * typed as `price` in rand, which the server never sent, so the first
+   * answer that listed products crashed the screen showing it.
+   */
+  products: NoahProduct[];
   picks?: NoahPick[];
   needsClarification?: boolean;
   catalogueAvailable?: boolean;
@@ -340,6 +356,16 @@ export type NoahProposal = {
   knowledgeNote?: string;
   /** A meal or shopping-list plan: the server's MealPlan (lib/meal-plans.ts). */
   plan?: NoahPlan;
+  /** Services Noah suggests, such as a ride with the place it resolved (lib/noah-links.ts). */
+  actions?: NoahAction[];
+};
+
+export type NoahAction = {
+  type: string;
+  title: string;
+  notes?: string;
+  pickupQuery?: string;
+  destinationQuery?: string;
 };
 
 /**
@@ -371,7 +397,12 @@ export type NoahPlan = {
  * nothing -- so the emergency numbers need no signal and the words never leave
  * the phone.
  */
-export async function askNoah(message: string): Promise<NoahProposal> {
+/**
+ * `history` is what the customer said earlier in this conversation, oldest
+ * first, so "and for 8 people" means something. Only their own words are sent;
+ * the server keeps the last six and ignores anything else (app/api/agent/order).
+ */
+export async function askNoah(message: string, history: string[] = []): Promise<NoahProposal> {
   const danger = detectSafety(message);
   if (danger) {
     const safety = safetyResponse(danger);
@@ -380,7 +411,7 @@ export async function askNoah(message: string): Promise<NoahProposal> {
   const res = await publicFetch("/api/agent/order", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, history: history.map((content) => ({ role: "user", content })) }),
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(data?.error || "Noah could not answer that");

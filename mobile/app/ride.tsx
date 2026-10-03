@@ -7,7 +7,7 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { confirmRide, quoteRide, type RideQuote } from "../src/api";
 import * as Location from "expo-location";
@@ -18,6 +18,19 @@ export default function RideScreen() {
   const [loading, setLoading] = useState(false);
   const [quote, setQuote] = useState<RideQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Opened from Noah's ride suggestion, with the places Noah resolved -- never
+  // the customer's whole sentence (lib/noah-links.ts). A new suggestion
+  // replaces what was there, and an old fare no longer applies.
+  // Taken while rendering, as each suggestion arrives: the screen stays mounted.
+  const params = useLocalSearchParams<{ pickup?: string; destination?: string }>();
+  const suggested = `${params.pickup ?? ""}\n${params.destination ?? ""}`;
+  const [seen, setSeen] = useState("\n");
+  if (suggested !== seen) {
+    setSeen(suggested);
+    if (typeof params.pickup === "string" && params.pickup.trim()) setPickup(params.pickup.slice(0, 200));
+    if (typeof params.destination === "string" && params.destination.trim()) setDropoff(params.destination.slice(0, 200));
+    setQuote(null);
+  }
 
   /**
    * Addresses become coordinates on the device, because the fare is priced
