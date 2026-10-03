@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView,
+  ActivityIndicator, Alert, AppState, Linking, Pressable, RefreshControl, ScrollView,
   StyleSheet, Switch, Text, TextInput, View,
 } from "react-native";
 import * as Notifications from "expo-notifications";
@@ -23,6 +23,13 @@ import { BackgroundLocationDisclosure } from "../src/BackgroundLocationDisclosur
 
 const POLL_MS = 10_000;
 
+/** The server's cents, as rand. Never a share this screen worked out itself. */
+function rand(cents: number | undefined) {
+  return `R ${((cents ?? 0) / 100).toFixed(2)}`;
+}
+
+type Earnings = Awaited<ReturnType<typeof driverApi.earnings>>["earnings"];
+
 function secondsLeft(expiresAt?: string | null) {
   if (!expiresAt) return null;
   return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000));
@@ -43,6 +50,7 @@ export default function DriverScreen() {
   const [pushState, setPushState] = useState<string | null>(null);
   const [backgroundTracking, setBackgroundTracking] = useState(false);
   const [otp, setOtp] = useState<Record<string, string>>({});
+  const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [, setTick] = useState(0);
   const pushToken = useRef<string | null>(null);
   // The disclosure is asked from inside the go-online flow, which waits on the
@@ -71,16 +79,27 @@ export default function DriverScreen() {
     }
   }, []);
 
+  // Earnings change when a trip completes, not every poll, so they are read on
+  // opening, on a pull and after a handover. A failure leaves the card out
+  // rather than blocking the jobs, which matter more.
+  const loadEarnings = useCallback(async () => {
+    try {
+      setEarnings((await driverApi.earnings()).earnings);
+    } catch {
+      setEarnings(null);
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       const session = await currentSession();
       if (cancelled) return;
       setSignedIn(Boolean(session));
-      if (session) await load();
+      if (session) await Promise.all([load(), loadEarnings()]);
     })();
     return () => { cancelled = true; };
-  }, [load]);
+  }, [load, loadEarnings]);
 
   // Poll while signed in. An offer countdown also needs a per-second redraw.
   useEffect(() => {
@@ -117,8 +136,8 @@ export default function DriverScreen() {
       await signIn(email, password);
       setSignedIn(true);
       setPassword("");
-      await load();
-      const push = await registerForPush();
+      await Promise.all([load(), loadEarnings()]);
+      const push = await registerForPush("driver");
       if (push.ok) {
         pushToken.current = push.token;
         setPushState(null);
@@ -233,6 +252,7 @@ export default function DriverScreen() {
         if (coords) await reportPosition(coords);
       }
       await load();
+      if (action === "complete") await loadEarnings();
     } catch (e) {
       const message = e instanceof Error ? e.message : "That action did not go through";
       setError(message);
@@ -285,7 +305,7 @@ export default function DriverScreen() {
         <RefreshControl
           refreshing={refreshing}
           tintColor={colors.primary}
-          onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }}
+          onRefresh={() => { setRefreshing(true); void Promise.all([load(), loadEarnings()]).finally(() => setRefreshing(false)); }}
         />
       }
     >
@@ -361,7 +381,32 @@ export default function DriverScreen() {
 
       {active ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Current job · {String(active.status).toLowerCase()}</Text>
+          <View style={styles.row}>
+            <Text style={[styles.cardTitle, styles.grow]}>Current job · {String(active.status ?? "").toLowerCase().replace("_", " ")}</Text>
+            <View style={styles.earn}>
+              <Text style={styles.earnAmount}>{rand(active.earnCents)}</Text>
+              <Text style={styles.small}>you earn</Text>
+            </View>
+          </View>
+          {active.store ? <Text style={styles.sub}>Collect from {active.store}</Text> : null}
+          {/* The customer's name and number arrive with the assignment, for
+              the handover, and only for the General holding the job. */}
+          {active.user?.name ? (
+            <Text style={styles.sub}>
+              {active.user.name}
+              {active.user.phone ? " · " : ""}
+              {active.user.phone ? (
+                <Text
+                  style={styles.link}
+                  onPress={() => void Linking.openURL(`tel:${active.user?.phone}`)}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Call ${active.user.name}`}
+                >
+                  {active.user.phone}
+                </Text>
+              ) : null}
+            </Text>
+          ) : null}
           <Text style={styles.sub}>Pickup: {active.pickup?.address || "—"}</Text>
           <Text style={styles.sub}>Destination: {active.dropoff?.address || "—"}</Text>
           {(active.status === "ASSIGNED" || active.status === "ARRIVED") && (
@@ -399,6 +444,19 @@ export default function DriverScreen() {
         </View>
       ) : null}
 
+      {earnings ? (
+        <View style={[styles.card, styles.row]}>
+          <View style={styles.grow}>
+            <Text style={styles.small}>Today · {earnings.today.trips} {earnings.today.trips === 1 ? "trip" : "trips"}</Text>
+            <Text style={styles.earnAmount}>R {earnings.today.net.toFixed(2)}</Text>
+          </View>
+          <View style={styles.grow}>
+            <Text style={styles.small}>Last 7 days · {earnings.week.trips} {earnings.week.trips === 1 ? "trip" : "trips"}</Text>
+            <Text style={styles.earnAmount}>R {earnings.week.net.toFixed(2)}</Text>
+          </View>
+        </View>
+      ) : null}
+
       <Text style={styles.h2}>Offers</Text>
       {feedReason ? <Text style={styles.sub}>{feedReason}</Text> : null}
       {!feedReason && jobs.length === 0 ? (
@@ -408,33 +466,52 @@ export default function DriverScreen() {
       {jobs.map((job) => {
         const left = secondsLeft(job.offer?.expiresAt);
         // An offer whose deadline has passed is not live, whatever the last
-        // poll said. Never show a driver a job they can no longer take.
+        // poll said, so it is never counted down past zero.
         const lapsed = left !== null && left <= 0;
-        const mine = Boolean(job.offer) && !lapsed;
+        // Only an explicit false: the server always sends it, and a missing
+        // field from an older server should not lock every job.
+        const offeredElsewhere = job.claimable === false;
         return (
           <View key={job.id} style={styles.card}>
+            {/* Before accepting: where to collect, the area it goes to, how far
+                and what this General earns. The customer's name and exact
+                address come with the job once it is theirs (lib/driver-view.ts). */}
             <View style={styles.row}>
-              <Text style={styles.cardTitle}>{job.type}</Text>
-              {mine ? <Text style={styles.countdown}>{left}s</Text> : null}
+              <Text style={[styles.cardTitle, styles.grow]}>
+                {job.store ?? (job.type === "RIDE" ? "Ride" : "Delivery")}
+              </Text>
+              <View style={styles.earn}>
+                <Text style={styles.earnAmount}>{rand(job.earnCents)}</Text>
+                <Text style={styles.small}>you earn</Text>
+              </View>
             </View>
-            <Text style={styles.sub}>Pickup: {job.pickup?.address || "—"}</Text>
-            <Text style={styles.sub}>Destination: {job.dropoff?.address || "—"}</Text>
-            {!job.claimable && !mine ? (
-              <Text style={styles.warn}>Offered to another General right now.</Text>
+            <Text style={styles.sub}>
+              {job.pickup?.address || "Pickup"} → {job.dropoffArea || "Nearby"}
+              {typeof job.tripKm === "number" ? ` · ${job.tripKm} km` : ""}
+            </Text>
+            {job.offer ? (
+              <Text style={styles.countdown} accessibilityRole="timer" accessibilityLiveRegion="polite">
+                Offered to you · {lapsed ? "expiring" : `${left}s to accept`}
+              </Text>
+            ) : null}
+            {offeredElsewhere ? (
+              <Text style={styles.sub}>Offered to another General first. It comes to you if they pass.</Text>
             ) : null}
             <View style={styles.actions}>
-              <Pressable
-                style={[styles.primary, (!job.claimable && !mine) || busy ? styles.disabled : null]}
-                onPress={() => void act(job, "accept")}
-                disabled={busy || (!job.claimable && !mine)}
-              >
-                <Text style={styles.primaryText}>Accept</Text>
-              </Pressable>
-              {mine ? (
-                <Pressable style={styles.secondary} onPress={() => void act(job, "decline")} disabled={busy}>
+              {job.offer ? (
+                <Pressable style={styles.secondary} onPress={() => void act(job, "decline")} disabled={busy} accessibilityRole="button">
                   <Text style={styles.secondaryText}>Decline</Text>
                 </Pressable>
               ) : null}
+              <Pressable
+                style={[styles.primary, offeredElsewhere || busy || !online ? styles.disabled : null]}
+                onPress={() => void act(job, "accept")}
+                disabled={busy || offeredElsewhere || !online}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: busy || offeredElsewhere || !online }}
+              >
+                <Text style={styles.primaryText}>Accept</Text>
+              </Pressable>
             </View>
           </View>
         );
@@ -454,7 +531,11 @@ const styles = StyleSheet.create({
   link: { color: colors.primary, fontSize: 14, fontFamily: fonts.semibold },
   card: { backgroundColor: colors.surface, borderRadius: 16, padding: 16, gap: 6, borderWidth: 1, borderColor: colors.border },
   cardTitle: { color: colors.text, fontSize: 16, fontFamily: fonts.semibold },
-  countdown: { color: colors.primary, fontSize: 16, fontFamily: fonts.bold },
+  countdown: { color: colors.warning, fontSize: 14, fontFamily: fonts.semibold },
+  grow: { flex: 1 },
+  earn: { alignItems: "flex-end" },
+  earnAmount: { color: colors.primary, fontSize: 17, fontFamily: fonts.bold },
+  small: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular },
   input: {
     backgroundColor: colors.bg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12,
     color: colors.text, borderWidth: 1, borderColor: colors.border, marginTop: 8,
