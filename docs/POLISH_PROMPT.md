@@ -195,12 +195,13 @@ drift. Change the words there, never inline.
 
 **Polish backlog for Noah, in priority order:**
 
-1. **The mobile app shows the method as text but not the plan.** The web
-   renders stores, quantities and basket buttons; the app shows only the
-   reply and the numbered method. Build the plan view in `mobile/app/index.tsx`
-   with the same rules (a pilot proposal gets no button). Done when the
-   acceptance prompts render in the app's web build and the screen smoke is
-   still 16/16.
+1. ~~**The mobile app shows the method as text but not the plan.**~~
+   **Done 3 October** (`mobile/src/MealPlanView.tsx`): numbered method,
+   stores, quantity steppers, pilot proposal note with no button, and "Price
+   these items" into the app's own price-then-confirm flow. Measured in the
+   app's web build against a local API; screen smoke 16/16. **Not measured:**
+   pricing while signed in on the app (it needs Supabase sign-in), and
+   anything on a device.
 2. **Noah against the live model.** The personality and greeting from PR #20
    have never been run against Vertex. With the owner's approval of the data
    transfer, run the acceptance prompts with reasoning on and record what

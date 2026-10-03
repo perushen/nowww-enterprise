@@ -338,6 +338,29 @@ export type NoahProposal = {
   /** Noah's general knowledge, shown apart and labelled: not a NOWWW listing. */
   knowledge?: string;
   knowledgeNote?: string;
+  /** A meal or shopping-list plan: the server's MealPlan (lib/meal-plans.ts). */
+  plan?: NoahPlan;
+};
+
+/**
+ * The fields of the server's MealPlan this app reads. Declared here because
+ * the app cannot import from outside mobile/; the server adds fields freely,
+ * and anything missing (a plan from an older server) is treated as empty.
+ */
+export type NoahPlan = {
+  kind?: "meal" | "list";
+  title: string;
+  people: number;
+  stores: Array<{
+    vendorId: string;
+    merchant: string;
+    proposalOnly: boolean;
+    items: Array<{ productId: string; name: string; quantity: number; unitCents: number; for: string; need: string; sized: boolean; halaalNamed?: boolean; indicative?: boolean }>;
+    subtotalCents: number;
+  }>;
+  missing: Array<{ item: string; need: string; optional: boolean; reason: string }>;
+  notes: string[];
+  recipes?: Array<{ id: string; title: string; serves: number; prepMinutes: number; cookMinutes: number; steps: string[] }>;
 };
 
 /**

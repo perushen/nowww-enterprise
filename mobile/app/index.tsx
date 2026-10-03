@@ -16,8 +16,9 @@ import { router } from "expo-router";
 import { colors, intents } from "../src/theme";
 import {
   askNoah, quoteBasket, confirmBasket,
-  type NoahProposal, type BasketQuote,
+  type NoahProposal, type BasketQuote, type NoahPick,
 } from "../src/api";
+import { MealPlanView } from "../src/MealPlanView";
 
 /**
  * Noah, as the platform's Noah rather than a chat window.
@@ -59,14 +60,15 @@ export default function HomeScreen() {
     }
   }
 
-  async function priceIt() {
-    if (!proposal?.picks?.length) return;
+  /** Noah's picks, or one store's items from a plan. */
+  async function priceIt(items: NoahPick[] | undefined = proposal?.picks) {
+    if (!items?.length) return;
     setLoading(true);
     setError(null);
     try {
       // Collection, because a delivery address is a thing this screen does not
       // have and guessing one would price the wrong trip.
-      setQuote(await quoteBasket({ items: proposal.picks, fulfillment: "collection" }));
+      setQuote(await quoteBasket({ items, fulfillment: "collection" }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "That basket could not be priced");
     } finally {
@@ -147,7 +149,9 @@ export default function HomeScreen() {
           ))}
         </ScrollView>
 
-        {error ? (
+        {/* With an answer on screen, the error shows beside the button that
+            caused it (below); up here it was out of sight of a long plan. */}
+        {error && !proposal ? (
           <View style={styles.card}>
             <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
               {error}
@@ -157,7 +161,8 @@ export default function HomeScreen() {
 
         {proposal ? (
           <View style={styles.card}>
-            {proposal.knowledge ? (
+            {/* A plan shows its own method, step by step, so it is not shown twice. */}
+            {proposal.knowledge && !proposal.plan?.recipes?.length ? (
               <View style={styles.knowledge}>
                 <Text style={styles.knowledgeNote}>{proposal.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}</Text>
                 <Text style={styles.result}>{proposal.knowledge}</Text>
@@ -187,6 +192,10 @@ export default function HomeScreen() {
                 )}
                 <Text style={styles.safetyNotice}>{proposal.safety.notice}</Text>
               </View>
+            ) : null}
+
+            {proposal.plan ? (
+              <MealPlanView plan={proposal.plan} busy={loading} onPrice={(items) => void priceIt(items)} />
             ) : null}
 
             {proposal.products.length ? (
@@ -221,6 +230,11 @@ export default function HomeScreen() {
               </Pressable>
             ) : proposal.needsClarification ? (
               <Text style={styles.cardLabel}>Tell Noah a bit more and he will put a basket together.</Text>
+            ) : null}
+            {error ? (
+              <Text style={[styles.error, styles.inlineError]} accessibilityLiveRegion="assertive" accessibilityRole="alert">
+                {error}
+              </Text>
             ) : null}
           </View>
         ) : null}
@@ -317,6 +331,7 @@ const styles = StyleSheet.create({
   knowledge: { marginBottom: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border },
   knowledgeNote: { color: colors.muted, fontSize: 12, marginBottom: 6 },
   error: { color: colors.danger, fontSize: 14 },
+  inlineError: { marginTop: 12 },
   safety: { gap: 8, marginTop: 12 },
   call: {
     minHeight: 48, justifyContent: "center", backgroundColor: colors.danger,
