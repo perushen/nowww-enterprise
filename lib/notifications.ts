@@ -402,3 +402,19 @@ export async function notifyPaymentReceived(opts: {
     });
   }
 }
+
+/**
+ * Tell the operators. In production an operator is whoever ADMIN_EMAILS names
+ * (lib/auth/admin.ts), whose account role may well be USER; locally it is the
+ * ADMIN role. Both are asked for, so the message reaches whoever runs the desk.
+ */
+export async function notifyOperators(payload: Omit<NotifyInput, "userId">) {
+  const { adminEmails } = await import("@/lib/auth/admin");
+  const emails = adminEmails();
+  const operators = await prisma.user.findMany({
+    where: { OR: [{ role: "ADMIN" }, ...(emails.length ? [{ email: { in: emails } }] : [])] },
+    select: { id: true },
+    take: 50,
+  });
+  return createNotifications(operators.map((o) => o.id), payload);
+}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { notifyOperators } from "@/lib/notifications";
 import { getErrorMessage } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
@@ -77,6 +78,7 @@ export async function PATCH(req: Request) {
   try { data = validateMerchantProfile(await req.json()); }
   catch (e) { return NextResponse.json({ error: getErrorMessage(e, "Those store details could not be read. Check them and try again.") }, { status: 400 }); }
   try {
+    let movedWhileLive = false;
     const vendor = await prisma.$transaction(async tx => {
       const current = await tx.vendor.findUnique({ where: { userId: identity.userId }, include: { user: { select: { address: true } } } });
       if (!current) throw Error("Complete merchant onboarding first");
@@ -88,8 +90,20 @@ export async function PATCH(req: Request) {
       // A pickup point an operator confirmed at the door stops being confirmed
       // the moment it moves: drivers would otherwise trust a pin nobody checked.
       const moved = Boolean(data.pickup) && (prev?.lat !== data.pickup!.lat || prev?.lng !== data.pickup!.lng);
+      movedWhileLive = moved && current.pickupVerified && !current.proposalOnly;
       return tx.vendor.update({ where: { userId: identity.userId }, data: { ...(data.businessName ? { businessName: data.businessName } : {}), ...(data.services ? { services: data.services } : {}), ...(moved ? { pickupVerified: false } : {}) } });
     });
+    // A live store keeps selling after it moves its pin, so the operator is
+    // told: nothing else would say that Generals are now sent somewhere nobody
+    // has checked. The store's name only; the address stays in the console.
+    if (movedWhileLive) {
+      await notifyOperators({
+        title: "A live store moved its pickup point",
+        body: `${vendor.businessName} changed its pickup pin. Confirm it at the shop door: wire-pilot-accounts.mts --vendor ${vendor.id} --confirm-pickup`,
+        type: "PICKUP_MOVED",
+        data: { vendorId: vendor.id, href: "/admin/approvals" },
+      }).catch(() => null);
+    }
     return NextResponse.json({ vendor });
   } catch { return NextResponse.json({ error: "Could not save store details. Complete onboarding and try again." }, { status: 409 }); }
 }

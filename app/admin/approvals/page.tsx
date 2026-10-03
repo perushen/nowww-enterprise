@@ -22,6 +22,8 @@ type Merchant = {
   _count: { products: number };
   /** A pilot proposal: listed before the business agreed to supply. */
   proposalOnly?: boolean;
+  /** Someone stood at the shop door and checked the pin. Cleared when it moves. */
+  pickupVerified?: boolean;
   declarations: Declarations;
   uploads: Uploads | null;
 };
@@ -347,6 +349,12 @@ export default function AdminApprovalsPage() {
                     {m.approvalNote && <p className="mt-2 text-sm text-muted">Note: {m.approvalNote}</p>}
                     <Declared declarations={m.declarations} notice={notice} />
                     <ApplicationDocuments actor="MERCHANT" id={m.id} uploads={m.uploads} />
+                    {!m.proposalOnly && m.approvalStatus === "APPROVED" && m.pickupVerified === false && (
+                      <p className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="note">
+                        <strong>Pickup not confirmed at the door.</strong> Generals are sent to this pin. Confirm it on site:{" "}
+                        <code className="text-xs">wire-pilot-accounts.mts --vendor {m.id} --confirm-pickup</code>
+                      </p>
+                    )}
                     {m.proposalOnly && <GoLivePanel vendorId={m.id} businessName={m.businessName} onDone={() => void load()} />}
                     <Actions actor="MERCHANT" id={m.id} status={m.approvalStatus} />
                   </article>

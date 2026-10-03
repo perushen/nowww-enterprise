@@ -72,3 +72,37 @@ test("a new product keeps its description and aisle through the API",async()=>{
  assert.equal(product.aisle,"Pantry");
  assert.equal(product.vendorId,"store");
 });
+
+test("a live store that moves its checked pickup loses the check and the operators are told; a proposal's move is quiet", async () => {
+  const sent: Array<{ userId: string; title: string; type: string }> = [];
+  const vendorBefore = db.vendor.findUnique;
+  const vendorUpdate = db.vendor.update;
+  const extra = db as unknown as Record<string, unknown>;
+  const updates: Array<Record<string, unknown>> = [];
+  extra.notification = { createMany: async ({ data }: { data: typeof sent }) => { sent.push(...data); return { count: data.length }; } };
+  (db.user as unknown as Record<string, unknown>).findMany = async () => [{ id: "operator" }];
+  try {
+    for (const proposalOnly of [false, true]) {
+      sent.length = 0; updates.length = 0;
+      Object.assign(db.vendor, {
+        // A snapshot, as Prisma returns: the route compares the old pin with the new.
+        findUnique: async () => ({ id: "store", services: ["GROCERY"], pickupVerified: true, proposalOnly, user: { ...owner, address: { ...owner.address } } }),
+        update: async ({ data }: { data: Record<string, unknown> }) => { updates.push(data); return { id: "store", businessName: "Corner Shop" }; },
+      });
+      const moved = { pickup: { address: "Across the road", lat: -30.21 + (proposalOnly ? 0.001 : 0), lng: 30.81 } };
+      assert.equal((await profile.PATCH(req(moved))).status, 200);
+      assert.equal(updates[0]?.pickupVerified, false, "a moved pin kept its door check");
+      if (proposalOnly) assert.equal(sent.length, 0, "a proposal moving its pin is not an operator's problem yet");
+      else {
+        assert.equal(sent.length, 1, "nobody was told a live store's pin moved");
+        assert.equal(sent[0].userId, "operator");
+        assert.equal(sent[0].type, "PICKUP_MOVED");
+        assert.match(sent[0].title, /moved its pickup point/);
+        assert.doesNotMatch(JSON.stringify(sent[0]), /Across the road/, "the address is not copied into the alert");
+      }
+    }
+  } finally {
+    Object.assign(db.vendor, { findUnique: vendorBefore, update: vendorUpdate });
+    delete extra.notification;
+  }
+});
