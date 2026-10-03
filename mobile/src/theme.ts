@@ -32,6 +32,8 @@ const LIGHT = {
   warning: "#805811",
   intent: "#edf5f4",
   intentInput: "#ffffff",
+  /** Behind a dialog: the site's .product-dialog::backdrop, rgb(0 0 0 / .4). */
+  scrim: "rgba(0,0,0,0.4)",
 };
 
 const DARK: typeof LIGHT = {
@@ -52,6 +54,7 @@ const DARK: typeof LIGHT = {
   warning: "#e6c488",
   intent: "#1c2b30",
   intentInput: "#151e24",
+  scrim: "rgba(0,0,0,0.4)",
 };
 
 /**

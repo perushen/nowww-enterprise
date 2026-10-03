@@ -8,7 +8,10 @@ import { colors, fonts } from "../src/theme";
 import { ApiError, driverApi, type DispatchVisibility, type DriverProfile, type Job } from "../src/driver-api";
 import { currentSession, signIn, signOut } from "../src/session";
 import { registerForPush } from "../src/push";
-import { currentPosition, prepareTracking, startTracking, stopTracking, reportPosition, REPORT_INTERVAL_MS } from "../src/location";
+import {
+  currentPosition, prepareTracking, reconsiderBackground, startTracking, stopTracking, reportPosition, REPORT_INTERVAL_MS,
+} from "../src/location";
+import { BackgroundLocationDisclosure } from "../src/BackgroundLocationDisclosure";
 
 /**
  * The General app.
@@ -42,6 +45,10 @@ export default function DriverScreen() {
   const [otp, setOtp] = useState<Record<string, string>>({});
   const [, setTick] = useState(0);
   const pushToken = useRef<string | null>(null);
+  // The disclosure is asked from inside the go-online flow, which waits on the
+  // General's answer before the system prompt can appear.
+  const [disclosing, setDisclosing] = useState(false);
+  const disclosureAnswer = useRef<((allow: boolean) => void) | null>(null);
 
   const active = driver?.bookings?.[0] ?? null;
   const online = driver?.status === "ONLINE" || driver?.status === "BUSY";
@@ -137,6 +144,19 @@ export default function DriverScreen() {
     setJobs([]);
   }
 
+  function askBackground() {
+    return new Promise<boolean>((resolve) => {
+      disclosureAnswer.current = resolve;
+      setDisclosing(true);
+    });
+  }
+
+  function answerDisclosure(allow: boolean) {
+    setDisclosing(false);
+    disclosureAnswer.current?.(allow);
+    disclosureAnswer.current = null;
+  }
+
   async function toggleOnline(next: boolean) {
     setBusy(true);
     setError(null);
@@ -149,7 +169,7 @@ export default function DriverScreen() {
         return;
       }
 
-      const readiness = await prepareTracking();
+      const readiness = await prepareTracking(askBackground);
       if (!readiness.ok) {
         setError(readiness.detail);
         return;
@@ -167,11 +187,34 @@ export default function DriverScreen() {
       if (result.notice) setNotice(result.notice);
       await startTracking(readiness.background);
       if (!readiness.background) {
-        setNotice("Background location is off, so tracking pauses when you leave the app. Turn on Always Allow for reliable tracking.");
+        setNotice("Background location is off. You can stay online while this app is open, but when the screen is off or you switch apps your location stops updating and jobs may stop reaching you.");
       }
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not change your availability");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Not now is not for good: this explains and asks again, the same way.
+  async function allowBackground() {
+    setBusy(true);
+    setError(null);
+    try {
+      await reconsiderBackground();
+      const readiness = await prepareTracking(askBackground);
+      if (!readiness.ok) {
+        setError(readiness.detail);
+        return;
+      }
+      setBackgroundTracking(readiness.background);
+      if (readiness.background) {
+        await startTracking(true);
+        setNotice(null);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not turn on background location");
     } finally {
       setBusy(false);
     }
@@ -283,6 +326,17 @@ export default function DriverScreen() {
                 : "Location only updates while this app is open."
               : "Go online to receive job offers."}
           </Text>
+          {online && !backgroundTracking ? (
+            <Pressable
+              style={styles.inlineAction}
+              onPress={() => void allowBackground()}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="Allow location in the background"
+            >
+              <Text style={styles.link}>Allow background location</Text>
+            </Pressable>
+          ) : null}
         </View>
         <Switch
           value={online}
@@ -385,6 +439,7 @@ export default function DriverScreen() {
           </View>
         );
       })}
+      <BackgroundLocationDisclosure visible={disclosing} onAnswer={answerDisclosure} />
     </ScrollView>
   );
 }
@@ -411,6 +466,7 @@ const styles = StyleSheet.create({
   secondary: { borderRadius: 12, paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1, borderColor: colors.borderStrong },
   secondaryText: { color: colors.text, fontFamily: fonts.semibold },
   disabled: { opacity: 0.4 },
+  inlineAction: { minHeight: 48, justifyContent: "center", alignSelf: "flex-start" },
   error: { color: colors.danger, fontSize: 14, fontFamily: fonts.regular },
   warn: { color: colors.warning, fontSize: 14, fontFamily: fonts.regular },
   visible: { color: colors.primary, fontSize: 14, fontFamily: fonts.regular },
