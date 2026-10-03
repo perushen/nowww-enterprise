@@ -78,7 +78,9 @@ test("a driver route that reads bookings must strip the handover code", () => {
     // pulled in through a relation, so both count.
     const readsBookings = /prisma\.booking\.find/.test(source) || /\bbookings\s*:\s*\{/.test(source);
     if (!readsBookings) continue;
-    if (source.includes("publicBooking")) continue;
+    // The driver projections (lib/driver-view.ts) build their output field by
+    // field and never copy a code; tests/driver-view.mts holds them to that.
+    if (source.includes("publicBooking") || /\b(openJobForDriver|assignedJobForDriver)\b/.test(source)) continue;
     offenders.push(name);
   }
   assert.deepEqual(offenders, [],

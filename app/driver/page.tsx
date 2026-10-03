@@ -45,6 +45,10 @@ type Job = {
   offer?: { expiresAt: string; wave: number } | null;
   /** False while the job is offered to someone else. */
   claimable?: boolean;
+  /** Open jobs: the store's name, the drop-off area only, and the distance. */
+  store?: string | null;
+  dropoffArea?: string;
+  tripKm?: number | null;
 };
 
 type Earnings = {
@@ -589,19 +593,21 @@ function DriverDashboard() {
             <ul className="space-y-2">
               {jobs.map((j) => {
                 const pickup = asPlace(j.pickup);
-                const dropoff = asPlace(j.dropoff);
                 return (
                   <li
                     key={j.id}
                     className="card-surface flex flex-wrap items-center justify-between gap-3 p-4"
                   >
                     <div className="min-w-0">
+                      {/* The customer's name and exact address come with the job
+                          once it is accepted; before that, where to collect,
+                          the area it goes to and how far (lib/driver-view.ts). */}
                       <p className="font-semibold">
-                        {j.type} · {j.user?.name}
+                        {j.store ?? (j.type === "RIDE" ? "Ride" : "Delivery")}
                       </p>
                       <p className="text-sm text-muted">
-                        {pickup?.address || "Pickup"} →{" "}
-                        {dropoff?.address || "Dropoff"}
+                        {pickup?.address || "Pickup"} → {j.dropoffArea || "Nearby"}
+                        {typeof j.tripKm === "number" ? ` · ${j.tripKm} km` : ""}
                       </p>
                       <p className="text-xs text-muted">
                         {j.paymentStatus === "PAID" ? (

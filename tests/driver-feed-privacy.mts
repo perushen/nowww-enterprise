@@ -77,11 +77,13 @@ const feed = async () => {
   return response.json();
 };
 
-test("an unclaimed job never carries the customer's phone number", async () => {
+test("an unclaimed job never carries the customer's name or phone number", async () => {
   const { jobs } = await feed();
   assert.equal(jobs.length, 1);
-  assert.equal(jobs[0].user.name, "Customer");
-  assert.equal(jobs[0].user.phone, undefined);
+  // Not even the name: who the customer is arrives with the assignment
+  // (lib/driver-view.ts), not with an advert every General in range can read.
+  assert.equal(jobs[0].user, undefined);
+  assert.ok(!JSON.stringify(jobs).includes("Customer"));
   // Belt and braces: the number must not survive anywhere in the payload,
   // including a field added later that nobody thought to review.
   assert.ok(!JSON.stringify(jobs).includes(customer.phone));
