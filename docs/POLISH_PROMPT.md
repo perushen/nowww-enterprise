@@ -109,12 +109,12 @@ or nothing). Both are covered by tests now.
    smoke:documents` has never run against the real bucket. Done when it passes
    against production storage and an operator opens the uploaded file at
    `/admin/approvals`.
-3. **The General's "Go online" button is shown while the application is
-   still awaiting approval** (`app/driver/page.tsx`). The banner says they
-   cannot go online. Find out what pressing it does; if it is refused, the
-   button should be disabled with the reason beside it. Done when an
-   unapproved General cannot be misled into thinking they are online.
-   Prove in Chromium.
+3. ~~**The General's "Go online" button is shown while the application is
+   still awaiting approval.**~~ **Done 3 October.** Pressing it asked for
+   the phone's location, then showed "Please try again" in place of the
+   server's reason. Now disabled until approved, pointing at the status line,
+   and any refusal shows the server's words; an approved General still goes
+   online (both measured in Chromium).
 4. **Mobile onboarding.** No screen has been opened on a real device.
    `docs/MOBILE_BUILD.md` lists the order. Done when a device build signs a
    customer up and reaches the home screen.
@@ -232,17 +232,21 @@ proposal is then suspended.
 
 ## Phase 5 — framework and housekeeping
 
-1. **`middleware.ts` → `proxy.ts`.** Deprecated in Next.js 16
-   (`node_modules/next/dist/docs/01-app/02-guides/upgrading/version-16.md`,
-   "middleware to proxy"): rename the file and the exported function. **The
-   proxy runs on Node.js only**, so first confirm nothing in `middleware.ts`
-   depends on the edge runtime. Done when the dev server stops printing the
-   deprecation, the build is clean, and the auth redirects still work in
-   Chromium (signed out → `/auth/sign-in`; signed in → the portal).
-2. **`data-scroll-behavior="smooth"` on `<html>`** — Next.js 16 warns that
-   `scroll-behavior: smooth` is set and no longer overridden on navigation.
-   Decide whether route changes should jump (add the attribute) or scroll;
-   check a long page in Chromium either way.
+1. **`middleware.ts` → `proxy.ts` — measured, deliberately not done yet.**
+   Next.js 16 deprecates the name. An earlier session concluded the renamed
+   file silently does nothing; that was a misreading (it counted the
+   edge-runtime manifest, and the proxy runs on Node.js). Measured 3 October
+   under `next build && next start`: with `proxy.ts`, the CORS preflight still
+   returns 204 and a temporary marker header set by the proxy came back on API
+   and page requests. **It has not been proven on Vercel**, and if it silently
+   stopped there the mobile app would lose CORS and sessions would stop
+   refreshing. The comment at the top of `middleware.ts` has the exact curl
+   checks; do it on a preview deployment after the pilot starts, not before.
+2. **`scroll-behavior: smooth` warning — measured, no change needed.** From
+   3,623 px down a storefront, client navigation to `/orders` and to
+   `/explore` landed at the top on the first frame with no animation. The
+   dev warning has no visible effect today. Re-measure if navigation ever
+   starts to scroll visibly.
 3. **Second Vercel project** (`nowww-enterprise-aj6e`) still deploys every
    push. Owner action; see the handover.
 
