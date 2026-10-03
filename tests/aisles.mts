@@ -10,7 +10,7 @@ import test from "node:test";
 // agent-commerce reaches lib/prisma at import time; the seam keeps it offline.
 Object.assign(globalThis, { prisma: {} });
 
-const { AISLES, aisleOf, isAisle, presentAisles, UNSORTED } = await import("../lib/aisles");
+const { AISLES, aisleOf, isAisle, presentAisles, resolveAisle, UNSORTED } = await import("../lib/aisles");
 const { commerceType } = await import("../lib/agent-commerce");
 
 test("an aisle must never be used as a category", () => {
@@ -58,4 +58,23 @@ test("aisles keep shop order, and anything unsorted comes last", () => {
 
 test("a store with nothing in it shows no aisles at all", () => {
   assert.deepEqual(presentAisles([]), []);
+});
+
+test("a grocer's own words for an aisle are understood, not refused", () => {
+  // A store's first CSV import failed outright on "Dairy": no merchant thinks to
+  // rename their own aisles, and one unknown word refused the whole file.
+  assert.equal(resolveAisle("Dairy"), "Dairy & eggs");
+  assert.equal(resolveAisle("meat"), "Butchery");
+  assert.equal(resolveAisle("Fruit & Veg"), "Fresh produce");
+  assert.equal(resolveAisle("Cool  drinks"), "Beverages");
+  assert.equal(resolveAisle("BAKERY"), "Bakery");
+  assert.equal(resolveAisle("Biltong Bar"), null, "a word we cannot place is still refused, not guessed");
+  assert.equal(resolveAisle(""), null);
+});
+
+test("every alias lands on an aisle that exists", () => {
+  for (const word of ["dairy", "eggs", "meat", "seafood", "deli counter", "produce", "drinks", "cleaning", "toiletries", "sweets"]) {
+    const aisle = resolveAisle(word);
+    assert.ok(aisle && isAisle(aisle), `${word} maps to ${aisle}, which is not an aisle`);
+  }
 });

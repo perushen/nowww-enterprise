@@ -1,5 +1,5 @@
 import { isServiceType, type ServiceType } from "@/lib/service-types";
-import { AISLES } from "@/lib/aisles";
+import { AISLES, resolveAisle } from "@/lib/aisles";
 
 export const MERCHANT_CATEGORIES = { Food: "GROCERY", Grocery: "GROCERY", Beauty: "BEAUTY", Fashion: "FASHION" } as const;
 export type MerchantProductInput = {
@@ -53,8 +53,9 @@ export function validateProduct(value: unknown, services: string[], partial = fa
     const wanted = typeof a === "string" ? a.trim().toLowerCase() : "";
     // From the shared list only, so two stores never end up with "Cool drinks"
     // and "Beverages" side by side. Matched without regard to case, because
-    // spreadsheets vary; stored in the list's own spelling.
-    const aisle = AISLES.find(x => x.toLowerCase() === wanted);
+    // spreadsheets vary; stored in the list's own spelling. Common words for an
+    // aisle ("Dairy", "Meat", "Fruit & veg") are understood, not refused.
+    const aisle = resolveAisle(wanted);
     if (wanted && !aisle) throw Error(`Choose an aisle from the list: ${AISLES.join(", ")}`);
     result.aisle = aisle ?? null;
   }
