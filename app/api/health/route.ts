@@ -167,6 +167,12 @@ export async function GET() {
             : "The recovery sweep has never run — nothing is calling /api/cron/recovery, so lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered",
         ]
       : []),
+    // Every basket is signed with it. Without it the customer sees "We could
+    // not price that basket" and nothing can be ordered, and until now no
+    // check said why.
+    ...((process.env.NOAH_QUOTE_SECRET?.length ?? 0) < 32
+      ? ["NOAH_QUOTE_SECRET missing or under 32 characters — no basket can be priced, so nothing can be ordered"]
+      : []),
     ...(!cronConfigured
       ? ["CRON_SECRET missing — neither scheduled worker can run: lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered, and no queued push is ever sent"]
       : []),
