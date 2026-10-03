@@ -63,8 +63,10 @@ export async function GET(req: Request) {
     return { trips: selected.length, gross: sums.gross / 100, net: sums.net / 100 };
   };
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // Midnight in South Africa, not on the server: Vercel runs in UTC, so "today"
+  // reset at 02:00 local time. SAST is UTC+2 all year, with no daylight saving.
+  const SAST_MS = 2 * 3600000;
+  const today = new Date(Math.floor((Date.now() + SAST_MS) / 86400000) * 86400000 - SAST_MS);
 
   return jsonOk({
     earnings: {
