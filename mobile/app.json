@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/nowww-icon.png",
     "scheme": "nowww",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/nowww-icon.png",

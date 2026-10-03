@@ -1,6 +1,6 @@
 import { Text, Pressable, StyleSheet, ScrollView, View } from "react-native";
 import { router } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 
 /**
  * Offers, when there are none.
@@ -43,11 +43,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: 16, padding: 20, gap: 8,
     borderWidth: 1, borderColor: colors.border,
   },
-  heading: { color: colors.text, fontSize: 20, fontWeight: "700" },
-  sub: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  heading: { color: colors.text, fontSize: 20, fontFamily: fonts.bold },
+  sub: { color: colors.muted, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
   link: {
     minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center",
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  linkText: { color: colors.text, fontSize: 15, fontWeight: "600" },
+  linkText: { color: colors.text, fontSize: 15, fontFamily: fonts.semibold },
 });

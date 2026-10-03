@@ -3,7 +3,7 @@ import {
   View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, ScrollView,
 } from "react-native";
 import { router } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { registerAccount } from "../src/api";
 import { tidySouthAfricanPhone } from "../src/phone";
 import { signIn } from "../src/session";
@@ -154,7 +154,7 @@ export default function JoinScreen() {
         disabled={!ready || busy}
         accessibilityRole="button"
       >
-        {busy ? <ActivityIndicator color="#000" /> : <Text style={styles.buttonLabel}>Create account</Text>}
+        {busy ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonLabel}>Create account</Text>}
       </Pressable>
 
       {role !== "USER" ? (
@@ -199,30 +199,31 @@ function Field(props: {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, gap: 14, paddingBottom: 48 },
-  heading: { color: colors.text, fontSize: 26, fontWeight: "700" },
+  heading: { color: colors.text, fontSize: 26, fontFamily: fonts.bold },
   roles: { gap: 8 },
   role: {
     backgroundColor: colors.surface, borderRadius: 12, padding: 14,
     borderWidth: 1, borderColor: colors.border, minHeight: 48,
   },
   roleOn: { borderColor: colors.primary },
-  roleLabel: { color: colors.text, fontSize: 16, fontWeight: "700" },
-  roleLabelOn: { color: colors.primary },
-  roleBlurb: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  roleLabel: { color: colors.text, fontSize: 16, fontFamily: fonts.bold },
+  roleLabelOn: { color: colors.primary, fontFamily: fonts.regular },
+  roleBlurb: { color: colors.muted, fontSize: 13, marginTop: 2, fontFamily: fonts.regular },
   field: { gap: 6 },
-  label: { color: colors.muted, fontSize: 13 },
+  label: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
   input: {
     backgroundColor: colors.surfaceElevated, color: colors.text, borderRadius: 12,
     paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: colors.border,
     fontSize: 16, minHeight: 48,
+    fontFamily: fonts.regular,
   },
-  hint: { color: colors.muted, fontSize: 12 },
-  error: { color: colors.danger, fontSize: 14 },
+  hint: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular },
+  error: { color: colors.danger, fontSize: 14, fontFamily: fonts.regular },
   button: {
     backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14,
     alignItems: "center", justifyContent: "center", marginTop: 8, minHeight: 48,
   },
   busy: { opacity: 0.6 },
-  buttonLabel: { color: "#000", fontWeight: "700", fontSize: 16 },
-  note: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  buttonLabel: { color: colors.onPrimary, fontSize: 16, fontFamily: fonts.bold },
+  note: { color: colors.muted, fontSize: 12, lineHeight: 18, fontFamily: fonts.regular },
 });

@@ -3,7 +3,7 @@ import {
   View, Text, Pressable, StyleSheet, ActivityIndicator, ScrollView, Linking, RefreshControl,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, router } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { checkout, getBooking, type CheckoutOpened } from "../src/api";
 
 /**
@@ -139,7 +139,7 @@ export default function CheckoutScreen() {
               disabled={busy}
               accessibilityRole="button"
             >
-              {busy ? <ActivityIndicator color="#000" /> : (
+              {busy ? <ActivityIndicator color={colors.onPrimary} /> : (
                 <Text style={styles.buttonLabel}>{opened ? "Open payment again" : "Pay now"}</Text>
               )}
             </Pressable>
@@ -165,16 +165,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: 16, padding: 20, gap: 8,
     borderWidth: 1, borderColor: colors.border,
   },
-  heading: { color: colors.text, fontSize: 22, fontWeight: "700" },
-  muted: { color: colors.muted, fontSize: 14 },
-  total: { color: colors.primary, fontSize: 30, fontWeight: "700", marginVertical: 8 },
-  notice: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
-  error: { color: colors.danger, fontSize: 14, marginTop: 8 },
+  heading: { color: colors.text, fontSize: 22, fontFamily: fonts.bold },
+  muted: { color: colors.muted, fontSize: 14, fontFamily: fonts.regular },
+  total: { color: colors.primary, fontSize: 30, marginVertical: 8, fontFamily: fonts.bold },
+  notice: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4, fontFamily: fonts.regular },
+  error: { color: colors.danger, fontSize: 14, marginTop: 8, fontFamily: fonts.regular },
   button: {
     backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14,
     alignItems: "center", justifyContent: "center", marginTop: 16, minHeight: 48,
   },
   busy: { opacity: 0.7 },
-  buttonLabel: { color: "#000", fontWeight: "700", fontSize: 16 },
-  note: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 12 },
+  buttonLabel: { color: colors.onPrimary, fontSize: 16, fontFamily: fonts.bold },
+  note: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 12, fontFamily: fonts.regular },
 });

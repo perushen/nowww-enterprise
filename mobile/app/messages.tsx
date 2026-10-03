@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { chatApi, type ChatSummary } from "../src/chat-api";
 import { ApiError } from "../src/driver-api";
 
@@ -132,10 +132,10 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 40 },
   centre: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, padding: 24 },
-  muted: { color: colors.muted, textAlign: "center", lineHeight: 20 },
-  error: { color: colors.danger, marginBottom: 12 },
+  muted: { color: colors.muted, textAlign: "center", lineHeight: 20, fontFamily: fonts.regular },
+  error: { color: colors.danger, marginBottom: 12, fontFamily: fonts.regular },
   empty: { paddingVertical: 48, gap: 8 },
-  emptyTitle: { color: colors.text, fontWeight: "700", fontSize: 16, textAlign: "center" },
+  emptyTitle: { color: colors.text, fontSize: 16, textAlign: "center", fontFamily: fonts.bold },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 16,
@@ -145,13 +145,14 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  name: { color: colors.text, fontWeight: "700", fontSize: 15, flexShrink: 1 },
+  name: { color: colors.text, fontSize: 15, flexShrink: 1, fontFamily: fonts.bold },
   badge: {
-    color: "#000", backgroundColor: colors.primary, fontWeight: "800", fontSize: 11,
+    color: colors.onPrimary, backgroundColor: colors.primary, fontSize: 11,
     paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, overflow: "hidden",
+    fontFamily: fonts.extrabold,
   },
-  closed: { color: colors.muted, fontSize: 11 },
-  time: { color: colors.muted, fontSize: 11, marginLeft: "auto" },
-  meta: { color: colors.muted, fontSize: 12, marginTop: 4 },
-  preview: { color: colors.muted, marginTop: 6 },
+  closed: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular },
+  time: { color: colors.muted, fontSize: 11, marginLeft: "auto", fontFamily: fonts.regular },
+  meta: { color: colors.muted, fontSize: 12, marginTop: 4, fontFamily: fonts.regular },
+  preview: { color: colors.muted, marginTop: 6, fontFamily: fonts.regular },
 });

@@ -2,7 +2,14 @@ import { Link, Tabs } from "expo-router";
 import { Pressable } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../src/theme";
+import { colors, fonts, scheme } from "../src/theme";
+import { Logo } from "../src/Logo";
+import { useFonts } from "@expo-google-fonts/outfit/useFonts";
+import { Outfit_400Regular } from "@expo-google-fonts/outfit/400Regular";
+import { Outfit_500Medium } from "@expo-google-fonts/outfit/500Medium";
+import { Outfit_600SemiBold } from "@expo-google-fonts/outfit/600SemiBold";
+import { Outfit_700Bold } from "@expo-google-fonts/outfit/700Bold";
+import { Outfit_800ExtraBold } from "@expo-google-fonts/outfit/800ExtraBold";
 
 /**
  * Where a tapped notification lands.
@@ -21,16 +28,26 @@ import { colors } from "../src/theme";
  */
 
 export default function RootLayout() {
+  // nowww.co.za's typeface. Nothing is drawn until it has loaded (or failed,
+  // in which case the system font stands in), so no screen flashes in the
+  // wrong face first.
+  const [fontsLoaded, fontError] = useFonts({
+    Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold, Outfit_800ExtraBold,
+  });
+  if (!fontsLoaded && !fontError) return null;
+
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Tabs
         screenOptions={{
           headerStyle: { backgroundColor: colors.bg },
           headerTintColor: colors.text,
-          headerTitleStyle: { fontWeight: "700" },
+          headerTitleStyle: { fontFamily: fonts.semibold },
+          headerShadowVisible: false,
+          tabBarLabelStyle: { fontFamily: fonts.medium },
           tabBarStyle: {
-            backgroundColor: "#000",
+            backgroundColor: colors.surface,
             borderTopColor: colors.border,
             height: 60,
             paddingBottom: 8,
@@ -128,6 +145,8 @@ export default function RootLayout() {
           name="index"
           options={{
             title: "Home",
+            // The site's header is its wordmark; so is the app's front door.
+            headerTitle: () => <Logo height={26} />,
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="home" size={size} color={color} />
             ),

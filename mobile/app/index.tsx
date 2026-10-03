@@ -7,13 +7,12 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Linking,
 } from "react-native";
 import { router } from "expo-router";
-import { colors, intents } from "../src/theme";
+import { colors, intents, fonts } from "../src/theme";
 import {
   askNoah, quoteBasket, confirmBasket,
   type NoahProposal, type BasketQuote, type NoahPick,
@@ -101,14 +100,10 @@ export default function HomeScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Image
-          source={require("../assets/nowww-logo.png")}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-        <Text style={styles.h1}>Anything.{"\n"}Anytime.{"\n"}Anywhere.</Text>
+        {/* nowww.co.za's own words, so the app and the site are one product. */}
+        <Text style={styles.h1}>What do you need{"\n"}<Text style={styles.h1Accent}>done?</Text></Text>
         <Text style={styles.sub}>
-          South Africa&apos;s AI super app. Ask for rides, food, deliveries and more.
+          Anything. Anytime. Anywhere.{"\n"}You bring the need. Noah brings the solution.
         </Text>
 
         <View style={styles.inputRow}>
@@ -127,7 +122,7 @@ export default function HomeScreen() {
             disabled={!prompt.trim() || loading}
           >
             {loading ? (
-              <ActivityIndicator color="#000" />
+              <ActivityIndicator color={colors.onPrimary} />
             ) : (
               <Text style={styles.sendText}>Go</Text>
             )}
@@ -218,7 +213,7 @@ export default function HomeScreen() {
                 </Text>
                 <Text style={styles.total}>R {(quote.totalCents / 100).toFixed(2)}</Text>
                 <Pressable style={styles.cta} onPress={() => void placeIt()} disabled={loading}>
-                  {loading ? <ActivityIndicator color="#000" /> : <Text style={styles.ctaText}>Place this order</Text>}
+                  {loading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.ctaText}>Place this order</Text>}
                 </Pressable>
                 <Pressable style={styles.secondary} onPress={() => setQuote(null)} accessibilityRole="button">
                   <Text style={styles.secondaryText}>Not this</Text>
@@ -226,7 +221,7 @@ export default function HomeScreen() {
               </>
             ) : proposal.picks?.length ? (
               <Pressable style={styles.cta} onPress={() => void priceIt()} disabled={loading}>
-                {loading ? <ActivityIndicator color="#000" /> : <Text style={styles.ctaText}>Price this basket</Text>}
+                {loading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.ctaText}>Price this basket</Text>}
               </Pressable>
             ) : proposal.needsClarification ? (
               <Text style={styles.cardLabel}>Tell Noah a bit more and he will put a basket together.</Text>
@@ -262,22 +257,23 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   scroll: { padding: 20, paddingBottom: 40 },
-  logo: { width: 160, height: 48, alignSelf: "center", marginBottom: 16 },
+  // nowww.co.za's heading: medium weight, tight tracking, "done?" in teal.
   h1: {
     color: colors.text,
-    fontSize: 36,
-    fontWeight: "800",
-    letterSpacing: -1,
-    textAlign: "center",
-    lineHeight: 40,
+    fontSize: 40,
+    letterSpacing: -2,
+    lineHeight: 44,
+    marginTop: 8,
+    fontFamily: fonts.medium,
   },
+  h1Accent: { color: colors.primary, fontFamily: fonts.regular },
   sub: {
     color: colors.muted,
-    textAlign: "center",
     marginTop: 12,
     marginBottom: 24,
     fontSize: 15,
     lineHeight: 22,
+    fontFamily: fonts.regular,
   },
   inputRow: {
     flexDirection: "row",
@@ -285,11 +281,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceElevated,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(0,255,159,0.25)",
+    borderColor: colors.border,
     padding: 6,
     paddingLeft: 14,
   },
-  input: { flex: 1, color: colors.text, height: 44, fontSize: 16 },
+  input: { flex: 1, color: colors.text, height: 44, fontSize: 16, fontFamily: fonts.regular },
   send: {
     backgroundColor: colors.primary,
     borderRadius: 12,
@@ -299,7 +295,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   sendDisabled: { opacity: 0.5 },
-  sendText: { color: "#000", fontWeight: "700" },
+  sendText: { color: colors.onPrimary, fontFamily: fonts.bold },
   chips: { marginTop: 14, marginBottom: 8, maxHeight: 44 },
   chip: {
     borderWidth: 1,
@@ -310,7 +306,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
     backgroundColor: colors.surface,
   },
-  chipText: { color: colors.muted, fontSize: 12, maxWidth: 200 },
+  chipText: { color: colors.muted, fontSize: 12, maxWidth: 200, fontFamily: fonts.regular },
   card: {
     marginTop: 16,
     backgroundColor: colors.surface,
@@ -322,24 +318,24 @@ const styles = StyleSheet.create({
   cardLabel: {
     color: colors.primary,
     fontSize: 11,
-    fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 1,
     marginBottom: 8,
+    fontFamily: fonts.bold,
   },
-  result: { color: colors.text, fontSize: 14, lineHeight: 20 },
+  result: { color: colors.text, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
   knowledge: { marginBottom: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border },
-  knowledgeNote: { color: colors.muted, fontSize: 12, marginBottom: 6 },
-  error: { color: colors.danger, fontSize: 14 },
+  knowledgeNote: { color: colors.muted, fontSize: 12, marginBottom: 6, fontFamily: fonts.regular },
+  error: { color: colors.danger, fontSize: 14, fontFamily: fonts.regular },
   inlineError: { marginTop: 12 },
   safety: { gap: 8, marginTop: 12 },
   call: {
     minHeight: 48, justifyContent: "center", backgroundColor: colors.danger,
     borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14,
   },
-  callText: { color: "#000", fontWeight: "700", fontSize: 16 },
-  callDetail: { color: "#000", fontSize: 12, marginTop: 2 },
-  safetyNotice: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 },
+  callText: { color: colors.onDanger, fontSize: 16, fontFamily: fonts.bold },
+  callDetail: { color: colors.onDanger, fontSize: 12, marginTop: 2, fontFamily: fonts.regular },
+  safetyNotice: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4, fontFamily: fonts.regular },
   cta: {
     marginTop: 14,
     backgroundColor: colors.primary,
@@ -347,16 +343,16 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: "center",
   },
-  ctaText: { color: "#000", fontWeight: "700" },
+  ctaText: { color: colors.onPrimary, fontFamily: fonts.bold },
   picks: { gap: 6, marginTop: 10 },
   pick: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  pickName: { color: colors.text, fontSize: 15, flexShrink: 1, paddingRight: 12 },
-  pickPrice: { color: colors.muted, fontSize: 15 },
-  total: { color: colors.primary, fontSize: 26, fontWeight: "700", marginTop: 6 },
+  pickName: { color: colors.text, fontSize: 15, flexShrink: 1, paddingRight: 12, fontFamily: fonts.regular },
+  pickPrice: { color: colors.muted, fontSize: 15, fontFamily: fonts.regular },
+  total: { color: colors.primary, fontSize: 26, marginTop: 6, fontFamily: fonts.bold },
   secondary: {
     minHeight: 48, alignItems: "center", justifyContent: "center", marginTop: 6,
   },
-  secondaryText: { color: colors.muted, fontSize: 15 },
+  secondaryText: { color: colors.muted, fontSize: 15, fontFamily: fonts.regular },
   grid: {
     marginTop: 24,
     flexDirection: "row",
@@ -371,5 +367,5 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 18,
   },
-  tileText: { color: colors.text, fontWeight: "700", fontSize: 16 },
+  tileText: { color: colors.text, fontSize: 16, fontFamily: fonts.bold },
 });

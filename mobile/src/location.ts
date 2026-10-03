@@ -1,6 +1,7 @@
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import { driverApi } from "./driver-api";
+import { colors } from "./theme";
 
 /**
  * Location reporting.
@@ -112,7 +113,7 @@ export async function startTracking(background: boolean) {
     foregroundService: {
       notificationTitle: "NOWWW is online",
       notificationBody: "Sharing your location so customers can track their order.",
-      notificationColor: "#0a0a0a",
+      notificationColor: colors.primary,
     },
   });
   return true;

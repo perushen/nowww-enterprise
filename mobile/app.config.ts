@@ -8,7 +8,7 @@ const nowwwExpoConfig = ({ config }: ConfigContext): ExpoConfig => ({
   orientation: "portrait",
   icon: "./assets/nowww-icon.png",
   scheme: "nowww",
-  userInterfaceStyle: "dark",
+  userInterfaceStyle: "automatic",
   // The new architecture is the default from SDK 57 and the key was dropped
   // from ExpoConfig, so declaring it is now a type error rather than a setting.
   // The splash screen moved out of the top-level config and into the

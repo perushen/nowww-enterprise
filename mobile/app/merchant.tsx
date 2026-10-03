@@ -3,7 +3,7 @@ import {
   View, Text, Pressable, StyleSheet, ActivityIndicator, FlatList, RefreshControl,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { colors } from "../src/theme";
+import { colors, fonts } from "../src/theme";
 import { acknowledgeOrder, merchantDashboard, type MerchantOrder } from "../src/api";
 import { merchantOrderLabel, placedAgo, waitingForMerchant } from "../src/merchant-orders";
 
@@ -152,7 +152,7 @@ export default function MerchantScreen() {
                 accessibilityRole="button"
               >
                 {busyId === item.id ? (
-                  <ActivityIndicator color="#000" />
+                  <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                   <Text style={styles.buttonLabel}>{next.label}</Text>
                 )}
@@ -170,24 +170,24 @@ const styles = StyleSheet.create({
   centre: { alignItems: "center", justifyContent: "center" },
   content: { padding: 16, gap: 12 },
   header: { gap: 6, marginBottom: 4 },
-  heading: { color: colors.text, fontSize: 22, fontWeight: "700" },
-  pending: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  muted: { color: colors.muted, fontSize: 13 },
-  error: { color: colors.danger, fontSize: 14 },
+  heading: { color: colors.text, fontSize: 22, fontFamily: fonts.bold },
+  pending: { color: colors.muted, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
+  muted: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
+  error: { color: colors.danger, fontSize: 14, fontFamily: fonts.regular },
   card: {
     backgroundColor: colors.surface, borderRadius: 14, padding: 16, gap: 4,
     borderWidth: 1, borderColor: colors.border,
   },
   rowTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  orderId: { color: colors.text, fontSize: 15, fontWeight: "700" },
-  total: { color: colors.primary, fontSize: 17, fontWeight: "700" },
-  paid: { color: colors.primary, fontSize: 13, fontWeight: "600" },
-  unpaid: { color: colors.muted, fontSize: 13 },
-  waiting: { color: "#f5c451", fontSize: 15, fontWeight: "600", lineHeight: 21, marginTop: 6 },
+  orderId: { color: colors.text, fontSize: 15, fontFamily: fonts.bold },
+  total: { color: colors.primary, fontSize: 17, fontFamily: fonts.bold },
+  paid: { color: colors.primary, fontSize: 13, fontFamily: fonts.semibold },
+  unpaid: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
+  waiting: { color: colors.warning, fontSize: 15, lineHeight: 21, marginTop: 6, fontFamily: fonts.semibold },
   button: {
     backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12,
     alignItems: "center", justifyContent: "center", marginTop: 10, minHeight: 48,
   },
   busy: { opacity: 0.7 },
-  buttonLabel: { color: "#000", fontWeight: "700", fontSize: 15 },
+  buttonLabel: { color: colors.onPrimary, fontSize: 15, fontFamily: fonts.bold },
 });

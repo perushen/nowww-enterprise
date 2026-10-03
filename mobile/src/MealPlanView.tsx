@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { colors } from "./theme";
+import { colors, fonts } from "./theme";
 import { PILOT_PROPOSAL_TAG, pilotProposalNote } from "./pilot-proposal";
 import type { NoahPick, NoahPlan } from "./api";
 
@@ -123,29 +123,29 @@ export function MealPlanView({ plan, onPrice, busy }: {
 
 const styles = StyleSheet.create({
   plan: { gap: 10, marginTop: 12 },
-  title: { color: colors.text, fontSize: 17, fontWeight: "700" },
-  sub: { color: colors.muted, fontSize: 12, lineHeight: 17 },
+  title: { color: colors.text, fontSize: 17, fontFamily: fonts.bold },
+  sub: { color: colors.muted, fontSize: 12, lineHeight: 17, fontFamily: fonts.regular },
   recipe: { gap: 6, padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border },
-  recipeTitle: { color: colors.text, fontSize: 15, fontWeight: "700" },
+  recipeTitle: { color: colors.text, fontSize: 15, fontFamily: fonts.bold },
   step: { flexDirection: "row", gap: 6 },
-  stepNumber: { color: colors.muted, fontSize: 14, lineHeight: 20, minWidth: 18 },
-  stepText: { color: colors.text, fontSize: 14, lineHeight: 20, flexShrink: 1 },
-  note: { color: colors.text, fontSize: 12, lineHeight: 17, padding: 10, borderRadius: 10, backgroundColor: colors.surfaceElevated },
+  stepNumber: { color: colors.muted, fontSize: 14, lineHeight: 20, minWidth: 18, fontFamily: fonts.regular },
+  stepText: { color: colors.text, fontSize: 14, lineHeight: 20, flexShrink: 1, fontFamily: fonts.regular },
+  note: { color: colors.text, fontSize: 12, lineHeight: 17, padding: 10, borderRadius: 10, backgroundColor: colors.surfaceElevated, fontFamily: fonts.regular },
   store: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
-  storeName: { color: colors.text, fontSize: 15, fontWeight: "700" },
-  tag: { color: colors.muted, fontSize: 12, fontWeight: "600" },
+  storeName: { color: colors.text, fontSize: 15, fontFamily: fonts.bold },
+  tag: { color: colors.muted, fontSize: 12, fontFamily: fonts.semibold },
   item: { flexDirection: "row", alignItems: "center", gap: 8 },
   itemText: { flex: 1 },
-  itemName: { color: colors.text, fontSize: 14, fontWeight: "600" },
-  itemDetail: { color: colors.muted, fontSize: 12, lineHeight: 16 },
+  itemName: { color: colors.text, fontSize: 14, fontFamily: fonts.semibold },
+  itemDetail: { color: colors.muted, fontSize: 12, lineHeight: 16, fontFamily: fonts.regular },
   stepper: { flexDirection: "row", alignItems: "center", gap: 4 },
   stepperButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: colors.border },
-  stepperText: { color: colors.text, fontSize: 18 },
-  quantity: { color: colors.text, fontSize: 15, minWidth: 22, textAlign: "center" },
-  subtotal: { color: colors.text, fontSize: 14, fontWeight: "700" },
+  stepperText: { color: colors.text, fontSize: 18, fontFamily: fonts.regular },
+  quantity: { color: colors.text, fontSize: 15, minWidth: 22, textAlign: "center", fontFamily: fonts.regular },
+  subtotal: { color: colors.text, fontSize: 14, fontFamily: fonts.bold },
   cta: { marginTop: 4, backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12, alignItems: "center", minHeight: 48, justifyContent: "center" },
   ctaDisabled: { opacity: 0.5 },
-  ctaText: { color: "#000", fontWeight: "700" },
+  ctaText: { color: colors.onPrimary, fontFamily: fonts.bold },
   missing: { gap: 2 },
-  missingTitle: { color: colors.text, fontSize: 13, fontWeight: "700" },
+  missingTitle: { color: colors.text, fontSize: 13, fontFamily: fonts.bold },
 });

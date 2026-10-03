@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import test from "node:test";
+
+/**
+ * The app looks like nowww.co.za.
+ *
+ * It had its own palette -- black with a neon green -- that the website never
+ * had, so the site and the app read as two products. The app's colours now come
+ * from the website's tokens; this holds them there. Both files are read as
+ * text, because the app's theme imports React Native, which Node cannot load.
+ */
+
+const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const theme = readFileSync(new URL("../mobile/src/theme.ts", import.meta.url), "utf8");
+
+function tokens(block: string) {
+  return Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2].toLowerCase()]));
+}
+const light = tokens(css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {"))));
+const darkStart = css.indexOf(':root[data-theme="dark"] {');
+const dark = tokens(css.slice(darkStart, css.indexOf("}", darkStart)));
+
+function palette(name: "LIGHT" | "DARK") {
+  const start = theme.indexOf(`const ${name}`);
+  const block = theme.slice(start, theme.indexOf("};", start));
+  return Object.fromEntries([...block.matchAll(/(\w+): "(#[0-9a-f]{6})"/gi)].map((m) => [m[1], m[2].toLowerCase()]));
+}
+
+/** App key -> website token. */
+const MAP: Record<string, string> = {
+  primary: "accent", primaryDark: "accent-dark", onPrimary: "on-primary",
+  bg: "bg", surface: "surface", surfaceElevated: "surface-elevated",
+  border: "border", borderStrong: "border-strong", text: "text", muted: "text-muted",
+  danger: "danger", warning: "warning", intent: "intent",
+};
+
+test("the app's colours are the website's, in light and in dark", () => {
+  for (const [scheme, site, app] of [["light", light, palette("LIGHT")], ["dark", dark, palette("DARK")]] as const) {
+    for (const [key, token] of Object.entries(MAP)) {
+      assert.ok(site[token], `the website has no --${token} in its ${scheme} theme; the test is reading the wrong block`);
+      assert.equal(app[key], site[token], `${scheme} ${key} is ${app[key]}, the website's --${token} is ${site[token]}`);
+    }
+  }
+});
+
+test("no screen in the app paints its own colours over the theme", () => {
+  const files = [...readdirSync(new URL("../mobile/app", import.meta.url)).map((f) => `mobile/app/${f}`), ...readdirSync(new URL("../mobile/src", import.meta.url)).map((f) => `mobile/src/${f}`)]
+    .filter((f) => /\.tsx?$/.test(f) && !f.endsWith("theme.ts"));
+  const offenders = files.filter((f) => /["'](#[0-9a-f]{3,8}|rgba?\()/i.test(readFileSync(new URL("../" + f, import.meta.url), "utf8")));
+  assert.deepEqual(offenders, [], "a hard-coded colour bypasses the theme");
+});
