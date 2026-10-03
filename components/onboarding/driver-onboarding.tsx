@@ -29,7 +29,7 @@ export function DriverOnboarding() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [city, setCity] = useState("Durban");
+  const [city, setCity] = useState<string>(SA_CITIES[0]);
 
   const [vehicleType, setVehicleType] = useState("go");
   const [make, setMake] = useState("");

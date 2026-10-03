@@ -27,7 +27,7 @@ export function CustomerOnboarding() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [city, setCity] = useState("Durban");
+  const [city, setCity] = useState<string>(SA_CITIES[0]);
   const [suburb, setSuburb] = useState("");
   const [interests, setInterests] = useState<string[]>(["RIDE", "GROCERY"]);
   const [ageConfirm, setAgeConfirm] = useState(false);
