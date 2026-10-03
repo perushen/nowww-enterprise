@@ -17,6 +17,29 @@ export const dynamic = "force-dynamic";
 /** An event still in RECEIVED after this long never finished processing. */
 const STUCK_MS = 15 * 60_000;
 
+/**
+ * recovery.ts records REFUND_REQUESTED with this reason when a store goes quiet
+ * on a paid order. It is an escalation marker -- the order is not cancelled and
+ * nothing is refunded -- so it is not a refund anybody is owed yet.
+ */
+const MERCHANT_TIMEOUT_MARKER = "merchant timeout";
+
+type EventMeta = { reason?: unknown; error?: unknown; providerStatus?: unknown } | null;
+
+function metaOf(value: unknown): EventMeta {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as EventMeta) : null;
+}
+
+/** The one sentence a failed refund left behind, in the order the writers use. */
+function failureReason(metadata: unknown) {
+  const m = metaOf(metadata);
+  if (!m) return null;
+  if (typeof m.reason === "string" && m.reason) return m.reason;
+  if (typeof m.error === "string" && m.error) return m.error;
+  if (typeof m.providerStatus === "string" && m.providerStatus) return `Provider says the refund is ${m.providerStatus}`;
+  return null;
+}
+
 export async function GET(req: Request) {
   const denied = await requireAdminApi(req);
   if (denied) return denied;
@@ -24,7 +47,7 @@ export async function GET(req: Request) {
   try {
     const stuckBefore = new Date(Date.now() - STUCK_MS);
 
-    const [needsReview, failed, stuck, paidBookings, refundedBookings, recent] = await Promise.all([
+    const [needsReview, failed, stuck, paidBookings, refundedBookings, recent, refundRows] = await Promise.all([
       prisma.paymentEvent.findMany({
         where: { status: "NEEDS_REVIEW" },
         orderBy: { receivedAt: "desc" },
@@ -65,7 +88,58 @@ export async function GET(req: Request) {
         orderBy: { receivedAt: "desc" },
         take: 40,
       }),
+      // Every cancelled order still marked paid with no confirmed refund: money
+      // a customer is owed. Not only the ones with a REFUND_REQUESTED event --
+      // a refund that failed before the provider was even asked (a missing
+      // reference, a timeout) leaves only REFUND_FAILED, which the recovery
+      // sweep does not retry, so this is the one place it can be seen.
+      prisma.booking.findMany({
+        where: {
+          status: "CANCELLED",
+          paymentStatus: "PAID",
+          NOT: { events: { some: { event: "REFUND_SUCCEEDED" } } },
+        },
+        orderBy: { lifecycleUpdatedAt: "desc" },
+        take: 100,
+        select: {
+          id: true, type: true, total: true, totalCents: true, currency: true,
+          paymentProvider: true, lifecycleUpdatedAt: true,
+          user: { select: { name: true } },
+          vendor: { select: { businessName: true } },
+          events: {
+            where: { event: { in: ["REFUND_REQUESTED", "REFUND_FAILED"] } },
+            orderBy: { createdAt: "desc" },
+            select: { event: true, metadata: true, createdAt: true },
+          },
+        },
+      }),
     ]);
+
+    // Refunds a customer is owed and has not been confirmed as getting.
+    const refunds = refundRows.flatMap((b) => {
+      const requests = b.events.filter(
+        (e) => e.event === "REFUND_REQUESTED" && metaOf(e.metadata)?.reason !== MERCHANT_TIMEOUT_MARKER,
+      );
+      const lastFailure = b.events.find((e) => e.event === "REFUND_FAILED") ?? null;
+      const reasonFor = requests[0] ? metaOf(requests[0].metadata)?.reason : undefined;
+      return [{
+        bookingId: b.id,
+        type: b.type,
+        amountCents: b.totalCents ?? Math.round(b.total * 100),
+        currency: b.currency,
+        provider: b.paymentProvider,
+        customer: b.user?.name ?? null,
+        merchant: b.vendor?.businessName ?? null,
+        // Never asked for: the cancellation is when it became owed.
+        requestedAt: requests[0]?.createdAt ?? b.lifecycleUpdatedAt,
+        requestReason: typeof reasonFor === "string" ? reasonFor : null,
+        attempts: requests.length,
+        state: lastFailure ? ("failed" as const) : requests.length ? ("pending" as const) : ("not_requested" as const),
+        lastFailure: lastFailure
+          ? { at: lastFailure.createdAt, reason: failureReason(lastFailure.metadata) }
+          : null,
+      }];
+    });
 
     // Paid, but nothing durable says why. Demo settlements and rows that predate
     // event recording land here; so would a payment applied by hand.
@@ -157,13 +231,14 @@ export async function GET(req: Request) {
       missingLedger, ledgerImbalances, centsDrift, lineOverruns,
     };
     const exceptions =
-      needsReview.length + failed.length + stuck.length +
+      needsReview.length + failed.length + stuck.length + refunds.length +
       Object.values(bookings).reduce((sum, list) => sum + list.length, 0);
 
     return jsonOk({
       exceptions,
       events: { needsReview, failed, stuck },
       bookings,
+      refunds,
       recent,
       checkedAt: new Date().toISOString(),
     });
