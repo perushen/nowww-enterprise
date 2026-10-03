@@ -125,7 +125,12 @@ Tell Claude yes or no to each.
 5. **Accept races a location update.** If a General's location update lands
    at the instant they press Accept, Accept can fail with a misleading
    message. Fixing it means changing the claim rule; approve?
-6. **Account deletion in the app.** Required by the App Store and Google
+6. **Collection orders the customer forgets to confirm.** A collection
+   order completes only when the customer taps "I have collected my order".
+   If they forget, it stays at "ready" and the store's money never becomes
+   payable. Let the store mark it handed over (with the customer's code), or
+   auto-complete after a set time?
+7. **Account deletion in the app.** Required by the App Store and Google
    Play before submission. It removes or anonymises a person's data; approve
    the approach (anonymise, keep order records for tax)?
 
