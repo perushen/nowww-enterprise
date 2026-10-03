@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Flame, Package, Plus } from "lucide-react";
 import { formatZar } from "@/lib/utils";
+import { PILOT_PROPOSAL_TAG } from "@/lib/pilot-proposal";
 import type { ExploreMerchant, ExploreProduct } from "@/lib/explore/match";
 import styles from "./merchant-objects.module.css";
 
@@ -37,7 +38,7 @@ export function ProductObject({ product, merchant, onAdd }: { product: ExplorePr
         <strong>{product.name}</strong>
         <Link href={"/merchants/" + encodeURIComponent(merchant.id)}>{merchant.businessName}</Link>
         <span className={styles.productDetail}>
-          {demo ? "Pilot preview · Ordering unavailable" : product.servedHot ? "Served hot" : product.aisle || "Listed by merchant"}
+          {demo ? PILOT_PROPOSAL_TAG : product.servedHot ? "Served hot" : product.aisle || "Listed by merchant"}
           {!demo && typeof merchant.distanceKm === "number" && " · " + merchant.distanceKm + " km away"}
         </span>
       </div>
@@ -46,7 +47,7 @@ export function ProductObject({ product, merchant, onAdd }: { product: ExplorePr
         {(product.priceConfirmed === false || demo) && <small>Indicative price</small>}
       </span>
       {demo ? (
-        <Link className={styles.add} href={"/merchants/" + encodeURIComponent(merchant.id)} aria-label={"View " + product.name + " in " + merchant.businessName + " pilot preview"}><ArrowUpRight size={19} aria-hidden="true" /></Link>
+        <Link className={styles.add} href={"/merchants/" + encodeURIComponent(merchant.id)} aria-label={"View " + product.name + " in " + merchant.businessName + " pilot proposal"}><ArrowUpRight size={19} aria-hidden="true" /></Link>
       ) : (
         <button type="button" className={styles.add} aria-label={"Add " + product.name + " from " + merchant.businessName + " to basket"} onClick={onAdd}>
           <Plus size={19} aria-hidden="true" />

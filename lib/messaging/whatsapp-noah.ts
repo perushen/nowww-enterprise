@@ -2,6 +2,7 @@ import type { MealPlan } from "@/lib/meal-plans";
 import { actionHref } from "@/lib/noah-links";
 import type { SafetyResponse } from "@/lib/safety";
 import { formatZar } from "@/lib/utils";
+import { PILOT_PROPOSAL, pilotProposalNote } from "@/lib/pilot-proposal";
 import { WHATSAPP_REPLY_LIMIT } from "@/lib/messaging/whatsapp";
 
 /**
@@ -70,11 +71,11 @@ export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
     plan.stores.forEach((store, i) => {
       const head = `${plan.stores.length > 1 ? `Store ${i + 1} of ${plan.stores.length}: ` : ""}${store.merchant}`;
       const lines = store.items.map((it) => `• ${it.quantity} × ${it.name} — ${formatZar((it.quantity * it.unitCents) / 100)}${it.halaalNamed ? " (named halaal by the store)" : ""}${it.indicative ? " (price not confirmed)" : ""}`);
-      // A preview store cannot take an order, so it gets no "pay" link.
+      // A pilot proposal cannot take an order, so it gets no "pay" link.
       const close = store.proposalOnly
-        ? `Indicative total ${formatZar(store.subtotalCents / 100)}. ${store.merchant} hasn't joined NOWWW yet and can't take an order here.`
+        ? `Indicative total ${formatZar(store.subtotalCents / 100)}. ${pilotProposalNote(store.merchant)}`
         : `Items ${formatZar(store.subtotalCents / 100)}, before delivery.\nReview and pay: ${site}/merchants/${encodeURIComponent(store.vendorId)}`;
-      sections.push([head + (store.proposalOnly ? " (preview)" : ""), ...lines, close].join("\n"));
+      sections.push([head + (store.proposalOnly ? ` (${PILOT_PROPOSAL.toLowerCase()})` : ""), ...lines, close].join("\n"));
     });
     const missing = plan.missing.filter((m) => !m.optional);
     if (missing.length) sections.push(`Not on NOWWW near you yet: ${missing.map((m) => `${m.item.toLowerCase()} (${m.need})`).join(", ")}.`);
@@ -94,10 +95,10 @@ export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
     sections.push(lines.join("\n"));
 
     const stores = [...new Map(shown.map((p) => [p.vendorId, p])).values()];
-    const preview = stores.filter((p) => p.proposalOnly).map((p) => p.merchant);
+    const proposals = stores.filter((p) => p.proposalOnly).map((p) => p.merchant);
     const orderable = stores.filter((p) => !p.proposalOnly);
-    if (preview.length) {
-      sections.push(`${list(preview)} ${preview.length === 1 ? "is" : "are"} listed as a preview and can't take orders yet.`);
+    if (proposals.length) {
+      sections.push(`${list(proposals)} ${proposals.length === 1 ? "is a pilot proposal" : "are pilot proposals"} and can't take orders yet.`);
     }
     if (orderable.length === 1) {
       sections.push(`Review and pay: ${site}/merchants/${encodeURIComponent(orderable[0].vendorId)}\n${NOT_AN_ORDER}`);

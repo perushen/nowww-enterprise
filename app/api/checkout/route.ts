@@ -93,7 +93,7 @@ const _post = async (req: Request) => {
         provider: "proposal",
         available: [],
         booking: updated,
-        notice: `${vendor.businessName} is listed as a proposal. No card has been charged and nothing will be delivered. The order below is a demonstration of the real flow.`,
+        notice: `${vendor.businessName} is a pilot proposal. No card has been charged and nothing will be delivered. The order below is a demonstration of the real flow.`,
         url: `${appUrl()}/checkout/success?booking_id=${bookingId}&proposal=1&provider=proposal`,
       });
     }

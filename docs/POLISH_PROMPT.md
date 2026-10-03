@@ -52,7 +52,7 @@ once on purpose and watch it fail, then restore.
 ## Phase 0 — baseline (do this first, report the numbers)
 
     npm ci && (cd mobile && npm ci)
-    npm test                 # expect 1059 passing, 0 failing
+    npm test                 # expect 1062 passing, 0 failing
     npm run lint             # expect silence
     npx tsc --noEmit         # expect silence
     npm run typecheck:mobile # expect silence
@@ -167,8 +167,15 @@ is constraint 3. Do not build it without a recorded yes.
    plan …").
 
 Stores that can take an order are always chosen first. A proposal storefront
-only fills what no live store lists, and is shown as a **preview**: prices
-marked indicative, no basket button, no WhatsApp pay link.
+only fills what no live store lists, and is labelled a **pilot proposal**:
+prices marked indicative, no basket button, no WhatsApp pay link.
+
+**One name, everywhere.** A proposal merchant is a "Pilot proposal" on every
+screen and channel — Explore, storefront, Noah, basket, order page, WhatsApp
+and the app. The wording lives in `lib/pilot-proposal.ts` (copied to
+`mobile/src/pilot-proposal.ts`); `tests/pilot-proposal.mts` fails if a retired
+name ("Pilot preview", "Proposal storefront", …) reappears or the copies
+drift. Change the words there, never inline.
 
 **Acceptance prompts.** Run each through `/agent` in Chromium and through
 `noahForWhatsApp`, and check the stated behaviour. Add any that fail to
@@ -191,7 +198,7 @@ marked indicative, no basket button, no WhatsApp pay link.
 1. **The mobile app shows the method as text but not the plan.** The web
    renders stores, quantities and basket buttons; the app shows only the
    reply and the numbered method. Build the plan view in `mobile/app/index.tsx`
-   with the same rules (preview stores get no button). Done when the
+   with the same rules (a pilot proposal gets no button). Done when the
    acceptance prompts render in the app's web build and the screen smoke is
    still 16/16.
 2. **Noah against the live model.** The personality and greeting from PR #20

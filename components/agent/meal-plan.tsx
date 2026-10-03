@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, ChefHat, ShoppingBasket } from "lucide-react";
 import type { MealPlan } from "@/lib/meal-plans";
 import { useSession } from "@/lib/store";
+import { PILOT_PROPOSAL_TAG, pilotProposalNote } from "@/lib/pilot-proposal";
 import { formatZar } from "@/lib/utils";
 
 /**
@@ -17,9 +18,9 @@ import { formatZar } from "@/lib/utils";
  * is named rather than hidden.
  *
  * The method comes first, labelled as general knowledge, then what NOWWW has
- * for it. A preview store (one that has not joined NOWWW) is shown so the plan
- * is complete, with its prices marked indicative and no basket button -- the
- * same rule as its own storefront.
+ * for it. A pilot proposal (a store that has not joined NOWWW) is shown so the
+ * plan is complete, with its prices marked indicative and no basket button --
+ * the same rule as its own storefront.
  */
 export function MealPlanView({ plan }: { plan: MealPlan }) {
   const [quantities, setQuantities] = useState<Record<string, number>>(() =>
@@ -76,7 +77,7 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
           <div key={store.vendorId} className="meal-plan-store">
             <p className="meal-plan-store-head">
               <b>{plan.stores.length > 1 ? `Store ${index + 1} of ${plan.stores.length}: ` : ""}{store.merchant}</b>
-              {store.proposalOnly && <span className="meal-plan-preview">Preview · not on NOWWW yet</span>}
+              {store.proposalOnly && <span className="meal-plan-proposal">{PILOT_PROPOSAL_TAG}</span>}
             </p>
             <ul>
               {store.items.map((item) => (
@@ -97,7 +98,7 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
             </ul>
             <p className="meal-plan-subtotal">Items {formatZar(subtotal / 100)} <small>before delivery, which you’ll see at checkout</small></p>
             {store.proposalOnly ? (
-              <p className="meal-plan-note">{store.merchant} hasn’t joined NOWWW yet, so these prices are indicative and it can’t take an order here.</p>
+              <p className="meal-plan-note">{pilotProposalNote(store.merchant)}</p>
             ) : state === "ok" ? (
               <p role="status" className="meal-plan-added"><Check size={16} aria-hidden /> In your basket. <Link href="/order" className="underline">Review and pay at {store.merchant}</Link></p>
             ) : (

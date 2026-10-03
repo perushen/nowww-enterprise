@@ -21,6 +21,7 @@ import {
   DESSERT_LINES, PRODUCE, RECIPES, STAPLES, timeInWords,
   type Ingredient, type Protein, type Recipe, type RecipeOptions, type Unit,
 } from "@/lib/recipes";
+import { pilotProposalNote } from "@/lib/pilot-proposal";
 
 export type PlanProduct = {
   id: string;
@@ -518,7 +519,7 @@ function commonNotes(stores: MealPlan["stores"], halaal: boolean): string[] {
     notes.push(`This plan uses ${live.length} stores. Each is its own order and payment — NOWWW can't combine stores in one checkout yet.`);
   }
   for (const s of stores.filter((st) => st.proposalOnly)) {
-    notes.push(`${s.merchant} is a preview: it hasn't joined NOWWW yet, its prices are indicative, and it can't be ordered from here.`);
+    notes.push(pilotProposalNote(s.merchant));
   }
   if (stores.some((s) => !s.proposalOnly && s.items.some((i) => i.indicative))) {
     notes.push("Some prices haven't been confirmed by the store yet; you'll see the confirmed total before you pay.");

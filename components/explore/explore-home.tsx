@@ -231,7 +231,7 @@ export function ExploreHome() {
             <section aria-labelledby="near-title">
               <div className="explore-section-title">
                 <h2 id="near-title">{data.browseAll ? "Meet the businesses" : "Explore around you"}</h2>
-                {ready && <span>{merchants.filter((m) => !m.proposalOnly).length} listed · {merchants.filter((m) => m.proposalOnly).length} pilot previews</span>}
+                {ready && <span>{merchants.filter((m) => !m.proposalOnly).length} listed · {merchants.filter((m) => m.proposalOnly).length} pilot proposals</span>}
               </div>
               {data.needsPlace || data.changing ? (
                 <PlacePrompt data={data} />

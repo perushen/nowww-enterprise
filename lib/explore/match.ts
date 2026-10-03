@@ -1,3 +1,4 @@
+import { PILOT_PROPOSAL_TAG } from "@/lib/pilot-proposal";
 import { isAisle } from "@/lib/aisles";
 import { CATEGORIES, categoryById, subcategoryOf, type Category, type Subcategory } from "@/lib/explore/taxonomy";
 
@@ -260,7 +261,7 @@ export function problemFor(query: string): Problem | null {
  * claim is made, because none is known.
  */
 export function relevanceFor(merchant: ExploreMerchant, context: { closestId?: string | null; matches?: number; inWhat?: string }): string {
-  if (merchant.proposalOnly) return "Proposal storefront · ordering unavailable";
+  if (merchant.proposalOnly) return PILOT_PROPOSAL_TAG;
   if (merchant.featured) return "Featured on NOWWW";
   if (context.closestId && context.closestId === merchant.id) return "Closest to you";
   if (context.matches && context.inWhat) return context.matches + (context.matches === 1 ? " item" : " items") + " in " + context.inWhat;

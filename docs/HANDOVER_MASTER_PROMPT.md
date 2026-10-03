@@ -65,7 +65,7 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **1059 tests pass** on 3 October, after PR #20 and the work below (1025 when
+- **1062 tests pass** on 3 October, after PR #20 and the work below (1025 when
   this line was last written; 963 on `main` after #19 merged on 23 September),
   plus the PostgreSQL integration tests.
   `npm test`
@@ -128,8 +128,9 @@ week of 5 October. In short:
   common aisle words mapped).
 - **Noah plans 20 dishes with their method** (`lib/recipes.ts`), several
   dishes in one message, and reads shopping lists line by line. Live stores
-  are chosen before proposal storefronts, which show as previews with no
-  basket button.
+  are chosen before proposal storefronts, which are labelled "Pilot
+  proposal" with no basket button. That one name is now used for every
+  proposal merchant on every screen and channel (`lib/pilot-proposal.ts`).
 - **Discovery loads 3000 products, not 250**, and the model sees what the
   customer named first.
 - **A Food Lover's Market proposal storefront**
@@ -556,7 +557,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 1059 tests, node:test
+    npm test                      # 1062 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -583,7 +584,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 1059 passing, a clean build, and 16/16
+to work here" and confirming you see 1062 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

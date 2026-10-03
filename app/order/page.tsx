@@ -11,6 +11,7 @@ import { useSession, apiFetch } from "@/lib/store";
 import { formatZar } from "@/lib/utils";
 import type { Place } from "@/lib/transport";
 import type { CommerceQuote } from "@/lib/agent-commerce";
+import { PILOT_PROPOSAL } from "@/lib/pilot-proposal";
 
 /**
  * Review and pay for a marketplace basket.
@@ -101,7 +102,7 @@ function ReviewRequest() {
       // Defensive handling if a merchant becomes proposal-only after quotation.
       // A demonstration response is never presented as a placed live order.
       if (payment.mode === "proposal") {
-        setPreviewNotice(payment.notice || "This is a demonstration. No card was charged and nothing will be delivered.");
+        setPreviewNotice(payment.notice || "This merchant is a pilot proposal. No card was charged and nothing will be delivered.");
         return;
       }
       if (typeof payment.url !== "string" || !payment.url) throw new Error("Payment could not be opened");
@@ -119,7 +120,7 @@ function ReviewRequest() {
       <main id="main-content" className="container-app pb-12">
         <div className="confirmation-panel">
           <ShieldCheck size={40} />
-          <h1>Demonstration only</h1>
+          <h1>{PILOT_PROPOSAL}</h1>
           <p>{previewNotice}</p>
           <Link className="action-primary" href="/explore">Back to Explore <ArrowUpRight size={16} /></Link>
         </div>
@@ -133,7 +134,7 @@ function ReviewRequest() {
         <Link className="text-link" href="/explore"><ArrowLeft size={15} /> Back to exploring</Link>
         <h1>A moment to make it yours.</h1>
         <p>{fresh?.quote.proposalOnly ? "Review this pilot catalogue as a demonstration. It cannot create a live order." : "Review your items and delivery details before anything is placed."}</p>
-        <div className="review-steps"><span>01 Choose</span><strong>02 Review</strong>{fresh?.quote.proposalOnly ? <span>Preview only</span> : <><span>03 Approve</span><span>04 Track</span></>}</div>
+        <div className="review-steps"><span>01 Choose</span><strong>02 Review</strong>{fresh?.quote.proposalOnly ? <span>{PILOT_PROPOSAL}</span> : <><span>03 Approve</span><span>04 Track</span></>}</div>
       </div>
 
       <div className="review-layout">
@@ -219,7 +220,7 @@ function ReviewRequest() {
                   {fresh.quote.servedHot && fresh.quote.fulfillment === "delivery" && " · your basket has hot food, and it travels the same road as everything else"}
                 </p>
                 {fresh.quote.proposalOnly ? (
-                  <div className="status-note mt-4" role="note"><ShieldCheck size={20} aria-hidden="true" /><span>Pilot preview only. This quote is illustrative; ordering, payment and delivery are unavailable for this merchant.</span></div>
+                  <div className="status-note mt-4" role="note"><ShieldCheck size={20} aria-hidden="true" /><span>{PILOT_PROPOSAL}. This quote is illustrative; ordering, payment and delivery are unavailable for this merchant.</span></div>
                 ) : (
                   <>
                     {fresh.quote.testMode === true && <p className="text-sm mt-4" role="note">Pilot test checkout. Use test payment details; this is not a live purchase.</p>}

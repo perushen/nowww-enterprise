@@ -762,5 +762,5 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 .meal-plan-recipe ol{margin:0;padding-left:22px;display:grid;gap:6px;font-size:13.5px;line-height:1.5;list-style:decimal}
 .meal-plan-recipe ol li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
 .meal-plan-store-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.meal-plan-preview{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
+.meal-plan-proposal{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
 .meal-plan-missing ul{margin:4px 0 0;padding-left:18px}

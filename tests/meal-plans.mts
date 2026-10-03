@@ -174,7 +174,7 @@ test("a store that can take an order is used first; a preview store only fills w
   assert.equal(by("Firelighters").vendorId, "big", "the preview store did not fill the gap");
   assert.equal(by("Firelighters").proposalOnly, true);
   assert.equal(plan.stores.at(-1)!.proposalOnly, true, "a preview store was listed before a live one");
-  assert.match(plan.notes.join(" "), /is a preview: it hasn't joined NOWWW yet/);
+  assert.match(plan.notes.join(" "), /is a pilot proposal: its prices are indicative/);
 });
 
 test("the cheapest way to cover the need wins, not the cheapest per kilogram", () => {

@@ -5,6 +5,7 @@ import { NoahMark } from "@/components/site/noah-mark";
 import { DeliveryLocation } from "@/components/marketplace/catalogue";
 import { safetyResponse, SAFETY_DISCLAIMER, type SafetyAction } from "@/lib/safety";
 import { useSession } from "@/lib/store";
+import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 import type { ExploreMerchant, ExploreProduct } from "@/lib/explore/match";
 import type { ExploreData } from "@/components/explore/use-explore-data";
 
@@ -21,7 +22,7 @@ export function useAddToBasket() {
   const [announcement, setAnnouncement] = useState("");
   function add(product: ExploreProduct, merchant: ExploreMerchant) {
     if (merchant.proposalOnly) {
-      const message = "This is a proposal storefront. Ordering is not available yet.";
+      const message = PILOT_PROPOSAL_NO_ORDERS;
       useSession.setState({ cartNotice: message });
       setAnnouncement(message);
       return;

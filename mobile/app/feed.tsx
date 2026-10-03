@@ -5,6 +5,7 @@ import {
 import { router, useFocusEffect } from "expo-router";
 import * as Location from "expo-location";
 import { colors } from "../src/theme";
+import { PILOT_PROPOSAL_TAG } from "../src/pilot-proposal";
 import { catalogue, type CatalogueMerchant, type CatalogueProduct } from "../src/api";
 
 /**
@@ -139,6 +140,7 @@ export default function FeedScreen() {
               {item.merchant.businessName}
               {typeof item.merchant.distanceKm === "number" ? ` · ${item.merchant.distanceKm} km` : ""}
             </Text>
+            {item.merchant.proposalOnly ? <Text style={styles.proposal}>{PILOT_PROPOSAL_TAG}</Text> : null}
             <View style={styles.row}>
               <Text style={styles.price}>R {item.product.price.toFixed(2)}</Text>
               {/* A merchant that has not agreed to supply at this price must be
@@ -183,6 +185,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6 },
   price: { color: colors.primary, fontSize: 18, fontWeight: "700" },
   unconfirmed: { color: colors.muted, fontSize: 12 },
+  proposal: { color: colors.muted, fontSize: 12, fontWeight: "600", marginTop: 4 },
   askBtn: {
     margin: 16, minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center",
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,

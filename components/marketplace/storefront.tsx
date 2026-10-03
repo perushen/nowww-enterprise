@@ -6,6 +6,7 @@ import { AppShell } from "@/components/site/app-shell";
 import { useSession } from "@/lib/store";
 import { formatZar } from "@/lib/utils";
 import { aisleOf, presentAisles } from "@/lib/aisles";
+import { PILOT_PROPOSAL_NO_ORDERS, PILOT_PROPOSAL_STOREFRONT, PILOT_PROPOSAL_TAG } from "@/lib/pilot-proposal";
 import { CartSummary } from "@/components/marketplace/catalogue";
 import { MerchantLogo } from "@/components/marketplace/merchant-logo";
 
@@ -89,7 +90,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
 
   function add(product: Product) {
     if (!merchant || merchant.proposalOnly) {
-      setAdded("This is a pilot preview. Ordering is not available.");
+      setAdded(PILOT_PROPOSAL_NO_ORDERS);
       return;
     }
     const result = addToCart({ id: product.id, name: product.name, price: product.price, vendor: merchant.businessName, vendorId: merchant.id, category: product.category });
@@ -157,7 +158,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
             {merchant.productCount} items
           </p>
           {merchant.proposalOnly && (
-            <p role="note" className="storefront-flag"><strong>Pilot preview · Ordering unavailable.</strong> This proposed catalogue is for review. Prices and availability require merchant confirmation; no payment or delivery can be requested here.</p>
+            <p role="note" className="storefront-flag"><strong>{PILOT_PROPOSAL_TAG}.</strong> {PILOT_PROPOSAL_STOREFRONT}</p>
           )}
         </div>
 

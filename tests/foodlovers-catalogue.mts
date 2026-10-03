@@ -62,10 +62,10 @@ test("asked for halaal, every meat line is filled by a product the store names h
   }
 });
 
-test("a proposal store is a preview: shown in full, with every price marked indicative", () => {
+test("a proposal store is a pilot proposal: shown in full, with every price marked indicative", () => {
   const plan = buildMealPlan(readMealRequest("lasagne and malva pudding for 8")!, catalogue);
   assert.equal(plan.stores.length, 1);
   assert.equal(plan.stores[0].proposalOnly, true);
   assert.ok(plan.stores[0].items.every((i) => i.indicative), "an invented price was shown as confirmed");
-  assert.match(plan.notes.join(" "), /preview: it hasn't joined NOWWW yet, its prices are indicative, and it can't be ordered from here/);
+  assert.match(plan.notes.join(" "), /Food Lover's Market is a pilot proposal: its prices are indicative and it can't take orders on NOWWW yet/);
 });
