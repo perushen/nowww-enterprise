@@ -375,7 +375,7 @@ export async function notifyPaymentReceived(opts: {
   const commerce = opts.commerce as { source?: string; vendorId?: string; fulfillment?: string } | null;
   if (commerce?.source === "noah-commerce") {
     const vendor = commerce.vendorId ? await prisma.vendor.findUnique({ where: { id: commerce.vendorId }, select: { userId: true } }) : null;
-    await notifyCustomer({ userId: opts.userId, title: "Order paid", body: "Payment received. Follow merchant preparation and fulfilment in Orders.", type: "PAYMENT_RECEIVED", bookingId: opts.bookingId, href: "/orders" });
+    await notifyCustomer({ userId: opts.userId, title: "Order paid", body: "Payment received. Follow your order here as the store prepares it.", type: "PAYMENT_RECEIVED", bookingId: opts.bookingId, href: `/track/${opts.bookingId}` });
     if (vendor) await createNotification({ userId: vendor.userId, title: "Paid order", body: "A customer has paid. Open your merchant portal to prepare their items.", type: "ORDER_PAID", data: { bookingId: opts.bookingId, href: "/merchant" } });
     return;
   }

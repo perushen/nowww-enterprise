@@ -351,7 +351,7 @@ async function flagMerchantTimeouts(take = 50) {
       await notifyCustomer({
         userId: booking.userId,
         bookingId: booking.id,
-        href: "/orders",
+        href: `/track/${booking.id}`,
         title: "Your store is taking longer than usual",
         body: "The store hasn't started your order yet. We've asked them and are following up. You can cancel for a refund while it hasn't started.",
         type: "MERCHANT_OVERDUE",

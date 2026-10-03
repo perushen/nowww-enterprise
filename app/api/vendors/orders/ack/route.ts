@@ -26,7 +26,7 @@ export async function POST(req:Request){
   if(!changed.count)return jsonError("Payment or order status changed. Refresh and try again.",409);
   await recordBookingEvent({bookingId:booking.id,event:ready?"MERCHANT_READY":"MERCHANT_PREPARING",actorType:"MERCHANT",actorId:vendor.id,previousState:booking.merchantStatus,nextState:to,metadata:{fulfillment:booking.fulfillment}});
   if(ready&&!collection)await recordBookingEvent({bookingId:booking.id,event:"DISPATCH_OPENED",actorType:"SYSTEM",previousState:"HELD",nextState:"DISPATCHABLE"});
-  await notifyCustomer({userId:booking.userId,bookingId:booking.id,href:"/orders",title:ready?(collection?"Ready for collection":"Order ready for pickup"):"Store preparing your order",body:ready?(collection?"Your order is ready to collect.":"Your merchant is ready. A nearby General can now accept the delivery."):`${vendor.businessName} is preparing your items.`,type:ready?"MERCHANT_READY":"MERCHANT_ACCEPTED"});
+  await notifyCustomer({userId:booking.userId,bookingId:booking.id,href:`/track/${booking.id}`,title:ready?(collection?"Ready for collection":"Order ready for pickup"):"Store preparing your order",body:ready?(collection?"Your order is ready to collect.":"Your merchant is ready. A nearby General can now accept the delivery."):`${vendor.businessName} is preparing your items.`,type:ready?"MERCHANT_READY":"MERCHANT_ACCEPTED"});
   if(ready&&!collection)await notifyOnlineDrivers({bookingId:booking.id,type:booking.type,total:booking.total});
   return jsonOk({ok:true});
  }catch{return jsonError("Could not update order",400);}
