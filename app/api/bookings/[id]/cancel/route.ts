@@ -66,7 +66,10 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
   const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
   await closeChatsForBooking(id,"order cancelled");
   const {notifyBookingLifecycle}=await import("@/lib/notifications");
-  await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type});
+  // The General driving to it is told too: without their id the job simply
+  // vanished from their screen on the way to the store.
+  const driverUserId=booking.driverId?(await prisma.driver.findUnique({where:{id:booking.driverId},select:{userId:true}}))?.userId:undefined;
+  await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId});
   return jsonOk({booking:await prisma.booking.findUnique({where:{id}})});
  }catch(e){return jsonError(getErrorMessage(e,"We could not cancel that. Refresh and check its current status."),409);}
 }
