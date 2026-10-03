@@ -31,6 +31,7 @@ const LIGHT = {
   dangerBorder: "rgba(171,50,58,0.3)",
   warning: "#805811",
   intent: "#edf5f4",
+  intentInput: "#ffffff",
 };
 
 const DARK: typeof LIGHT = {
@@ -50,11 +51,37 @@ const DARK: typeof LIGHT = {
   dangerBorder: "rgba(255,165,168,0.3)",
   warning: "#e6c488",
   intent: "#1c2b30",
+  intentInput: "#151e24",
+};
+
+/**
+ * The site's "material" surfaces: the sculpted icon tiles in the bottom bar and
+ * beside Noah, and the frosted header and dock (app/globals.css --material-*,
+ * --icon-*). React Native has no gradients or inset shadows without extra
+ * libraries, so a tile is drawn as its face, a lighter rim and a darker lip
+ * underneath -- the same three colours the site's CSS mixes.
+ */
+const LIGHT_MATERIAL = {
+  rim: "rgba(255,255,255,0.78)",
+  shade: "rgba(28,40,50,0.12)",
+  shadow: "rgba(24,34,44,0.13)",
+  iconFront: "#e0f2ee",
+  iconEdge: "#94beb7",
+  iconInk: "#146b62",
+};
+const DARK_MATERIAL: typeof LIGHT_MATERIAL = {
+  rim: "rgba(240,247,255,0.16)",
+  shade: "rgba(0,0,0,0.32)",
+  shadow: "rgba(0,0,0,0.38)",
+  iconFront: "#345e59",
+  iconEdge: "#183531",
+  iconInk: "#bef7ec",
 };
 
 export const scheme: "light" | "dark" = Appearance.getColorScheme() === "dark" ? "dark" : "light";
 
 export const colors = scheme === "dark" ? DARK : LIGHT;
+export const material = scheme === "dark" ? DARK_MATERIAL : LIGHT_MATERIAL;
 
 /** Exported for the test that holds the app to the website's tokens. */
 export const palettes = { light: LIGHT, dark: DARK };

@@ -1,9 +1,9 @@
-import { Link, Tabs } from "expo-router";
-import { Pressable } from "react-native";
+import { Tabs } from "expo-router";
+import { Text } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
-import { colors, fonts, scheme } from "../src/theme";
-import { Logo } from "../src/Logo";
+import { Feather } from "@expo/vector-icons";
+import { colors, fonts, material, scheme } from "../src/theme";
+import { AppHeader, Tile } from "../src/chrome";
 import { useFonts } from "@expo-google-fonts/outfit/useFonts";
 import { Outfit_400Regular } from "@expo-google-fonts/outfit/400Regular";
 import { Outfit_500Medium } from "@expo-google-fonts/outfit/500Medium";
@@ -40,58 +40,48 @@ export default function RootLayout() {
     <>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Tabs
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.bg },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontFamily: fonts.semibold },
-          headerShadowVisible: false,
-          tabBarLabelStyle: { fontFamily: fonts.medium },
+        screenOptions={({ route }) => ({
+          /**
+           * nowww.co.za's chrome: a floating header bar with the wordmark
+           * (the page's title on inner screens) and a floating dock of
+           * sculpted icon tiles, in the site's order and words. The dock
+           * floats, so every screen keeps room for it at the bottom.
+           *
+           * Five tabs: nine collapse into "More" on iOS and crowd Android
+           * under the 48pt a target needs. Account lives in the header.
+           */
+          header: ({ options }) => (
+            <AppHeader title={route.name === "index" ? undefined : String(options.title ?? "")} />
+          ),
+          sceneStyle: { backgroundColor: colors.bg, paddingBottom: 92 },
           tabBarStyle: {
+            position: "absolute",
+            bottom: 12,
+            marginHorizontal: 22,
+            height: 76,
+            paddingTop: 7,
+            paddingBottom: 7,
+            paddingHorizontal: 7,
+            borderRadius: 24,
             backgroundColor: colors.surface,
-            borderTopColor: colors.border,
-            height: 60,
-            paddingBottom: 8,
-            paddingTop: 6,
+            borderTopWidth: 1,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderTopColor: material.rim,
+            shadowColor: material.shadow,
+            shadowOpacity: 1,
+            shadowRadius: 15,
+            shadowOffset: { width: 0, height: 10 },
+            elevation: 8,
           },
+          tabBarItemStyle: { borderRadius: 17, overflow: "hidden", marginHorizontal: 2, paddingTop: 4 },
+          tabBarActiveBackgroundColor: colors.intent,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.muted,
-          sceneStyle: { backgroundColor: colors.bg },
-          /**
-           * Five tabs.
-           *
-           * There were nine, which iOS collapses into "More" -- hiding four of
-           * them behind a list most people never open -- and which Android
-           * simply crowds: on a 390pt screen nine tabs are about 43pt each,
-           * under the 48pt that makes a target reliably hittable.
-           *
-           * The four that left are not gone. Offers has nothing running, Track
-           * needs an order to track, and the General's job screen belongs to
-           * people who have one -- none of them is a destination somebody
-           * reaches by browsing, and every one is still routable from where it
-           * makes sense.
-           */
-          /**
-           * Account lives in the header rather than the tab bar.
-           *
-           * There are already nine tabs. On a 390pt phone a tenth leaves each
-           * one about 39pt wide, under the 48pt that makes a target reliably
-           * hittable -- so adding it to the bar would have made every tab
-           * harder to hit in order to reach one screen. A header icon is on
-           * every screen and costs the bar nothing.
-           */
-          headerRight: () => (
-            <Link href="/account" asChild>
-              <Pressable
-                hitSlop={12}
-                style={{ paddingHorizontal: 16 }}
-                accessibilityRole="button"
-                accessibilityLabel="Your account"
-              >
-                <Ionicons name="person-circle-outline" size={28} color={colors.text} />
-              </Pressable>
-            </Link>
+          tabBarLabel: ({ focused, children }) => (
+            <Text style={{ fontSize: 10, marginTop: 6, color: focused ? colors.primary : colors.muted, fontFamily: fonts.medium }}>{children}</Text>
           ),
-        }}
+        })}
       >
         <Tabs.Screen
           name="rewards"
@@ -145,19 +135,17 @@ export default function RootLayout() {
           name="index"
           options={{
             title: "Home",
-            // The site's header is its wordmark; so is the app's front door.
-            headerTitle: () => <Logo height={26} />,
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="home" size={size} color={color} />
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><Feather name="home" size={19} color={focused ? material.iconInk : colors.text} /></Tile>
             ),
           }}
         />
         <Tabs.Screen
           name="feed"
           options={{
-            title: "Feed",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="restaurant" size={size} color={color} />
+            title: "Explore",
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><Feather name="compass" size={19} color={focused ? material.iconInk : colors.text} /></Tile>
             ),
           }}
         />
@@ -165,8 +153,8 @@ export default function RootLayout() {
           name="ride"
           options={{
             title: "Ride",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="car" size={size} color={color} />
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><Feather name="navigation" size={19} color={focused ? material.iconInk : colors.text} /></Tile>
             ),
           }}
         />
@@ -179,11 +167,20 @@ export default function RootLayout() {
           }}
         />
         <Tabs.Screen
+          name="messages"
+          options={{
+            title: "Messages",
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><Feather name="message-square" size={19} color={focused ? material.iconInk : colors.text} /></Tile>
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="orders"
           options={{
             title: "Orders",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="receipt" size={size} color={color} />
+            tabBarIcon: ({ focused }) => (
+              <Tile active={focused}><Feather name="list" size={19} color={focused ? material.iconInk : colors.text} /></Tile>
             ),
           }}
         />
@@ -201,15 +198,6 @@ export default function RootLayout() {
             title: "General",
             // Only Generals have a job screen. A customer seeing a tab for it is confusing, and it is reached from Your account.
             href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="messages"
-          options={{
-            title: "Messages",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="chatbubbles" size={size} color={color} />
-            ),
           }}
         />
         {/* One thread is opened from the inbox or from a notification, so it is a

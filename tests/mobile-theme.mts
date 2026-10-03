@@ -32,7 +32,7 @@ const MAP: Record<string, string> = {
   primary: "accent", primaryDark: "accent-dark", onPrimary: "on-primary",
   bg: "bg", surface: "surface", surfaceElevated: "surface-elevated",
   border: "border", borderStrong: "border-strong", text: "text", muted: "text-muted",
-  danger: "danger", warning: "warning", intent: "intent",
+  danger: "danger", warning: "warning", intent: "intent", intentInput: "intent-input",
 };
 
 test("the app's colours are the website's, in light and in dark", () => {
@@ -49,4 +49,13 @@ test("no screen in the app paints its own colours over the theme", () => {
     .filter((f) => /\.tsx?$/.test(f) && !f.endsWith("theme.ts"));
   const offenders = files.filter((f) => /["'](#[0-9a-f]{3,8}|rgba?\()/i.test(readFileSync(new URL("../" + f, import.meta.url), "utf8")));
   assert.deepEqual(offenders, [], "a hard-coded colour bypasses the theme");
+});
+
+test("the app greets and suggests exactly as the website does", () => {
+  // The app cannot import from outside mobile/, so it keeps a copy of the
+  // site's time-of-day greeting and suggestions. Edit lib/context.ts and copy it.
+  assert.equal(
+    readFileSync(new URL("../mobile/src/context.ts", import.meta.url), "utf8"),
+    readFileSync(new URL("../lib/context.ts", import.meta.url), "utf8"),
+  );
 });

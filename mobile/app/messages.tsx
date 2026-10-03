@@ -71,7 +71,7 @@ export default function MessagesScreen() {
   if (signedOut) {
     return (
       <View style={styles.centre}>
-        <Text style={styles.muted}>Sign in on the General tab to read your messages.</Text>
+        <Text style={styles.muted}>Sign in from Your account (top right) to read your messages.</Text>
       </View>
     );
   }
