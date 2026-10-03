@@ -26,7 +26,7 @@ export function POST() {
 
 /**
  * List bookings (enterprise-scoped):
- * - Admin / public-admin: all bookings (OTP stripped)
+ * - Admin (role ADMIN, ADMIN_EMAILS operator, or public-admin demo): all bookings (OTP stripped)
  * - Signed-in user: own bookings only (OTP kept for active handover)
  * - Anonymous: empty list
  */
@@ -39,15 +39,14 @@ export async function GET(req: Request) {
   try {
     const identity = await resolveIdentity(req);
 
-    // Signed-in platform admin always sees all (OTP stripped)
-    if (identity?.role === "ADMIN") {
-      const bookings = await listBookings(take, { includeOtp: false });
-      return jsonOk({ bookings, scope: "admin" });
-    }
-
-    // Explicit public-admin demo mode (local / ENTERPRISE_DEMO only)
-    const admin = await getAdminSession(req);
-    if (admin.ok && admin.reason === "public_admin") {
+    // Anyone the admin guard admits sees all (OTP stripped): a platform ADMIN,
+    // public-admin demo mode, and -- the case this used to miss -- a production
+    // operator named in ADMIN_EMAILS whose account role is still USER. That
+    // operator got {ok:true} with no reason, fell through to "self", and
+    // /admin/orders showed them only their own orders. The same decision as
+    // requireAdminApi, so the orders screen and every other admin route agree.
+    const admin = identity?.role === "ADMIN" ? { ok: true } : await getAdminSession(req);
+    if (admin.ok) {
       const bookings = await listBookings(take, { includeOtp: false });
       return jsonOk({ bookings, scope: "admin" });
     }
