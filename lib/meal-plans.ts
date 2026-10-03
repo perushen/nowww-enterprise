@@ -641,5 +641,5 @@ export function planSummary(plan: MealPlan) {
   const where = plan.stores.length === 1 ? plan.stores[0].merchant : `${plan.stores.length} stores`;
   return `${plan.title}. I found ${found} of the things you'll need at ${where}` +
     (required ? `; ${required} ${required === 1 ? "isn't" : "aren't"} listed.` : ".") +
-    (live.length ? " Check the quantities, then put each store's items in your basket." : " Here's the method, and what it would cost; none of these stores can take an order here yet.");
+    (live.length ? " Check the quantities, then put each store's items in your basket." : " The prices are indicative: none of these stores can take an order here yet.");
 }

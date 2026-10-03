@@ -13,7 +13,7 @@ import test from "node:test";
 
 const { FOODLOVERS_ITEMS } = await import("../scripts/foodlovers-catalogue");
 const { RECIPES } = await import("../lib/recipes");
-const { buildMealPlan, readMealRequest } = await import("../lib/meal-plans");
+const { buildMealPlan, planSummary, readMealRequest } = await import("../lib/meal-plans");
 const { isAisle } = await import("../lib/aisles");
 
 const catalogue = FOODLOVERS_ITEMS.map((i) => ({
@@ -68,4 +68,8 @@ test("a proposal store is a pilot proposal: shown in full, with every price mark
   assert.equal(plan.stores[0].proposalOnly, true);
   assert.ok(plan.stores[0].items.every((i) => i.indicative), "an invented price was shown as confirmed");
   assert.match(plan.notes.join(" "), /Food Lover's Market is a pilot proposal: its prices are indicative and it can't take orders on NOWWW yet/);
+  // Noah prefixes "Here's how to make it" when asked for a method; the
+  // summary must not say "Here's" a second time.
+  assert.doesNotMatch(planSummary(plan), /Here's/);
+  assert.match(planSummary(plan), /none of these stores can take an order here yet\.$/);
 });
