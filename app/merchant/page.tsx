@@ -137,7 +137,7 @@ function MerchantDashboard() {
 
   // The orders that need the merchant now, first on the page and in the tab.
   const waiting = demand.filter(waitingForMerchant);
-  useArrivalChime(waiting.map((d) => d.id));
+  useArrivalChime(waiting.map((d) => d.id), vendor !== null);
 
   const allowedCategories = Object.keys(MERCHANT_CATEGORIES).filter(c => vendor?.services.includes(MERCHANT_CATEGORIES[c as keyof typeof MERCHANT_CATEGORIES]));
   const selectedCategory = allowedCategories.includes(category) ? category : allowedCategories[0] || "";

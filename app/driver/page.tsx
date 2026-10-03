@@ -87,6 +87,7 @@ function DriverDashboard() {
     bookings?: Job[];
   } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobsLoaded, setJobsLoaded] = useState(false);
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [alerts, setAlerts] = useState<Notif[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +114,7 @@ function DriverDashboard() {
       else setError(meData.error || "Not onboarded");
 
       const jData = await j.json();
-      if (j.ok) setJobs(jData.jobs || []);
+      if (j.ok) { setJobs(jData.jobs || []); setJobsLoaded(true); }
 
       const eData = await e.json();
       if (e.ok) setEarnings(eData.earnings);
@@ -203,7 +204,7 @@ function DriverDashboard() {
   },[signedIn,driverStatus]);
 
   // A new job chimes, so a General does not have to watch the list.
-  useArrivalChime(jobs.filter(j=>j.claimable!==false).map(j=>j.id));
+  useArrivalChime(jobs.filter(j=>j.claimable!==false).map(j=>j.id), jobsLoaded);
 
   // The offer countdown ticks only while an offer is on screen.
   const [now,setNow]=useState(()=>Date.now());
@@ -245,7 +246,9 @@ function DriverDashboard() {
     setBusy(true);
     setError(null);
     try {
-      if (action !== "decline" && action !== "cancel") await sendFreshFix(gpsLastSent);
+      // Not before accept: the offer clock is running, and the feed already
+      // required a fresh fix to show the job at all.
+      if (action === "start" || action === "arrive" || action === "complete") await sendFreshFix(gpsLastSent);
       const res = await apiFetch("/api/drivers/jobs", {
         method: "POST",
         body: JSON.stringify({
@@ -643,7 +646,9 @@ async function sendFreshFix(lastSent: { current: number }) {
   if (Date.now() - lastSent.current < 10000 || !navigator.geolocation) return;
   try {
     const position = await new Promise<GeolocationPosition>((resolve, reject) =>
-      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }));
+      // Short: alongside the page's own watch this can stall in Chromium, and
+      // a General at the door should not wait on it. A fix up to 10s old will do.
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 3000, maximumAge: 10000 }));
     lastSent.current = Date.now();
     await apiFetch("/api/drivers/me", { method: "PATCH", body: JSON.stringify({ currentLat: position.coords.latitude, currentLng: position.coords.longitude, accuracy: position.coords.accuracy }) });
   } catch { /* the server says why if it still cannot act */ }

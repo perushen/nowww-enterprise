@@ -53,18 +53,21 @@ export function chime() {
 
 /**
  * Chime when an id appears that was not there before. The first list loaded
- * is what was already waiting, and is not announced again.
+ * is what was already waiting, and is not announced again: `loaded` says when
+ * that first list has arrived, because the page starts with an empty one and
+ * seeding from that announced everything already waiting.
  */
-export function useArrivalChime(ids: string[]) {
+export function useArrivalChime(ids: string[], loaded: boolean) {
   const seen = useRef<Set<string> | null>(null);
   const key = ids.join(",");
   useEffect(() => {
+    if (!loaded) return;
     const current = key ? key.split(",") : [];
     if (seen.current === null) { seen.current = new Set(current); return; }
     const fresh = current.some((id) => !seen.current!.has(id));
     for (const id of current) seen.current.add(id);
     if (fresh) chime();
-  }, [key]);
+  }, [key, loaded]);
 }
 
 /** The one tap that unlocks the chime and asks for push. */
