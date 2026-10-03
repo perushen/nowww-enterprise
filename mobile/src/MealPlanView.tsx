@@ -16,6 +16,11 @@ import type { NoahPick, NoahPlan } from "./api";
  * Nothing is ordered here. "Price these items" hands the store's items to the
  * screen's own price-then-confirm flow, so the server sets the price and the
  * customer says yes to it before anything is placed.
+ *
+ * An item whose price the store has not confirmed stays in the plan, marked,
+ * and is left out of what is priced: the server refuses to confirm any basket
+ * that holds one (lib/agent-commerce.ts), so including it only led to a
+ * refusal after the customer had already said yes.
  */
 export function MealPlanView({ plan, onPrice, busy }: {
   plan: NoahPlan;
@@ -57,8 +62,10 @@ export function MealPlanView({ plan, onPrice, busy }: {
       ))}
 
       {plan.stores.map((store, index) => {
-        const chosen = store.items.filter((i) => (quantities[i.productId] ?? 0) > 0);
-        const subtotal = chosen.reduce((sum, i) => sum + quantities[i.productId] * i.unitCents, 0);
+        const wanted = store.items.filter((i) => (quantities[i.productId] ?? 0) > 0);
+        const chosen = wanted.filter((i) => !i.indicative);
+        const unconfirmed = wanted.length - chosen.length;
+        const subtotal = wanted.reduce((sum, i) => sum + quantities[i.productId] * i.unitCents, 0);
         return (
           <View key={store.vendorId} style={styles.store}>
             <Text style={styles.storeName}>
@@ -91,6 +98,12 @@ export function MealPlanView({ plan, onPrice, busy }: {
             {store.proposalOnly ? (
               <Text style={styles.note}>{pilotProposalNote(store.merchant)}</Text>
             ) : (
+              <>
+              {unconfirmed ? (
+                <Text style={styles.note}>
+                  {unconfirmed === 1 ? "One item's price is" : `${unconfirmed} items' prices are`} not confirmed by {store.merchant} yet, so {unconfirmed === 1 ? "it is" : "they are"} left out of what you can order.
+                </Text>
+              ) : null}
               <Pressable
                 style={[styles.cta, (!chosen.length || busy) && styles.ctaDisabled]}
                 disabled={!chosen.length || busy}
@@ -99,6 +112,7 @@ export function MealPlanView({ plan, onPrice, busy }: {
               >
                 <Text style={styles.ctaText}>Price {chosen.length === 1 ? "this item" : `these ${chosen.length} items`}</Text>
               </Pressable>
+              </>
             )}
           </View>
         );

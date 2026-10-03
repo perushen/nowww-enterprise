@@ -3,8 +3,8 @@ import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { colors, fonts } from "./theme";
 import { MealPlanView } from "./MealPlanView";
-import { PILOT_PROPOSAL_TAG } from "./pilot-proposal";
-import type { NoahAction, NoahProposal } from "./api";
+import { PILOT_PROPOSAL_NO_ORDERS, PILOT_PROPOSAL_TAG } from "./pilot-proposal";
+import type { NoahAction, NoahProduct, NoahProposal } from "./api";
 import type { Noah } from "./useNoah";
 
 /**
@@ -30,9 +30,30 @@ function openAction(action: NoahAction) {
   }
 }
 
+/**
+ * Whether a product can become an order. The server refuses to confirm a
+ * basket from a pilot proposal, or with a price the store has not confirmed
+ * (lib/agent-commerce.ts), so neither is offered here.
+ */
+function orderable(p: NoahProduct) {
+  return !p.proposalOnly && p.priceConfirmed !== false;
+}
+
+/** The server's own words for why a priced basket cannot be ordered. */
+const UNCONFIRMED_PRICE =
+  "This store hasn't confirmed one of these prices yet, so it can't be ordered. Remove it or try again later.";
+
 export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahProposal; turn: number; noah: Noah; latest: boolean }) {
   const quote = noah.quote?.turn === turn ? noah.quote.quote : null;
   const actions = (proposal.actions ?? []).filter((a) => a.type !== "DELIVERY");
+  // Noah's picks are offered as a basket only when every one of them can be
+  // ordered. A pick that is not among the listed products is left to the
+  // server to judge, as it always is at quote and confirm.
+  const byId = new Map(proposal.products.map((p) => [p.id, p]));
+  const picksOrderable = (proposal.picks ?? []).every((pick) => {
+    const product = byId.get(pick.productId);
+    return !product || orderable(product);
+  });
   return (
     <View>
       {/* A plan shows its own method, step by step, so it is not shown twice. */}
@@ -85,8 +106,9 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
                   {p.priceConfirmed === false ? " (indicative)" : ""}
                 </Text>
                 {/* Without Noah's picks, each product can be priced on its own.
-                    Never from a pilot proposal, which cannot take an order. */}
-                {!proposal.picks?.length && !p.proposalOnly ? (
+                    Never from a pilot proposal, which cannot take an order,
+                    nor at a price its store has not confirmed. */}
+                {!proposal.picks?.length && orderable(p) ? (
                   <Pressable
                     style={styles.pickButton}
                     onPress={() => void noah.price(turn, [{ productId: p.id, quantity: 1 }])}
@@ -130,17 +152,30 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
         <>
           <Text style={[styles.cardLabel, styles.quoteLabel]}>{quote.merchant} · collection</Text>
           <Text style={styles.total}>R {(quote.totalCents / 100).toFixed(2)}</Text>
-          <Pressable style={styles.cta} onPress={() => void noah.place()} disabled={noah.loading} accessibilityRole="button">
-            {noah.loading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.ctaText}>Place this order</Text>}
-          </Pressable>
+          {quote.proposalOnly || quote.indicativePricing ? (
+            // Said before anyone presses anything: confirming would be refused.
+            <Text style={[styles.result, styles.refusal]} accessibilityRole="alert">
+              {quote.proposalOnly ? PILOT_PROPOSAL_NO_ORDERS : UNCONFIRMED_PRICE}
+            </Text>
+          ) : (
+            <Pressable style={styles.cta} onPress={() => void noah.place()} disabled={noah.loading} accessibilityRole="button">
+              {noah.loading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.ctaText}>Place this order</Text>}
+            </Pressable>
+          )}
           <Pressable style={styles.secondary} onPress={noah.decline} accessibilityRole="button">
             <Text style={styles.secondaryText}>Not this</Text>
           </Pressable>
         </>
-      ) : proposal.picks?.length ? (
+      ) : proposal.picks?.length && picksOrderable ? (
         <Pressable style={styles.cta} onPress={() => void noah.price(turn, proposal.picks)} disabled={noah.loading} accessibilityRole="button">
           {noah.loading && latest ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.ctaText}>Price this basket</Text>}
         </Pressable>
+      ) : proposal.picks?.length ? (
+        // Noah found the items, but at least one cannot be ordered: say why
+        // rather than leave the basket without a button and no reason.
+        <Text style={[styles.result, styles.refusal]}>
+          {proposal.picks.some((pick) => byId.get(pick.productId)?.proposalOnly) ? PILOT_PROPOSAL_NO_ORDERS : UNCONFIRMED_PRICE}
+        </Text>
       ) : proposal.needsClarification && !actions.length ? (
         <Text style={[styles.cardLabel, styles.quoteLabel]}>Tell Noah a bit more and he will put a basket together.</Text>
       ) : null}
@@ -176,6 +211,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
   },
   quoteLabel: { marginTop: 14 },
+  refusal: { marginTop: 10, color: colors.warning },
   result: { color: colors.text, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
   knowledge: { marginBottom: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border },
   knowledgeNote: { color: colors.muted, fontSize: 12, marginBottom: 6, fontFamily: fonts.regular },
