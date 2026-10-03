@@ -540,14 +540,24 @@ function DriverDashboard() {
                           {j.type==="RIDE"?"Complete ride":"Verify delivery & complete"}
                         </Button>
                       )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void jobAction(j.id, "cancel")}
-                      >
-                        Cancel
-                      </Button>
+                      {/* Releasing a job is only allowed before it starts; once it
+                          has, the server refuses and support has to step in, so
+                          the button that could only fail is replaced by the way
+                          that works. */}
+                      {j.status === "ASSIGNED" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => void jobAction(j.id, "cancel")}
+                        >
+                          Release job
+                        </Button>
+                      ) : (
+                        <Link href="/support">
+                          <Button size="sm" variant="outline">Problem? Contact support</Button>
+                        </Link>
+                      )}
                       <Link href={`/track/${j.id}`}>
                         <Button size="sm" variant="ghost">
                           Map
