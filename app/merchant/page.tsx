@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { useSession, apiFetch } from "@/lib/store";
 import { ConfirmPrices } from "@/components/merchant/confirm-prices";
+import { MerchantPayouts } from "@/components/merchant/payouts";
 import { ArrivalAlerts, useArrivalChime } from "@/components/portal/arrival-alerts";
 import { MERCHANT_CATEGORIES, MAX_DESCRIPTION } from "@/lib/merchant-validation";
 import { AISLES } from "@/lib/aisles";
@@ -353,6 +354,7 @@ function MerchantDashboard() {
           <p className="mt-3 text-sm text-muted">New products start hidden. Publish only after checking names, prices and availability.</p>
         </section>
         <ConfirmPrices products={(vendor?.products ?? []).filter((p) => p.priceConfirmed === false)} onDone={refresh} />
+        {!vendor?.proposalOnly && <MerchantPayouts />}
         {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
         <section className="card-surface p-5">
           <h2 className="mb-1 text-lg font-semibold">Import your catalogue</h2>

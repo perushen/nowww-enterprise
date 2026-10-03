@@ -59,7 +59,8 @@ Object.assign(globalThis, {
       findFirst: async ({ where }: { where: Row }) => users.find((u) => u.supabaseId === where.supabaseId) ?? null,
     },
     vendor: {
-      findUnique: async ({ where }: { where: Row }) => vendors.find((v) => v.id === where.id) ?? null,
+      findUnique: async ({ where }: { where: Row }) =>
+        vendors.find((v) => (where.id !== undefined && v.id === where.id) || (where.userId !== undefined && v.userId === where.userId)) ?? null,
       findMany: async () => vendors,
     },
     driver: {
@@ -896,4 +897,25 @@ test("a provider that cannot be reached does not bolt the hatch shut", async () 
   }));
   assert.equal(res.status, 200, "a hatch a provider outage can close is not a hatch");
   assert.equal(payouts[0].status, "REVERSED");
+});
+
+const storeRoute = await import("../app/api/vendors/payouts/route");
+const asStore = (user?: string) => storeRoute.GET(new Request("https://nowww.invalid/api/vendors/payouts", { headers: user ? { "x-nowww-user-id": user } : {} }));
+
+test("a store sees its own payout balance and payouts, and nobody else's", async () => {
+  reset();
+  payouts.push(
+    { id: "mine", recipient: "MERCHANT", vendorId: "ven1", amountCents: 20_000, currency: "zar", status: "RECORDED", paidAt: new Date(), reference: "EFT-MINE" },
+    { id: "theirs", recipient: "MERCHANT", vendorId: "ven2", amountCents: 99_000, currency: "zar", status: "RECORDED", paidAt: new Date(), reference: "EFT-THEIRS" },
+  );
+  const res = await asStore("shopowner");
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.balance.paidCents, 20_000);
+  assert.equal(body.balance.readyCents, 30_000, "R500 allocated less R200 paid");
+  assert.deepEqual(body.recent.map((p: Row) => p.reference), ["EFT-MINE"]);
+  assert.equal(JSON.stringify(body).includes("recordedById"), false);
+
+  assert.equal((await asStore("nosy")).status, 403, "a customer sees no store's money");
+  assert.equal((await asStore()).status, 401);
 });
