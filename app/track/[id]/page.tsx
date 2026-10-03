@@ -25,6 +25,7 @@ import { asPlace, formatRelative } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { apiFetch, useSession } from "@/lib/store";
 import { GENERAL_MEANS } from "@/lib/terms";
+import { customerOrderLine } from "@/lib/customer-order-status";
 
 type Booking = {
   id: string;
@@ -36,6 +37,9 @@ type Booking = {
   pickup?: unknown;
   dropoff?: unknown;
   otpCode?: string | null; pickupCode?:string|null; vendorId?:string|null; merchantStatus?:string;
+  fulfillment?: string | null;
+  /** Derived by the server: paid, the store has not started, and its window has passed. */
+  merchantOverdue?: boolean;
   aiAgentLog?:{route?:{geometry?:{coordinates:[number,number][]}}};
   otpVerified?: boolean;
   driver?: {
@@ -54,11 +58,31 @@ const TIMELINE = [
   { key: "COMPLETED", label: "Completed" },
 ] as const;
 
-function timelineIndex(status: string) {
+/**
+ * A collection order never has a General. The store's acknowledgement moves it
+ * to IN_PROGRESS while preparing and ARRIVED once ready, which the General
+ * timeline used to read as "General is outside".
+ */
+const COLLECTION_TIMELINE = [
+  { key: "PENDING", label: "Order received" },
+  { key: "IN_PROGRESS", label: "The store is preparing your order" },
+  { key: "ARRIVED", label: "Ready to collect" },
+  { key: "COMPLETED", label: "Collected" },
+] as const;
+
+function timelineIndex(status: string, steps: readonly { key: string }[]) {
   if (status === "CANCELLED") return -1;
-  const i = TIMELINE.findIndex((t) => t.key === status);
+  const i = steps.findIndex((t) => t.key === status);
   return i >= 0 ? i : 0;
 }
+
+/** What the customer is tracking, in their words rather than a service code. */
+function trackingLabel(type: string) {
+  return type === "RIDE" ? "Your ride" : type === "DELIVERY" ? "Your delivery" : "Your order";
+}
+
+/** Where an action's error is shown: beside the control that caused it. */
+type ActionSpot = "delivery" | "pickup" | "cancel";
 
 export default function TrackPage() {
   const params = useParams();
@@ -67,6 +91,13 @@ export default function TrackPage() {
   const id = String(params.id || "");
   const [booking, setBooking] = useState<Booking | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * A failed cancel or "New code" is kept apart from `error`. It used to share
+   * it, so it showed only when there was no booking at all, and the next poll
+   * cleared it four seconds later anyway. It goes when the next action starts.
+   */
+  const [actionError, setActionError] = useState<{ at: ActionSpot; message: string } | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [otpBusy, setOtpBusy] = useState(false);
@@ -81,9 +112,12 @@ export default function TrackPage() {
    */
   const [offline, setOffline] = useState(false);
   const [outsideBanner, setOutsideBanner] = useState(false);
+  const ended = booking ? ["COMPLETED", "CANCELLED"].includes(booking.status) : false;
 
   useEffect(() => {
-    if (!id) return;
+    // A completed or cancelled order has nothing left to change, so it is not
+    // asked about every four seconds for as long as the tab stays open.
+    if (!id || ended) return;
     let cancelled = false;
 
     async function load() {
@@ -114,34 +148,56 @@ export default function TrackPage() {
       }
     }
 
-    void load();
-    const t = setInterval(() => void load(), 4000);
+    // Paused while the tab is hidden, on the customer's data and battery, and
+    // asked again straight away on return so what they see is current.
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      if (timer) return;
+      void load();
+      timer = setInterval(() => void load(), 4000);
+    };
+    const stop = () => {
+      if (timer) clearInterval(timer);
+      timer = undefined;
+    };
+    const onVisibility = () => (document.visibilityState === "hidden" ? stop() : start());
+    if (document.visibilityState !== "hidden") start();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
-      clearInterval(t);
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [id]);
+  }, [id, ended]);
 
   async function cancelBooking() {
     if (!booking) return;
     setCancelling(true);
+    setActionError(null);
+    setActionNotice(null);
     try {
       const res = await apiFetch(`/api/bookings/${booking.id}/cancel`, {
         method: "POST",
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Cancel failed");
-      setBooking(data.booking);
+      // Merged, not replaced: the cancel answer is the bare order, without the
+      // General's details or derived fields, and polling stops once it is
+      // cancelled, so nothing would fill them back in.
+      setBooking((b) => (b ? { ...b, ...data.booking } : data.booking));
+      if (typeof data.message === "string") setActionNotice(data.message);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Cancel failed");
+      setActionError({ at: "cancel", message: e instanceof Error ? e.message : "Cancel failed" });
     } finally {
       setCancelling(false);
     }
   }
 
-  async function resendOtp(stage = "delivery") {
+  async function resendOtp(stage: "delivery" | "pickup" = "delivery") {
     if (!booking) return;
     setOtpBusy(true);
+    setActionError(null);
+    setActionNotice(null);
     try {
       const res = await apiFetch(`/api/bookings/${booking.id}/otp`, {
         method: "POST",
@@ -160,7 +216,7 @@ export default function TrackPage() {
         );
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Resend failed");
+      setActionError({ at: stage, message: e instanceof Error ? e.message : "Resend failed" });
     } finally {
       setOtpBusy(false);
     }
@@ -179,19 +235,34 @@ export default function TrackPage() {
 
   const pickup = asPlace(booking?.pickup);
   const dropoff = asPlace(booking?.dropoff);
-  const step = booking ? timelineIndex(booking.status) : 0;
-  const canCancel =
-    booking && !["COMPLETED", "CANCELLED"].includes(booking.status);
+  const isCollection = booking?.fulfillment === "collection";
+  const steps = isCollection ? COLLECTION_TIMELINE : TIMELINE;
+  const step = booking ? timelineIndex(booking.status, steps) : 0;
+  // The same states the cancel route accepts. Offering the button later only
+  // led to "Contact support for a trip or handover already in progress".
+  const canCancel = booking && ["PENDING", "ASSIGNED"].includes(booking.status);
+  const unpaid = !booking?.paymentStatus || booking.paymentStatus === "UNPAID" || booking.paymentStatus === "FAILED";
+  // PENDING too: a payment that failed on the provider's page leaves the order
+  // PENDING, and createPaystackCheckout reopens that same attempt's checkout and
+  // reference rather than starting a second charge.
+  const canPay = booking && !ended && (unpaid || booking.paymentStatus === "PENDING");
+  // The code completes a handover, so it is shown only once the order is paid
+  // for: an unpaid order must not be handed over.
+  // Nor on a collection, which the customer confirms themselves at the store:
+  // there is no General to show it to.
   const showOtp =
     booking?.otpCode &&
+    booking.paymentStatus === "PAID" &&
+    !isCollection &&
     !booking.otpVerified &&
-    !["COMPLETED", "CANCELLED"].includes(booking.status);
-  const isOutside = booking?.status === "ARRIVED";
+    !ended;
+  const isOutside = booking?.status === "ARRIVED" && !isCollection;
+  const paidThenCancelled = booking?.status === "CANCELLED" && (booking.paymentStatus === "PAID" || booking.paymentStatus === "REFUNDED");
 
   return (
     <AppShell>
       <div id="main-content" className="container-app max-w-2xl py-6 sm:py-8">
-        <h1 className="text-3xl my-5">Your request</h1>
+        <h1 className="text-3xl my-5">{booking ? trackingLabel(booking.type) : "Your request"}</h1>
         {offline && booking && (
           <p role="status" className="mb-3 text-sm text-danger">
             No connection. Showing what we last knew{updated ? ` at ${updated}` : ""}; this will update when you are back online.
@@ -231,7 +302,7 @@ export default function TrackPage() {
 
         {booking && (
           <div className="space-y-5">
-            {(isOutside || outsideBanner) && (
+            {!isCollection && (isOutside || outsideBanner) && (
               <div className="rounded-2xl border border-violet-400/40 bg-violet-500/15 px-4 py-3 text-sm text-violet-100">
                 <p className="font-semibold">General is outside</p>
                 <p className="mt-1 text-violet-200/80">
@@ -243,7 +314,13 @@ export default function TrackPage() {
 
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={booking.status} />
+                {isCollection && booking.status === "ARRIVED" ? (
+                  <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/20">
+                    Ready for collection
+                  </span>
+                ) : (
+                  <StatusBadge status={booking.status} />
+                )}
                 {booking.paymentStatus && (
                   <StatusBadge status={booking.paymentStatus} />
                 )}
@@ -254,15 +331,29 @@ export default function TrackPage() {
                   </span>
                 )}
               </div>
-              <h1 className="mt-2 text-3xl font-bold tracking-tight">
-                Track {booking.type}
-              </h1>
+              <p className="mt-2 text-xl font-semibold tracking-tight">
+                {customerOrderLine(booking)}
+              </p>
               <p className="mt-1 font-mono text-xs text-muted">{booking.id}</p>
               <p className="mt-2 text-sm text-muted">
                 <Money amount={Number(booking.total)} size="sm" /> ·{" "}
                 {formatRelative(booking.createdAt)}
               </p>
             </div>
+
+            {booking.merchantOverdue && !ended && (
+              <div className="card-surface border border-amber-400/30 p-4 text-sm">
+                The store is taking longer than usual. We&apos;ve asked them and
+                are following up. You can cancel for a refund while it
+                hasn&apos;t started.
+              </div>
+            )}
+
+            {actionNotice && (
+              <p role="status" className="card-surface p-4 text-sm">
+                {actionNotice}
+              </p>
+            )}
 
             {showOtp && (
               <div className="card-surface border border-primary/25 bg-primary/5 p-5">
@@ -308,17 +399,38 @@ export default function TrackPage() {
                   )}
                   New code
                 </Button>
+                {actionError?.at === "delivery" && (
+                  <p role="alert" className="mt-2 text-sm text-danger">{actionError.message}</p>
+                )}
               </div>
             )}
 
-            {booking.vendorId && <div className="card-surface p-5"><h2>Merchant preparation</h2><p>{booking.merchantStatus==="PENDING"?"Awaiting merchant acceptance":booking.merchantStatus==="PREPARING"?"Preparing your order":booking.merchantStatus==="READY"?"Ready for the General to collect":"Awaiting payment"}</p></div>}{booking.type==="DELIVERY"&&!booking.vendorId&&booking.pickupCode&&<div className="card-surface p-5"><h2>Sender pickup code</h2><p className="font-mono text-2xl">{booking.pickupCode}</p><p>Share with the General only when the parcel is collected. The recipient uses the separate handover code.</p><button className="text-link" onClick={()=>void resendOtp("pickup")}>Refresh pickup code</button></div>}
+            {/* Only while the store's part is the whole story: paid, and nobody
+                on the road yet. Before payment the store has nothing to do, and
+                its old fallback said "Awaiting payment" for any state it did
+                not know, including on paid orders. */}
+            {booking.vendorId && booking.status === "PENDING" && booking.paymentStatus === "PAID" && <div className="card-surface p-5"><h2>Merchant preparation</h2><p>{booking.merchantStatus==="PREPARING"?"Preparing your order":booking.merchantStatus==="READY"?(isCollection?"Ready to collect":"Ready for the General to collect"):"Awaiting merchant acceptance"}</p></div>}{booking.type==="DELIVERY"&&!booking.vendorId&&booking.pickupCode&&<div className="card-surface p-5"><h2>Sender pickup code</h2><p className="font-mono text-2xl">{booking.pickupCode}</p><p>Share with the General only when the parcel is collected. The recipient uses the separate handover code.</p><button className="text-link" onClick={()=>void resendOtp("pickup")}>Refresh pickup code</button>{actionError?.at==="pickup"&&<p role="alert" className="mt-2 text-sm text-danger">{actionError.message}</p>}</div>}
 {/* Trip status timeline */}
             <div className="card-surface p-5">
               {booking.status === "CANCELLED" ? (
-                <p className="text-sm text-danger">This booking was cancelled.</p>
+                <>
+                  <p className="text-sm text-danger">This booking was cancelled.</p>
+                  {/* Requested is not received. Only the bank knows when the
+                      money appears, so this never says it has arrived. */}
+                  {paidThenCancelled && (
+                    <div className="mt-3 text-sm">
+                      <p className="font-medium">
+                        {booking.paymentStatus === "REFUNDED" ? "Refund sent to your bank" : "Refund requested"}
+                      </p>
+                      <p className="mt-1 text-muted">
+                        Your bank decides when it shows on your statement; this can take several business days.
+                      </p>
+                    </div>
+                  )}
+                </>
               ) : (
                 <ol className="space-y-4">
-                  {TIMELINE.map((t, i) => {
+                  {steps.map((t, i) => {
                     const done = i <= step;
                     const active = i === step;
                     return (
@@ -355,6 +467,7 @@ export default function TrackPage() {
 
             <LiveMap
               bookingId={booking.id}
+              live={!ended && !isCollection}
               routeCoords={booking.aiAgentLog?.route?.geometry?.coordinates}
               pickup={{
                 lat: pickup?.lat,
@@ -384,7 +497,11 @@ export default function TrackPage() {
                   {dropoff?.address ?? "-"}
                 </span>
               </p>
-              {booking.driver ? (
+              {isCollection ? (
+                <p className="border-t border-foreground/10 pt-3 text-muted">
+                  You collect this order from the store. No General is involved.
+                </p>
+              ) : booking.driver ? (
                 <div className="border-t border-foreground/10 pt-3">
                   {/* No call button here: the order API returns the General's name
                       and deliberately not their number, so one could only ever
@@ -415,21 +532,31 @@ export default function TrackPage() {
               </div>
             </div>
 
-            {canCancel && (!booking.paymentStatus ||
-              booking.paymentStatus === "UNPAID" ||
-              booking.paymentStatus === "FAILED") && (
+            {canPay && (
               <>
                 {/* Before the payment button, not inside it: someone should see
                     what they are about to be charged, not discover a discount on
                     a provider's page. */}
                 {/* The page already polls every few seconds, so the panel does
-                    not need to reach back into it. */}
-                <CreditPanel bookingId={booking.id} />
+                    not need to reach back into it. Not on a PENDING attempt:
+                    credit is refused once a checkout is open, since it would
+                    change the amount that checkout was opened for. */}
+                {unpaid && <CreditPanel bookingId={booking.id} />}
                 <CheckoutButton bookingId={booking.id} />
               </>
             )}
 
-            {canCancel && (
+            {booking.status === "COMPLETED" && (
+              <p className="text-sm">
+                <Link className="text-primary underline" href="/rewards">See your rewards</Link>
+              </p>
+            )}
+
+            {actionError?.at === "cancel" && (
+              <p role="alert" className="text-sm text-danger">{actionError.message}</p>
+            )}
+
+            {canCancel ? (
               <Button
                 variant="outline"
                 className="w-full"
@@ -441,6 +568,10 @@ export default function TrackPage() {
                 ) : null}
                 Cancel booking
               </Button>
+            ) : (
+              <p className="text-sm">
+                <Link className="text-primary underline" href="/support">Problem with this order? Contact support</Link>
+              </p>
             )}
           </div>
         )}

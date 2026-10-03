@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { publicBookingForDriver } from "@/lib/otp";
+import { merchantOverdue, pilotConfig } from "@/lib/pilot-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,8 +65,15 @@ export async function GET(req: Request, { params }: Params) {
       return { ...rest, user: user ? { name: user.name, phone: user.phone } : null };
     };
 
+    // Derived on the server, from the same window the recovery sweep uses to
+    // chase the store, so the customer is told the moment we are following up
+    // and the page does not need to know the window or trust its own clock.
+    const overdue = booking.paymentStatus === "PAID" && booking.merchantStatus === "PENDING" &&
+      !["CANCELLED", "COMPLETED"].includes(booking.status) && Boolean(booking.vendorId) &&
+      merchantOverdue(booking.paidAt, Date.now(), pilotConfig());
+
     return jsonOk({
-      booking: canSeeOtp ? {...scoped,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {})} : forDriver(),
+      booking: canSeeOtp ? {...scoped,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {}),merchantOverdue:overdue} : forDriver(),
     });
   } catch (err) {
     return jsonError(getErrorMessage(err), 500);

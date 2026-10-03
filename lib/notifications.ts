@@ -83,7 +83,9 @@ export async function createNotification(input: NotifyInput) {
     sendSoon(queued);
     return notification;
   } catch (e) {
-    console.error("[notify]", e);
+    // Name and code only: Prisma puts the values it tried to write in the
+    // message, and those are this person's notification text (POPIA).
+    console.error("[notify]", input.type, e instanceof Error ? e.name : typeof e, String((e as { code?: unknown })?.code ?? ""));
     return null;
   }
 }
@@ -108,7 +110,7 @@ export async function createNotifications(
     sendSoon(queued);
     return unique;
   } catch (e) {
-    console.error("[notify many]", e);
+    console.error("[notify many]", payload.type, e instanceof Error ? e.name : typeof e, String((e as { code?: unknown })?.code ?? ""));
     return [];
   }
 }
@@ -251,6 +253,8 @@ export async function notifyBookingLifecycle(opts: {
   driverUserId?: string;
   /** Who cancelled, for the General's message. The customer unless said otherwise. */
   cancelledBy?: "customer" | "operator";
+  /** The cancelled order had been paid, so the customer is owed a refund and should hear about it. */
+  refund?: boolean;
 }) {
   const name = opts.driverName || "Your General";
   const map: Record<
@@ -276,12 +280,16 @@ export async function notifyBookingLifecycle(opts: {
     },
     COMPLETED: {
       title: "Completed",
-      body: "Thanks for using nowww. Rate your experience anytime.",
+      body: "Thanks for using nowww.",
       type: "TRIP_COMPLETED",
     },
     CANCELLED: {
       title: "Cancelled",
-      body: "This booking was cancelled. Book again anytime.",
+      // A refund is requested, not received: the customer's bank decides when
+      // it shows, so this never says the money is back.
+      body: opts.refund
+        ? "This booking was cancelled. We've requested a refund to your payment method; your bank decides when it shows on your statement."
+        : "This booking was cancelled. Book again anytime.",
       type: "BOOKING_CANCELLED",
     },
   };
