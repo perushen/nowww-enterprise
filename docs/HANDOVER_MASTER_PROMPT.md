@@ -65,7 +65,9 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **1025 tests pass**, plus **16 PostgreSQL integration tests** (963 on `main` after #19 merged on 23 September).
+- **1059 tests pass** on 3 October, after PR #20 and the work below (1025 when
+  this line was last written; 963 on `main` after #19 merged on 23 September),
+  plus the PostgreSQL integration tests.
   `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
@@ -111,6 +113,32 @@ and **redeploy after every change** — a variable takes effect only on a new
 deployment.
 
 ---
+
+## 3 October: onboarding verified in a browser, Noah's recipes and lists
+
+`docs/POLISH_PROMPT.md` is the prompt for the production polish that
+follows: phases, acceptance checks, and the first-store checklist for the
+week of 5 October. In short:
+
+- **Sign-up verified in Chromium** for customer, merchant and General, end
+  to end against a local server; `verify:onboarding` 32/32 against
+  PostgreSQL. Two real faults fixed: Umkomaas was not in the city list
+  (pilot stores were labelled Durban), and a grocer's CSV import failed
+  outright on the aisle "Dairy" (Butchery, Deli and Dairy & eggs added;
+  common aisle words mapped).
+- **Noah plans 20 dishes with their method** (`lib/recipes.ts`), several
+  dishes in one message, and reads shopping lists line by line. Live stores
+  are chosen before proposal storefronts, which show as previews with no
+  basket button.
+- **Discovery loads 3000 products, not 250**, and the model sees what the
+  customer named first.
+- **A Food Lover's Market proposal storefront**
+  (`scripts/seed-foodlovers-store.mts`): 215 invented products, every price
+  marked unconfirmed, no card can be charged. Not seeded in production by
+  this session.
+
+Not verified: email sign-up with Supabase configured, document upload to
+real storage, anything on a device, Noah against the live model.
 
 ## What was fixed in this session, and why it matters
 
@@ -528,7 +556,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 1025 tests, node:test
+    npm test                      # 1059 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -555,7 +583,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 1025 passing, a clean build, and 16/16
+to work here" and confirming you see 1059 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.
