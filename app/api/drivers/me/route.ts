@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withDriverEarnings } from "@/lib/ledger";
 import { getErrorMessage } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
@@ -31,6 +32,7 @@ export async function GET(req: Request) {
         take: 10,
         include: {
           user: { select: { name: true, phone: true } },
+          orderLines: { select: { lineTotalCents: true } },
         },
       },
     },
@@ -46,7 +48,7 @@ export async function GET(req: Request) {
   return NextResponse.json({
     driver: {
       ...driver,
-      bookings: driver.bookings.map(publicBookingForDriver),
+      bookings: driver.bookings.map((b) => withDriverEarnings(publicBookingForDriver(b))),
     },
     // Whether a job offered now could reach this driver, from dispatch's own
     // rule -- so "Online" on their screen cannot quietly mean invisible.

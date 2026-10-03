@@ -265,3 +265,17 @@ test("a credit larger than the order cannot unbalance the books", async () => {
   assert.equal(byRef(":reward-credit")!.amountCents, 12999);
   assert.equal(balance(), 0);
 });
+
+test("a General's screen shows what the ledger will pay them, not a share of the basket", () => {
+  // R500 of goods plus a R40 delivery: the General's share is of the R40.
+  const delivery = { total: 540, totalCents: 54000, orderLines: [{ lineTotalCents: 30000 }, { lineTotalCents: 20000 }] };
+  assert.equal(ledger.driverEarnCents(delivery), ledger.driverShareCents(4000));
+  assert.equal(ledger.driverEarnCents(delivery), 3200);
+  // A ride has no goods: the whole fare is transport.
+  assert.equal(ledger.driverEarnCents({ total: 120, totalCents: 12000 }), 9600);
+  // Bad data cannot invent a negative fee.
+  assert.equal(ledger.driverEarnCents({ total: 10, totalCents: 1000, orderLines: [{ lineTotalCents: 5000 }] }), 0);
+  const shown = ledger.withDriverEarnings({ id: "b", ...delivery });
+  assert.equal(shown.earnCents, 3200);
+  assert.equal("orderLines" in shown, false, "the basket's prices are not sent to the General");
+});

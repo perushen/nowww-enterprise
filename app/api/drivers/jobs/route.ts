@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { withDriverEarnings } from "@/lib/ledger";
 import { resolveIdentity,requireRole } from "@/lib/auth/identity";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { publicBookingForDriver,otpMatches } from "@/lib/otp";
@@ -22,14 +23,14 @@ export async function GET(req:Request){
  // A job nobody has accepted is advertised to every eligible General in range,
  // so it carries no way to contact the customer. The number is added by the
  // assignment, in /api/drivers/me, once this General is the one delivering it.
- const jobs=await prisma.booking.findMany({where:{driverId:null,status:"PENDING",paymentStatus:"PAID",dispatchReady:true,fulfillment:"delivery"},orderBy:{createdAt:"asc"},take:100,include:{user:{select:{name:true}}}});
+ const jobs=await prisma.booking.findMany({where:{driverId:null,status:"PENDING",paymentStatus:"PAID",dispatchReady:true,fulfillment:"delivery"},orderBy:{createdAt:"asc"},take:100,include:{user:{select:{name:true}},orderLines:{select:{lineTotalCents:true}}}});
  const visible=jobs.filter(b=>validPlace(b.pickup)&&haversineKm(b.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})<=config.dispatchMaxRadiusKm&&(b.type!=="RIDE"||(b.aiAgentLog as {productId?:string})?.productId===driver.rideProduct));
  // A job with a live wave is only claimable by the drivers holding an offer, so
  // the feed says which ones are actually this driver's to take, and until when.
  const withOffers=await Promise.all(visible.map(async b=>{
   const live=await liveOffers(b.id);
   const mine=live.find(o=>o.driverId===driver.id);
-  return {...publicBookingForDriver(b),offer:mine?{expiresAt:mine.expiresAt,wave:mine.wave}:null,claimable:!live.length||Boolean(mine)};
+  return {...withDriverEarnings(publicBookingForDriver(b)),offer:mine?{expiresAt:mine.expiresAt,wave:mine.wave}:null,claimable:!live.length||Boolean(mine)};
  }));
  return jsonOk({jobs:withOffers,offerTtlSeconds:config.offerTtlSeconds});
 }

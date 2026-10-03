@@ -88,6 +88,24 @@ export function driverShareCents(transportCents: number, rate = driverKeepRate()
   return Math.max(0, Math.min(transportCents, share));
 }
 
+/**
+ * What a General earns from a job, by the same split the ledger posts: their
+ * share of the transport, which is whatever of the total is not goods. The
+ * driver page showed 80% of the whole basket, so a R500 order with a R40
+ * delivery read "R400 est. net" and paid R32.
+ */
+export function driverEarnCents(booking: { total: number; totalCents?: number | null; orderLines?: Array<{ lineTotalCents: number }> }) {
+  const totalCents = booking.totalCents ?? Math.round(booking.total * 100);
+  const goods = (booking.orderLines ?? []).reduce((sum, line) => sum + line.lineTotalCents, 0);
+  return driverShareCents(Math.max(0, totalCents - Math.min(goods, totalCents)));
+}
+
+/** A booking for a General's screen: what they earn, without the basket's own prices. */
+export function withDriverEarnings<T extends { total: number; totalCents?: number | null; orderLines?: Array<{ lineTotalCents: number }> }>(booking: T) {
+  const { orderLines, ...rest } = booking;
+  return { ...rest, earnCents: driverEarnCents({ ...booking, orderLines }) };
+}
+
 /** Write entries, ignoring any that were already posted. */
 async function post(bookingId: string, currency: string, entries: EntryInput[]) {
   const usable = entries.filter((e) => e.amountCents !== 0);
