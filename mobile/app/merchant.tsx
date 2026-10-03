@@ -1,52 +1,110 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   View, Text, Pressable, StyleSheet, ActivityIndicator, FlatList, RefreshControl,
 } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { colors, fonts } from "../src/theme";
-import { acknowledgeOrder, merchantDashboard, type MerchantOrder } from "../src/api";
+import {
+  acknowledgeOrder, confirmPrices, merchantDashboard, merchantPayouts, notifications, renewCode,
+  type InboxNotification, type MerchantOrder, type MerchantPayouts, type MerchantVendor,
+} from "../src/api";
+import { chatApi } from "../src/chat-api";
+import { registerForPush } from "../src/push";
 import { merchantOrderLabel, placedAgo, waitingForMerchant } from "../src/merchant-orders";
 
 /**
- * A merchant's shop, from the phone.
+ * A merchant's shop, from the phone: the same endpoints and the same rules as
+ * the website's console (app/merchant/page.tsx).
  *
- * A VENDOR could register from this app and then had nowhere to go -- the app
- * offered to make somebody a merchant and could not show them a single order.
- * This is the same two endpoints the web console uses, not a second idea of
- * what a merchant does.
+ * What a store needs, in the order it needs it: paid orders waiting for it,
+ * then where the store stands (a pilot proposal is not live, and is told so
+ * rather than shown "approved" while every order is refused), the prices
+ * still to confirm, alerts, payouts, and every order with what was in it.
  *
- * The two buttons move an order along and the server decides whether the move
- * is allowed; this screen does not reason about the sequence itself. A shop
- * that is not approved yet is told so rather than shown controls that will be
- * refused.
+ * The buttons move an order along and the server decides whether the move is
+ * allowed; this screen does not reason about the sequence itself.
+ *
+ * The order list carries what was ordered and nothing about where the
+ * customer lives: the server stopped sending the drop-off and the route, and
+ * nothing here reads them.
  */
 
 const POLL_MS = 10_000;
 
 const NEXT: Record<string, { action: "prepare" | "ready"; label: string } | undefined> = {
-  PENDING: { action: "prepare", label: "Start preparing" },
+  PENDING: { action: "prepare", label: "Accept & prepare" },
   PREPARING: { action: "ready", label: "Mark ready" },
 };
 
+const rand = (cents: number) => `R ${(cents / 100).toFixed(2)}`;
+const PAYOUT_STATUS: Record<MerchantPayouts["recent"][number]["status"], string> = {
+  PENDING: "On its way", RECORDED: "Paid", REVERSED: "Did not arrive — reversed",
+};
+
+/** Where the store stands, in the website console's words. */
+function standing(vendor: MerchantVendor | null) {
+  if (!vendor) return "";
+  // Checked first: a pilot proposal is approved to be shown, and was told it
+  // was live while checkout refused every order.
+  if (vendor.proposalOnly) return "Pilot proposal — not taking orders yet. Your NOWWW operator switches your store live once your documents, pickup and prices are confirmed.";
+  switch (vendor.approvalStatus) {
+    case "APPROVED": return "Approved by NOWWW — your catalogue is live.";
+    case "SUSPENDED": return "Account suspended. Contact your NOWWW operator.";
+    case "REJECTED": return "Application not approved. Contact your NOWWW operator.";
+    default: return "Application submitted — awaiting NOWWW approval. Your catalogue is not yet visible to customers.";
+  }
+}
+
+function itemsOf(order: MerchantOrder) {
+  return order.aiAgentLog?.items?.map((i) => `${i.quantity} × ${i.name}`).join(", ") ?? "";
+}
+
 export default function MerchantScreen() {
   const [orders, setOrders] = useState<MerchantOrder[]>([]);
-  const [shop, setShop] = useState<{ businessName: string; approvalStatus: string } | null>(null);
+  const [shop, setShop] = useState<MerchantVendor | null>(null);
   const [metrics, setMetrics] = useState<{ weekDemand: number; weekGmvPaid: number } | null>(null);
+  const [alerts, setAlerts] = useState<InboxNotification[]>([]);
+  const [payouts, setPayouts] = useState<MerchantPayouts | null>(null);
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const pushAsked = useRef(false);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const data = await merchantDashboard();
       setShop(data.vendor);
       setOrders(data.recentDemand);
       setMetrics(data.metrics);
+      setError(null);
+      // Push is how a paid order reaches a store whose phone is in a pocket.
+      // Asked once, after the server has confirmed this is a store.
+      if (!pushAsked.current) {
+        pushAsked.current = true;
+        void registerForPush("merchant").catch(() => undefined);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load your shop");
     } finally {
       setLoading(false);
+    }
+    // Alerts are secondary: a failure here never hides the orders.
+    try {
+      const inbox = await notifications(12);
+      setAlerts(inbox.notifications.filter((n) => n.type === "ORDER_PLACED" || n.type === "ORDER_PAID" || !n.read).slice(0, 8));
+    } catch {
+      setAlerts([]);
+    }
+  }, []);
+
+  // Money moves slowly; the card is read on opening and on a pull, not every poll.
+  const loadPayouts = useCallback(async () => {
+    try {
+      setPayouts(await merchantPayouts());
+    } catch {
+      setPayouts(null);
     }
   }, []);
 
@@ -55,9 +113,10 @@ export default function MerchantScreen() {
   // watching this screen never saw a new paid order arrive.
   useFocusEffect(useCallback(() => {
     void load();
+    void loadPayouts();
     const poll = setInterval(() => void load(), POLL_MS);
     return () => clearInterval(poll);
-  }, [load]));
+  }, [load, loadPayouts]));
 
   async function move(order: MerchantOrder, action: "prepare" | "ready") {
     setBusyId(order.id);
@@ -74,6 +133,51 @@ export default function MerchantScreen() {
     }
   }
 
+  async function newPickupCode(order: MerchantOrder) {
+    setBusyId(order.id);
+    setError(null);
+    try {
+      await renewCode(order.id, "pickup");
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not renew the pickup code");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function message(order: MerchantOrder) {
+    setBusyId(order.id);
+    setError(null);
+    try {
+      const { conversation } = await chatApi.open(order.id, "CUSTOMER_MERCHANT");
+      router.push({ pathname: "/chat", params: { id: conversation.id } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not open the conversation");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const unconfirmed = (shop?.products ?? []).filter((p) => p.priceConfirmed === false);
+  const chosen = unconfirmed.filter((p) => !skipped.has(p.id));
+
+  async function confirmChecked() {
+    setBusyId("prices");
+    setError(null);
+    setNotice(null);
+    try {
+      const { confirmed } = await confirmPrices(chosen.map((p) => p.id));
+      setNotice(`${confirmed} ${confirmed === 1 ? "price" : "prices"} confirmed. Those products are shown to customers.`);
+      setSkipped(new Set());
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Prices could not be confirmed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   if (loading) {
     return (
       <View style={[styles.root, styles.centre]}>
@@ -82,7 +186,9 @@ export default function MerchantScreen() {
     );
   }
 
-  const approved = shop?.approvalStatus === "APPROVED";
+  // A pilot proposal is approved to be shown, not to fulfil: the server
+  // refuses every move on its orders, so none is offered.
+  const approved = shop?.approvalStatus === "APPROVED" && !shop.proposalOnly;
   // Paid orders waiting for the merchant first; the rest in the server's order.
   const waiting = orders.filter(waitingForMerchant);
   const sorted = [...waiting, ...orders.filter((o) => !waitingForMerchant(o))];
@@ -93,29 +199,127 @@ export default function MerchantScreen() {
       contentContainerStyle={styles.content}
       data={sorted}
       keyExtractor={(o) => o.id}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} tintColor={colors.primary} />}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void load(); void loadPayouts(); }} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.header}>
           <Text style={styles.heading}>{shop?.businessName ?? "Your shop"}</Text>
-          {!approved ? (
-            <Text style={styles.pending}>
-              This shop is awaiting NOWWW approval. Orders cannot be accepted yet.
-            </Text>
-          ) : metrics ? (
-            <Text style={styles.muted}>
-              {metrics.weekDemand} orders this week · R {metrics.weekGmvPaid.toFixed(2)} paid
-            </Text>
-          ) : null}
+
           {approved && waiting.length > 0 ? (
-            <Text style={styles.waiting} accessibilityLiveRegion="polite">
-              {waiting.length === 1 ? "A paid order is waiting for you." : `${waiting.length} paid orders are waiting for you.`} The customer has paid; start preparing to let them know.
-            </Text>
+            <View style={[styles.card, styles.alertCard]} accessibilityRole="alert">
+              <Text style={styles.waiting} accessibilityLiveRegion="polite">
+                {waiting.length === 1 ? "A paid order is waiting for you" : `${waiting.length} paid orders are waiting for you`}
+              </Text>
+              <Text style={styles.body}>The customer has paid. Accept to start preparing, and they are told straight away.</Text>
+              {waiting.map((order) => (
+                <View key={order.id} style={styles.waitingRow}>
+                  <View style={styles.grow}>
+                    <Text style={styles.bodyStrong}>{itemsOf(order) || "Order"}</Text>
+                    <Text style={styles.muted}>
+                      R {order.total.toFixed(2)} · {order.fulfillment === "delivery" ? "Delivery" : "Collection"}{order.createdAt ? ` · placed ${placedAgo(order.createdAt)}` : ""}
+                    </Text>
+                  </View>
+                  <Pressable
+                    style={[styles.smallButton, busyId === order.id && styles.busy]}
+                    onPress={() => void move(order, "prepare")}
+                    disabled={Boolean(busyId)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.buttonLabel}>Accept & prepare</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
           ) : null}
+
+          <View style={styles.card}>
+            <Text style={styles.body}>{standing(shop)}</Text>
+            {shop?.approvalNote ? <Text style={styles.muted}>Operator note: {shop.approvalNote}</Text> : null}
+            {metrics ? (
+              <Text style={styles.muted}>
+                {metrics.weekDemand} orders this week · R {metrics.weekGmvPaid.toFixed(2)} paid
+              </Text>
+            ) : null}
+          </View>
+
+          {unconfirmed.length ? (
+            <View style={styles.card} accessibilityLabel="Confirm your prices">
+              <Text style={styles.cardTitle}>Confirm your prices</Text>
+              <Text style={styles.muted}>
+                These prices were entered for you and have not been confirmed by your store, so customers cannot order them yet.
+                Check each one. Untick any that is wrong and fix it on nowww.co.za.
+              </Text>
+              {unconfirmed.map((p) => {
+                const on = !skipped.has(p.id);
+                return (
+                  <Pressable
+                    key={p.id}
+                    style={styles.priceRow}
+                    onPress={() => setSkipped((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(p.id)) next.delete(p.id); else next.add(p.id);
+                      return next;
+                    })}
+                    disabled={busyId === "prices"}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                  >
+                    <Text style={on ? styles.tickOn : styles.tickOff}>{on ? "☑" : "☐"}</Text>
+                    <Text style={[styles.body, styles.grow]}>{p.name}</Text>
+                    <Text style={styles.bodyStrong}>R {p.price.toFixed(2)}</Text>
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                style={[styles.button, (!chosen.length || busyId === "prices") && styles.busy]}
+                onPress={() => void confirmChecked()}
+                disabled={!chosen.length || Boolean(busyId)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.buttonLabel}>
+                  {busyId === "prices" ? "Confirming…" : `These ${chosen.length} ${chosen.length === 1 ? "price is" : "prices are"} right — confirm and show`}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {notice ? <Text style={styles.ok} accessibilityRole="alert">{notice}</Text> : null}
+
+          {alerts.length ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Live order alerts</Text>
+              {alerts.map((a) => (
+                <Text key={a.id} style={styles.muted}>
+                  <Text style={styles.bodyStrong}>{a.title}</Text> — {a.body}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+
+          {/* A pilot proposal has sold nothing, so it has nothing to be paid. */}
+          {!shop?.proposalOnly && payouts ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Your payouts</Text>
+              <View style={styles.figures}>
+                <View style={styles.figure}><Text style={styles.muted}>Ready to pay you</Text><Text style={styles.amount}>{rand(Math.max(0, payouts.balance.readyCents))}</Text></View>
+                <View style={styles.figure}><Text style={styles.muted}>From orders in progress</Text><Text style={styles.amountPlain}>{rand(payouts.balance.unsettledCents)}</Text></View>
+                <View style={styles.figure}><Text style={styles.muted}>On its way to your bank</Text><Text style={styles.amountPlain}>{rand(payouts.balance.inFlightCents)}</Text></View>
+                <View style={styles.figure}><Text style={styles.muted}>Paid to you so far</Text><Text style={styles.amountPlain}>{rand(payouts.balance.paidCents)}</Text></View>
+              </View>
+              <Text style={styles.muted}>For your goods on completed orders, from NOWWW’s own books. Money from an order in progress becomes ready once it is delivered or collected.</Text>
+              {payouts.recent.map((p) => (
+                <Text key={p.reference} style={styles.muted}>
+                  {new Date(p.paidAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })} · ref {p.reference} · <Text style={styles.bodyStrong}>{rand(p.amountCents)}</Text> · {PAYOUT_STATUS[p.status]}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+
           {error ? (
             <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
               {error}
             </Text>
           ) : null}
+          <Text style={styles.cardTitle}>Orders</Text>
         </View>
       }
       ListEmptyComponent={
@@ -129,6 +333,11 @@ export default function MerchantScreen() {
         // Only a paid order can be started; offering it on an unpaid one only
         // invited a refusal.
         const next = item.merchantStatus === "PENDING" && !waitingForMerchant(item) ? undefined : NEXT[item.merchantStatus];
+        const label = next?.action === "ready"
+          ? item.fulfillment === "delivery" ? "Ready for pickup" : "Ready for collection"
+          : next?.label;
+        const items = itemsOf(item);
+        const open = !["CANCELLED", "COMPLETED"].includes(item.status);
         return (
           <View style={styles.card}>
             <View style={styles.rowTop}>
@@ -140,24 +349,44 @@ export default function MerchantScreen() {
             <Text style={item.paymentStatus === "PAID" ? styles.paid : styles.unpaid}>
               {merchantOrderLabel(item)}
             </Text>
+            {items ? <Text style={styles.body}>{items}</Text> : null}
             <Text style={styles.muted}>
               {item.fulfillment === "delivery" ? "Delivery" : "Collection"}{item.createdAt ? ` · placed ${placedAgo(item.createdAt)}` : ""}
             </Text>
-
-            {approved && next ? (
-              <Pressable
-                style={[styles.button, busyId === item.id && styles.busy]}
-                onPress={() => void move(item, next.action)}
-                disabled={Boolean(busyId)}
-                accessibilityRole="button"
-              >
-                {busyId === item.id ? (
-                  <ActivityIndicator color={colors.onPrimary} />
-                ) : (
-                  <Text style={styles.buttonLabel}>{next.label}</Text>
-                )}
-              </Pressable>
+            {/* The General shows this at the counter; it proves the right person is collecting. */}
+            {item.fulfillment === "delivery" && item.merchantStatus === "READY" && item.pickupCode && open ? (
+              <View style={styles.codeRow}>
+                <Text style={styles.body}>
+                  Pickup code <Text style={styles.code}>{item.pickupCode}</Text>. Share it only with your assigned General at handover.
+                </Text>
+                <Pressable onPress={() => void newPickupCode(item)} disabled={Boolean(busyId)} accessibilityRole="button">
+                  <Text style={styles.link}>Refresh pickup code</Text>
+                </Pressable>
+              </View>
             ) : null}
+
+            <View style={styles.actions}>
+              {approved && next ? (
+                <Pressable
+                  style={[styles.button, styles.grow, busyId === item.id && styles.busy]}
+                  onPress={() => void move(item, next.action)}
+                  disabled={Boolean(busyId)}
+                  accessibilityRole="button"
+                >
+                  {busyId === item.id ? (
+                    <ActivityIndicator color={colors.onPrimary} />
+                  ) : (
+                    <Text style={styles.buttonLabel}>{label}</Text>
+                  )}
+                </Pressable>
+              ) : null}
+              {/* "We are out of the 2l, is 1l alright" — the question that otherwise becomes a refund. */}
+              {item.paymentStatus === "PAID" && open ? (
+                <Pressable style={styles.secondary} onPress={() => void message(item)} disabled={Boolean(busyId)} accessibilityRole="button">
+                  <Text style={styles.secondaryLabel}>Message</Text>
+                </Pressable>
+              ) : null}
+            </View>
           </View>
         );
       }}
@@ -169,25 +398,51 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   centre: { alignItems: "center", justifyContent: "center" },
   content: { padding: 16, gap: 12 },
-  header: { gap: 6, marginBottom: 4 },
+  header: { gap: 12, marginBottom: 4 },
   heading: { color: colors.text, fontSize: 22, fontFamily: fonts.bold },
-  pending: { color: colors.muted, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
-  muted: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
+  cardTitle: { color: colors.text, fontSize: 17, fontFamily: fonts.bold },
+  body: { color: colors.text, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
+  bodyStrong: { color: colors.text, fontSize: 14, fontFamily: fonts.semibold },
+  muted: { color: colors.muted, fontSize: 13, lineHeight: 19, fontFamily: fonts.regular },
   error: { color: colors.danger, fontSize: 14, fontFamily: fonts.regular },
+  ok: { color: colors.primary, fontSize: 14, fontFamily: fonts.semibold },
   card: {
-    backgroundColor: colors.surface, borderRadius: 14, padding: 16, gap: 4,
+    backgroundColor: colors.surface, borderRadius: 14, padding: 16, gap: 6,
     borderWidth: 1, borderColor: colors.border,
   },
+  alertCard: { borderWidth: 2, borderColor: colors.warning },
+  waiting: { color: colors.warning, fontSize: 16, lineHeight: 22, fontFamily: fonts.bold },
+  waitingRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
+  grow: { flex: 1 },
+  priceRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
+  tickOn: { color: colors.primary, fontSize: 20, fontFamily: fonts.regular },
+  tickOff: { color: colors.muted, fontSize: 20, fontFamily: fonts.regular },
+  figures: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginVertical: 4 },
+  figure: { minWidth: "45%", flexGrow: 1 },
+  amount: { color: colors.primary, fontSize: 17, fontFamily: fonts.bold },
+  amountPlain: { color: colors.text, fontSize: 17, fontFamily: fonts.bold },
   rowTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   orderId: { color: colors.text, fontSize: 15, fontFamily: fonts.bold },
   total: { color: colors.primary, fontSize: 17, fontFamily: fonts.bold },
   paid: { color: colors.primary, fontSize: 13, fontFamily: fonts.semibold },
   unpaid: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
-  waiting: { color: colors.warning, fontSize: 15, lineHeight: 21, marginTop: 6, fontFamily: fonts.semibold },
+  codeRow: { gap: 4, marginTop: 4 },
+  code: { color: colors.text, fontSize: 16, letterSpacing: 2, fontFamily: fonts.bold },
+  link: { color: colors.primary, fontSize: 14, fontFamily: fonts.semibold },
+  actions: { flexDirection: "row", gap: 10, marginTop: 10 },
   button: {
-    backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12,
-    alignItems: "center", justifyContent: "center", marginTop: 10, minHeight: 48,
+    backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14,
+    alignItems: "center", justifyContent: "center", minHeight: 48,
   },
-  busy: { opacity: 0.7 },
+  smallButton: {
+    backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 12,
+    alignItems: "center", justifyContent: "center", minHeight: 44,
+  },
+  secondary: {
+    borderRadius: 12, paddingHorizontal: 16, minHeight: 48, borderWidth: 1, borderColor: colors.borderStrong,
+    alignItems: "center", justifyContent: "center",
+  },
+  secondaryLabel: { color: colors.text, fontSize: 15, fontFamily: fonts.semibold },
+  busy: { opacity: 0.6 },
   buttonLabel: { color: colors.onPrimary, fontSize: 15, fontFamily: fonts.bold },
 });
