@@ -41,7 +41,7 @@ by measurements from Phase 1's metrics.
 
 | # | Limit today | Where | Breaks around | Symptom |
 | --- | --- | --- | --- | --- |
-| 1 | **Functions run in `iad1` (Virginia)** for South African users | `vercel.json` `regions` | Now, if the database is in Africa; otherwise every request crosses the Atlantic | 200–300 ms added per database round trip |
+| 1 | ~~**Functions run in `iad1` (Virginia)** for South African users~~ **Moved to `cpt1` (Cape Town) on 3 October, beside the database** | `vercel.json` `regions` | Was: every request | Was: 200–300 ms added per database round trip |
 | 2 | **The recovery and push workers run once a day** (02:00, 02:15) unless an external scheduler calls them | `vercel.json` `crons` | Now | Lapsed offers and stuck refunds wait up to a day |
 | 3 | **Pooling unknown.** The client opens its own connections, and nothing in the code or docs says production's `DATABASE_URL` is Supabase's pooled address | `lib/prisma.ts`, `.env.example` | ~50–100 concurrent functions, if unpooled | "Too many connections" under a burst |
 | 4 | **Dispatch loads every online driver in the country** and filters by distance in code, each wave | `lib/dispatch-offers.ts` | ~2,000 online drivers | Slow offers; full-table scans per order |
