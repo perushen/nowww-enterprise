@@ -47,7 +47,7 @@ export async function GET(req: Request) {
         orderBy: { approvalUpdatedAt: "asc" },
         select: {
           id: true, businessName: true, services: true, approvalStatus: true,
-          approvalNote: true, approvalUpdatedAt: true,
+          approvalNote: true, approvalUpdatedAt: true, proposalOnly: true,
           // `address` carries what the applicant declared at sign-up. It was not
           // selected before, so the operator was deciding on a name and a phone
           // number. It is read into a tidy shape below rather than returned raw,
