@@ -4,6 +4,7 @@ import { paymentMode } from "@/lib/env";
 import { generateOtp } from "@/lib/otp";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent } from "@/lib/booking-events";
+import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 
 /**
  * A message this module wrote for the customer to read.
@@ -116,9 +117,13 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
     const savedPickup = vendor?.user.address;
     if (!validPlace(savedPickup)) throw new CommerceError("This merchant has not configured a delivery pickup address.");
     const pickup = { address: savedPickup.address, lat: savedPickup.lat, lng: savedPickup.lng };
+    // Said in words the customer can act on, rather than "could not price that basket".
+    let testMode: boolean;
+    try { testMode = testTransportMode(); }
+    catch { throw new CommerceError("Delivery isn't available yet. Choose collection, or try again later."); }
     const route = await roadRoute(pickup,destination);
     const deliveryCents = transportFare(route,"go","DELIVERY");
-    return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode:testTransportMode(),items,totalCents:totalCents+deliveryCents};
+    return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode,items,totalCents:totalCents+deliveryCents};
   }
   return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
 }
@@ -151,6 +156,11 @@ export async function confirmQuote(quote: CommerceQuote) {
     if (["CANCELLED", "COMPLETED"].includes(existing.status)) throw new CommerceError("Order is closed");
     return existing;
   }
+  // A pilot proposal has not agreed to supply anything, and a price its owner
+  // has not confirmed is a guess: neither becomes an order, whatever a basket
+  // or an old quote says. Every screen already says so; this is where it holds.
+  if (quote.proposalOnly) throw new CommerceError(PILOT_PROPOSAL_NO_ORDERS);
+  if (quote.indicativePricing) throw new CommerceError("This store hasn't confirmed one of these prices yet, so it can't be ordered. Remove it or try again later.");
   const fresh = await prepareQuote(quote.userId, quote.items);
   if (Boolean(fresh.proposalOnly) !== Boolean(quote.proposalOnly) || Boolean(fresh.indicativePricing) !== Boolean(quote.indicativePricing) || (quote.fulfillment === "collection" && fresh.testMode !== quote.testMode) || fresh.vendorId !== quote.vendorId || fresh.type !== quote.type || JSON.stringify(fresh.items) !== JSON.stringify(quote.items) || fresh.totalCents + (quote.deliveryCents || 0) !== quote.totalCents) throw new CommerceError("Catalogue changed. Review the updated prices before ordering.");
   if (quote.fulfillment === "delivery") {

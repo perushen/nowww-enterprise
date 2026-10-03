@@ -86,38 +86,25 @@ const req = (provider?: string) =>
     body: JSON.stringify({ bookingId: "b1", ...(provider ? { provider } : {}) }),
   });
 
-test("a proposal storefront cannot open a card payment", async () => {
-  seed(true);
-  const res = await checkout.POST(req("stripe"));
-  assert.equal(res.status, 200);
-  const payload = await res.json();
-  assert.equal(payload.mode, "proposal", "asking for stripe by name must not get stripe");
-  assert.equal(stripeSessions, 0, "no provider session may be opened");
-  assert.match(payload.notice, /has not agreed|no card has been charged/i);
+test("a proposal storefront cannot open a card payment, whatever provider is asked for", async () => {
+  for (const provider of ["stripe", "paystack", undefined]) {
+    seed(true);
+    const res = await checkout.POST(req(provider));
+    assert.equal(res.status, 409, `asking for ${provider ?? "nothing"} opened something`);
+    assert.equal(stripeSessions, 0, "no provider session may be opened");
+    assert.match((await res.json()).error, /pilot proposal\. Ordering isn't available yet/);
+  }
 });
 
-test("the customer is told plainly that nothing will be delivered", async () => {
-  seed(true);
-  const payload = await (await checkout.POST(req())).json();
-  assert.match(payload.notice, /nothing will be delivered/i);
-  assert.match(payload.notice, /FreshStop at Astron Umkomaas/);
-  assert.deepEqual(payload.available, [], "no payment provider is offered at all");
-});
-
-test("a proposal puts no money in the books", async () => {
+test("a proposal order is never marked paid, and never reaches dispatch", async () => {
   seed(true);
   await checkout.POST(req());
-  assert.equal(bookings.b1.paymentStatus, "PAID", "the flow still completes for the demonstration");
-  assert.equal(bookings.b1.paymentProvider, "proposal");
+  // It used to be "settled" as a demonstration: marked paid with no money
+  // taken, the store told a customer had paid, and real Generals offered the
+  // job. During a live pilot that sends a driver for an order nobody made.
+  assert.equal(bookings.b1.paymentStatus, "UNPAID");
+  assert.equal(bookings.b1.dispatchOpenedAt ?? null, null, "a driver was offered a job nobody paid for");
   assert.deepEqual(ledgerWrites, [], "nothing was earned, so nothing may be posted");
-});
-
-test("the order still reaches the merchant and opens dispatch", async () => {
-  seed(true);
-  await checkout.POST(req());
-  // The point of the demonstration is that the merchant sees a real order.
-  assert.equal(bookings.b1.merchantStatus, "PENDING");
-  assert.ok(bookings.b1.dispatchOpenedAt, "a driver is offered the job");
 });
 
 test("proposal settlement is refused against a trading merchant", async () => {

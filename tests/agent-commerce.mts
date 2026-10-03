@@ -9,7 +9,9 @@ let writes = 0;
 const saved = new Map<string, { id: string; userId: string; status: string }>();
 type Line = { id: string; bookingId: string; unitCents: number; quantity: number; lineTotalCents: number; nameSnapshot: string };
 const lines = new Map<string, Line>();
-const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", services: ["GROCERY"] } });
+let proposalOnly = false;
+let priceConfirmed = true;
+const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, priceConfirmed, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", services: ["GROCERY"], proposalOnly } });
 Object.assign(globalThis, { prisma: {
   product: { findMany: async () => available ? [product()] : [] },
   user: { findUnique: async ({where}: {where:{id:string}}) => where.id === "owner" ? {id:"owner",email:"owner@test.invalid",name:"Owner",phone:"1",role:"USER"} : null },
@@ -158,8 +160,25 @@ test("an order snapshot failure rolls back the booking and permits a complete re
 test("a proposal or pricing-verification change requires renewed customer approval", async () => {
   price=220;available=true;
   const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
-  await assert.rejects(commerce.confirmQuote({...q,proposalOnly:!q.proposalOnly}), /Catalogue changed/);
-  await assert.rejects(commerce.confirmQuote({...q,indicativePricing:!q.indicativePricing}), /Catalogue changed/);
+  await assert.rejects(commerce.confirmQuote({...q,proposalOnly:!q.proposalOnly}), /Catalogue changed|pilot proposal/);
+  await assert.rejects(commerce.confirmQuote({...q,indicativePricing:!q.indicativePricing}), /Catalogue changed|hasn't confirmed/);
   await assert.rejects(commerce.confirmQuote({...q,testMode:!q.testMode}), /Catalogue changed/);
   assert.equal(saved.has("noah_"+q.id),false);
+});
+
+test("a pilot proposal, or a price its store never confirmed, never becomes an order", async () => {
+  price=220;available=true;
+  try {
+    proposalOnly=true;
+    const proposal=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
+    assert.equal(proposal.proposalOnly,true);
+    await assert.rejects(commerce.confirmQuote(proposal), /pilot proposal\. Ordering isn't available yet/);
+    assert.equal(saved.has("noah_"+proposal.id),false,"a booking was created against a proposal");
+
+    proposalOnly=false; priceConfirmed=false;
+    const guess=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
+    assert.equal(guess.indicativePricing,true);
+    await assert.rejects(commerce.confirmQuote(guess), /hasn't confirmed one of these prices/);
+    assert.equal(saved.has("noah_"+guess.id),false,"an unconfirmed price was ordered");
+  } finally { proposalOnly=false; priceConfirmed=true; }
 });
