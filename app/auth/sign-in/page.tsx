@@ -70,7 +70,11 @@ function SignInForm() {
       city: syncData.user.address?.city || "",
       onboarded: syncData.onboarded === true,
     });
-    return syncData.onboarded === true ? nextPath : "/profile?next=" + encodeURIComponent(nextPath);
+    // Asked for nowhere in particular, a merchant or a General goes to their own
+    // console rather than the customer home, where nothing leads to it.
+    const role = syncData?.user?.role;
+    const destination = params.get("next") ? nextPath : role === "VENDOR" ? "/merchant" : role === "DRIVER" ? "/driver" : nextPath;
+    return syncData.onboarded === true ? destination : "/profile?next=" + encodeURIComponent(destination);
   }
 
   async function federated(provider: OAuthProviderId) {
