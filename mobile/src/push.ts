@@ -21,6 +21,16 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/**
+ * Who the device is registered for. The server sends each notification to
+ * every device of its user whatever this says; it is recorded so an operator
+ * can tell a General's work phone from a customer's.
+ */
+export type PushAudience = "driver" | "merchant" | "customer";
+
+/** The token this launch registered, so signing out can retire it. */
+let registered: string | null = null;
+
 export type PushRegistration =
   | { ok: true; token: string }
   | { ok: false; reason: "simulator" | "denied" | "unconfigured" | "failed"; detail?: string };
@@ -31,7 +41,7 @@ export type PushRegistration =
  * Every failure is reported honestly rather than swallowed: a driver who thinks
  * they are reachable and is not will miss work and blame the platform.
  */
-export async function registerForPush(): Promise<PushRegistration> {
+export async function registerForPush(audience: PushAudience): Promise<PushRegistration> {
   if (!Device.isDevice) {
     return { ok: false, reason: "simulator", detail: "Push needs a physical device" };
   }
@@ -86,18 +96,25 @@ export async function registerForPush(): Promise<PushRegistration> {
     await driverApi.registerDevice({
       token,
       platform: Platform.OS === "ios" ? "IOS" : "ANDROID",
-      audience: "driver",
+      audience,
     });
+    registered = token;
     return { ok: true, token };
   } catch (e) {
     return { ok: false, reason: "failed", detail: e instanceof Error ? e.message : "Registration failed" };
   }
 }
 
-/** Stop this device receiving work notifications, e.g. on sign-out. */
-export async function unregisterPush(token: string) {
+/**
+ * Stop this device receiving notifications, e.g. on sign-out. Without a token,
+ * the one this launch registered: a phone handed to someone else must not keep
+ * showing the previous person's order updates.
+ */
+export async function unregisterPush(token: string | null = registered) {
+  if (!token) return;
   try {
     await driverApi.unregisterDevice(token);
+    if (token === registered) registered = null;
   } catch {
     // Signing out locally still has to succeed even if the server is unreachable.
   }

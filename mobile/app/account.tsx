@@ -7,6 +7,12 @@ import { router, useFocusEffect } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { currentSession, signIn, signOut, supabaseConfigured } from "../src/session";
 import { API_BASE } from "../src/api";
+import { registerForPush, unregisterPush, type PushAudience } from "../src/push";
+
+/** Which kind of device this is registered as, from the server's role. */
+function audienceFor(role: string | undefined): PushAudience {
+  return role === "DRIVER" ? "driver" : role === "VENDOR" ? "merchant" : "customer";
+}
 
 /**
  * Signing in, on the customer side.
@@ -36,12 +42,12 @@ export default function AccountScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<Profile> => {
     setRefreshing(true);
     try {
       const session = await currentSession();
       setSignedIn(Boolean(session));
-      if (!session) { setProfile(null); return; }
+      if (!session) { setProfile(null); return null; }
       // The server decides who this token belongs to. Nothing about the
       // account is read from the token here.
       const res = await fetch(`${API_BASE}/api/auth/sync`, {
@@ -54,9 +60,11 @@ export default function AccountScreen() {
       });
       const data = res.ok ? await res.json().catch(() => null) : null;
       setProfile(data?.user ?? null);
+      return data?.user ?? null;
     } catch {
       // A failure to load the profile is not a failure to be signed in.
       setProfile(null);
+      return null;
     } finally {
       setRefreshing(false);
     }
@@ -70,7 +78,11 @@ export default function AccountScreen() {
     try {
       await signIn(email.trim().toLowerCase(), password);
       setPassword("");
-      await load();
+      const signedInAs = await load();
+      // Order updates, a store's paid orders and a General's offers all arrive
+      // by push. Asked after signing in, so the device is tied to this account;
+      // a refusal or a simulator is not a sign-in failure.
+      void registerForPush(audienceFor(signedInAs?.role)).catch(() => undefined);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign-in failed");
     } finally {
@@ -81,6 +93,9 @@ export default function AccountScreen() {
   async function handleSignOut() {
     setBusy(true);
     try {
+      // Before the session goes: retiring the device needs it, and a phone
+      // handed on must stop showing this person's updates.
+      await unregisterPush();
       await signOut();
       setSignedIn(false);
       setProfile(null);

@@ -103,7 +103,7 @@ function findChromium() {
 const ROUTES = [
   "/", "/feed", "/ride", "/track", "/orders", "/chat", "/account",
   "/join", "/documents", "/checkout", "/merchant", "/rewards",
-  "/support", "/offers", "/driver", "/messages", "/noah",
+  "/support", "/offers", "/driver", "/messages", "/noah", "/notifications",
 ];
 
 /**

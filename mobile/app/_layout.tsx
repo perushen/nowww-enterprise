@@ -7,12 +7,15 @@
  */
 import "../src/location";
 import "../src/push";
-import { Tabs } from "expo-router";
-import { Text } from "react-native";
+import { useEffect } from "react";
+import { Tabs, router } from "expo-router";
+import { Platform, Text } from "react-native";
+import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import { Feather } from "@expo/vector-icons";
 import { colors, fonts, material, scheme } from "../src/theme";
 import { AppHeader, NoahMark, Tile } from "../src/chrome";
+import { whoAmI } from "../src/api";
 import { useFonts } from "@expo-google-fonts/outfit/useFonts";
 import { Outfit_400Regular } from "@expo-google-fonts/outfit/400Regular";
 import { Outfit_500Medium } from "@expo-google-fonts/outfit/500Medium";
@@ -21,20 +24,37 @@ import { Outfit_700Bold } from "@expo-google-fonts/outfit/700Bold";
 import { Outfit_800ExtraBold } from "@expo-google-fonts/outfit/800ExtraBold";
 
 /**
- * Where a tapped notification lands.
- *
- * Nowhere in particular, deliberately.
+ * Where a tapped notification lands: the alerts inbox, or a General's jobs.
  *
  * A push carries fixed, generic text and no data at all — not the message, not
- * who sent it, not which conversation it belongs to. That is the point: the push
+ * who sent it, not which order it belongs to. That is the point: the push
  * provider and the lock screen learn nothing, and the signed-in app fetches the
- * content over its own session. It also means a tap cannot know which thread to
- * open, so it opens the app and the inbox shows what arrived.
+ * content over its own session. So a tap opens the inbox, which lists what
+ * arrived and opens each alert where the website's bell would: a store update
+ * opens the customer's order for a customer, and the console for the store
+ * (src/notification-route.ts).
  *
- * Routing straight to the thread would cost one allow-listed opaque id in the
- * payload. That is a small disclosure for a real improvement, and it is a
- * decision to make deliberately rather than by leaving a deep link working.
+ * Both a tap while the app runs and the tap that launched it. Not on the web,
+ * where there is no notification to tap and the module has no "last response".
  */
+function PushTapRouter() {
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const open = (response: Notifications.NotificationResponse | null) => {
+      if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+      try { Notifications.clearLastNotificationResponse(); } catch { /* nothing to clear */ }
+      // A General's pushes are offers that lapse in seconds, so they go
+      // straight to the job screen rather than through the inbox.
+      void whoAmI()
+        .then(({ user }) => router.push(user.role === "DRIVER" ? "/driver" : "/notifications"))
+        .catch(() => router.push("/notifications"));
+    };
+    try { open(Notifications.getLastNotificationResponse()); } catch { /* unavailable on this platform */ }
+    const tapped = Notifications.addNotificationResponseReceivedListener(open);
+    return () => tapped.remove();
+  }, []);
+  return null;
+}
 
 export default function RootLayout() {
   // nowww.co.za's typeface. Nothing is drawn until it has loaded (or failed,
@@ -123,6 +143,14 @@ export default function RootLayout() {
           options={{
             title: "Your documents",
             // Reached from the account screen by people who are applying.
+            href: null,
+          }}
+        />
+        <Tabs.Screen
+          name="notifications"
+          options={{
+            title: "Your alerts",
+            // Reached from the bell in the header and from a tapped push.
             href: null,
           }}
         />
@@ -226,6 +254,7 @@ export default function RootLayout() {
             route rather than a tab. `href: null` is how this SDK hides one. */}
         <Tabs.Screen name="chat" options={{ title: "Chat", href: null }} />
       </Tabs>
+      <PushTapRouter />
     </>
   );
 }
