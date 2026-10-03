@@ -93,3 +93,34 @@ test("emails are masked to a recognisable minimum", () => {
   assert.equal(maskedEmail("thandi@kfc.test"), "t***@kfc.test");
   assert.equal(maskedEmail("nonsense"), "***");
 });
+
+const linkRoute = await import("../app/api/admin/go-live/link/route");
+const pickupRoute = await import("../app/api/admin/go-live/pickup/route");
+const post = (route: { POST: (r: Request) => Promise<Response> }, user: string, body: unknown) =>
+  route.POST(new Request("https://nowww.invalid/api/admin/go-live/x", { method: "POST", headers: { "content-type": "application/json", "x-nowww-user-id": user }, body: JSON.stringify(body) }));
+
+test("only an operator links an owner or confirms a pickup, and the pickup must be said to be checked", async () => {
+  reset();
+  process.env.ADMIN_REQUIRE_AUTH = "true"; // as production: the local demo's open admin is closed
+  try {
+    for (const user of ["owner", "realowner"]) {
+      const linked = await post(linkRoute, user, { vendorId: "kfc", email: "thandi@kfc.test" });
+      assert.ok(linked.status === 401 || linked.status === 403, `${user} linked a store (${linked.status})`);
+      const confirmed = await post(pickupRoute, user, { vendorId: "kfc", confirmed: true });
+      assert.ok(confirmed.status === 401 || confirmed.status === 403, `${user} confirmed a pickup (${confirmed.status})`);
+    }
+    assert.equal(vendors[0].userId, "placeholder");
+    assert.equal(vendors[0].pickupVerified, false);
+
+    assert.equal((await post(pickupRoute, "ops", { vendorId: "kfc" })).status, 400, "a pickup was confirmed without saying it was checked");
+    assert.equal((await post(pickupRoute, "ops", { vendorId: "kfc", confirmed: true })).status, 200);
+    assert.equal(vendors[0].pickupVerified, true);
+
+    const live = await post(linkRoute, "ops", { vendorId: "live", email: "thandi@kfc.test" });
+    assert.equal(live.status, 409, "the page could take a store from its real owner");
+    assert.equal((await post(linkRoute, "ops", { vendorId: "kfc", email: "thandi@kfc.test" })).status, 200);
+    assert.equal(vendors[0].userId, "owner");
+  } finally {
+    delete process.env.ADMIN_REQUIRE_AUTH;
+  }
+});

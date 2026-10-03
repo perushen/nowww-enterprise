@@ -43,7 +43,6 @@ export type GoLiveSnapshot = {
 export function goLiveChecks(s: GoLiveSnapshot, supabase = hasSupabase()): ReadinessCheck[] {
   const placeholder = PLACEHOLDER_OWNER.test(s.owner.email);
   const uploads = readUploads(s.owner.documents, "MERCHANT");
-  const store = s.id ?? "<store id>";
   return [
     {
       id: "proposal",
@@ -62,7 +61,7 @@ export function goLiveChecks(s: GoLiveSnapshot, supabase = hasSupabase()): Readi
       label: "The owner's own account is linked",
       ok: !placeholder && (!supabase || Boolean(s.owner.supabaseId)),
       detail: placeholder
-        ? `Still the placeholder owner. The owner signs up at /onboard/customer (not /onboard/merchant, which would make a second store), then link them: npx tsx --env-file=.env scripts/wire-pilot-accounts.mts --vendor ${store} --merchant <their email>`
+        ? "Still the placeholder owner. The owner signs up at /onboard/customer (not /onboard/merchant, which would make a second store); then link their email below."
         : supabase && !s.owner.supabaseId
           ? `${s.owner.email} has not finished signing up, so they could never open their console.`
           : s.owner.email,
@@ -77,7 +76,7 @@ export function goLiveChecks(s: GoLiveSnapshot, supabase = hasSupabase()): Readi
       id: "pickup",
       label: "Pickup point confirmed at the shop door",
       ok: s.pickupVerified,
-      detail: s.pickupVerified ? "Confirmed" : `A driver would be sent to a guess. Stand at the shop door, then: npx tsx --env-file=.env scripts/wire-pilot-accounts.mts --vendor ${store} --confirm-pickup`,
+      detail: s.pickupVerified ? "Confirmed" : "A General would be sent to a pin nobody has checked. Once someone has stood at the shop door and the pin is right, confirm it below.",
     },
     {
       id: "prices",

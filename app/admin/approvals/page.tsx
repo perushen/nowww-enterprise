@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApplicationDocuments, type Uploads } from "@/components/admin/application-documents";
-import { GoLivePanel } from "@/components/admin/go-live-panel";
+import { ConfirmPickup, GoLivePanel } from "@/components/admin/go-live-panel";
 import { apiFetch } from "@/lib/store";
 
 type Approval = "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
@@ -381,10 +381,10 @@ export default function AdminApprovalsPage() {
                     <Declared declarations={m.declarations} notice={notice} />
                     <ApplicationDocuments actor="MERCHANT" id={m.id} uploads={m.uploads} />
                     {!m.proposalOnly && m.approvalStatus === "APPROVED" && m.pickupVerified === false && (
-                      <p className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="note">
-                        <strong>Pickup not confirmed at the door.</strong> Generals are sent to this pin. Confirm it on site:{" "}
-                        <code className="text-xs">wire-pilot-accounts.mts --vendor {m.id} --confirm-pickup</code>
-                      </p>
+                      <div className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="note">
+                        <p><strong>Pickup not confirmed at the door.</strong> Generals are sent to this pin. Check it on site, then confirm it here.</p>
+                        <ConfirmPickup vendorId={m.id} onDone={() => void load()} />
+                      </div>
                     )}
                     {m.proposalOnly && <GoLivePanel vendorId={m.id} businessName={m.businessName} onDone={() => void load()} />}
                     <Actions actor="MERCHANT" id={m.id} status={m.approvalStatus} />
