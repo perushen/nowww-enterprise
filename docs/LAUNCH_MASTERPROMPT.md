@@ -26,10 +26,10 @@ that was not run.
 | Journey | Website | App | WhatsApp |
 | --- | --- | --- | --- |
 | Sign up, sign in, profile | Chromium | handed off (Supabase sign-in on a device) | linking by code |
-| Ask Noah: recipe, meal plan, list, ride, safety | Chromium + tests | Expo web + tests | simulated webhook + tests |
+| Ask Noah: recipe, meal plan, list, ride, safety | Chromium + tests | Expo web + tests | signed webhook simulation + tests |
 | Pilot proposal shown, never orderable | Chromium + tests | Expo web | tests |
 | Basket → quote → confirm → pay | Chromium (demo provider) | covered | pay link |
-| Track: store, General, code, chat, cancel/refund wording | Chromium | covered | notifications |
+| Track: store, General, code, chat, cancel/refund wording | Chromium (paired with the General's page) | covered | n/a (decision: no order updates on WhatsApp in the pilot) |
 | Collect / receive with code; rewards | Chromium | covered | n/a |
 
 ### Store owner (merchant)
@@ -45,7 +45,8 @@ that was not run.
 | --- | --- | --- |
 | Sign up, documents, approval | Chromium | handed off (device) |
 | Online (screen kept on), offer countdown, accept/decline | Chromium | handed off (device: background location) |
-| Pickup code, arrive, delivery code, complete, earnings | Chromium (job inserted: no Mapbox here) | handed off |
+| Pickup code, arrive, delivery code, complete, earnings | Chromium (job inserted: no Mapbox here) | covered (code read against routes) |
+| Chat with the customer, both directions | Chromium | covered |
 
 ### Operator
 | Journey | Website |
@@ -57,6 +58,43 @@ that was not run.
 - Real database: `verify:lifecycle`, `verify:db`, `test:integration`,
   `verify:onboarding`, `verify:rls`.
 - `npm test`, lint, `tsc` (web and app), `next build`, app screens smoke.
+
+## Results, 2026-10-03 (branch `ccr-b5ae0927-feea5y`)
+
+Proved in Chromium on the local stack:
+- **Store**: sign-up → operator links → console → pickup → confirm 10
+  prices → operator confirms pickup → readiness all green → Switch live.
+- **Collection order, twice**: customer sign-up → storefront → basket →
+  quote → pay (demo provider) → store Accept & prepare → Ready → customer
+  "I have collected my order" → COMPLETED → store payouts R 395 ready →
+  operator sees it.
+- **Delivery, twice, with the customer's page open beside the General's**:
+  open job shows store, area and pay, never the customer → Accept → the
+  customer sees the General's name and their delivery code, never the
+  store's pickup code → wrong pickup code refused → store's code starts →
+  "I'm outside" → customer writes in chat, the General reads it and
+  replies, the customer sees the reply live → wrong customer code refused
+  → customer's code completes → earnings R 32.00 today; ledger: transport
+  R 40, General R 32 (80%), platform R 8. The customer got a notice at
+  each step.
+- **Noah on WhatsApp** (signed webhook deliveries against a dev server,
+  outbound Meta calls captured): handshake, signature checks, intro,
+  linking, recipe, list, ride, safety (10111/112 first, never reaches
+  Noah), proposal stores never get a pay link, duplicates and floods.
+
+Defects found and fixed in this pass (each with a test that fails
+without it): "1 trips"; order notices opened the order list, not the
+order; WhatsApp follow-ups ("make it for 10") lost context; a retried
+WhatsApp message was answered twice; "ok, bread and milk" was refused;
+voice notes and photos got silence; long replies lost the pay link;
+the proposal note was printed twice.
+
+App (Expo): customer, store and General screens brought level with the
+website (pilot proposals, prices, payouts, earnings, alerts, push for
+every role). Type-checked and screen smoke 18/18; signed-in screens need
+a device and Supabase.
+
+Final checks: `npm test` 1147/1147, lint clean, `tsc` web and app clean.
 
 ## Handed off (cannot be proved from here)
 Production deploy and region; Paystack live payment and webhook; Mapbox

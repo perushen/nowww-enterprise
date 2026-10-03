@@ -5,7 +5,7 @@ pilot is done or listed under "Waiting on your decision". Everything here
 needs your accounts, your money or your judgement. In order of what blocks
 the first real order soonest.
 
-Last updated: 2026-10-03, after 25 commits on the branch since PR #21 was merged.
+Last updated: 2026-10-03, after the full launch rehearsal (see `docs/LAUNCH_MASTERPROMPT.md`, Results).
 
 ## 1. Get the code live
 
@@ -56,6 +56,20 @@ Notifications when a page is closed:
       Run `npx tsx scripts/generate-vapid-keys.mts` on your computer and
       paste the three lines it prints. (Not `npx web-push`: its private key
       is in a format the server cannot read.) Keep the private key secret.
+
+Noah on WhatsApp:
+- [ ] `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` (any long random
+      string you choose), `WHATSAPP_PHONE_NUMBER_ID`,
+      `WHATSAPP_ACCESS_TOKEN` (a System User token with
+      `whatsapp_business_messaging`), `NEXT_PUBLIC_WHATSAPP_NUMBER` (digits
+      only, for the "Open WhatsApp" link)
+- [ ] In Meta (WhatsApp → Configuration): webhook URL
+      `https://nowww.co.za/api/webhooks/whatsapp`, the same verify token,
+      and subscribe to the **messages** field
+- [ ] Send "hi" to the number from your own phone: Noah introduces himself.
+      Then "bobotie for 6", then "make it for 10".
+- No message templates are needed for the pilot. Order updates are not
+  sent on WhatsApp (pilot decision); customers get them on the website.
 
 Then **redeploy** so the new values are used.
 
@@ -133,6 +147,20 @@ Tell Claude yes or no to each.
 7. **Account deletion in the app.** Required by the App Store and Google
    Play before submission. It removes or anonymises a person's data; approve
    the approach (anonymise, keep order records for tax)?
+
+8. **WhatsApp memory.** Noah keeps a customer's last WhatsApp message
+   (at most 300 characters) for 30 minutes so a follow-up like "make it
+   for 10" works; the next message replaces it. A daily sweep that clears
+   it after 30 minutes would keep even less. Add it?
+
+## Known, not blocking the pilot
+- Noah's product match is keyword-based: "rice" can match a cooked meal
+  ("Dhal & rice"), and a list summary can name one store when items come
+  from two. Wording, not money: nothing is ordered without the customer
+  reviewing the basket.
+- "I need help now" is read as "unsafe", not "emergency", so Noah's reply
+  gives 10111 and 112 but not 10177 (ambulance); words like "hurt" or
+  "ambulance" get all three. Say if every safety reply should list 10177.
 
 ## Mobile app (after the pilot, unless you want it sooner)
 
