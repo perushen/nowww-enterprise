@@ -1,4 +1,5 @@
-import { queueNotificationDelivery } from "@/lib/push/queue";
+import { after } from "next/server";
+import { flushDeliveries, queueNotificationDelivery } from "@/lib/push/queue";
 import { randomUUID } from "node:crypto";
 import { nearPickup } from "@/lib/dispatch";
 import { prisma } from "@/lib/prisma";
@@ -34,20 +35,45 @@ async function withTransaction<T>(work: (tx: NotificationTx) => Promise<T>): Pro
     : work(client);
 }
 
+/**
+ * Send what was just queued once this response has gone, rather than waiting
+ * for the scheduled worker.
+ *
+ * Queuing only writes rows, and the worker that sends them ran once a day
+ * unless a five-minute sweep had been set up: a store or a General with the
+ * tab closed heard about a paid order hours late. The queue keeps its
+ * guarantees -- leases stop a delivery being sent twice -- and the worker
+ * becomes the retry for whatever fails here. Outside a request (a script, a
+ * test) there is nothing to send after, and the worker sends it as before.
+ */
+function sendSoon(queued: number) {
+  if (!queued) return;
+  try {
+    after(async () => {
+      try { await flushDeliveries(); } catch (e) { console.error("[notify send]", e); }
+    });
+  } catch {
+    // Not inside a request.
+  }
+}
+
 export async function createNotification(input: NotifyInput) {
   try {
     // Persist inbox and outbox together: a failed enqueue must not silently
     // leave a notification with no delivery work for the recovery worker.
-    return await withTransaction(async (tx) => {
+    let queued = 0;
+    const notification = await withTransaction(async (tx) => {
       const notification = await tx.notification.create({
         data: {
           userId: input.userId, title: input.title, body: input.body,
           type: input.type, data: input.data ?? undefined,
         },
       });
-      await queueNotificationDelivery(notification.id, input.userId, tx);
+      queued = await queueNotificationDelivery(notification.id, input.userId, tx);
       return notification;
     });
+    sendSoon(queued);
+    return notification;
   } catch (e) {
     console.error("[notify]", e);
     return null;
@@ -65,11 +91,13 @@ export async function createNotifications(
     type: payload.type, data: payload.data ?? undefined,
   }));
   try {
+    let queued = 0;
     await withTransaction(async (tx) => {
       await tx.notification.createMany({ data: rows });
       // Exact IDs avoid picking up a concurrent event for the same recipients.
-      for (const row of rows) await queueNotificationDelivery(row.id, row.userId, tx);
+      for (const row of rows) queued += await queueNotificationDelivery(row.id, row.userId, tx);
     });
+    sendSoon(queued);
     return unique;
   } catch (e) {
     console.error("[notify many]", e);
