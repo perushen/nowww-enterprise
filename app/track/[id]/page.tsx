@@ -37,6 +37,8 @@ type Booking = {
   pickup?: unknown;
   dropoff?: unknown;
   otpCode?: string | null; pickupCode?:string|null; vendorId?:string|null; merchantStatus?:string;
+  /** The store, and its address line, for a customer collecting. */
+  vendor?: { businessName: string } | null; storeAddress?: string | null;
   fulfillment?: string | null;
   /** Derived by the server: paid, the store has not started, and its window has passed. */
   merchantOverdue?: boolean;
@@ -82,7 +84,7 @@ function trackingLabel(type: string) {
 }
 
 /** Where an action's error is shown: beside the control that caused it. */
-type ActionSpot = "delivery" | "pickup" | "cancel";
+type ActionSpot = "delivery" | "pickup" | "cancel" | "collected";
 
 export default function TrackPage() {
   const params = useParams();
@@ -190,6 +192,30 @@ export default function TrackPage() {
       setActionError({ at: "cancel", message: e instanceof Error ? e.message : "Cancel failed" });
     } finally {
       setCancelling(false);
+    }
+  }
+
+  /**
+   * The customer confirms they have their collection order. This was only on
+   * /orders, so a customer on this page -- the one the "ready to collect"
+   * notification opens -- had no way to finish the order, and the store's
+   * money stayed unpayable until they found it.
+   */
+  const [collecting, setCollecting] = useState(false);
+  async function confirmCollected() {
+    if (!booking) return;
+    setCollecting(true);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const res = await apiFetch("/api/agent/collected", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingId: booking.id, confirmed: true }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Collection could not be confirmed");
+      setBooking((b) => (b ? { ...b, status: "COMPLETED" } : b));
+    } catch (e) {
+      setActionError({ at: "collected", message: e instanceof Error ? e.message : "Collection could not be confirmed" });
+    } finally {
+      setCollecting(false);
     }
   }
 
@@ -465,9 +491,20 @@ export default function TrackPage() {
               )}
             </div>
 
-            <LiveMap
+            {isCollection && booking.status === "ARRIVED" && booking.paymentStatus === "PAID" && (
+              <div className="card-surface p-5">
+                <Button className="w-full" disabled={collecting} onClick={() => void confirmCollected()}>
+                  {collecting ? <Loader2 className="h-4 w-4 animate-spin" /> : null} I have collected my order
+                </Button>
+                <p className="mt-2 text-xs text-muted">Tap this once the store has handed it to you.</p>
+                {actionError?.at === "collected" && <p role="alert" className="mt-2 text-sm text-danger">{actionError.message}</p>}
+              </div>
+            )}
+
+            {/* No trip to show for a collection: the customer goes to the store. */}
+            {!isCollection && <LiveMap
               bookingId={booking.id}
-              live={!ended && !isCollection}
+              live={!ended}
               routeCoords={booking.aiAgentLog?.route?.geometry?.coordinates}
               pickup={{
                 lat: pickup?.lat,
@@ -480,23 +517,36 @@ export default function TrackPage() {
                 address: dropoff?.address,
               }}
               height={280}
-            />
+            />}
 
             <div className="card-surface space-y-3 p-5 text-sm">
-              <p className="flex gap-2">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
-                <span>
-                  <span className="text-muted">From </span>
-                  {pickup?.address ?? "-"}
-                </span>
-              </p>
-              <p className="flex gap-2">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <span>
-                  <span className="text-muted">To </span>
-                  {dropoff?.address ?? "-"}
-                </span>
-              </p>
+              {isCollection ? (
+                <p className="flex gap-2">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <span>
+                    <span className="text-muted">Collect at </span>
+                    {booking.vendor?.businessName ?? pickup?.address ?? "the store"}
+                    {booking.storeAddress ? <span className="block text-muted">{booking.storeAddress}</span> : null}
+                  </span>
+                </p>
+              ) : (
+                <>
+                  <p className="flex gap-2">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+                    <span>
+                      <span className="text-muted">From </span>
+                      {pickup?.address ?? "-"}
+                    </span>
+                  </p>
+                  <p className="flex gap-2">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span>
+                      <span className="text-muted">To </span>
+                      {dropoff?.address ?? "-"}
+                    </span>
+                  </p>
+                </>
+              )}
               {isCollection ? (
                 <p className="border-t border-foreground/10 pt-3 text-muted">
                   You collect this order from the store. No General is involved.

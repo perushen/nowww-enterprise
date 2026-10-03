@@ -34,7 +34,9 @@ export async function GET(req: Request, { params }: Params) {
         },
         // For the General's view: what they earn, and whose store it is.
         orderLines: { select: { lineTotalCents: true } },
-        vendor: { select: { businessName: true } },
+        // The store's own address, for a customer collecting; only its
+        // address line leaves (below), never the owner's profile record.
+        vendor: { select: { businessName: true, user: { select: { address: true } } } },
       },
     });
     if (!booking) return jsonError("Booking not found", 404);
@@ -47,8 +49,11 @@ export async function GET(req: Request, { params }: Params) {
 
     // userId was selected to answer "is this General assigned?". It is an
     // account identifier and answers nothing for a reader, so it stops here.
+    const storePlace = booking.vendor?.user?.address as { address?: unknown } | null | undefined;
     const scoped = {
       ...booking,
+      vendor: booking.vendor ? { businessName: booking.vendor.businessName } : null,
+      storeAddress: typeof storePlace?.address === "string" ? storePlace.address : null,
       driver: booking.driver && {
         id: booking.driver.id,
         vehicle: booking.driver.vehicle,

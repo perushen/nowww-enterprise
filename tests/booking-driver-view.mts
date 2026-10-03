@@ -21,7 +21,8 @@ const booking: Row = {
   aiAgentLog: { items: [{ name: "Milk", unitCents: 2000 }], sessionId: "cs_secret", route: { geometry: { coordinates: [[30.76, -30.2]] } } },
   user: { name: "Thandi Customer", email: "thandi@example.test", phone: "+27821112222" },
   driver: { id: "drv", userId: "general", vehicle: "Toyota Corolla", status: "BUSY", rideProduct: "go", currentLat: -30.2, currentLng: 30.77, locationUpdatedAt: new Date(), user: { name: "Sizwe" } },
-  orderLines: [{ lineTotalCents: 50000 }], vendor: { businessName: "FreshStop" },
+  orderLines: [{ lineTotalCents: 50000 }],
+  vendor: { businessName: "FreshStop", user: { address: { address: "117 Craigieburn Drive, Umkomaas", lat: -30.2, lng: 30.76, profileCompletedAt: "2026-10-01", onboarding: { declarations: { bank: true } } } } },
 };
 const users: Record<string, Row> = {
   customer: { id: "customer", email: "thandi@example.test", name: "Thandi", phone: "+27821112222", role: "USER", supabaseId: null },
@@ -56,4 +57,12 @@ test("the customer still sees their own order, codes included", async () => {
   const seen = await read("customer");
   assert.equal(seen.otpCode, "908172");
   assert.equal(seen.dropoff.address, "12 Seaview Road, Umkomaas");
+});
+
+test("a customer is given the store's address line, never the owner's profile record", async () => {
+  const seen = await read("customer");
+  assert.equal(seen.storeAddress, "117 Craigieburn Drive, Umkomaas");
+  assert.deepEqual(seen.vendor, { businessName: "FreshStop" });
+  const text = JSON.stringify(seen);
+  for (const secret of ["profileCompletedAt", "declarations"]) assert.equal(text.includes(secret), false, secret);
 });
