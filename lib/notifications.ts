@@ -46,12 +46,20 @@ async function withTransaction<T>(work: (tx: NotificationTx) => Promise<T>): Pro
  * becomes the retry for whatever fails here. Outside a request (a script, a
  * test) there is nothing to send after, and the worker sends it as before.
  */
+let flushPending = false;
 function sendSoon(queued: number) {
-  if (!queued) return;
+  // One flush covers every delivery due when it starts, so while one is
+  // waiting to run another adds nothing but load: a sweep that notified
+  // dozens of people used to start dozens of whole-queue flushes at once.
+  // It is cleared when the flush starts, so anything queued after that still
+  // gets its own.
+  if (!queued || flushPending) return;
   try {
     after(async () => {
+      flushPending = false;
       try { await flushDeliveries(); } catch (e) { console.error("[notify send]", e); }
     });
+    flushPending = true;
   } catch {
     // Not inside a request.
   }
@@ -241,6 +249,8 @@ export async function notifyBookingLifecycle(opts: {
   otpCode?: string | null;
   bookingType?: string;
   driverUserId?: string;
+  /** Who cancelled, for the General's message. The customer unless said otherwise. */
+  cancelledBy?: "customer" | "operator";
 }) {
   const name = opts.driverName || "Your General";
   const map: Record<
@@ -324,7 +334,9 @@ export async function notifyBookingLifecycle(opts: {
       await notifyDriverUser({
         userId: opts.driverUserId,
         title: "Job cancelled",
-        body: "The customer cancelled this booking. You are free for new jobs.",
+        body: opts.cancelledBy === "operator"
+          ? "NOWWW cancelled this booking. You are free for new jobs."
+          : "The customer cancelled this booking. You are free for new jobs.",
         type: "JOB_CANCELLED",
         bookingId: opts.bookingId,
       });

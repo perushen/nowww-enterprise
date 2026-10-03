@@ -42,3 +42,16 @@ test("cancelling an accepted job tells the General who accepted it", async () =>
   assert.equal(toGeneral.length, 1, "the General was not told the job was cancelled");
   assert.equal(toGeneral[0].type, "JOB_CANCELLED");
 });
+
+test("a retry of a cancellation already made does not tell the General again", async () => {
+  notified.length = 0;
+  booking.status = "CANCELLED";
+  try {
+    const res = await cancel.POST(
+      new Request("https://nowww.invalid/api/bookings/b1/cancel", { method: "POST", headers: { "x-nowww-user-id": "customer" } }),
+      { params: Promise.resolve({ id: "b1" }) },
+    );
+    assert.equal(res.status, 200);
+    assert.equal(notified.filter((n) => n.userId === "general").length, 0);
+  } finally { booking.status = "ASSIGNED"; }
+});

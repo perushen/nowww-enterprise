@@ -68,8 +68,9 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
   const {notifyBookingLifecycle}=await import("@/lib/notifications");
   // The General driving to it is told too: without their id the job simply
   // vanished from their screen on the way to the store.
-  const driverUserId=booking.driverId?(await prisma.driver.findUnique({where:{id:booking.driverId},select:{userId:true}}))?.userId:undefined;
-  await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId});
+  // Only on the cancellation itself: a retry of one already cancelled tells nobody twice.
+  const driverUserId=booking.driverId&&booking.status!=="CANCELLED"?(await prisma.driver.findUnique({where:{id:booking.driverId},select:{userId:true}}))?.userId:undefined;
+  await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId,cancelledBy:actor.role==="ADMIN"?"operator":"customer"});
   return jsonOk({booking:await prisma.booking.findUnique({where:{id}})});
  }catch(e){return jsonError(getErrorMessage(e,"We could not cancel that. Refresh and check its current status."),409);}
 }
