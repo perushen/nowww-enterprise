@@ -3,7 +3,7 @@ import test from "node:test";
 
 Object.assign(process.env, { NODE_ENV: "test" });
 // This suite has no database or provider connection. Its rows simulate a shelf
-// larger than discovery's 250-item cap, while applying Prisma's query filters.
+// larger than discovery's cap, while applying Prisma's query filters.
 type Product = {
   id: string; name: string; price: number; category: string; available: boolean;
   vendorId: string; servedHot: boolean; priceConfirmed: boolean;
@@ -31,15 +31,23 @@ Object.assign(globalThis, { prisma: { product: {
 } } });
 const commerce = await import("../lib/agent-commerce");
 
+test("discovery holds a full supermarket range", () => {
+  // One proposal supermarket alone lists over 200 products; the pilot town has
+  // five more stores. A cap that bites deletes the end of the alphabet.
+  assert.ok(commerce.DISCOVERY_LIMIT >= 2000);
+});
+
 test("an eligible product beyond the discovery cap can be quoted at its server price", async () => {
-  rows = Array.from({ length: 301 }, (_, i) => row("product-" + String(i).padStart(3, "0")));
+  const cap = commerce.DISCOVERY_LIMIT;
+  const last = "product-" + String(cap).padStart(5, "0");
+  rows = Array.from({ length: cap + 1 }, (_, i) => row("product-" + String(i).padStart(5, "0")));
   const discovery = await commerce.commerceCatalogue();
-  assert.equal(discovery.length, 250);
-  assert.equal(discovery.some((p) => p.id === "product-300"), false);
-  const quote = await commerce.prepareQuote("buyer", [{ productId: "product-300", quantity: 2, price: 0.01 }]);
+  assert.equal(discovery.length, cap);
+  assert.equal(discovery.some((p) => p.id === last), false);
+  const quote = await commerce.prepareQuote("buyer", [{ productId: last, quantity: 2, price: 0.01 }]);
   assert.equal(quote.totalCents, 5000);
-  assert.equal(quote.items[0].name, "product-300");
-  assert.deepEqual(queries.at(-1)?.where.id?.in, ["product-300"]);
+  assert.equal(quote.items[0].name, last);
+  assert.deepEqual(queries.at(-1)?.where.id?.in, [last]);
   assert.equal(queries.at(-1)?.take, 1);
 });
 

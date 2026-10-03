@@ -165,14 +165,31 @@ export const CATALOGUE_LIMIT = 400;
  * no stored address, no phone number, no email. The customer's words are passed
  * separately and verbatim.
  */
-export function catalogueForModel(catalogue: CommerceProduct[]) {
-  return catalogue.slice(0, CATALOGUE_LIMIT).map((p) => ({
+export function catalogueForModel(catalogue: CommerceProduct[], conversation = "") {
+  return relevantFirst(catalogue, conversation).slice(0, CATALOGUE_LIMIT).map((p) => ({
     id: p.id,
     name: p.name,
     merchant: p.merchant,
     rand: (p.priceCents / 100).toFixed(2),
     ...(p.servedHot ? { servedHot: true } : {}),
   }));
+}
+
+const IGNORED = new Set(["the", "and", "for", "with", "some", "please", "need", "want", "get", "can", "you", "have", "what", "how", "make", "buy", "order", "noah", "from", "any", "our", "this", "that"]);
+
+/**
+ * The catalogue with what the customer's words name first, in its own order
+ * otherwise. Retrieval rather than a bigger slice: past the cap, the products
+ * that drop out are the ones nobody asked about, not the end of the alphabet.
+ */
+export function relevantFirst(catalogue: CommerceProduct[], conversation: string) {
+  const words = [...new Set((conversation.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !IGNORED.has(w)))];
+  if (!words.length || catalogue.length <= CATALOGUE_LIMIT) return catalogue;
+  const scored = catalogue.map((product, index) => {
+    const name = `${product.name} ${product.merchant}`.toLowerCase();
+    return { product, index, score: words.filter((w) => name.includes(w.replace(/(?:es|s)$/, ""))).length };
+  });
+  return scored.sort((a, b) => b.score - a.score || a.index - b.index).map((row) => row.product);
 }
 
 export function noahAvailable() {
@@ -286,7 +303,7 @@ export async function proposeFromCatalogue(
       model: VERTEX_MODEL,
       contents:
         "CATALOGUE:\n" +
-        JSON.stringify(catalogueForModel(catalogue)) +
+        JSON.stringify(catalogueForModel(catalogue, conversation.join(" "))) +
         (area ? "\n\nCUSTOMER AREA:\n" + area : "") +
         "\n\nCUSTOMER:\n" +
         conversation.join("\n"),

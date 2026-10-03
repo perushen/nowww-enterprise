@@ -327,6 +327,19 @@ test("the catalogue cap never silently hides a merchant", async () => {
   assert.equal(new Set(shown.map((p) => p.merchant)).size, 2, "no merchant may vanish entirely");
 });
 
+test("past the cap, what the customer asked for is shown, not the start of the alphabet", async () => {
+  const { CATALOGUE_LIMIT, catalogueForModel } = await import("../lib/ai/noah");
+  const many = Array.from({ length: CATALOGUE_LIMIT + 50 }, (_, i) => ({
+    id: "p" + i, name: "Aisle item " + String(i).padStart(4, "0"), priceCents: 1000, vendorId: "v1", merchant: "Big Shop",
+    category: "grocery", proposalOnly: false, servedHot: false, priceConfirmed: true,
+  }));
+  many.push({ ...many[0], id: "zinger", name: "Zinger Burger" });
+  assert.equal(catalogueForModel(many).some((p) => p.id === "zinger"), false, "the fixture no longer pushes the item past the cap");
+  const shown = catalogueForModel(many, "can I get a zinger burger");
+  assert.equal(shown.length, CATALOGUE_LIMIT);
+  assert.equal(shown[0].id, "zinger", "the product the customer named was cut by the alphabet");
+});
+
 test("today's catalogue fits inside the cap", async () => {
   const { CATALOGUE_LIMIT } = await import("../lib/ai/noah");
   // A tripwire, not a rule: when the real catalogue outgrows this, the answer is

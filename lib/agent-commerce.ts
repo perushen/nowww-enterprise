@@ -53,6 +53,16 @@ export async function commerceCatalogue(): Promise<CommerceProduct[]> {
   return eligibleCommerceProducts();
 }
 
+/**
+ * How many products discovery loads: Noah's plans, search and the agent tools.
+ *
+ * At 250, ordered by name, a single supermarket's range pushed the end of the
+ * alphabet out of sight -- "Whole chicken" and "Vanilla essence" could not be
+ * planned because they were never loaded. Checkout is unaffected either way:
+ * it looks up the at-most-20 ids it is given.
+ */
+export const DISCOVERY_LIMIT = 3000;
+
 /** Discovery is bounded separately from checkout's validated, at-most-20 IDs. */
 async function eligibleCommerceProducts(productIds?: string[]): Promise<CommerceProduct[]> {
   // Both paths enforce exactly the same availability and merchant eligibility.
@@ -62,7 +72,7 @@ async function eligibleCommerceProducts(productIds?: string[]): Promise<Commerce
       vendor: { approvalStatus: "APPROVED" },
       ...(productIds ? { id: { in: productIds } } : {}),
     },
-    take: productIds ? productIds.length : 250,
+    take: productIds ? productIds.length : DISCOVERY_LIMIT,
     orderBy: { name: "asc" },
     include: { vendor: true },
   });
