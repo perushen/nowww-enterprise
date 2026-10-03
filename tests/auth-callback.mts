@@ -102,3 +102,9 @@ test("a token_hash link cannot fail the way a PKCE one does", async () => {
   // rather than as a generic failure.
   assert.match(result, /error=browser/);
 });
+
+test("with no page asked for, the callback says so, so a merchant or a General can be sent to their own console", async () => {
+  assert.equal(await authCallbackDestination(new URLSearchParams({ code: "x" }), client().auth), "/auth/complete");
+  // A page that was asked for still wins, and a hostile one is still refused.
+  assert.equal(await authCallbackDestination(new URLSearchParams({ code: "x", next: "/orders" }), client().auth), "/auth/complete?next=%2Forders");
+});

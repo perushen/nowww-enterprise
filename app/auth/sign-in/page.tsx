@@ -82,7 +82,7 @@ function SignInForm() {
     setError(null);
     try {
       const supabase = createClient();
-      const redirectTo = window.location.origin + "/api/auth/callback?next=" + encodeURIComponent(nextPath);
+      const redirectTo = window.location.origin + "/api/auth/callback" + (params.get("next") ? "?next=" + encodeURIComponent(nextPath) : "");
       const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo } });
       /**
        * The provider's own reason, not a single sentence covering all of them.
@@ -126,7 +126,7 @@ function SignInForm() {
        * come back as `code` under PKCE and are otherwise indistinguishable.
        * It is evidence only; nothing is authorised by it.
        */
-      const emailRedirectTo = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(redirectNext)}&via=email`;
+      const emailRedirectTo = `${window.location.origin}/api/auth/callback?${params.get("next") ? `next=${encodeURIComponent(redirectNext)}&` : ""}via=email`;
 
       // Passwordless magic link (recommended — works without existing password)
       if (mode === "magic") {
