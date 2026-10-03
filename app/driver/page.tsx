@@ -392,7 +392,7 @@ function DriverDashboard() {
                 <Money amount={earnings.today.net} size="md" />
               </p>
               <p className="mt-0.5 text-xs text-muted">
-                {earnings.today.trips} trips
+                {earnings.today.trips} {earnings.today.trips === 1 ? "trip" : "trips"}
               </p>
             </div>
             <div className="card-surface p-4 text-center">
@@ -403,7 +403,7 @@ function DriverDashboard() {
                 <Money amount={earnings.week.net} size="md" />
               </p>
               <p className="mt-0.5 text-xs text-muted">
-                {earnings.week.trips} trips
+                {earnings.week.trips} {earnings.week.trips === 1 ? "trip" : "trips"}
               </p>
             </div>
             <div className="card-surface p-4 text-center">
