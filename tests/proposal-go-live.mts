@@ -35,7 +35,11 @@ function reset() {
 reset();
 
 const matches = (p: Product, where: Record<string, unknown>) =>
-  Object.entries(where).every(([k, v]) => (p as Record<string, unknown>)[k] === v);
+  Object.entries(where).every(([k, v]) => {
+    const value = (p as Record<string, unknown>)[k];
+    if (v && typeof v === "object" && Array.isArray((v as { in?: unknown[] }).in)) return (v as { in: unknown[] }).in.includes(value);
+    return value === v;
+  });
 
 const db = {
   vendor: {
@@ -70,6 +74,7 @@ Object.assign(globalThis, { prisma: { ...db, $transaction: async (fn: (tx: typeo
 const { goLiveChecks, switchProposalLive } = await import("../lib/proposal-go-live");
 const products_api = await import("../app/api/vendors/products/route");
 const go_live_api = await import("../app/api/admin/go-live/route");
+const confirm_api = await import("../app/api/vendors/products/confirm/route");
 
 const snapshot = (over: Record<string, unknown> = {}) => ({
   businessName: "S", proposalOnly: true, approvalStatus: "APPROVED", pickupVerified: true,
@@ -193,4 +198,32 @@ test("only an operator can check or switch a store live, never its owner", async
   } finally {
     delete process.env.ADMIN_REQUIRE_AUTH;
   }
+});
+
+const confirmAs = (user: string, ids: unknown) => confirm_api.POST(new Request("https://nowww.invalid/api/vendors/products/confirm", {
+  method: "POST", headers: { "content-type": "application/json", "x-nowww-user-id": user }, body: JSON.stringify({ ids }),
+}));
+
+test("the owner confirms checked prices in one go, and only their own unconfirmed ones change", async () => {
+  reset();
+  vendor.proposalOnly = false;
+  products[1].available = false; // hidden when the store went live
+  products.push({ id: "other", vendorId: "v2", name: "Not theirs", price: 5, category: "grocery", available: false, priceConfirmed: false });
+  const res = await confirmAs("owner", ["p1", "p2", "other"]);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).confirmed, 1, "only p2 was theirs and still unconfirmed");
+  assert.deepEqual(
+    products.map((p) => [p.id, p.priceConfirmed, p.available]),
+    [["p1", true, true], ["p2", true, true], ["p3", false, false], ["other", false, false]],
+  );
+});
+
+test("confirming prices needs the store's owner and a list", async () => {
+  reset();
+  // An operator has no store of their own, so there is nothing of theirs to confirm.
+  assert.equal((await confirmAs("admin", ["p2"])).status, 404);
+  assert.equal((await confirmAs("nobody", ["p2"])).status, 401);
+  assert.equal((await confirmAs("owner", [])).status, 400);
+  assert.equal((await confirmAs("owner", "p2")).status, 400);
+  assert.equal(products[1].priceConfirmed, false);
 });

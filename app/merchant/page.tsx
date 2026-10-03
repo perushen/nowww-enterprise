@@ -9,6 +9,8 @@ import { PortalShell } from "@/components/portals/portal-shell";
 import { Button } from "@/components/ui/button";
 import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { useSession, apiFetch } from "@/lib/store";
+import { ConfirmPrices } from "@/components/merchant/confirm-prices";
+import { ArrivalAlerts, useArrivalChime } from "@/components/portal/arrival-alerts";
 import { MERCHANT_CATEGORIES, MAX_DESCRIPTION } from "@/lib/merchant-validation";
 import { AISLES } from "@/lib/aisles";
 import { ProductPhoto } from "@/components/merchant/product-photo";
@@ -65,6 +67,8 @@ function MerchantDashboard() {
     services: string[];
     approvalStatus?: string;
     approvalNote?: string | null;
+    /** A pilot proposal: listed, and not taking orders until an operator switches it live. */
+    proposalOnly?: boolean;
     products?: Product[]; user?: { address?: Place };
   } | null>(null);
   const [demand, setDemand] = useState<
@@ -132,6 +136,7 @@ function MerchantDashboard() {
 
   // The orders that need the merchant now, first on the page and in the tab.
   const waiting = demand.filter(waitingForMerchant);
+  useArrivalChime(waiting.map((d) => d.id));
 
   const allowedCategories = Object.keys(MERCHANT_CATEGORIES).filter(c => vendor?.services.includes(MERCHANT_CATEGORIES[c as keyof typeof MERCHANT_CATEGORIES]));
   const selectedCategory = allowedCategories.includes(category) ? category : allowedCategories[0] || "";
@@ -183,7 +188,9 @@ function MerchantDashboard() {
     finally { setBusy(false); }
   }
   function editProduct(p: Product) {
-    setEditingId(p.id); setName(p.name); setPrice(String(p.price)); setCategory(p.category); setAvailable(p.available);
+    // Seeded products say "grocery"; the form's choices are capitalised, and an
+    // unmatched value fell back to the first choice, quietly re-filing it as Food.
+    setEditingId(p.id); setName(p.name); setPrice(String(p.price)); setCategory(allowedCategories.find((c) => c.toLowerCase() === p.category.toLowerCase()) ?? p.category); setAvailable(p.available);
     setDescription(p.description ?? ""); setAisle(p.aisle ?? "");
     document.getElementById("product-editor")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
@@ -257,9 +264,25 @@ function MerchantDashboard() {
     }
   }
 
+  const sessionUserId = session.userId;
+  const setProfile = session.setProfile;
   useEffect(() => {
-    if (hydrated && !signedIn) router.replace("/onboard/merchant");
-  }, [hydrated, signedIn, router]);
+    if (!hydrated || signedIn) return;
+    if (!sessionUserId) { router.replace("/onboard/merchant"); return; }
+    // The role is remembered in this browser and refreshed only at sign-in. An
+    // owner linked to their store while signed in as a customer still reads as
+    // a customer here, and was sent to merchant onboarding -- whose form
+    // rewrites the store it found. Ask the server, which knows the role now.
+    let active = true;
+    void apiFetch("/api/vendors/me")
+      .then((res) => {
+        if (!active) return;
+        if (res.ok) setProfile({ role: "VENDOR" });
+        else router.replace("/onboard/merchant");
+      })
+      .catch(() => { if (active) router.replace("/onboard/merchant"); });
+    return () => { active = false; };
+  }, [hydrated, signedIn, sessionUserId, setProfile, router]);
 
   if (!hydrated || !signedIn) {
     return (
@@ -297,6 +320,7 @@ function MerchantDashboard() {
             </ul>
           </section>
         )}
+        <ArrivalAlerts what="paid orders" />
         <section className="card-surface p-5" aria-label="Store setup checklist">
           <h2 className="text-lg font-semibold">Prepare your store for the pilot</h2>
           <p className="mt-2 text-sm text-muted">Save your pickup, review your products and complete an operator-supervised test order before accepting customers.</p>
@@ -305,8 +329,16 @@ function MerchantDashboard() {
             <li>{vendor?.user?.address?.address ? "✓ Pickup address saved" : "Pickup address required below"}</li>
             <li>{vendor?.products?.length ? `✓ ${vendor.products.length} ${vendor.products.length === 1 ? "product" : "products"} saved` : "Add your approved product list below"}</li>
             <li>{(() => { const visible = vendor?.products?.filter(p => p.available).length || 0; return `${visible} ${visible === 1 ? "product" : "products"} visible to customers`; })()}</li>
+            {(() => {
+              const unconfirmed = vendor?.products?.filter(p => p.priceConfirmed === false).length || 0;
+              return unconfirmed ? <li>{`${unconfirmed} ${unconfirmed === 1 ? "price" : "prices"} still to confirm — Edit each, check it and save`}</li> : null;
+            })()}
             <li>
-              {vendor?.approvalStatus === "APPROVED"
+              {/* Checked first: a pilot proposal is approved to be shown, and
+                  told it was "live" while checkout refused every order. */}
+              {vendor?.proposalOnly
+                ? "Pilot proposal — not taking orders yet. Your NOWWW operator switches your store live once your documents, pickup and prices are confirmed."
+                : vendor?.approvalStatus === "APPROVED"
                 ? "✓ Approved by NOWWW — your catalogue is live"
                 : vendor?.approvalStatus === "SUSPENDED"
                   ? "Account suspended. Contact your NOWWW operator."
@@ -320,6 +352,7 @@ function MerchantDashboard() {
           )}
           <p className="mt-3 text-sm text-muted">New products start hidden. Publish only after checking names, prices and availability.</p>
         </section>
+        <ConfirmPrices products={(vendor?.products ?? []).filter((p) => p.priceConfirmed === false)} onDone={refresh} />
         {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
         <section className="card-surface p-5">
           <h2 className="mb-1 text-lg font-semibold">Import your catalogue</h2>
