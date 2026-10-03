@@ -73,9 +73,15 @@ const nowwwExpoConfig = ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-splash-screen",
       {
-        image: "./assets/nowww-icon.png",
+        // nowww.co.za's wordmark on its background, light and dark, so the
+        // app does not open on a black screen and then turn light. The marks
+        // are the site's own (public/email). The white icon is not used here:
+        // on a light background it would be invisible.
+        image: "./assets/splash-lockup-ink.png",
+        imageWidth: 200,
         resizeMode: "contain",
-        backgroundColor: "#0a0a0a",
+        backgroundColor: "#f6f7f9",
+        dark: { image: "./assets/splash-lockup-white.png", backgroundColor: "#101418" },
       },
     ],
     // Session tokens live in the platform keystore, never in AsyncStorage.
