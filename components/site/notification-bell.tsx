@@ -17,6 +17,52 @@ type Notif = {
   data?: { bookingId?: string } | null;
 };
 
+/**
+ * Where tapping a notification goes.
+ *
+ * Merchant and General types are sent to their own portals whatever the row
+ * says, because those rows were written before `href` was reliable. An operator
+ * notification is the exception: notifyOperators writes an /admin path, and
+ * MERCHANT_OVERDUE to an operator sent them to /merchant -- a portal they have
+ * no store in -- instead of Live ops.
+ */
+export function notificationHref(
+  n: { type: string; data?: unknown },
+  role: string | null | undefined,
+): string {
+  const data =
+    n.data && typeof n.data === "object"
+      ? (n.data as { bookingId?: string; href?: string })
+      : {};
+  if (typeof data.href === "string" && data.href.startsWith("/admin")) return data.href;
+  const bookingId = data.bookingId || "";
+  let href = data.href || (bookingId ? `/track/${bookingId}` : "");
+  if (!href) {
+    if (role === "DRIVER") href = "/driver";
+    else if (role === "VENDOR") href = "/merchant";
+    else href = "/orders";
+  }
+  // Role-aware deep links
+  if (
+    n.type === "JOB_REQUEST" ||
+    n.type === "JOB_ACCEPTED" ||
+    n.type === "JOB_PAID" ||
+    n.type === "JOB_CANCELLED" ||
+    n.type === "JOB_COMPLETED"
+  ) {
+    href = "/driver";
+  } else if (n.type === "ORDER_PLACED" || n.type === "ORDER_PAID") {
+    href = "/merchant";
+  } else if (n.type.startsWith("MERCHANT_")) {
+    // MERCHANT_* names what a store did ("preparing", "ready", "late"), and
+    // the customer is told too. Only the store goes to its console; a
+    // customer follows the notification's own link to their order, where
+    // they used to be sent to /merchant.
+    href = role === "VENDOR" || !data.href ? "/merchant" : data.href;
+  }
+  return href;
+}
+
 export function NotificationBell({
   className,
   compact = false,
@@ -150,40 +196,7 @@ export function NotificationBell({
               </li>
             ) : (
               items.map((n) => {
-                const data =
-                  n.data && typeof n.data === "object"
-                    ? (n.data as {
-                        bookingId?: string;
-                        href?: string;
-                        audience?: string;
-                      })
-                    : {};
-                const bookingId = data.bookingId || "";
-                const role = session.role;
-                let href =
-                  data.href ||
-                  (bookingId ? `/track/${bookingId}` : "");
-                if (!href) {
-                  if (role === "DRIVER") href = "/driver";
-                  else if (role === "VENDOR") href = "/merchant";
-                  else href = "/orders";
-                }
-                // Role-aware deep links
-                if (
-                  n.type === "JOB_REQUEST" ||
-                  n.type === "JOB_ACCEPTED" ||
-                  n.type === "JOB_PAID" ||
-                  n.type === "JOB_CANCELLED" ||
-                  n.type === "JOB_COMPLETED"
-                ) {
-                  href = "/driver";
-                } else if (
-                  n.type === "ORDER_PLACED" ||
-                  n.type === "ORDER_PAID" ||
-                  n.type.startsWith("MERCHANT_")
-                ) {
-                  href = "/merchant";
-                }
+                const href = notificationHref(n, session.role);
 
                 const inner = (
                   <div className="min-w-0">
