@@ -141,6 +141,60 @@ week of 5 October. In short:
 Not verified: email sign-up with Supabase configured, document upload to
 real storage, anything on a device, Noah against the live model.
 
+## 3 October, later: four pilot audits, and what was fixed
+
+PR #21 (recipes, design, go-live switch, Noah tab) was merged. Four
+read-only audits then traced the pilot's journeys end to end:
+1. a customer's order to payment;
+2. a General's first delivery;
+3. the store owner and the operator on day one;
+4. the mobile app's release.
+Their verified defects were fixed on branch `ccr-b5ae0927-feea5y`, each in
+its own commit with a test that was seen to fail without the fix.
+
+Fixed:
+- **A pilot proposal can no longer become an order.** Checkout used to
+  "settle" a demonstration: marked paid with no money, the store told, and
+  Generals offered the job. Confirm, checkout and the store's ready step now
+  refuse it. Confirm also refuses an unconfirmed price.
+- **Push alerts are sent as soon as they are queued** (`after()` in
+  `lib/notifications.ts`). Before, they waited for the daily cron.
+- **The store owner, day one:**
+  - linking keeps their profile, so they reach `/merchant`;
+  - the script requires `--vendor` and refuses to take a store from a real
+    owner;
+  - the console shows the pilot-proposal state and finds its own role;
+  - prices are confirmed in bulk;
+  - new orders chime;
+  - a payout card shows what is owed and paid;
+  - operators are told when a live store moves its pin.
+- **The General:**
+  - the screen is kept on while online (a locked phone fell out of dispatch
+    in 90 seconds);
+  - offers show a countdown and Decline;
+  - earnings show the ledger's share, not 80% of the basket;
+  - the General is told when a customer cancels;
+  - a fresh GPS fix is sent before acting on a job;
+  - "today" means today in South Africa.
+- **Recovery:** the store and operators are told when a ready order is
+  cancelled for want of a General. Operators and the customer are told when
+  a store sits on a paid order.
+- **Mobile:**
+  - a real iOS icon;
+  - no camera, microphone or motion permissions;
+  - background task and notification handlers registered at launch;
+  - the ride screen is no longer prefilled with Umhlanga;
+  - the build preflight refuses a build with no sign-in config;
+  - a background-location disclosure.
+- `scripts/generate-vapid-keys.mts` prints browser-push keys in the PEM
+  form the server reads (`npx web-push` output does not work here).
+
+**Held back for the owner** (they change refunds, settlement, dispatch or
+account data): self-cancel after preparing, operator cancel/refund/reassign
+buttons, test-mode settlement, Paystack fees in the ledger, the
+accept-vs-location-update race, and account deletion. They are listed in
+`docs/OWNER_TODO.md` with everything else only the owner can do.
+
 ## What was fixed in this session, and why it matters
 
 1. **The mobile app could not start at all.** `expo-router` was pinned to the
@@ -584,11 +638,11 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 1062 passing, a clean build, and 16/16
-screens. If any of those differ from what this document claims, **that
+to work here" and confirming you see 1090 or more passing, a clean build, and
+17/17 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.
 
-Then read `docs/PILOT.md` and find out which of the owner-blocked items above
-have since been done. Most of the remaining work is gated on them, and
+Then read `docs/OWNER_TODO.md` and `docs/PILOT.md` and find out which of the
+owner's items have since been done. Most of the remaining work is gated on them, and
 building past a gate is how you produce something that has never been run.
