@@ -76,23 +76,99 @@ export async function confirmRide(token: string) {
   });
 }
 
+/**
+ * A customer's order, as /api/bookings and /api/bookings/[id] send it to the
+ * person who placed it. Only the fields the app reads are named.
+ *
+ * `fulfillment` is the booking's own column: "collection" means there is no
+ * General, and the store's acknowledgement moves the order to IN_PROGRESS and
+ * then ARRIVED (ready to collect). `merchantOverdue` is worked out by the
+ * server, from the same window its follow-up uses, and only the detail route
+ * sends it.
+ */
+export type CustomerBooking = {
+  id: string;
+  type: string;
+  status: string;
+  total: number;
+  paymentStatus?: string;
+  merchantStatus?: string | null;
+  fulfillment?: string | null;
+  createdAt: string;
+  vendorId?: string | null;
+  vendor?: { businessName?: string } | null;
+  /** The store's address line, for a customer collecting (detail route only). */
+  storeAddress?: string | null;
+  pickup?: { address?: string; lat?: number; lng?: number } | null;
+  dropoff?: { address?: string; lat?: number; lng?: number } | null;
+  otpCode?: string | null;
+  otpVerified?: boolean | null;
+  pickupCode?: string | null;
+  merchantOverdue?: boolean;
+  driver?: { vehicle?: string; user?: { name?: string } | null } | null;
+};
+
 export async function listBookings() {
-  const data = await request<{ bookings: unknown }>("/api/bookings");
-  return data.bookings as Array<{
-    id: string;
-    type: string;
-    status: string;
-    total: number;
-    paymentStatus?: string;
-    createdAt: string;
-    pickup?: { address?: string };
-    dropoff?: { address?: string };
-  }>;
+  const data = await request<{ bookings: CustomerBooking[] }>("/api/bookings?take=40");
+  return data.bookings ?? [];
 }
 
 export async function getBooking(id: string) {
-  const data = await request<{ booking: unknown }>(`/api/bookings/${encodeURIComponent(id)}`);
+  const data = await request<{ booking: CustomerBooking }>(`/api/bookings/${encodeURIComponent(id)}`);
   return data.booking;
+}
+
+/**
+ * Cancel an order. The server accepts this only while it is PENDING or
+ * ASSIGNED, and on a paid order asks the provider for a refund. `message` is
+ * set when the order is cancelled but the refund request could not be
+ * confirmed: it is still cancelled, and the customer is told it is being
+ * followed up rather than shown an error that reads as "not cancelled".
+ */
+export async function cancelBooking(id: string) {
+  return request<{ booking: Partial<CustomerBooking> | null; message?: string }>(
+    `/api/bookings/${encodeURIComponent(id)}/cancel`,
+    { method: "POST" },
+  );
+}
+
+/**
+ * A new handover code. "delivery" is the customer's code for their General;
+ * "pickup" is the store's code for the General collecting a ready delivery.
+ * The server allows one a minute, and only while the order is paid and open.
+ */
+export async function renewCode(bookingId: string, stage: "delivery" | "pickup") {
+  return request<{ ok: true; otpCode?: string; pickupCode?: string }>(
+    `/api/bookings/${encodeURIComponent(bookingId)}/otp`,
+    { method: "POST", body: JSON.stringify({ action: "resend", stage }) },
+  );
+}
+
+/** The customer says they have the collection order in hand, which completes it. */
+export async function confirmCollected(bookingId: string) {
+  return request<{ ok: true }>("/api/agent/collected", {
+    method: "POST",
+    body: JSON.stringify({ bookingId, confirmed: true }),
+  });
+}
+
+/**
+ * Ask the payment provider, through NOWWW, how an attempt went.
+ *
+ * The order alone can say PENDING for a while after a declined card, because
+ * Paystack's "failed" reaches it only through this check or the webhook. Both
+ * routes verify with the provider and settle idempotently, so asking again is
+ * always safe and never charges anything.
+ */
+export async function verifyPayment(opened: CheckoutOpened) {
+  const path = opened.mode === "paystack" && opened.reference
+    ? `/api/checkout/paystack/confirm?reference=${encodeURIComponent(opened.reference)}`
+    : opened.mode === "stripe" && opened.sessionId
+      ? `/api/checkout/confirm?session_id=${encodeURIComponent(opened.sessionId)}`
+      : null;
+  if (!path) return null;
+  const data = await request<{ paymentStatus?: string }>(path);
+  return data.paymentStatus === "paid" ? "paid" : data.paymentStatus === "failed" ? "failed" : "pending";
 }
 
 /**
@@ -107,9 +183,12 @@ export async function getBooking(id: string) {
  * change what is charged.
  */
 export type CheckoutOpened = {
-  mode: "paystack" | "stripe" | "demo" | "proposal" | string;
+  mode: "paystack" | "stripe" | "demo" | string;
   url?: string;
+  /** Paystack's reference for this order's attempt; a retry reuses it. */
   reference?: string;
+  /** Stripe's checkout session. */
+  sessionId?: string;
   testMode?: boolean;
   notice?: string;
 };
@@ -287,15 +366,59 @@ export type MerchantOrder = {
   merchantStatus: string;
   fulfillment: string;
   createdAt: string;
-  dropoff?: { address?: string } | null;
+  /** Shown to the store once a delivery is ready, for the General's pickup. */
+  pickupCode?: string | null;
+  /**
+   * What was ordered, and nothing else: the server stopped sending the route
+   * to the customer's door and the payment session, and the drop-off address
+   * with them. Where the customer lives is the General's to know.
+   */
+  aiAgentLog?: { fulfillment?: string; items?: Array<{ name: string; quantity: number }> } | null;
+};
+
+export type MerchantProduct = {
+  id: string;
+  name: string;
+  price: number;
+  available: boolean;
+  /** False for an indicative price nobody at the store has confirmed. */
+  priceConfirmed?: boolean;
+};
+
+export type MerchantVendor = {
+  id: string;
+  businessName: string;
+  approvalStatus: string;
+  approvalNote?: string | null;
+  /** A pilot proposal: listed, and not taking orders until an operator switches it live. */
+  proposalOnly?: boolean;
+  products?: MerchantProduct[];
 };
 
 export async function merchantDashboard() {
   return request<{
-    vendor: { id: string; businessName: string; approvalStatus: string };
+    vendor: MerchantVendor;
     recentDemand: MerchantOrder[];
     metrics: { productCount: number; weekDemand: number; weekGmvPaid: number };
   }>("/api/vendors/me");
+}
+
+/** The owner confirms the prices they have checked; those products are shown again. */
+export async function confirmPrices(ids: string[]) {
+  return request<{ confirmed: number }>("/api/vendors/products/confirm", {
+    method: "POST",
+    body: JSON.stringify({ ids }),
+  });
+}
+
+export type MerchantPayouts = {
+  balance: { owedCents: number; unsettledCents: number; inFlightCents: number; readyCents: number; paidCents: number; currency: string };
+  recent: Array<{ amountCents: number; currency: string; status: "PENDING" | "RECORDED" | "REVERSED"; paidAt: string; reference: string }>;
+};
+
+/** What NOWWW owes this store and has paid it, from the ledger. Read-only. */
+export async function merchantPayouts() {
+  return request<MerchantPayouts>("/api/vendors/payouts");
 }
 
 /** Move an order to preparing, or to ready. The server enforces the order. */
@@ -423,6 +546,13 @@ export type BasketQuote = {
   totalCents: number;
   merchant: string;
   items: Array<{ name: string; quantity: number; unitCents: number }>;
+  /**
+   * The facts confirmation acts on, carried on the server's quote. Either one
+   * means /api/agent/confirm will refuse the order, so the app says so beside
+   * the price instead of offering a button that can only fail.
+   */
+  proposalOnly?: boolean;
+  indicativePricing?: boolean;
 };
 
 export async function quoteBasket(input: {
@@ -432,7 +562,7 @@ export async function quoteBasket(input: {
 }) {
   const data = await request<{
     token: string;
-    quote: { totalCents: number; merchant: string; items: BasketQuote["items"] };
+    quote: Omit<BasketQuote, "token">;
   }>("/api/agent/quote", { method: "POST", body: JSON.stringify(input) });
   return { token: data.token, ...data.quote } as BasketQuote;
 }
@@ -443,6 +573,30 @@ export async function confirmBasket(token: string) {
     method: "POST",
     body: JSON.stringify({ token, confirmed: true }),
   });
+}
+
+/** One of the signed-in person's own notifications (/api/notifications). */
+export type InboxNotification = {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  read: boolean;
+  createdAt: string;
+  data?: unknown;
+};
+
+export async function notifications(take = 30) {
+  return request<{ notifications: InboxNotification[]; unreadCount: number }>(`/api/notifications?take=${take}`);
+}
+
+export async function markNotificationRead(id: string) {
+  return request<unknown>("/api/notifications", { method: "PATCH", body: JSON.stringify({ id }) });
+}
+
+/** Who is signed in, as the server knows them: the role decides where an alert leads. */
+export async function whoAmI() {
+  return request<{ user: { id: string; name?: string | null; role: string } }>("/api/me");
 }
 
 /** Reward credit, as the platform accounts for it. */

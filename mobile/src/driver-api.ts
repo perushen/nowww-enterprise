@@ -18,15 +18,45 @@ export type DriverProfile = {
   bookings?: Job[];
 };
 
+/**
+ * A job as the server sends it, in one of two shapes (lib/driver-view.ts).
+ *
+ * An open job in the feed is what a General needs to decide: the store, the
+ * pickup, the area it goes to, how far, and what they earn. It carries no
+ * customer and no exact drop-off, because every online General in range sees
+ * it. A job this General holds (in `/api/drivers/me`) adds the customer's name
+ * and number and the exact places, for the handover. Every field that only one
+ * shape has is optional here, so a screen that reads the wrong one shows a
+ * dash rather than crashing.
+ *
+ * `earnCents` is the server's figure for this General's share. It replaced a
+ * total the app multiplied by its own idea of the keep rate, and the total is
+ * no longer sent.
+ */
 export type Job = {
   id: string;
   type: string;
-  status: string;
-  pickup?: { address?: string; lat?: number; lng?: number } | null;
-  dropoff?: { address?: string; lat?: number; lng?: number } | null;
-  total: number;
-  user?: { name?: string; phone?: string } | null;
+  /** Open jobs have no status of their own: they are all waiting. */
+  status?: string;
+  createdAt?: string;
+  paymentStatus?: string;
+  fulfillment?: string | null;
+  /** The store's name, or null for a ride or a parcel. */
+  store?: string | null;
+  pickup?: { address?: string | null; lat?: number; lng?: number } | null;
+  /** Assigned jobs only. */
+  dropoff?: { address?: string | null; lat?: number; lng?: number } | null;
+  /** Open jobs only: the area of the drop-off, never the street. */
+  dropoffArea?: string;
+  /** Open jobs only: straight-line pickup to drop-off, rounded, or null. */
+  tripKm?: number | null;
+  earnCents?: number;
+  /** Assigned jobs only. */
+  user?: { name?: string; phone?: string | null } | null;
+  otpVerified?: boolean;
+  pickupVerified?: boolean;
   offer?: { expiresAt: string; wave: number } | null;
+  /** False while the job is offered to another General first. */
   claimable?: boolean;
 };
 
@@ -69,7 +99,8 @@ export const driverApi = {
       keepRate: number;
       currency: string;
     };
-    recent: Array<{ id: string; type: string; total: number; createdAt: string }>;
+    /** `total` here is this General's own net for the trip, from the ledger. */
+    recent: Array<{ id: string; type: string; total: number; createdAt: string | null }>;
   }>("/api/drivers/earnings"),
 
   registerDevice: (body: { token: string; platform: "IOS" | "ANDROID"; audience: string }) =>
