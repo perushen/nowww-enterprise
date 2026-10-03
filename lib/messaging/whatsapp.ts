@@ -114,30 +114,68 @@ export async function sendWhatsAppTemplate(input: TemplateSend): Promise<WhatsAp
 }
 
 /**
- * The most a reply may carry: Meta refuses a text body over 4,096 characters.
- * Anything longer is cut rather than refused, because an answer that arrives
- * shortened is better than one that never arrives. The replies composed for
- * Noah are kept far shorter than this; it is a ceiling, not a target.
+ * The most one message may carry: Meta refuses a text body over 4,096
+ * characters. The replies composed for Noah are kept far shorter than this; it
+ * is a ceiling, not a target.
  */
 export const WHATSAPP_REPLY_LIMIT = 4096;
+
+/**
+ * At most this many messages for one reply. Enough for the longest answer Noah
+ * composes, and few enough that a runaway answer cannot fill somebody's chat.
+ */
+const MAX_REPLY_PARTS = 3;
+
+/**
+ * A long reply as several messages, each under the limit, broken between
+ * paragraphs where it can be, then between lines, and only mid-line when a
+ * single line is itself too long.
+ *
+ * Split rather than cut, because what comes last in Noah's answers is what
+ * matters most: the "Review and pay" link and the line saying nothing has been
+ * ordered. Cutting the end off took exactly those.
+ */
+export function whatsappReplyParts(text: string, limit = WHATSAPP_REPLY_LIMIT): string[] {
+  const parts: string[] = [];
+  let rest = text.trim();
+  while (rest.length > limit && parts.length < MAX_REPLY_PARTS - 1) {
+    const window = rest.slice(0, limit + 1);
+    const paragraph = window.lastIndexOf("\n\n");
+    const line = window.lastIndexOf("\n");
+    // Not so early that a part is mostly empty: a break in the first half is
+    // ignored in favour of the next kind of break.
+    const at = paragraph > limit / 2 ? paragraph : line > limit / 2 ? line : limit;
+    parts.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  parts.push(rest.slice(0, limit));
+  return parts.filter(Boolean);
+}
 
 /** Answer a message somebody has just sent, in plain text. */
 export async function sendWhatsAppReply(input: { phone: string; text: string }): Promise<WhatsAppVerdict> {
   if (!whatsappConfigured()) return refused("WhatsApp is not configured on this deployment");
   const to = whatsappNumber(input.phone);
   if (!to) return unreachable("the number could not be read as a WhatsApp destination");
-  const body = input.text.trim();
-  if (!body) return refused("there was nothing to send");
+  const parts = whatsappReplyParts(input.text);
+  if (!parts.length) return refused("there was nothing to send");
 
-  return deliver({
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    to,
-    type: "text",
-    // A link in the reply is to this platform; a preview card of it adds
-    // nothing a person on a slow connection wants to download.
-    text: { body: body.slice(0, WHATSAPP_REPLY_LIMIT), preview_url: false },
-  });
+  // In order, one at a time, and stopping at the first failure: a second half
+  // arriving without its first reads as a different answer.
+  let verdict = ok();
+  for (const body of parts) {
+    verdict = await deliver({
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to,
+      type: "text",
+      // A link in the reply is to this platform; a preview card of it adds
+      // nothing a person on a slow connection wants to download.
+      text: { body, preview_url: false },
+    });
+    if (!verdict.ok) return verdict;
+  }
+  return verdict;
 }
 
 /** One request to Meta, read into a verdict that holds neither the number nor the text. */
