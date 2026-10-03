@@ -2,6 +2,7 @@ import type { MealPlan } from "@/lib/meal-plans";
 import { actionHref } from "@/lib/noah-links";
 import type { SafetyResponse } from "@/lib/safety";
 import { formatZar } from "@/lib/utils";
+import { WHATSAPP_REPLY_LIMIT } from "@/lib/messaging/whatsapp";
 
 /**
  * Noah's answer, written for WhatsApp.
@@ -48,6 +49,8 @@ export const WHATSAPP_PRODUCT_LIMIT = 6;
 /** Said on every answer that lists something, so nobody believes a reply is a purchase. */
 export const NOT_AN_ORDER = "Nothing is ordered until you review it and pay on NOWWW.";
 
+const METHOD_SHORTENED = "…the method is shortened here to fit WhatsApp; the NOWWW app shows every step.";
+
 export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
   const site = siteUrl.replace(/\/$/, "");
   const products = dedupe(answer.products ?? []);
@@ -66,8 +69,12 @@ export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
     const plan = answer.plan;
     plan.stores.forEach((store, i) => {
       const head = `${plan.stores.length > 1 ? `Store ${i + 1} of ${plan.stores.length}: ` : ""}${store.merchant}`;
-      const lines = store.items.map((it) => `• ${it.quantity} × ${it.name} — ${formatZar((it.quantity * it.unitCents) / 100)}${it.halaalNamed ? " (named halaal by the store)" : ""}`);
-      sections.push([head, ...lines, `Items ${formatZar(store.subtotalCents / 100)}, before delivery.`, `Review and pay: ${site}/merchants/${encodeURIComponent(store.vendorId)}`].join("\n"));
+      const lines = store.items.map((it) => `• ${it.quantity} × ${it.name} — ${formatZar((it.quantity * it.unitCents) / 100)}${it.halaalNamed ? " (named halaal by the store)" : ""}${it.indicative ? " (price not confirmed)" : ""}`);
+      // A preview store cannot take an order, so it gets no "pay" link.
+      const close = store.proposalOnly
+        ? `Indicative total ${formatZar(store.subtotalCents / 100)}. ${store.merchant} hasn't joined NOWWW yet and can't take an order here.`
+        : `Items ${formatZar(store.subtotalCents / 100)}, before delivery.\nReview and pay: ${site}/merchants/${encodeURIComponent(store.vendorId)}`;
+      sections.push([head + (store.proposalOnly ? " (preview)" : ""), ...lines, close].join("\n"));
     });
     const missing = plan.missing.filter((m) => !m.optional);
     if (missing.length) sections.push(`Not on NOWWW near you yet: ${missing.map((m) => `${m.item.toLowerCase()} (${m.need})`).join(", ")}.`);
@@ -105,7 +112,15 @@ export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
     sections.push(`${action.title}: ${site}${actionHref(action)}`);
   }
 
-  return sections.filter(Boolean).join("\n\n");
+  const text = sections.filter(Boolean).join("\n\n");
+  // Meta cuts a reply at its limit, which would take the store lists and pay
+  // links off the end. The method is what gives way, at a step boundary.
+  if (text.length <= WHATSAPP_REPLY_LIMIT || !answer.knowledge?.trim()) return text;
+  const over = text.length - WHATSAPP_REPLY_LIMIT + METHOD_SHORTENED.length + 2;
+  const knowledge = sections[0];
+  const kept = knowledge.slice(0, Math.max(0, knowledge.length - over));
+  sections[0] = kept.slice(0, Math.max(0, kept.lastIndexOf("\n"))) + "\n" + METHOD_SHORTENED;
+  return sections.filter(Boolean).join("\n\n").slice(0, WHATSAPP_REPLY_LIMIT);
 }
 
 /**

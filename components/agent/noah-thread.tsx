@@ -106,7 +106,8 @@ export function NoahThread({
         <div className={"message message-" + message.role} key={index}>
           <span className="message-label">{message.role === "user" ? "YOU" : "NOAH"}</span>
           {/* Knowledge first, then what NOWWW has for it: a recipe, then its ingredients. */}
-          {message.knowledge && (
+          {/* A meal plan shows its own method, step by step, so the same text is not shown twice. */}
+          {message.knowledge && !message.plan?.recipes?.length && (
             <div className="noah-knowledge">
               <p className="noah-knowledge-note">{message.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}</p>
               <p className="whitespace-pre-wrap">{message.knowledge}</p>

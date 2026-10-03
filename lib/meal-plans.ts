@@ -1,16 +1,26 @@
 /**
- * Noah's meal plans: "a braai for 10, halaal, with dessert" or "mutton bunnies
- * for 4" turned into everything the meal needs, scaled to the people, then
- * matched against what NOWWW actually lists.
+ * Noah's meal plans: "a braai for 10, halaal, with dessert", "mutton bunnies
+ * for 4", "how do I make bobotie" or "lasagne and malva pudding for 8" turned
+ * into everything the meal needs, scaled to the people, matched against what
+ * NOWWW actually lists, with the method to cook it.
+ *
+ * Also plain shopping lists: "2L milk, a dozen eggs, bread and 1kg mince"
+ * becomes one line per thing asked for, each matched to a real listing.
  *
  * Directive §9 and §10: understand, then prepare, then let the customer review.
- * The knowledge here (what a braai needs, how much meat per person) is general
- * cooking knowledge and is labelled as such. Every product, price and store in
- * a plan comes from the catalogue; nothing is invented, and a line with no
- * listed product is said to be missing rather than quietly dropped.
+ * The knowledge here (what a dish needs, how much per person, how to cook it)
+ * is general cooking knowledge from lib/recipes.ts and is labelled as such.
+ * Every product, price and store in a plan comes from the catalogue; nothing is
+ * invented, and a line with no listed product is said to be missing rather
+ * than quietly dropped.
  *
  * Pure: no database, no framework. The caller passes the catalogue in.
  */
+
+import {
+  DESSERT_LINES, PRODUCE, RECIPES, STAPLES, timeInWords,
+  type Ingredient, type Protein, type Recipe, type RecipeOptions, type Unit,
+} from "@/lib/recipes";
 
 export type PlanProduct = {
   id: string;
@@ -23,120 +33,229 @@ export type PlanProduct = {
   priceConfirmed: boolean;
 };
 
-type Unit = "kg" | "each" | "litre";
+export type PlanOptions = RecipeOptions;
 
-type Line = {
-  /** What the customer reads: "Boerewors". */
-  item: string;
-  /** Words that find it in a product name, most specific first. */
-  search: string[];
-  /** Words that rule a match out: "bread" must not match "bread flour". */
-  exclude?: string[];
-  unit: Unit;
-  /** How much per person, in `unit`. */
-  perPerson?: number;
-  /** A fixed amount whatever the group size, such as one bag of braai salt. */
-  fixed?: number;
-  /** A meat line: halaal matters here. */
-  meat?: boolean;
-  /** Nice to have; its absence is mentioned more lightly. */
-  optional?: boolean;
+/** One dish in a request, with the protein the customer chose for it. */
+type Dish = { recipe: Recipe; protein: Protein };
+
+export type MealRequest = {
+  /** Every dish asked for, in the order the customer named them. */
+  dishes: Dish[];
+  /** The first dish; kept so a single-dish request reads simply. */
+  recipe: Recipe;
+  people: number;
+  options: PlanOptions;
+  /** The customer asked how to make it, not only what to buy. */
+  wantsMethod: boolean;
 };
 
-type Recipe = {
-  id: "braai" | "bunny" | "dessert";
-  title: (people: number, options: PlanOptions) => string;
-  lines: (options: PlanOptions) => Line[];
-  method?: (people: number, options: PlanOptions) => string;
+// ----------------------------------------------------------- reading words
+
+/**
+ * Words that say the customer means to cook, rather than buy the dish ready
+ * made. "A bunny chow" may be a takeaway; "make bunny chow for 4" is not.
+ */
+const COOKING = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake)|make|making|cook|cooking|prepare|preparing|bake|baking|ingredients?|everything (?:i|we) (?:need|will need|'ll need)|what (?:do )?(?:i|we) need|shop(?:ping)? for|feed|feeding|serves?|for (?:\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a family|the family|my family)|\d{1,3} (?:people|persons|guests|pax|of us|adults))\b/;
+
+/** The customer wants the method too. */
+const METHOD = /\b(recipes?|how (?:do|to|can|would|should)|steps|method|instructions)\b/;
+
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, dozen: 12,
 };
 
-export type PlanOptions = {
-  halaal: boolean;
-  dessert: boolean;
-  protein: "mutton" | "chicken" | "beans" | "lamb" | "beef";
-};
+function readPeople(text: string): number {
+  const digits =
+    /\b(?:for|feed|feeds|feeding|serves?|serving|of)\s+(\d{1,3})\b/.exec(text) ??
+    /\b(\d{1,3})\s*(?:people|persons|guests|pax|of us|adults|kids|children)\b/.exec(text);
+  if (digits) return clampPeople(Number(digits[1]));
+  const words = /\b(?:for|feed|feeds|feeding|serves?|family of|party of|table of)\s+(?:a\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|dozen)\b/.exec(text)
+    ?? /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty)\s+(?:people|persons|guests|of us|adults)\b/.exec(text);
+  if (words) return clampPeople(NUMBER_WORDS[words[1]]);
+  const family = /\bfamily of\s+(\d{1,2})\b/.exec(text);
+  if (family) return clampPeople(Number(family[1]));
+  // No number: a small family, not one person.
+  return 4;
+}
 
-const BRAAI: Recipe = {
-  id: "braai",
-  title: (n, o) => `A braai for ${n}${o.halaal ? ", halaal" : ""}${o.dessert ? ", with dessert" : ""}`,
-  lines: () => [
-    { item: "Boerewors", search: ["boerewors", "wors"], unit: "kg", perPerson: 0.15, meat: true },
-    { item: "Lamb chops", search: ["lamb chop", "chops"], unit: "kg", perPerson: 0.15, meat: true },
-    { item: "Chicken pieces", search: ["chicken braai pack", "chicken pieces", "chicken drumsticks", "chicken"], exclude: ["stock", "spice", "nugget"], unit: "kg", perPerson: 0.2, meat: true },
-    { item: "Bread rolls", search: ["bread roll", "rolls"], unit: "each", perPerson: 1.5 },
-    { item: "Maize meal for pap", search: ["maize meal", "mielie meal", "mealie meal", "pap"], unit: "kg", perPerson: 0.1 },
-    { item: "Chakalaka", search: ["chakalaka"], unit: "each", perPerson: 0.2 },
-    { item: "Potatoes for potato salad", search: ["potatoes", "potato"], exclude: ["chips", "crisps"], unit: "kg", perPerson: 0.15 },
-    { item: "Mayonnaise", search: ["mayonnaise", "mayo"], unit: "each", fixed: 1 },
-    { item: "Tomatoes", search: ["tomatoes", "tomato"], exclude: ["sauce", "paste", "puree", "can"], unit: "kg", perPerson: 0.1 },
-    { item: "Lettuce", search: ["lettuce"], unit: "each", perPerson: 0.2 },
-    { item: "Braai spice", search: ["braai salt", "braai spice", "braai seasoning"], unit: "each", fixed: 1 },
-    { item: "Charcoal", search: ["charcoal", "briquettes", "braai wood", "firewood"], unit: "each", perPerson: 0.2 },
-    { item: "Firelighters", search: ["firelighters", "firelighter"], unit: "each", fixed: 1 },
-    { item: "Soft drinks", search: ["soft drink", "cola", "coke", "cream soda", "fanta", "sprite"], unit: "litre", perPerson: 0.7 },
-    { item: "Ice", search: ["ice bag", "bag of ice", "ice cubes", "ice"], exclude: ["ice cream", "iced"], unit: "each", perPerson: 0.2, optional: true },
-    { item: "Paper plates", search: ["paper plates", "plates"], unit: "each", fixed: 1, optional: true },
-  ],
-  method: (n) =>
-    `For ${n}: light the coals about 45 minutes before you want to cook and wait for white ash. ` +
-    "Boerewors takes about 15 minutes, turned often; lamb chops about 4 minutes a side; chicken 30–40 minutes over moderate coals, turned, until the juices run clear. " +
-    "Make the pap and potato salad while the fire settles, and warm the chakalaka last.",
-};
+const clampPeople = (n: number) => Math.min(Math.max(n || 4, 1), 60);
 
-const BUNNY: Recipe = {
-  id: "bunny",
-  title: (n, o) => `${o.protein === "beans" ? "Bean" : o.protein === "chicken" ? "Chicken" : "Mutton"} bunny chow for ${n}${o.halaal ? ", halaal" : ""}${o.dessert ? ", with dessert" : ""}`,
-  lines: (o) => [
-    o.protein === "chicken"
-      ? { item: "Chicken thighs", search: ["chicken thighs", "chicken"], exclude: ["stock", "spice", "nugget"], unit: "kg", perPerson: 0.25, meat: true }
-      : o.protein === "beans"
-        ? { item: "Sugar beans", search: ["sugar beans", "beans"], exclude: ["baked beans", "green beans"], unit: "kg", perPerson: 0.1 }
-        : { item: "Mutton, cubed on the bone", search: ["mutton", "lamb curry", "lamb"], exclude: ["chop"], unit: "kg", perPerson: 0.25, meat: true },
-    { item: "Potatoes", search: ["potatoes", "potato"], exclude: ["chips", "crisps"], unit: "kg", perPerson: 0.15 },
-    { item: "Onions", search: ["onions", "onion"], exclude: ["soup", "powder", "spring"], unit: "kg", perPerson: 0.08 },
-    { item: "Tomatoes", search: ["tomatoes", "tomato"], exclude: ["sauce", "paste", "puree"], unit: "kg", perPerson: 0.1 },
-    { item: "Curry masala", search: ["masala", "curry powder"], exclude: ["garam"], unit: "each", fixed: 1 },
-    { item: "Garam masala", search: ["garam masala"], unit: "each", fixed: 1, optional: true },
-    { item: "Ginger and garlic", search: ["ginger and garlic", "ginger & garlic", "garlic", "ginger"], unit: "each", fixed: 1 },
-    { item: "Curry leaves", search: ["curry leaves"], unit: "each", fixed: 1, optional: true },
-    { item: "Cooking oil", search: ["sunflower oil", "cooking oil", "oil"], exclude: ["olive", "engine", "baby"], unit: "each", fixed: 1 },
-    { item: "Unsliced white bread", search: ["unsliced white", "white bread", "bread loaf", "bread"], exclude: ["roll", "crumbs", "flour", "brown", "whole wheat"], unit: "each", perPerson: 0.25 },
-    { item: "Dhania (coriander)", search: ["dhania", "coriander"], unit: "each", fixed: 1, optional: true },
-    { item: "Carrots for sambals", search: ["carrots", "carrot"], exclude: ["cake", "juice"], unit: "kg", perPerson: 0.08, optional: true },
-  ],
-  method: (n, o) =>
-    `For ${n}: brown the onions in oil with the whole spices, add the ginger and garlic, then the masala. ` +
-    (o.protein === "beans"
-      ? "Add the soaked, parboiled beans with the tomatoes and simmer until thick, adding the potatoes for the last 20 minutes. "
-      : `Add the ${o.protein === "chicken" ? "chicken" : "mutton"} and brown it, then the tomatoes; simmer covered ${o.protein === "chicken" ? "about 30 minutes" : "about 1½ hours, until tender"}, adding the potatoes for the last 25 minutes. `) +
-    "Finish with garam masala and dhania. Cut each loaf into quarters, hollow them out, fill with curry, and serve the soft bread 'virgin' on top with carrot sambals.",
-};
-
-const DESSERT_LINES: Line[] = [
-  { item: "Malva pudding", search: ["malva"], unit: "each", perPerson: 1 / 6 },
-  { item: "Ice cream", search: ["ice cream"], unit: "litre", perPerson: 0.15 },
-  { item: "Custard", search: ["custard"], unit: "litre", perPerson: 0.1, optional: true },
+const PROTEIN_WORDS: Array<[RegExp, Protein]> = [
+  [/\bchicken\b/, "chicken"],
+  [/\bmutton\b/, "mutton"],
+  [/\blamb\b/, "lamb"],
+  [/\bbeef\b/, "beef"],
+  [/\b(?:beans?|vegetarian|veggie|vegan)\b/, "beans"],
 ];
 
+function proteinIn(text: string): Protein | null {
+  for (const [pattern, protein] of PROTEIN_WORDS) if (pattern.test(text)) return protein;
+  return null;
+}
+
+/**
+ * The dishes named in a message, earliest first. A more specific dish claims
+ * its words before a general one can: "butter chicken" is not a curry.
+ */
+function findDishes(text: string): Array<{ recipe: Recipe; start: number; end: number }> {
+  const claimed: Array<{ recipe: Recipe; start: number; end: number }> = [];
+  for (const recipe of RECIPES) {
+    const pattern = new RegExp(recipe.match.source, "g");
+    for (const m of text.matchAll(pattern)) {
+      const start = m.index ?? 0;
+      const end = start + m[0].length;
+      if (claimed.some((c) => start < c.end && end > c.start)) continue;
+      if (claimed.some((c) => c.recipe.id === recipe.id)) continue;
+      claimed.push({ recipe, start, end });
+    }
+  }
+  // A bunny chow is a curry in bread: "mutton curry bunny" is one dish.
+  const hasBunny = claimed.some((c) => c.recipe.id === "bunny");
+  return claimed.filter((c) => !(hasBunny && c.recipe.id === "curry")).sort((a, b) => a.start - b.start);
+}
+
 /** What the customer asked for, read from their words. Null when it is not a meal Noah plans. */
-export function readMealRequest(message: string): { recipe: Recipe; people: number; options: PlanOptions } | null {
-  const text = message.toLowerCase();
-  const recipe = /\bbunn(y|ies)\b|bunny chow/.test(text) ? BUNNY : /\bbraai\b/.test(text) ? BRAAI : null;
-  if (!recipe) return null;
-  const count = /\b(?:for|feed|feeds|serves?|of)\s+(\d{1,3})\b/.exec(text) ?? /\b(\d{1,3})\s*(?:people|persons|guests|pax|of us|adults)\b/.exec(text);
-  const people = Math.min(Math.max(count ? Number(count[1]) : 4, 1), 60);
-  const protein: PlanOptions["protein"] =
-    /\bchicken\b/.test(text) ? "chicken" : /\bbeans?\b/.test(text) ? "beans" : /\blamb\b/.test(text) ? "lamb" : "mutton";
+export function readMealRequest(message: string): MealRequest | null {
+  const text = message.toLowerCase().replace(/[’']/g, "'");
+  const cooking = COOKING.test(text);
+  const found = findDishes(text).filter((d) => d.recipe.alwaysPlan || cooking);
+  if (!found.length) return null;
+
+  const named = proteinIn(text);
+  const dishes: Dish[] = found.map(({ recipe, start, end }) => {
+    // The protein next to the dish wins ("mutton bunnies", "curry with lamb");
+    // then one named anywhere; then the dish's own default.
+    const near = proteinIn(text.slice(Math.max(0, start - 16), Math.min(text.length, end + 16)));
+    const wanted = near ?? named;
+    const protein = wanted && recipe.proteins?.includes(wanted) ? wanted : recipe.defaultProtein ?? wanted ?? "chicken";
+    return { recipe, protein };
+  });
+
   return {
-    recipe,
-    people,
+    dishes,
+    recipe: dishes[0].recipe,
+    people: readPeople(text),
     options: {
       halaal: /\bhal+a+l\b/.test(text),
       dessert: /\b(dessert|pudding|something sweet|sweets)\b/.test(text),
-      protein,
+      protein: dishes[0].protein,
+      proteinNamed: Boolean(named),
     },
+    wantsMethod: METHOD.test(text),
   };
 }
+
+// ---------------------------------------------------------- shopping lists
+
+export type ListItem = {
+  /** What the customer wrote, tidied: "full cream milk". */
+  item: string;
+  /** How much, when they said: 2 litres, 1 kg, or a count. */
+  amount?: number;
+  unit?: Unit;
+};
+
+const LIST_CUE = /^(?:\s*(?:hi|hey|hello|noah)[,!.\s]*)*(?:(?:can|could) you\s+)?(?:please\s+)?(?:i need|i want|we need|get me|buy me|buy|order|grab me|pick up|my shopping list|shopping list|groceries|i'd like|i would like|add)\b[:\s-]*/;
+const FILLER = /^(?:and|also|plus|some|a few|a couple of|a pack of|a packet of|a bag of|a box of|a tin of|a can of|a bottle of|a loaf of|a tray of|a carton of|a jar of|a|an|the|of|please|x)\s+/;
+const DROP_TAIL = /\s+(?:please|thanks|thank you|asap|today|tonight|now)\.?$/;
+
+/**
+ * A shopping list, read from the customer's words. Null unless the message
+ * is plainly a list: a list cue ("I need", "get me") or line breaks, and at
+ * least two things named.
+ */
+export function readShoppingList(message: string): ListItem[] | null {
+  const raw = message.toLowerCase().replace(/[’']/g, "'").trim();
+  const lines = raw.split(/\n+/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+  const cued = LIST_CUE.test(raw);
+  if (!cued && lines.length < 3) return null;
+
+  const body = (cued ? raw.replace(LIST_CUE, "") : lines.join(", "));
+  const parts = body
+    .split(/\s*(?:,|;|\n|\band also\b|\bplus\b|\band\b|&)\s*/)
+    .map((p) => p.trim().replace(DROP_TAIL, "").replace(/[.!?]+$/, ""))
+    .filter(Boolean);
+
+  const items: ListItem[] = [];
+  for (let part of parts) {
+    for (let i = 0; i < 3; i++) part = part.replace(FILLER, "");
+    let amount: number | undefined;
+    let unit: Unit | undefined;
+    const sized = /^(\d+(?:[.,]\d+)?)\s*(kg|g|l|litres?|liters?|ml)\b\s*(?:of\s+)?/.exec(part);
+    const counted = /^(\d{1,2})\s*(?:x\s*)?(?!kg|g\b|l\b|ml)/.exec(part);
+    const dozen = /^(?:a\s+|one\s+)?(half a dozen|dozen|\d+\s+dozen)\s+/.exec(part);
+    if (sized) {
+      const n = Number(sized[1].replace(",", "."));
+      const u = sized[2];
+      if (u === "kg") { amount = n; unit = "kg"; }
+      else if (u === "g") { amount = n / 1000; unit = "kg"; }
+      else if (u === "ml") { amount = n / 1000; unit = "litre"; }
+      else { amount = n; unit = "litre"; }
+      part = part.slice(sized[0].length);
+    } else if (dozen) {
+      amount = dozen[1] === "half a dozen" ? 6 : dozen[1] === "dozen" ? 12 : Number(dozen[1].split(/\s+/)[0]) * 12;
+      unit = "each";
+      part = part.slice(dozen[0].length);
+    } else if (counted) {
+      amount = Number(counted[1]);
+      unit = "each";
+      part = part.slice(counted[0].length);
+    }
+    part = part.replace(FILLER, "").trim();
+    // A sentence, not an item: too long, or no letters.
+    if (!/[a-z]{3,}/.test(part) || part.split(/\s+/).length > 5) continue;
+    items.push({ item: part, ...(amount ? { amount, unit } : {}) });
+  }
+  return items.length >= 2 ? items.slice(0, 30) : null;
+}
+
+/** Words that never identify a product on their own. */
+const STOP = new Set(["fresh", "some", "any", "good", "nice", "large", "small", "big", "medium", "pack", "packet", "bag", "box", "tin", "can", "bottle", "loaf", "brand", "the", "and", "with", "for", "of"]);
+
+const singular = (w: string) => w.replace(/ies$/, "y").replace(/oes$/, "o").replace(/(?<=[sxz]|ch|sh)es$/, "").replace(/(?<!s)s$/, "");
+
+/**
+ * Turn a list into plan lines.
+ *
+ * An everyday staple ("milk", "bread", "eggs") uses the same careful matching
+ * as a recipe, so milk is fresh milk and bread is a loaf. Anything else must
+ * contain every meaningful word the customer wrote, so "brown bread" never
+ * becomes "white bread".
+ */
+function listLines(items: ListItem[]): Line[] {
+  return items.map((li) => {
+    const label = li.item.charAt(0).toUpperCase() + li.item.slice(1);
+    const words = li.item.split(/\s+/).map((w) => w.replace(/[^a-z0-9&-]/g, "")).filter((w) => w.length > 1 && !STOP.has(w));
+    const key = words.map(singular).join(" ");
+    const staple = STAPLES[key] ?? STAPLES[words.join(" ")];
+    const produce = words.length === 1 && PRODUCE.has(singular(words[0]));
+
+    // How much: an amount in the staple's own unit is a need ("2L milk");
+    // a bare count is a number of packs ("2 bread"); nothing said is one pack.
+    const amountInUnit = staple && li.amount && li.unit === staple.unit;
+    const base: Line = staple
+      ? { ...staple, item: label, perPerson: undefined, fixed: amountInUnit ? li.amount : staple.fixed }
+      : { item: label, search: [li.item], allWords: words.map(singular), unit: li.unit ?? "each", fixed: li.amount ?? 1 };
+    const counted = !amountInUnit && (!li.amount || li.unit === "each");
+    return {
+      ...base,
+      // "6 apples" counts apples, not bags of them: one pack, flagged to check.
+      ...(counted ? { countGiven: true, fixed: produce && li.amount ? 1 : li.amount ?? 1, ...(produce && li.amount ? { roughCount: true } : {}) } : {}),
+    };
+  });
+}
+
+// ---------------------------------------------------------------- matching
+
+type Line = Ingredient & {
+  /** For a shopping list: every one of these words must appear. */
+  allWords?: string[];
+  /** For a shopping list: a number of packs, not an amount to make up. */
+  countGiven?: boolean;
+  /** "6 apples" against a bag sold by weight: one pack, and the plan says to check. */
+  roughCount?: boolean;
+};
 
 /**
  * A pack size read from a product name: "Boerewors 1kg", "Coke 2L",
@@ -144,7 +263,17 @@ export function readMealRequest(message: string): { recipe: Recipe; people: numb
  * rather than guessing how many to buy.
  */
 export function packSize(name: string): { amount: number; unit: Unit } | null {
-  const n = name.toLowerCase().replace(",", ".");
+  const n = name.toLowerCase().replace(/(\d),(\d)/g, "$1.$2");
+  const multi = /(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(kg|g|l|ml)\b/.exec(n);
+  if (multi) {
+    const count = Number(multi[1]);
+    const each = Number(multi[2]);
+    const u = multi[3];
+    if (u === "kg") return { amount: count * each, unit: "kg" };
+    if (u === "g") return { amount: (count * each) / 1000, unit: "kg" };
+    if (u === "l") return { amount: count * each, unit: "litre" };
+    return { amount: (count * each) / 1000, unit: "litre" };
+  }
   const kg = /(\d+(?:\.\d+)?)\s*kg\b/.exec(n);
   if (kg) return { amount: Number(kg[1]), unit: "kg" };
   const g = /(\d+(?:\.\d+)?)\s*g\b/.exec(n);
@@ -153,29 +282,56 @@ export function packSize(name: string): { amount: number; unit: Unit } | null {
   if (l) return { amount: Number(l[1]), unit: "litre" };
   const ml = /(\d+(?:\.\d+)?)\s*ml\b/.exec(n);
   if (ml) return { amount: Number(ml[1]) / 1000, unit: "litre" };
-  const pack = /(\d+)\s*(?:pack|pk|s\b|x\b|pieces|piece)|\bx\s*(\d+)\b/.exec(n);
+  const pack = /(\d+)\s*(?:pack|pk|s\b|x\b|pieces|piece|eggs|rolls)|\bx\s*(\d+)\b/.exec(n);
   if (pack) return { amount: Number(pack[1] ?? pack[2]), unit: "each" };
   return null;
 }
 
 const HALAAL_NAMED = /\bhal+a+l\b/i;
 
-function matches(product: PlanProduct, line: Line, halaal: boolean) {
+/** Words that make a product something made from the thing asked for. */
+const PROCESSED = ["juice", "sauce", "jam", "flavour", "flavoured", "cordial", "pie", "tart", "cake", "chips", "crisps", "yoghurt", "blend", "pudding", "meal", "sweets", "jelly", "paste", "powder", "essence", "spread", "salad", "soup", "ice", "dried"];
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Which search term found it, most specific first; -1 for no match. */
+function matchRank(product: PlanProduct, line: Line, halaal: boolean): number {
   const name = product.name.toLowerCase();
-  if (line.exclude?.some((word) => name.includes(word))) return false;
-  // Whole words, plurals allowed: "ice" must not match "iceberg lettuce".
-  if (!line.search.some((word) => new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es)?\\b`).test(name))) return false;
+  if (line.exclude?.some((word) => name.includes(word))) return -1;
   // Halaal cannot be checked from a listing. Meat is only offered when the
   // store itself names it halaal, and even then the plan says so plainly.
-  if (halaal && line.meat && !HALAAL_NAMED.test(product.name)) return false;
-  return true;
+  if (halaal && line.meat && !HALAAL_NAMED.test(product.name)) return -1;
+  if (line.allWords) {
+    // Whole words, plurals allowed: "egg" finds "Large Eggs 18s".
+    const ok = line.allWords.every((w) => new RegExp(`\\b${escape(w)}(?:s|es|ies)?\\b`).test(name));
+    // "Apples" are fruit, not apple juice: a made-from word the customer did
+    // not write rules the product out.
+    const processed = PROCESSED.some((w) => new RegExp(`\\b${w}\\b`).test(name) && !line.allWords!.includes(w));
+    return ok && !processed ? 0 : -1;
+  }
+  // Whole words, plurals allowed: "ice" must not match "iceberg lettuce".
+  return line.search.findIndex((word) => new RegExp(`\\b${escape(word)}(?:s|es)?\\b`).test(name));
 }
 
 function need(line: Line, people: number) {
   return line.fixed ?? (line.perPerson ?? 0) * people;
 }
 
+/** Cents per unit of the line, when the pack says its size in that unit. */
+function unitCents(product: PlanProduct, line: Line): number | null {
+  const size = packSize(product.name);
+  return size && size.unit === line.unit && size.amount > 0 ? product.priceCents / size.amount : null;
+}
+
 function quantityFor(product: PlanProduct, line: Line, people: number): { quantity: number; sized: boolean } {
+  // "2 bread", "a dozen eggs": a count. Against packs that say how many they
+  // hold, enough packs; otherwise that many packs.
+  if (line.countGiven) {
+    const size = packSize(product.name);
+    const count = Math.max(1, Math.round(line.fixed ?? 1));
+    if (line.roughCount) return { quantity: 1, sized: false };
+    if (size?.unit === "each" && line.unit === "each" && line.allWords) return { quantity: Math.min(20, Math.ceil(count / size.amount - 1e-9)), sized: true };
+    return { quantity: Math.min(20, count), sized: true };
+  }
   const amount = need(line, people);
   const size = packSize(product.name);
   if (size && size.unit === line.unit && size.amount > 0) {
@@ -190,6 +346,7 @@ function describeNeed(line: Line, people: number) {
   if (line.unit === "kg") return amount >= 1 ? `${(Math.round(amount * 10) / 10).toString().replace(".", ",")} kg` : `${Math.round(amount * 1000)} g`;
   if (line.unit === "litre") {
     const litres = Math.round(amount * 10) / 10;
+    if (litres < 1) return `${Math.round(amount * 1000)} ml`;
     return `${litres.toString().replace(".", ",")} ${litres === 1 ? "litre" : "litres"}`;
   }
   return `${Math.max(1, Math.ceil(amount - 1e-9))}`;
@@ -202,7 +359,7 @@ export type PlanItem = {
   category: string;
   quantity: number;
   unitCents: number;
-  /** The meal line it fills: "Boerewors". */
+  /** The line it fills: "Boerewors". */
   for: string;
   /** How much the meal needs: "1,5 kg". */
   need: string;
@@ -210,64 +367,128 @@ export type PlanItem = {
   sized: boolean;
   /** Named halaal by the store; NOWWW has not checked a certificate. */
   halaalNamed?: boolean;
+  /** The store has not confirmed this price. */
+  indicative?: boolean;
+};
+
+export type PlanRecipe = {
+  id: string;
+  title: string;
+  serves: number;
+  prepMinutes: number;
+  cookMinutes: number;
+  steps: string[];
 };
 
 export type MealPlan = {
+  kind: "meal" | "list";
   title: string;
   people: number;
   stores: Array<{
     vendorId: string;
     merchant: string;
+    /**
+     * A proposal storefront: a business that has not joined NOWWW. Shown so
+     * the plan is complete, never put in a basket — the same rule as its
+     * storefront, which has no add button.
+     */
     proposalOnly: boolean;
     items: PlanItem[];
     subtotalCents: number;
   }>;
   missing: Array<{ item: string; need: string; optional: boolean; reason: "not_listed" | "halaal_unverified" }>;
   notes: string[];
+  /** How to cook each dish, step by step. Empty for a shopping list. */
+  recipes: PlanRecipe[];
+  /** The method as plain text, for channels that show text only. */
   method: string | null;
 };
 
 /** The most stores one plan will use: each is a separate checkout. */
 const MAX_STORES = 3;
 
-/**
- * Build the plan. Stores are chosen greedily: the one that fills the most
- * lines first, so the customer pays at as few places as possible; a price
- * the store has not confirmed is avoided when a confirmed one exists.
- */
-export function buildMealPlan(request: NonNullable<ReturnType<typeof readMealRequest>>, catalogue: PlanProduct[]): MealPlan {
-  const { recipe, people, options } = request;
-  const lines = [...recipe.lines(options), ...(options.dessert ? DESSERT_LINES : [])];
-  const usable = catalogue.filter((p) => !p.proposalOnly);
+/** Words in a product's name beyond the ones asked for, ignoring the pack size. */
+function extraWords(product: PlanProduct, words: string[]) {
+  const name = product.name.toLowerCase().replace(/\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|s|pack|pk)?\b/g, " ").match(/[a-z]+/g) ?? [];
+  return name.filter((w) => !words.includes(singular(w)) && w !== "pack" && w !== "each").length;
+}
 
+/** What it costs to buy enough of this pack for the line, when the pack says its size. */
+function coverCents(product: PlanProduct, line: Line, people: number): number | null {
+  const { quantity, sized } = quantityFor(product, line, people);
+  return sized && packSize(product.name)?.unit === line.unit ? quantity * product.priceCents : null;
+}
+
+function compare(a: PlanProduct, b: PlanProduct, line: Line, halaal: boolean, people: number) {
+  const confirmed = Number(b.priceConfirmed) - Number(a.priceConfirmed);
+  if (confirmed) return confirmed;
+  const rank = matchRank(a, line, halaal) - matchRank(b, line, halaal);
+  if (rank) return rank;
+  // The plainest product for what was asked: "brown bread" is Brown Bread,
+  // not Brown Bread Rolls.
+  if (line.allWords) {
+    const extra = extraWords(a, line.allWords) - extraWords(b, line.allWords);
+    if (extra) return extra;
+  }
+  // A number of packs: the cheapest pack, not the best value per kilogram.
+  if (line.countGiven) return a.priceCents - b.priceCents;
+  // The cheapest way to cover what is needed: 600 g of potatoes is one 2 kg
+  // bag, not a 7 kg pocket that is cheaper per kilogram; 14 litres of cooldrink
+  // is seven 2 L bottles, not forty cans.
+  const ca = coverCents(a, line, people);
+  const cb = coverCents(b, line, people);
+  if (ca !== null && cb !== null && ca !== cb) return ca - cb;
+  // Then best value, when both packs say their size.
+  const ua = unitCents(a, line);
+  const ub = unitCents(b, line);
+  if (ua !== null && ub !== null) return ua - ub;
+  if (ua !== null) return -1;
+  if (ub !== null) return 1;
+  return a.priceCents - b.priceCents;
+}
+
+/**
+ * Greedy store choice: the store that fills the most remaining lines first, so
+ * the customer pays at as few places as possible.
+ */
+function chooseStores(lines: Line[], candidates: Map<Line, PlanProduct[]>, pool: (p: PlanProduct) => boolean, chosen: string[]) {
+  const remaining = new Set(lines.filter((l) =>
+    candidates.get(l)!.some(pool) && !candidates.get(l)!.some((p) => chosen.includes(p.vendorId))));
+  while (remaining.size && chosen.length < MAX_STORES) {
+    const counts = new Map<string, number>();
+    for (const line of remaining) {
+      for (const vendor of new Set(candidates.get(line)!.filter(pool).map((p) => p.vendorId))) counts.set(vendor, (counts.get(vendor) ?? 0) + 1);
+    }
+    const best = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+    if (!best) break;
+    chosen.push(best[0]);
+    for (const line of [...remaining]) if (candidates.get(line)!.some((p) => p.vendorId === best[0])) remaining.delete(line);
+  }
+}
+
+function planLines(lines: Line[], people: number, catalogue: PlanProduct[], halaal: boolean) {
   const candidates = new Map<Line, PlanProduct[]>();
   for (const line of lines) {
-    const found = usable.filter((p) => matches(p, line, options.halaal))
-      .sort((a, b) => Number(b.priceConfirmed) - Number(a.priceConfirmed) || a.priceCents - b.priceCents);
+    const found = catalogue.filter((p) => matchRank(p, line, halaal) >= 0).sort((a, b) => compare(a, b, line, halaal, people));
     candidates.set(line, found);
   }
 
-  const chosenStores: string[] = [];
-  const remaining = new Set(lines.filter((l) => candidates.get(l)!.length));
-  while (remaining.size && chosenStores.length < MAX_STORES) {
-    const counts = new Map<string, number>();
-    for (const line of remaining) {
-      for (const vendor of new Set(candidates.get(line)!.map((p) => p.vendorId))) counts.set(vendor, (counts.get(vendor) ?? 0) + 1);
-    }
-    const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-    if (!best) break;
-    chosenStores.push(best[0]);
-    for (const line of [...remaining]) if (candidates.get(line)!.some((p) => p.vendorId === best[0])) remaining.delete(line);
-  }
+  // Stores that can take an order first. A proposal storefront fills only what
+  // no live store lists, so it never displaces one that can be paid.
+  const chosen: string[] = [];
+  chooseStores(lines, candidates, (p) => !p.proposalOnly, chosen);
+  chooseStores(lines, candidates, (p) => p.proposalOnly, chosen);
 
   const stores = new Map<string, MealPlan["stores"][number]>();
   const missing: MealPlan["missing"] = [];
   for (const line of lines) {
     // Never the same product for two lines: the next candidate, or say it's missing.
     const used = new Set([...stores.values()].flatMap((st) => st.items.map((i) => i.productId)));
-    const pick = candidates.get(line)!.find((p) => chosenStores.includes(p.vendorId) && !used.has(p.id));
+    const options = candidates.get(line)!.filter((p) => chosen.includes(p.vendorId) && !used.has(p.id));
+    // Within the chosen stores, a live one before a proposal.
+    const pick = options.find((p) => !p.proposalOnly) ?? options[0];
     if (!pick) {
-      const halaalBlocked = options.halaal && line.meat && usable.some((p) => matches(p, line, false));
+      const halaalBlocked = halaal && line.meat && catalogue.some((p) => matchRank(p, line, false) >= 0);
       missing.push({ item: line.item, need: describeNeed(line, people), optional: Boolean(line.optional), reason: halaalBlocked ? "halaal_unverified" : "not_listed" });
       continue;
     }
@@ -276,39 +497,148 @@ export function buildMealPlan(request: NonNullable<ReturnType<typeof readMealReq
     store.items.push({
       productId: pick.id, name: pick.name, category: pick.category, quantity, unitCents: pick.priceCents,
       for: line.item, need: describeNeed(line, people), sized,
-      ...(options.halaal && line.meat ? { halaalNamed: true } : {}),
+      ...(halaal && line.meat ? { halaalNamed: true } : {}),
+      ...(!pick.priceConfirmed ? { indicative: true } : {}),
     });
     store.subtotalCents += quantity * pick.priceCents;
     stores.set(pick.vendorId, store);
   }
+  // Live stores first, then by how much of the plan each holds.
+  const ordered = [...stores.values()].sort((a, b) => Number(a.proposalOnly) - Number(b.proposalOnly) || b.items.length - a.items.length);
+  return { stores: ordered, missing };
+}
 
+function commonNotes(stores: MealPlan["stores"], halaal: boolean): string[] {
   const notes: string[] = [];
-  if (options.halaal) {
+  if (halaal) {
     notes.push("Halaal: NOWWW can't check halaal certificates. Meat is only included when the store names it halaal — confirm the certificate with the store before you pay.");
   }
-  if (stores.size > 1) {
-    notes.push(`This plan uses ${stores.size} stores. Each is its own order and payment — NOWWW can't combine stores in one checkout yet.`);
+  const live = stores.filter((s) => !s.proposalOnly);
+  if (live.length > 1) {
+    notes.push(`This plan uses ${live.length} stores. Each is its own order and payment — NOWWW can't combine stores in one checkout yet.`);
   }
-  if ([...stores.values()].some((s) => s.items.some((i) => !i.sized))) {
+  for (const s of stores.filter((st) => st.proposalOnly)) {
+    notes.push(`${s.merchant} is a preview: it hasn't joined NOWWW yet, its prices are indicative, and it can't be ordered from here.`);
+  }
+  if (stores.some((s) => !s.proposalOnly && s.items.some((i) => i.indicative))) {
+    notes.push("Some prices haven't been confirmed by the store yet; you'll see the confirmed total before you pay.");
+  }
+  if (stores.some((s) => s.items.some((i) => !i.sized))) {
     notes.push("Where a product doesn't say its pack size, I've put 1 — check the quantity before you pay.");
   }
+  return notes;
+}
+
+function optionsFor(dish: Dish, options: PlanOptions): RecipeOptions {
+  return { ...options, protein: dish.protein };
+}
+
+/** Lines from several dishes, with an ingredient they share counted once and summed. */
+function mergeLines(groups: Ingredient[][]): Line[] {
+  const byItem = new Map<string, Line>();
+  for (const group of groups) {
+    for (const line of group) {
+      const existing = byItem.get(line.item);
+      if (!existing) { byItem.set(line.item, { ...line }); continue; }
+      // A staple (one jar of masala) stays one jar; amounts per person add up.
+      if (existing.perPerson !== undefined || line.perPerson !== undefined) {
+        existing.perPerson = (existing.perPerson ?? 0) + (line.perPerson ?? 0);
+      }
+      if (existing.fixed !== undefined && line.fixed !== undefined && existing.unit !== "each") {
+        existing.fixed += line.fixed;
+      }
+      existing.meat = existing.meat || line.meat;
+      existing.optional = existing.optional && line.optional;
+    }
+  }
+  return [...byItem.values()];
+}
+
+function titleFor(request: MealRequest, addGenericDessert: boolean) {
+  const names = request.dishes.map((d, i) => {
+    const name = d.recipe.name(optionsFor(d, request.options));
+    return i === 0 ? name : name.replace(/^A /, "a ").replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase());
+  });
+  const joined = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  return `${joined} for ${request.people}${request.options.halaal ? ", halaal" : ""}${addGenericDessert ? ", with dessert" : ""}`;
+}
+
+/**
+ * Build the plan. Stores are chosen greedily, live stores first: the one that
+ * fills the most lines, so the customer pays at as few places as possible; a
+ * price the store has not confirmed is avoided when a confirmed one exists.
+ */
+export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): MealPlan {
+  const { people, options } = request;
+  const addGenericDessert = options.dessert && !request.dishes.some((d) => d.recipe.course === "dessert");
+  const lines = mergeLines([
+    ...request.dishes.map((d) => d.recipe.ingredients(optionsFor(d, options))),
+    ...(addGenericDessert ? [DESSERT_LINES] : []),
+  ]);
+  const { stores, missing } = planLines(lines, people, catalogue, options.halaal);
+
+  const recipes: PlanRecipe[] = request.dishes.map((d) => ({
+    id: d.recipe.id,
+    title: d.recipe.name(optionsFor(d, options)),
+    serves: people,
+    prepMinutes: d.recipe.prepMinutes,
+    cookMinutes: d.recipe.cookMinutes,
+    steps: d.recipe.steps(people, optionsFor(d, options)),
+  }));
 
   return {
-    title: recipe.title(people, options),
+    kind: "meal",
+    title: titleFor(request, addGenericDessert),
     people,
-    stores: [...stores.values()],
+    stores,
     missing,
-    notes,
-    method: recipe.method ? recipe.method(people, options) : null,
+    notes: commonNotes(stores, options.halaal),
+    recipes,
+    method: methodText(recipes),
   };
+}
+
+/** A shopping list as a plan: one line per thing asked for. */
+export function buildListPlan(items: ListItem[], catalogue: PlanProduct[]): MealPlan {
+  const { stores, missing } = planLines(listLines(items), 1, catalogue, false);
+  return {
+    kind: "list",
+    title: "Your shopping list",
+    people: 1,
+    stores,
+    missing,
+    notes: commonNotes(stores, false),
+    recipes: [],
+    method: null,
+  };
+}
+
+/** The method as numbered text: the website shows it beside the plan; the app and WhatsApp show only text. */
+export function methodText(recipes: PlanRecipe[]): string | null {
+  if (!recipes.length) return null;
+  return recipes.map((r) => {
+    const head = recipes.length > 1 || r.steps.length > 1
+      ? `${r.title} — serves ${r.serves}, about ${timeInWords(r.prepMinutes + r.cookMinutes)}\n`
+      : "";
+    return head + r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n");
+  }).join("\n\n");
 }
 
 /** One sentence for Noah's reply, true to the plan it introduces. */
 export function planSummary(plan: MealPlan) {
   const found = plan.stores.reduce((n, s) => n + s.items.length, 0);
   const required = plan.missing.filter((m) => !m.optional).length;
+  const live = plan.stores.filter((s) => !s.proposalOnly);
+  if (plan.kind === "list") {
+    if (!found) return "I couldn't find anything on that list listed on NOWWW near you yet.";
+    return `I found ${found} of the ${found + plan.missing.length} things on your list` +
+      (live.length === 1 ? ` at ${live[0].merchant}` : live.length > 1 ? ` across ${live.length} stores` : "") +
+      (plan.missing.length ? `; ${plan.missing.length} ${plan.missing.length === 1 ? "isn't" : "aren't"} listed.` : ".") +
+      (live.length ? " Check the quantities, then put each store's items in your basket." : " None of it can be ordered here yet.");
+  }
   if (!found) return `${plan.title}. I worked out what you'd need, but none of it is listed on NOWWW near you yet.`;
-  return `${plan.title}. I found ${found} of the things you'll need at ${plan.stores.length === 1 ? plan.stores[0].merchant : `${plan.stores.length} stores`}` +
+  const where = plan.stores.length === 1 ? plan.stores[0].merchant : `${plan.stores.length} stores`;
+  return `${plan.title}. I found ${found} of the things you'll need at ${where}` +
     (required ? `; ${required} ${required === 1 ? "isn't" : "aren't"} listed.` : ".") +
-    " Check the quantities, then put each store's items in your basket.";
+    (live.length ? " Check the quantities, then put each store's items in your basket." : " Here's the method, and what it would cost; none of these stores can take an order here yet.");
 }

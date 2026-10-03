@@ -428,12 +428,13 @@ test("a recipe from general knowledge comes back labelled, and does not become a
   await withReasoning(true, async () => {
     reply = JSON.stringify({
       reply: "Of what you'd need, NOWWW has chips listed near you; the lamb and spices aren't listed.",
-      knowledge: "Bobotie: brown mince with onion, curry powder and turmeric, add soaked bread and chutney, top with egg and milk, bake 30 minutes.",
+      knowledge: "Beef Wellington: sear the fillet, coat with mushroom duxelles, wrap in pastry, bake 40 minutes.",
       picks: [{ productId: "p_chips", quantity: 1 }],
       needsClarification: false,
     });
-    const payload = await (await order.POST(req("how do I make bobotie?"))).json();
-    assert.match(payload.knowledge, /^Bobotie:/);
+    // A dish outside Noah's own recipe library, so the model's answer is the one given.
+    const payload = await (await order.POST(req("how do I make beef wellington?"))).json();
+    assert.match(payload.knowledge, /^Beef Wellington:/);
     assert.match(payload.knowledgeNote, /not a NOWWW listing, and not checked on the web/);
     assert.deepEqual(payload.products.map((p: Row) => p.id), ["p_chips"]);
     assert.notEqual(payload.model, "catalogue-search", "a knowledge answer fell through to keyword search");
@@ -475,8 +476,17 @@ test("without reasoning, a general or live question gets an honest limit rather 
   await withReasoning(false, async () => {
     const weather = await (await order.POST(req("what's the weather tomorrow"))).json();
     assert.match(weather.reply, /can’t check live information/);
-    const recipe = await (await order.POST(req("how do I make bobotie"))).json();
-    assert.match(recipe.reply, /can’t answer that one/);
+    // A recipe Noah doesn't have: say which dishes it can plan, not "no matching product".
+    const recipe = await (await order.POST(req("how do I make beef wellington"))).json();
+    assert.match(recipe.reply, /I don't have that recipe yet/);
+    assert.match(recipe.reply, /bobotie/, "the dishes Noah can plan were not named");
     assert.doesNotMatch(recipe.reply, /matching product/);
+    assert.deepEqual(recipe.products, [], "a recipe question was answered with whatever beef is on the shelf");
+    const general = await (await order.POST(req("who painted the mona lisa"))).json();
+    assert.match(general.reply, /can’t answer that one/);
+    // A dish in the library is planned without any model: method and basket.
+    const planned = await (await order.POST(req("how do I make bobotie"))).json();
+    assert.equal(planned.model, "meal-plan");
+    assert.ok(planned.plan.recipes[0].steps.length >= 4, "the method came back without its steps");
   });
 });

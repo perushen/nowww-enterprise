@@ -1,6 +1,7 @@
 import { commerceCatalogue } from "@/lib/agent-commerce";
 import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
-import { buildMealPlan, planSummary, readMealRequest } from "@/lib/meal-plans";
+import { buildListPlan, buildMealPlan, planSummary, readMealRequest, readShoppingList } from "@/lib/meal-plans";
+import { recipeNames } from "@/lib/recipes";
 import { parseRideIntent } from "@/lib/ride/intent";
 
 /**
@@ -28,6 +29,8 @@ export const LIVE_INFO_NOTE = "I can’t check live information like the weather
 /** A question for general knowledge or live information, as opposed to something to find or book. */
 const GENERAL_QUESTION = /^(what|what's|whats|how|why|who|when|tell me|explain|can you tell|do you know)\b|\b(recipe|joke|meaning of|history of)\b/i;
 const LIVE_QUESTION = /\b(weather|forecast|rain|news|traffic|load ?shedding|exchange rate|score|results?)\b/i;
+/** Asked how to cook something: answered with the dishes Noah can plan, not "I couldn't find a product". */
+const RECIPE_QUESTION = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake))\b/i;
 
 export async function answerFromCatalogue(input: {
   message: string;
@@ -63,11 +66,26 @@ export async function answerFromCatalogue(input: {
     if (meal) {
       const plan = buildMealPlan(meal, catalogue);
       return {
-        reply: planSummary(plan), plan,
+        reply: (meal.wantsMethod ? "Here's how to make it, and what you'll need. " : "") + planSummary(plan), plan,
         ...(plan.method ? { knowledge: plan.method, knowledgeNote: KNOWLEDGE_NOTE } : {}),
         products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
         model: "meal-plan", needsClarification: false, catalogueAvailable: true,
       };
+    }
+
+    // A shopping list -- "2L milk, a dozen eggs, bread and 1kg mince" -- is
+    // matched line by line, so each thing asked for is either found or named
+    // as missing, rather than the whole sentence scored against every product.
+    const list = readShoppingList(message);
+    if (list) {
+      const plan = buildListPlan(list, catalogue);
+      if (plan.stores.length) {
+        return {
+          reply: planSummary(plan), plan,
+          products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
+          model: "shopping-list", needsClarification: false, catalogueAvailable: true,
+        };
+      }
     }
 
     // Reasoning first, when it is switched on. The model proposes product ids
@@ -113,6 +131,13 @@ export async function answerFromCatalogue(input: {
     // search, so "the weather" is never answered with a list of groceries.
     if (LIVE_QUESTION.test(message) && !actions.length) {
       return { reply: `${LIVE_INFO_NOTE} I can help with anything listed on NOWWW, a ride or a delivery.`, products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: true, catalogueAvailable: true };
+    }
+
+    // Asked for a recipe Noah doesn't have, without a model: say which dishes
+    // it can plan, rather than answering "how do I make beef wellington" with
+    // whatever beef is on the shelf.
+    if (RECIPE_QUESTION.test(message) && !actions.length) {
+      return { reply: `I don't have that recipe yet. I can give you the method and build the shopping list for ${recipeNames().join(", ")} — tell me which, and for how many people.`, products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: true, catalogueAvailable: true };
     }
 
     const words = context.toLowerCase().match(/[a-z]{3,}/g) || [];
