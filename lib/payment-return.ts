@@ -10,7 +10,13 @@
  *
  * So a failure to *ask* is kept apart from an answer. `offline` means nothing
  * is known yet and the page will ask again; only a response from NOWWW may
- * produce `paid`, `pending` or `unverified`.
+ * produce `paid`, `pending`, `failed` or `unverified`.
+ *
+ * `failed` is kept apart from `pending` for the opposite reason: when the
+ * provider has said the attempt failed or was abandoned, "check before trying
+ * again" leaves the customer waiting for money that is never coming. Paying
+ * again from the order reuses the attempt's own Paystack checkout and
+ * reference (createPaystackCheckout), so it cannot charge twice.
  *
  * Asking again is safe. The Paystack and Stripe checks verify with the
  * provider and settle idempotently -- the webhook runs the same path -- and
@@ -19,7 +25,7 @@
 
 export type PaymentReturn =
   | { status: "checking" }
-  | { status: "paid" | "pending"; id?: string; testMode: boolean }
+  | { status: "paid" | "pending" | "failed"; id?: string; testMode: boolean }
   | { status: "unverified" }
   | { status: "offline" };
 
@@ -79,9 +85,10 @@ export async function checkPayment(params: ReturnParams, fetcher: Fetcher): Prom
 
   const fromProvider = Boolean(params.reference || params.sessionId);
   const paid = fromProvider ? data.paymentStatus === "paid" : data.booking?.paymentStatus === "PAID";
+  const failed = fromProvider ? data.paymentStatus === "failed" : data.booking?.paymentStatus === "FAILED";
   const id = data.bookingId || data.booking?.id;
   return {
-    status: paid ? "paid" : "pending",
+    status: paid ? "paid" : failed ? "failed" : "pending",
     ...(typeof id === "string" ? { id } : {}),
     testMode: fromProvider ? data.testMode === true : data.booking?.aiAgentLog?.testMode === true,
   };

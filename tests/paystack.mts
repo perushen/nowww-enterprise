@@ -113,6 +113,19 @@ test("pending transactions and anonymous confirmation do not mark an order paid"
  assert.equal((await payments.confirmPaystackPayment(String(transaction.reference))).paymentStatus,"pending");assert.equal(booking.paymentStatus,"PENDING");
  assert.equal((await confirm.GET(new Request("http://localhost/api/checkout/paystack/confirm?reference="+String(transaction.reference)))).status,401);
 });
+test("a failed or abandoned attempt is reported as failed, and nothing is written",async()=>{
+ // Display only: the customer is told the attempt did not go through instead
+ // of being left to wait, but the order and the attempt are not touched.
+ await payments.createPaystackCheckout("booking");
+ for(const status of ["failed","abandoned"]){
+  transaction.status=status;
+  const before=JSON.stringify({booking,attempt,events,ledger});
+  assert.equal((await payments.confirmPaystackPayment(String(transaction.reference))).paymentStatus,"failed");
+  assert.equal(JSON.stringify({booking,attempt,events,ledger}),before);
+ }
+ transaction.status="ongoing";
+ assert.equal((await payments.confirmPaystackPayment(String(transaction.reference))).paymentStatus,"pending");
+});
 test("signed webhooks reject tampering and verify the transaction independently",async()=>{
  await payments.createPaystackCheckout("booking");const payload=JSON.stringify({event:"charge.success",data:{reference:String(transaction.reference),amount:1}});
  const signature=createHmac("sha512",process.env.PAYSTACK_SECRET_KEY!).update(payload).digest("hex");

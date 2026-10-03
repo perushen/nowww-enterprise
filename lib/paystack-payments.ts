@@ -91,7 +91,11 @@ export async function confirmPaystackPayment(reference: string) {
   const attempt = await prisma.paystackAttempt.findUnique({ where: { reference }, include: { booking: true } });
   if (!attempt) throw new Error("Payment reference not found");
   const transaction = await verifyPaystackTransaction(reference);
-  if (transaction.status !== "success") return { bookingId: attempt.bookingId, paymentStatus: "pending", testMode: attempt.mode === "test" };
+  // "failed" and "abandoned" are Paystack's final word on this attempt, so the
+  // customer is told it did not go through rather than to keep waiting. It is
+  // only what this answer says: nothing is written, and the booking stays
+  // payable on the same reference.
+  if (transaction.status !== "success") return { bookingId: attempt.bookingId, paymentStatus: ["failed", "abandoned"].includes(transaction.status) ? "failed" : "pending", testMode: attempt.mode === "test" };
   try { validatePaystackPayment(transaction, attempt, attempt.booking); }
   catch (e) {
     if (e instanceof PaymentMismatchError) await paymentRecord(`paystack:charge:${reference}`,attempt.bookingId,{type:"charge.success",status:"NEEDS_REVIEW",amountCents:transaction.amount,detail:e.message});

@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Clock, ShieldCheck, ArrowRight, Loader2, WifiOff, RefreshCw } from "lucide-react";
+import { Check, Clock, ShieldCheck, ArrowRight, Loader2, WifiOff, RefreshCw, XCircle } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { apiFetch } from "@/lib/store";
 import { checkPayment, returnParams, type PaymentReturn } from "@/lib/payment-return";
@@ -11,6 +11,7 @@ const TITLE: Record<PaymentReturn["status"], string> = {
   checking: "Checking your payment…",
   paid: "Payment confirmed.",
   pending: "Your payment is pending.",
+  failed: "Your payment did not go through.",
   unverified: "Payment not confirmed.",
   offline: "We could not check your payment.",
 };
@@ -19,6 +20,9 @@ const BODY: Record<PaymentReturn["status"], string> = {
   checking: "Waiting for a verified status from the payment service.",
   paid: "Your payment has been recorded. Check your request for the latest fulfilment status.",
   pending: "We haven’t received a successful payment confirmation yet. Check your orders for updates before trying again.",
+  // The provider has answered that this attempt failed or was abandoned, so
+  // there is nothing to wait for. Paying again uses the same checkout.
+  failed: "The payment service told us this payment was not completed. Your order is still open, and you can try paying again.",
   unverified: "We couldn’t verify a successful payment. Sign in and check your order before making another payment.",
   // Nothing is known, so nothing is claimed -- only that paying again now
   // could charge twice.
@@ -66,6 +70,7 @@ function Confirmation() {
             {status === "checking" ? <Loader2 className="animate-spin" size={30} />
               : status === "paid" ? <Check size={30} />
               : status === "offline" ? <WifiOff size={30} />
+              : status === "failed" ? <XCircle size={30} />
               : <Clock size={30} />}
           </span>
           <span className="eyebrow"><ShieldCheck size={14} /> PAYMENT STATUS</span>
@@ -78,9 +83,17 @@ function Confirmation() {
                 <RefreshCw size={16} /> Check again
               </button>
             )}
-            <Link href={id ? `/track/${id}` : "/orders"} className="action-primary">
-              {id ? "View request" : "View orders"} <ArrowRight size={16} />
-            </Link>
+            {status === "failed" && id ? (
+              // The order page carries the pay button, which reopens the same
+              // checkout rather than starting a second charge.
+              <Link href={`/track/${id}`} className="action-primary">
+                Try paying again <ArrowRight size={16} />
+              </Link>
+            ) : (
+              <Link href={id ? `/track/${id}` : "/orders"} className="action-primary">
+                {id ? "View request" : "View orders"} <ArrowRight size={16} />
+              </Link>
+            )}
           </div>
         </div>
       </main>

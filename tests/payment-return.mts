@@ -79,3 +79,26 @@ test("the page asks through this module and apiFetch, and retries when back onli
   assert.ok(offline, "no offline wording");
   assert.match(offline[1], /Do not pay again/);
 });
+
+test("a payment the provider says failed is 'failed', not left pending", async () => {
+  // Paystack's "failed" or "abandoned" is a final answer for that attempt.
+  // Reading it as "pending ... before trying again" left a customer waiting
+  // for a payment that was never coming.
+  assert.deepEqual(
+    await checkPayment(paystack, json({ ok: true, bookingId: "b1", paymentStatus: "failed", testMode: false })),
+    { status: "failed", id: "b1", testMode: false });
+  const demo = returnParams(new URLSearchParams("booking_id=b2&demo=1&provider=demo"));
+  assert.equal((await checkPayment(demo, json({ booking: { id: "b2", paymentStatus: "FAILED" } }))).status, "failed");
+  // Only a provider answer in the provider's shape counts.
+  assert.equal((await checkPayment(demo, json({ paymentStatus: "failed" }))).status, "pending");
+  assert.equal((await checkPayment(paystack, json({ booking: { paymentStatus: "FAILED" } }))).status, "pending");
+});
+
+test("the failed page says so plainly and offers to pay again on the order", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../app/checkout/success/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /failed: "Your payment did not go through\."/);
+  // The retry goes through the order page, whose pay button reopens the same
+  // checkout and reference, never straight to a new charge.
+  assert.match(page, /status === "failed" && id \?[\s\S]*?href=\{`\/track\/\$\{id\}`\}[\s\S]*?Try paying again/);
+});
