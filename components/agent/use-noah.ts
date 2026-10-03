@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CommerceProduct } from "@/lib/agent-commerce";
 import { detectSafety, safetyResponse, type SafetyResponse } from "@/lib/safety";
+import type { MealPlan } from "@/lib/meal-plans";
 import { apiFetch } from "@/lib/store";
 
 /**
@@ -27,6 +28,11 @@ export type NoahMessage = {
   actions?: NoahAction[];
   products?: CommerceProduct[];
   safety?: SafetyResponse;
+  /** An answer from Noah's general knowledge, shown apart and labelled (directive §6). */
+  knowledge?: string;
+  knowledgeNote?: string;
+  /** A meal worked out into baskets per store (directive §9, §10). */
+  plan?: MealPlan;
 };
 
 /**
@@ -124,6 +130,10 @@ export function useNoah({ city }: { city?: string } = {}) {
             actions,
             products: Array.isArray(data.products) ? data.products : [],
             safety: data.mode === "safety" && data.safety ? data.safety : undefined,
+            ...(data.plan && Array.isArray(data.plan.stores) ? { plan: data.plan as MealPlan } : {}),
+            ...(typeof data.knowledge === "string" && data.knowledge
+              ? { knowledge: data.knowledge, knowledgeNote: typeof data.knowledgeNote === "string" ? data.knowledgeNote : "" }
+              : {}),
           },
         ]);
       } catch {

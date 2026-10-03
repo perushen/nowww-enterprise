@@ -19,6 +19,7 @@ let invoked: Array<{ tool: unknown; args: unknown; confirmed: boolean; role: str
 let toolResult: { ok: boolean; reason?: string; data?: unknown };
 
 function reset() {
+  asked = [];
   threads = [];
   users = [{ id: "u1", phone: "+27821234567", email: "a@b.invalid", name: "Ann", role: "USER", supabaseId: null }];
   proofs = [];
@@ -74,6 +75,20 @@ const registry = {
 
 const { handleWhatsAppTurn, proposeAction } = await import("../lib/messaging/whatsapp-turn");
 
+/**
+ * Noah's catalogue answer, recorded rather than run: what matters here is what
+ * the turn hands him, and that he is not reached at all when he should not be.
+ */
+let asked: unknown[] = [];
+const ask = (async (input: unknown) => {
+  asked.push(input);
+  return {
+    reply: "I found bread.",
+    products: [{ id: "p1", name: "Brown bread", priceCents: 2199, vendorId: "v1", merchant: "Corner Grocer", category: "Grocery", proposalOnly: false, servedHot: false, priceConfirmed: true }],
+    actions: [],
+  };
+}) as never;
+
 const NUMBER = "27821234567";
 const msg = (text: string, id = "wamid.1", fromButton = false) => ({
   from: NUMBER, messageId: id, text, fromButton, timestamp: 1700000000,
@@ -102,12 +117,71 @@ test("an emergency is answered before identity is even looked up", async () => {
   assert.ok(reply.text.split("\n").length > 1, "the actions and notice were dropped");
 });
 
-test("an unknown number is told how to become known, and can do nothing", async () => {
+test("anyone can ask Noah what is listed, as they can on the website, and nothing runs", async () => {
   reset();
-  users = [];
-  const reply = await handleWhatsAppTurn(msg("what are my orders"), registry);
-  assert.match(reply.text, /don't recognise this number/i);
-  assert.equal(invoked.length, 0);
+  users = [];  // an unknown number is the anonymous website visitor
+  const reply = await handleWhatsAppTurn(msg("bread please"), registry, ask);
+  assert.match(reply.text, /^Hi, I'm Noah from NOWWW\./, "a first message was not introduced");
+  assert.match(reply.text, /Brown bread/);
+  assert.match(reply.text, /\/merchants\/v1/);
+  assert.match(reply.text, /Nothing is ordered until you review it and pay on NOWWW\./);
+  assert.equal(invoked.length, 0, "a tool ran on an ordinary request");
+  assert.equal(reply.acted, false);
+});
+
+test("Noah is given the words and nothing else: not the number, not the account", async () => {
+  reset();
+  await handleWhatsAppTurn(msg("bread please"), registry, ask);
+  assert.deepEqual(asked, [{ message: "bread please", history: [], channel: "whatsapp" }]);
+  assert.equal(JSON.stringify(asked).includes("821234567"), false, "the phone number reached Noah");
+  assert.equal(JSON.stringify(asked).includes("u1"), false, "the matched account reached Noah");
+});
+
+test("the introduction is said once, not on every answer", async () => {
+  reset();
+  await handleWhatsAppTurn(msg("bread", "wamid.a"), registry, ask);
+  const second = await handleWhatsAppTurn(msg("and milk", "wamid.b"), registry, ask);
+  assert.doesNotMatch(second.text, /^Hi, I'm Noah/);
+  assert.match(second.text, /^I found bread\./);
+});
+
+test("hello is answered with what Noah can and cannot do, without searching", async () => {
+  reset();
+  for (const hello of ["hi", "Hello Noah!", "howzit", "Good morning", "what can you do?"]) {
+    const reply = await handleWhatsAppTurn(msg(hello, `wamid.${hello}`), registry, ask);
+    assert.match(reply.text, /can't take payment in WhatsApp/, hello);
+    assert.match(reply.text, /can't search the web/, hello);
+  }
+  assert.equal(asked.length, 0, "a greeting was sent to the catalogue");
+});
+
+test("a sentence that merely starts with hello is still a request", async () => {
+  reset();
+  await handleWhatsAppTurn(msg("hi, I need bread and milk"), registry, ask);
+  assert.equal(asked.length, 1);
+});
+
+test("an emergency never reaches Noah, even from a number he knows", async () => {
+  reset();
+  const reply = await handleWhatsAppTurn(msg("I need help now"), registry, ask);
+  assert.equal(asked.length, 0, "an emergency was sent to the catalogue and the model");
+  assert.match(reply.text, /10111|10177|112/);
+});
+
+test("a flood is slowed with one notice, and an emergency is still answered straight away", async () => {
+  reset();
+  const flood = (text: string, i: number) => ({ from: "27829999999", messageId: `wamid.f${i}`, text, fromButton: false, timestamp: 1 });
+  let i = 0;
+  // The public allowance: 60 a minute without reasoning switched on.
+  for (; i < 60; i++) assert.notEqual((await handleWhatsAppTurn(flood("bread", i), registry, ask)).text, "");
+  const notice = await handleWhatsAppTurn(flood("bread", i++), registry, ask);
+  assert.match(notice.text, /faster than I can answer/);
+  assert.match(notice.text, /10111/, "the slow-down notice dropped the emergency numbers");
+  const silent = await handleWhatsAppTurn(flood("bread", i++), registry, ask);
+  assert.equal(silent.text, "", "the slow-down notice became a flood of its own");
+
+  const help = await handleWhatsAppTurn(flood("someone is not breathing", i++), registry, ask);
+  assert.match(help.text, /10177|ambulance/i, "somebody in danger was told to wait");
 });
 
 test("a matched but unverified number is not allowed to confirm anything", async () => {
@@ -180,7 +254,9 @@ test("a refused tool is reported honestly rather than as success", async () => {
 test("a yes with nothing pending does not invent something to confirm", async () => {
   reset();
   await verifyNumber();
-  const reply = await handleWhatsAppTurn(msg("yes"), registry);
+  const reply = await handleWhatsAppTurn(msg("yes"), registry, ask);
   assert.equal(invoked.length, 0);
-  assert.match(reply.text, /Noah/);
+  assert.equal(asked.length, 0, "a bare yes was searched for as a product");
+  assert.match(reply.text, /nothing waiting for a yes or no/);
+  assert.doesNotMatch(reply.text, /^Done/);
 });

@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+/**
+ * Noah's meal plans. What must never happen: meat offered as halaal that
+ * nobody said was halaal, a quantity that ignores the number of people, a
+ * product invented to fill a gap, or a missing ingredient quietly dropped.
+ */
+
+const { readMealRequest, buildMealPlan, packSize, planSummary } = await import("../lib/meal-plans");
+
+let n = 0;
+const p = (name: string, priceCents: number, vendorId = "butcher", over: Record<string, unknown> = {}) => ({
+  id: `p${n++}`, name, priceCents, vendorId, merchant: vendorId === "butcher" ? "Test Butchery" : vendorId === "grocer" ? "Test Grocer" : "Test Bakery",
+  category: "Grocery", proposalOnly: false, priceConfirmed: true, ...over,
+});
+
+const catalogue = [
+  p("Beef boerewors 1kg", 12999),
+  p("Halaal beef boerewors 1kg", 13999),
+  p("Lamb chops 1kg", 22999),
+  p("Halal lamb chops 500g", 12999),
+  p("Chicken braai pack 2kg", 15999),
+  p("Bread rolls 6 pack", 2499, "bakery"),
+  p("Unsliced white bread 700g", 1899, "bakery"),
+  p("Maize meal 2.5kg", 4299, "grocer"),
+  p("Chakalaka 410g", 1999, "grocer"),
+  p("Potatoes 2kg", 3499, "grocer"),
+  p("Tomatoes 1kg", 2699, "grocer"),
+  p("Onions 1kg", 2199, "grocer"),
+  p("Mutton curry cuts 1kg", 18999, "butcher"),
+  p("Halaal mutton curry cuts 1kg", 19999, "butcher"),
+  p("Rajah curry masala 100g", 3299, "grocer"),
+  p("Sunflower oil 750ml", 3999, "grocer"),
+  p("Charcoal 4kg", 5999, "grocer"),
+  p("Coke 2L", 2899, "grocer"),
+  p("Malva pudding", 5999, "bakery"),
+  p("Vanilla ice cream 2L", 5499, "grocer"),
+  p("Tomato sauce 700ml", 2599, "grocer"),
+  p("Preview-only lamb chops 1kg", 100, "preview", { proposalOnly: true }),
+];
+
+test("the customer's words are read: the meal, how many, halaal, dessert", () => {
+  const braai = readMealRequest("braai for 10, halal, need dessert and everything that goes with it")!;
+  assert.equal(braai.recipe.id, "braai");
+  assert.equal(braai.people, 10);
+  assert.equal(braai.options.halaal, true);
+  assert.equal(braai.options.dessert, true);
+
+  const bunny = readMealRequest("I want to prepare mutton bunnies for 4, give me everything I need")!;
+  assert.equal(bunny.recipe.id, "bunny");
+  assert.equal(bunny.people, 4);
+  assert.equal(bunny.options.protein, "mutton");
+  assert.equal(bunny.options.halaal, false);
+
+  assert.equal(readMealRequest("bread and milk"), null, "an ordinary request became a meal plan");
+  assert.equal(readMealRequest("braai tonight")!.people, 4, "no number given should fall back to a small family, not one");
+});
+
+test("halaal: only meat the store names halaal is offered, the rest is said to be unverified, never swapped in", () => {
+  const plan = buildMealPlan(readMealRequest("braai for 10 halal")!, catalogue);
+  const all = plan.stores.flatMap((s) => s.items);
+  const meat = all.filter((i) => ["Boerewors", "Lamb chops", "Chicken pieces"].includes(i.for));
+  for (const item of meat) assert.match(item.name, /hal+a+l/i, `non-halaal meat was offered in a halaal plan: ${item.name}`);
+  assert.ok(meat.every((i) => i.halaalNamed), "halaal meat was not marked as the store's own claim");
+  const chicken = plan.missing.find((m) => m.item === "Chicken pieces");
+  assert.equal(chicken?.reason, "halaal_unverified", "chicken with no halaal claim should be missing, not swapped");
+  assert.match(plan.notes.join(" "), /can't check halaal certificates/);
+});
+
+test("quantities scale with the people and the pack size", () => {
+  const plan = buildMealPlan(readMealRequest("braai for 10")!, catalogue);
+  const item = (forLine: string) => plan.stores.flatMap((s) => s.items).find((i) => i.for === forLine)!;
+  assert.equal(item("Boerewors").quantity, 2);        // 1,5 kg from 1 kg packs
+  assert.equal(item("Bread rolls").quantity, 3);      // 15 rolls from packs of 6
+  assert.equal(item("Soft drinks").quantity, 4);      // 7 litres from 2 L bottles
+  assert.equal(item("Chicken pieces").quantity, 1);   // 2 kg from a 2 kg pack
+  assert.equal(item("Boerewors").need, "1,5 kg");
+
+  const four = buildMealPlan(readMealRequest("mutton bunnies for 4")!, catalogue);
+  const mutton = four.stores.flatMap((s) => s.items).find((i) => i.for.startsWith("Mutton"))!;
+  assert.equal(mutton.quantity, 1);                    // 1 kg for four
+  assert.equal(four.stores.flatMap((s) => s.items).find((i) => i.for === "Unsliced white bread")!.quantity, 1); // a quarter each
+});
+
+test("every product is a real listing, preview-only stores are never used, and gaps are said", () => {
+  const plan = buildMealPlan(readMealRequest("braai for 10, need dessert")!, catalogue);
+  const ids = new Set(catalogue.map((c) => c.id));
+  for (const s of plan.stores) for (const i of s.items) assert.ok(ids.has(i.productId), "a product was invented");
+  assert.ok(!plan.stores.some((s) => s.vendorId === "preview"), "a preview-only store was put in a basket");
+  const missingItems = plan.missing.map((m) => m.item);
+  assert.ok(missingItems.includes("Firelighters"), "an unlisted item was dropped instead of named");
+  assert.ok(missingItems.includes("Custard"));
+  assert.ok(!plan.stores.flatMap((s) => s.items).some((i) => /tomato sauce/i.test(i.name)), "tomato sauce was taken for tomatoes");
+});
+
+test("the fewest stores are used, each subtotal is its own items, and the split is said", () => {
+  const plan = buildMealPlan(readMealRequest("mutton bunny chow for 4")!, catalogue);
+  assert.ok(plan.stores.length <= 3);
+  for (const s of plan.stores) {
+    assert.equal(s.subtotalCents, s.items.reduce((sum, i) => sum + i.quantity * i.unitCents, 0));
+  }
+  if (plan.stores.length > 1) assert.match(plan.notes.join(" "), /its own order and payment/);
+  assert.match(plan.method!, /quarters/);
+  assert.match(planSummary(plan), /^Mutton bunny chow for 4\. I found \d+ of the things you'll need/);
+});
+
+test("pack sizes are read from names the way South African shops write them", () => {
+  assert.deepEqual(packSize("Boerewors 1kg"), { amount: 1, unit: "kg" });
+  assert.deepEqual(packSize("Lamb 500g"), { amount: 0.5, unit: "kg" });
+  assert.deepEqual(packSize("Maize meal 2,5kg"), { amount: 2.5, unit: "kg" });
+  assert.deepEqual(packSize("Coke 2L"), { amount: 2, unit: "litre" });
+  assert.deepEqual(packSize("Oil 750ml"), { amount: 0.75, unit: "litre" });
+  assert.deepEqual(packSize("Rolls 6 pack"), { amount: 6, unit: "each" });
+  assert.equal(packSize("Malva pudding"), null);
+});
+
+test("a word inside another word is not a match, and no line is ever silently dropped", async () => {
+  const cat = [
+    p("Iceberg lettuce", 1799, "grocer"),
+    p("Ice bag 2kg", 1999, "grocer"),
+  ];
+  const plan = buildMealPlan(readMealRequest("braai for 10")!, cat);
+  const items = plan.stores.flatMap((s) => s.items);
+  assert.equal(items.find((i) => i.for === "Ice")?.name, "Ice bag 2kg", "ice was matched to iceberg lettuce");
+  assert.equal(items.find((i) => i.for === "Lettuce")?.name, "Iceberg lettuce");
+  const lines = ["Boerewors", "Lamb chops", "Chicken pieces", "Bread rolls", "Maize meal for pap", "Chakalaka", "Potatoes for potato salad", "Mayonnaise", "Tomatoes", "Lettuce", "Braai spice", "Charcoal", "Firelighters", "Soft drinks", "Ice", "Paper plates"];
+  const accounted = new Set([...items.map((i) => i.for), ...plan.missing.map((m) => m.item)]);
+  for (const line of lines) assert.ok(accounted.has(line), `${line} vanished from the plan`);
+});

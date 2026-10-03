@@ -703,3 +703,58 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 .chat-report button.is-quiet{border-color:transparent;color:var(--muted)}
 
 @media(prefers-reduced-motion:reduce){.ride-option,.ride-option-mark{transition:none}}
+
+/* Control Room: asking for help the way you ask for a ride (docs/CONTROL_ROOM.md).
+   Large targets and short questions, for a person who may be frightened and
+   using one hand. Red is kept for the official numbers when danger is immediate. */
+.official-help.is-leading{border-width:3px;background:color-mix(in srgb,var(--danger) 7%,var(--surface))}
+.help-flow{display:grid;gap:14px;max-width:640px}
+.help-card{padding:20px;border-radius:22px;border:1px solid var(--border);background:var(--surface);display:grid;gap:14px}
+.help-card h2{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:20px;font-weight:600;margin:0;letter-spacing:-.01em}
+.help-card p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+.help-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.help-choice{display:grid;gap:3px;min-height:72px;padding:14px 16px;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--text);text-align:left;font:inherit;cursor:pointer}
+.help-choice b{font-size:16px;font-weight:600}
+.help-choice small{font-size:12.5px;color:var(--muted)}
+.help-choice:hover{border-color:var(--accent)}
+.help-choice:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.help-choice[aria-pressed=true]{border-color:var(--accent);background:var(--intent)}
+.help-review{display:grid;gap:8px;margin:0}
+.help-review div{display:flex;justify-content:space-between;gap:12px;font-size:14.5px}
+.help-review dt{color:var(--muted)}
+.help-review dd{margin:0;font-weight:600;text-align:right}
+.help-actions{display:flex;flex-wrap:wrap;gap:10px}
+.help-actions .action-primary,.help-actions .action-secondary{min-height:52px}
+.help-status-line{font-size:22px;font-weight:600;line-height:1.35;margin:0;letter-spacing:-.01em}
+.help-steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.help-steps li{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.help-steps li[data-done=true]{color:var(--text);font-weight:600}
+.help-steps li::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid var(--border-strong);flex-shrink:0}
+.help-steps li[data-done=true]::before{background:var(--accent);border-color:var(--accent)}
+.help-call{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;border-radius:16px;font-size:17px;font-weight:600}
+.help-reference{font-family:var(--font-mono,ui-monospace,monospace);font-size:13px;color:var(--muted)}
+@media(max-width:480px){.help-choices{grid-template-columns:1fr}}
+
+/* Noah's general knowledge, kept visibly apart from what NOWWW can do (directive §6). */
+.noah-knowledge{margin:4px 0 10px;padding:12px 14px;border-radius:14px;border:1px dashed var(--border-strong);background:var(--surface)}
+.noah-knowledge p{margin:0;font-size:14px;line-height:1.6}
+.noah-knowledge .noah-knowledge-note{font-size:11.5px;color:var(--muted);margin-bottom:6px;letter-spacing:.01em}
+
+/* Noah's meal plan: one section per store, each its own order (directive §9, §10). */
+.meal-plan{margin-top:10px;display:grid;gap:10px}
+.meal-plan h3{font-size:17px;font-weight:600;margin:0}
+.meal-plan-sub{font-size:12.5px;color:var(--muted);margin:0;line-height:1.5}
+.meal-plan-note{font-size:12.5px;line-height:1.5;margin:0;padding:10px 12px;border-radius:12px;background:var(--intent);color:var(--text)}
+.meal-plan-store{border:1px solid var(--border);border-radius:16px;padding:12px;display:grid;gap:8px;background:var(--surface)}
+.meal-plan-store-head{margin:0;font-size:14px}
+.meal-plan-store ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.meal-plan-store li{display:grid;grid-template-columns:1fr 64px 84px;align-items:center;gap:8px}
+.meal-plan-store li b{display:block;font-size:13.5px;font-weight:600}
+.meal-plan-store li small{display:block;font-size:11.5px;color:var(--muted);line-height:1.4}
+.meal-plan-store li .input-field{min-height:44px;padding:6px 8px;text-align:center}
+.meal-plan-price{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.meal-plan-subtotal{margin:0;font-size:14px;font-weight:600}
+.meal-plan-subtotal small{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:4px}
+.meal-plan-added{margin:0;font-size:13.5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.meal-plan-missing{font-size:13px;line-height:1.5}
+.meal-plan-missing ul{margin:4px 0 0;padding-left:18px}

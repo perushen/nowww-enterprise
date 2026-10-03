@@ -65,8 +65,8 @@ claim; this codebase has removed one already.
 
 ## Current state, measured
 
-- **963 tests pass** on the branch behind PR #19 (931 on `main` after #18,
-  which carried #16 and #17). `npm test`
+- **1025 tests pass**, plus **16 PostgreSQL integration tests** (963 on `main` after #19 merged on 23 September).
+  `npm test`
 - **Lint: silent — 0 warnings, 0 errors.** Keep it that way. Standing
   warnings are things a reader learns to scroll past, and the real one
   scrolls past with them.
@@ -165,7 +165,8 @@ The two gates that matter:
 | ~~Database migrations~~ | **Done 22 Sep, 20:26 UTC**, through the migration workflow: seven additive migrations, schema matches the datamodel. `docs/MIGRATION_BASELINE.md`. | — |
 | `ADMIN_EMAILS` — a named operator | Somebody must approve documents and create payout recipients daily | Decision |
 | Expo account (`eas init`) | No device build without it. `cd mobile && npm run preflight:build` reports it. | Minutes |
-| Meta Business verification | WhatsApp layer is written and unwired. Nothing in the pilot depends on it. | Weeks — start anyway |
+| Control Room: responder organisations, their fees, the terms sign-off, Twilio (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `NOWWW_VOICE_NUMBER`), then `NOWWW_CONTROL_ROOM_ENABLED=true` | `docs/CONTROL_ROOM.md`, "What the owner supplies". Charging the fee is decided and built first | Per region |
+| Meta Business verification, then four `WHATSAPP_*` variables and the webhook URL | Noah answers on WhatsApp once they are set: `docs/PILOT.md`, "Switching on Noah on WhatsApp". Nothing in the pilot depends on it. | Weeks — start anyway |
 
 ---
 
@@ -192,6 +193,129 @@ coordination, ID verification, dispatch. The directive handles the important
 part well — official emergency services stay reachable without payment or
 onboarding — and that separation is not a detail to compress under deadline.
 Getting it wrong is not a UX defect; it is somebody in danger being misled.
+
+### Directive progress (`docs/PRODUCT_DIRECTIVE.md`)
+
+The four items that change money movement, collect special personal
+information or depend on an unchosen partner — the multi-merchant basket,
+customer memory, Control Room and web search — are set out for the owner's
+decision in `docs/DIRECTIVE_DECISIONS.md`, with a recommendation each. Do not
+start them before that is answered.
+
+Worked in the order the directive's sequencing note allows: items that do not
+change money movement, dispatch rules or auth first, each proven in a browser.
+
+- **§8 time-aware greeting — done on Noah's screen.** `lib/noah-welcome.ts`
+  greets by the Johannesburg hour ("Good morning. What can I help you get done
+  today?" … "It's getting late. Do you need food, a ride home or help right
+  now?") with three starters from `momentFor`. Late at night one starter is
+  "I need help now", which Noah's safety check answers with the emergency
+  numbers on the phone, with no request. The home page already greeted by
+  time. Returning-user greetings ("your previous order is complete") need a
+  signed-in orders read and are not built.
+- **§13 "General" explained on first exposure — done.** `lib/terms.ts` holds
+  the directive's wording ("an independent driver and delivery partner"),
+  shown on `/ride`, on the tracking page's driver card (assigned and not), and
+  in the home page's recruitment link, now "Drive or deliver as a General".
+  `components/home/offerings-grid.tsx` has a tab labelled "General" meaning
+  everyday items — a collision with the role — but is imported by nothing.
+- **§12 precise actions — the basket's pay button names the amount.** "Confirm
+  & continue to payment" is now "Place order and pay R 18.50", from the signed
+  quote's total, still disabled until the "I have reviewed" tick. The tracking
+  page's pay button deliberately does **not** show an amount: reward credit can
+  be applied just above it, so the order total may not be the charge there.
+  Walking the basket locally needs `NOAH_QUOTE_SECRET` (≥32 chars) set on the
+  dev server; without it every quote answers "We could not price that basket".
+- **§15 merchant priorities — incoming orders first.** A paid order waiting
+  for the merchant looked like every other row ("GROCERY · PENDING", "PAID ·
+  cmue5…") in a list below the product editor, with nothing in the browser
+  tab. Now a banner leads `/merchant` ("A paid order is waiting for you", the
+  items, total, how long ago, and Accept there), the tab reads "(1) Order
+  waiting", and each order is named in words from `lib/merchant-orders.ts`
+  ("Paid — waiting for you to accept", "Not paid yet — do not prepare",
+  "Ready — waiting for the General"). Proven in Chromium with a local store
+  and a paid order, including accepting from the banner. **The app's merchant
+  screen** had the same raw labels, offered "Start preparing" on unpaid orders
+  (which the server refuses), and never refreshed on its own — a merchant
+  watching it never saw a new order arrive. It now polls every 10 s while
+  open, lists waiting orders first under "A paid order is waiting for you",
+  uses the same wording through `mobile/src/merchant-orders.ts` (a
+  byte-for-byte copy the tests hold equal), and starts only paid orders.
+  Proven by typecheck, tests and the screen smoke only — the app cannot be
+  signed into here.
+- **§8/§10/§15 a returning customer sees their order first.** The home page
+  said nothing about an order in progress. A line above Noah now reads, for
+  example, "Your order · Ref 6YVWE7 — Payment is waiting. — Track this
+  order", with the directive's precise states from
+  `lib/customer-order-status.ts` ("The store is preparing your order", "A
+  General has accepted your ride", never "Done"). It shows only an answer
+  scoped to the customer (`scope: "self"`) and never the handover code.
+  Locally, `/api/bookings` answers even a signed-in customer with the demo
+  operator view unless `ADMIN_REQUIRE_AUTH=true` is set on the dev server, so
+  the line only appears locally with that set; production has no operator
+  view for customers.
+- **§6/§7/§8 Noah's knowledge, personality and returning greeting.**
+  - *Instructions.* Noah's instructions (`lib/ai/noah.ts`) now carry the
+    directive's personality: warm, practical, honest about limits, and an AI
+    that never pretends to be human. He never jokes about emergencies,
+    payment problems, complaints, grief, distress, medical concerns or late
+    orders, and never says "done", "ordered" or "booked".
+  - *General questions.* He can answer from general knowledge: recipes,
+    planning, explanations, a joke. That answer comes back in its own field
+    and is shown first, under a label the server writes: "From Noah's
+    general knowledge — not a NOWWW listing, and not checked on the web."
+    What NOWWW actually has for it follows. This works on the website, the
+    app and WhatsApp.
+  - *Live information.* He has no web access. A question needing live
+    information gets the server's own sentence saying so, with or without
+    the model.
+  - *A bug fixed.* Without the model, "weather" contained "eat" and was
+    answered with groceries.
+  - *Welcome back.* A returning signed-in customer is greeted from their
+    own latest order: "Welcome back. Payment is waiting." or "Welcome back.
+    Your previous order is complete."
+  - *Proven.* Tests with the model stood in. The greeting, the honest
+    weather answer and the labelled knowledge were checked in Chromium. The
+    new instructions have **not** been run against the live model; that
+    needs Vertex.
+- **§16 Control Room — built, switched off, fee not yet charged.** Asking
+  for help works like booking a ride:
+  - pick what help, confirm where
+  - see the fee, then request
+  - responder organisations near you are asked, and the first to accept
+    takes it
+  - live status, with masked calls in both directions
+
+  The official numbers are Call buttons on every screen. Only verified
+  customers who have accepted the terms can ask, and this is enforced on
+  the server. Only the accepting organisation sees the pin, and every look
+  is logged. `docs/CONTROL_ROOM.md` has the design, what is proven, and
+  what is not built. The fee is the one open money decision, and the
+  switch stays off until it is taken.
+- **§6/§7 Noah on WhatsApp — built, waits on Meta.** The webhook checks
+  Meta's signature, answers 200 at once and replies after the response
+  (`after()`), one message at a time. The steps:
+  - A redelivery gets no second reply.
+  - Danger is answered before anything else, including the per-number
+    allowance. It uses the same numbers as the website, worded for a chat
+    with no buttons.
+  - Everything else goes to the same catalogue answer as the website,
+    `lib/noah-answer.ts`, moved out of the web route so the two channels
+    cannot drift.
+  - "hi" gets an introduction that says he cannot take payment in WhatsApp
+    or search the web.
+  - A list always ends "Nothing is ordered until you review it and pay on
+    NOWWW", with one link to the store, and marks prices the store has not
+    confirmed.
+  - Only the typed words reach the model, never the number. No account is
+    read. Nothing is ordered.
+  - Log lines carry the outcome and never the number or the text.
+
+  Proven locally end to end, with messages signed as Meta signs them and a
+  stand-in for Meta's send API, on Postgres, including the link opening the
+  store. The Vertex path was not exercised here (no credentials), so the
+  keyword answer is what was seen. Account reads and ordering in the chat
+  are decision 5 in `docs/DIRECTIVE_DECISIONS.md`.
 
 ## Where the documents are
 
@@ -292,6 +416,23 @@ it is derived rather than written down.
   `pk.` token and an empty style served by the test, which is how the map can
   be exercised without a real token): old — pin gone; new — pin kept at
   opacity 0.45 with the time, restored on reconnect; a 403 still clears it.
+- ~~**An online General could be invisible to dispatch and not know it.**~~
+  **Closed.** Dispatch only offers jobs to a driver whose fix is under
+  `NOWWW_LOCATION_FRESHNESS_SECONDS` (90 s) old, and both apps reported only on
+  movement: the web page used `watchPosition`, the app used a 50 m
+  `distanceInterval` in the background and, without "Always" location, nothing
+  at all after going online. A General waiting at a rank dropped out of every
+  offer after 90 s while their screen said "Online" — `docs/PILOT.md`'s "looks
+  to everyone like the platform is ignoring them". Now `/api/drivers/me`
+  returns `dispatch` from `dispatchVisibility` in `lib/dispatch.ts` — the same
+  `freshLocation` rule dispatch applies, with the reason and one sentence
+  saying what to do — and both apps show it; the web page restarts its watch
+  every 20 s, and the app reports on a 20 s timer while open and uses a zero
+  distance interval (throttled to one report per 15 s) in the background.
+  Proven in Chromium, standing still with the page open for 100 s: old page —
+  server `stale_location`, page silent; new page — `visible` throughout. **The
+  app half is proven by typecheck, tests and the screen smoke only**: it
+  cannot be signed into here, and background location needs a real phone.
 - **Product photos are built and not yet live.** Merchants upload from
   `/merchant` into a public `product-images` bucket, under their own folder;
   the server checks the object exists and writes an `imageUrl` it built
@@ -387,7 +528,7 @@ it is derived rather than written down.
 ## How to work here
 
     npm install
-    npm test                      # 963 tests, node:test
+    npm test                      # 1025 tests, node:test
     npm run lint                  # silent; any output is new and yours
     npm run build
     npx prisma migrate dev        # additive migrations only
@@ -414,7 +555,7 @@ that. They are the only record of reasoning that survives.
 ## First thing to do
 
 Do not start by writing code. Start by running the three commands under "How
-to work here" and confirming you see 963 passing, a clean build, and 16/16
+to work here" and confirming you see 1025 passing, a clean build, and 16/16
 screens. If any of those differ from what this document claims, **that
 discrepancy is the most interesting thing in the repository** and is worth
 more than whatever you were about to build.

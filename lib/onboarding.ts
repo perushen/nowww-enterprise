@@ -59,3 +59,13 @@ export const MERCHANT_DOC_CHECKLIST = [
   { id: "bank", label: "Business bank account", required: true },
   { id: "liquor", label: "Liquor licence (if selling alcohol)", required: false },
 ] as const;
+
+/**
+ * What a customer uploads so an operator can confirm who they are before they
+ * may request Control Room help (docs/CONTROL_ROOM.md). The selfie holding the
+ * document is what ties the ID to the person holding the phone.
+ */
+export const CUSTOMER_ID_CHECKLIST = [
+  { id: "id", label: "SA ID or passport", required: true },
+  { id: "selfie", label: "A selfie holding the same ID", required: true },
+] as const;

@@ -3,24 +3,18 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, Loader2, MapPin, Phone, RotateCcw, Share2, ShieldAlert, ShoppingBag } from "lucide-react";
 import { CommerceBasket } from "@/components/agent/commerce-basket";
+import { ControlRoomEntry } from "@/components/control-room/control-room-entry";
+import { MealPlanView } from "@/components/agent/meal-plan";
 import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
+import { actionHref } from "@/lib/noah-links";
 import type { SafetyResponse } from "@/lib/safety";
-import type { NoahAction, NoahMessage } from "@/components/agent/use-noah";
+import type { NoahMessage } from "@/components/agent/use-noah";
 
 /**
  * The conversation itself, rendered the same way wherever Noah appears.
  */
 
-/** Carries a resolved place into the form rather than the customer's sentence. */
-export function actionHref(action: NoahAction) {
-  const base = action.type === "RIDE" ? "/ride" : action.type === "DELIVERY" ? "/delivery" : "/explore";
-  if (base === "/explore") return base;
-  const params = new URLSearchParams();
-  if (action.pickupQuery) params.set("pickup", action.pickupQuery);
-  if (action.destinationQuery) params.set("destination", action.destinationQuery);
-  const query = params.toString();
-  return query ? base + "?" + query : base;
-}
+export { actionHref };
 
 /**
  * Help, when someone asks for it.
@@ -85,6 +79,8 @@ function SafetyPanel({ safety }: { safety: SafetyResponse }) {
           ),
         )}
       </div>
+      {/* After the official numbers, never before them (directive §16, "Noah and Control Room"). */}
+      <div className="safety-actions mt-2"><ControlRoomEntry compact /></div>
       {shareNote && <p role="status" className="safety-note"><MapPin size={14} aria-hidden /> {shareNote}</p>}
       <p className="safety-disclaimer">{safety.notice}</p>
     </div>
@@ -109,7 +105,15 @@ export function NoahThread({
       {messages.map((message, index) => (
         <div className={"message message-" + message.role} key={index}>
           <span className="message-label">{message.role === "user" ? "YOU" : "NOAH"}</span>
+          {/* Knowledge first, then what NOWWW has for it: a recipe, then its ingredients. */}
+          {message.knowledge && (
+            <div className="noah-knowledge">
+              <p className="noah-knowledge-note">{message.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}</p>
+              <p className="whitespace-pre-wrap">{message.knowledge}</p>
+            </div>
+          )}
           <p>{message.content}</p>
+          {message.plan && <MealPlanView plan={message.plan} />}
           {message.safety && <SafetyPanel safety={message.safety} />}
           {!!message.actions?.length && (
             <div className="proposal-list">

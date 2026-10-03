@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NoahMark } from "@/components/site/noah-mark";
 import { useRotatingSuggestion } from "@/components/agent/use-rotating-suggestion";
 import { useNoah } from "@/components/agent/use-noah";
@@ -8,7 +8,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, ArrowRight, Plus, Loader2, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
-import { useSession } from "@/lib/store";
+import { apiFetch, useSession } from "@/lib/store";
+import { HELP_NOW, noahWelcome, returningGreeting } from "@/lib/noah-welcome";
 
 export { actionHref } from "@/components/agent/noah-thread";
 
@@ -20,6 +21,12 @@ export { actionHref } from "@/components/agent/noah-thread";
  * at 6am" into a destination box. Noah reads the request and offers the ride
  * with the place it resolved.
  */
+// The clock is read after hydration, as the home page does, so the server's
+// time zone never reaches the markup. Until then the welcome has no greeting.
+const noSubscription = () => () => {};
+const minuteKey = () => String(Math.floor(Date.now() / 60_000));
+const serverKey = () => "";
+
 export function AgentOrder() {
   const search = useSearchParams();
   const city = useSession((s) => s.city);
@@ -30,6 +37,24 @@ export function AgentOrder() {
   const [composerFocused, setComposerFocused] = useState(false);
   const suggestion = useRotatingSuggestion(composerFocused || input.length > 0 || noah.loading);
   const end = useRef<HTMLDivElement>(null);
+  const minute = useSyncExternalStore(noSubscription, minuteKey, serverKey);
+  const welcome = minute ? noahWelcome(new Date(Number(minute) * 60_000)) : null;
+  const userId = useSession((s) => s.userId);
+  const [welcomeBack, setWelcomeBack] = useState<string | null>(null);
+
+  // A returning customer is greeted from their own latest order (directive §8).
+  // Only an answer scoped to this customer counts, as on the home page.
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    void apiFetch("/api/bookings?take=10", { cache: "no-store" })
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (active && ok && data.scope === "self" && Array.isArray(data.bookings)) setWelcomeBack(returningGreeting(data.bookings));
+      })
+      .catch(() => { /* the time-of-day greeting still stands */ });
+    return () => { active = false; };
+  }, [userId]);
 
   useEffect(() => {
     if (!noah.messages.length && !noah.loading) return;
@@ -46,7 +71,7 @@ export function AgentOrder() {
   return <AppShell fitViewport><main id="main-content" className="agent-workspace container-app"><aside className="agent-sidebar"><span className="eyebrow">YOUR PERSONAL ASSISTANT</span><h1>Room for<br />possibility.</h1><p>A little clarity for whatever comes next.</p><button className="action-secondary" onClick={noah.reset} disabled={noah.loading}><Plus size={17} /> New conversation</button><div className="agent-side-note"><span className="noah-symbol"><NoahMark size={24} /></span><h2>Plan with Noah.<br />Decide for yourself.</h2><p>Find listed products, plan a ride or parcel, and review the total before anything is ordered.</p><Link href="/explore" className="text-link">Explore on your own <ArrowRight size={16} /></Link></div></aside>
     <section className="conversation-panel" aria-label="Noah conversation"><header className="conversation-header"><div className="agent-identity"><span className="noah-symbol small"><NoahMark size={20} /></span><div><strong>Noah</strong><span>Let&apos;s think it through.</span></div></div><span className="quiet-badge">SHOP WITH NOAH</span><button className="conversation-new" aria-label="New conversation" title="New conversation" disabled={noah.loading} onClick={noah.reset}><Plus size={19} /></button></header>
       <div className={"conversation-scroll" + (!noah.messages.length && !noah.loading && !noah.error ? " is-welcome" : "")} tabIndex={0} role="log" aria-live="polite" aria-label="Conversation messages">
-        {!noah.messages.length && !noah.loading && <div className="conversation-welcome"><span className="noah-orb"><NoahMark size={35} strokeWidth={1.2} /></span><h2>Big plans.<br />Small everyday things.</h2><p>Tell me what you need. We&apos;ll work out a plan, together.</p><div className="conversation-starters">{["Plan dinner for two", "Get me to the airport", "Send a parcel"].map((text) => <button key={text} onClick={() => setInput(text)}>{text}<ArrowUpRight size={15} /></button>)}</div></div>}
+        {!noah.messages.length && !noah.loading && <div className="conversation-welcome"><span className="noah-orb"><NoahMark size={35} strokeWidth={1.2} /></span><h2>{welcome ? <>{userId && welcomeBack ? welcomeBack : welcome.greeting}<br />{welcome.question}</> : <>What do you need<br />done?</>}</h2><p>Tell me what you need. We&apos;ll work out a plan together, and nothing is ordered until you say so.</p><div className="conversation-starters">{(welcome?.starters ?? ["Plan dinner for two", "Get me to the airport", "Send a parcel"]).map((text) => <button key={text} onClick={() => (text === HELP_NOW ? send(text) : setInput(text))}>{text}<ArrowUpRight size={15} /></button>)}</div></div>}
         <NoahThread messages={noah.messages} loading={noah.loading} thinking={noah.thinking} error={noah.error} onRetry={noah.retry} />
         <div ref={end} />
       </div>

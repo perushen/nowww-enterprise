@@ -157,6 +157,12 @@ export default function HomeScreen() {
 
         {proposal ? (
           <View style={styles.card}>
+            {proposal.knowledge ? (
+              <View style={styles.knowledge}>
+                <Text style={styles.knowledgeNote}>{proposal.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}</Text>
+                <Text style={styles.result}>{proposal.knowledge}</Text>
+              </View>
+            ) : null}
             <Text style={styles.result}>{proposal.reply}</Text>
 
             {/* A safety answer is its numbers. This screen used to show only the
@@ -308,6 +314,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   result: { color: colors.text, fontSize: 14, lineHeight: 20 },
+  knowledge: { marginBottom: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border },
+  knowledgeNote: { color: colors.muted, fontSize: 12, marginBottom: 6 },
   error: { color: colors.danger, fontSize: 14 },
   safety: { gap: 8, marginTop: 12 },
   call: {

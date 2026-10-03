@@ -12,6 +12,7 @@ import { FareBreakdown } from "@/components/ride/fare-breakdown";
 import { apiFetch } from "@/lib/store";
 import type { FareOption, Place, TransportQuote } from "@/lib/transport";
 import { formatZar } from "@/lib/utils";
+import { GENERAL_MEANS } from "@/lib/terms";
 function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
  const search=useSearchParams();
  const promptPickup=search.get("pickup")?.slice(0,300)||"",promptDestination=search.get("destination")?.slice(0,300)||"";
@@ -92,7 +93,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   <div className="page-intro">
    <span className="eyebrow">{service==="RIDE"?"YOUR NEXT JOURNEY":"FROM HERE TO THERE"}</span>
    <h1>{service==="RIDE"?"Where to next?":"Send a parcel."}</h1>
-   <p>Choose your route. Review the fare. Follow your General from pickup to arrival.</p>
+   <p>Choose your route. Review the fare. Follow your General — {GENERAL_MEANS} — from pickup to arrival.</p>
   </div>
   <div className="ride-layout">
    <section className="surface-panel p-6 sm:p-8"><div className="space-y-5">

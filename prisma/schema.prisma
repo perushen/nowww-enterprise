@@ -11,28 +11,38 @@ datasource db {
 }
 
 model User {
-  id            String                    @id @default(cuid())
-  email         String                    @unique
-  phone         String                    @unique
-  name          String
-  role          Role                      @default(USER)
-  address       Json?
-  supabaseId    String?                   @unique
-  createdAt     DateTime                  @default(now())
-  orders        Order[]
-  bookings      Booking[]
-  vendorProfile Vendor?
-  driverProfile Driver?
-  notifications Notification[]
-  devices       PushDevice[]
-  supportCases  SupportCase[]
-  conversations ConversationParticipant[]
-  rewards       RewardEntry[]
-  referralsMade Referral[]                @relation("ReferralsMade")
-  referredBy    Referral?                 @relation("ReferralReceived")
+  id                    String                    @id @default(cuid())
+  email                 String                    @unique
+  phone                 String                    @unique
+  name                  String
+  role                  Role                      @default(USER)
+  address               Json?
+  supabaseId            String?                   @unique
+  createdAt             DateTime                  @default(now())
+  orders                Order[]
+  bookings              Booking[]
+  vendorProfile         Vendor?
+  driverProfile         Driver?
+  notifications         Notification[]
+  devices               PushDevice[]
+  supportCases          SupportCase[]
+  conversations         ConversationParticipant[]
+  rewards               RewardEntry[]
+  referralsMade         Referral[]                @relation("ReferralsMade")
+  referredBy            Referral?                 @relation("ReferralReceived")
   /// The code this account shares. Allocated on first use, never reused.
-  referralCode  String?                   @unique
-  documents     OnboardingDocument[]
+  referralCode          String?                   @unique
+  documents             OnboardingDocument[]
+  /// When an operator confirmed this person's identity from their documents.
+  /// Control Room requests are refused on the server without it.
+  idVerifiedAt          DateTime?
+  idVerifiedById        String?
+  /// When they accepted the Control Room service terms and privacy notice.
+  safetyTermsAcceptedAt DateTime?
+  responderMembership   ResponderMember?
+  safetyCases           SafetyCase[]
+  whatsappThreads       WhatsAppThread[]
+  whatsappLinkCodes     WhatsAppLinkCode[]
 }
 
 model Vendor {
@@ -353,7 +363,7 @@ model LedgerEntry {
 /// not a confirmation.
 model WhatsAppThread {
   /// Digits, country code, no plus, as WhatsApp reports it.
-  phone          String   @id
+  phone          String    @id
   /// The last message acted on. A repeat of it is a redelivery.
   lastMessageId  String?
   /// The tool offered and awaiting a yes, with the arguments it was offered with.
@@ -363,7 +373,33 @@ model WhatsAppThread {
   pendingAt      DateTime?
   /// A short summary of the offer, so the reply can restate it.
   pendingSummary String?
-  updatedAt      DateTime @updatedAt
+  updatedAt      DateTime  @updatedAt
+  /// The account this conversation is linked to, by a code the customer
+  /// sent from a signed-in session. WhatsApp alone proves the number, not
+  /// who holds it; the code proves both. See lib/messaging/whatsapp-link.ts.
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  linkedAt       DateTime?
+  /// Where a multi-step conversation stands, such as a Control Room request
+  /// being put together. Replaced at each step, cleared when it ends.
+  flow           Json?
+  flowAt         DateTime?
+
+  @@index([userId])
+}
+
+/// A one-time code linking a WhatsApp conversation to an account.
+///
+/// Issued to a signed-in customer and sent by them to Noah on WhatsApp. Only
+/// its hash is stored, it lasts minutes, and it is deleted when used.
+model WhatsAppLinkCode {
+  codeHash  String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 /// Proof that a scheduled worker actually ran.
@@ -581,31 +617,31 @@ enum LedgerAccount {
 /// Nothing in this codebase moves money. A row here is a human saying an EFT
 /// went out, which is why it records who said so.
 model Payout {
-  id           String        @id @default(cuid())
+  id            String        @id @default(cuid())
   /// MERCHANT or DRIVER. The other two accounts are not paid out.
-  recipient    LedgerAccount
-  vendorId     String?
-  driverId     String?
-  amountCents  Int
-  currency     String        @default("zar")
+  recipient     LedgerAccount
+  vendorId      String?
+  driverId      String?
+  amountCents   Int
+  currency      String        @default("zar")
   /// The bank's own reference, and the idempotency key. Recording the same
   /// transfer twice must not double-count it away from what is owed.
-  reference    String        @unique
-  status       PayoutStatus  @default(RECORDED)
+  reference     String        @unique
+  status        PayoutStatus  @default(RECORDED)
   /// The operator who asserts this money left. A payout is a claim, so it is
   /// attributable.
-  recordedById String
-  paidAt       DateTime
-  note         String?
+  recordedById  String
+  paidAt        DateTime
+  note          String?
   /// How the money moved: MANUAL for an EFT a person made and recorded,
   /// PAYSTACK_TRANSFER for one this platform initiated.
-  rail         String        @default("MANUAL")
+  rail          String        @default("MANUAL")
   /// The provider's handle for the bank account it went to. Never the account
   /// number, which this platform does not store.
   recipientCode String?
   /// The provider's handle for this transfer, for reconciliation in their
   /// dashboard.
-  transferCode String?       @unique
+  transferCode  String?       @unique
   /// At most one payment may be in flight to any one party, and this is what
   /// makes that true rather than merely intended.
   ///
@@ -619,8 +655,8 @@ model Payout {
   /// settled payouts coexist while a second live one cannot be written at all.
   /// Manual EFTs are RECORDED on creation and never carry this -- a repeated
   /// one is caught by the unique on `reference`, which the operator supplies.
-  inFlightKey  String?       @unique
-  createdAt    DateTime      @default(now())
+  inFlightKey   String?       @unique
+  createdAt     DateTime      @default(now())
 
   @@index([vendorId, paidAt])
   @@index([driverId, paidAt])
@@ -1089,4 +1125,119 @@ model RateLimitCounter {
   windowEnd DateTime
 
   @@index([windowEnd])
+}
+
+/// A private organisation that answers Control Room requests: an ambulance
+/// service, a towing company, a security company, a police liaison.
+///
+/// Onboarded by an operator region by region. Nothing is dispatched to an
+/// organisation until it is APPROVED, and it only ever sees requests for the
+/// services it provides inside the area it covers.
+model ResponderOrg {
+  id             String            @id @default(cuid())
+  name           String
+  /// What it answers. Validated against CONTROL_ROOM_SERVICES in
+  /// lib/control-room.ts rather than a database enum, so a new kind of help
+  /// is a code change and not a migration.
+  services       String[]
+  /// The area covered, as a centre and a radius: "Durban North, 15 km".
+  regionLabel    String
+  centreLat      Float
+  centreLng      Float
+  radiusKm       Float
+  /// The fee for each service in cents, as the organisation's own terms set it.
+  /// There is no default: a service without a fee here cannot be requested
+  /// from this organisation, because an invented price is worse than none.
+  fees           Json
+  /// PSIRA registration, for security providers, as the certificate reads.
+  psiraNumber    String?
+  approvalStatus ApprovalStatus    @default(SUBMITTED)
+  approvalNote   String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  members        ResponderMember[]
+  cases          SafetyCase[]
+
+  @@index([approvalStatus])
+}
+
+/// A person who answers cases for one organisation.
+///
+/// An ordinary NOWWW account; membership of an approved organisation is what
+/// opens the responder dashboard. One organisation per person, so a case
+/// accepted by them belongs to exactly one organisation.
+model ResponderMember {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       ResponderOrg @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId    String       @unique
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+
+  @@index([orgId, active])
+}
+
+/// One request for help.
+///
+/// Status is a closed vocabulary in lib/control-room.ts (CASE_STATUSES), and
+/// only moves along the transitions defined there. Every move is also written
+/// to SafetyCaseEvent, which is the record; these timestamps are for reading.
+model SafetyCase {
+  id            String            @id @default(cuid())
+  /// Short, unambiguous, readable over a phone: "CR-7K3M9Q".
+  reference     String            @unique
+  userId        String
+  user          User              @relation(fields: [userId], references: [id])
+  service       String
+  /// IMMEDIATE, URGENT or CONCERN, as the customer chose.
+  urgency       String
+  status        String            @default("SUBMITTED")
+  /// Shown only to the organisation that accepted, and only while open.
+  lat           Float
+  lng           Float
+  accuracyM     Float?
+  /// The place as the customer typed it or the map named it.
+  place         String?
+  description   String?
+  /// False when the customer said it is not safe to talk: responders are told
+  /// not to call, and the Call button is not offered to them.
+  safeToTalk    Boolean           @default(true)
+  /// The fee agreed on the review screen. Fixed at submission.
+  feeCents      Int
+  paymentStatus PaymentStatus     @default(UNPAID)
+  orgId         String?
+  org           ResponderOrg?     @relation(fields: [orgId], references: [id])
+  /// The member who accepted, by user id.
+  acceptedById  String?
+  submittedAt   DateTime          @default(now())
+  acceptedAt    DateTime?
+  enRouteAt     DateTime?
+  arrivedAt     DateTime?
+  closedAt      DateTime?
+  closeReason   String?
+  updatedAt     DateTime          @updatedAt
+  events        SafetyCaseEvent[]
+
+  @@index([status, submittedAt])
+  @@index([userId, submittedAt])
+  @@index([orgId, status])
+}
+
+/// An append-only record of one thing that happened to a case, including
+/// every time someone read its location. Nothing updates or deletes these.
+model SafetyCaseEvent {
+  id            String     @id @default(cuid())
+  caseId        String
+  case          SafetyCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  event         String
+  /// CUSTOMER, RESPONDER, OPERATOR or SYSTEM.
+  actorType     String
+  actorId       String?
+  previousState String?
+  nextState     String?
+  metadata      Json?
+  createdAt     DateTime   @default(now())
+
+  @@index([caseId, createdAt])
 }

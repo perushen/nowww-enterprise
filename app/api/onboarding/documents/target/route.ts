@@ -32,8 +32,8 @@ export const dynamic = "force-dynamic";
 async function _post(req: Request) {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Sign in to upload your documents.", 401);
-  if (identity.role !== "DRIVER" && identity.role !== "VENDOR") {
-    return jsonError("Only driver and store applications ask for documents.", 403);
+  if (identity.role !== "DRIVER" && identity.role !== "VENDOR" && identity.role !== "USER") {
+    return jsonError("This account does not upload documents.", 403);
   }
   if (!identity.supabaseId) {
     // Demo mode, or an account created before the auth service knew it. Either

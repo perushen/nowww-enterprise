@@ -114,7 +114,10 @@ test("Noah answers a person in danger before any request, so it works offline", 
 
   // And the server still checks too, for the app and anything else that calls it.
   const route = readFileSync(new URL("../app/api/agent/order/route.ts", import.meta.url), "utf8");
-  assert.ok(route.indexOf("detectSafety(message)") < route.indexOf("commerceCatalogue("), "the server's check no longer runs first");
+  const serverCheck = route.indexOf("detectSafety(message)");
+  const answer = route.indexOf("answerFromCatalogue(");
+  assert.ok(serverCheck > 0 && answer > 0, "the server's check or its answer is gone");
+  assert.ok(serverCheck < answer, "the server's check no longer runs first");
 });
 
 test("the app answers a person in danger with numbers to call, with or without signal", async () => {

@@ -13,6 +13,7 @@ import { MERCHANT_CATEGORIES, MAX_DESCRIPTION } from "@/lib/merchant-validation"
 import { AISLES } from "@/lib/aisles";
 import { ProductPhoto } from "@/components/merchant/product-photo";
 import { formatZar } from "@/lib/utils";
+import { merchantOrderLabel, merchantTabTitle, placedAgo, waitingForMerchant } from "@/lib/merchant-orders";
 
 const nav = [
   { href: "/merchant", label: "Dashboard" },
@@ -70,7 +71,7 @@ function MerchantDashboard() {
       type: string;
       total: number;
       status: string;
-      paymentStatus?: string; merchantStatus?:string; fulfillment?:string; pickupCode?:string;
+      paymentStatus?: string; merchantStatus?:string; fulfillment?:string; pickupCode?:string; createdAt?: string;
       aiAgentLog?: { fulfillment?: string; items?: Array<{ name: string; quantity: number }> };
     }>
   >([]);
@@ -126,6 +127,9 @@ function MerchantDashboard() {
     const t = setInterval(() => void refresh().catch(() => setError("Connection lost. Reconnecting to your store…")), 4000);
     return () => { clearTimeout(initial); clearInterval(t); };
   }, [refresh]);
+
+  // The orders that need the merchant now, first on the page and in the tab.
+  const waiting = demand.filter(waitingForMerchant);
 
   const allowedCategories = Object.keys(MERCHANT_CATEGORIES).filter(c => vendor?.services.includes(MERCHANT_CATEGORIES[c as keyof typeof MERCHANT_CATEGORIES]));
   const selectedCategory = allowedCategories.includes(category) ? category : allowedCategories[0] || "";
@@ -266,14 +270,39 @@ function MerchantDashboard() {
   return (
     <PortalShell title="Merchant" accent="#fbbf24" nav={nav}>
       <div className="space-y-8">
+        {/* React's <title>, as Next's docs advise for client components: it
+            puts the count in the browser tab, so a waiting order shows even
+            when the portal is not the tab in front. */}
+        {waiting.length > 0 && <title>{merchantTabTitle(waiting.length)}</title>}
+        {waiting.length > 0 && (
+          <section role="alert" aria-label="Paid orders waiting for you" className="rounded-2xl border-2 border-amber-500/60 bg-amber-500/10 p-5">
+            <h2 className="text-lg font-semibold">
+              {waiting.length === 1 ? "A paid order is waiting for you" : `${waiting.length} paid orders are waiting for you`}
+            </h2>
+            <p className="mt-1 text-sm">The customer has paid. Accept to start preparing, and they are told straight away.</p>
+            <ul className="mt-3 space-y-2">
+              {waiting.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-background/70 px-3 py-2.5">
+                  <div className="min-w-0 text-sm">
+                    <p className="font-medium">{d.aiAgentLog?.items?.map((i) => `${i.quantity} × ${i.name}`).join(", ") || "Order"}</p>
+                    <p className="text-xs text-muted">
+                      {formatZar(d.total)} · {d.fulfillment === "delivery" ? "Delivery" : "Collection"}{d.createdAt ? ` · placed ${placedAgo(d.createdAt)}` : ""}
+                    </p>
+                  </div>
+                  <Button size="sm" disabled={busy} onClick={() => void acceptOrder(d.id)}>Accept & prepare</Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="card-surface p-5" aria-label="Store setup checklist">
           <h2 className="text-lg font-semibold">Prepare your store for the pilot</h2>
           <p className="mt-2 text-sm text-muted">Save your pickup, review your products and complete an operator-supervised test order before accepting customers.</p>
           <ul className="mt-3 space-y-2 text-sm">
             <li>{vendor?.businessName ? "✓ Store account created" : "Store account pending"}</li>
             <li>{vendor?.user?.address?.address ? "✓ Pickup address saved" : "Pickup address required below"}</li>
-            <li>{vendor?.products?.length ? `✓ ${vendor.products.length} products saved` : "Add your approved product list below"}</li>
-            <li>{vendor?.products?.filter(p => p.available).length || 0} products visible to customers</li>
+            <li>{vendor?.products?.length ? `✓ ${vendor.products.length} ${vendor.products.length === 1 ? "product" : "products"} saved` : "Add your approved product list below"}</li>
+            <li>{(() => { const visible = vendor?.products?.filter(p => p.available).length || 0; return `${visible} ${visible === 1 ? "product" : "products"} visible to customers`; })()}</li>
             <li>
               {vendor?.approvalStatus === "APPROVED"
                 ? "✓ Approved by NOWWW — your catalogue is live"
@@ -477,10 +506,10 @@ function MerchantDashboard() {
                 >
                   <div className="min-w-0">
                     <p className="font-medium">
-                      {d.type} · {d.merchantStatus || d.status}
+                      {merchantOrderLabel(d)}
                     </p>
                     <p className="text-[11px] text-muted">
-                      {d.paymentStatus || "UNPAID"} · {d.id.slice(0, 10)}…
+                      {d.fulfillment === "delivery" ? "Delivery" : "Collection"}{d.createdAt ? ` · placed ${placedAgo(d.createdAt)}` : ""} · Ref {d.id.slice(-6).toUpperCase()}
                       {d.fulfillment==="delivery" && d.merchantStatus==="READY" && d.pickupCode && <span className="block">Pickup code: {d.pickupCode}. Share only with your assigned General at handover. <button type="button" disabled={busy} className="underline" onClick={()=>void renewPickup(d.id)}>Refresh pickup code</button></span>}
 {d.aiAgentLog?.items?.map((item, i) => <span className="block" key={i}>{item.quantity} × {item.name}</span>)}
                     </p>

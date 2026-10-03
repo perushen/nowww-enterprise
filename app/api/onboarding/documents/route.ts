@@ -3,7 +3,7 @@ import { observed } from "@/lib/observed-route";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { enforceShared } from "@/lib/rate-limit-store";
-import { DRIVER_DOC_CHECKLIST, MERCHANT_DOC_CHECKLIST } from "@/lib/onboarding";
+import { CUSTOMER_ID_CHECKLIST, DRIVER_DOC_CHECKLIST, MERCHANT_DOC_CHECKLIST } from "@/lib/onboarding";
 import {
   ACCEPTED_CONTENT_TYPES,
   DocumentError,
@@ -25,15 +25,20 @@ export const dynamic = "force-dynamic";
  * server signs -- and a list endpoint that hands out object paths is a list
  * endpoint somebody will eventually iterate.
  */
-function checklistFor(role: "DRIVER" | "VENDOR") {
-  return role === "DRIVER" ? DRIVER_DOC_CHECKLIST : MERCHANT_DOC_CHECKLIST;
+/**
+ * A customer's checklist is the identity check Control Room needs
+ * (docs/CONTROL_ROOM.md): an ID and a selfie holding it. Everyone else is an
+ * applicant driver or store.
+ */
+function checklistFor(role: "DRIVER" | "VENDOR" | "USER") {
+  return role === "DRIVER" ? DRIVER_DOC_CHECKLIST : role === "VENDOR" ? MERCHANT_DOC_CHECKLIST : CUSTOMER_ID_CHECKLIST;
 }
 
 async function _get(req: Request) {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Sign in to see your documents.", 401);
-  if (identity.role !== "DRIVER" && identity.role !== "VENDOR") {
-    return jsonError("Only driver and store applications ask for documents.", 403);
+  if (identity.role !== "DRIVER" && identity.role !== "VENDOR" && identity.role !== "USER") {
+    return jsonError("This account does not upload documents.", 403);
   }
 
   const rows = await prisma.onboardingDocument.findMany({
@@ -101,8 +106,8 @@ async function _get(req: Request) {
 async function _post(req: Request) {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Sign in to upload your documents.", 401);
-  if (identity.role !== "DRIVER" && identity.role !== "VENDOR") {
-    return jsonError("Only driver and store applications ask for documents.", 403);
+  if (identity.role !== "DRIVER" && identity.role !== "VENDOR" && identity.role !== "USER") {
+    return jsonError("This account does not upload documents.", 403);
   }
   if (!identity.supabaseId) {
     return jsonError("Document upload needs a full account. Sign in again to continue.", 409);

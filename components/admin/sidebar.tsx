@@ -19,7 +19,8 @@ import {
   BarChart3,
   Gift,
   MessagesSquare,
-  Banknote,} from "lucide-react";
+  Banknote,
+  Siren,} from "lucide-react";
 import { Logo } from "@/components/site/logo";
 
 const nav = [
@@ -30,6 +31,7 @@ const nav = [
   { href: "/admin/payments", label: "Payments", icon: Receipt },
   { href: "/admin/payouts", label: "Payouts", icon: Banknote },
   { href: "/admin/support", label: "Support", icon: LifeBuoy },
+  { href: "/admin/control-room", label: "Control Room", icon: Siren },
   { href: "/admin/chat", label: "Conversations", icon: MessagesSquare },
   { href: "/admin/rewards", label: "Rewards", icon: Gift },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },

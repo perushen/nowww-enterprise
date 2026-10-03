@@ -30,8 +30,17 @@ export type Job = {
   claimable?: boolean;
 };
 
+/** Whether dispatch can see this driver right now, from the server's own rule. */
+export type DispatchVisibility = {
+  visible: boolean;
+  reason: "visible" | "not_approved" | "offline" | "on_job" | "no_location" | "stale_location" | "imprecise_location";
+  locationAgeSeconds: number | null;
+  freshnessSeconds: number;
+  message: string;
+};
+
 export const driverApi = {
-  me: () => request<{ driver: DriverProfile; onboarded: boolean }>("/api/drivers/me"),
+  me: () => request<{ driver: DriverProfile; onboarded: boolean; dispatch?: DispatchVisibility }>("/api/drivers/me"),
 
   setAvailability: (body: {
     status?: "ONLINE" | "OFFLINE";

@@ -18,7 +18,15 @@ export const LOCATION_TASK = "nowww-driver-location";
 
 /** Matches the server's own freshness and accuracy limits. */
 export const REPORT_INTERVAL_MS = 20_000;
-export const REPORT_DISTANCE_M = 50;
+/**
+ * Zero, so reports follow the clock rather than movement. At 50 m a General
+ * waiting at a rank -- the one who should get the next job -- sent nothing,
+ * and dispatch stopped seeing them once their last fix was 90 s old.
+ */
+export const REPORT_DISTANCE_M = 0;
+/** The fewest milliseconds between two reports, however often the OS delivers. */
+const MIN_REPORT_GAP_MS = 15_000;
+let lastReportAt = 0;
 const MAX_ACCURACY_M = 200;
 
 /**
@@ -32,6 +40,10 @@ export async function reportPosition(coords: {
   const accuracy = coords.accuracy ?? MAX_ACCURACY_M;
   // The server rejects anything worse; sending it wastes the driver's data.
   if (!Number.isFinite(accuracy) || accuracy > MAX_ACCURACY_M) return false;
+  // iOS ignores the time interval and can deliver fixes every second; the
+  // server rate-limits telemetry, and the driver pays for the data.
+  if (Date.now() - lastReportAt < MIN_REPORT_GAP_MS) return true;
+  lastReportAt = Date.now();
   try {
     await driverApi.setAvailability({
       currentLat: coords.latitude,

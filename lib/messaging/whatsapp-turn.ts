@@ -2,7 +2,16 @@ import { prisma } from "@/lib/prisma";
 import { detectSafety, safetyResponse } from "@/lib/safety";
 import { invokeTool } from "@/lib/agent/contract";
 import { AGENT_TOOLS } from "@/lib/agent/tools";
+import { noahAvailable } from "@/lib/ai/noah";
+import { controlRoomEnabled } from "@/lib/control-room";
+import { controlRoomTurn } from "@/lib/messaging/whatsapp-control-room";
+import { linkCodeIn, linkedUserId, redeemLinkCode, unlinkNumber } from "@/lib/messaging/whatsapp-link";
+import { appUrl } from "@/lib/env";
+import { answerFromCatalogue } from "@/lib/noah-answer";
+import { consume, POLICIES } from "@/lib/rate-limit";
+import { EMERGENCY_LINE } from "@/lib/safety-notice";
 import { callerForNumber } from "@/lib/messaging/whatsapp-identity";
+import { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction } from "@/lib/messaging/whatsapp-noah";
 import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
 
 /**
@@ -14,12 +23,23 @@ import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
  *
  *   1. Seen before        a redelivery is dropped before anything runs
  *   2. Safety             checked on the raw text, before a model or a tool
- *   3. Identity           who this number is, and whether they proved it
- *   4. Confirmation       a yes is matched to the offer it answers
- *   5. Tool               invokeTool, which re-checks role and confirmation
+ *   3. Allowance          a number sending faster than a person types is slowed
+ *   4. Identity           who this number is, and whether they proved it
+ *   5. Confirmation       a yes is matched to the offer it answers
+ *   6. Tool               invokeTool, which re-checks role and confirmation
+ *   7. Noah               otherwise, the same catalogue answer as the website
  *
  * Safety comes before identity on purpose. Somebody in trouble gets the right
- * answer whether or not the platform knows who they are.
+ * answer whether or not the platform knows who they are -- and before the
+ * allowance, because nobody is ever told to wait before being given the
+ * emergency numbers.
+ *
+ * WHAT NOAH DOES HERE, and it is deliberately the anonymous website's scope:
+ * he finds what is listed, with our prices, and links to where it can be
+ * reviewed and paid for. He reads nothing from the account a number may
+ * match, and he never places an order. Who holds a number is not proved by
+ * WhatsApp (see whatsapp-identity.ts), so account reads and ordering from the
+ * chat wait on a decision about verifying it, rather than arriving by default.
  */
 
 /** How long a proposal can wait for a yes. */
@@ -35,6 +55,22 @@ import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
 const YES = /^(yes|yebo|ja|ok|okay|confirm|confirmed|do it|go ahead|place it|sure)\b/i;
 const NO = /^(no|nope|cancel|stop|don'?t|nevermind|never mind)\b/i;
 
+/** A message that is only a hello, or a question about what this is. */
+const GREETING = /^(hi+|hello|hey|hallo|howzit|heita|sawubona|molo|dumela|good (morning|afternoon|evening)|help|menu|start|what can you do|who are you)[\s!.?,]*(noah|nowww)?[\s!.?]*$/i;
+
+/**
+ * Nobody is asked to wait when they write in, but a number sending faster than
+ * a person types is either a loop or somebody running up the model's bill. It
+ * is told once per window, not once per message, so the reply cannot become
+ * the flood.
+ */
+const SLOW_DOWN_NOTICE = { limit: 1, windowMs: 300_000 };
+
+/** Link codes tried per number. Six characters from 27 is 387 million codes; five tries in ten minutes. */
+const LINK_ATTEMPTS = { limit: 5, windowMs: 600_000 };
+
+export type AskNoah = typeof answerFromCatalogue;
+
 export async function handleWhatsAppTurn(
   message: InboundMessage,
   /**
@@ -44,6 +80,8 @@ export async function handleWhatsAppTurn(
    * the exact logic that matters.
    */
   registry = AGENT_TOOLS,
+  /** Noah's catalogue answer, injectable for the same reason. */
+  ask: AskNoah = answerFromCatalogue,
 ): Promise<TurnReply> {
   const thread = await prisma.whatsAppThread.findUnique({ where: { phone: message.from } });
 
@@ -57,6 +95,45 @@ export async function handleWhatsAppTurn(
   }
 
   const text = message.text.trim();
+  const site = appUrl();
+
+  /**
+   * Linking this number to an account, with a code the customer was shown
+   * while signed in. Checked first because it is unambiguous, and bounded,
+   * because a code is worth guessing.
+   */
+  const code = linkCodeIn(text);
+  if (code) {
+    await remember(message, { clearPending: true });
+    if (!consume(`whatsapp-link:${message.from}`, LINK_ATTEMPTS).allowed) {
+      return { text: "Too many codes tried. Wait ten minutes, then get a fresh code on NOWWW.", acted: false };
+    }
+    const linked = await redeemLinkCode(message.from, code);
+    return {
+      text: linked
+        ? `Linked to ${linked.firstName ? `${linked.firstName}'s` : "your"} NOWWW account. You can now ask a private responder from here: reply SOS. Reply UNLINK at any time to undo this.`
+        : "That code didn't work. Codes last ten minutes and work once — get a fresh one on NOWWW and send it again.",
+      acted: Boolean(linked),
+    };
+  }
+  if (/^\s*unlink\s*$/i.test(text)) {
+    await remember(message, { clearPending: true });
+    await unlinkNumber(message.from);
+    return { text: "Unlinked. This number no longer acts for your NOWWW account.", acted: true };
+  }
+
+  /**
+   * Control Room, when this message belongs to it: asking for help, or
+   * CALL, CANCEL and STATUS on an open request. A request part-way through is
+   * continued even if the words would trip the safety check below -- somebody
+   * describing an intruder while asking for security is already on the
+   * emergency path, and every one of its prompts carries the official numbers.
+   */
+  const controlRoom = await controlRoomTurn({ phone: message.from, text, location: message.location, thread, site });
+  if (controlRoom.handled) {
+    await remember(message, { clearPending: true });
+    return { text: controlRoom.text, acted: false };
+  }
 
   /**
    * Before identity, before any model. Somebody describing an emergency gets
@@ -66,20 +143,23 @@ export async function handleWhatsAppTurn(
   const risk = detectSafety(text);
   if (risk) {
     await remember(message, { clearPending: true });
-    const answer = safetyResponse(risk);
-    /**
-     * The web surface renders the actions as buttons. WhatsApp gets them as
-     * text, including the notice -- which exists so nobody believes help has
-     * been sent on their behalf, and that matters more here, not less.
-     */
-    const lines = [
-      answer.reply,
-      ...answer.actions.map((a) =>
-        a.kind === "call" ? `${a.label}: ${a.number} — ${a.detail}` : `${a.label} — ${a.detail}`,
-      ),
-      answer.notice,
-    ];
-    return { text: lines.filter(Boolean).join("\n\n"), acted: false };
+    // The same reply and numbers as the website, worded for a chat that has
+    // no buttons -- see safetyForWhatsApp. Control Room is offered after
+    // them, never before, and only to a linked account.
+    const offer = controlRoomEnabled() && linkedUserId(thread) ? "\n\nFor a private responder near you as well, reply SOS." : "";
+    return { text: safetyForWhatsApp(safetyResponse(risk)) + offer, acted: false };
+  }
+
+  // The same allowance as Noah on the website: tighter when every answer is a
+  // billed call to the model. Counted per number, never per address -- every
+  // delivery arrives from Meta.
+  const allowance = consume(`whatsapp:${message.from}`, noahAvailable() ? POLICIES.externalAi : POLICIES.publicRead);
+  if (!allowance.allowed) {
+    const tell = consume(`whatsapp-notice:${message.from}`, SLOW_DOWN_NOTICE).allowed;
+    return {
+      text: tell ? `You're sending messages faster than I can answer. Give me ${wait(allowance.retryAfterSeconds)} and try again. ${EMERGENCY_LINE}` : "",
+      acted: false,
+    };
   }
 
   const caller = await callerForNumber(message.from);
@@ -130,29 +210,37 @@ export async function handleWhatsAppTurn(
   }
 
   /**
-   * Nothing is proposed yet. This is the seam where the concierge chooses a
-   * tool from what was typed; until it is wired, the turn answers honestly
-   * rather than guessing, because a wrong guess here spends somebody's money.
+   * Nothing is waiting for an answer, so this is a request, and Noah answers it
+   * the way he answers on the website. The phone number goes nowhere near the
+   * model: only the words do, and only when the owner has switched reasoning on.
    */
+  const firstContact = !thread;
   await remember(message, { clearPending: false });
 
-  if (!caller.identity) {
+  if (message.location && !text) {
+    return { text: "Thanks. I only use a location while you're asking for help — reply SOS to ask a private responder.", acted: false };
+  }
+  if (GREETING.test(text)) return { text: whatsappIntroduction(site, { controlRoom: controlRoomEnabled() }), acted: false };
+
+  if (YES.test(text) || NO.test(text)) {
     return {
-      text: "Hi, I'm Noah. I don't recognise this number yet — sign up at nowww.co.za and I'll be able to help you here.",
+      text: "There's nothing waiting for a yes or no from you. Tell me what you need — for example \"bread and milk\" or \"a ride to the airport\".",
       acted: false,
     };
   }
 
-  return {
-    text: caller.mayAct
-      ? "Hi, I'm Noah. I can check your orders and what shops have. Ordering from here is coming shortly."
-      : "Hi, I'm Noah. I can check your orders and what shops have. " + needsVerifying(),
-    acted: false,
-  };
+  const answer = await ask({ message: text, history: [], channel: "whatsapp" });
+  const body = noahForWhatsApp(answer, site);
+  return { text: firstContact ? `Hi, I'm Noah from NOWWW.\n\n${body}` : body, acted: false };
+}
+
+function wait(seconds: number) {
+  return seconds < 90 ? "a minute" : `${Math.ceil(seconds / 60)} minutes`;
 }
 
 function needsVerifying(): string {
-  return "To order or pay from WhatsApp I need to check it's really you first — I'll send a code.";
+  // Honest about today: nothing yet sends that check, so nothing promises it.
+  return "To order or pay from WhatsApp I need to check it's really you first, and I can't do that here yet. You can order and pay on NOWWW.";
 }
 
 async function remember(message: InboundMessage, opts: { clearPending: boolean }) {

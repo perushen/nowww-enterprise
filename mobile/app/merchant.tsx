@@ -5,6 +5,7 @@ import {
 import { useFocusEffect } from "expo-router";
 import { colors } from "../src/theme";
 import { acknowledgeOrder, merchantDashboard, type MerchantOrder } from "../src/api";
+import { merchantOrderLabel, placedAgo, waitingForMerchant } from "../src/merchant-orders";
 
 /**
  * A merchant's shop, from the phone.
@@ -19,6 +20,8 @@ import { acknowledgeOrder, merchantDashboard, type MerchantOrder } from "../src/
  * that is not approved yet is told so rather than shown controls that will be
  * refused.
  */
+
+const POLL_MS = 10_000;
 
 const NEXT: Record<string, { action: "prepare" | "ready"; label: string } | undefined> = {
   PENDING: { action: "prepare", label: "Start preparing" },
@@ -47,7 +50,14 @@ export default function MerchantScreen() {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  // While the screen is open, look again every few seconds, as the web
+  // portal does. It used to load only on opening or a pull, so a merchant
+  // watching this screen never saw a new paid order arrive.
+  useFocusEffect(useCallback(() => {
+    void load();
+    const poll = setInterval(() => void load(), POLL_MS);
+    return () => clearInterval(poll);
+  }, [load]));
 
   async function move(order: MerchantOrder, action: "prepare" | "ready") {
     setBusyId(order.id);
@@ -73,12 +83,15 @@ export default function MerchantScreen() {
   }
 
   const approved = shop?.approvalStatus === "APPROVED";
+  // Paid orders waiting for the merchant first; the rest in the server's order.
+  const waiting = orders.filter(waitingForMerchant);
+  const sorted = [...waiting, ...orders.filter((o) => !waitingForMerchant(o))];
 
   return (
     <FlatList
       style={styles.root}
       contentContainerStyle={styles.content}
-      data={orders}
+      data={sorted}
       keyExtractor={(o) => o.id}
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} tintColor={colors.primary} />}
       ListHeaderComponent={
@@ -91,6 +104,11 @@ export default function MerchantScreen() {
           ) : metrics ? (
             <Text style={styles.muted}>
               {metrics.weekDemand} orders this week · R {metrics.weekGmvPaid.toFixed(2)} paid
+            </Text>
+          ) : null}
+          {approved && waiting.length > 0 ? (
+            <Text style={styles.waiting} accessibilityLiveRegion="polite">
+              {waiting.length === 1 ? "A paid order is waiting for you." : `${waiting.length} paid orders are waiting for you.`} The customer has paid; start preparing to let them know.
             </Text>
           ) : null}
           {error ? (
@@ -108,20 +126,22 @@ export default function MerchantScreen() {
         )
       }
       renderItem={({ item }) => {
-        const next = NEXT[item.merchantStatus];
+        // Only a paid order can be started; offering it on an unpaid one only
+        // invited a refusal.
+        const next = item.merchantStatus === "PENDING" && !waitingForMerchant(item) ? undefined : NEXT[item.merchantStatus];
         return (
           <View style={styles.card}>
             <View style={styles.rowTop}>
-              <Text style={styles.orderId}>#{item.id.slice(0, 8)}</Text>
+              <Text style={styles.orderId}>Ref {item.id.slice(-6).toUpperCase()}</Text>
               <Text style={styles.total}>R {item.total.toFixed(2)}</Text>
             </View>
-            <Text style={styles.muted}>
-              {item.type} · {item.fulfillment} · {item.merchantStatus}
-            </Text>
             {/* Paid or not is the thing a merchant most needs to see before
                 they start spending time on an order. */}
             <Text style={item.paymentStatus === "PAID" ? styles.paid : styles.unpaid}>
-              {item.paymentStatus === "PAID" ? "Paid" : `Payment ${item.paymentStatus.toLowerCase()}`}
+              {merchantOrderLabel(item)}
+            </Text>
+            <Text style={styles.muted}>
+              {item.fulfillment === "delivery" ? "Delivery" : "Collection"}{item.createdAt ? ` · placed ${placedAgo(item.createdAt)}` : ""}
             </Text>
 
             {approved && next ? (
@@ -163,6 +183,7 @@ const styles = StyleSheet.create({
   total: { color: colors.primary, fontSize: 17, fontWeight: "700" },
   paid: { color: colors.primary, fontSize: 13, fontWeight: "600" },
   unpaid: { color: colors.muted, fontSize: 13 },
+  waiting: { color: "#f5c451", fontSize: 15, fontWeight: "600", lineHeight: 21, marginTop: 6 },
   button: {
     backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12,
     alignItems: "center", justifyContent: "center", marginTop: 10, minHeight: 48,
