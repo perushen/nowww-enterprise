@@ -4,6 +4,7 @@ import { getErrorMessage } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { validateMerchantProfile } from "@/lib/merchant-validation";
+import { REGULATED_SERVICES, type ServiceType } from "@/lib/service-types";
 import type { Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
@@ -94,6 +95,7 @@ export async function PATCH(req: Request) {
   catch (e) { return NextResponse.json({ error: getErrorMessage(e, "Those store details could not be read. Check them and try again.") }, { status: 400 }); }
   try {
     let movedWhileLive = false;
+    let addedRegulated: string[] = [];
     const vendor = await prisma.$transaction(async tx => {
       const current = await tx.vendor.findUnique({ where: { userId: identity.userId }, include: { user: { select: { address: true } } } });
       if (!current) throw Error("Complete merchant onboarding first");
@@ -106,7 +108,19 @@ export async function PATCH(req: Request) {
       // the moment it moves: drivers would otherwise trust a pin nobody checked.
       const moved = Boolean(data.pickup) && (prev?.lat !== data.pickup!.lat || prev?.lng !== data.pickup!.lng);
       movedWhileLive = moved && current.pickupVerified && !current.proposalOnly;
-      return tx.vendor.update({ where: { userId: identity.userId }, data: { ...(data.businessName ? { businessName: data.businessName } : {}), ...(data.services ? { services: data.services } : {}), ...(moved ? { pickupVerified: false } : {}) } });
+      // An approved store adding a licensed or age-gated service (liquor,
+      // cannabis, pharmacy) goes back to an operator first: the product checks
+      // trust vendor.services, so it could otherwise list those at once.
+      addedRegulated = current.approvalStatus === "APPROVED"
+        ? (data.services ?? []).filter((s) => REGULATED_SERVICES.includes(s as ServiceType) && !current.services.includes(s as ServiceType))
+        : [];
+      const reReview = addedRegulated.length ? {
+        approvalStatus: "SUBMITTED" as const,
+        approvalNote: `Re-review: the store added ${addedRegulated.join(", ").toLowerCase()}. Check the licence before approving.`,
+        approvalUpdatedAt: new Date(),
+        approvedById: null,
+      } : {};
+      return tx.vendor.update({ where: { userId: identity.userId }, data: { ...(data.businessName ? { businessName: data.businessName } : {}), ...(data.services ? { services: data.services } : {}), ...(moved ? { pickupVerified: false } : {}), ...reReview } });
     });
     // A live store keeps selling after it moves its pin, so the operator is
     // told: nothing else would say that Generals are now sent somewhere nobody
@@ -119,6 +133,14 @@ export async function PATCH(req: Request) {
         data: { vendorId: vendor.id, href: "/admin/approvals" },
       }).catch(() => null);
     }
-    return NextResponse.json({ vendor });
+    if (addedRegulated.length) {
+      await notifyOperators({
+        title: "A live store added a licensed service",
+        body: `${vendor.businessName} added ${addedRegulated.join(", ").toLowerCase()} and is back in Approvals until its licence is checked.`,
+        type: "VENDOR_REREVIEW",
+        data: { vendorId: vendor.id, href: "/admin/approvals" },
+      }).catch(() => null);
+    }
+    return NextResponse.json({ vendor, ...(addedRegulated.length ? { notice: "Adding a licensed service sends your store back for a quick review. You can't take orders until an operator approves it." } : {}) });
   } catch { return NextResponse.json({ error: "Could not save store details. Complete onboarding and try again." }, { status: 409 }); }
 }
