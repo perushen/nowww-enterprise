@@ -243,6 +243,26 @@ const COMMERCE_TYPES = [
 const TRIP_TYPES = ["RIDE", "DELIVERY", "GROCERY", "LIQUOR", "CANNABIS", "FASHION", "BEAUTY", "PHARMACY"];
 
 /** Lifecycle alerts for customers (+ merchants on commerce jobs) */
+/**
+ * What a store is told as one of its orders moves, in words. It used to read
+ * "Order in progress" / "Booking app_canc… · IN_PROGRESS": the raw state and a
+ * slice of an internal id. The reference matches the one on the store's console
+ * (the last six characters).
+ */
+export function merchantLifecycleNotice(
+  event: "ASSIGNED" | "IN_PROGRESS" | "ARRIVED" | "COMPLETED" | "CANCELLED",
+  bookingId: string,
+) {
+  const ref = `Ref ${bookingId.slice(-6)}`;
+  switch (event) {
+    case "ASSIGNED": return { title: "A General is coming", body: `${ref}: a General accepted the delivery and is on the way to collect it.` };
+    case "IN_PROGRESS": return { title: "Order collected", body: `${ref}: the order is on its way to the customer.` };
+    case "ARRIVED": return { title: "At the customer", body: `${ref}: the General has arrived with the order.` };
+    case "COMPLETED": return { title: "Order complete", body: `${ref}: the order was handed over.` };
+    case "CANCELLED": return { title: "Order cancelled", body: `${ref}: this order was cancelled. Don't hand it over.` };
+  }
+}
+
 export async function notifyBookingLifecycle(opts: {
   userId: string;
   bookingId: string;
@@ -315,8 +335,7 @@ export async function notifyBookingLifecycle(opts: {
       await createNotifications(
         vendors.map((v) => v.userId),
         {
-          title: `Order ${opts.event.toLowerCase().replace("_", " ")}`,
-          body: `Booking ${opts.bookingId.slice(0, 8)}… · ${opts.event}`,
+          ...merchantLifecycleNotice(opts.event, opts.bookingId),
           type: `MERCHANT_${opts.event}`,
           data: {
             bookingId: opts.bookingId,
