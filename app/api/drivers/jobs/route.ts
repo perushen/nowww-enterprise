@@ -9,7 +9,7 @@ import { freshLocation as fresh } from "@/lib/dispatch";
 import { validPlace } from "@/lib/transport";
 import { canTransition,driverActionTarget } from "@/lib/booking-lifecycle";
 import { recordBookingEvent } from "@/lib/booking-events";
-import { mayClaim,settleOffersOnClaim,rejectOffer,liveOffers } from "@/lib/dispatch-offers";
+import { mayClaim,settleOffersOnClaim,rejectOffer,liveOffers,openWave } from "@/lib/dispatch-offers";
 import { pilotConfig } from "@/lib/pilot-config";
 import { enforce } from "@/lib/rate-limit";
 import { logError } from "@/lib/observability";
@@ -83,7 +83,7 @@ export async function POST(req:Request){
   if(action==="cancel"){
     if(booking.status!=="ASSIGNED")return jsonError("Contact support for a trip already in progress",409);
     await prisma.$transaction(async tx=>{
-      const changed=await tx.booking.updateMany({where:{id:booking.id,status:"ASSIGNED",driverId:driver.id},data:{status:"PENDING",driverId:null,lifecycleUpdatedAt:new Date()}});
+      const changed=await tx.booking.updateMany({where:{id:booking.id,status:"ASSIGNED",driverId:driver.id},data:{status:"PENDING",driverId:null,lifecycleUpdatedAt:new Date(),dispatchOpenedAt:new Date()}});
       if(!changed.count)throw new Error("Job status changed");
       await tx.driver.update({where:{id:driver.id},data:{status:"ONLINE"}});
     });
@@ -91,6 +91,11 @@ export async function POST(req:Request){
     const {driverLeftChat}=await import("@/lib/chat-lifecycle");
     await driverLeftChat(booking.id);
     await notifyCustomer({userId:booking.userId,bookingId:booking.id,title:"Finding another General",body:"Your previous General released the job. Your paid request is available for reassignment.",type:"DISPATCH_REQUEUED"});
+    // A released job starts a fresh dispatch window (dispatchOpenedAt above):
+    // measured from the first opening, a late release was auto-cancelled and
+    // refunded by the next sweep without ever being offered again. And it is
+    // offered now, not at the next sweep.
+    try{await openWave(booking.id);}catch(e){logError("[drivers.jobs.reoffer]",e,booking.id);}
     return jsonOk({ok:true});
   }
   const expected=action==="start"?"ASSIGNED":action==="arrive"?"IN_PROGRESS":"ARRIVED";
