@@ -154,7 +154,7 @@ export default function ChatScreen() {
         onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}
       >
         {thread.hasMore ? (
-          <Pressable style={styles.earlier} onPress={() => void loadOlder()}>
+          <Pressable accessibilityRole="button" style={styles.earlier} onPress={() => void loadOlder()}>
             <Text style={styles.earlierText}>Earlier messages</Text>
           </Pressable>
         ) : null}

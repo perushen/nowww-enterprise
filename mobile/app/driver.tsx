@@ -298,7 +298,7 @@ export default function DriverScreen() {
           textContentType="password"
         />
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Pressable style={styles.primary} onPress={() => void handleSignIn()} disabled={busy}>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} style={styles.primary} onPress={() => void handleSignIn()} disabled={busy}>
           <Text style={styles.primaryText}>{busy ? "Signing in…" : "Sign in"}</Text>
         </Pressable>
       </ScrollView>
@@ -323,7 +323,7 @@ export default function DriverScreen() {
             {driver?.vehicle || "Vehicle"} · {driver?.status?.toLowerCase() || "…"}
           </Text>
         </View>
-        <Pressable onPress={() => void handleSignOut()}>
+        <Pressable accessibilityRole="button" onPress={() => void handleSignOut()}>
           <Text style={styles.link}>Sign out</Text>
         </Pressable>
       </View>
@@ -429,21 +429,21 @@ export default function DriverScreen() {
           <View style={styles.actions}>
             {active.status === "ASSIGNED" && (
               <>
-                <Pressable style={styles.primary} onPress={() => void act(active, "start")} disabled={busy}>
+                <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} style={styles.primary} onPress={() => void act(active, "start")} disabled={busy}>
                   <Text style={styles.primaryText}>Confirm pickup</Text>
                 </Pressable>
-                <Pressable style={styles.secondary} onPress={() => void act(active, "cancel")} disabled={busy}>
+                <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} style={styles.secondary} onPress={() => void act(active, "cancel")} disabled={busy}>
                   <Text style={styles.secondaryText}>Release job</Text>
                 </Pressable>
               </>
             )}
             {active.status === "IN_PROGRESS" && (
-              <Pressable style={styles.primary} onPress={() => void act(active, "arrive")} disabled={busy}>
+              <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} style={styles.primary} onPress={() => void act(active, "arrive")} disabled={busy}>
                 <Text style={styles.primaryText}>I have arrived</Text>
               </Pressable>
             )}
             {active.status === "ARRIVED" && (
-              <Pressable style={styles.primary} onPress={() => void act(active, "complete")} disabled={busy}>
+              <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} style={styles.primary} onPress={() => void act(active, "complete")} disabled={busy}>
                 <Text style={styles.primaryText}>Complete handover</Text>
               </Pressable>
             )}
