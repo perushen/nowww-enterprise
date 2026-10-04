@@ -1,11 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
-import { assignedJobForDriver } from "@/lib/driver-view";
+import { areaOf, assignedJobForDriver } from "@/lib/driver-view";
 import { merchantOverdue, pilotConfig } from "@/lib/pilot-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** The stages in which a General is on the way or at the door for this booking. */
+const ACTIVE_TRIP: string[] = ["ASSIGNED", "IN_PROGRESS", "ARRIVED"];
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -50,6 +53,11 @@ export async function GET(req: Request, { params }: Params) {
     // userId was selected to answer "is this General assigned?". It is an
     // account identifier and answers nothing for a reader, so it stops here.
     const storePlace = booking.vendor?.user?.address as { address?: unknown } | null | undefined;
+    // The General's position and availability are the customer's only while
+    // the General is on this job. Once it is finished or cancelled they are
+    // the live whereabouts of a person who has gone home: any past order used
+    // to keep showing where they are now, indefinitely.
+    const onTrip = ACTIVE_TRIP.includes(booking.status);
     const scoped = {
       ...booking,
       vendor: booking.vendor ? { businessName: booking.vendor.businessName } : null,
@@ -57,12 +65,14 @@ export async function GET(req: Request, { params }: Params) {
       driver: booking.driver && {
         id: booking.driver.id,
         vehicle: booking.driver.vehicle,
-        status: booking.driver.status,
         rideProduct: booking.driver.rideProduct,
-        currentLat: booking.driver.currentLat,
-        currentLng: booking.driver.currentLng,
-        locationUpdatedAt: booking.driver.locationUpdatedAt,
         user: booking.driver.user,
+        ...(onTrip ? {
+          status: booking.driver.status,
+          currentLat: booking.driver.currentLat,
+          currentLng: booking.driver.currentLng,
+          locationUpdatedAt: booking.driver.locationUpdatedAt,
+        } : {}),
       },
     };
 
@@ -74,7 +84,20 @@ export async function GET(req: Request, { params }: Params) {
       const log = booking.aiAgentLog && typeof booking.aiAgentLog === "object" && !Array.isArray(booking.aiAgentLog)
         ? (booking.aiAgentLog as { route?: unknown })
         : {};
-      return { ...assignedJobForDriver(booking), driver: scoped.driver, aiAgentLog: log.route ? { route: log.route } : null };
+      const job = assignedJobForDriver(booking);
+      if (onTrip) return { ...job, driver: scoped.driver, aiAgentLog: log.route ? { route: log.route } : null };
+      // A finished or cancelled job is no longer one this General holds, so the
+      // customer's number, their door and the route to it are not theirs to keep
+      // reading: the area is enough to recognise the job in their history.
+      const area = (place: { address?: string } | null) => place ? { address: areaOf(place.address) } : null;
+      return {
+        ...job,
+        user: job.user ? { name: job.user.name, phone: null } : null,
+        pickup: booking.vendorId ? job.pickup : area(job.pickup),
+        dropoff: area(job.dropoff),
+        driver: scoped.driver,
+        aiAgentLog: null,
+      };
     };
 
     // Derived on the server, from the same window the recovery sweep uses to
@@ -84,8 +107,13 @@ export async function GET(req: Request, { params }: Params) {
       !["CANCELLED", "COMPLETED"].includes(booking.status) && Boolean(booking.vendorId) &&
       merchantOverdue(booking.paidAt, Date.now(), pilotConfig());
 
+    // The payment provider's own references are for the operator reconciling a
+    // charge, not for the customer's screen: nothing a customer does needs them.
+    const ownerOnly = isOwner && !isAdmin
+      ? { stripeSessionId: undefined, stripePaymentIntentId: undefined, ozowTransactionId: undefined, ozowReference: undefined }
+      : {};
     return jsonOk({
-      booking: canSeeOtp ? {...scoped,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {}),merchantOverdue:overdue} : forDriver(),
+      booking: canSeeOtp ? {...scoped,...ownerOnly,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {}),merchantOverdue:overdue} : forDriver(),
     });
   } catch (err) {
     return jsonError(getErrorMessage(err), 500);

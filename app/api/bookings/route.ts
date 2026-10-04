@@ -6,6 +6,8 @@ import { getAdminSession } from "@/lib/auth/admin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const ACTIVE_TRIP: string[] = ["ASSIGNED", "IN_PROGRESS", "ARRIVED"];
+
 /**
  * Creating an order here is gone.
  *
@@ -57,10 +59,22 @@ export async function GET(req: Request) {
       return jsonOk({ bookings: [], scope: "anonymous" });
     }
 
-    const bookings = await listBookings(take, {
+    const rows = await listBookings(take, {
       userId: identity.userId,
       includeOtp: false,
     });
+    // A General's position is the customer's to see only while that General is
+    // on the job (the live map reads it from /api/drivers/live, which applies
+    // the same rule). On every finished order in this list it was still their
+    // current whereabouts, refreshed for as long as they keep driving. The
+    // payment provider's references are for the operator, not this screen.
+    const bookings = rows.map((b) => ({
+      ...b,
+      stripeSessionId: undefined, stripePaymentIntentId: undefined, ozowTransactionId: undefined, ozowReference: undefined,
+      driver: b.driver && (ACTIVE_TRIP.includes(b.status)
+        ? b.driver
+        : { id: b.driver.id, vehicle: b.driver.vehicle, user: b.driver.user }),
+    }));
     return jsonOk({ bookings, scope: "self" });
   } catch (err) {
     return jsonError(getErrorMessage(err, "Failed to list bookings"), 500);

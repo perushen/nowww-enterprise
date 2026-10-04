@@ -42,7 +42,7 @@ export async function GET(req: Request) {
     // No drop-off: where the customer lives is the General's to know, not the
     // store's. Of the agent log, only what was ordered leaves (below).
     createdAt: true, pickup: true, aiAgentLog: true,
-    merchantStatus: true, fulfillment: true, pickupCode: true,
+    merchantStatus: true, fulfillment: true, pickupCode: true, pickupVerified: true,
   } as const;
   const [activeDemand, recent, weekDemand, paid] = await Promise.all([
     prisma.booking.findMany({
@@ -54,13 +54,18 @@ export async function GET(req: Request) {
     prisma.booking.aggregate({ where: { ...weekWhere, paymentStatus: "PAID" }, _sum: { total: true } }),
   ]);
   const recentDemand = [...new Map([...activeDemand, ...recent].map(order => [order.id, order])).values()]
-    .map(({ aiAgentLog, ...order }) => {
+    .map(({ aiAgentLog, pickupCode, pickupVerified, ...order }) => {
       const log = aiAgentLog && typeof aiAgentLog === "object" && !Array.isArray(aiAgentLog) ? (aiAgentLog as { fulfillment?: unknown; items?: unknown }) : {};
       const items = Array.isArray(log.items)
         ? log.items.map((i) => ({ name: String((i as { name?: unknown }).name ?? ""), quantity: Number((i as { quantity?: unknown }).quantity ?? 0) }))
         : undefined;
+      // The pickup code is the store's to hand to the General while the order
+      // waits at the counter. Once it has been collected, or the order is over,
+      // a list of every past code serves nobody and is one more thing to leak.
+      const codeLive = order.fulfillment === "delivery" && !pickupVerified &&
+        !["COMPLETED", "CANCELLED"].includes(order.status);
       // The route to the customer's door and the payment session were in here too.
-      return { ...order, aiAgentLog: { fulfillment: typeof log.fulfillment === "string" ? log.fulfillment : undefined, items } };
+      return { ...order, pickupCode: codeLive ? pickupCode : null, aiAgentLog: { fulfillment: typeof log.fulfillment === "string" ? log.fulfillment : undefined, items } };
     });
 
   return NextResponse.json({
