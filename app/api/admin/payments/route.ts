@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { requireAdminApi, getAdminSession } from "@/lib/auth/admin";
+import { amountDueCents } from "@/lib/rewards/redemption";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,7 +69,7 @@ export async function GET(req: Request) {
         orderBy: { createdAt: "desc" },
         take: 200,
         select: {
-          id: true, total: true, totalCents: true, currency: true, type: true, createdAt: true,
+          id: true, total: true, totalCents: true, creditAppliedCents: true, currency: true, type: true, createdAt: true,
           paymentProvider: true, stripeSessionId: true, status: true,
           paymentEvents: { select: { id: true, status: true, amountCents: true, currency: true } },
           ledgerEntries: { select: { amountCents: true, entryType: true } },
@@ -154,8 +155,13 @@ export async function GET(req: Request) {
       }));
 
     // The two records disagree about how much was taken.
+    // Against what was due, not the order's value: reward credit the platform
+    // funded was never charged to the card, so comparing with the full total
+    // flagged every credit-paid order as a mismatch an operator could not fix.
+    // amountDueCents is what both checkouts charged and what settlement
+    // validation checks; it reads totalCents first, as everything else does.
     const amountMismatches = paidBookings.flatMap((b) => {
-      const expected = Math.round(b.total * 100);
+      const expected = amountDueCents(b);
       return b.paymentEvents
         .filter((e) => e.status === "PROCESSED" && e.amountCents != null && e.amountCents !== expected)
         .map((e) => ({

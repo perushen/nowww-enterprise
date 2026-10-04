@@ -14,12 +14,17 @@ const amount = (booking: Booking) => amountDueCents(booking);
 export const paystackReference = (bookingId: string, mode: string) => `nowww-${mode}-${createHash("sha256").update(bookingId).digest("hex").slice(0,40)}`;
 const duplicate = (e: unknown) => (e as { code?: string })?.code === "P2002";
 
-export function validatePaystackPayment(transaction: PaystackTransaction, attempt: PaystackAttempt, booking: Booking) {
+/**
+ * `expectedCents` defaults to what the booking says is due. The one caller that
+ * passes it is a payment that landed after cancellation, where the booking no
+ * longer says what was due when the checkout was opened (see below).
+ */
+export function validatePaystackPayment(transaction: PaystackTransaction, attempt: PaystackAttempt, booking: Booking, expectedCents: number = amount(booking)) {
   let metadata: { bookingId?: string; userId?: string } | null = null;
   try { metadata = typeof transaction.metadata === "string" ? JSON.parse(transaction.metadata) : transaction.metadata; } catch { /* Reject below. */ }
   if (booking.paymentProvider !== "paystack" || booking.stripeSessionId || transaction.reference !== attempt.reference ||
       attempt.bookingId !== booking.id || transaction.status !== "success" || transaction.domain !== attempt.mode ||
-      !Number.isSafeInteger(transaction.amount) || transaction.amount !== amount(booking) || transaction.amount !== attempt.amountCents ||
+      !Number.isSafeInteger(transaction.amount) || transaction.amount !== expectedCents || transaction.amount !== attempt.amountCents ||
       transaction.currency !== "ZAR" || attempt.currency !== "ZAR" || booking.currency.toUpperCase() !== "ZAR" ||
       metadata?.bookingId !== booking.id || metadata?.userId !== booking.userId ||
       !/^[0-9]+$/.test(String(transaction.id))) throw new PaymentMismatchError("Paystack payment does not match the booking.");
@@ -41,7 +46,10 @@ export async function createPaystackCheckout(bookingId: string) {
   if (!attempt) {
     try {
       attempt = await prisma.$transaction(async tx => {
-        const claimed = await tx.booking.updateMany({ where: { id: bookingId, status: { notIn: ["CANCELLED", "COMPLETED"] }, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] }, stripeSessionId: null, OR: [{paymentProvider:null},{paymentProvider:"paystack"}] }, data: { paymentProvider: "paystack", paymentStatus: "PENDING" } });
+        // creditAppliedCents is part of the claim because `total` was worked out
+        // from it: credit applied since the read would have the provider charge
+        // more than is due. The claim fails and the customer retries instead.
+        const claimed = await tx.booking.updateMany({ where: { id: bookingId, status: { notIn: ["CANCELLED", "COMPLETED"] }, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] }, stripeSessionId: null, creditAppliedCents: booking.creditAppliedCents, OR: [{paymentProvider:null},{paymentProvider:"paystack"}] }, data: { paymentProvider: "paystack", paymentStatus: "PENDING" } });
         if (!claimed.count) throw new Error("Order changed. Refresh before paying.");
         return tx.paystackAttempt.create({ data: { bookingId, reference: paystackReference(bookingId, mode), amountCents: total, currency: "ZAR", mode } });
       });
@@ -96,7 +104,15 @@ export async function confirmPaystackPayment(reference: string) {
   // only what this answer says: nothing is written, and the booking stays
   // payable on the same reference.
   if (transaction.status !== "success") return { bookingId: attempt.bookingId, paymentStatus: ["failed", "abandoned"].includes(transaction.status) ? "failed" : "pending", testMode: attempt.mode === "test" };
-  try { validatePaystackPayment(transaction, attempt, attempt.booking); }
+  // Cancelling an unpaid order hands its reward credit back and zeroes
+  // creditAppliedCents, so the amount due then reads as the full order. A
+  // customer who completes the still-open Paystack page pays what was due when
+  // it opened -- the attempt's own amount -- and was being reported as a
+  // mismatch: charged, never refunded. For a cancelled order the attempt's
+  // amount is what is checked; every other check still applies, and the money
+  // goes back below. Anything else that does not match still goes to review.
+  const paidAfterCancel = attempt.booking.status === "CANCELLED";
+  try { validatePaystackPayment(transaction, attempt, attempt.booking, paidAfterCancel ? attempt.amountCents : undefined); }
   catch (e) {
     if (e instanceof PaymentMismatchError) await paymentRecord(`paystack:charge:${reference}`,attempt.bookingId,{type:"charge.success",status:"NEEDS_REVIEW",amountCents:transaction.amount,detail:e.message});
     throw e;
@@ -129,12 +145,16 @@ export async function reconcilePaystackRefund(attempt: PaystackAttempt, refund: 
   return true;
 }
 
-export async function requestPaystackRefund(bookingId: string) {
+/**
+ * `recordRequest: false` is for a caller that has already put the request on
+ * record itself (the recovery sweep), so one request is one REFUND_REQUESTED.
+ */
+export async function requestPaystackRefund(bookingId: string, opts: { recordRequest?: boolean } = {}) {
   const attempt = await prisma.paystackAttempt.findUnique({where:{bookingId},include:{booking:true}});
   if (!attempt?.transactionId || attempt.booking.paymentProvider !== "paystack") throw new Error("Refund requires a verified payment reference.");
   if (attempt.booking.paymentStatus === "REFUNDED") return true;
   if (attempt.booking.paymentStatus !== "PAID") throw new Error("Payment has not settled.");
-  await recordBookingEvent({bookingId,event:"REFUND_REQUESTED",actorType:"SYSTEM",metadata:{provider:"paystack"}});
+  if (opts.recordRequest !== false) await recordBookingEvent({bookingId,event:"REFUND_REQUESTED",actorType:"SYSTEM",metadata:{provider:"paystack"}});
   if (attempt.refundId) {
     const refund = await paystackRequest<PaystackRefund>(`/refund/${encodeURIComponent(attempt.refundId)}`);
     return reconcilePaystackRefund(attempt,refund);

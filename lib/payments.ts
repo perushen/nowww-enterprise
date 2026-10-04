@@ -131,7 +131,23 @@ export async function markBookingPaid(opts: {
     logError("[markBookingPaid.event]", e);
   }
 
-  if (updated.status === "CANCELLED") return updated;
+  if (updated.status === "CANCELLED") {
+    // Paid after it was cancelled: the customer must get the money back, and
+    // nothing is fulfilled. Paystack does this in confirmPaystackPayment; a
+    // Stripe payment had nothing that refunded it. requestRefund records
+    // REFUND_REQUESTED before asking the provider, so if the provider is down
+    // the recovery sweep finds the request and retries it. This runs only on
+    // the write that moved the order to PAID, so a replay asks once.
+    if (updated.paymentProvider === "stripe") {
+      try {
+        const { requestRefund } = await import("@/lib/recovery");
+        await requestRefund(updated.id, updated.stripePaymentIntentId, "paid after cancellation");
+      } catch (e) {
+        logError("[markBookingPaid.refundAfterCancel]", e);
+      }
+    }
+    return updated;
+  }
 
   // Fan-out: customer + stores + Generals
   try {
@@ -268,6 +284,10 @@ export async function createStripeCheckout(bookingId: string) {
       status: { notIn: ["CANCELLED", "COMPLETED"] },
       paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] },
       stripeSessionId: booking.stripeSessionId,
+      // The amount below was worked out from the credit read above. Credit
+      // applied since then would make the session charge more than is due, so
+      // the claim fails and the customer is asked to try again instead.
+      creditAppliedCents: booking.creditAppliedCents,
       OR: [{ paymentProvider: null }, { paymentProvider: "stripe" }],
     },
     data: { paymentProvider: "stripe", paymentStatus: "PENDING" },
@@ -308,14 +328,32 @@ export async function createStripeCheckout(bookingId: string) {
     cancel_url: `${appUrl()}/orders?cancelled=1&booking_id=${booking.id}&provider=stripe`,
   }, { idempotencyKey: `checkout:${booking.id}:${booking.stripeSessionId || "initial"}` });
 
-  await prisma.booking.updateMany({
-    where: { id: booking.id, paymentProvider: "stripe", stripeSessionId: booking.stripeSessionId, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] } },
+  const saved = await prisma.booking.updateMany({
+    where: {
+      id: booking.id, paymentProvider: "stripe", stripeSessionId: booking.stripeSessionId,
+      paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] },
+      // A cancellation can land while the provider is creating the session.
+      // Saving it onto a closed order handed the customer a live payment link
+      // for something that would never be fulfilled or refunded.
+      status: { notIn: ["CANCELLED", "COMPLETED"] },
+    },
     data: {
       paymentStatus: "PENDING",
       paymentProvider: "stripe",
       stripeSessionId: session.id,
     },
   });
+  if (!saved.count) {
+    // Nobody may pay a session this order no longer points at. If expiring it
+    // fails, a payment against it still reaches markBookingPaid, which refunds
+    // a cancelled order; the failure is logged rather than hidden.
+    try {
+      await stripe.checkout.sessions.expire(session.id);
+    } catch (e) {
+      logError("[createStripeCheckout.expire]", e);
+    }
+    throw new Error("This order changed while checkout was opening, so nothing was charged. Refresh your order before paying.");
+  }
 
   const { recordBookingEvent } = await import("@/lib/booking-events");
   await recordBookingEvent({

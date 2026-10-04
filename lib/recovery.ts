@@ -126,34 +126,88 @@ async function failDispatch(booking: {
   return true;
 }
 
+/** Same JSON value, whatever order the keys came back in (jsonb reorders them). */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a as object).sort();
+  const kb = Object.keys(b as object).sort();
+  return ka.length === kb.length && ka.every((k, i) =>
+    k === kb[i] && sameJson((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+type RefundFailure = {
+  actorType: "SYSTEM" | "PROVIDER";
+  actorId?: string | null;
+  metadata: Record<string, string>;
+};
+
+/**
+ * Record that a refund did not complete.
+ *
+ * On a retry, only when that says something new. A refund the provider still
+ * reports as pending used to add a REFUND_REQUESTED and a REFUND_FAILED on
+ * every sweep -- every few minutes, forever -- which buried the one failure an
+ * operator needed to read and made "attempts" count sweeps, not attempts. The
+ * retry itself still happens every sweep; only the identical repeat is not
+ * written down.
+ */
+async function recordRefundFailure(bookingId: string, failure: RefundFailure, onlyIfChanged: boolean) {
+  if (onlyIfChanged) {
+    const last = await prisma.bookingEvent.findFirst({
+      where: { bookingId, event: { in: ["REFUND_REQUESTED", "REFUND_FAILED", "REFUND_SUCCEEDED"] } },
+      orderBy: { createdAt: "desc" },
+      select: { event: true, actorId: true, metadata: true },
+    });
+    if (
+      last?.event === "REFUND_FAILED" &&
+      (last.actorId ?? null) === (failure.actorId ?? null) &&
+      sameJson(last.metadata, failure.metadata)
+    ) return;
+  }
+  await recordBookingEvent({ bookingId, event: "REFUND_FAILED", ...failure });
+}
+
 /**
  * Ask the provider for a refund, idempotently.
  *
  * The idempotency key is derived from the booking, so a retry asks about the
  * same refund rather than creating a second one.
+ *
+ * `retry` is the recovery sweep coming back to a refund already asked for: the
+ * request is already on record, so it is not recorded again, and a failure is
+ * recorded only if it differs from the last one.
  */
- async function requestRefund(
+export async function requestRefund(
   bookingId: string,
   paymentIntentId: string | null,
   reason: string,
+  opts: { retry?: boolean } = {},
 ) {
-  await recordBookingEvent({
-    bookingId, event: "REFUND_REQUESTED", actorType: "SYSTEM", metadata: { reason },
-  });
+  const retry = opts.retry === true;
+  if (!retry) {
+    await recordBookingEvent({
+      bookingId, event: "REFUND_REQUESTED", actorType: "SYSTEM", metadata: { reason },
+    });
+  }
+  const failed = (failure: RefundFailure) => recordRefundFailure(bookingId, failure, retry);
 
   const booking = await prisma.booking.findUnique({where:{id:bookingId}});
   if (booking?.paymentProvider === "paystack") {
     try {
       const { requestPaystackRefund } = await import("@/lib/paystack-payments");
-      return await requestPaystackRefund(bookingId);
+      // The request was recorded above (or, on a retry, already exists), so
+      // the Paystack path is not asked to record it a second time.
+      return await requestPaystackRefund(bookingId, { recordRequest: false });
     } catch {
-      await recordBookingEvent({bookingId,event:"REFUND_FAILED",actorType:"SYSTEM",metadata:{provider:"paystack",reason:"Refund not yet verified; recovery will reconcile the same request."}});
+      await failed({actorType:"SYSTEM",metadata:{provider:"paystack",reason:"Refund not yet verified; recovery will reconcile the same request."}});
       return false;
     }
   }
   if (!paymentIntentId || !hasStripe()) {
-    await recordBookingEvent({
-      bookingId, event: "REFUND_FAILED", actorType: "SYSTEM",
+    await failed({
+      actorType: "SYSTEM",
       metadata: { reason: paymentIntentId ? "payment provider unavailable" : "no payment reference" },
     });
     return false;
@@ -165,8 +219,8 @@ async function failDispatch(booking: {
       { idempotencyKey: `recovery:${bookingId}` },
     );
     if (refund.status !== "succeeded") {
-      await recordBookingEvent({
-        bookingId, event: "REFUND_FAILED", actorType: "PROVIDER", actorId: refund.id,
+      await failed({
+        actorType: "PROVIDER", actorId: refund.id,
         metadata: { providerStatus: refund.status || "pending" },
       });
       return false;
@@ -186,8 +240,8 @@ async function failDispatch(booking: {
     });
     return true;
   } catch (e) {
-    await recordBookingEvent({
-      bookingId, event: "REFUND_FAILED", actorType: "SYSTEM",
+    await failed({
+      actorType: "SYSTEM",
       metadata: { error: e instanceof Error ? e.message : "refund request failed" },
     });
     return false;
@@ -215,7 +269,7 @@ async function retryStuckRefunds(take = 20) {
 
   let recovered = 0;
   for (const booking of candidates) {
-    if (await requestRefund(booking.id, booking.stripePaymentIntentId, "refund retry")) recovered++;
+    if (await requestRefund(booking.id, booking.stripePaymentIntentId, "refund retry", { retry: true })) recovered++;
   }
   return { retried: candidates.length, recovered };
 }
