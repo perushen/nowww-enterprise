@@ -49,3 +49,20 @@ test("a not-found page exists alongside the error boundary", () => {
   assert.ok(existsSync(new URL("../app/not-found.tsx", import.meta.url)));
   assert.ok(existsSync(new URL("../app/error.tsx", import.meta.url)));
 });
+
+test("an error in the root layout gets NOWWW's own page, not Next's bare default", async () => {
+  // Without app/global-error.tsx a failure in the root layout showed Next's
+  // default screen. It must carry its own <html>/<body>, keep the thrown
+  // message private and retry by re-fetching.
+  assert.ok(existsSync(new URL("../app/global-error.tsx", import.meta.url)), "app/global-error.tsx is missing");
+  const { default: GlobalError } = await import("../app/global-error.js");
+  const html = renderToStaticMarkup(
+    React.createElement(GlobalError as never, { error: Object.assign(new Error("db down at 10.0.0.3"), { digest: "77" }), unstable_retry: () => {} }),
+  );
+  assert.match(html, /^<html/);
+  assert.match(html, /<body/);
+  assert.match(html, /Reference 77/);
+  assert.doesNotMatch(html, /db down|10\.0\.0\.3/);
+  const source = readFileSync(new URL("../app/global-error.tsx", import.meta.url), "utf8");
+  assert.match(source, /unstable_retry\(\)/);
+});
