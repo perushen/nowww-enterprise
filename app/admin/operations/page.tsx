@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/store";
 import { SystemHealthStrip, type SystemHealth } from "@/components/admin/system-health-strip";
 import { ageInWords, shortId, typeLabel } from "@/components/admin/labels";
+import { CancelOrder } from "@/components/admin/cancel-order";
 
 type Driver = {
   name: string | null;
@@ -367,6 +368,7 @@ export default function AdminOperationsPage() {
                     {trip.fulfillment === "delivery" && !trip.pickupVerified && trip.status !== "ASSIGNED" && (
                       <p className="mt-1 text-sm text-warning">Pickup was never verified.</p>
                     )}
+                    <CancelOrder bookingId={trip.id} paid onDone={() => void load()} />
                   </article>
                 ))}
               </div>
@@ -390,6 +392,7 @@ export default function AdminOperationsPage() {
                       {duration(row.waitingSeconds)}
                       {row.overdue ? " — past the response window" : ""}
                     </p>
+                    <CancelOrder bookingId={row.id} paid onDone={() => void load()} />
                   </li>
                 ))}
               </ul>
@@ -418,6 +421,7 @@ export default function AdminOperationsPage() {
                         Out of dispatch budget — the next sweep will cancel this and refund the customer.
                       </p>
                     )}
+                    <CancelOrder bookingId={row.id} paid onDone={() => void load()} />
                   </li>
                 ))}
               </ul>
@@ -438,6 +442,7 @@ export default function AdminOperationsPage() {
                   <p className="mt-1 text-muted">
                     {money(row.amountCents)} · preparing for {ageInWords(row.waitingSeconds)}
                   </p>
+                  <CancelOrder bookingId={row.id} paid onDone={() => void load()} />
                 </>
               )}
             />
@@ -454,6 +459,7 @@ export default function AdminOperationsPage() {
                   <p className="mt-1 text-muted">
                     {money(row.amountCents)} · ready for {ageInWords(row.waitingSeconds)}
                   </p>
+                  <CancelOrder bookingId={row.id} paid onDone={() => void load()} />
                 </>
               )}
             />

@@ -77,7 +77,9 @@ export async function GET(req: Request) {
       // Featured merchants lead, then alphabetical so the rest is stable.
       orderBy: [{ featured: "desc" }, { businessName: "asc" }],
       include: {
-        user: { select: { name: true, address: true } },
+        // The address for the town and the distance only. Not the owner's name:
+        // this list is public, and a store is shown by its business name.
+        user: { select: { address: true } },
         products: {
           where: { available: true },
           take: merchantId || fullShelves ? 300 : 40,
@@ -106,7 +108,6 @@ export async function GET(req: Request) {
         productCount: v._count.products,
         products: v.products,
         city: typeof address.city === "string" ? address.city : null,
-        ownerName: v.user.name,
         distanceKm,
         // Retained for existing clients; this means estimated coverage only.
         deliversToYou: estimatedRoadKm !== null ? estimatedRoadKm <= maxTripKm : null,

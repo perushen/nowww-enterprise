@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { LedgerAccount, LedgerEntryType } from "@prisma/client";
+import { logError } from "@/lib/observability";
 
 /**
  * Auditable money movements for a booking.
@@ -240,7 +241,7 @@ export async function postFullRefundReversal(bookingId: string, detail?: string)
     await rewards.refundRedeemedCredit(bookingId);
     await rewards.clawbackEarnedCredit(bookingId);
   } catch (e) {
-    console.error("[ledger.refund.rewards]", bookingId, e);
+    logError("[ledger.refund.rewards]", e, bookingId);
   }
 
   const existing = await prisma.ledgerEntry.findMany({

@@ -4,7 +4,7 @@ import { apiFetch } from "@/lib/store";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2, MessageSquare } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonClassName } from "@/components/ui/button";
 import { AppShell } from "@/components/site/app-shell";
 
 /**
@@ -76,7 +76,7 @@ export default function ChatInboxPage() {
 
   return (
     <AppShell>
-    <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pb-28 pt-6">
+    <main id="main-content" className="mx-auto w-full max-w-2xl space-y-4 px-4 pb-28 pt-6">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Messages</h1>
         <p className="text-sm text-muted">
@@ -91,7 +91,7 @@ export default function ChatInboxPage() {
       ) : signedOut ? (
         <div className="card-surface space-y-3 p-6 text-center">
           <p className="text-sm text-muted">Sign in to read your messages.</p>
-          <Link href="/auth/sign-in"><Button size="sm">Sign in</Button></Link>
+          <Link href="/auth/sign-in" className={buttonClassName({ size: "sm" })}>Sign in</Link>
         </div>
       ) : error ? (
         <p className="rounded-xl border border-danger/40 bg-danger/[0.06] p-4 text-sm text-danger" role="alert">{error}</p>
@@ -102,7 +102,7 @@ export default function ChatInboxPage() {
           <p className="text-sm text-muted">
             When a store is preparing your order or a General is on the way, the chat appears here.
           </p>
-          <Link href="/orders"><Button variant="outline" size="sm">Your orders</Button></Link>
+          <Link href="/orders" className={buttonClassName({ variant: "outline", size: "sm" })}>Your orders</Link>
         </div>
       ) : (
         <ul className="space-y-2">
@@ -139,7 +139,7 @@ export default function ChatInboxPage() {
           ))}
         </ul>
       )}
-    </div>
+    </main>
     </AppShell>
   );
 }

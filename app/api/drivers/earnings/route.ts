@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { jsonError, jsonOk } from "@/lib/api";
 import { driverKeepRate } from "@/lib/ledger";
+import { areaOf } from "@/lib/driver-view";
 
 export const runtime = "nodejs";
 
@@ -12,6 +13,11 @@ export const runtime = "nodejs";
  * without any special case. Trips completed before the ledger existed have no
  * entries and therefore show zero; reconciliation reports them as unbacked.
  */
+function placeAddress(place: unknown): string | undefined {
+  const address = place && typeof place === "object" ? (place as { address?: unknown }).address : undefined;
+  return typeof address === "string" ? address : undefined;
+}
+
 export async function GET(req: Request) {
   const actor = await resolveIdentity(req);
   if (!actor) return jsonError("Unauthorized", 401);
@@ -83,8 +89,12 @@ export async function GET(req: Request) {
       total: (perBooking.get(b.id)?.netCents ?? 0) / 100,
       paymentStatus: b.paymentStatus,
       createdAt: b.lifecycleUpdatedAt,
-      pickup: b.pickup,
-      dropoff: b.dropoff,
+      // The area, not the door. These are finished jobs, and a history of exact
+      // customer addresses and coordinates is not something a General holds
+      // once the handover is done (lib/driver-view.ts applies the same rule
+      // before a job is accepted).
+      pickup: { address: areaOf(placeAddress(b.pickup)) },
+      dropoff: { address: areaOf(placeAddress(b.dropoff)) },
     })),
   });
 }

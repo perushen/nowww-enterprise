@@ -4,10 +4,11 @@ import {
   StyleSheet, Switch, Text, TextInput, View,
 } from "react-native";
 import * as Notifications from "expo-notifications";
+import { router, useFocusEffect } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { ApiError, driverApi, type DispatchVisibility, type DriverProfile, type Job } from "../src/driver-api";
 import { currentSession, signIn, signOut } from "../src/session";
-import { registerForPush } from "../src/push";
+import { registerForPush, unregisterPush } from "../src/push";
 import {
   currentPosition, prepareTracking, reconsiderBackground, sendFreshFix, startTracking, stopTracking, reportPosition, REPORT_INTERVAL_MS,
 } from "../src/location";
@@ -51,6 +52,10 @@ export default function DriverScreen() {
   const [backgroundTracking, setBackgroundTracking] = useState(false);
   const [otp, setOtp] = useState<Record<string, string>>({});
   const [earnings, setEarnings] = useState<Earnings | null>(null);
+  /** Signed in, but not as a General: the server refused the job screen. */
+  const [notGeneral, setNotGeneral] = useState(false);
+  /** The last poll got no answer, so what dispatch said is no longer known. */
+  const [stale, setStale] = useState(false);
   const [, setTick] = useState(0);
   const pushToken = useRef<string | null>(null);
   // The disclosure is asked from inside the go-online flow, which waits on the
@@ -69,12 +74,25 @@ export default function DriverScreen() {
       setDispatch(me.dispatch ?? null);
       setJobs(feed.jobs ?? []);
       setFeedReason(feed.reason ?? null);
+      setNotGeneral(false);
+      setStale(false);
       setError(null);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        setSignedIn(false);
+      // Signed out, or signed in as somebody who is not a General: nothing
+      // the last General saw may stay on screen -- their job carries a
+      // customer's name and number -- and nothing here may claim an
+      // approval state for an account that has no driver profile at all.
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        setDriver(null);
+        setDispatch(null);
+        setJobs([]);
+        setFeedReason(null);
+        setEarnings(null);
+        if (e.status === 401) setSignedIn(false);
+        else setNotGeneral(true);
         return;
       }
+      if (e instanceof ApiError && e.status === 0) setStale(true);
       setError(e instanceof Error ? e.message : "Could not load your account");
     }
   }, []);
@@ -90,7 +108,10 @@ export default function DriverScreen() {
     }
   }, []);
 
-  useEffect(() => {
+  // On every visit, not only the first: signing in or out happens on Your
+  // account while this screen stays mounted, and it used to keep showing
+  // whatever it decided when it first opened.
+  useFocusEffect(useCallback(() => {
     let cancelled = false;
     void (async () => {
       const session = await currentSession();
@@ -99,15 +120,17 @@ export default function DriverScreen() {
       if (session) await Promise.all([load(), loadEarnings()]);
     })();
     return () => { cancelled = true; };
-  }, [load, loadEarnings]);
+  }, [load, loadEarnings]));
 
-  // Poll while signed in. An offer countdown also needs a per-second redraw.
+  // Poll while signed in as a General. An offer countdown also needs a
+  // per-second redraw. Somebody else's account is not asked every 10 s for
+  // jobs it can never have; the next visit asks again.
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || notGeneral) return;
     const poll = setInterval(() => void load(), POLL_MS);
     const clock = setInterval(() => setTick((t) => t + 1), 1000);
     return () => { clearInterval(poll); clearInterval(clock); };
-  }, [signedIn, load]);
+  }, [signedIn, notGeneral, load]);
 
   // While the app is open and online, a fix on the clock. Without "Always"
   // location there is no background task at all, so the only report was the
@@ -164,14 +187,16 @@ export default function DriverScreen() {
 
   async function handleSignOut() {
     await stopTracking();
-    if (pushToken.current) {
-      const { unregisterPush } = await import("../src/push");
-      await unregisterPush(pushToken.current);
-    }
+    // Whoever registered this phone, and in whichever launch: a General who
+    // signed in on Your account never set pushToken here, and their offers
+    // kept arriving after they signed out.
+    await unregisterPush(pushToken.current ?? undefined);
     await signOut();
     setSignedIn(false);
     setDriver(null);
+    setDispatch(null);
     setJobs([]);
+    setEarnings(null);
   }
 
   function askBackground() {
@@ -306,6 +331,23 @@ export default function DriverScreen() {
     );
   }
 
+  if (notGeneral) {
+    return (
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <Text style={styles.h1}>Jobs are for Generals</Text>
+        <View style={styles.card}>
+          <Text style={styles.sub}>
+            The account signed in on this phone is not a General’s, so there are no jobs to show.
+            If you drive or deliver for NOWWW, sign out and sign in with your General account.
+          </Text>
+          <Pressable accessibilityRole="button" style={styles.primary} onPress={() => router.push("/account")}>
+            <Text style={styles.primaryText}>Your account</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView
       contentContainerStyle={styles.scroll}
@@ -329,7 +371,9 @@ export default function DriverScreen() {
         </Pressable>
       </View>
 
-      {!approved && (
+      {/* Only once the profile has loaded: with no answer yet (or no signal)
+          an approved General was told they were awaiting approval. */}
+      {driver && !approved && (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>
             {driver?.approvalStatus === "SUSPENDED"
@@ -367,6 +411,7 @@ export default function DriverScreen() {
           ) : null}
         </View>
         <Switch
+          accessibilityLabel="Online for jobs"
           value={online}
           disabled={busy || !approved || driver?.status === "BUSY"}
           onValueChange={(next) => void toggleOnline(next)}
@@ -375,7 +420,7 @@ export default function DriverScreen() {
       </View>
 
       {/* Dispatch's own answer, so "Online" can never quietly mean invisible. */}
-      {dispatch && (online || dispatch.reason === "on_job") ? (
+      {dispatch && !stale && (online || dispatch.reason === "on_job") ? (
         <Text
           style={dispatch.visible || dispatch.reason === "on_job" ? styles.visible : styles.invisible}
           accessibilityLiveRegion="polite"

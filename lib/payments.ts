@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { appUrl, hasStripe, hasPaystack, paymentProvider } from "@/lib/env";
+import { logError } from "@/lib/observability";
 
 export type PaymentProvider = "stripe" | "paystack" | "demo" | "auto";
 
@@ -101,7 +102,7 @@ export async function markBookingPaid(opts: {
       const { postSettlement } = await import("@/lib/ledger");
       await postSettlement(updated.id);
     } catch (e) {
-      console.error("[markBookingPaid.ledger]", e);
+      logError("[markBookingPaid.ledger]", e);
     }
   }
 
@@ -127,10 +128,26 @@ export async function markBookingPaid(opts: {
       },
     });
   } catch (e) {
-    console.error("[markBookingPaid.event]", e);
+    logError("[markBookingPaid.event]", e);
   }
 
-  if (updated.status === "CANCELLED") return updated;
+  if (updated.status === "CANCELLED") {
+    // Paid after it was cancelled: the customer must get the money back, and
+    // nothing is fulfilled. Paystack does this in confirmPaystackPayment; a
+    // Stripe payment had nothing that refunded it. requestRefund records
+    // REFUND_REQUESTED before asking the provider, so if the provider is down
+    // the recovery sweep finds the request and retries it. This runs only on
+    // the write that moved the order to PAID, so a replay asks once.
+    if (updated.paymentProvider === "stripe") {
+      try {
+        const { requestRefund } = await import("@/lib/recovery");
+        await requestRefund(updated.id, updated.stripePaymentIntentId, "paid after cancellation");
+      } catch (e) {
+        logError("[markBookingPaid.refundAfterCancel]", e);
+      }
+    }
+    return updated;
+  }
 
   // Fan-out: customer + stores + Generals
   try {
@@ -144,7 +161,7 @@ export async function markBookingPaid(opts: {
       commerce: updated.aiAgentLog,
     });
   } catch (e) {
-    console.error("[markBookingPaid.notify]", e);
+    logError("[markBookingPaid.notify]", e);
   }
 
   // The credit that was committed to this order has now actually been spent.
@@ -156,7 +173,7 @@ export async function markBookingPaid(opts: {
       const { commitReservation } = await import("@/lib/rewards/ledger");
       await commitReservation(updated.id);
     } catch (e) {
-      console.error("[markBookingPaid.credit]", e);
+      logError("[markBookingPaid.credit]", e);
     }
   }
 
@@ -168,7 +185,7 @@ export async function markBookingPaid(opts: {
       const { openMerchantChat } = await import("@/lib/chat-lifecycle");
       await openMerchantChat(updated.id);
     } catch (e) {
-      console.error("[markBookingPaid.chat]", e);
+      logError("[markBookingPaid.chat]", e);
     }
   }
 
@@ -207,7 +224,7 @@ export async function markBookingPaid(opts: {
         href: "/orders",
       });
     } catch (e) {
-      console.error("[markBookingPaymentFailed.notify]", e);
+      logError("[markBookingPaymentFailed.notify]", e);
     }
   }
 
@@ -267,6 +284,10 @@ export async function createStripeCheckout(bookingId: string) {
       status: { notIn: ["CANCELLED", "COMPLETED"] },
       paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] },
       stripeSessionId: booking.stripeSessionId,
+      // The amount below was worked out from the credit read above. Credit
+      // applied since then would make the session charge more than is due, so
+      // the claim fails and the customer is asked to try again instead.
+      creditAppliedCents: booking.creditAppliedCents,
       OR: [{ paymentProvider: null }, { paymentProvider: "stripe" }],
     },
     data: { paymentProvider: "stripe", paymentStatus: "PENDING" },
@@ -307,14 +328,32 @@ export async function createStripeCheckout(bookingId: string) {
     cancel_url: `${appUrl()}/orders?cancelled=1&booking_id=${booking.id}&provider=stripe`,
   }, { idempotencyKey: `checkout:${booking.id}:${booking.stripeSessionId || "initial"}` });
 
-  await prisma.booking.updateMany({
-    where: { id: booking.id, paymentProvider: "stripe", stripeSessionId: booking.stripeSessionId, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] } },
+  const saved = await prisma.booking.updateMany({
+    where: {
+      id: booking.id, paymentProvider: "stripe", stripeSessionId: booking.stripeSessionId,
+      paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] },
+      // A cancellation can land while the provider is creating the session.
+      // Saving it onto a closed order handed the customer a live payment link
+      // for something that would never be fulfilled or refunded.
+      status: { notIn: ["CANCELLED", "COMPLETED"] },
+    },
     data: {
       paymentStatus: "PENDING",
       paymentProvider: "stripe",
       stripeSessionId: session.id,
     },
   });
+  if (!saved.count) {
+    // Nobody may pay a session this order no longer points at. If expiring it
+    // fails, a payment against it still reaches markBookingPaid, which refunds
+    // a cancelled order; the failure is logged rather than hidden.
+    try {
+      await stripe.checkout.sessions.expire(session.id);
+    } catch (e) {
+      logError("[createStripeCheckout.expire]", e);
+    }
+    throw new Error("This order changed while checkout was opening, so nothing was charged. Refresh your order before paying.");
+  }
 
   const { recordBookingEvent } = await import("@/lib/booking-events");
   await recordBookingEvent({
@@ -572,7 +611,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<EventOutco
         const { postFullRefundReversal } = await import("@/lib/ledger");
         await postFullRefundReversal(booking.id, "Full refund returned to the customer");
       } catch (e) {
-        console.error("[charge.refunded.ledger]", e);
+        logError("[charge.refunded.ledger]", e);
       }
       const { recordBookingEvent } = await import("@/lib/booking-events");
       await recordBookingEvent({

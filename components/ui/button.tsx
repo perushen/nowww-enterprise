@@ -27,6 +27,28 @@ const sizeClasses: Record<ButtonSize, string> = {
   icon: "h-11 w-11",
 };
 
+/**
+ * The classes a Button wears, for a link that should look like one.
+ *
+ * A `Button` placed inside a `Link` nests a button inside a link: invalid HTML, two tab
+ * stops for one action, and a screen reader announces "link, button". Style the
+ * link itself instead: `<Link href="/" className={buttonClassName()}>Home</Link>`.
+ */
+export function buttonClassName({
+  variant = "default",
+  size = "default",
+  className,
+}: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {
+  return cn(
+    "inline-flex items-center justify-center gap-2 rounded-full font-semibold tracking-tight transition duration-200",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    "disabled:pointer-events-none disabled:opacity-45",
+    variantClasses[variant],
+    sizeClasses[size],
+    className,
+  );
+}
+
 export function Button({
   className,
   variant = "default",
@@ -37,14 +59,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-full font-semibold tracking-tight transition duration-200",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        "disabled:pointer-events-none disabled:opacity-45",
-        variantClasses[variant],
-        sizeClasses[size],
-        className,
-      )}
+      className={buttonClassName({ variant, size, className })}
       {...props}
     />
   );

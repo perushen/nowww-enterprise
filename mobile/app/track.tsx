@@ -70,6 +70,8 @@ export default function TrackScreen() {
   const booking = loadedBooking && loadedBooking.id === id ? loadedBooking : null;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The server answered 401: the only error that signing in can fix. */
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   /** Polls failing to reach the server at all: what is on screen is kept and marked stale. */
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState<"cancel" | "collect" | "code" | "chat" | null>(null);
@@ -85,6 +87,7 @@ export default function TrackScreen() {
       const next = await getBooking(bookingId);
       setBooking(next);
       setError(null);
+      setNeedsSignIn(false);
       setOffline(false);
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) {
@@ -94,6 +97,7 @@ export default function TrackScreen() {
         return;
       }
       setBooking(null);
+      setNeedsSignIn(e instanceof ApiError && e.status === 401);
       setError(e instanceof ApiError && e.status === 401
         ? "Sign in with the account that placed this order to follow it."
         : messageOf(e, "This order is unavailable."));
@@ -180,7 +184,12 @@ export default function TrackScreen() {
   const stepIndex = booking ? Math.max(0, steps.findIndex((s) => s.key === booking.status)) : 0;
   const unpaid = !booking?.paymentStatus || booking.paymentStatus === "UNPAID" || booking.paymentStatus === "FAILED";
   const canPay = booking && !ended && booking.paymentStatus !== "REFUNDED" && (unpaid || booking.paymentStatus === "PENDING");
-  const canCancel = booking && ["PENDING", "ASSIGNED"].includes(booking.status);
+  // Once the store has started on it, or a General has taken it, cancelling
+  // goes through support (the server refuses it here): no button that can
+  // only fail.
+  const storeStarted = Boolean(booking?.vendorId) &&
+    (booking?.merchantStatus === "PREPARING" || booking?.merchantStatus === "READY" || booking?.status === "ASSIGNED");
+  const canCancel = booking && ["PENDING", "ASSIGNED"].includes(booking.status) && !storeStarted;
   const showCode = Boolean(booking?.otpCode) && booking?.paymentStatus === "PAID" && !isCollection && !booking?.otpVerified && !ended;
   const readyToCollect = isCollection && booking?.status === "ARRIVED" && booking.paymentStatus === "PAID";
   const paidThenCancelled = booking?.status === "CANCELLED" && (booking.paymentStatus === "PAID" || booking.paymentStatus === "REFUNDED");
@@ -222,16 +231,27 @@ export default function TrackScreen() {
 
       {offline ? (
         <Text style={styles.error} accessibilityRole="alert">
-          No connection. Showing what we last knew; this updates when you are back online.
+          {/* Nothing is "last known" when the first look never got an answer. */}
+          {booking
+            ? "No connection. Showing what we last knew; this updates when you are back online."
+            : "No connection. This order will load when you are back online."}
         </Text>
       ) : null}
 
       {error && !booking ? (
         <View style={styles.card}>
           <Text style={styles.error} accessibilityRole="alert">{error}</Text>
-          <Pressable style={styles.link} onPress={() => router.push("/account")} accessibilityRole="link">
-            <Text style={styles.linkText}>Sign in</Text>
-          </Pressable>
+          {/* "Sign in" under "Booking not found" sent somebody already signed
+              in to a screen that could do nothing for them. */}
+          {needsSignIn ? (
+            <Pressable style={styles.link} onPress={() => router.push("/account")} accessibilityRole="link">
+              <Text style={styles.linkText}>Sign in</Text>
+            </Pressable>
+          ) : (
+            <Pressable style={styles.link} onPress={() => router.push("/orders")} accessibilityRole="link">
+              <Text style={styles.linkText}>Your orders</Text>
+            </Pressable>
+          )}
         </View>
       ) : null}
 
@@ -241,7 +261,8 @@ export default function TrackScreen() {
             <Text style={styles.eyebrow}>{trackingLabel(booking.type)}</Text>
             <Text style={styles.headline} accessibilityLiveRegion="polite">{customerOrderLine(booking)}</Text>
             {booking.vendor?.businessName ? <Text style={styles.sub}>{booking.vendor.businessName}</Text> : null}
-            <Text style={styles.total}>R {Number(booking.total).toFixed(2)}</Text>
+            {/* A General following a job gets the booking without its total, and this read "R NaN". */}
+            {Number.isFinite(booking.total) ? <Text style={styles.total}>R {booking.total.toFixed(2)}</Text> : null}
             <Text style={styles.meta}>Ref {booking.id.slice(0, 10)} · {new Date(booking.createdAt).toLocaleString("en-ZA", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</Text>
           </View>
 

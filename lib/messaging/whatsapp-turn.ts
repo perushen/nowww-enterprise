@@ -9,7 +9,7 @@ import { controlRoomTurn } from "@/lib/messaging/whatsapp-control-room";
 import { linkCodeIn, linkedUserId, redeemLinkCode, unlinkNumber } from "@/lib/messaging/whatsapp-link";
 import { appUrl } from "@/lib/env";
 import { answerFromCatalogue } from "@/lib/noah-answer";
-import { consume, POLICIES } from "@/lib/rate-limit";
+import { POLICIES } from "@/lib/rate-limit";
 import { consumeShared } from "@/lib/rate-limit-store";
 import { EMERGENCY_LINE } from "@/lib/safety-notice";
 import { callerForNumber } from "@/lib/messaging/whatsapp-identity";
@@ -96,6 +96,17 @@ const UNREADABLE_NOTICE = { limit: 1, windowMs: 120_000 };
  */
 const BARE_ANSWER = /^(yes|yebo|ja|ok|okay|confirm|confirmed|do it|go ahead|place it|sure|no|nope|cancel|stop|don'?t|nevermind|never mind)(\s+(please|thanks|thank you))?[\s!.]*$/i;
 
+/**
+ * A counter key for a phone number. The counters are shared across server
+ * instances (the database), so that the link-code limit and the message
+ * allowance hold however many instances answer; in-process counters let a
+ * guesser or a flood reset them by landing on a new instance. Hashed, because
+ * a counter row is no place for somebody's number.
+ */
+function numberKey(prefix: string, phone: string) {
+  return `${prefix}:${createHash("sha256").update(phone).digest("hex").slice(0, 40)}`;
+}
+
 export type AskNoah = typeof answerFromCatalogue;
 
 export async function handleWhatsAppTurn(
@@ -143,7 +154,7 @@ export async function handleWhatsAppTurn(
    */
   if (message.unreadable && !text) {
     await remember(message, { clearPending: false });
-    const tell = consume(`whatsapp-unreadable:${message.from}`, UNREADABLE_NOTICE).allowed;
+    const tell = (await consumeShared(numberKey("whatsapp-unreadable", message.from), UNREADABLE_NOTICE)).allowed;
     return {
       text: tell ? `I can only read typed messages, so I couldn't open that ${message.unreadable}. Please type what you need. ${EMERGENCY_LINE}` : "",
       acted: false,
@@ -158,7 +169,7 @@ export async function handleWhatsAppTurn(
   const code = linkCodeIn(text);
   if (code) {
     await remember(message, { clearPending: true });
-    if (!consume(`whatsapp-link:${message.from}`, LINK_ATTEMPTS).allowed) {
+    if (!(await consumeShared(numberKey("whatsapp-link", message.from), LINK_ATTEMPTS)).allowed) {
       return { text: "Too many codes tried. Wait ten minutes, then get a fresh code on NOWWW.", acted: false };
     }
     const linked = await redeemLinkCode(message.from, code);
@@ -206,9 +217,9 @@ export async function handleWhatsAppTurn(
   // The same allowance as Noah on the website: tighter when every answer is a
   // billed call to the model. Counted per number, never per address -- every
   // delivery arrives from Meta.
-  const allowance = consume(`whatsapp:${message.from}`, noahAvailable() ? POLICIES.externalAi : POLICIES.publicRead);
+  const allowance = await consumeShared(numberKey("whatsapp", message.from), noahAvailable() ? POLICIES.externalAi : POLICIES.publicRead);
   if (!allowance.allowed) {
-    const tell = consume(`whatsapp-notice:${message.from}`, SLOW_DOWN_NOTICE).allowed;
+    const tell = (await consumeShared(numberKey("whatsapp-notice", message.from), SLOW_DOWN_NOTICE)).allowed;
     return {
       text: tell ? `You're sending messages faster than I can answer. Give me ${wait(allowance.retryAfterSeconds)} and try again. ${EMERGENCY_LINE}` : "",
       acted: false,

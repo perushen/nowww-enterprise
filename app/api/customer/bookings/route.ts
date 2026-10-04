@@ -17,16 +17,23 @@ export async function GET(req: Request) {
   }
 
   try {
+    // Named fields, not every column. This list used to send each order whole:
+    // the delivery handover code, the store's pickup code (the General's, never
+    // the customer's), the payment provider's references, and the phone number
+    // of every General who ever delivered to them. Codes are read one order at
+    // a time from /api/bookings/[id]; a list carries none.
     const bookings = await prisma.booking.findMany({
       where: { userId: identity.userId },
       orderBy: { createdAt: "desc" },
       take: 40,
-      include: {
+      select: {
+        id: true, type: true, status: true, total: true, totalCents: true, currency: true,
+        paymentStatus: true, fulfillment: true, merchantStatus: true, vendorId: true,
+        pickup: true, dropoff: true, createdAt: true, lifecycleUpdatedAt: true,
         driver: {
           select: {
             vehicle: true,
-            status: true,
-            user: { select: { name: true, phone: true } },
+            user: { select: { name: true } },
           },
         },
       },

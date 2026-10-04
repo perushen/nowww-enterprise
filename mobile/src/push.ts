@@ -84,10 +84,8 @@ export async function registerForPush(audience: PushAudience): Promise<PushRegis
     return { ok: false, reason: "denied", detail: "Notifications are turned off for NOWWW" };
   }
 
-  const projectId =
-    Constants.expoConfig?.extra?.eas?.projectId ??
-    (Constants as unknown as { easConfig?: { projectId?: string } }).easConfig?.projectId;
-  if (!projectId || projectId === "replace-with-eas-project-id") {
+  const projectId = easProjectId();
+  if (!projectId) {
     return { ok: false, reason: "unconfigured", detail: "This build has no EAS project id" };
   }
 
@@ -105,12 +103,44 @@ export async function registerForPush(audience: PushAudience): Promise<PushRegis
   }
 }
 
+function easProjectId() {
+  const projectId =
+    Constants.expoConfig?.extra?.eas?.projectId ??
+    (Constants as unknown as { easConfig?: { projectId?: string } }).easConfig?.projectId;
+  return projectId && projectId !== "replace-with-eas-project-id" ? projectId : null;
+}
+
+/**
+ * This device's push token, without asking anybody anything: it never shows a
+ * permission prompt. Capped, because it asks Expo's service and signing out
+ * must not wait on a slow connection.
+ */
+async function thisDevicesToken(): Promise<string | null> {
+  if (Platform.OS === "web" || !Device.isDevice) return null;
+  const projectId = easProjectId();
+  if (!projectId) return null;
+  try {
+    const lookup = Notifications.getExpoPushTokenAsync({ projectId }).then(({ data }) => data);
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5_000));
+    return await Promise.race([lookup, timeout]);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Stop this device receiving notifications, e.g. on sign-out. Without a token,
  * the one this launch registered: a phone handed to someone else must not keep
  * showing the previous person's order updates.
+ *
+ * `registered` only knows about a registration made since the app last
+ * started. Signing in is the only thing that registers, so after any restart
+ * it was null, signing out retired nothing, and the next person on the phone
+ * kept receiving the last one's alerts. The device's own token is the same
+ * one, so it is looked up when this launch has none.
  */
 export async function unregisterPush(token: string | null = registered) {
+  token = token ?? (await thisDevicesToken());
   if (!token) return;
   try {
     await driverApi.unregisterDevice(token);

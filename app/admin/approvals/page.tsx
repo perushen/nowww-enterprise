@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ApplicationDocuments, type Uploads } from "@/components/admin/application-documents";
 import { ConfirmPickup, GoLivePanel } from "@/components/admin/go-live-panel";
 import { apiFetch } from "@/lib/store";
+import { typeLabel } from "@/components/admin/labels";
 
 type Approval = "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
 
@@ -374,7 +375,7 @@ export default function AdminApprovalsPage() {
                       {m.user.name} · {m.user.email} · {m.user.phone}
                     </p>
                     <p className="mt-2 text-sm text-muted">
-                      {m.services.join(", ") || "No service types"} · {m._count.products} product
+                      {m.services.map(typeLabel).join(", ") || "No service types"} · {m._count.products} product
                       {m._count.products === 1 ? "" : "s"}
                     </p>
                     {m.approvalNote && <p className="mt-2 text-sm text-muted">Note: {m.approvalNote}</p>}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { buttonClassName } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function EmptyState({
@@ -36,13 +36,13 @@ export function EmptyState({
       {(primaryHref || secondaryHref) && (
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           {primaryHref && primaryLabel && (
-            <Link href={primaryHref}>
-              <Button>{primaryLabel}</Button>
+            <Link href={primaryHref} className={buttonClassName()}>
+              {primaryLabel}
             </Link>
           )}
           {secondaryHref && secondaryLabel && (
-            <Link href={secondaryHref}>
-              <Button variant="outline">{secondaryLabel}</Button>
+            <Link href={secondaryHref} className={buttonClassName({ variant: "outline" })}>
+              {secondaryLabel}
             </Link>
           )}
         </div>

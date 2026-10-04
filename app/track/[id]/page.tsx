@@ -139,7 +139,7 @@ export default function TrackPage() {
           const b = data.booking as Booking;
           if (lastStatus.current && lastStatus.current !== "ARRIVED" && b.status === "ARRIVED") setOutsideBanner(true);
           lastStatus.current = b.status;
-          setBooking(b); setError(null); setUpdated(new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
+          setBooking(b); setError(null); setUpdated(new Date().toLocaleTimeString("en-ZA", {hour:"2-digit",minute:"2-digit"}));
         }
       } catch {
         if (!cancelled) {
@@ -266,7 +266,12 @@ export default function TrackPage() {
   const step = booking ? timelineIndex(booking.status, steps) : 0;
   // The same states the cancel route accepts. Offering the button later only
   // led to "Contact support for a trip or handover already in progress".
-  const canCancel = booking && ["PENDING", "ASSIGNED"].includes(booking.status);
+  // Once the store has started on it, or a General has taken it, cancelling
+  // goes through support (the server refuses it here): no button that can
+  // only fail.
+  const storeStarted = Boolean(booking?.vendorId) &&
+    (booking?.merchantStatus === "PREPARING" || booking?.merchantStatus === "READY" || booking?.status === "ASSIGNED");
+  const canCancel = booking && ["PENDING", "ASSIGNED"].includes(booking.status) && !storeStarted;
   const unpaid = !booking?.paymentStatus || booking.paymentStatus === "UNPAID" || booking.paymentStatus === "FAILED";
   // PENDING too: a payment that failed on the provider's page leaves the order
   // PENDING, and createPaystackCheckout reopens that same attempt's checkout and

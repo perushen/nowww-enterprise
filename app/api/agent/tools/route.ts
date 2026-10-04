@@ -4,6 +4,7 @@ import { enforce } from "@/lib/rate-limit";
 import { detectSafety, safetyResponse } from "@/lib/safety";
 import { invokeTool, manifest, roleOf } from "@/lib/agent/contract";
 import { AGENT_TOOLS } from "@/lib/agent/tools";
+import { getErrorReason, logEvent, newRequestId } from "@/lib/observability";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -86,7 +87,15 @@ export async function POST(req: Request) {
       : jsonError(result.reason, result.status, { tool: typeof body.tool === "string" ? body.tool : null });
   } catch (err) {
     // A tool that throws is a fault, not a refusal, and must not leak its internals.
-    console.error("[agent.tools]", body.tool, err);
+    // Nor may the log: a database error quotes the arguments it failed on, and
+    // raise_support's are a customer's own words. So the line goes through the
+    // scrubbed, allow-listed logger rather than printing the raw error.
+    logEvent("error", "agent_tool_failed", {
+      requestId: newRequestId(req.headers.get("x-request-id")),
+      route: "/api/agent/tools",
+      outcome: typeof body.tool === "string" && Object.prototype.hasOwnProperty.call(AGENT_TOOLS, body.tool) ? body.tool : "unknown_tool",
+      reason: getErrorReason(err),
+    });
     return jsonError(getErrorMessage(err, "That did not work. Try again shortly."), 500);
   }
 }

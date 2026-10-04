@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { ActorType, Prisma } from "@prisma/client";
+import { logError } from "@/lib/observability";
 
 /**
  * Append-only operational history for a booking.
@@ -85,7 +86,7 @@ export async function recordBookingEvent(input: BookingEventInput) {
       },
     });
   } catch (e) {
-    console.error("[bookingEvent]", input.event, input.bookingId, e);
+    logError("[bookingEvent]", e, input.event, input.bookingId);
     return null;
   }
 }

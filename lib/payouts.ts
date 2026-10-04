@@ -58,6 +58,38 @@ export type Owed = {
  */
 const NOT_YET_PAYABLE = ["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "CANCELLED"] as const;
 
+/**
+ * Whether a booking's money was never real: a demo settlement, a Paystack test
+ * key, or an order quoted in test mode.
+ *
+ * Its ledger entries balance like any other booking's, so without this a
+ * test-mode order that completed was reported as money the platform owed a
+ * merchant or a General -- and the payout screen would offer to send real
+ * money for it.
+ *
+ * Conservative in the other direction too: a booking with no mode recorded is
+ * treated as live, so real money owed is never hidden for want of a flag. When
+ * the provider's own record says a Paystack charge was live, that wins over the
+ * quote's flag, because it describes the charge that actually happened.
+ */
+export function paidInTestMode(booking: {
+  paymentProvider?: string | null;
+  aiAgentLog?: unknown;
+  paystackAttempt?: { mode?: string | null } | null;
+} | null | undefined): boolean {
+  if (!booking) return false;
+  // Demo never moves money, whatever else the row says.
+  if (booking.paymentProvider === "demo") return true;
+  const attemptMode = booking.paystackAttempt?.mode;
+  if (attemptMode === "test") return true;
+  if (attemptMode === "live" && booking.paymentProvider === "paystack") return false;
+  const log = booking.aiAgentLog;
+  return Boolean(
+    log && typeof log === "object" && !Array.isArray(log) &&
+    (log as { testMode?: unknown }).testMode === true,
+  );
+}
+
 async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: string; driverId?: string }) {
   const entries = await prisma.ledgerEntry.findMany({
     where: {
@@ -65,13 +97,24 @@ async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: str
       ...(where.vendorId ? { vendorId: where.vendorId } : {}),
       ...(where.driverId ? { driverId: where.driverId } : {}),
     },
-    select: { amountCents: true, currency: true, booking: { select: { status: true } } },
+    select: {
+      amountCents: true, currency: true,
+      booking: {
+        select: {
+          status: true, paymentProvider: true, aiAgentLog: true,
+          paystackAttempt: { select: { mode: true } },
+        },
+      },
+    },
   });
 
   let total = 0;
   let unsettled = 0;
   let currency = "zar";
   for (const entry of entries) {
+    // Test money is not owed to anybody. Left out entirely rather than held as
+    // unsettled, because it will never become payable.
+    if (paidInTestMode(entry.booking)) continue;
     total += entry.amountCents;
     currency = entry.currency;
     if ((NOT_YET_PAYABLE as readonly string[]).includes(entry.booking.status)) unsettled += entry.amountCents;

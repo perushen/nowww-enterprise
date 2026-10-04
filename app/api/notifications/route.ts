@@ -67,6 +67,8 @@ export async function PATCH(req: Request) {
     }
 
     if (!body.id) return jsonError("id or all required", 400);
+    // An object or number here reached Prisma as a filter and came back as a 500.
+    if (typeof body.id !== "string" || body.id.length > 100) return jsonError("id must be a notification id", 400);
 
     const n = await prisma.notification.findFirst({
       where: { id: body.id, userId: identity.userId },

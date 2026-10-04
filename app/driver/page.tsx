@@ -14,13 +14,17 @@ import {
   Bell,
 } from "lucide-react";
 import { PortalShell } from "@/components/portals/portal-shell";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { typeLabel } from "@/components/admin/labels";
 import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { Money } from "@/components/ui/money";
 import { useSession, apiFetch } from "@/lib/store";
 import { ArrivalAlerts, useArrivalChime } from "@/components/portal/arrival-alerts";
 import { asPlace } from "@/lib/utils";
+
+/** A General's own status, in words: "ONLINE" on screen reads as a debug value. */
+const DRIVER_STATUS_LABEL: Record<string, string> = { ONLINE: "Online", OFFLINE: "Offline", BUSY: "On a job" };
 
 const nav = [
   { href: "/driver", label: "Dashboard" },
@@ -338,7 +342,7 @@ function DriverDashboard() {
             <p className="mt-1 text-sm text-muted">
               {driver?.vehicle || "Vehicle"} ·{" "}
               <span className="font-medium text-primary">
-                {driver?.status || "…"}
+                {driver?.status ? (DRIVER_STATUS_LABEL[driver.status] ?? driver.status) : "…"}
               </span>
             </p>
           </div>
@@ -455,7 +459,7 @@ function DriverDashboard() {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-semibold">{j.type}</p>
+                          <p className="font-semibold">{typeLabel(j.type)}</p>
                           <StatusBadge status={j.status} />
                         </div>
                         <p className="mt-1 text-sm text-muted">
@@ -558,14 +562,12 @@ function DriverDashboard() {
                           Release job
                         </Button>
                       ) : (
-                        <Link href="/support">
-                          <Button size="sm" variant="outline">Problem? Contact support</Button>
+                        <Link href="/support" className={buttonClassName({ size: "sm", variant: "outline" })}>
+                          Problem? Contact support
                         </Link>
                       )}
-                      <Link href={`/track/${j.id}`}>
-                        <Button size="sm" variant="ghost">
-                          Map
-                        </Button>
+                      <Link href={`/track/${j.id}`} className={buttonClassName({ size: "sm", variant: "ghost" })}>
+                        Map
                       </Link>
                     </div>
                   </li>

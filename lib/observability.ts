@@ -117,3 +117,15 @@ export function getErrorReason(err: unknown): string {
   if (typeof err === "string") return err;
   return "unknown error";
 }
+
+/**
+ * An error line that never carries the raw error object. A Prisma error repeats
+ * the arguments it failed on (names, phone numbers, a customer's own words) and
+ * a raw object prints all of it, so only the error's name, its code and a
+ * scrubbed reason are written, after any ids the caller passes.
+ */
+export function logError(tag: string, err: unknown, ...context: Array<string | number | null | undefined>): void {
+  const name = err instanceof Error ? err.name : typeof err;
+  const code = err && typeof err === "object" && "code" in err ? String((err as { code?: unknown }).code ?? "") : "";
+  console.error(tag, ...context.filter((c) => c !== undefined && c !== null), name, code, scrubForLog(getErrorReason(err)));
+}

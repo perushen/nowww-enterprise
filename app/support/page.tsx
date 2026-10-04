@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { EmergencyText } from "@/components/support/emergency-notice";
 import { EMERGENCY_LINE, SAFETY_NOTICE } from "@/lib/safety-notice";
 import { apiFetch } from "@/lib/store";
+import { AppShell } from "@/components/site/app-shell";
 
 type Message = { id: string; authorType: string; body: string; createdAt: string };
 
@@ -112,15 +113,18 @@ export default function SupportPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      <AppShell>
+        <main id="main-content" className="flex justify-center py-20">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Loading support" />
+        </main>
+      </AppShell>
     );
   }
 
   if (signedOut) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+      <AppShell>
+      <main id="main-content" className="mx-auto max-w-xl px-4 py-16 text-center">
         <h1 className="text-2xl font-bold">Support</h1>
         <p className="mt-2 text-muted">Sign in to open a support case or read your existing ones.</p>
         {/* Signed out is not a reason to withhold the numbers that matter most. */}
@@ -128,12 +132,14 @@ export default function SupportPage() {
         <Button className="mt-6" onClick={() => { window.location.href = "/auth/sign-in?next=%2Fsupport"; }}>
           Sign in
         </Button>
-      </div>
+      </main>
+      </AppShell>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-10">
+    <AppShell>
+    <main id="main-content" className="mx-auto max-w-3xl space-y-8 px-4 py-10">
       <header>
         <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
           <LifeBuoy className="h-7 w-7 text-primary" />
@@ -253,6 +259,7 @@ export default function SupportPage() {
           ))
         )}
       </section>
-    </div>
+    </main>
+    </AppShell>
   );
 }

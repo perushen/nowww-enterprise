@@ -53,6 +53,12 @@ function reset() {
 
 Object.assign(globalThis, {
   prisma: {
+    // The payout route re-checks the balance under a per-party advisory lock
+    // (lib/advisory-lock.ts). This stub is single-threaded, so the transaction
+    // is the stub itself and the lock is always granted. The concurrency itself
+    // is covered by tests/conc-payout-lock.mts and tests/conc-advisory-lock.mts.
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ ...(globalThis as unknown as { prisma: object }).prisma, $queryRaw: async () => [{ locked: true }] }),
     user: {
       findUnique: async ({ where }: { where: Row }) =>
         users.find((u) => u.id === where.id || u.email === where.email) ?? null,

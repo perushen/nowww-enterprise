@@ -114,33 +114,42 @@ export async function applyCreditToBooking(input: {
     };
   }
 
+  /**
+   * The reservation and the order's claim on it are one transaction.
+   *
+   * They used to be two writes: reserve, then conditionally set
+   * creditAppliedCents, and on losing that update release "the reservation" --
+   * which released every reservation on the booking. A double-tapped apply made
+   * both requests reserve the same rows; the loser's release voided the
+   * winner's, and the order kept its discount with nothing reserved to fund it.
+   * Now a request that loses the order update rolls back only its own entries,
+   * and there is nothing to release.
+   *
+   * Conditional on the state that was read, so a checkout that started in the
+   * meantime wins and nothing is reserved.
+   */
   const reserved = await reserveCredit({
     userId: input.userId,
     bookingId: booking.id,
     requestedCents: Math.min(requested, ceiling),
     orderTotalCents: totalCents,
+    claim: async (tx, amountCents) => {
+      const updated = await tx.booking.updateMany({
+        where: {
+          id: booking.id,
+          userId: input.userId,
+          paymentStatus: { in: ["UNPAID", "FAILED"] },
+          creditAppliedCents: 0,
+          stripeSessionId: null,
+        },
+        data: { creditAppliedCents: amountCents },
+      });
+      return updated.count > 0;
+    },
   });
   if (!reserved.ok) return { ok: false, reason: reserved.reason, status: 409 };
 
   const applied = reserved.reservation.amountCents;
-
-  // Conditional on the state that was read, so a checkout that started in the
-  // meantime wins and the reservation is handed straight back.
-  const updated = await prisma.booking.updateMany({
-    where: {
-      id: booking.id,
-      userId: input.userId,
-      paymentStatus: { in: ["UNPAID", "FAILED"] },
-      creditAppliedCents: 0,
-      stripeSessionId: null,
-    },
-    data: { creditAppliedCents: applied },
-  });
-
-  if (!updated.count) {
-    await releaseReservation(booking.id, "Order changed before credit was applied");
-    return { ok: false, reason: "This order changed. Refresh and try again.", status: 409 };
-  }
 
   await recordBookingEvent({
     bookingId: booking.id,
@@ -186,13 +195,26 @@ export async function removeCreditFromBooking(input: { bookingId: string; userId
   }
   if (!booking.creditAppliedCents) return { ok: false, reason: "No credit is applied to this order.", status: 409 };
 
-  const cleared = await prisma.booking.updateMany({
-    where: { id: booking.id, userId: input.userId, paymentStatus: { in: ["UNPAID", "FAILED"] } },
-    data: { creditAppliedCents: 0 },
+  /**
+   * Clearing the order and voiding its reservation are one transaction.
+   *
+   * As two writes, an apply landing between them (a double tap on the toggle)
+   * reserved fresh entries that the void then swept up with the old ones: the
+   * order carried the new discount with nothing reserved behind it. Together,
+   * the apply's serializable claim on the same booking row either commits
+   * before this (and both are cleared) or is aborted and retried after it.
+   */
+  const cleared = await prisma.$transaction(async (tx) => {
+    const updated = await tx.booking.updateMany({
+      where: { id: booking.id, userId: input.userId, paymentStatus: { in: ["UNPAID", "FAILED"] } },
+      data: { creditAppliedCents: 0 },
+    });
+    if (!updated.count) return false;
+    await releaseReservation(booking.id, "Customer removed the credit", tx);
+    return true;
   });
-  if (!cleared.count) return { ok: false, reason: "This order changed. Refresh and try again.", status: 409 };
+  if (!cleared) return { ok: false, reason: "This order changed. Refresh and try again.", status: 409 };
 
-  await releaseReservation(booking.id, "Customer removed the credit");
   await recordBookingEvent({
     bookingId: booking.id,
     event: "CREDIT_RELEASED",
