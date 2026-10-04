@@ -88,7 +88,9 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
   // The same view as the order's own page: a store order's pickup code is the
   // store's, for the General, and never the customer's to see.
   const after=await prisma.booking.findUnique({where:{id}});
-  return jsonOk({booking:after&&after.vendorId&&after.userId===actor.userId?{...after,pickupCode:undefined}:after,...(refundFollowUp?{message:"Your order is cancelled. We could not confirm the refund just now; our team will follow it up."}:{})});
+  // Nor the payment provider's references: those are the operator's.
+  const owner=after&&after.userId===actor.userId&&actor.role!=="ADMIN";
+  return jsonOk({booking:owner?{...after,...(after.vendorId?{pickupCode:undefined}:{}),stripeSessionId:undefined,stripePaymentIntentId:undefined,ozowTransactionId:undefined,ozowReference:undefined}:after,...(refundFollowUp?{message:"Your order is cancelled. We could not confirm the refund just now; our team will follow it up."}:{})});
  }catch(e){return jsonError(getErrorMessage(e,"We could not cancel that. Refresh and check its current status."),409);}
 }
 

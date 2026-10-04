@@ -158,4 +158,5 @@ test("cancelling a store order does not hand the customer the store's pickup cod
   const route = readFileSync(new URL("../app/api/bookings/[id]/cancel/route.ts", import.meta.url), "utf8");
   const reply = route.slice(route.lastIndexOf("return jsonOk("));
   assert.match(reply, /pickupCode:\s*undefined/, "the cancel reply returns the booking row with the store's code");
+  assert.match(reply, /stripePaymentIntentId:\s*undefined/, "the cancel reply hands the customer the payment provider's references");
 });
