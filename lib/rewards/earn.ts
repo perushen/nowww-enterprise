@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { MISSIONS, TIERS, TIER_WINDOW_DAYS, rewardsConfig, tierFor, REWARD_RULES_VERSION } from "@/lib/rewards/config";
 import { grantReward } from "@/lib/rewards/ledger";
 import { qualifyReferral } from "@/lib/rewards/referrals";
+import { paidInTestMode } from "@/lib/payouts";
 
 /**
  * Earning, which happens on completion and nowhere else.
@@ -144,11 +145,16 @@ export async function earnOnCompletion(bookingId: string): Promise<EarnResult> {
     select: {
       id: true, userId: true, status: true, paymentStatus: true, type: true,
       total: true, totalCents: true, vendorId: true,
+      paymentProvider: true, aiAgentLog: true,
+      paystackAttempt: { select: { mode: true } },
       vendor: { select: { businessName: true } },
     },
   });
   // Only a genuinely completed, paid order earns anything.
   if (!booking || booking.status !== "COMPLETED" || booking.paymentStatus !== "PAID") return empty;
+  // Paid with test money is not paid: credit earned on it would be real value
+  // handed out for an order nobody paid for. Same rule the payout balance uses.
+  if (paidInTestMode(booking)) return empty;
 
   const result: EarnResult = { ...empty, missionsCompleted: [] };
   const totalCents = booking.totalCents ?? Math.round(booking.total * 100);
