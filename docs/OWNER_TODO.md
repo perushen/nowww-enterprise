@@ -5,13 +5,14 @@ pilot is done or listed under "Waiting on your decision". Everything here
 needs your accounts, your money or your judgement. In order of what blocks
 the first real order soonest.
 
-Last updated: 2026-10-03, after the full launch rehearsal (see `docs/LAUNCH_MASTERPROMPT.md`, Results).
+Last updated: 2026-10-04, after the post-merge expert audit and the eight approved fixes.
 
 ## 1. Get the code live
 
-- [ ] **Open and merge a pull request** for `ccr-b5ae0927-feea5y` into `main`
-      (or ask Claude: "open the PR"). It holds the fixes from the four
-      audits; see the commit list on the branch. **No database migrations.**
+- [ ] **Merge the open pull request** for `ccr-b5ae0927-feea5y` into `main`.
+      It holds the post-merge audit fixes (privacy leaks closed, refunds after
+      cancellation, payout and credit races, operator Cancel & refund, the
+      approved policy changes). **No database migrations.**
 - [ ] After the deploy, open https://nowww.co.za, sign in, and ask Noah one
       thing. Functions now run in Cape Town (`cpt1`); this has not been
       checked on a production deploy.
@@ -121,37 +122,53 @@ Store ids: `vendor_freshstop_umkomaas`, `vendor_kfc_umkomaas`,
       General delivers with the code → refund it if you like. This is the
       only check that proves real money moves correctly.
 
-## Waiting on your decision
+## Decided and built (2026-10-04)
 
-These change refunds, settlement or who gets a job, so they were not built.
-Tell Claude yes or no to each.
+You approved these; each is on the branch with a test that fails without it.
+- A customer can't cancel a store order once the store is preparing it or a
+  General has taken it; "Contact support" instead. Operators still can.
+- Operators: **Cancel & refund** (with a written reason) on every stuck list
+  in `/admin/operations`, including orders stuck after pickup.
+- Test-mode payments (Paystack test key, demo, test quotes) never count as
+  owed to stores or Generals and earn no rewards.
+- A store adding liquor, cannabis or pharmacy goes back to Approvals.
+- A General releasing a job: the order gets a fresh dispatch window and is
+  offered again at once (it used to be auto-cancelled).
+- Payments that land after a cancellation are refunded (Stripe; Paystack
+  with credit applied).
+- Two simultaneous payouts can't pay the same balance twice.
+- A double tap on "apply credit" can't give a discount nobody paid for.
 
-1. **Cancel after the store has prepared.** A customer can cancel with a
-   full refund even after the store started preparing. Block it, or send it
-   to an operator, once the store is preparing?
-2. **Operator buttons.** The admin pages show stuck orders but have no
-   Cancel & refund, reassign, or force-complete buttons. Add them?
-3. **Test-mode payments.** Orders paid with test keys still count as money
-   owed to stores in the books. Leave those out of settlement?
-4. **Paystack fees.** The books record the full charge; Paystack pays out
+Before going live, once: if rewards were ever switched on
+(`NOWWW_REWARDS_ENABLED=true`) on the production database, ask Claude to run
+the one-off check for orders the old credit bug left with a discount and no
+reservation. If rewards were never on, there is nothing to check.
+
+## Still waiting on your decision
+
+Not built; tell Claude yes or no to each.
+
+1. **Paystack fees.** The books record the full charge; Paystack pays out
    net of its fee, so the platform absorbs the fee and reconciliation
    drifts by it. Record the fee?
-5. **Accept races a location update.** If a General's location update lands
+2. **Accept races a location update.** If a General's location update lands
    at the instant they press Accept, Accept can fail with a misleading
    message. Fixing it means changing the claim rule; approve?
-6. **Collection orders the customer forgets to confirm.** A collection
+3. **Collection orders the customer forgets to confirm.** A collection
    order completes only when the customer taps "I have collected my order".
    If they forget, it stays at "ready" and the store's money never becomes
    payable. Let the store mark it handed over (with the customer's code), or
    auto-complete after a set time?
-7. **Account deletion in the app.** Required by the App Store and Google
+4. **Account deletion in the app.** Required by the App Store and Google
    Play before submission. It removes or anonymises a person's data; approve
    the approach (anonymise, keep order records for tax)?
-
-8. **WhatsApp memory.** Noah keeps a customer's last WhatsApp message
+5. **WhatsApp memory.** Noah keeps a customer's last WhatsApp message
    (at most 300 characters) for 30 minutes so a follow-up like "make it
    for 10" works; the next message replaces it. A daily sweep that clears
    it after 30 minutes would keep even less. Add it?
+6. **Operator reassign / force-complete.** Cancel & refund is built;
+   reassigning a job to a named General, or completing an order without the
+   handover code, are not. Needed?
 
 ## Known, not blocking the pilot
 - `/tech-brief` is public (no sign-in), marked temporary in the code. It
