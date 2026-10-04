@@ -1,6 +1,7 @@
 import { jsonCreated, jsonError, jsonOk } from "@/lib/api";
 import { observed } from "@/lib/observed-route";
 import { prisma } from "@/lib/prisma";
+import { AdvisoryLockBusy, withAdvisoryLock } from "@/lib/advisory-lock";
 import { getAdminSession, requireAdminApi } from "@/lib/auth/admin";
 import { enforceShared } from "@/lib/rate-limit-store";
 import { paymentProvider, paystackMode, transfersConfigured } from "@/lib/env";
@@ -208,28 +209,63 @@ async function _post(req: Request) {
   if (!party) return jsonError("That account no longer exists.", 404);
 
   const where = actor === "MERCHANT" ? { vendorId: id } : { driverId: id };
-  const balance = actor === "MERCHANT" ? await owedToMerchant(id) : await owedToDriver(id);
-
-  // Paying more than is ready is how an operator sends money for an order that
-  // has not been delivered, or sends the same money twice. The screen shows the
-  // number; this refuses regardless of what the screen showed.
-  if ((amountCents as number) > balance.readyCents) {
-    return jsonError(
+  const readBalance = () => (actor === "MERCHANT" ? owedToMerchant(id) : owedToDriver(id));
+  const notReady = (balance: Awaited<ReturnType<typeof readBalance>>) =>
+    jsonError(
       `Only ${(balance.readyCents / 100).toFixed(2)} is ready to pay. Money still in progress or already moving cannot be sent.`,
       409,
       { readyCents: balance.readyCents, inFlightCents: balance.inFlightCents, unsettledCents: balance.unsettledCents },
     );
-  }
+
+  // Paying more than is ready is how an operator sends money for an order that
+  // has not been delivered, or sends the same money twice. The screen shows the
+  // number; this refuses regardless of what the screen showed.
+  //
+  // This first read only answers the common case early. It is NOT what makes
+  // the rule true: two requests (two operators, or a double submit under two
+  // bank references) can both read the same balance before either writes, and
+  // both pass. The re-read below, under a per-party lock, is the enforcement.
+  const balance = await readBalance();
+  if ((amountCents as number) > balance.readyCents) return notReady(balance);
+
+  /**
+   * Re-check and write under one lock per party, on BOTH rails, so a manual EFT
+   * and a transfer for the same merchant cannot race each other either. The
+   * second request waits here, then reads a balance that already includes the
+   * first one's payout (RECORDED or PENDING) and is refused if it no longer fits.
+   */
+  const payoutLock = `payout:${actor === "MERCHANT" ? "vendor" : "driver"}:${id}`;
+  const underLock = async <T>(write: () => Promise<T>) => {
+    try {
+      return await withAdvisoryLock(payoutLock, async () => {
+        const fresh = await readBalance();
+        if ((amountCents as number) > fresh.readyCents) return { ok: false as const, refused: notReady(fresh) };
+        return { ok: true as const, written: await write() };
+      });
+    } catch (err) {
+      if (!(err instanceof AdvisoryLockBusy)) throw err;
+      // Nothing was written by this request. Saying "try again" outright would
+      // invite a second payment; the operator should look first.
+      return {
+        ok: false as const,
+        refused: jsonError(
+          "Another payout to this account is being recorded right now. Refresh and check what is still owed before trying again.",
+          409,
+        ),
+      };
+    }
+  };
 
   if (rail === "MANUAL") {
     const reference = typeof body.reference === "string" ? body.reference.trim() : "";
     if (!reference) return jsonError("A manual payout needs the bank reference it was made under.", 400);
     try {
-      const payout = await recordPayout({
+      const outcome = await underLock(() => recordPayout({
         recipient: actor, ...where, amountCents: amountCents as number,
         reference, recordedById: operator, note: note || undefined,
-      });
-      return jsonCreated({ payout, rail: "MANUAL" });
+      }));
+      if (!outcome.ok) return outcome.refused;
+      return jsonCreated({ payout: outcome.written, rail: "MANUAL" });
     } catch (err) {
       if (err instanceof PayoutError) return jsonError(err.message, 400);
       throw err;
@@ -246,12 +282,17 @@ async function _post(req: Request) {
     return jsonError("This account has no bank details yet. Add them from the applicant's bank letter first.", 409);
   }
 
+  // Only the PENDING row is written under the lock. The provider call happens
+  // after it is released: the row already counts as in flight, so the balance
+  // the next request reads is right without holding a lock across a network call.
   let pending;
   try {
-    pending = await beginTransferPayout({
+    const outcome = await underLock(() => beginTransferPayout({
       recipient: actor, ...where, amountCents: amountCents as number,
       recipientCode: account.recipientCode, recordedById: operator, note: note || undefined,
-    });
+    }));
+    if (!outcome.ok) return outcome.refused;
+    pending = outcome.written;
   } catch (err) {
     if (err instanceof PayoutError) return jsonError(err.message, 409);
     throw err;
