@@ -27,7 +27,9 @@ export function POST() {
 /**
  * List bookings (enterprise-scoped):
  * - Admin (role ADMIN, ADMIN_EMAILS operator, or public-admin demo): all bookings (OTP stripped)
- * - Signed-in user: own bookings only (OTP kept for active handover)
+ * - Signed-in user: own bookings only, codes stripped too: the order's own
+ *   page (/api/bookings/[id]) gives the customer their handover code, and a
+ *   store order's pickup code is the store's, for the General, never theirs.
  * - Anonymous: empty list
  */
 export async function GET(req: Request) {
@@ -57,7 +59,7 @@ export async function GET(req: Request) {
 
     const bookings = await listBookings(take, {
       userId: identity.userId,
-      includeOtp: true,
+      includeOtp: false,
     });
     return jsonOk({ bookings, scope: "self" });
   } catch (err) {

@@ -85,7 +85,10 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
   await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId,cancelledBy:actor.role==="ADMIN"?"operator":"customer",refund:booking.paymentStatus==="PAID"});
   // Still a success: the order is cancelled. The customer is told the refund
   // is being followed up rather than shown an error that reads as "not cancelled".
-  return jsonOk({booking:await prisma.booking.findUnique({where:{id}}),...(refundFollowUp?{message:"Your order is cancelled. We could not confirm the refund just now; our team will follow it up."}:{})});
+  // The same view as the order's own page: a store order's pickup code is the
+  // store's, for the General, and never the customer's to see.
+  const after=await prisma.booking.findUnique({where:{id}});
+  return jsonOk({booking:after&&after.vendorId&&after.userId===actor.userId?{...after,pickupCode:undefined}:after,...(refundFollowUp?{message:"Your order is cancelled. We could not confirm the refund just now; our team will follow it up."}:{})});
  }catch(e){return jsonError(getErrorMessage(e,"We could not cancel that. Refresh and check its current status."),409);}
 }
 

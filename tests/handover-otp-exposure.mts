@@ -144,3 +144,18 @@ test("health does not publish a security claim nothing verifies", () => {
       + "so it cannot fail when the property does. Assert it in a test instead.");
   }
 });
+
+test("a customer's own orders list carries no codes; the order's page does", () => {
+  // The list was sent with both codes for every order. A store order's pickup
+  // code is the store's, for the General, and the order's own page already
+  // withheld it from the customer, so the list was the leak. Codes are for
+  // one order's page, never a list (the pilot's POPIA rule).
+  const route = readFileSync(new URL("../app/api/bookings/route.ts", import.meta.url), "utf8");
+  assert.ok(!/includeOtp:\s*true/.test(route), "/api/bookings lists a customer's orders with their codes");
+});
+
+test("cancelling a store order does not hand the customer the store's pickup code", () => {
+  const route = readFileSync(new URL("../app/api/bookings/[id]/cancel/route.ts", import.meta.url), "utf8");
+  const reply = route.slice(route.lastIndexOf("return jsonOk("));
+  assert.match(reply, /pickupCode:\s*undefined/, "the cancel reply returns the booking row with the store's code");
+});
