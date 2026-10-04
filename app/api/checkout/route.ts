@@ -137,7 +137,11 @@ const _post = async (req: Request) => {
         ? 404
         : message === "Already paid"
           ? 400
-          : 502;
+          // The order moved under the checkout (cancelled, credit applied):
+          // the customer refreshes and tries again. A conflict, not an outage.
+          : /^Order changed|changed while checkout was opening/.test(message)
+            ? 409
+            : 502;
     return NextResponse.json({ error: message }, { status });
   }
 }

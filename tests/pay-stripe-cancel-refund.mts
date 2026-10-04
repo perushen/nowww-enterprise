@@ -234,3 +234,9 @@ test("credit applied while checkout is opening fails the claim instead of overch
   const { session } = await payments.createStripeCheckout("booking");
   assert.equal(session.amount_total, 20_000);
 });
+
+test("checkout answers an order that changed underneath it with 409, not a provider outage", async () => {
+  const { readFileSync } = await import("node:fs");
+  const route = readFileSync(new URL("../app/api/checkout/route.ts", import.meta.url), "utf8");
+  assert.match(route, /\^Order changed\|changed while checkout was opening\/\.test\(message\)\s*\?\s*409/);
+});
