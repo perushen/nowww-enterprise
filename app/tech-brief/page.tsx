@@ -34,7 +34,7 @@ export default function TechBriefPage() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
+      <main id="main-content" className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
         <TechBriefView />
       </main>
     </div>

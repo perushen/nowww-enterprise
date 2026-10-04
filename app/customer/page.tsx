@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, Radio } from "lucide-react";
 import { PortalShell } from "@/components/portals/portal-shell";
-import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { StatusBadge, statusLabel } from "@/components/ui/status-badge";
+import { typeLabel } from "@/components/admin/labels";
 import { useSession, apiFetch } from "@/lib/store";
 import { formatZar } from "@/lib/utils";
 
@@ -237,21 +238,19 @@ function CustomerDashboard() {
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium">{b.type}</p>
+                      <p className="font-medium">{typeLabel(b.type)}</p>
                       <StatusBadge status={b.status} />
                     </div>
                     <p className="mt-1 text-xs text-muted">
-                      {b.paymentStatus || "UNPAID"} · {b.id.slice(0, 8)}…
+                      {statusLabel(b.paymentStatus || "UNPAID")} · Ref {b.id.slice(0, 8)}…
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-semibold tabular-nums text-primary">
                       {formatZar(b.total)}
                     </span>
-                    <Link href={`/track/${b.id}`}>
-                      <Button size="sm" variant="outline">
-                        Track live
-                      </Button>
+                    <Link href={`/track/${b.id}`} className={buttonClassName({ size: "sm", variant: "outline" })}>
+                      Track live
                     </Link>
                   </div>
                 </li>
@@ -260,7 +259,7 @@ function CustomerDashboard() {
           )}
           {liveTick > 0 && (
             <p className="mt-2 text-[10px] text-muted">
-              Synced live · poll {liveTick}
+              Synced live
             </p>
           )}
         </section>

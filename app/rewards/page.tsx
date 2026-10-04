@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Gift, Loader2, Share2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { AppShell } from "@/components/site/app-shell";
 import { apiFetch } from "@/lib/store";
 
@@ -106,28 +106,41 @@ export default function RewardsPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center text-muted">
-        <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading your rewards" />
-      </div>
+      <AppShell>
+        <main id="main-content" className="flex min-h-[60vh] items-center justify-center text-muted">
+          <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading your rewards" />
+        </main>
+      </AppShell>
     );
   }
 
   if (signedOut) {
     return (
-      <div className="card-surface m-4 space-y-3 p-6 text-center">
-        <p className="text-sm text-muted">Sign in to see your rewards.</p>
-        <Link href="/auth/sign-in"><Button size="sm">Sign in</Button></Link>
-      </div>
+      <AppShell>
+        <main id="main-content" className="mx-auto w-full max-w-2xl px-4 pb-28 pt-6">
+          <div className="card-surface space-y-3 p-6 text-center">
+            <h1 className="text-2xl font-semibold tracking-tight">Rewards</h1>
+            <p className="text-sm text-muted">Sign in to see your rewards.</p>
+            <Link href="/auth/sign-in?next=%2Frewards" className={buttonClassName({ size: "sm" })}>Sign in</Link>
+          </div>
+        </main>
+      </AppShell>
     );
   }
 
   if (!data) {
-    return <p className="m-4 rounded-xl border border-danger/40 bg-danger/[0.06] p-4 text-sm text-danger" role="alert">{error}</p>;
+    return (
+      <AppShell>
+        <main id="main-content" className="mx-auto w-full max-w-2xl px-4 pb-28 pt-6">
+          <p className="rounded-xl border border-danger/40 bg-danger/[0.06] p-4 text-sm text-danger" role="alert">{error}</p>
+        </main>
+      </AppShell>
+    );
   }
 
   return (
     <AppShell>
-    <div className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-28 pt-6">
+    <main id="main-content" className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-28 pt-6">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Rewards</h1>
         <p className="text-sm text-muted">
@@ -295,7 +308,7 @@ export default function RewardsPage() {
         </ul>
         <p className="pt-1 font-mono text-[0.65rem] text-muted">{data.terms.version}</p>
       </section>
-    </div>
+    </main>
     </AppShell>
   );
 }

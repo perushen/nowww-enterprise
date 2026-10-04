@@ -4,7 +4,7 @@ import { apiFetch } from "@/lib/store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Bell, BellOff, Loader2, Send, ShieldAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 
 /**
  * One conversation, built for a phone at a closed gate.
@@ -221,7 +221,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     return (
       <div className="card-surface m-4 space-y-3 p-6 text-center">
         <p className="text-sm text-muted">Sign in to read your messages.</p>
-        <Link href="/auth/sign-in"><Button size="sm">Sign in</Button></Link>
+        <Link href="/auth/sign-in" className={buttonClassName({ size: "sm" })}>Sign in</Link>
       </div>
     );
   }
@@ -234,8 +234,8 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
           Chats belong to an order and close after it finishes. Support can still help you.
         </p>
         <div className="flex justify-center gap-2">
-          <Link href="/chat"><Button variant="outline" size="sm">All messages</Button></Link>
-          <Link href="/support"><Button size="sm">Support</Button></Link>
+          <Link href="/chat" className={buttonClassName({ variant: "outline", size: "sm" })}>All messages</Link>
+          <Link href="/support" className={buttonClassName({ size: "sm" })}>Support</Link>
         </div>
       </div>
     );
@@ -367,7 +367,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
           <p className="rounded-xl border border-foreground/10 bg-foreground/[0.04] p-3 text-xs text-muted" role="status">
             {conversation.reason ?? "This chat is closed."}
           </p>
-          <Link href="/support"><Button variant="outline" size="sm" className="w-full">Open a support case</Button></Link>
+          <Link href="/support" className={buttonClassName({ variant: "outline", size: "sm", className: "w-full" })}>Open a support case</Link>
         </div>
       )}
 
