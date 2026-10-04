@@ -336,3 +336,18 @@ test("a voice note is answered, with the emergency numbers, and not sent to Noah
   const again = await handleWhatsAppTurn(note("wamid.v2"), registry, ask);
   assert.equal(again.text, "");
 });
+
+test("the message allowance is counted in the shared store, by a hash of the number", async () => {
+  // In-process counters reset whenever a delivery lands on another server
+  // instance, so a flood (or a link-code guesser) could start again at zero.
+  reset();
+  await handleWhatsAppTurn(msg("bread", "wamid.shared-1"), ask);
+  const keys = [...counters.keys()].filter((k) => k.startsWith("whatsapp:"));
+  assert.equal(keys.length, 1, "the allowance is not in the shared counter");
+  assert.ok(!keys[0].includes(NUMBER), "a counter row holds the phone number");
+  // Another instance has already used up this number's allowance.
+  counters.set(keys[0], 10_000);
+  const turn = await handleWhatsAppTurn(msg("milk", "wamid.shared-2"), ask);
+  assert.match(turn.text, /faster than I can answer/);
+  assert.ok([...counters.keys()].every((k) => !k.includes(NUMBER)), "no counter key may carry the number");
+});
