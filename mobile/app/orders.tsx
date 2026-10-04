@@ -164,7 +164,7 @@ export default function OrdersScreen() {
               <Text style={styles.status}>{customerOrderLine(item)}</Text>
               {item.status === "CANCELLED" && (item.paymentStatus === "PAID" || item.paymentStatus === "REFUNDED") ? (
                 <Text style={styles.sub}>
-                  {item.paymentStatus === "REFUNDED" ? "Refund sent to your bank." : "Refund requested."} Your bank decides when it shows.
+                  {item.paymentStatus === "REFUNDED" ? "Refund sent to your bank. Your bank decides when it shows." : "We're arranging your refund."}
                 </Text>
               ) : null}
               <Text style={styles.meta}>

@@ -446,7 +446,7 @@ export default function TrackPage() {
                   {paidThenCancelled && (
                     <div className="mt-3 text-sm">
                       <p className="font-medium">
-                        {booking.paymentStatus === "REFUNDED" ? "Refund sent to your bank" : "Refund requested"}
+                        {booking.paymentStatus === "REFUNDED" ? "Refund sent to your bank" : "We're arranging your refund"}
                       </p>
                       <p className="mt-1 text-muted">
                         Your bank decides when it shows on your statement; this can take several business days.

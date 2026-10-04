@@ -287,11 +287,11 @@ export default function TrackScreen() {
             {booking.status === "CANCELLED" ? (
               <>
                 <Text style={styles.error}>This order was cancelled.</Text>
-                {/* Requested is not received: only the bank knows when the money appears. */}
+                {/* Not "requested": a request can fail and wait on an operator, and "arranging" stays true. Sent is not received: only the bank knows when the money appears. */}
                 {paidThenCancelled ? (
                   <>
                     <Text style={styles.bodyStrong}>
-                      {booking.paymentStatus === "REFUNDED" ? "Refund sent to your bank" : "Refund requested"}
+                      {booking.paymentStatus === "REFUNDED" ? "Refund sent to your bank" : "We're arranging your refund"}
                     </Text>
                     <Text style={styles.sub}>
                       Your bank decides when it shows on your statement; this can take several business days.
