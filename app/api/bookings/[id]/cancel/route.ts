@@ -8,6 +8,14 @@ import { enforceShared } from "@/lib/rate-limit-store";
 import { logError } from "@/lib/observability";
 export const runtime="nodejs";
 
+/** What a customer is told when their order is past the point of cancelling here. */
+const STARTED_MESSAGE="The store has already started on this order, so it can't be cancelled here. Contact support and we'll sort it out with you.";
+
+/** A store order the store has begun preparing, or that a General has taken. Rides are not affected. */
+function storeHasStarted(b:{vendorId:string|null;merchantStatus:string|null;status:string}){
+ return Boolean(b.vendorId)&&(b.merchantStatus==="PREPARING"||b.merchantStatus==="READY"||b.status==="ASSIGNED");
+}
+
 /**
  * Cancelling reaches the payment provider: it expires a checkout session and,
  * on a paid order, asks for a refund. Those are billed calls to somebody else's
@@ -22,6 +30,12 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
  const booking=await prisma.booking.findUnique({where:{id}});
  if(!booking||(booking.userId!==actor.userId&&actor.role!=="ADMIN"))return jsonError("Booking not found",404);
  if(!["PENDING","ASSIGNED","CANCELLED"].includes(booking.status))return jsonError("Contact support for a trip or handover already in progress",409);
+ // Once the store has started on an order, or a General has taken it, a
+ // customer's cancel goes to an operator rather than straight to a refund: the
+ // store has spent the stock and the General the trip (owner decision). An
+ // operator can still cancel here, and with /api/admin/bookings/[id]/cancel at
+ // any stage.
+ if(actor.role!=="ADMIN"&&booking.status!=="CANCELLED"&&storeHasStarted(booking))return jsonError(STARTED_MESSAGE,409);
  try{
   if(booking.stripeSessionId&&booking.paymentStatus==="PENDING"){
    const session=await getStripe().checkout.sessions.retrieve(booking.stripeSessionId);
@@ -29,7 +43,7 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
    if(session.status==="open")await getStripe().checkout.sessions.expire(session.id);
   }
   if(booking.status!=="CANCELLED")await prisma.$transaction(async tx=>{
-   const changed=await tx.booking.updateMany({where:{id,userId:booking.userId,status:booking.status,driverId:booking.driverId,paymentStatus:booking.paymentStatus},data:{status:"CANCELLED",dispatchReady:false,lifecycleUpdatedAt:new Date()}});
+   const changed=await tx.booking.updateMany({where:{id,userId:booking.userId,status:booking.status,driverId:booking.driverId,paymentStatus:booking.paymentStatus,merchantStatus:booking.merchantStatus},data:{status:"CANCELLED",dispatchReady:false,lifecycleUpdatedAt:new Date()}});
    if(!changed.count)throw new Error("Order status changed. Refresh before cancelling.");
    if(booking.driverId)await tx.driver.update({where:{id:booking.driverId},data:{status:"ONLINE"}});
   });

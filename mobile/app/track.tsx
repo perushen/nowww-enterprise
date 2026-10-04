@@ -184,7 +184,12 @@ export default function TrackScreen() {
   const stepIndex = booking ? Math.max(0, steps.findIndex((s) => s.key === booking.status)) : 0;
   const unpaid = !booking?.paymentStatus || booking.paymentStatus === "UNPAID" || booking.paymentStatus === "FAILED";
   const canPay = booking && !ended && booking.paymentStatus !== "REFUNDED" && (unpaid || booking.paymentStatus === "PENDING");
-  const canCancel = booking && ["PENDING", "ASSIGNED"].includes(booking.status);
+  // Once the store has started on it, or a General has taken it, cancelling
+  // goes through support (the server refuses it here): no button that can
+  // only fail.
+  const storeStarted = Boolean(booking?.vendorId) &&
+    (booking?.merchantStatus === "PREPARING" || booking?.merchantStatus === "READY" || booking?.status === "ASSIGNED");
+  const canCancel = booking && ["PENDING", "ASSIGNED"].includes(booking.status) && !storeStarted;
   const showCode = Boolean(booking?.otpCode) && booking?.paymentStatus === "PAID" && !isCollection && !booking?.otpVerified && !ended;
   const readyToCollect = isCollection && booking?.status === "ARRIVED" && booking.paymentStatus === "PAID";
   const paidThenCancelled = booking?.status === "CANCELLED" && (booking.paymentStatus === "PAID" || booking.paymentStatus === "REFUNDED");
