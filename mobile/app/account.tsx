@@ -6,7 +6,7 @@ import {
 import { router, useFocusEffect } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { currentSession, signIn, signOut, supabaseConfigured } from "../src/session";
-import { API_BASE } from "../src/api";
+import { whoAmI } from "../src/api";
 import { registerForPush, unregisterPush, type PushAudience } from "../src/push";
 
 /** Which kind of device this is registered as, from the server's role. */
@@ -49,18 +49,15 @@ export default function AccountScreen() {
       setSignedIn(Boolean(session));
       if (!session) { setProfile(null); return null; }
       // The server decides who this token belongs to. Nothing about the
-      // account is read from the token here.
-      const res = await fetch(`${API_BASE}/api/auth/sync`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ email: session.user.email }),
-      });
-      const data = res.ok ? await res.json().catch(() => null) : null;
-      setProfile(data?.user ?? null);
-      return data?.user ?? null;
+      // account is read from the token here. /api/me, because it reads the
+      // app's bearer token; the auth sync route reads only a browser's cookies and
+      // answered every app sign-in with 401, so the screen never knew the
+      // person's name or role and a store's or General's phone was
+      // registered for push as a customer's.
+      const { user } = await whoAmI();
+      const signedInAs = { name: user.name ?? undefined, email: user.email ?? undefined, role: user.role };
+      setProfile(signedInAs);
+      return signedInAs;
     } catch {
       // A failure to load the profile is not a failure to be signed in.
       setProfile(null);

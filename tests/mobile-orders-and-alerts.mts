@@ -70,3 +70,13 @@ test("no screen offers to order from a pilot proposal or at an unconfirmed price
   const plan = read("../mobile/src/MealPlanView.tsx");
   assert.match(plan, /!i\.indicative/, "a plan prices items whose price the store has not confirmed");
 });
+
+test("the app's account screen loads the profile from a route that reads its token", () => {
+  const account = readFileSync(new URL("../mobile/app/account.tsx", import.meta.url), "utf8");
+  // /api/auth/sync reads only a browser's cookies, so every app sign-in got
+  // 401 there: no name, no role, and push registered as a customer's.
+  assert.ok(!account.includes("/api/auth/sync"), "the app must not load its profile from the cookie-only sync route");
+  assert.match(account, /whoAmI\(\)/);
+  const me = readFileSync(new URL("../app/api/me/route.ts", import.meta.url), "utf8");
+  assert.match(me, /resolveIdentity\(req\)/, "/api/me must resolve the bearer token the app sends");
+});

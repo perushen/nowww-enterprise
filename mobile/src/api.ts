@@ -596,7 +596,7 @@ export async function markNotificationRead(id: string) {
 
 /** Who is signed in, as the server knows them: the role decides where an alert leads. */
 export async function whoAmI() {
-  return request<{ user: { id: string; name?: string | null; role: string } }>("/api/me");
+  return request<{ user: { id: string; name?: string | null; email?: string | null; role: string } }>("/api/me");
 }
 
 /** Reward credit, as the platform accounts for it. */
