@@ -9,7 +9,7 @@ import { ApiError, driverApi, type DispatchVisibility, type DriverProfile, type 
 import { currentSession, signIn, signOut } from "../src/session";
 import { registerForPush } from "../src/push";
 import {
-  currentPosition, prepareTracking, reconsiderBackground, startTracking, stopTracking, reportPosition, REPORT_INTERVAL_MS,
+  currentPosition, prepareTracking, reconsiderBackground, sendFreshFix, startTracking, stopTracking, reportPosition, REPORT_INTERVAL_MS,
 } from "../src/location";
 import { BackgroundLocationDisclosure } from "../src/BackgroundLocationDisclosure";
 
@@ -114,7 +114,11 @@ export default function DriverScreen() {
   // one sent on going online: 90 s later dispatch stopped seeing the driver
   // while this screen still said "Online".
   useEffect(() => {
-    if (!signedIn || driver?.status !== "ONLINE") return;
+    // BUSY too: on a job is exactly when the customer watches the map and
+    // the server checks the General is at the pickup and the door. Only
+    // ONLINE used to count, so without "Always" location nothing was sent
+    // for the whole job.
+    if (!signedIn || (driver?.status !== "ONLINE" && driver?.status !== "BUSY")) return;
     const report = () => {
       if (AppState.currentState !== "active") return;
       void currentPosition().then(reportPosition).catch(() => undefined);
@@ -251,13 +255,10 @@ export default function DriverScreen() {
     setError(null);
     try {
       const code = otp[job.id]?.trim();
+      // Before, not after: the server checks these against a fresh position.
+      if (action === "start" || action === "arrive" || action === "complete") await sendFreshFix();
       await driverApi.act(job.id, action, code || undefined);
       setOtp((o) => ({ ...o, [job.id]: "" }));
-      // While the app is open a foreground fix keeps the customer's map moving.
-      if (action === "start" || action === "arrive") {
-        const coords = await currentPosition().catch(() => null);
-        if (coords) await reportPosition(coords);
-      }
       await load();
       if (action === "complete") await loadEarnings();
     } catch (e) {

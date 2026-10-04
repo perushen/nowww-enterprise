@@ -183,6 +183,22 @@ export async function stopTracking() {
   if (running) await Location.stopLocationUpdatesAsync(LOCATION_TASK);
 }
 
+/**
+ * A fix sent now, before an action the server checks against where the
+ * General is: confirming pickup, arriving, handing over. The server refuses
+ * those on a stale position ("Update GPS at the pickup..."), and the beat may
+ * be up to 20 s old, so the website sends one first and so does this. Capped
+ * at 5 s: a General at the door should not wait on a slow GPS, and if no fix
+ * comes the server's own answer says what to do.
+ */
+export async function sendFreshFix() {
+  const fix = await Promise.race([
+    currentPosition().catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 5_000)),
+  ]);
+  if (fix) await reportPosition(fix);
+}
+
 /** One immediate fix, for going online or refreshing while the app is open. */
 export async function currentPosition() {
   const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
