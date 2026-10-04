@@ -215,9 +215,10 @@ try {
   eq("the same credit cannot be promised to a second order", raced.ok, false);
 
   // ------------------------------------------------- settlement and the ledger
+  // A live provider: a demo settlement is test money, which earns no rewards.
   await prisma.booking.update({
     where: { id: booking.id },
-    data: { paymentStatus: "PAID", paidAt: new Date(), merchantStatus: "PENDING", paymentProvider: "demo" },
+    data: { paymentStatus: "PAID", paidAt: new Date(), merchantStatus: "PENDING", paymentProvider: "stripe" },
   });
   await rewards.commitReservation(booking.id);
   const settled = await ledger.postSettlement(booking.id);
