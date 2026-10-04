@@ -25,7 +25,7 @@ function placed(createdAt: string) {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
-  return new Date(createdAt).toLocaleDateString();
+  return new Date(createdAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export default function OrdersScreen() {

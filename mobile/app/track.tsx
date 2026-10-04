@@ -242,7 +242,7 @@ export default function TrackScreen() {
             <Text style={styles.headline} accessibilityLiveRegion="polite">{customerOrderLine(booking)}</Text>
             {booking.vendor?.businessName ? <Text style={styles.sub}>{booking.vendor.businessName}</Text> : null}
             <Text style={styles.total}>R {Number(booking.total).toFixed(2)}</Text>
-            <Text style={styles.meta}>Ref {booking.id.slice(0, 10)} · {new Date(booking.createdAt).toLocaleString()}</Text>
+            <Text style={styles.meta}>Ref {booking.id.slice(0, 10)} · {new Date(booking.createdAt).toLocaleString("en-ZA", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</Text>
           </View>
 
           {/* The server decides this, from the window its own follow-up uses. */}

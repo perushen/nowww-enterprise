@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 /**
@@ -79,4 +79,16 @@ test("the app's account screen loads the profile from a route that reads its tok
   assert.match(account, /whoAmI\(\)/);
   const me = readFileSync(new URL("../app/api/me/route.ts", import.meta.url), "utf8");
   assert.match(me, /resolveIdentity\(req\)/, "/api/me must resolve the bearer token the app sends");
+});
+
+test("the app writes dates the South African way, never the device default", () => {
+  // A bare toLocaleString() follows the device or browser: an order placed on
+  // 4 October showed as "10/4/2026", which reads as 10 April here.
+  for (const dir of ["../mobile/app/", "../mobile/src/"]) {
+    const url = new URL(dir, import.meta.url);
+    for (const file of readdirSync(url).filter((f) => /\.tsx?$/.test(f))) {
+      const source = readFileSync(new URL(file, url), "utf8");
+      assert.ok(!/toLocale(Date|Time)?String\(\)/.test(source), `${dir}${file} formats a date in the device's locale`);
+    }
+  }
 });
