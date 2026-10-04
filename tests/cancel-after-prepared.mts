@@ -80,3 +80,27 @@ test("the order pages offer no Cancel once the store has started", async () => {
     assert.match(page, /const canCancel = booking && \["PENDING", "ASSIGNED"\]\.includes\(booking\.status\) && !storeStarted;/, path);
   }
 });
+
+const postWith = (who: string, body: unknown) => cancel.POST(
+  new Request("https://nowww.invalid/api/bookings/b1/cancel", { method: "POST", headers: { "x-nowww-user-id": who, "content-type": "application/json" }, body: JSON.stringify(body) }),
+  { params: Promise.resolve({ id: "b1" }) },
+);
+
+test("an operator can end a trip stuck after pickup, with a reason", async () => {
+  // Nothing could cancel an IN_PROGRESS or ARRIVED order: it sat paid forever
+  // and kept the General BUSY (payments and dispatch review, F7).
+  for (const status of ["IN_PROGRESS", "ARRIVED"]) {
+    booking = order({ status, merchantStatus: "READY", driverId: "drv", paymentStatus: "UNPAID" }); cancelled = 0;
+    assert.equal((await postWith("operator", {})).status, 400, `${status} without a reason`);
+    assert.equal(cancelled, 0);
+    const res = await postWith("operator", { reason: "General unreachable for an hour" });
+    assert.equal(res.status, 200, `${status}: ${JSON.stringify(await res.clone().json())}`);
+    assert.equal(cancelled, 1);
+  }
+});
+
+test("a customer still cannot cancel a trip under way", async () => {
+  booking = order({ status: "IN_PROGRESS", merchantStatus: "READY", driverId: "drv" }); cancelled = 0;
+  assert.equal((await postWith("customer", { reason: "changed my mind" })).status, 409);
+  assert.equal(cancelled, 0);
+});

@@ -6,6 +6,7 @@ import { recordBookingEvent } from "@/lib/booking-events";
 import { observed } from "@/lib/observed-route";
 import { enforceShared } from "@/lib/rate-limit-store";
 import { logError } from "@/lib/observability";
+import { getAdminSession } from "@/lib/auth/admin";
 export const runtime="nodejs";
 
 /** What a customer is told when their order is past the point of cancelling here. */
@@ -27,15 +28,28 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
  const limited=await enforceShared(req,"checkout",actor.userId);
  if(limited)return limited;
  const {id}=await params;
+ // An operator is decided as the operator desk decides it: the ADMIN role, or
+ // an address in ADMIN_EMAILS (a production operator's role may still be USER).
+ // Not the local demo's open admin ("public_admin"): there every visitor
+ // passes the admin check, and a customer must never get an operator's powers.
+ const operator=actor.role==="ADMIN"||await (async()=>{const s=await getAdminSession(req);return s.ok&&s.reason!=="public_admin";})();
  const booking=await prisma.booking.findUnique({where:{id}});
- if(!booking||(booking.userId!==actor.userId&&actor.role!=="ADMIN"))return jsonError("Booking not found",404);
- if(!["PENDING","ASSIGNED","CANCELLED"].includes(booking.status))return jsonError("Contact support for a trip or handover already in progress",409);
+ if(!booking||(booking.userId!==actor.userId&&!operator))return jsonError("Booking not found",404);
+ // An operator can also end a trip that is stuck after pickup (a General gone
+ // quiet, a customer who cannot give the code), which nothing else could: it
+ // sat paid forever and kept the General BUSY. With a written reason, kept on
+ // the order's audit trail (owner decision).
+ const midTrip=["IN_PROGRESS","ARRIVED"].includes(booking.status);
+ if(!["PENDING","ASSIGNED","CANCELLED"].includes(booking.status)&&!(operator&&midTrip))return jsonError("Contact support for a trip or handover already in progress",409);
+ const body=await req.json().catch(()=>({})) as {reason?:unknown};
+ const reason=typeof body?.reason==="string"?body.reason.trim().slice(0,300):"";
+ if(operator&&midTrip&&reason.length<3)return jsonError("Give a reason for cancelling a trip that is under way.",400);
  // Once the store has started on an order, or a General has taken it, a
  // customer's cancel goes to an operator rather than straight to a refund: the
  // store has spent the stock and the General the trip (owner decision). An
  // operator can still cancel here, and with /api/admin/bookings/[id]/cancel at
  // any stage.
- if(actor.role!=="ADMIN"&&booking.status!=="CANCELLED"&&storeHasStarted(booking))return jsonError(STARTED_MESSAGE,409);
+ if(!operator&&booking.status!=="CANCELLED"&&storeHasStarted(booking))return jsonError(STARTED_MESSAGE,409);
  try{
   if(booking.stripeSessionId&&booking.paymentStatus==="PENDING"){
    const session=await getStripe().checkout.sessions.retrieve(booking.stripeSessionId);
@@ -47,8 +61,8 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
    if(!changed.count)throw new Error("Order status changed. Refresh before cancelling.");
    if(booking.driverId)await tx.driver.update({where:{id:booking.driverId},data:{status:"ONLINE"}});
   });
-  const actorType=actor.role==="ADMIN"?"OPERATOR":"CUSTOMER";
-  if(booking.status!=="CANCELLED")await recordBookingEvent({bookingId:id,event:"CANCELLED",actorType,actorId:actor.userId,previousState:booking.status,nextState:"CANCELLED",metadata:{hadDriver:Boolean(booking.driverId),paymentStatus:booking.paymentStatus}});
+  const actorType=operator?"OPERATOR":"CUSTOMER";
+  if(booking.status!=="CANCELLED")await recordBookingEvent({bookingId:id,event:"CANCELLED",actorType,actorId:actor.userId,previousState:booking.status,nextState:"CANCELLED",metadata:{hadDriver:Boolean(booking.driverId),paymentStatus:booking.paymentStatus,...(reason?{reason}:{})}});
   // The order is already CANCELLED by this point. A refund request that throws
   // (the provider down, a reference missing) used to abort the whole route, so
   // the General kept driving to a cancelled job, the chat stayed open and nobody
@@ -97,14 +111,14 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
   // vanished from their screen on the way to the store.
   // Only on the cancellation itself: a retry of one already cancelled tells nobody twice.
   const driverUserId=booking.driverId&&booking.status!=="CANCELLED"?(await prisma.driver.findUnique({where:{id:booking.driverId},select:{userId:true}}))?.userId:undefined;
-  await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId,cancelledBy:actor.role==="ADMIN"?"operator":"customer",refund:booking.paymentStatus==="PAID"});
+  await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId,cancelledBy:operator?"operator":"customer",refund:booking.paymentStatus==="PAID"});
   // Still a success: the order is cancelled. The customer is told the refund
   // is being followed up rather than shown an error that reads as "not cancelled".
   // The same view as the order's own page: a store order's pickup code is the
   // store's, for the General, and never the customer's to see.
   const after=await prisma.booking.findUnique({where:{id}});
   // Nor the payment provider's references: those are the operator's.
-  const owner=after&&after.userId===actor.userId&&actor.role!=="ADMIN";
+  const owner=after&&after.userId===actor.userId&&!operator;
   return jsonOk({booking:owner?{...after,...(after.vendorId?{pickupCode:undefined}:{}),stripeSessionId:undefined,stripePaymentIntentId:undefined,ozowTransactionId:undefined,ozowReference:undefined}:after,...(refundFollowUp?{message:"Your order is cancelled. We could not confirm the refund just now; our team will follow it up."}:{})});
  }catch(e){return jsonError(getErrorMessage(e,"We could not cancel that. Refresh and check its current status."),409);}
 }
