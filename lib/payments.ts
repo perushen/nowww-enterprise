@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { appUrl, hasStripe, hasPaystack, paymentProvider } from "@/lib/env";
+import { logError } from "@/lib/observability";
 
 export type PaymentProvider = "stripe" | "paystack" | "demo" | "auto";
 
@@ -101,7 +102,7 @@ export async function markBookingPaid(opts: {
       const { postSettlement } = await import("@/lib/ledger");
       await postSettlement(updated.id);
     } catch (e) {
-      console.error("[markBookingPaid.ledger]", e);
+      logError("[markBookingPaid.ledger]", e);
     }
   }
 
@@ -127,7 +128,7 @@ export async function markBookingPaid(opts: {
       },
     });
   } catch (e) {
-    console.error("[markBookingPaid.event]", e);
+    logError("[markBookingPaid.event]", e);
   }
 
   if (updated.status === "CANCELLED") return updated;
@@ -144,7 +145,7 @@ export async function markBookingPaid(opts: {
       commerce: updated.aiAgentLog,
     });
   } catch (e) {
-    console.error("[markBookingPaid.notify]", e);
+    logError("[markBookingPaid.notify]", e);
   }
 
   // The credit that was committed to this order has now actually been spent.
@@ -156,7 +157,7 @@ export async function markBookingPaid(opts: {
       const { commitReservation } = await import("@/lib/rewards/ledger");
       await commitReservation(updated.id);
     } catch (e) {
-      console.error("[markBookingPaid.credit]", e);
+      logError("[markBookingPaid.credit]", e);
     }
   }
 
@@ -168,7 +169,7 @@ export async function markBookingPaid(opts: {
       const { openMerchantChat } = await import("@/lib/chat-lifecycle");
       await openMerchantChat(updated.id);
     } catch (e) {
-      console.error("[markBookingPaid.chat]", e);
+      logError("[markBookingPaid.chat]", e);
     }
   }
 
@@ -207,7 +208,7 @@ export async function markBookingPaid(opts: {
         href: "/orders",
       });
     } catch (e) {
-      console.error("[markBookingPaymentFailed.notify]", e);
+      logError("[markBookingPaymentFailed.notify]", e);
     }
   }
 
@@ -572,7 +573,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<EventOutco
         const { postFullRefundReversal } = await import("@/lib/ledger");
         await postFullRefundReversal(booking.id, "Full refund returned to the customer");
       } catch (e) {
-        console.error("[charge.refunded.ledger]", e);
+        logError("[charge.refunded.ledger]", e);
       }
       const { recordBookingEvent } = await import("@/lib/booking-events");
       await recordBookingEvent({

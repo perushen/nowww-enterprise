@@ -9,6 +9,7 @@ import {
   type ChatBooking,
 } from "@/lib/chat";
 import type { ConversationKind } from "@prisma/client";
+import { logError } from "@/lib/observability";
 
 /**
  * Where chat joins the lifecycle.
@@ -54,7 +55,7 @@ async function open(bookingId: string, kind: ConversationKind, greeting: string)
     }
     return conversation;
   } catch (e) {
-    console.error("[chat.open]", kind, bookingId, e);
+    logError("[chat.open]", e, kind, bookingId);
     return null;
   }
 }
@@ -112,7 +113,7 @@ export async function driverLeftChat(bookingId: string) {
       "This General released the job. We are finding another one — the new General will pick up the conversation from here.",
     );
   } catch (e) {
-    console.error("[chat.driverLeft]", bookingId, e);
+    logError("[chat.driverLeft]", e, bookingId);
   }
 }
 
@@ -136,7 +137,7 @@ export async function closeChatsForBooking(bookingId: string, reason: string) {
     }
     return closed;
   } catch (e) {
-    console.error("[chat.close]", bookingId, e);
+    logError("[chat.close]", e, bookingId);
     return 0;
   }
 }

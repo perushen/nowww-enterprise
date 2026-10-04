@@ -5,6 +5,7 @@ import { nearPickup } from "@/lib/dispatch";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { ServiceType } from "@/lib/service-types";
+import { logError } from "@/lib/observability";
 
  type NotifyInput = {
   userId: string;
@@ -57,7 +58,7 @@ function sendSoon(queued: number) {
   try {
     after(async () => {
       flushPending = false;
-      try { await flushDeliveries(); } catch (e) { console.error("[notify send]", e); }
+      try { await flushDeliveries(); } catch (e) { logError("[notify send]", e); }
     });
     flushPending = true;
   } catch {

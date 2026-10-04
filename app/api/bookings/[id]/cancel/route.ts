@@ -5,6 +5,7 @@ import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { observed } from "@/lib/observed-route";
 import { enforceShared } from "@/lib/rate-limit-store";
+import { logError } from "@/lib/observability";
 export const runtime="nodejs";
 
 /**
@@ -53,7 +54,7 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
    const refund=await getStripe().refunds.create({payment_intent:booking.stripePaymentIntentId},{idempotencyKey:"cancel:"+id});
    await prisma.booking.updateMany({where:{id,paymentStatus:"PAID"},data:{...(refund.status==="succeeded"?{paymentStatus:"REFUNDED"}:{}),aiAgentLog:{...base,refund:{id:refund.id,status:refund.status||"pending"}}}});
    if(refund.status==="succeeded"){
-    try{const {postFullRefundReversal}=await import("@/lib/ledger");await postFullRefundReversal(id,"Cancellation refund");}catch(e){console.error("[cancel.ledger]",e);}
+    try{const {postFullRefundReversal}=await import("@/lib/ledger");await postFullRefundReversal(id,"Cancellation refund");}catch(e){logError("[cancel.ledger]", e);}
     await recordBookingEvent({bookingId:id,event:"REFUND_SUCCEEDED",actorType:"PROVIDER",actorId:refund.id,previousState:"PAID",nextState:"REFUNDED"});
    } else {
     // Not succeeded is not failed: a pending refund still needs an operator to watch it.
@@ -73,7 +74,7 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
     const {releaseReservation}=await import("@/lib/rewards/ledger");
     await releaseReservation(id,"Order cancelled before payment");
     await prisma.booking.updateMany({where:{id,paymentStatus:{not:"PAID"}},data:{creditAppliedCents:0}});
-   }catch(e){console.error("[cancel.credit]",e);}
+   }catch(e){logError("[cancel.credit]", e);}
   }
   const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
   await closeChatsForBooking(id,"order cancelled");

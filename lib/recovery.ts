@@ -7,6 +7,7 @@ import { recordBookingEvent } from "@/lib/booking-events";
 import { postFullRefundReversal } from "@/lib/ledger";
 import { notifyCustomer, createNotification, notifyOperators } from "@/lib/notifications";
 import { flushDeliveries } from "@/lib/push/queue";
+import { logError } from "@/lib/observability";
 
 /**
  * The scheduled sweep.
@@ -118,7 +119,7 @@ async function failDispatch(booking: {
       data: { bookingId: booking.id, href: "/admin/operations" },
     });
   } catch (e) {
-    console.error("[recovery.dispatchFailed.notify]", e);
+    logError("[recovery.dispatchFailed.notify]", e);
   }
 
   await requestRefund(booking.id, booking.stripePaymentIntentId, "dispatch failure");
@@ -177,7 +178,7 @@ async function failDispatch(booking: {
     try {
       await postFullRefundReversal(bookingId, `Refund after ${reason}`);
     } catch (e) {
-      console.error("[recovery.refund.ledger]", e);
+      logError("[recovery.refund.ledger]", e);
     }
     await recordBookingEvent({
       bookingId, event: "REFUND_SUCCEEDED", actorType: "PROVIDER", actorId: refund.id,
@@ -357,7 +358,7 @@ async function flagMerchantTimeouts(take = 50) {
         type: "MERCHANT_OVERDUE",
       });
     } catch (e) {
-      console.error("[recovery.merchantOverdue.notify]", e);
+      logError("[recovery.merchantOverdue.notify]", e);
     }
     await recordBookingEvent({
       bookingId: booking.id,

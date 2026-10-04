@@ -12,6 +12,7 @@ import { recordBookingEvent } from "@/lib/booking-events";
 import { mayClaim,settleOffersOnClaim,rejectOffer,liveOffers } from "@/lib/dispatch-offers";
 import { pilotConfig } from "@/lib/pilot-config";
 import { enforce } from "@/lib/rate-limit";
+import { logError } from "@/lib/observability";
 export const runtime="nodejs";
 export async function GET(req:Request){
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);if(!requireRole(actor,["DRIVER"]))return jsonError("Drivers only",403);
@@ -123,7 +124,7 @@ export async function POST(req:Request){
   // A ledger failure never reverses a completed handover; reconciliation reports it.
   if(action==="complete"){
     try{const {postCompletion}=await import("@/lib/ledger");await postCompletion(booking.id,driver.id);}
-    catch(e){console.error("[drivers.jobs.ledger]",e);}
+    catch(e){logError("[drivers.jobs.ledger]", e);}
     // The handover happened, so the thread starts its support window.
     const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
     await closeChatsForBooking(booking.id,"delivery completed");
@@ -131,7 +132,7 @@ export async function POST(req:Request){
     // that never arrives should not earn anything. A reward failure never stops an
     // order closing, and every grant is idempotent so the next run picks it up.
     try{const {earnOnCompletion}=await import("@/lib/rewards/earn");await earnOnCompletion(booking.id);}
-    catch(e){console.error("[drivers.jobs.rewards]",e);}
+    catch(e){logError("[drivers.jobs.rewards]", e);}
   }
   await notifyBookingLifecycle({userId:booking.userId,bookingId:booking.id,event:status,driverName:driver.user.name,bookingType:booking.type});
   return jsonOk({booking:assignedJobForDriver(updated),action});
