@@ -21,6 +21,22 @@ import { SAFETY_NOTICE } from "../src/safety";
  * the ones the server accepts, and the failure would look like a bug in the
  * customer's phone rather than a mismatch.
  */
+/**
+ * A case's status in words. It was the enum lower-cased, so a case waiting on
+ * the customer read "WAITING_ON_CUSTOMER" (the style upper-cases it).
+ */
+const CASE_STATUS: Record<string, string> = {
+  OPEN: "Open",
+  IN_PROGRESS: "In progress",
+  WAITING_ON_CUSTOMER: "Needs your reply",
+  RESOLVED: "Resolved",
+  CLOSED: "Closed",
+};
+
+function caseStatus(status: string) {
+  return CASE_STATUS[status] ?? status.replace(/_/g, " ").toLowerCase();
+}
+
 export default function SupportScreen() {
   const [cases, setCases] = useState<SupportCase[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -143,7 +159,7 @@ export default function SupportScreen() {
         <View key={c.id} style={styles.card}>
           <View style={styles.rowTop}>
             <Text style={styles.subject}>{c.subject}</Text>
-            <Text style={styles.status}>{c.status.toLowerCase()}</Text>
+            <Text style={styles.status}>{caseStatus(c.status)}</Text>
           </View>
           <Text style={styles.muted}>{c.reference}</Text>
           {c.resolution ? <Text style={styles.muted}>{c.resolution}</Text> : null}

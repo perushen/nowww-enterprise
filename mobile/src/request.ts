@@ -1,4 +1,4 @@
-import { API_BASE } from "./api";
+import { API_BASE } from "./api-base";
 import { accessToken } from "./session";
 
 /**
@@ -38,11 +38,15 @@ export async function publicFetch(path: string, init: RequestInit = {}): Promise
   try {
     return await fetch(`${API_BASE}${path}`, { ...init, signal: AbortSignal.timeout(15_000) });
   } catch {
-    const method = (init.method ?? "GET").toUpperCase();
-    throw new ApiError(0, method === "GET"
-      ? "No connection. Check your signal and try again."
-      : "Could not reach NOWWW, so we cannot tell whether that went through. Check before trying again.");
+    throw new ApiError(0, connectionLost(init.method));
   }
+}
+
+/** The words for a request that got no answer, by whether it could have changed anything. */
+function connectionLost(method: string | undefined) {
+  return (method ?? "GET").toUpperCase() === "GET"
+    ? "No connection. Check your signal and try again."
+    : "Could not reach NOWWW, so we cannot tell whether that went through. Check before trying again.";
 }
 
 /**
@@ -67,7 +71,12 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       signal: AbortSignal.timeout(15_000),
     });
   } catch {
-    throw new ApiError(0, "No connection. Your last action was not sent.");
+    // The same words as the anonymous half, for the same reason. This said
+    // "Your last action was not sent" for everything, so a list refreshing
+    // itself in the background told a customer they had done something, and
+    // a General's Accept that timed out after reaching the server was
+    // reported as never sent.
+    throw new ApiError(0, connectionLost(init.method));
   }
 
   let payload: unknown = null;

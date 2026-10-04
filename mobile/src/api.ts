@@ -1,23 +1,7 @@
-import Constants from "expo-constants";
 import { publicFetch, request } from "./request";
-import { Platform } from "react-native";
 import { detectSafety, safetyResponse, type SafetyResponse } from "./safety-check";
 
-/**
- * Android emulator reaches host via 10.0.2.2; iOS simulator via localhost.
- * Physical devices: set EXPO_PUBLIC_API_URL to your LAN IP (e.g. http://192.168.x.x:3000).
- */
-function resolveApiBase() {
-  if (process.env.EXPO_PUBLIC_API_URL) {
-    return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, "");
-  }
-  const extra = Constants.expoConfig?.extra?.apiUrl as string | undefined;
-  if (extra && !extra.includes("localhost")) return extra.replace(/\/$/, "");
-  if (Platform.OS === "android") return "http://10.0.2.2:3000";
-  return "http://localhost:3000";
-}
-
-export const API_BASE = resolveApiBase();
+export { API_BASE } from "./api-base";
 
 /**
  * Anything below that belongs to a person goes through `request`, which

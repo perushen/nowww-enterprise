@@ -4,6 +4,7 @@ import {
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, router } from "expo-router";
 import { colors, fonts } from "../src/theme";
+import { ApiError } from "../src/request";
 import { checkout, getBooking, verifyPayment, type CheckoutOpened, type CustomerBooking } from "../src/api";
 import { customerOrderLine } from "../src/customer-order-status";
 
@@ -38,6 +39,8 @@ export default function CheckoutScreen() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** The server answered 401: the only failure that signing in can fix. */
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   // Read inside the focus effect without making it re-run on every change.
   const openedRef = useRef<CheckoutOpened | null>(null);
 
@@ -54,7 +57,9 @@ export default function CheckoutScreen() {
         if (verdict) setAttempt(verdict === "paid" ? null : verdict);
       }
       setBooking(await getBooking(bookingId));
+      setNeedsSignIn(false);
     } catch (e) {
+      setNeedsSignIn(e instanceof ApiError && e.status === 401);
       setError(messageOf(e, "Could not load that order"));
     } finally {
       setLoading(false);
@@ -115,9 +120,17 @@ export default function CheckoutScreen() {
         <View style={[styles.card, styles.content]}>
           <Text style={styles.heading}>Pay for your order</Text>
           <Text style={styles.error} accessibilityRole="alert">{error ?? "That order could not be found."}</Text>
-          <Pressable style={styles.button} onPress={() => router.push("/account")} accessibilityRole="button">
-            <Text style={styles.buttonLabel}>Sign in</Text>
-          </Pressable>
+          {/* Sign in only when that is the problem: under "Booking not found"
+              it sent somebody already signed in nowhere useful. */}
+          {needsSignIn ? (
+            <Pressable style={styles.button} onPress={() => router.push("/account")} accessibilityRole="button">
+              <Text style={styles.buttonLabel}>Sign in</Text>
+            </Pressable>
+          ) : (
+            <Pressable style={styles.button} onPress={() => router.push("/orders")} accessibilityRole="button">
+              <Text style={styles.buttonLabel}>Your orders</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     );

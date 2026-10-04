@@ -8,10 +8,24 @@ import { colors, fonts } from "../src/theme";
 import { currentSession, signIn, signOut, supabaseConfigured } from "../src/session";
 import { whoAmI } from "../src/api";
 import { registerForPush, unregisterPush, type PushAudience } from "../src/push";
+import { stopTracking } from "../src/location";
 
 /** Which kind of device this is registered as, from the server's role. */
 function audienceFor(role: string | undefined): PushAudience {
   return role === "DRIVER" ? "driver" : role === "VENDOR" ? "merchant" : "customer";
+}
+
+/**
+ * The role in the words the rest of the app uses. The badge showed the
+ * server's enum, so a store owner read "VENDOR" and a General "DRIVER".
+ */
+function roleLabel(role: string | undefined) {
+  switch (role) {
+    case "VENDOR": return "Store owner";
+    case "DRIVER": return "General";
+    case "ADMIN": return "NOWWW operator";
+    default: return null;
+  }
 }
 
 /**
@@ -93,6 +107,10 @@ export default function AccountScreen() {
       // Before the session goes: retiring the device needs it, and a phone
       // handed on must stop showing this person's updates.
       await unregisterPush();
+      // A General's location task outlives the job screen. Signing out here
+      // used to leave it running, so the phone kept sending the position of
+      // somebody who was no longer signed in.
+      await stopTracking().catch(() => undefined);
       await signOut();
       setSignedIn(false);
       setProfile(null);
@@ -125,8 +143,8 @@ export default function AccountScreen() {
         <View style={styles.card}>
           <Text style={styles.heading}>{profile?.name || "Your account"}</Text>
           {profile?.email ? <Text style={styles.muted}>{profile.email}</Text> : null}
-          {profile?.role && profile.role !== "USER" ? (
-            <Text style={styles.badge}>{profile.role}</Text>
+          {roleLabel(profile?.role) ? (
+            <Text style={styles.badge}>{roleLabel(profile?.role)}</Text>
           ) : null}
           <Pressable
             style={[styles.button, styles.secondary]}

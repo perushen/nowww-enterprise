@@ -4,6 +4,7 @@ import {
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { colors, fonts } from "../src/theme";
+import { ApiError } from "../src/request";
 import {
   acknowledgeOrder, confirmPrices, merchantDashboard, merchantPayouts, notifications, renewCode,
   type InboxNotification, type MerchantOrder, type MerchantPayouts, type MerchantVendor,
@@ -70,6 +71,8 @@ export default function MerchantScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Who is signed in has no shop: signed out (401), or not a store (403). */
+  const [noShop, setNoShop] = useState<"signed-out" | "not-a-store" | null>(null);
   const pushAsked = useRef(false);
 
   const load = useCallback(async () => {
@@ -78,6 +81,7 @@ export default function MerchantScreen() {
       setShop(data.vendor);
       setOrders(data.recentDemand);
       setMetrics(data.metrics);
+      setNoShop(null);
       setError(null);
       // Push is how a paid order reaches a store whose phone is in a pocket.
       // Asked once, after the server has confirmed this is a store.
@@ -86,6 +90,21 @@ export default function MerchantScreen() {
         void registerForPush("merchant").catch(() => undefined);
       }
     } catch (e) {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        // Nothing from a store stays on screen for somebody who is not it:
+        // its orders carry pickup codes. And somebody else's alerts are not
+        // shown under the heading "Your shop" -- a customer opening this
+        // used to see their own order updates listed as a store's.
+        setShop(null);
+        setOrders([]);
+        setMetrics(null);
+        setAlerts([]);
+        setPayouts(null);
+        setError(null);
+        setNoShop(e.status === 401 ? "signed-out" : "not-a-store");
+        setLoading(false);
+        return;
+      }
       setError(e instanceof Error ? e.message : "Could not load your shop");
     } finally {
       setLoading(false);
@@ -186,6 +205,26 @@ export default function MerchantScreen() {
     );
   }
 
+  if (noShop) {
+    return (
+      <View style={[styles.root, styles.content]}>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>
+            {noShop === "signed-out" ? "Sign in to see your shop" : "This is for store owners"}
+          </Text>
+          <Text style={styles.muted}>
+            {noShop === "signed-out"
+              ? "Your shop's orders, prices and payouts appear here once you sign in with the store owner's account."
+              : "The account signed in on this phone does not run a store on NOWWW. Store owners sign in with their own account to see orders and payouts."}
+          </Text>
+          <Pressable style={styles.button} onPress={() => router.push("/account")} accessibilityRole="button">
+            <Text style={styles.buttonLabel}>Your account</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
   // A pilot proposal is approved to be shown, not to fulfil: the server
   // refuses every move on its orders, so none is offered.
   const approved = shop?.approvalStatus === "APPROVED" && !shop.proposalOnly;
@@ -231,15 +270,18 @@ export default function MerchantScreen() {
             </View>
           ) : null}
 
-          <View style={styles.card}>
-            <Text style={styles.body}>{standing(shop)}</Text>
-            {shop?.approvalNote ? <Text style={styles.muted}>Operator note: {shop.approvalNote}</Text> : null}
-            {metrics ? (
-              <Text style={styles.muted}>
-                {metrics.weekDemand} orders this week · R {metrics.weekGmvPaid.toFixed(2)} paid
-              </Text>
-            ) : null}
-          </View>
+          {/* Not drawn until the shop has loaded: it was an empty box. */}
+          {shop ? (
+            <View style={styles.card}>
+              <Text style={styles.body}>{standing(shop)}</Text>
+              {shop.approvalNote ? <Text style={styles.muted}>Operator note: {shop.approvalNote}</Text> : null}
+              {metrics ? (
+                <Text style={styles.muted}>
+                  {metrics.weekDemand} orders this week · R {metrics.weekGmvPaid.toFixed(2)} paid
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
 
           {unconfirmed.length ? (
             <View style={styles.card} accessibilityLabel="Confirm your prices">
