@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/store";
+import { typeLabel } from "@/components/admin/labels";
 
 type Vendor = {
   id: string;
@@ -81,7 +82,7 @@ export default function AdminVendorsPage() {
                   key={s}
                   className="rounded-md border border-foreground/10 bg-background/40 px-2 py-0.5 text-xs text-muted"
                 >
-                  {s}
+                  {typeLabel(s)}
                 </span>
               ))}
             </div>

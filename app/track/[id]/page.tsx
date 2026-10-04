@@ -139,7 +139,7 @@ export default function TrackPage() {
           const b = data.booking as Booking;
           if (lastStatus.current && lastStatus.current !== "ARRIVED" && b.status === "ARRIVED") setOutsideBanner(true);
           lastStatus.current = b.status;
-          setBooking(b); setError(null); setUpdated(new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
+          setBooking(b); setError(null); setUpdated(new Date().toLocaleTimeString("en-ZA", {hour:"2-digit",minute:"2-digit"}));
         }
       } catch {
         if (!cancelled) {

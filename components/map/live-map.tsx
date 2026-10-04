@@ -150,7 +150,7 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
         // dimmed, and say how old it is; only a refusal from the server clears it.
         if (cancelled) return;
         for (const { marker } of drivers.current.values()) marker.getElement().style.opacity = "0.45";
-        const at = lastFix?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const at = lastFix?.toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" });
         setLive(drivers.current.size && at
           ? `No connection. The pin shows where the General was at ${at}; it will move again when you are back online.`
           : "No connection. Location updates will resume when you are back online.");

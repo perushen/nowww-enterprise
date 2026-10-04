@@ -14,6 +14,14 @@ type UserRow = {
   _count?: { bookings: number };
 };
 
+/** The platform's own words for each role: the desk is read by people, not by Prisma. */
+const ROLE_LABEL: Record<string, string> = {
+  USER: "Customer",
+  VENDOR: "Store owner",
+  DRIVER: "General",
+  ADMIN: "Operator",
+};
+
 const roleStyle: Record<string, string> = {
   USER: "bg-foreground/10 text-muted",
   VENDOR: "bg-blue-500/15 text-primary",
@@ -98,7 +106,7 @@ export default function AdminUsersPage() {
                     <span
                       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${roleStyle[u.role] ?? "bg-foreground/10"}`}
                     >
-                      {u.role}
+                      {ROLE_LABEL[u.role] ?? u.role}
                     </span>
                   </td>
                   <td className="px-6 py-3 text-right text-muted">

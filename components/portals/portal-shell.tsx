@@ -42,8 +42,10 @@ export function PortalShell({
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Logo href="/join" height={28} />
+            {/* At phone width there is room for one letter of the title ("M…"), which
+                says nothing; the active tab below already names the page. */}
             <span
-              className="truncate rounded-full px-2.5 py-0.5 text-xs font-semibold"
+              className="hidden truncate rounded-full px-2.5 py-0.5 text-xs font-semibold sm:block"
               style={{ background: "var(--intent)", color: "var(--accent)" }}
             >
               {title}
@@ -54,7 +56,7 @@ export function PortalShell({
             <span className="hidden max-w-[140px] truncate text-muted sm:inline">
               {session.name || session.email || "Guest"}
             </span>
-            <Button size="sm" variant="outline" onClick={signOut}>
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={signOut}>
               Sign out
             </Button>
           </div>

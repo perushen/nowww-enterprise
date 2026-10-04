@@ -28,6 +28,7 @@ const OPEN = ["SUBMITTED", "ACCEPTED", "EN_ROUTE", "ARRIVED"];
 export function HelpStatus({ id }: { id: string }) {
   const [c, setC] = useState<HelpCase | null>(null);
   const [error, setError] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
   const [offline, setOffline] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<"call" | "cancel" | null>(null);
@@ -36,7 +37,7 @@ export function HelpStatus({ id }: { id: string }) {
     try {
       const res = await apiFetch(`/api/control-room/cases/${encodeURIComponent(id)}`, { cache: "no-store" });
       const body = await res.json();
-      if (!res.ok) { setError(body.error || "This request could not be loaded."); return; }
+      if (!res.ok) { setError(body.error || "This request could not be loaded."); setSignedOut(res.status === 401); return; }
       setC(body); setError(""); setOffline(false);
     } catch {
       // Kept on screen as it last was, and said plainly, rather than blanked.
@@ -90,10 +91,16 @@ export function HelpStatus({ id }: { id: string }) {
       {c?.officialFirst && <OfficialCalls lead />}
 
       <section className="help-card" aria-live="polite" aria-labelledby="help-status">
-        <span className="help-reference">{c?.reference ?? "Loading…"}</span>
+        {/* No reference to show once the request has failed to load: "Loading…" there would never end. */}
+        {(c || !error) && <span className="help-reference">{c?.reference ?? "Loading…"}</span>}
         <h1 id="help-status" className="help-status-line">
           {c ? c.line : error || <><Loader2 className="animate-spin" size={20} aria-hidden /> Loading your request…</>}
         </h1>
+        {!c && signedOut && (
+          <div className="help-actions">
+            <Link className="action-primary" href={`/auth/sign-in?next=${encodeURIComponent(`/help/${id}`)}`}>Sign in</Link>
+          </div>
+        )}
         {offline && <p role="status">No connection. This shows the request as it was when last checked.</p>}
         {c && <ol className="help-steps">{steps.map((s) => <li key={s.label} data-done={s.done}>{s.label}</li>)}</ol>}
         {c?.place && <p>Where: {c.place}</p>}

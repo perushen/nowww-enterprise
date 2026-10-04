@@ -16,6 +16,7 @@ import { MERCHANT_CATEGORIES, MAX_DESCRIPTION } from "@/lib/merchant-validation"
 import { AISLES } from "@/lib/aisles";
 import { ProductPhoto } from "@/components/merchant/product-photo";
 import { formatZar } from "@/lib/utils";
+import { typeLabel } from "@/components/admin/labels";
 import { merchantOrderLabel, merchantTabTitle, placedAgo, waitingForMerchant } from "@/lib/merchant-orders";
 
 const nav = [
@@ -407,7 +408,7 @@ function MerchantDashboard() {
               {vendor?.businessName || "Your store"}
             </h1>
             <p className="mt-1 text-sm text-muted">
-              Verticals: {(vendor?.services || []).join(", ") || "—"}
+              Verticals: {(vendor?.services || []).map(typeLabel).join(", ") || "—"}
             </p>
           </div>
         </div>
