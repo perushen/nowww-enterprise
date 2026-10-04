@@ -154,6 +154,10 @@ Tell Claude yes or no to each.
    it after 30 minutes would keep even less. Add it?
 
 ## Known, not blocking the pilot
+- `/tech-brief` is public (no sign-in), marked temporary in the code. It
+  holds no keys or secrets; lock or remove it when you no longer need it.
+- Operator pages admit only addresses in `ADMIN_EMAILS`; an account with the
+  ADMIN role that is not listed there is turned away. Keep the list current.
 - Noah's product match is keyword-based: "rice" can match a cooked meal
   ("Dhal & rice"), and a list summary can name one store when items come
   from two. Wording, not money: nothing is ordered without the customer

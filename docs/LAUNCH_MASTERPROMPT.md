@@ -25,33 +25,33 @@ that was not run.
 ### Customer
 | Journey | Website | App | WhatsApp |
 | --- | --- | --- | --- |
-| Sign up, sign in, profile | Chromium | handed off (Supabase sign-in on a device) | linking by code |
+| Sign up, sign in, profile | Chromium (password sign-in via the auth stand-in) | Expo web via the auth stand-in | linking by code |
 | Ask Noah: recipe, meal plan, list, ride, safety | Chromium + tests | Expo web + tests | signed webhook simulation + tests |
 | Pilot proposal shown, never orderable | Chromium + tests | Expo web | tests |
-| Basket → quote → confirm → pay | Chromium (demo provider) | covered | pay link |
-| Track: store, General, code, chat, cancel/refund wording | Chromium (paired with the General's page) | covered | n/a (decision: no order updates on WhatsApp in the pilot) |
-| Collect / receive with code; rewards | Chromium | covered | n/a |
+| Basket → quote → confirm → pay | Chromium (demo provider) | Expo web (paid via the webhook's own settle function) | pay link |
+| Track: store, General, code, chat, cancel/refund wording | Chromium (paired with the General's page) | Expo web | n/a (decision: no order updates on WhatsApp in the pilot) |
+| Collect / receive with code; rewards | Chromium | Expo web | n/a |
 
 ### Store owner (merchant)
 | Journey | Website | App |
 | --- | --- | --- |
-| Sign up as customer → operator links → console | Chromium |  covered |
+| Sign up as customer → operator links → console | Chromium | Expo web (console) |
 | Documents, pickup, confirm prices | Chromium (documents recorded directly: no storage here) | covered |
-| Paid order alert (chime, push), prepare, ready | Chromium | covered |
+| Paid order alert (chime, push), prepare, ready | Chromium | Expo web (push itself: device) |
 | Payouts card | Chromium | n/a |
 
 ### General
 | Journey | Website | App |
 | --- | --- | --- |
 | Sign up, documents, approval | Chromium | handed off (device) |
-| Online (screen kept on), offer countdown, accept/decline | Chromium | handed off (device: background location) |
-| Pickup code, arrive, delivery code, complete, earnings | Chromium (job inserted: no Mapbox here) | covered (code read against routes) |
+| Online (screen kept on), offer countdown, accept/decline | Chromium | Expo web (background location: device) |
+| Pickup code, arrive, delivery code, complete, earnings | Chromium (job inserted: no Mapbox here) | Expo web |
 | Chat with the customer, both directions | Chromium | covered |
 
 ### Operator
 | Journey | Website |
 | --- | --- |
-| Approvals: link owner, confirm pickup, readiness, switch live | Chromium |
+| Approvals: link owner, confirm pickup, readiness, switch live | Chromium (also under real sign-in with `ADMIN_EMAILS`) |
 | Live ops, orders, payments, refunds, system health, alerts | Chromium + tests |
 
 ### Platform
@@ -94,7 +94,33 @@ website (pilot proposals, prices, payouts, earnings, alerts, push for
 every role). Type-checked and screen smoke 18/18; signed-in screens need
 a device and Supabase.
 
-Final checks: `npm test` 1147/1147, lint clean, `tsc` web and app clean.
+Final checks (2026-10-03): `npm test` 1147/1147, lint clean, `tsc` web and app clean.
+
+## Signed-in rehearsal (2026-10-04)
+
+`scripts/rehearsal/fake-supabase-auth.mjs` stands in for Supabase Auth on
+127.0.0.1:54321, so the server runs in its production auth mode (bearer
+tokens for the app, cookies for the website, demo headers refused) and the
+app's real sign-in screen works. With it, in Chromium:
+- **Website**: store owner, General and customer sign in with a password and
+  land on `/merchant`, `/driver` and home; a customer is turned away from
+  `/admin`; an operator in `ADMIN_EMAILS` gets the whole desk.
+- **App (Expo web)**: each role signs in and sees their own data; the
+  customer asks Noah, prices, places a collection order, the store accepts
+  and readies it in its console, the customer confirms collection, the
+  store's payouts grow by the order; a General opens the app online, sees
+  the offer without customer details, accepts, and delivers with both codes
+  while the customer's app shows each step; cancelling a paid order says
+  the refund is being followed up and the operator sees it.
+
+Found and fixed in this pass: the app's account screen got 401 on every
+sign-in (it asked a cookie-only route); a General on a job sent no location
+(only ONLINE was reported), so the right pickup code was refused; the app's
+first fix waited 20 s; the General's job buttons were not announced as
+buttons; device-locale dates; customers' order list and the cancel reply
+carried handover and store pickup codes; "Refund requested" shown when the
+request had failed; Noah's search matched filler words inside product
+names ("for" → "Bucket For 1"); website order cards showed "GROCERY".
 
 ## Handed off (cannot be proved from here)
 Production deploy and region; Paystack live payment and webhook; Mapbox
