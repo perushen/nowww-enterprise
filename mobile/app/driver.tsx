@@ -115,12 +115,19 @@ export default function DriverScreen() {
   // while this screen still said "Online".
   useEffect(() => {
     if (!signedIn || driver?.status !== "ONLINE") return;
-    const beat = setInterval(() => {
+    const report = () => {
       if (AppState.currentState !== "active") return;
       void currentPosition().then(reportPosition).catch(() => undefined);
-    }, REPORT_INTERVAL_MS);
+    };
+    // One straight away too: a General who reopens the app after a break is
+    // still "online" but invisible to dispatch until a fix arrives, and the
+    // screen says so. Waiting for the first beat left them unseen for 20 s.
+    if (AppState.currentState === "active") {
+      void currentPosition().then(reportPosition).then(() => load()).catch(() => undefined);
+    }
+    const beat = setInterval(report, REPORT_INTERVAL_MS);
     return () => clearInterval(beat);
-  }, [signedIn, driver?.status]);
+  }, [signedIn, driver?.status, load]);
 
   // A push about a new offer should refresh the list immediately.
   useEffect(() => {
