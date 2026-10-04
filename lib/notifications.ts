@@ -1,4 +1,5 @@
-import { queueNotificationDelivery } from "@/lib/push/queue";
+import { after } from "next/server";
+import { flushDeliveries, queueNotificationDelivery } from "@/lib/push/queue";
 import { randomUUID } from "node:crypto";
 import { nearPickup } from "@/lib/dispatch";
 import { prisma } from "@/lib/prisma";
@@ -34,22 +35,57 @@ async function withTransaction<T>(work: (tx: NotificationTx) => Promise<T>): Pro
     : work(client);
 }
 
+/**
+ * Send what was just queued once this response has gone, rather than waiting
+ * for the scheduled worker.
+ *
+ * Queuing only writes rows, and the worker that sends them ran once a day
+ * unless a five-minute sweep had been set up: a store or a General with the
+ * tab closed heard about a paid order hours late. The queue keeps its
+ * guarantees -- leases stop a delivery being sent twice -- and the worker
+ * becomes the retry for whatever fails here. Outside a request (a script, a
+ * test) there is nothing to send after, and the worker sends it as before.
+ */
+let flushPending = false;
+function sendSoon(queued: number) {
+  // One flush covers every delivery due when it starts, so while one is
+  // waiting to run another adds nothing but load: a sweep that notified
+  // dozens of people used to start dozens of whole-queue flushes at once.
+  // It is cleared when the flush starts, so anything queued after that still
+  // gets its own.
+  if (!queued || flushPending) return;
+  try {
+    after(async () => {
+      flushPending = false;
+      try { await flushDeliveries(); } catch (e) { console.error("[notify send]", e); }
+    });
+    flushPending = true;
+  } catch {
+    // Not inside a request.
+  }
+}
+
 export async function createNotification(input: NotifyInput) {
   try {
     // Persist inbox and outbox together: a failed enqueue must not silently
     // leave a notification with no delivery work for the recovery worker.
-    return await withTransaction(async (tx) => {
+    let queued = 0;
+    const notification = await withTransaction(async (tx) => {
       const notification = await tx.notification.create({
         data: {
           userId: input.userId, title: input.title, body: input.body,
           type: input.type, data: input.data ?? undefined,
         },
       });
-      await queueNotificationDelivery(notification.id, input.userId, tx);
+      queued = await queueNotificationDelivery(notification.id, input.userId, tx);
       return notification;
     });
+    sendSoon(queued);
+    return notification;
   } catch (e) {
-    console.error("[notify]", e);
+    // Name and code only: Prisma puts the values it tried to write in the
+    // message, and those are this person's notification text (POPIA).
+    console.error("[notify]", input.type, e instanceof Error ? e.name : typeof e, String((e as { code?: unknown })?.code ?? ""));
     return null;
   }
 }
@@ -65,14 +101,16 @@ export async function createNotifications(
     type: payload.type, data: payload.data ?? undefined,
   }));
   try {
+    let queued = 0;
     await withTransaction(async (tx) => {
       await tx.notification.createMany({ data: rows });
       // Exact IDs avoid picking up a concurrent event for the same recipients.
-      for (const row of rows) await queueNotificationDelivery(row.id, row.userId, tx);
+      for (const row of rows) queued += await queueNotificationDelivery(row.id, row.userId, tx);
     });
+    sendSoon(queued);
     return unique;
   } catch (e) {
-    console.error("[notify many]", e);
+    console.error("[notify many]", payload.type, e instanceof Error ? e.name : typeof e, String((e as { code?: unknown })?.code ?? ""));
     return [];
   }
 }
@@ -213,6 +251,10 @@ export async function notifyBookingLifecycle(opts: {
   otpCode?: string | null;
   bookingType?: string;
   driverUserId?: string;
+  /** Who cancelled, for the General's message. The customer unless said otherwise. */
+  cancelledBy?: "customer" | "operator";
+  /** The cancelled order had been paid, so the customer is owed a refund and should hear about it. */
+  refund?: boolean;
 }) {
   const name = opts.driverName || "Your General";
   const map: Record<
@@ -238,12 +280,16 @@ export async function notifyBookingLifecycle(opts: {
     },
     COMPLETED: {
       title: "Completed",
-      body: "Thanks for using nowww. Rate your experience anytime.",
+      body: "Thanks for using nowww.",
       type: "TRIP_COMPLETED",
     },
     CANCELLED: {
       title: "Cancelled",
-      body: "This booking was cancelled. Book again anytime.",
+      // A refund is requested, not received: the customer's bank decides when
+      // it shows, so this never says the money is back.
+      body: opts.refund
+        ? "This booking was cancelled. We've requested a refund to your payment method; your bank decides when it shows on your statement."
+        : "This booking was cancelled. Book again anytime.",
       type: "BOOKING_CANCELLED",
     },
   };
@@ -296,7 +342,9 @@ export async function notifyBookingLifecycle(opts: {
       await notifyDriverUser({
         userId: opts.driverUserId,
         title: "Job cancelled",
-        body: "The customer cancelled this booking. You are free for new jobs.",
+        body: opts.cancelledBy === "operator"
+          ? "NOWWW cancelled this booking. You are free for new jobs."
+          : "The customer cancelled this booking. You are free for new jobs.",
         type: "JOB_CANCELLED",
         bookingId: opts.bookingId,
       });
@@ -327,7 +375,7 @@ export async function notifyPaymentReceived(opts: {
   const commerce = opts.commerce as { source?: string; vendorId?: string; fulfillment?: string } | null;
   if (commerce?.source === "noah-commerce") {
     const vendor = commerce.vendorId ? await prisma.vendor.findUnique({ where: { id: commerce.vendorId }, select: { userId: true } }) : null;
-    await notifyCustomer({ userId: opts.userId, title: "Order paid", body: "Payment received. Follow merchant preparation and fulfilment in Orders.", type: "PAYMENT_RECEIVED", bookingId: opts.bookingId, href: "/orders" });
+    await notifyCustomer({ userId: opts.userId, title: "Order paid", body: "Payment received. Follow your order here as the store prepares it.", type: "PAYMENT_RECEIVED", bookingId: opts.bookingId, href: `/track/${opts.bookingId}` });
     if (vendor) await createNotification({ userId: vendor.userId, title: "Paid order", body: "A customer has paid. Open your merchant portal to prepare their items.", type: "ORDER_PAID", data: { bookingId: opts.bookingId, href: "/merchant" } });
     return;
   }
@@ -373,4 +421,20 @@ export async function notifyPaymentReceived(opts: {
       total: opts.total,
     });
   }
+}
+
+/**
+ * Tell the operators. In production an operator is whoever ADMIN_EMAILS names
+ * (lib/auth/admin.ts), whose account role may well be USER; locally it is the
+ * ADMIN role. Both are asked for, so the message reaches whoever runs the desk.
+ */
+export async function notifyOperators(payload: Omit<NotifyInput, "userId">) {
+  const { adminEmails } = await import("@/lib/auth/admin");
+  const emails = adminEmails();
+  const operators = await prisma.user.findMany({
+    where: { OR: [{ role: "ADMIN" }, ...(emails.length ? [{ email: { in: emails } }] : [])] },
+    select: { id: true },
+    take: 50,
+  });
+  return createNotifications(operators.map((o) => o.id), payload);
 }

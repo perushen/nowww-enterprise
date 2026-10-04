@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma";
+import { confirmStorePickup, linkStoreOwner, maskedEmail } from "../lib/pilot-accounts";
 
 /**
  * Wires real, signed-in people to the pilot's merchant and driver records.
@@ -11,14 +12,16 @@ import { prisma } from "../lib/prisma";
  *
  * Usage:
  *   npx tsx --env-file=.env scripts/wire-pilot-accounts.mts
- *   npx tsx --env-file=.env scripts/wire-pilot-accounts.mts --merchant owner@example.com
  *   npx tsx --env-file=.env scripts/wire-pilot-accounts.mts --vendor vendor_kfc_umkomaas --merchant owner@example.com
  *   npx tsx --env-file=.env scripts/wire-pilot-accounts.mts --driver driver@example.com
  *
  *   npx tsx --env-file=.env scripts/wire-pilot-accounts.mts --vendor vendor_kfc_umkomaas --confirm-pickup
  *
- * --vendor names which pilot proposal store the owner takes over (FreshStop if
- * omitted). Linking is the step before an operator switches the store live
+ * --vendor names which pilot proposal store the owner takes over, and is
+ * required for anything that changes a store: guessing it once handed the
+ * wrong store to an owner. Only a store still held by its placeholder owner is
+ * linked; taking a store from a real owner needs --force as well. Linking is
+ * the step before an operator switches the store live
  * from /admin/approvals (lib/proposal-go-live.ts). The owner signs up as a
  * customer first (/onboard/customer); registering at /onboard/merchant would
  * give them a second, empty store.
@@ -36,8 +39,16 @@ function arg(name: string, lower = true) {
   return value && lower ? value.toLowerCase() : value;
 }
 
-/** Which pilot proposal store; FreshStop when not named, as before. */
-const VENDOR_ID = arg("vendor", false) || "vendor_freshstop_umkomaas";
+/** Which pilot proposal store. Reporting falls back to FreshStop; changes never do. */
+const NAMED_VENDOR = arg("vendor", false);
+const VENDOR_ID = NAMED_VENDOR || "vendor_freshstop_umkomaas";
+const FORCE = process.argv.includes("--force");
+
+const masked = maskedEmail;
+
+function requireNamedVendor(action: string) {
+  if (!NAMED_VENDOR) throw new Error("Name the store to " + action + ": add --vendor <store id>. Nothing was changed.");
+}
 
 async function report() {
   const vendor = await prisma.vendor.findUnique({
@@ -52,7 +63,7 @@ async function report() {
   if (!vendor) console.log("  the vendor row " + VENDOR_ID + " is missing; check --vendor or run its seed first");
   else {
     console.log("  " + vendor.businessName);
-    console.log("  owner account : " + vendor.user.email);
+    console.log("  owner account : " + masked(vendor.user.email));
     console.log(
       "  can sign in   : " +
         (vendor.user.supabaseId
@@ -81,7 +92,7 @@ async function report() {
   if (!drivers.length) console.log("  none");
   for (const d of drivers) {
     console.log(
-      "  " + d.user.email +
+      "  " + masked(d.user.email) +
         "  approval=" + d.approvalStatus +
         "  status=" + d.status +
         (d.user.supabaseId ? "" : "  (no auth identity — cannot sign in)"),
@@ -92,34 +103,11 @@ async function report() {
 }
 
 async function linkMerchant(email: string) {
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) throw new Error("No account for " + email + ". Register it at /onboard/merchant first.");
-  // Without a Supabase identity the console still cannot be opened, so this
-  // fails rather than silently producing the same dead end.
-  if (!user.supabaseId) {
-    throw new Error(
-      email + " exists but has no auth identity. Finish sign-up and confirm the email, then run this again.",
-    );
-  }
-
-  const vendor = await prisma.vendor.findUnique({ where: { id: VENDOR_ID }, include: { user: { select: { address: true } } } });
-  if (!vendor) throw new Error("The vendor row " + VENDOR_ID + " is missing; check --vendor or run its seed first.");
-
-  const existing = await prisma.vendor.findUnique({ where: { userId: user.id } });
-  if (existing && existing.id !== VENDOR_ID) {
-    throw new Error(email + " already owns merchant " + existing.businessName + "; use a different account.");
-  }
-
-  await prisma.$transaction([
-    // The pickup point lives on the owner's address, and delivery quotes refuse
-    // to price without it, so it moves with the account rather than being left
-    // behind on the placeholder.
-    prisma.user.update({ where: { id: user.id }, data: { role: "VENDOR", address: vendor.user.address ?? undefined } }),
-    prisma.vendor.update({ where: { id: VENDOR_ID }, data: { userId: user.id } }),
-  ]);
-
-  console.log("linked " + email + " to " + vendor.businessName);
-  console.log("they can now sign in and open /merchant to see their own orders");
+  requireNamedVendor("link");
+  const result = await linkStoreOwner({ vendorId: VENDOR_ID, email, force: FORCE });
+  console.log(result.alreadyLinked
+    ? email + " already owns " + result.businessName + "; nothing to do"
+    : "linked " + email + " to " + result.businessName + "\nthey can now sign in and open /merchant to see their own orders");
 }
 
 async function approveDriver(email: string) {
@@ -145,14 +133,9 @@ async function approveDriver(email: string) {
 }
 
 async function confirmPickup() {
-  const vendor = await prisma.vendor.findUnique({ where: { id: VENDOR_ID }, include: { user: { select: { address: true } } } });
-  if (!vendor) throw new Error("The vendor row " + VENDOR_ID + " is missing; check --vendor.");
-  const place = vendor.user.address as { address?: string; lat?: number; lng?: number } | null;
-  if (typeof place?.lat !== "number" || typeof place?.lng !== "number") {
-    throw new Error(vendor.businessName + " has no pickup coordinates. The owner saves the pickup address on /merchant first.");
-  }
-  await prisma.vendor.update({ where: { id: VENDOR_ID }, data: { pickupVerified: true } });
-  console.log("pickup confirmed for " + vendor.businessName + ": " + (place.address ?? "") + " (" + place.lat + ", " + place.lng + ")");
+  requireNamedVendor("confirm the pickup of");
+  const place = await confirmStorePickup(VENDOR_ID);
+  console.log("pickup confirmed for " + place.businessName + ": " + place.address + " (" + place.lat + ", " + place.lng + ")");
 }
 
 const merchant = arg("merchant");

@@ -65,9 +65,15 @@ export function GoLivePanel({ vendorId, businessName, onDone }: { vendorId: stri
         <>
           <ul className="mt-3 space-y-1.5" aria-label="Readiness to go live">
             {readiness.checks.map((c) => (
-              <li key={c.id} className="flex gap-2 text-xs">
-                {c.ok ? <Check size={14} className="mt-0.5 shrink-0 text-primary" aria-label="Done" /> : <X size={14} className="mt-0.5 shrink-0 text-danger" aria-label="Not yet" />}
-                <span><strong>{c.label}.</strong> <span className="text-muted">{c.detail}</span></span>
+              <li key={c.id} className="text-xs">
+                <div className="flex gap-2">
+                  {c.ok ? <Check size={14} className="mt-0.5 shrink-0 text-primary" aria-label="Done" /> : <X size={14} className="mt-0.5 shrink-0 text-danger" aria-label="Not yet" />}
+                  <span><strong>{c.label}.</strong> <span className="text-muted">{c.detail}</span></span>
+                </div>
+                {/* The two steps that used to need a terminal with the
+                    production database's credentials (lib/pilot-accounts.ts). */}
+                {!c.ok && c.id === "owner" && <LinkOwner vendorId={vendorId} onDone={() => void check()} />}
+                {!c.ok && c.id === "pickup" && <ConfirmPickup vendorId={vendorId} onDone={() => void check()} />}
               </li>
             ))}
           </ul>
@@ -84,6 +90,71 @@ export function GoLivePanel({ vendorId, businessName, onDone }: { vendorId: stri
         </>
       )}
       {message && <p className={"mt-2 text-xs " + (message.ok ? "text-primary" : "text-danger")} role={message.ok ? "status" : "alert"}>{message.text}</p>}
+    </div>
+  );
+}
+
+/** Link the owner's own account to this store, by the email they signed up with. */
+function LinkOwner({ vendorId, onDone }: { vendorId: string; onDone: () => void }) {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  async function link() {
+    setBusy(true); setMessage(null);
+    try {
+      const res = await apiFetch("/api/admin/go-live/link", { method: "POST", body: JSON.stringify({ vendorId, email }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "The owner could not be linked");
+      setMessage({ ok: true, text: data.alreadyLinked ? "Already linked." : `Linked. They sign in and open /merchant to set up ${data.businessName}.` });
+      onDone();
+    } catch (e) {
+      setMessage({ ok: false, text: e instanceof Error ? e.message : "The owner could not be linked" });
+    } finally { setBusy(false); }
+  }
+  return (
+    <div className="ml-6 mt-2">
+      <label className="block">
+        <span className="text-muted">The owner&apos;s email (the one they signed up with)</span>
+        <input className="input-field mt-1" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+      </label>
+      <Button size="sm" variant="outline" className="mt-2" disabled={busy || !email.includes("@")} onClick={() => void link()}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Link owner
+      </Button>
+      {message && <p className={"mt-1 " + (message.ok ? "text-primary" : "text-danger")} role={message.ok ? "status" : "alert"}>{message.text}</p>}
+    </div>
+  );
+}
+
+/**
+ * Confirm the pickup pin, once someone has stood at the shop door. Exported
+ * for the live store whose pin moved (/admin/approvals).
+ */
+export function ConfirmPickup({ vendorId, onDone }: { vendorId: string; onDone: () => void }) {
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  async function confirm() {
+    setBusy(true); setMessage(null);
+    try {
+      const res = await apiFetch("/api/admin/go-live/pickup", { method: "POST", body: JSON.stringify({ vendorId, confirmed: true }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "The pickup could not be confirmed");
+      setMessage({ ok: true, text: `Pickup confirmed: ${data.address}` });
+      onDone();
+    } catch (e) {
+      setMessage({ ok: false, text: e instanceof Error ? e.message : "The pickup could not be confirmed" });
+    } finally { setBusy(false); }
+  }
+  return (
+    <div className="ml-6 mt-2">
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-0.5" checked={sure} onChange={(e) => setSure(e.target.checked)} />
+        <span>Someone stood at the shop door and the pin on the map is right.</span>
+      </label>
+      <Button size="sm" variant="outline" className="mt-2" disabled={busy || !sure} onClick={() => void confirm()}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Confirm pickup
+      </Button>
+      {message && <p className={"mt-1 " + (message.ok ? "text-primary" : "text-danger")} role={message.ok ? "status" : "alert"}>{message.text}</p>}
     </div>
   );
 }

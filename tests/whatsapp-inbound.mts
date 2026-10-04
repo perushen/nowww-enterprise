@@ -92,10 +92,12 @@ test("status receipts are not mistaken for messages", () => {
 });
 
 test("a message with nothing readable in it is dropped, not answered with silence", () => {
-  // An image, a location or a voice note. Passing an empty string on would look
+  // A sticker, a reaction or blank text. Passing an empty string on would look
   // to Noah like somebody sending nothing and invite a reply to it.
   for (const message of [
-    { from: "27821234567", id: "w.1", type: "image", image: { id: "media" } },
+    { from: "27821234567", id: "w.1", type: "sticker", sticker: { id: "media" } },
+    { from: "27821234567", id: "w.4", type: "reaction", reaction: { message_id: "wamid.0", emoji: "👍" } },
+    { from: "27821234567", id: "w.5", type: "constructor" },
     { from: "27821234567", id: "w.2", type: "text", text: { body: "   " } },
     { from: "", id: "w.3", type: "text", text: { body: "hi" } },
     { from: "27821234567", id: "", type: "text", text: { body: "hi" } },
@@ -131,4 +133,18 @@ test("a shared location pin is read, because it is the fastest answer to 'where 
   assert.equal(pin({ latitude: 0, longitude: 0 }).length, 0, "a zero pin (a failed fix) was taken as a place");
   assert.equal(pin({ latitude: 200, longitude: 31 }).length, 0, "an impossible latitude was accepted");
   assert.equal(pin({ latitude: "x", longitude: 31 }).length, 0);
+});
+
+test("a voice note, photo, video or document is kept and marked, so the sender is not met with silence", () => {
+  // Voice notes are how many people here use WhatsApp, and somebody in trouble
+  // may send one. Dropping it left them talking to nobody.
+  for (const [type, kind] of [["audio", "voice note"], ["image", "photo"], ["video", "video"], ["document", "document"]]) {
+    const out = readInboundMessages({
+      object: "whatsapp_business_account",
+      entry: [{ changes: [{ value: { messages: [{ from: "27821234567", id: `w.${type}`, timestamp: "1", type, [type]: { id: "MEDIA_ID" } }] } }] }],
+    });
+    assert.equal(out.length, 1, type);
+    assert.equal(out[0].unreadable, kind, type);
+    assert.equal(out[0].text, "", `${type}: something was invented as its text`);
+  }
 });

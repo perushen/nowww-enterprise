@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApplicationDocuments, type Uploads } from "@/components/admin/application-documents";
-import { GoLivePanel } from "@/components/admin/go-live-panel";
+import { ConfirmPickup, GoLivePanel } from "@/components/admin/go-live-panel";
 import { apiFetch } from "@/lib/store";
 
 type Approval = "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
@@ -22,6 +22,8 @@ type Merchant = {
   _count: { products: number };
   /** A pilot proposal: listed before the business agreed to supply. */
   proposalOnly?: boolean;
+  /** Someone stood at the shop door and checked the pin. Cleared when it moves. */
+  pickupVerified?: boolean;
   declarations: Declarations;
   uploads: Uploads | null;
 };
@@ -289,6 +291,12 @@ export default function AdminApprovalsPage() {
     );
   }
 
+  // Live stores whose pickup pin nobody has confirmed at the door. Generals are
+  // sent to that pin, so these come first on the screen, each linking to its card.
+  const unconfirmedPickups = merchants.filter(
+    (m) => !m.proposalOnly && m.approvalStatus === "APPROVED" && m.pickupVerified === false,
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -319,6 +327,31 @@ export default function AdminApprovalsPage() {
 
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
+      {!loading && (
+        <section
+          id="unconfirmed-pickups"
+          className={`scroll-mt-20 rounded-2xl border p-4 text-sm ${unconfirmedPickups.length ? "border-warning/40 bg-warning/10" : "border-foreground/10 bg-foreground/[0.03]"}`}
+          aria-label="Live stores with an unconfirmed pickup point"
+        >
+          <p className="font-semibold">
+            {unconfirmedPickups.length === 0
+              ? "Every live store's pickup point has been confirmed at the door."
+              : `${unconfirmedPickups.length} live store${unconfirmedPickups.length === 1 ? " has" : "s have"} a pickup point nobody has confirmed at the door.`}
+          </p>
+          {unconfirmedPickups.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {unconfirmedPickups.map((m) => (
+                <li key={m.id}>
+                  <a href={`#store-${m.id}`} className="inline-block rounded-full border border-foreground/15 px-3 py-1 text-xs hover:border-primary/50 hover:text-primary">
+                    {m.businessName}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -332,7 +365,7 @@ export default function AdminApprovalsPage() {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {merchants.map((m) => (
-                  <article key={m.id} className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-6">
+                  <article key={m.id} id={`store-${m.id}`} className="scroll-mt-20 rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-6">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="text-lg font-semibold">{m.businessName}</h3>
                       <Badge status={m.approvalStatus} />
@@ -347,6 +380,12 @@ export default function AdminApprovalsPage() {
                     {m.approvalNote && <p className="mt-2 text-sm text-muted">Note: {m.approvalNote}</p>}
                     <Declared declarations={m.declarations} notice={notice} />
                     <ApplicationDocuments actor="MERCHANT" id={m.id} uploads={m.uploads} />
+                    {!m.proposalOnly && m.approvalStatus === "APPROVED" && m.pickupVerified === false && (
+                      <div className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="note">
+                        <p><strong>Pickup not confirmed at the door.</strong> Generals are sent to this pin. Check it on site, then confirm it here.</p>
+                        <ConfirmPickup vendorId={m.id} onDone={() => void load()} />
+                      </div>
+                    )}
                     {m.proposalOnly && <GoLivePanel vendorId={m.id} businessName={m.businessName} onDone={() => void load()} />}
                     <Actions actor="MERCHANT" id={m.id} status={m.approvalStatus} />
                   </article>

@@ -105,23 +105,30 @@ export async function markBookingPaid(opts: {
     }
   }
 
-  const { recordBookingEvent } = await import("@/lib/booking-events");
-  await recordBookingEvent({
-    bookingId: updated.id,
-    event: "PAYMENT_CONFIRMED",
-    // A webhook is the provider speaking; a success-page confirmation is still
-    // the provider's verdict, read on the customer's behalf.
-    actorType: "PROVIDER",
-    actorId: opts.stripeSessionId ?? null,
-    previousState: booking.paymentStatus,
-    nextState: "PAID",
-    metadata: {
-      mode: opts.mode,
-      provider: updated.paymentProvider,
-      amountCents: updated.totalCents ?? Math.round(updated.total * 100),
-      currency: updated.currency,
-    },
-  });
+  // The payment is committed above. Everything after it is guarded: a throw
+  // here used to fail the webhook, and the provider's retry then found the
+  // booking already paid and stopped, so whatever came after never ran.
+  try {
+    const { recordBookingEvent } = await import("@/lib/booking-events");
+    await recordBookingEvent({
+      bookingId: updated.id,
+      event: "PAYMENT_CONFIRMED",
+      // A webhook is the provider speaking; a success-page confirmation is still
+      // the provider's verdict, read on the customer's behalf.
+      actorType: "PROVIDER",
+      actorId: opts.stripeSessionId ?? null,
+      previousState: booking.paymentStatus,
+      nextState: "PAID",
+      metadata: {
+        mode: opts.mode,
+        provider: updated.paymentProvider,
+        amountCents: updated.totalCents ?? Math.round(updated.total * 100),
+        currency: updated.currency,
+      },
+    });
+  } catch (e) {
+    console.error("[markBookingPaid.event]", e);
+  }
 
   if (updated.status === "CANCELLED") return updated;
 
@@ -157,8 +164,12 @@ export async function markBookingPaid(opts: {
   // anything to ask the customer about. A proposal listing has nobody to ask:
   // it cannot take a real payment and has not agreed to supply anything.
   if (opts.mode !== "proposal" && updated.vendorId) {
-    const { openMerchantChat } = await import("@/lib/chat-lifecycle");
-    await openMerchantChat(updated.id);
+    try {
+      const { openMerchantChat } = await import("@/lib/chat-lifecycle");
+      await openMerchantChat(updated.id);
+    } catch (e) {
+      console.error("[markBookingPaid.chat]", e);
+    }
   }
 
   return updated;

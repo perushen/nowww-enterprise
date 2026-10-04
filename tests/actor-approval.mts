@@ -192,6 +192,16 @@ test("an unapproved merchant cannot act on its own paid order", async () => {
   assert.match((await res.json()).error, /not approved/);
 });
 
+test("a pilot proposal store cannot ready an order, so no General is offered one", async () => {
+  reset();
+  Object.assign(vendorRow, { approvalStatus: "APPROVED", proposalOnly: true });
+  for (const action of ["prepare", "ready"]) {
+    const res = await ack.POST(req("merchant", { bookingId: "order", action }));
+    assert.equal(res.status, 403, `a proposal store could ${action} an order`);
+    assert.match((await res.json()).error, /pilot proposal/);
+  }
+});
+
 test("dispatch and catalogue queries filter on approval", async () => {
   reset();
   await notifyOnlineDrivers({ bookingId: "order", type: "GROCERY", total: 120 });

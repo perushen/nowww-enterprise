@@ -63,7 +63,20 @@ export type InboundMessage = {
    * an emergency, so it is read rather than dropped like other media.
    */
   location?: { lat: number; lng: number; name: string | null; address: string | null };
+  /**
+   * A voice note, photo, video or document: something a person sent meaning
+   * something, which this cannot read. Kept so it can be answered -- silence
+   * to a voice note reads as nobody being there, and somebody in trouble may
+   * well send one. Its content is never fetched.
+   */
+  unreadable?: UnreadableKind;
 };
+
+/** What a person would call what they sent, for the reply that says it cannot be read. */
+const UNREADABLE: Record<string, string> = {
+  audio: "voice note", image: "photo", video: "video", document: "document",
+};
+export type UnreadableKind = "voice note" | "photo" | "video" | "document";
 
 /**
  * The messages in one delivery, ignoring everything else.
@@ -113,10 +126,15 @@ export function readInboundMessages(payload: unknown): InboundMessage[] {
               address: typeof message.location?.address === "string" ? message.location.address.slice(0, 200) : null,
             }
           : undefined;
-        // An image or a voice note is a message this cannot read. It is
-        // dropped rather than answered with an empty string, which would look
-        // to Noah like somebody sending nothing. A location is kept.
-        if (!text.trim() && !location) continue;
+        // A voice note, a photo, a video or a document is kept, marked, so the
+        // sender can be told it cannot be read. Anything else without words --
+        // a sticker, a reaction, an empty text -- is dropped rather than passed
+        // on as an empty string, which would look to Noah like somebody
+        // sending nothing. A location is kept.
+        const unreadable = typeof message.type === "string" && Object.hasOwn(UNREADABLE, message.type) && !text.trim() && !location
+          ? (UNREADABLE[message.type] as UnreadableKind)
+          : undefined;
+        if (!text.trim() && !location && !unreadable) continue;
 
         out.push({
           from,
@@ -125,6 +143,7 @@ export function readInboundMessages(payload: unknown): InboundMessage[] {
           fromButton,
           timestamp: Number(message.timestamp) || Math.floor(Date.now() / 1000),
           ...(location ? { location } : {}),
+          ...(unreadable ? { unreadable } : {}),
         });
       }
     }

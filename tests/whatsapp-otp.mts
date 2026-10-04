@@ -167,8 +167,38 @@ test("a reply longer than Meta accepts is cut, not refused", async () => {
   configured();
   calls = [];
   reply = { status: 200, payload: {} };
+  // One unbroken line, the worst case: it can only be cut mid-line.
   await sendWhatsAppReply({ phone: NUMBER, text: "x".repeat(WHATSAPP_REPLY_LIMIT + 500) });
   assert.equal((calls[0].body.text as { body: string }).body.length, WHATSAPP_REPLY_LIMIT);
+});
+
+test("a long answer arrives whole, in order, as several messages split between paragraphs", async () => {
+  configured();
+  calls = [];
+  reply = { status: 200, payload: {} };
+  // What a long meal plan looks like: many short lines, and the pay link and
+  // the not-an-order line last -- the part a cut used to take off.
+  const store = (n: number) => [`Store ${n}`, ...Array.from({ length: 40 }, (_, i) => `• 1 × Item ${n}.${i} — R 19,99 (price not confirmed)`)].join("\n");
+  const text = [store(1), store(2), store(3), "Review and pay: https://nowww.example/merchants/v1\nNothing is ordered until you review it and pay on NOWWW."].join("\n\n");
+  assert.ok(text.length > WHATSAPP_REPLY_LIMIT);
+  const result = await sendWhatsAppReply({ phone: NUMBER, text });
+  assert.equal(result.ok, true);
+  const bodies = calls.map((c) => (c.body.text as { body: string }).body);
+  assert.ok(bodies.length > 1, "a long answer was sent as one message");
+  for (const body of bodies) assert.ok(body.length <= WHATSAPP_REPLY_LIMIT, `a part of ${body.length} characters would be refused`);
+  assert.match(bodies.at(-1)!, /Review and pay: .*\nNothing is ordered/, "the pay link was cut off the end");
+  assert.equal(bodies.join("\n\n"), text, "a split lost or reordered part of the answer");
+  assert.ok(bodies.slice(0, -1).every((b) => /^Store \d/.test(b) || b.startsWith("•")), "a part began mid-line");
+});
+
+test("a failed part stops the rest, so a second half never arrives on its own", async () => {
+  configured();
+  calls = [];
+  reply = { status: 500, payload: {} };
+  const text = ["a".repeat(3000), "b".repeat(3000)].join("\n\n");
+  const result = await sendWhatsAppReply({ phone: NUMBER, text });
+  assert.equal(result.ok, false);
+  assert.equal(calls.length, 1);
 });
 
 test("nothing is sent when there is nothing to say, or nowhere to say it", async () => {

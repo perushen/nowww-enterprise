@@ -2,6 +2,7 @@ import { commerceCatalogue } from "@/lib/agent-commerce";
 import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
 import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList } from "@/lib/meal-plans";
 import { recipeNames } from "@/lib/recipes";
+import { keywordMatches } from "@/lib/noah-search";
 import { parseRideIntent } from "@/lib/ride/intent";
 
 /**
@@ -145,11 +146,9 @@ export async function answerFromCatalogue(input: {
     // A ride or a parcel is searched for on its own words: after "bobotie for
     // 6", "a ride to the airport" was answered with mince and chutney.
     const searched = actions.length ? message : context;
-    const words = searched.toLowerCase().match(/[a-z]{3,}/g) || [];
     // Whole words: "weather" contains "eat", and was answered with groceries.
     const food = /\b(dinner|meals?|food|groceries|grocery|eat|eating|vegetables?|braai|hungry|starving|lunch|breakfast)\b/i.test(searched);
-    const scored = catalogue.map(p => ({ product: p, score: words.filter(w => (p.name + " " + p.category).toLowerCase().includes(w)).length }));
-    let matches = scored.filter(p => p.score > 0).sort((a,b) => b.score - a.score).map(p => p.product);
+    let matches = keywordMatches(searched, catalogue);
     let alternative = false;
     if (!matches.length && food) { matches = catalogue.filter(p => /groc|food/i.test(p.category)); alternative = true; }
     const constrained = /allerg|gluten.free|vegan|vegetarian|halal|kosher|nut.free/i.test(context);

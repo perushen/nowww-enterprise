@@ -130,3 +130,13 @@ test("a meal plan on WhatsApp lists each store with its own subtotal and link, a
   assert.match(text, /can't check halaal certificates/);
   assert.ok(text.includes(NOT_AN_ORDER));
 });
+
+test("a pilot proposal in a meal plan is explained once, not twice", async () => {
+  const { buildMealPlan, readMealRequest } = await import("../lib/meal-plans");
+  const plan = buildMealPlan(readMealRequest("bobotie for 6")!, [
+    { id: "m", name: "Beef Mince 1kg", priceCents: 11999, vendorId: "fl", merchant: "Proposal Market", category: "GROCERY", proposalOnly: true, priceConfirmed: false },
+  ]);
+  const text = noahForWhatsApp({ reply: "Bobotie for 6.", plan }, SITE);
+  assert.equal(text.split("Proposal Market is a pilot proposal").length - 1, 1, text);
+  assert.doesNotMatch(text, /Review and pay/, "a pilot proposal was offered as a checkout");
+});

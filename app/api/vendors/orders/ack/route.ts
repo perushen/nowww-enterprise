@@ -14,6 +14,8 @@ export async function POST(req:Request){
   const booking=await prisma.booking.findUnique({where:{id:body.bookingId}});
   if(!vendor||!booking||booking.vendorId!==vendor.id)return jsonError("Order not found",404);
   if(vendor.approvalStatus!=="APPROVED")return jsonError("This merchant account is not approved to fulfil orders",403);
+  // Nothing a pilot proposal holds was paid for; readying it would offer real Generals a job.
+  if(vendor.proposalOnly)return jsonError("This store is a pilot proposal. It fulfils orders once it is switched live.",403);
   const ready=body.action==="ready",from=ready?"PREPARING":"PENDING",to=ready?"READY":"PREPARING";
   if(booking.merchantStatus===to)return jsonOk({ok:true});
   // The permitted move is declared in one place rather than implied by the
@@ -24,7 +26,7 @@ export async function POST(req:Request){
   if(!changed.count)return jsonError("Payment or order status changed. Refresh and try again.",409);
   await recordBookingEvent({bookingId:booking.id,event:ready?"MERCHANT_READY":"MERCHANT_PREPARING",actorType:"MERCHANT",actorId:vendor.id,previousState:booking.merchantStatus,nextState:to,metadata:{fulfillment:booking.fulfillment}});
   if(ready&&!collection)await recordBookingEvent({bookingId:booking.id,event:"DISPATCH_OPENED",actorType:"SYSTEM",previousState:"HELD",nextState:"DISPATCHABLE"});
-  await notifyCustomer({userId:booking.userId,bookingId:booking.id,href:"/orders",title:ready?(collection?"Ready for collection":"Order ready for pickup"):"Store preparing your order",body:ready?(collection?"Your order is ready to collect.":"Your merchant is ready. A nearby General can now accept the delivery."):`${vendor.businessName} is preparing your items.`,type:ready?"MERCHANT_READY":"MERCHANT_ACCEPTED"});
+  await notifyCustomer({userId:booking.userId,bookingId:booking.id,href:`/track/${booking.id}`,title:ready?(collection?"Ready for collection":"Order ready for pickup"):"Store preparing your order",body:ready?(collection?"Your order is ready to collect.":"Your merchant is ready. A nearby General can now accept the delivery."):`${vendor.businessName} is preparing your items.`,type:ready?"MERCHANT_READY":"MERCHANT_ACCEPTED"});
   if(ready&&!collection)await notifyOnlineDrivers({bookingId:booking.id,type:booking.type,total:booking.total});
   return jsonOk({ok:true});
  }catch{return jsonError("Could not update order",400);}

@@ -10,14 +10,15 @@ type Query = { where: { vendorId: string; status?: unknown; createdAt?: unknown;
 const merchant = { id: "store", services: ["BEAUTY"], _count: { products: 5 } };
 const queries: Query[] = [];
 const oldActive = { id: "old", type: "GROCERY", status: "IN_PROGRESS", paymentStatus: "PAID", total: 50 };
+const prismaBooking: Record<string, (q: Query) => Promise<unknown>> = {
+  findMany: async (q: Query) => { queries.push(q); return q.where.status ? [oldActive] : [oldActive, {id: "recent", total: 10}]; },
+  count: async (q: Query) => { queries.push(q); return 87; },
+  aggregate: async (q: Query) => { queries.push(q); return {_sum: {total: 4567.89}}; },
+};
 Object.assign(globalThis, { prisma: {
   user: { findUnique: async ({where}: {where: {id: string}}) => where.id === "merchant" ? {id: "merchant", role: "VENDOR"} : where.id === "customer" ? {id: "customer", role: "USER"} : null },
   vendor: { findUnique: async ({where}: {where: {userId: string}}) => { assert.equal(where.userId, "merchant"); return merchant; } },
-  booking: {
-    findMany: async (q: Query) => { queries.push(q); return q.where.status ? [oldActive] : [oldActive, {id: "recent", total: 10}]; },
-    count: async (q: Query) => { queries.push(q); return 87; },
-    aggregate: async (q: Query) => { queries.push(q); return {_sum: {total: 4567.89}}; },
-  },
+  booking: prismaBooking,
 }});
 const {GET} = await import("../app/api/vendors/me/route");
 const request = (actor?: string) => new Request("https://nowww.invalid/api/vendors/me", {headers: actor ? {"x-nowww-user-id": actor} : {}});
@@ -41,4 +42,23 @@ test("merchant metrics cover the complete week while active orders survive age a
   const aggregate = queries.find(q => q.where.paymentStatus)!;
   assert.equal(aggregate.where.paymentStatus, "PAID");
   assert.equal(aggregate.take, undefined, "weekly totals must not be page limited");
+});
+
+test("a store's order list carries what was ordered, never the customer's address, route or payment session", async () => {
+  const leaky = {
+    id: "leaky", type: "GROCERY", status: "PENDING", paymentStatus: "PAID", total: 99,
+    dropoff: { address: "12 Seaview Road, Umkomaas", lat: -30.2, lng: 30.8 },
+    aiAgentLog: { fulfillment: "delivery", items: [{ name: "Milk", quantity: 2, unitCents: 2000 }], route: { geometry: { coordinates: [[30.8, -30.2]] } }, sessionId: "cs_secret" },
+  };
+  const before = prismaBooking.findMany;
+  // The route asks for no drop-off; a row that still had one must not pass it on either.
+  prismaBooking.findMany = async (q: Query) => { queries.push(q); return [leaky]; };
+  try {
+    const data = await (await GET(request("merchant"))).json();
+    const row = data.recentDemand.find((r: { id: string }) => r.id === "leaky");
+    assert.deepEqual(row.aiAgentLog, { fulfillment: "delivery", items: [{ name: "Milk", quantity: 2 }] });
+    const select = (queries.at(-1) as unknown as { select?: Record<string, unknown> }).select;
+    assert.equal(select?.dropoff, undefined, "the drop-off is still being read for the store");
+    for (const secret of ["cs_secret", "coordinates", "unitCents"]) assert.equal(JSON.stringify(row).includes(secret), false, secret);
+  } finally { prismaBooking.findMany = before; }
 });

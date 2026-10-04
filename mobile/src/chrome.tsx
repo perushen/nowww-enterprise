@@ -59,6 +59,13 @@ export function AppHeader({ title, right }: { title?: string; right?: ReactNode 
         {title ? <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text> : <Logo height={30} />}
         <View style={styles.headerActions}>
           {right}
+          {/* Where a tapped push lands: the push itself carries nothing to say
+              which order it was about, so the inbox shows it (app/notifications.tsx). */}
+          <Link href="/notifications" asChild>
+            <Pressable hitSlop={8} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Your alerts">
+              <Feather name="bell" size={21} color={colors.text} />
+            </Pressable>
+          </Link>
           <Link href="/account" asChild>
             <Pressable hitSlop={8} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Your account">
               <Feather name="user" size={21} color={colors.text} />

@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
-import { publicBookingForDriver } from "@/lib/otp";
+import { assignedJobForDriver } from "@/lib/driver-view";
+import { merchantOverdue, pilotConfig } from "@/lib/pilot-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,6 +32,11 @@ export async function GET(req: Request, { params }: Params) {
             user: { select: { name: true } },
           },
         },
+        // For the General's view: what they earn, and whose store it is.
+        orderLines: { select: { lineTotalCents: true } },
+        // The store's own address, for a customer collecting; only its
+        // address line leaves (below), never the owner's profile record.
+        vendor: { select: { businessName: true, user: { select: { address: true } } } },
       },
     });
     if (!booking) return jsonError("Booking not found", 404);
@@ -43,8 +49,11 @@ export async function GET(req: Request, { params }: Params) {
 
     // userId was selected to answer "is this General assigned?". It is an
     // account identifier and answers nothing for a reader, so it stops here.
+    const storePlace = booking.vendor?.user?.address as { address?: unknown } | null | undefined;
     const scoped = {
       ...booking,
+      vendor: booking.vendor ? { businessName: booking.vendor.businessName } : null,
+      storeAddress: typeof storePlace?.address === "string" ? storePlace.address : null,
       driver: booking.driver && {
         id: booking.driver.id,
         vehicle: booking.driver.vehicle,
@@ -57,15 +66,26 @@ export async function GET(req: Request, { params }: Params) {
       },
     };
 
-    // The General is given a name and a number to complete the handover. The
-    // account behind them is not part of the job.
+    // The General is given a name and a number to complete the handover, the
+    // places, and the route and their own position for the map. The account
+    // behind the customer, the payment references and the basket are not part
+    // of the job (lib/driver-view.ts).
     const forDriver = () => {
-      const { user, ...rest } = publicBookingForDriver(scoped);
-      return { ...rest, user: user ? { name: user.name, phone: user.phone } : null };
+      const log = booking.aiAgentLog && typeof booking.aiAgentLog === "object" && !Array.isArray(booking.aiAgentLog)
+        ? (booking.aiAgentLog as { route?: unknown })
+        : {};
+      return { ...assignedJobForDriver(booking), driver: scoped.driver, aiAgentLog: log.route ? { route: log.route } : null };
     };
 
+    // Derived on the server, from the same window the recovery sweep uses to
+    // chase the store, so the customer is told the moment we are following up
+    // and the page does not need to know the window or trust its own clock.
+    const overdue = booking.paymentStatus === "PAID" && booking.merchantStatus === "PENDING" &&
+      !["CANCELLED", "COMPLETED"].includes(booking.status) && Boolean(booking.vendorId) &&
+      merchantOverdue(booking.paidAt, Date.now(), pilotConfig());
+
     return jsonOk({
-      booking: canSeeOtp ? {...scoped,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {})} : forDriver(),
+      booking: canSeeOtp ? {...scoped,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {}),merchantOverdue:overdue} : forDriver(),
     });
   } catch (err) {
     return jsonError(getErrorMessage(err), 500);

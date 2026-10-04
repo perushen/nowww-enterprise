@@ -94,6 +94,7 @@ const CLEAN = {
   PAYSTACK_WEBHOOK_CONFIGURED: "true",
   NOWWW_LIVE_TRANSPORT: "true",
   CRON_SECRET: "cron-secret",
+  NOAH_QUOTE_SECRET: "a-quote-signing-secret-of-at-least-32-chars",
   ENTERPRISE_DEMO: undefined,
   ADMIN_REQUIRE_AUTH: "true",
 };
@@ -339,4 +340,13 @@ test("a heartbeat table that cannot be read is a blocker, not a healthy sweep", 
   } finally {
     db.opsHeartbeat.findUnique = original;
   }
+});
+
+test("a missing quote-signing secret is blocking: no basket can be priced without it", async () => {
+  for (const secret of [undefined, "too-short"]) {
+    const e = await read({ ...CLEAN, NOAH_QUOTE_SECRET: secret });
+    assert.ok(e.blocking.some((g) => /NOAH_QUOTE_SECRET/.test(g)), e.blocking.join(" | "));
+  }
+  const ok = await read(CLEAN);
+  assert.equal(ok.blocking.some((g) => /NOAH_QUOTE_SECRET/.test(g)), false);
 });

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { detectSafety, safetyResponse } from "@/lib/safety";
 import { invokeTool } from "@/lib/agent/contract";
@@ -9,6 +10,7 @@ import { linkCodeIn, linkedUserId, redeemLinkCode, unlinkNumber } from "@/lib/me
 import { appUrl } from "@/lib/env";
 import { answerFromCatalogue } from "@/lib/noah-answer";
 import { consume, POLICIES } from "@/lib/rate-limit";
+import { consumeShared } from "@/lib/rate-limit-store";
 import { EMERGENCY_LINE } from "@/lib/safety-notice";
 import { callerForNumber } from "@/lib/messaging/whatsapp-identity";
 import { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction } from "@/lib/messaging/whatsapp-noah";
@@ -69,6 +71,31 @@ const SLOW_DOWN_NOTICE = { limit: 1, windowMs: 300_000 };
 /** Link codes tried per number. Six characters from 27 is 387 million codes; five tries in ten minutes. */
 const LINK_ATTEMPTS = { limit: 5, windowMs: 600_000 };
 
+/**
+ * How long a message id is remembered as answered. Meta retries a delivery it
+ * is unsure of for up to seven days, so a retry is recognised for that long.
+ */
+const SEEN = { limit: 1, windowMs: 7 * 86_400_000 };
+
+/**
+ * What Noah remembers of a conversation, so "make it for 10" can follow
+ * "bobotie for 6": the customer's own last words to him, and only for as long
+ * as a follow-up is plausibly about them. POPIA's rule is to keep what is
+ * needed, so it is one message, cut short, and replaced by the next.
+ */
+const REMEMBERED_MINUTES = 30;
+const REMEMBERED_CHARS = 300;
+
+/** "I can't read that", said once in a while rather than once per photo. */
+const UNREADABLE_NOTICE = { limit: 1, windowMs: 120_000 };
+
+/**
+ * A yes or a no and nothing else. With nothing waiting for an answer, only
+ * this is answered as one: "ok, bread and milk please" is a request that
+ * happens to start with "ok", and was being told there was nothing to confirm.
+ */
+const BARE_ANSWER = /^(yes|yebo|ja|ok|okay|confirm|confirmed|do it|go ahead|place it|sure|no|nope|cancel|stop|don'?t|nevermind|never mind)(\s+(please|thanks|thank you))?[\s!.]*$/i;
+
 export type AskNoah = typeof answerFromCatalogue;
 
 export async function handleWhatsAppTurn(
@@ -93,9 +120,35 @@ export async function handleWhatsAppTurn(
   if (thread?.lastMessageId === message.messageId) {
     return { text: "", acted: false };
   }
+  /**
+   * The check above only knows the latest message. A retry of an earlier one
+   * -- "bread", then "milk", then Meta's second attempt at "bread" -- was
+   * answered again, and two deliveries racing each other could both get past
+   * it. So every id is also claimed once, atomically, in the shared counter.
+   * Hashed, because a WhatsApp message id carries the sender's number inside it.
+   */
+  const seenKey = `whatsapp-seen:${createHash("sha256").update(message.messageId).digest("hex").slice(0, 40)}`;
+  if (!(await consumeShared(seenKey, SEEN)).allowed) {
+    return { text: "", acted: false };
+  }
 
   const text = message.text.trim();
   const site = appUrl();
+
+  /**
+   * A voice note or a photo. It cannot be read, and its content is never
+   * fetched, but it is answered: silence reads as nobody being there. The
+   * emergency line goes with it, because somebody in trouble may well have
+   * spoken rather than typed.
+   */
+  if (message.unreadable && !text) {
+    await remember(message, { clearPending: false });
+    const tell = consume(`whatsapp-unreadable:${message.from}`, UNREADABLE_NOTICE).allowed;
+    return {
+      text: tell ? `I can only read typed messages, so I couldn't open that ${message.unreadable}. Please type what you need. ${EMERGENCY_LINE}` : "",
+      acted: false,
+    };
+  }
 
   /**
    * Linking this number to an account, with a code the customer was shown
@@ -222,14 +275,19 @@ export async function handleWhatsAppTurn(
   }
   if (GREETING.test(text)) return { text: whatsappIntroduction(site, { controlRoom: controlRoomEnabled() }), acted: false };
 
-  if (YES.test(text) || NO.test(text)) {
+  if (BARE_ANSWER.test(text)) {
     return {
       text: "There's nothing waiting for a yes or no from you. Tell me what you need — for example \"bread and milk\" or \"a ride to the airport\".",
       acted: false,
     };
   }
 
-  const answer = await ask({ message: text, history: [], channel: "whatsapp" });
+  // The website sends Noah the customer's earlier messages with each one; a
+  // chat has to remember them. Without this, "make it for 10" after "bobotie
+  // for 6" was searched for as products on its own.
+  const history = rememberedWords(thread);
+  await rememberWords(message.from, text);
+  const answer = await ask({ message: text, history, channel: "whatsapp" });
   const body = noahForWhatsApp(answer, site);
   return { text: firstContact ? `Hi, I'm Noah from NOWWW.\n\n${body}` : body, acted: false };
 }
@@ -241,6 +299,29 @@ function wait(seconds: number) {
 function needsVerifying(): string {
   // Honest about today: nothing yet sends that check, so nothing promises it.
   return "To order or pay from WhatsApp I need to check it's really you first, and I can't do that here yet. You can order and pay on NOWWW.";
+}
+
+/** The customer's last words to Noah, while they are recent enough to follow on from. */
+function rememberedWords(thread: { flow?: unknown; flowAt?: Date | null } | null): string[] {
+  const flow = thread?.flow as { kind?: unknown; said?: unknown } | null | undefined;
+  if (flow?.kind !== "noah" || typeof flow.said !== "string" || !thread?.flowAt) return [];
+  if (Date.now() - thread.flowAt.getTime() > REMEMBERED_MINUTES * 60_000) return [];
+  return [flow.said];
+}
+
+/**
+ * Kept in the thread's `flow`, which a Control Room request also uses. That is
+ * deliberate: while a request is being put together every message goes to it
+ * and none to Noah, and starting one replaces this, which is the right thing
+ * to forget.
+ */
+async function rememberWords(phone: string, text: string) {
+  const flow = { kind: "noah", said: text.slice(0, REMEMBERED_CHARS) };
+  await prisma.whatsAppThread.upsert({
+    where: { phone },
+    create: { phone, flow, flowAt: new Date() },
+    update: { flow, flowAt: new Date() },
+  });
 }
 
 async function remember(message: InboundMessage, opts: { clearPending: boolean }) {

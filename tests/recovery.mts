@@ -162,6 +162,7 @@ Object.assign(globalThis, {
       },
     },
     vendor: { findUnique: async () => ({ userId: "merchant" }) },
+    user: { findMany: async () => [{ id: "operator" }] },
     // The receipt every sweep leaves. Without it here the heartbeat throws and
     // shows up as an extra sweep error, which is how this stub's absence was
     // found -- a test asserting exactly one error saw two.
@@ -528,4 +529,27 @@ test("a sweep whose steps all failed still leaves proof that it ran", async () =
   refundOutcome = "throw";
   await recovery.runRecoverySweep();
   assert.ok(heartbeat, "a failing sweep left no receipt, so it looks like one that never ran");
+});
+
+const toWhom = (type: string) => notifications.filter((n) => n.type === type).map((n) => n.userId).sort();
+
+test("an order cancelled for want of a General is told to its store and the operators, not only the customer", async () => {
+  reset();
+  bookings = [stuckBooking({ vendorId: "store" })];
+  await recovery.runRecoverySweep();
+  assert.deepEqual(toWhom("DISPATCH_FAILED"), ["customer", "merchant", "operator"]);
+  const store = notifications.find((n) => n.type === "DISPATCH_FAILED" && n.userId === "merchant")!;
+  assert.match(String(store.body), /Do not hand it over/);
+});
+
+test("a store sitting on a paid order is escalated to the operators and the customer is told", async () => {
+  reset();
+  bookings = [stuckBooking({
+    id: "waiting", status: "PENDING", dispatchReady: false, dispatchOpenedAt: null,
+    vendorId: "store", merchantStatus: "PENDING", paidAt: HOUR_AGO(),
+  })];
+  await recovery.runRecoverySweep();
+  assert.deepEqual(toWhom("MERCHANT_OVERDUE"), ["customer", "merchant", "operator"]);
+  await recovery.runRecoverySweep();
+  assert.equal(toWhom("MERCHANT_OVERDUE").length, 3, "nobody is told twice");
 });

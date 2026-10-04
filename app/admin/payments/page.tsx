@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/store";
+import { shortId, typeLabel } from "@/components/admin/labels";
 
 type PaymentEvent = {
   id: string;
@@ -30,8 +31,24 @@ type BookingException = {
   event?: string | null;
 };
 
+type OwedRefund = {
+  bookingId: string;
+  type: string;
+  amountCents: number;
+  currency: string;
+  provider: string | null;
+  customer: string | null;
+  merchant: string | null;
+  requestedAt: string;
+  requestReason: string | null;
+  attempts: number;
+  state: "pending" | "failed" | "not_requested";
+  lastFailure: { at: string; reason: string | null } | null;
+};
+
 type Report = {
   exceptions: number;
+  refunds?: OwedRefund[];
   events: { needsReview: PaymentEvent[]; failed: PaymentEvent[]; stuck: PaymentEvent[] };
   bookings: {
     unbackedPayments: BookingException[];
@@ -98,6 +115,56 @@ function EventCard({
         </div>
       </div>
     </article>
+  );
+}
+
+/**
+ * Cancelled orders still holding the customer's money. Read-only: the recovery
+ * sweep retries these on its own; this only makes the queue visible.
+ */
+function RefundsOwed({ items }: { items: OwedRefund[] }) {
+  return (
+    <section className="space-y-3" aria-labelledby="refunds-owed">
+      <h2 id="refunds-owed" className="text-lg font-semibold">Refunds not yet confirmed</h2>
+      <p className="text-sm text-muted">
+        Cancelled orders that are still marked paid: a refund was asked for and the provider has not confirmed it.
+        The recovery sweep retries these on its own — this list is for knowing who is still owed money.
+      </p>
+      {items.length === 0 ? (
+        <div className="card-surface p-6 text-center text-muted">Every requested refund has been confirmed.</div>
+      ) : (
+        <ul className="space-y-2">
+          {items.map((r) => (
+            <li
+              key={r.bookingId}
+              className={`rounded-xl border p-4 text-sm ${r.state === "failed" ? "border-danger/40 bg-danger/[0.05]" : "border-foreground/10 bg-foreground/[0.03]"}`}
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="font-medium">
+                  {typeLabel(r.type)} · <span className="font-mono text-xs">#{shortId(r.bookingId)}</span>
+                  {r.merchant ? ` · ${r.merchant}` : ""}
+                  {r.customer ? ` · ${r.customer}` : ""}
+                </p>
+                <span className="font-medium">{money(r.amountCents, r.currency)}</span>
+              </div>
+              <p className="mt-1 text-muted">
+                {r.state === "failed" ? "Refund failed" : r.state === "not_requested" ? "Cancelled and paid, no refund requested" : "Refund requested, not confirmed"}
+                {r.requestReason ? ` · after ${r.requestReason}` : ""} · asked{" "}
+                {new Date(r.requestedAt).toLocaleString("en-ZA")}
+                {r.attempts > 1 ? ` · ${r.attempts} attempts` : ""}
+                {r.provider ? ` · ${r.provider}` : ""}
+              </p>
+              {r.lastFailure && (
+                <p className="mt-1 text-danger">
+                  Last failure {new Date(r.lastFailure.at).toLocaleString("en-ZA")}:{" "}
+                  {r.lastFailure.reason ?? "no reason recorded"}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -236,6 +303,8 @@ export default function AdminPaymentsPage() {
               </div>
             </section>
           )}
+
+          <RefundsOwed items={report.refunds ?? []} />
 
           <ExceptionList title="Paid with no provider event" items={report.bookings.unbackedPayments} />
           <ExceptionList title="Paid with no ledger entries" items={report.bookings.missingLedger} />

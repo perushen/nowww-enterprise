@@ -23,6 +23,23 @@ test("each state says exactly what is true, never 'Done'", () => {
   }
 });
 
+test("a collection order describes the store, never a General", () => {
+  // The store's acknowledgement moves a collection order to IN_PROGRESS while
+  // preparing and ARRIVED once ready. Read as a delivery, that told a customer
+  // standing at home that a General was outside.
+  const collection = (over: Record<string, string>) => order({ fulfillment: "collection", ...over });
+  assert.equal(customerOrderLine(collection({ status: "IN_PROGRESS", merchantStatus: "PREPARING" })), "The store is preparing your order.");
+  assert.equal(customerOrderLine(collection({ status: "ARRIVED", merchantStatus: "READY" })), "Your order is ready to collect.");
+  assert.equal(customerOrderLine(collection({ merchantStatus: "READY" })), "Your order is ready to collect.");
+  assert.equal(customerOrderLine(collection({})), "Paid. Waiting for the store to accept.");
+  assert.equal(customerOrderLine(collection({ status: "IN_PROGRESS", paymentStatus: "UNPAID" })), "Payment is waiting.");
+  for (const s of ["PENDING", "IN_PROGRESS", "ARRIVED"]) {
+    assert.doesNotMatch(customerOrderLine(collection({ status: s })), /General/);
+  }
+  // A delivery keeps its own wording.
+  assert.equal(customerOrderLine(order({ status: "ARRIVED", fulfillment: "delivery" })), "Your General is outside.");
+});
+
 test("only open orders are offered on the home page", () => {
   assert.equal(isOpenOrder(order({})), true);
   assert.equal(isOpenOrder(order({ status: "COMPLETED" })), false);

@@ -8,7 +8,8 @@ import { useTheme } from "@/components/theme/theme-provider";
 import { GLIDE_MS, cameraFor, ease, interpolate, sameSpot, stillness, type LngLat } from "@/lib/map-animation";
 
 type Point = { lat?: number; lng?: number; address?: string };
-type Props = { bookingId?: string | null; pickup?: Point; dropoff?: Point; routeCoords?: [number, number][]; className?: string; height?: number | string; compact?: boolean };
+/** `live` false means there is no General to follow (the request has ended, or is collected in store), so nothing is polled. */
+type Props = { bookingId?: string | null; pickup?: Point; dropoff?: Point; routeCoords?: [number, number][]; className?: string; height?: number | string; compact?: boolean; live?: boolean };
 
 const PICKUP = "#53876b", DROPOFF = "#6482ad", DRIVER = "#ad8246";
 
@@ -27,7 +28,7 @@ const valid = (lat: unknown, lng: unknown): boolean =>
  * `duration: 0`, so the view teleported instead of travelling, which reads as a
  * glitch rather than a movement.
  */
-export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "", height = 320, compact = false }: Props) {
+export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "", height = 320, compact = false, live: following = true }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const { resolved } = useTheme();
   /** Only what polling has learned. What the panel shows is derived below. */
@@ -134,7 +135,7 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
 
   /** Where the assigned General actually is, polled. */
   useEffect(() => {
-    if (!ready || !map.current || !bookingId) return;
+    if (!ready || !map.current || !bookingId || !following) return;
 
     let cancelled = false;
     /** When the device last reported, as of the last answer we had. */
@@ -194,10 +195,17 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
         setLive("Location updates are unavailable. Check the order status below.");
       }
     }
-    void update();
-    const timer = setInterval(() => void update(), 10000);
-    return () => { cancelled = true; clearInterval(timer); };
-  }, [ready, bookingId]);
+    // Paused while the tab is hidden: a phone in a pocket would otherwise keep
+    // asking for a position nobody is looking at, on the customer's data. It
+    // asks once straight away on return, so the pin is current when seen.
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const start = () => { if (timer) return; void update(); timer = setInterval(() => void update(), 10000); };
+    const stop = () => { if (timer) clearInterval(timer); timer = undefined; };
+    const onVisibility = () => (document.visibilityState === "hidden" ? stop() : start());
+    if (document.visibilityState !== "hidden") start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => { cancelled = true; stop(); document.removeEventListener("visibilitychange", onVisibility); };
+  }, [ready, bookingId, following]);
 
   // Said in one place, so the panel cannot contradict itself: a preview has no
   // General to report on, and a live request has whatever polling last learned.
@@ -205,7 +213,9 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
     ? "The map is unavailable. Use the written order updates below."
     : !bookingId
       ? "Route preview. A General has not been assigned."
-      : live || "Waiting for the first location update.";
+      : !following
+        ? "Live location is not shown for this request."
+        : live || "Waiting for the first location update.";
 
   if (!token?.startsWith("pk.")) return <div className={`card-surface flex flex-col items-center justify-center gap-3 p-6 text-center ${className}`} style={{ height }}><p className="font-medium">Map unavailable</p><p className="max-w-sm text-sm text-muted">You can still review written addresses and order updates. No live location is being shown.</p></div>;
   return <div className={`overflow-hidden rounded-2xl border border-border bg-surface ${className}`}><div ref={container} style={{ height: mapFailed ? 0 : height, width: "100%" }} aria-label="Route and last reported location map" /><div className="px-4 py-3" role="status">{mapFailed && <><p className="font-medium">Map unavailable</p><p className="text-sm text-muted">Continue using the address fields and written updates.</p><p className="text-sm">Pickup: {pickup?.address || "Choose a pickup address"}</p><p className="text-sm">Destination: {dropoff?.address || "Choose a destination"}</p></>}<p className="text-xs text-muted">{caption}</p></div></div>;

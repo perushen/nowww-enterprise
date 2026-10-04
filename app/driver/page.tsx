@@ -19,6 +19,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { Money } from "@/components/ui/money";
 import { useSession, apiFetch } from "@/lib/store";
+import { ArrivalAlerts, useArrivalChime } from "@/components/portal/arrival-alerts";
 import { asPlace } from "@/lib/utils";
 
 const nav = [
@@ -38,6 +39,16 @@ type Job = {
   dropoff?: unknown;
   otpVerified?: boolean;
   user?: { name: string; phone: string };
+  /** What this General earns, by the ledger's own split (lib/ledger.ts). */
+  earnCents?: number;
+  /** This General's live offer on the job, if they hold one. */
+  offer?: { expiresAt: string; wave: number } | null;
+  /** False while the job is offered to someone else. */
+  claimable?: boolean;
+  /** Open jobs: the store's name, the drop-off area only, and the distance. */
+  store?: string | null;
+  dropoffArea?: string;
+  tripKm?: number | null;
 };
 
 type Earnings = {
@@ -80,6 +91,7 @@ function DriverDashboard() {
     bookings?: Job[];
   } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobsLoaded, setJobsLoaded] = useState(false);
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [alerts, setAlerts] = useState<Notif[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +118,7 @@ function DriverDashboard() {
       else setError(meData.error || "Not onboarded");
 
       const jData = await j.json();
-      if (j.ok) setJobs(jData.jobs || []);
+      if (j.ok) { setJobs(jData.jobs || []); setJobsLoaded(true); }
 
       const eData = await e.json();
       if (e.ok) setEarnings(eData.earnings);
@@ -157,8 +169,55 @@ function DriverDashboard() {
       navigator.geolocation.clearWatch(watcher);
       watcher=watch();
     },20000);
-    return ()=>{navigator.geolocation.clearWatch(watcher);clearInterval(heartbeat);};
+    // A phone that slept stopped sending; coming back, send at once rather
+    // than waiting for the heartbeat.
+    const onVisible=()=>{
+      if(document.visibilityState!=="visible")return;
+      navigator.geolocation.clearWatch(watcher);
+      watcher=watch();
+    };
+    document.addEventListener("visibilitychange",onVisible);
+    return ()=>{navigator.geolocation.clearWatch(watcher);clearInterval(heartbeat);document.removeEventListener("visibilitychange",onVisible);};
   },[signedIn,driverStatus]);
+
+  /**
+   * Keep the screen on while online.
+   *
+   * Dispatch only sees a General whose location is under 90 seconds old, and a
+   * phone browser stops the page when the screen locks. A General who went
+   * online and pocketed the phone fell out of dispatch within two minutes, and
+   * then checkout refused customers with "No nearby General". The lock is
+   * released when the page is hidden, so it is asked for again on return.
+   */
+  const [screenNote,setScreenNote]=useState<string|null>(null);
+  useEffect(()=>{
+    if(!signedIn || !driverStatus || !["ONLINE","BUSY"].includes(driverStatus))return;
+    let lock:{release:()=>Promise<void>}|null=null;
+    let active=true;
+    const request=async()=>{
+      if(document.visibilityState!=="visible")return;
+      const wake=(navigator as Navigator & {wakeLock?:{request:(type:"screen")=>Promise<{release:()=>Promise<void>}>}}).wakeLock;
+      if(!wake){setScreenNote("Keep this page open with the screen on while you are online: a locked phone stops receiving jobs.");return;}
+      try{const next=await wake.request("screen");if(active){lock=next;setScreenNote("Your screen stays on while you are online, so jobs keep reaching you. Keep the phone charging.");}else void next.release();}
+      catch{setScreenNote("Keep this page open with the screen on while you are online: a locked phone stops receiving jobs.");}
+    };
+    const onVisible=()=>{if(document.visibilityState==="visible")void request();};
+    void request();
+    document.addEventListener("visibilitychange",onVisible);
+    return ()=>{active=false;document.removeEventListener("visibilitychange",onVisible);void lock?.release().catch(()=>{});setScreenNote(null);};
+  },[signedIn,driverStatus]);
+
+  // A new job chimes, so a General does not have to watch the list.
+  useArrivalChime(jobs.filter(j=>j.claimable!==false).map(j=>j.id), jobsLoaded);
+
+  // The offer countdown ticks only while an offer is on screen.
+  const [now,setNow]=useState(()=>Date.now());
+  const anyOffer=jobs.some(j=>j.offer);
+  useEffect(()=>{
+    if(!anyOffer)return;
+    const t=setInterval(()=>setNow(Date.now()),1000);
+    return ()=>clearInterval(t);
+  },[anyOffer]);
   async function setStatus(status: "ONLINE" | "OFFLINE") {
     setBusy(true);
     try {
@@ -185,12 +244,15 @@ function DriverDashboard() {
 
   async function jobAction(
     bookingId: string,
-    action: "accept" | "start" | "arrive" | "complete" | "cancel",
+    action: "accept" | "decline" | "start" | "arrive" | "complete" | "cancel",
     otp?: string,
   ) {
     setBusy(true);
     setError(null);
     try {
+      // Not before accept: the offer clock is running, and the feed already
+      // required a fresh fix to show the job at all.
+      if (action === "start" || action === "arrive" || action === "complete") await sendFreshFix(gpsLastSent);
       const res = await apiFetch("/api/drivers/jobs", {
         method: "POST",
         body: JSON.stringify({
@@ -231,6 +293,12 @@ function DriverDashboard() {
   return (
     <PortalShell title="General" accent="#60a5fa" nav={nav}>
       <div className="space-y-8">
+        {(online || busyStatus) && (
+          <>
+            <ArrivalAlerts what="new jobs" />
+            {screenNote && <p className="text-sm text-muted" role="status">{screenNote}</p>}
+          </>
+        )}
         {driver && driver.approvalStatus !== "APPROVED" && (
           <p id="approval-status" className="card-surface p-4 text-sm" role="status">
             {driver.approvalStatus === "SUSPENDED"
@@ -324,7 +392,7 @@ function DriverDashboard() {
                 <Money amount={earnings.today.net} size="md" />
               </p>
               <p className="mt-0.5 text-xs text-muted">
-                {earnings.today.trips} trips
+                {earnings.today.trips} {earnings.today.trips === 1 ? "trip" : "trips"}
               </p>
             </div>
             <div className="card-surface p-4 text-center">
@@ -335,7 +403,7 @@ function DriverDashboard() {
                 <Money amount={earnings.week.net} size="md" />
               </p>
               <p className="mt-0.5 text-xs text-muted">
-                {earnings.week.trips} trips
+                {earnings.week.trips} {earnings.week.trips === 1 ? "trip" : "trips"}
               </p>
             </div>
             <div className="card-surface p-4 text-center">
@@ -394,7 +462,10 @@ function DriverDashboard() {
                           {j.user?.name} · {j.user?.phone}
                         </p>
                       </div>
-                      <Money amount={j.total} />
+                      <div className="text-right">
+                        <Money amount={(j.earnCents ?? 0) / 100} />
+                        <p className="text-xs text-muted">you earn</p>
+                      </div>
                     </div>
                     <div className="space-y-2 text-sm">
                       <p className="flex gap-2">
@@ -473,14 +544,24 @@ function DriverDashboard() {
                           {j.type==="RIDE"?"Complete ride":"Verify delivery & complete"}
                         </Button>
                       )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void jobAction(j.id, "cancel")}
-                      >
-                        Cancel
-                      </Button>
+                      {/* Releasing a job is only allowed before it starts; once it
+                          has, the server refuses and support has to step in, so
+                          the button that could only fail is replaced by the way
+                          that works. */}
+                      {j.status === "ASSIGNED" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => void jobAction(j.id, "cancel")}
+                        >
+                          Release job
+                        </Button>
+                      ) : (
+                        <Link href="/support">
+                          <Button size="sm" variant="outline">Problem? Contact support</Button>
+                        </Link>
+                      )}
                       <Link href={`/track/${j.id}`}>
                         <Button size="sm" variant="ghost">
                           Map
@@ -512,19 +593,21 @@ function DriverDashboard() {
             <ul className="space-y-2">
               {jobs.map((j) => {
                 const pickup = asPlace(j.pickup);
-                const dropoff = asPlace(j.dropoff);
                 return (
                   <li
                     key={j.id}
                     className="card-surface flex flex-wrap items-center justify-between gap-3 p-4"
                   >
                     <div className="min-w-0">
+                      {/* The customer's name and exact address come with the job
+                          once it is accepted; before that, where to collect,
+                          the area it goes to and how far (lib/driver-view.ts). */}
                       <p className="font-semibold">
-                        {j.type} · {j.user?.name}
+                        {j.store ?? (j.type === "RIDE" ? "Ride" : "Delivery")}
                       </p>
                       <p className="text-sm text-muted">
-                        {pickup?.address || "Pickup"} →{" "}
-                        {dropoff?.address || "Dropoff"}
+                        {pickup?.address || "Pickup"} → {j.dropoffArea || "Nearby"}
+                        {typeof j.tripKm === "number" ? ` · ${j.tripKm} km` : ""}
                       </p>
                       <p className="text-xs text-muted">
                         {j.paymentStatus === "PAID" ? (
@@ -534,18 +617,30 @@ function DriverDashboard() {
                         )}{" "}
                         ·{" "}
                         <span className="text-primary">
-                          {formatNet(j.total)}
+                          R {((j.earnCents ?? 0) / 100).toFixed(2)}
                         </span>{" "}
-                        est. net
+                        you earn
                       </p>
+                      {j.offer && (() => {
+                        const left = Math.max(0, Math.ceil((new Date(j.offer.expiresAt).getTime() - now) / 1000));
+                        return <p className="mt-1 text-xs font-semibold text-warning" role="timer">Offered to you · {left > 0 ? `${left}s to accept` : "expiring"}</p>;
+                      })()}
+                      {j.claimable === false && <p className="mt-1 text-xs text-muted">Offered to another General first. It comes to you if they pass.</p>}
                     </div>
-                    <Button
-                      size="sm"
-                      disabled={busy || driver?.status === "OFFLINE"}
-                      onClick={() => void jobAction(j.id, "accept")}
-                    >
-                      Accept
-                    </Button>
+                    <div className="flex gap-2">
+                      {j.offer && (
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void jobAction(j.id, "decline")}>
+                          Decline
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        disabled={busy || driver?.status === "OFFLINE" || j.claimable === false}
+                        onClick={() => void jobAction(j.id, "accept")}
+                      >
+                        Accept
+                      </Button>
+                    </div>
                   </li>
                 );
               })}
@@ -557,6 +652,20 @@ function DriverDashboard() {
   );
 }
 
-function formatNet(total: number) {
-  return `R ${(total * 0.8).toFixed(0)}`;
+/**
+ * Send a fresh position before acting on a job. The server checks the
+ * General is near the pickup or drop-off with a recent fix, and a phone that
+ * had been asleep on the drive had none, so "arrived" was refused at the door.
+ * Best effort: if no fix comes, the server's own answer stands.
+ */
+async function sendFreshFix(lastSent: { current: number }) {
+  if (Date.now() - lastSent.current < 10000 || !navigator.geolocation) return;
+  try {
+    const position = await new Promise<GeolocationPosition>((resolve, reject) =>
+      // Short: alongside the page's own watch this can stall in Chromium, and
+      // a General at the door should not wait on it. A fix up to 10s old will do.
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 3000, maximumAge: 10000 }));
+    lastSent.current = Date.now();
+    await apiFetch("/api/drivers/me", { method: "PATCH", body: JSON.stringify({ currentLat: position.coords.latitude, currentLng: position.coords.longitude, accuracy: position.coords.accuracy }) });
+  } catch { /* the server says why if it still cannot act */ }
 }

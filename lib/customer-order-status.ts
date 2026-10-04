@@ -29,6 +29,15 @@ export function customerOrderLine(order: CustomerOrder): string {
   if (order.status === "CANCELLED") return "This order was cancelled.";
   if (order.status === "COMPLETED") return ride ? "Your ride is complete." : "Your order is complete.";
   if (order.paymentStatus !== "PAID") return "Payment is waiting.";
+  // A collection order has no General. The store's acknowledgement moves it to
+  // IN_PROGRESS while preparing and ARRIVED once it is ready, so those states
+  // describe the store, not someone on the road.
+  if (order.fulfillment === "collection") {
+    switch (order.status) {
+      case "IN_PROGRESS": return "The store is preparing your order.";
+      case "ARRIVED": return "Your order is ready to collect.";
+    }
+  }
   switch (order.status) {
     case "ASSIGNED": return ride ? "A General has accepted your ride." : "A General is on the way to collect your order.";
     case "IN_PROGRESS": return ride ? "You are on your way." : "Your order is on its way.";

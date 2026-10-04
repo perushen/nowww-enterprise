@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import { assignedJobForDriver, openJobForDriver } from "@/lib/driver-view";
 import { resolveIdentity,requireRole } from "@/lib/auth/identity";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
-import { publicBookingForDriver,otpMatches } from "@/lib/otp";
+import { otpMatches } from "@/lib/otp";
 import { notifyBookingLifecycle,notifyCustomer } from "@/lib/notifications";
 import { haversineKm } from "@/lib/ride/geo";
 import { freshLocation as fresh } from "@/lib/dispatch";
@@ -22,14 +23,14 @@ export async function GET(req:Request){
  // A job nobody has accepted is advertised to every eligible General in range,
  // so it carries no way to contact the customer. The number is added by the
  // assignment, in /api/drivers/me, once this General is the one delivering it.
- const jobs=await prisma.booking.findMany({where:{driverId:null,status:"PENDING",paymentStatus:"PAID",dispatchReady:true,fulfillment:"delivery"},orderBy:{createdAt:"asc"},take:100,include:{user:{select:{name:true}}}});
+ const jobs=await prisma.booking.findMany({where:{driverId:null,status:"PENDING",paymentStatus:"PAID",dispatchReady:true,fulfillment:"delivery"},orderBy:{createdAt:"asc"},take:100,include:{orderLines:{select:{lineTotalCents:true}},vendor:{select:{businessName:true}}}});
  const visible=jobs.filter(b=>validPlace(b.pickup)&&haversineKm(b.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})<=config.dispatchMaxRadiusKm&&(b.type!=="RIDE"||(b.aiAgentLog as {productId?:string})?.productId===driver.rideProduct));
  // A job with a live wave is only claimable by the drivers holding an offer, so
  // the feed says which ones are actually this driver's to take, and until when.
  const withOffers=await Promise.all(visible.map(async b=>{
   const live=await liveOffers(b.id);
   const mine=live.find(o=>o.driverId===driver.id);
-  return {...publicBookingForDriver(b),offer:mine?{expiresAt:mine.expiresAt,wave:mine.wave}:null,claimable:!live.length||Boolean(mine)};
+  return {...openJobForDriver(b),offer:mine?{expiresAt:mine.expiresAt,wave:mine.wave}:null,claimable:!live.length||Boolean(mine)};
  }));
  return jsonOk({jobs:withOffers,offerTtlSeconds:config.offerTtlSeconds});
 }
@@ -65,7 +66,7 @@ export async function POST(req:Request){
       // Recheck under the booking row lock: a sweep may have opened a wave
       // after the initial eligibility check. Roll back if its offer excludes us.
       if(!(await mayClaim(booking.id,driver.id,new Date(),tx)))throw new Error("This job is currently offered to another General");
-      return tx.booking.findUniqueOrThrow({where:{id:booking.id},include:{user:{select:{name:true,phone:true}}}});
+      return tx.booking.findUniqueOrThrow({where:{id:booking.id},include:{user:{select:{name:true,phone:true}},orderLines:{select:{lineTotalCents:true}},vendor:{select:{businessName:true}}}});
     });
     const superseded=await settleOffersOnClaim(booking.id,driver.id);
     await recordBookingEvent({bookingId:booking.id,event:"DRIVER_ASSIGNED",actorType:"DRIVER",actorId:driver.id,previousState:"PENDING",nextState:"ASSIGNED",metadata:{vehicleCategory:driver.rideProduct,supersededOffers:superseded}});
@@ -74,7 +75,7 @@ export async function POST(req:Request){
     const {openDriverChat}=await import("@/lib/chat-lifecycle");
     await openDriverChat(booking.id);
     await notifyBookingLifecycle({userId:booking.userId,bookingId:booking.id,event:"ASSIGNED",driverName:driver.user.name,bookingType:booking.type});
-    return jsonOk({booking:publicBookingForDriver(updated)});
+    return jsonOk({booking:assignedJobForDriver(updated)});
   }
   if(booking.driverId!==driver.id)return jsonError("Not your assignment",403);
   if(booking.paymentStatus!=="PAID")return jsonError("Payment must be confirmed first",409);
@@ -110,7 +111,7 @@ export async function POST(req:Request){
     const result=await tx.booking.updateMany({where:{id:booking.id,driverId:driver.id,status:expected,paymentStatus:"PAID",...(requiresCode?{otpAttempts:{lt:5},...(action==="start"&&booking.type!=="RIDE"?{pickupCode:booking.pickupCode}:{otpCode:booking.otpCode})}:{})},data:{status,lifecycleUpdatedAt:new Date(),...(action==="start"?{pickupVerified:true,otpAttempts:0,...(booking.type==="RIDE"?{otpVerified:true}:{})}:{}),...(action==="complete"?{otpVerified:true}:{})}});
     if(!result.count)throw new Error("Job status changed. Refresh before continuing.");
     if(action==="complete")await tx.driver.update({where:{id:driver.id},data:{status:"ONLINE"}});
-    return tx.booking.findUniqueOrThrow({where:{id:booking.id}});
+    return tx.booking.findUniqueOrThrow({where:{id:booking.id},include:{user:{select:{name:true,phone:true}},orderLines:{select:{lineTotalCents:true}},vendor:{select:{businessName:true}}}});
   });
   if(action==="start")await recordBookingEvent({bookingId:booking.id,event:booking.type==="RIDE"?"TRIP_STARTED":"PICKUP_VERIFIED",actorType:"DRIVER",actorId:driver.id,previousState:expected,nextState:status});
   if(action==="arrive")await recordBookingEvent({bookingId:booking.id,event:"DRIVER_ARRIVED",actorType:"DRIVER",actorId:driver.id,previousState:expected,nextState:status});
@@ -133,7 +134,7 @@ export async function POST(req:Request){
     catch(e){console.error("[drivers.jobs.rewards]",e);}
   }
   await notifyBookingLifecycle({userId:booking.userId,bookingId:booking.id,event:status,driverName:driver.user.name,bookingType:booking.type});
-  return jsonOk({booking:publicBookingForDriver(updated),action});
+  return jsonOk({booking:assignedJobForDriver(updated),action});
  }catch(e){return jsonError(getErrorMessage(e,"That job action could not be completed. Refresh and try again."),409);}
 }
 

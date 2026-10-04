@@ -61,6 +61,8 @@ test("paid collection notifies only the customer and selected merchant, no drive
   notices.length=0;
   await notifications.notifyPaymentReceived({bookingId:order.id,userId:"customer",type:"GROCERY",total:220,provider:"stripe",commerce:order.aiAgentLog});
   assert.deepEqual(notices.map(n=>n.userId),["customer","vendor"]);assert.equal(driverCalls,0);
+  // The customer's notice opens this order, not the list of every order.
+  assert.equal((notices[0] as unknown as {data:{href:string}}).data.href,`/track/${order.id}`);
 });
 test("checkout uses stored amount and stable idempotency; uncertain prior checkout cannot create another",async()=>{
   order.status="PENDING";order.paymentStatus="UNPAID";

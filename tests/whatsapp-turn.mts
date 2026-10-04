@@ -17,9 +17,12 @@ let users: Row[];
 let proofs: Row[];
 let invoked: Array<{ tool: unknown; args: unknown; confirmed: boolean; role: string }>;
 let toolResult: { ok: boolean; reason?: string; data?: unknown };
+/** The shared counter, as Postgres would keep it: one row per key. */
+let counters: Map<string, number>;
 
 function reset() {
   asked = [];
+  counters = new Map();
   threads = [];
   users = [{ id: "u1", phone: "+27821234567", email: "a@b.invalid", name: "Ann", role: "USER", supabaseId: null }];
   proofs = [];
@@ -29,6 +32,11 @@ function reset() {
 
 Object.assign(globalThis, {
   prisma: {
+    // consumeShared's single upsert: the key is its first value.
+    $queryRaw: async (_sql: TemplateStringsArray, key: string) => {
+      counters.set(key, (counters.get(key) ?? 0) + 1);
+      return [{ count: counters.get(key), windowEnd: new Date(Date.now() + 86_400_000) }];
+    },
     whatsAppThread: {
       findUnique: async ({ where }: { where: Row }) => threads.find((t) => t.phone === where.phone) ?? null,
       upsert: async ({ where, create, update }: { where: Row; create: Row; update: Row }) => {
@@ -259,4 +267,72 @@ test("a yes with nothing pending does not invent something to confirm", async ()
   assert.equal(asked.length, 0, "a bare yes was searched for as a product");
   assert.match(reply.text, /nothing waiting for a yes or no/);
   assert.doesNotMatch(reply.text, /^Done/);
+});
+
+test("a retry of an earlier message is not answered again, even after a newer one", async () => {
+  reset();
+  // Meta retries with backoff, so its second attempt at "bread" can land after
+  // "milk". Comparing with the latest id alone answered it twice.
+  const first = await handleWhatsAppTurn(msg("bread", "wamid.r1"), registry, ask);
+  await handleWhatsAppTurn(msg("milk", "wamid.r2"), registry, ask);
+  const retry = await handleWhatsAppTurn(msg("bread", "wamid.r1"), registry, ask);
+  assert.notEqual(first.text, "");
+  assert.equal(retry.text, "", "a retried message was answered a second time");
+  assert.equal(asked.length, 2);
+});
+
+test("two deliveries of one message racing each other are answered once", async () => {
+  reset();
+  const replies = await Promise.all([
+    handleWhatsAppTurn(msg("bread", "wamid.race"), registry, ask),
+    handleWhatsAppTurn(msg("bread", "wamid.race"), registry, ask),
+  ]);
+  assert.equal(replies.filter((r) => r.text).length, 1, "a duplicate delivery was answered twice");
+  assert.equal(asked.length, 1);
+});
+
+test("a follow-up reaches Noah with the message it follows, so 'make it for 10' changes the meal", async () => {
+  reset();
+  await handleWhatsAppTurn(msg("how do I make bobotie for 6", "wamid.m1"), registry, ask);
+  await handleWhatsAppTurn(msg("make it for 10", "wamid.m2"), registry, ask);
+  const followUp = asked[1] as { message: string; history: string[] };
+  assert.deepEqual(followUp.history, ["how do I make bobotie for 6"], "the follow-up arrived without what it follows");
+  // And the shared engine then reads it as the same meal for ten.
+  const { readMealFollowUp } = await import("../lib/meal-plans");
+  assert.equal(readMealFollowUp(followUp.message, followUp.history)?.people, 10);
+  assert.equal(JSON.stringify(asked).includes("821234567"), false, "the phone number reached Noah");
+});
+
+test("what Noah remembers is one recent message, and an old one is forgotten", async () => {
+  reset();
+  await handleWhatsAppTurn(msg("bobotie for 6", "wamid.o1"), registry, ask);
+  await handleWhatsAppTurn(msg("x".repeat(1000), "wamid.o2"), registry, ask);
+  const kept = (threads[0].flow as { said: string }).said;
+  assert.ok(kept.length <= 300, "a whole long message was kept");
+  threads[0].flowAt = new Date(Date.now() - 31 * 60_000);
+  await handleWhatsAppTurn(msg("make it for 10", "wamid.o3"), registry, ask);
+  assert.deepEqual((asked[2] as { history: string[] }).history, [], "a conversation from half an hour ago was followed on from");
+});
+
+test("a request that starts with ok or no is still a request when nothing is waiting", async () => {
+  reset();
+  for (const [i, text] of ["ok, bread and milk please", "no onions, just mince", "sure, a ride to the airport"].entries()) {
+    const reply = await handleWhatsAppTurn(msg(text, `wamid.y${i}`), registry, ask);
+    assert.doesNotMatch(reply.text, /nothing waiting for a yes or no/, text);
+  }
+  assert.equal(asked.length, 3);
+  const bare = await handleWhatsAppTurn(msg("Okay thanks", "wamid.y9"), registry, ask);
+  assert.match(bare.text, /nothing waiting for a yes or no/);
+});
+
+test("a voice note is answered, with the emergency numbers, and not sent to Noah", async () => {
+  reset();
+  const note = (id: string) => ({ ...msg("", id), unreadable: "voice note" as const });
+  const reply = await handleWhatsAppTurn(note("wamid.v1"), registry, ask);
+  assert.match(reply.text, /couldn't open that voice note/);
+  assert.match(reply.text, /10111/, "a voice note was answered without the emergency numbers");
+  assert.equal(asked.length, 0);
+  // A run of photos gets one notice, not one each.
+  const again = await handleWhatsAppTurn(note("wamid.v2"), registry, ask);
+  assert.equal(again.text, "");
 });

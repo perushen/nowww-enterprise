@@ -79,7 +79,11 @@ export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
     });
     const missing = plan.missing.filter((m) => !m.optional);
     if (missing.length) sections.push(`Not on NOWWW near you yet: ${missing.map((m) => `${m.item.toLowerCase()} (${m.need})`).join(", ")}.`);
-    if (plan.notes.length) sections.push(plan.notes.join("\n"));
+    // A pilot proposal's note is already its store's closing line here, and
+    // a phone screen does not need it twice.
+    const said = sections.join("\n");
+    const notes = plan.notes.filter((note) => !said.includes(note));
+    if (notes.length) sections.push(notes.join("\n"));
     if (plan.stores.length) sections.push(NOT_AN_ORDER);
   }
 

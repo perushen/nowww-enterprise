@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { notifyOperators } from "@/lib/notifications";
 import { getErrorMessage } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
@@ -38,7 +39,9 @@ export async function GET(req: Request) {
   const weekWhere = { vendorId: vendor.id, createdAt: { gte: new Date(Date.now() - 7 * 86400000) } };
   const select = {
     id: true, type: true, status: true, total: true, paymentStatus: true,
-    createdAt: true, pickup: true, dropoff: true, aiAgentLog: true,
+    // No drop-off: where the customer lives is the General's to know, not the
+    // store's. Of the agent log, only what was ordered leaves (below).
+    createdAt: true, pickup: true, aiAgentLog: true,
     merchantStatus: true, fulfillment: true, pickupCode: true,
   } as const;
   const [activeDemand, recent, weekDemand, paid] = await Promise.all([
@@ -50,7 +53,15 @@ export async function GET(req: Request) {
     prisma.booking.count({ where: weekWhere }),
     prisma.booking.aggregate({ where: { ...weekWhere, paymentStatus: "PAID" }, _sum: { total: true } }),
   ]);
-  const recentDemand = [...new Map([...activeDemand, ...recent].map(order => [order.id, order])).values()];
+  const recentDemand = [...new Map([...activeDemand, ...recent].map(order => [order.id, order])).values()]
+    .map(({ aiAgentLog, ...order }) => {
+      const log = aiAgentLog && typeof aiAgentLog === "object" && !Array.isArray(aiAgentLog) ? (aiAgentLog as { fulfillment?: unknown; items?: unknown }) : {};
+      const items = Array.isArray(log.items)
+        ? log.items.map((i) => ({ name: String((i as { name?: unknown }).name ?? ""), quantity: Number((i as { quantity?: unknown }).quantity ?? 0) }))
+        : undefined;
+      // The route to the customer's door and the payment session were in here too.
+      return { ...order, aiAgentLog: { fulfillment: typeof log.fulfillment === "string" ? log.fulfillment : undefined, items } };
+    });
 
   return NextResponse.json({
     vendor,
@@ -77,6 +88,7 @@ export async function PATCH(req: Request) {
   try { data = validateMerchantProfile(await req.json()); }
   catch (e) { return NextResponse.json({ error: getErrorMessage(e, "Those store details could not be read. Check them and try again.") }, { status: 400 }); }
   try {
+    let movedWhileLive = false;
     const vendor = await prisma.$transaction(async tx => {
       const current = await tx.vendor.findUnique({ where: { userId: identity.userId }, include: { user: { select: { address: true } } } });
       if (!current) throw Error("Complete merchant onboarding first");
@@ -88,8 +100,20 @@ export async function PATCH(req: Request) {
       // A pickup point an operator confirmed at the door stops being confirmed
       // the moment it moves: drivers would otherwise trust a pin nobody checked.
       const moved = Boolean(data.pickup) && (prev?.lat !== data.pickup!.lat || prev?.lng !== data.pickup!.lng);
+      movedWhileLive = moved && current.pickupVerified && !current.proposalOnly;
       return tx.vendor.update({ where: { userId: identity.userId }, data: { ...(data.businessName ? { businessName: data.businessName } : {}), ...(data.services ? { services: data.services } : {}), ...(moved ? { pickupVerified: false } : {}) } });
     });
+    // A live store keeps selling after it moves its pin, so the operator is
+    // told: nothing else would say that Generals are now sent somewhere nobody
+    // has checked. The store's name only; the address stays in the console.
+    if (movedWhileLive) {
+      await notifyOperators({
+        title: "A live store moved its pickup point",
+        body: `${vendor.businessName} changed its pickup pin. Confirm it at the shop door: wire-pilot-accounts.mts --vendor ${vendor.id} --confirm-pickup`,
+        type: "PICKUP_MOVED",
+        data: { vendorId: vendor.id, href: "/admin/approvals" },
+      }).catch(() => null);
+    }
     return NextResponse.json({ vendor });
   } catch { return NextResponse.json({ error: "Could not save store details. Complete onboarding and try again." }, { status: 409 }); }
 }

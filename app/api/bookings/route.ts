@@ -26,8 +26,10 @@ export function POST() {
 
 /**
  * List bookings (enterprise-scoped):
- * - Admin / public-admin: all bookings (OTP stripped)
- * - Signed-in user: own bookings only (OTP kept for active handover)
+ * - Admin (role ADMIN, ADMIN_EMAILS operator, or public-admin demo): all bookings (OTP stripped)
+ * - Signed-in user: own bookings only, codes stripped too: the order's own
+ *   page (/api/bookings/[id]) gives the customer their handover code, and a
+ *   store order's pickup code is the store's, for the General, never theirs.
  * - Anonymous: empty list
  */
 export async function GET(req: Request) {
@@ -39,15 +41,14 @@ export async function GET(req: Request) {
   try {
     const identity = await resolveIdentity(req);
 
-    // Signed-in platform admin always sees all (OTP stripped)
-    if (identity?.role === "ADMIN") {
-      const bookings = await listBookings(take, { includeOtp: false });
-      return jsonOk({ bookings, scope: "admin" });
-    }
-
-    // Explicit public-admin demo mode (local / ENTERPRISE_DEMO only)
-    const admin = await getAdminSession(req);
-    if (admin.ok && admin.reason === "public_admin") {
+    // Anyone the admin guard admits sees all (OTP stripped): a platform ADMIN,
+    // public-admin demo mode, and -- the case this used to miss -- a production
+    // operator named in ADMIN_EMAILS whose account role is still USER. That
+    // operator got {ok:true} with no reason, fell through to "self", and
+    // /admin/orders showed them only their own orders. The same decision as
+    // requireAdminApi, so the orders screen and every other admin route agree.
+    const admin = identity?.role === "ADMIN" ? { ok: true } : await getAdminSession(req);
+    if (admin.ok) {
       const bookings = await listBookings(take, { includeOtp: false });
       return jsonOk({ bookings, scope: "admin" });
     }
@@ -58,7 +59,7 @@ export async function GET(req: Request) {
 
     const bookings = await listBookings(take, {
       userId: identity.userId,
-      includeOtp: true,
+      includeOtp: false,
     });
     return jsonOk({ bookings, scope: "self" });
   } catch (err) {

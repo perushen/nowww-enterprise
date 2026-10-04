@@ -5,7 +5,7 @@ import { pilotConfig, dispatchExhausted, merchantOverdue, chatConfig } from "@/l
 import { expireLapsedOffers, openWave } from "@/lib/dispatch-offers";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { postFullRefundReversal } from "@/lib/ledger";
-import { notifyCustomer, createNotification } from "@/lib/notifications";
+import { notifyCustomer, createNotification, notifyOperators } from "@/lib/notifications";
 import { flushDeliveries } from "@/lib/push/queue";
 
 /**
@@ -56,7 +56,7 @@ async function awaitingDispatch(take = 50) {
     select: {
       id: true, userId: true, type: true, total: true, totalCents: true,
       dispatchOpenedAt: true, dispatchWave: true, stripePaymentIntentId: true,
-      paymentStatus: true,
+      paymentStatus: true, vendorId: true,
     },
   });
 }
@@ -69,7 +69,7 @@ async function awaitingDispatch(take = 50) {
  * operator needs to see a failed refund, not a silently abandoned order.
  */
 async function failDispatch(booking: {
-  id: string; userId: string; stripePaymentIntentId: string | null;
+  id: string; userId: string; stripePaymentIntentId: string | null; vendorId?: string | null;
 }) {
   const cancelled = await prisma.booking.updateMany({
     where: { id: booking.id, status: "PENDING", driverId: null },
@@ -94,6 +94,32 @@ async function failDispatch(booking: {
     body: "Nobody was available for your request, so it has been cancelled and your payment is being returned.",
     type: "DISPATCH_FAILED",
   });
+
+  // The store had prepared it and was told nothing; the operator learned only
+  // by reading the board. Both hear it now, so the food is not handed to a
+  // General who never comes and the operator can see why.
+  try {
+    const vendor = booking.vendorId
+      ? await prisma.vendor.findUnique({ where: { id: booking.vendorId }, select: { userId: true } })
+      : null;
+    if (vendor) {
+      await createNotification({
+        userId: vendor.userId,
+        title: "Order cancelled: no General available",
+        body: "No General took this order in time, so it was cancelled and the customer is being refunded. Do not hand it over.",
+        type: "DISPATCH_FAILED",
+        data: { bookingId: booking.id, href: "/merchant" },
+      });
+    }
+    await notifyOperators({
+      title: "An order was cancelled: no General took it",
+      body: "A ready order waited past the dispatch window and was cancelled with a refund. Check Generals are online.",
+      type: "DISPATCH_FAILED",
+      data: { bookingId: booking.id, href: "/admin/operations" },
+    });
+  } catch (e) {
+    console.error("[recovery.dispatchFailed.notify]", e);
+  }
 
   await requestRefund(booking.id, booking.stripePaymentIntentId, "dispatch failure");
   return true;
@@ -312,7 +338,27 @@ async function flagMerchantTimeouts(take = 50) {
     }
     // Deliberately not auto-cancelled: whether to cancel a paid order a merchant
     // has gone quiet on is an operational judgement, not something a cron job
-    // should make. It is surfaced to the operator instead.
+    // should make. It is surfaced to the operator instead -- who until now was
+    // told nothing -- and the customer, who saw "awaiting merchant" with no
+    // word that anyone had noticed.
+    try {
+      await notifyOperators({
+        title: "A paid order is waiting on a store",
+        body: "A store has not started a paid order in time. Call the store, or cancel and refund it for the customer.",
+        type: "MERCHANT_OVERDUE",
+        data: { bookingId: booking.id, href: "/admin/operations" },
+      });
+      await notifyCustomer({
+        userId: booking.userId,
+        bookingId: booking.id,
+        href: `/track/${booking.id}`,
+        title: "Your store is taking longer than usual",
+        body: "The store hasn't started your order yet. We've asked them and are following up. You can cancel for a refund while it hasn't started.",
+        type: "MERCHANT_OVERDUE",
+      });
+    } catch (e) {
+      console.error("[recovery.merchantOverdue.notify]", e);
+    }
     await recordBookingEvent({
       bookingId: booking.id,
       event: "REFUND_REQUESTED",

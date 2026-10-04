@@ -1,5 +1,7 @@
 import * as Location from "expo-location";
+import * as SecureStore from "expo-secure-store";
 import * as TaskManager from "expo-task-manager";
+import { Linking } from "react-native";
 import { driverApi } from "./driver-api";
 import { colors } from "./theme";
 
@@ -70,14 +72,52 @@ export type LocationReadiness =
   | { ok: false; reason: "foreground_denied" | "services_off"; detail: string };
 
 /**
+ * What the General last decided about background location, after seeing the
+ * disclosure. Both stores require an in-app explanation before the system asks
+ * for location in the background, and showing it on every go-online would
+ * teach people to tap through it, so the answer is kept.
+ *
+ * "granted" means they agreed and the system agreed. "declined" means they
+ * chose Not now, or agreed and then refused the system prompt, which the
+ * system will not show again anyway. Device-level, like the permission itself.
+ */
+const DISCLOSURE_KEY = "nowww.background-location-disclosure";
+type DisclosureChoice = "granted" | "declined";
+
+async function rememberedChoice(): Promise<DisclosureChoice | null> {
+  try {
+    const value = await SecureStore.getItemAsync(DISCLOSURE_KEY);
+    return value === "granted" || value === "declined" ? value : null;
+  } catch {
+    // No keystore (the web build) is treated as never having been asked.
+    return null;
+  }
+}
+
+async function rememberChoice(choice: DisclosureChoice) {
+  await SecureStore.setItemAsync(DISCLOSURE_KEY, choice).catch(() => undefined);
+}
+
+/** Forget a Not now, so the next go-online explains and asks again. */
+export async function reconsiderBackground() {
+  await SecureStore.deleteItemAsync(DISCLOSURE_KEY).catch(() => undefined);
+}
+
+/**
  * Ask for what is needed to go online.
  *
  * Foreground permission is required — the server will not let an approved
  * driver go online without a fresh fix. Background is requested separately and
  * its absence is reported rather than hidden, because it changes what the
  * customer sees.
+ *
+ * The system prompt for background location is never the first thing the
+ * General sees about it: `disclose` shows what is collected and why, and only
+ * an explicit Allow goes on to the prompt. It is shown when nothing has been
+ * decided yet, and again when they had allowed it but the system no longer
+ * grants it, because that means it was turned off in Settings since.
  */
-export async function prepareTracking(): Promise<LocationReadiness> {
+export async function prepareTracking(disclose: () => Promise<boolean>): Promise<LocationReadiness> {
   const enabled = await Location.hasServicesEnabledAsync();
   if (!enabled) {
     return { ok: false, reason: "services_off", detail: "Turn on location services to go online" };
@@ -88,13 +128,32 @@ export async function prepareTracking(): Promise<LocationReadiness> {
     return { ok: false, reason: "foreground_denied", detail: "NOWWW needs your location to offer you jobs" };
   }
 
+  const current = await Location.getBackgroundPermissionsAsync().catch(() => null);
+  if (current?.granted) {
+    await rememberChoice("granted");
+    return { ok: true, background: true };
+  }
+  if ((await rememberedChoice()) === "declined") return { ok: true, background: false };
+
+  if (!(await disclose())) {
+    await rememberChoice("declined");
+    return { ok: true, background: false };
+  }
+
   let background = false;
   try {
-    const result = await Location.requestBackgroundPermissionsAsync();
-    background = result.granted;
+    if (current && !current.canAskAgain) {
+      // The system will not show its prompt again, so asking would silently
+      // fail. Settings is the only place left where Allow can mean anything.
+      await Linking.openSettings();
+    } else {
+      const result = await Location.requestBackgroundPermissionsAsync();
+      background = result.granted;
+    }
   } catch {
     background = false;
   }
+  await rememberChoice(background ? "granted" : "declined");
   return { ok: true, background };
 }
 
@@ -122,6 +181,22 @@ export async function startTracking(background: boolean) {
 export async function stopTracking() {
   const running = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK).catch(() => false);
   if (running) await Location.stopLocationUpdatesAsync(LOCATION_TASK);
+}
+
+/**
+ * A fix sent now, before an action the server checks against where the
+ * General is: confirming pickup, arriving, handing over. The server refuses
+ * those on a stale position ("Update GPS at the pickup..."), and the beat may
+ * be up to 20 s old, so the website sends one first and so does this. Capped
+ * at 5 s: a General at the door should not wait on a slow GPS, and if no fix
+ * comes the server's own answer says what to do.
+ */
+export async function sendFreshFix() {
+  const fix = await Promise.race([
+    currentPosition().catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 5_000)),
+  ]);
+  if (fix) await reportPosition(fix);
 }
 
 /** One immediate fix, for going online or refreshing while the app is open. */

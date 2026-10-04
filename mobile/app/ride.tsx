@@ -12,9 +12,26 @@ import { colors, fonts } from "../src/theme";
 import { confirmRide, quoteRide, type RideQuote } from "../src/api";
 import * as Location from "expo-location";
 
+/**
+ * Bare place names resolve against the whole world -- "Main Beach" alone can
+ * land anywhere -- so a name that does not say where it is gets the province
+ * the pilot runs in. One that names a province or the country is left alone.
+ */
+const NAMES_A_REGION =
+  /\b(kwazulu|kzn|natal|gauteng|limpopo|mpumalanga|free state|north west|(northern|eastern|western) cape|south africa)\b/i;
+function localised(address: string) {
+  return NAMES_A_REGION.test(address) ? address : `${address}, KwaZulu-Natal, South Africa`;
+}
+
 export default function RideScreen() {
-  const [pickup, setPickup] = useState("Umhlanga Rocks");
-  const [dropoff, setDropoff] = useState("King Shaka International Airport");
+  // Empty, not an example trip: a prefilled pickup is a pickup somebody
+  // confirms without reading, and the fare it prices is for somewhere else.
+  const [pickup, setPickup] = useState("");
+  const [dropoff, setDropoff] = useState("");
+  // The fix behind "Use my location", kept so the pickup is priced from where
+  // the phone actually is rather than from its address geocoded back again.
+  const [here, setHere] = useState<{ address: string; lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [quote, setQuote] = useState<RideQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,9 +54,38 @@ export default function RideScreen() {
    * from a real road route and a route needs points rather than words.
    */
   async function coordsFor(address: string) {
-    const [hit] = await Location.geocodeAsync(address);
+    if (here && here.address === address) return here;
+    const [hit] = await Location.geocodeAsync(localised(address));
     if (!hit) throw new Error(`Could not find "${address}". Try a more specific address.`);
     return { address, lat: hit.latitude, lng: hit.longitude };
+  }
+
+  /** Fill the pickup from the phone's own position, as an address a driver can read. */
+  async function locateMe() {
+    setLocating(true);
+    setError(null);
+    setQuote(null);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) {
+        throw new Error("Location permission is needed to use where you are as the pickup.");
+      }
+      const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const { latitude, longitude } = fix.coords;
+      const [found] = await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
+      const street = [found?.streetNumber, found?.street].filter(Boolean).join(" ") || found?.name;
+      const parts = [street, found?.district, found?.city ?? found?.subregion].filter(
+        (part, i, all): part is string => Boolean(part) && all.indexOf(part) === i,
+      );
+      if (!parts.length) throw new Error("Could not find an address for where you are. Type the pickup instead.");
+      const address = parts.join(", ").slice(0, 200);
+      setHere({ address, lat: latitude, lng: longitude });
+      setPickup(address);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not find where you are");
+    } finally {
+      setLocating(false);
+    }
   }
 
   async function getQuote() {
@@ -81,22 +127,43 @@ export default function RideScreen() {
     }
   }
 
+  const ready = !loading && !locating && Boolean(pickup.trim()) && Boolean(dropoff.trim());
+
   return (
     <View style={styles.root}>
       <Text style={styles.sub}>Safe rides with smart matching.</Text>
-      <Text style={styles.label}>Pickup</Text>
+      <View style={styles.labelRow}>
+        <Text style={styles.label}>Pickup</Text>
+        <Pressable
+          onPress={() => void locateMe()}
+          disabled={locating || loading}
+          accessibilityRole="button"
+          accessibilityLabel="Use my location as the pickup"
+          hitSlop={12}
+        >
+          {locating ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Text style={styles.locate}>Use my location</Text>
+          )}
+        </Pressable>
+      </View>
       <TextInput
         style={styles.input}
         value={pickup}
         onChangeText={setPickup}
+        placeholder="e.g. Umkomaas Main Beach"
         placeholderTextColor={colors.muted}
+        accessibilityLabel="Pickup"
       />
       <Text style={styles.label}>Dropoff</Text>
       <TextInput
         style={styles.input}
         value={dropoff}
         onChangeText={setDropoff}
+        placeholder="e.g. Scottburgh Mall"
         placeholderTextColor={colors.muted}
+        accessibilityLabel="Dropoff"
       />
       {error ? (
         <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
@@ -117,9 +184,9 @@ export default function RideScreen() {
       ) : null}
 
       <Pressable
-        style={styles.btn}
+        style={[styles.btn, !ready && styles.btnDisabled]}
         onPress={() => void (quote ? book() : getQuote())}
-        disabled={loading || !pickup.trim() || !dropoff.trim()}
+        disabled={!ready}
         accessibilityRole="button"
       >
         {loading ? (
@@ -146,6 +213,8 @@ const styles = StyleSheet.create({
   changeText: { color: colors.muted, fontSize: 15, fontFamily: fonts.regular },
   sub: { color: colors.muted, marginBottom: 20, fontFamily: fonts.regular },
   label: { color: colors.muted, marginBottom: 6, fontSize: 13, fontFamily: fonts.regular },
+  labelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  locate: { color: colors.primary, marginBottom: 6, fontSize: 13, fontFamily: fonts.medium },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -180,5 +249,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 12,
   },
+  btnDisabled: { opacity: 0.5 },
   btnText: { color: colors.onPrimary, fontSize: 16, fontFamily: fonts.extrabold },
 });

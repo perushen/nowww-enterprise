@@ -12,6 +12,7 @@ import {
   resolveProvider,
 } from "@/lib/payments";
 import { observed } from "@/lib/observed-route";
+import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 import { ValidationError, only, readJsonObject, requireId } from "@/lib/validate";
 
 export const runtime = "nodejs";
@@ -71,9 +72,11 @@ const _post = async (req: Request) => {
 
     // A proposal merchant is listed so the business can be shown its own
     // storefront. It has not agreed to supply anything, so no card may be
-    // charged against it — whatever provider the client asked for. The whole
-    // flow still runs: the order reaches the merchant and a driver is offered
-    // the job. Only the money stops here.
+    // charged against it and no order may run against it. This used to settle
+    // a "demonstration": the booking was marked paid with no money taken, the
+    // store was told a customer had paid and real Generals were offered the
+    // job. During a live pilot that sends a driver to collect an order nobody
+    // made, so it is refused, as every screen already says.
     const vendor = booking.vendorId
       ? await prisma.vendor.findUnique({ where: { id: booking.vendorId } })
       : null;
@@ -83,19 +86,7 @@ const _post = async (req: Request) => {
     }
 
     if (vendor?.proposalOnly) {
-      const updated = await markBookingPaid({
-        bookingId,
-        mode: "proposal",
-        provider: "proposal",
-      });
-      return NextResponse.json({
-        mode: "proposal",
-        provider: "proposal",
-        available: [],
-        booking: updated,
-        notice: `${vendor.businessName} is a pilot proposal. No card has been charged and nothing will be delivered. The order below is a demonstration of the real flow.`,
-        url: `${appUrl()}/checkout/success?booking_id=${bookingId}&proposal=1&provider=proposal`,
-      });
+      return NextResponse.json({ error: PILOT_PROPOSAL_NO_ORDERS }, { status: 409 });
     }
 
     // Existing checkouts keep their original provider across a platform switch.

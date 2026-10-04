@@ -66,6 +66,8 @@ export async function authCallbackDestination(params: URLSearchParams, auth: Cal
     if (!result.data.user?.email_confirmed_at) return failed("email");
     // Profile creation is retriable on /auth/complete, after session cookies have
     // been saved. A transient database failure must not consume another link.
-    return `/auth/complete?next=${next}`;
+    // No next when none was asked for, so /auth/complete can send a merchant
+    // or a General to their own console instead of the customer home.
+    return params.get("next") ? `/auth/complete?next=${next}` : "/auth/complete";
   } catch { return failed("auth"); }
 }

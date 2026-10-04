@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
+import { assignedJobForDriver } from "@/lib/driver-view";
 import { getErrorMessage } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { enforce } from "@/lib/rate-limit";
 
-import { publicBookingForDriver } from "@/lib/otp";
 import { dispatchVisibility } from "@/lib/dispatch";
 
 export const runtime = "nodejs";
@@ -31,6 +31,8 @@ export async function GET(req: Request) {
         take: 10,
         include: {
           user: { select: { name: true, phone: true } },
+          orderLines: { select: { lineTotalCents: true } },
+          vendor: { select: { businessName: true } },
         },
       },
     },
@@ -46,7 +48,9 @@ export async function GET(req: Request) {
   return NextResponse.json({
     driver: {
       ...driver,
-      bookings: driver.bookings.map(publicBookingForDriver),
+      // The jobs this General holds, without payment references or the
+      // customer's account (lib/driver-view.ts).
+      bookings: driver.bookings.map(assignedJobForDriver),
     },
     // Whether a job offered now could reach this driver, from dispatch's own
     // rule -- so "Online" on their screen cannot quietly mean invisible.
