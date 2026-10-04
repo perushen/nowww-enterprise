@@ -26,5 +26,5 @@ test("a fresh fix goes before start, arrive and complete", () => {
   const fix = act.indexOf("sendFreshFix()");
   const call = act.indexOf("driverApi.act(");
   assert.ok(fix > 0 && call > 0 && fix < call, "the fix must reach the server before the action it is checked for");
-  assert.match(act.slice(0, call), /"start".*"arrive".*"complete"/s);
+  assert.match(act.slice(0, call), /"start"[\s\S]*"arrive"[\s\S]*"complete"/);
 });
