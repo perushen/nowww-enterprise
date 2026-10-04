@@ -560,7 +560,7 @@ function MerchantDashboard() {
                     <span className="font-semibold text-primary">
                       {formatZar(d.total)}
                     </span>
-                    {d.paymentStatus === "PAID" && d.merchantStatus === "PENDING" && (
+                    {waitingForMerchant(d) && (
                       <Button
                         size="sm"
                         disabled={busy}

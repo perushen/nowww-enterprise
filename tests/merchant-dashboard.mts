@@ -62,3 +62,12 @@ test("a store's order list carries what was ordered, never the customer's addres
     for (const secret of ["cs_secret", "coordinates", "unitCents"]) assert.equal(JSON.stringify(row).includes(secret), false, secret);
   } finally { prismaBooking.findMany = before; }
 });
+
+test("the store's console offers Accept only on an order still waiting for it", async () => {
+  // A cancelled order paid late (refund pending) is PAID with merchantStatus
+  // PENDING; the console offered Accept & prepare on it, which the server refuses.
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../app/merchant/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(page, /d\.paymentStatus === "PAID" && d\.merchantStatus === "PENDING" && \(/);
+  assert.match(page, /\{waitingForMerchant\(d\) && \(/);
+});
