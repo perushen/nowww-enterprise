@@ -27,6 +27,7 @@ test("products are listed with our price and store, and one link to review and p
   assert.match(text, /• Milk 1L — R\s?18[.,]50, Corner Grocer/);
   assert.match(text, /Review and pay: https:\/\/nowww\.example\/merchants\/v1/);
   assert.equal(text.includes("//merchants"), false, "a trailing slash on the site doubled up");
+  assert.match(text, /Choose the items on the website; this chat does not preload a basket/);
 });
 
 test("every list says plainly that nothing has been ordered", () => {

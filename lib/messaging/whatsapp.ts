@@ -24,7 +24,7 @@
  * outside the window, which is reported as unreachable rather than retried.
  */
 
- type WhatsAppVerdict = {
+export type WhatsAppVerdict = {
   ok: boolean;
   /** The number cannot receive WhatsApp at all. Stop trying this channel. */
   unreachable: boolean;
@@ -40,12 +40,16 @@ const retry = (detail: string): WhatsAppVerdict => ({ ok: false, unreachable: fa
 const refused = (detail: string): WhatsAppVerdict => ({ ok: false, unreachable: false, retryable: false, detail });
 
 const TIMEOUT_MS = 10_000;
-const GRAPH_VERSION = "v21.0";
+/** Keep the existing pin unless an operator chooses a verified supported version. */
+export function whatsappGraphVersion(): string | null {
+  const version = process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
+  return /^v\d{1,3}\.\d{1,2}$/.test(version) ? version : null;
+}
 
 export function whatsappConfigured(): boolean {
   return Boolean(
-    process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() &&
-      process.env.WHATSAPP_ACCESS_TOKEN?.trim(),
+    /^\d+$/.test(process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || "") &&
+      process.env.WHATSAPP_ACCESS_TOKEN?.trim() && whatsappGraphVersion(),
   );
 }
 
@@ -148,7 +152,13 @@ export function whatsappReplyParts(text: string, limit = WHATSAPP_REPLY_LIMIT): 
     parts.push(rest.slice(0, at).trim());
     rest = rest.slice(at).trim();
   }
-  parts.push(rest.slice(0, limit));
+  // A bounded answer must still retain its final checkout link and disclaimer.
+  const omitted = "[More detail omitted; open NOWWW to review the selection.]\n\n";
+  const prefix = omitted.slice(0, limit);
+  const tailLength = Math.max(0, limit - prefix.length);
+  parts.push(rest.length > limit
+    ? prefix + (tailLength ? rest.slice(-tailLength) : "")
+    : rest);
   return parts.filter(Boolean);
 }
 
@@ -183,7 +193,7 @@ async function deliver(payload: Record<string, unknown>): Promise<WhatsAppVerdic
   let response: Response;
   try {
     response = await fetch(
-      `https://graph.facebook.com/${GRAPH_VERSION}/${process.env.WHATSAPP_PHONE_NUMBER_ID!.trim()}/messages`,
+      `https://graph.facebook.com/${whatsappGraphVersion()}/${process.env.WHATSAPP_PHONE_NUMBER_ID!.trim()}/messages`,
       {
         method: "POST",
         headers: {

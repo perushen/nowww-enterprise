@@ -1,18 +1,19 @@
 # Owner to-do: what only you can do
 
-Updated as work lands on branch `ccr-b5ae0927-feea5y`. The code side of the
-pilot is done or listed under "Waiting on your decision". Everything here
+Updated from main and the pilot reliability changes on 5 October 2026.
+The code side and account setup are separate. Everything here
 needs your accounts, your money or your judgement. In order of what blocks
 the first real order soonest.
 
-Last updated: 2026-10-04, after the post-merge expert audit and the eight approved fixes.
+Last updated: 2026-10-05. Source and automated checks do not certify live operations.
 
 ## 1. Get the code live
 
-- [ ] **Merge the open pull request** for `ccr-b5ae0927-feea5y` into `main`.
-      It holds the post-merge audit fixes (privacy leaks closed, refunds after
-      cancellation, payout and credit races, operator Cancel & refund, the
-      approved policy changes). **No database migrations.**
+- [x] The post-merge audit fixes landed in main as PR #23 (`c53a27b`).
+- [ ] Review the pilot reliability changes, including the new
+      `20261005_whatsapp_inbox` migration. Apply the additive migration to the
+      target database before deploying code that uses the inbox. Never reset
+      the production database. Verify the correct Vercel project's deployed commit.
 - [ ] After the deploy, open https://nowww.co.za, sign in, and ask Noah one
       thing. Functions now run in Cape Town (`cpt1`); this has not been
       checked on a production deploy.
@@ -32,7 +33,9 @@ Payments: nothing can be bought without these.
 - [ ] `PAYSTACK_SECRET_KEY` (test key first, see `docs/PAYSTACK_SETUP.md`)
 - [ ] In the Paystack dashboard, set the webhook URL to
       `https://nowww.co.za/api/webhooks/paystack`, send a test event, then
-      set `PAYSTACK_WEBHOOK_CONFIGURED=true`
+      verify `paystackWebhookProven` and its receipt timestamp in health.
+      `PAYSTACK_WEBHOOK_CONFIGURED=true` asserts configuration only; it does
+      not prove delivery. Repeat provider verification after switching modes.
 - [ ] When moving to live keys: `PAYSTACK_LIVE_ENABLED=true`
 - [ ] Only after Paystack enables Transfers on your account:
       `PAYSTACK_TRANSFERS_ENABLED=true` (until then, pay stores by hand)
@@ -74,13 +77,21 @@ Noah on WhatsApp:
 
 Then **redeploy** so the new values are used.
 
-## 3. GitHub (Repository → Settings → Secrets and variables → Actions)
+## 3. Choose and verify the scheduler
 
-- [ ] `NOWWW_APP_URL=https://nowww.co.za`
-- [ ] `NOWWW_CRON_SECRET`: the same value as `CRON_SECRET` above
+- [ ] Follow `docs/PILOT.md`: configure external GET jobs for
+      `/api/cron/recovery` and `/api/cron/push` every five minutes, using
+      `Authorization: Bearer <CRON_SECRET>`.
+- [ ] If using WhatsApp, add `/api/cron/whatsapp` and follow
+      `docs/WHATSAPP_SETUP.md` before activation.
+- [ ] Verify actual recent recovery/push/WhatsApp scheduler heartbeats. A
+      configured CRON_SECRET, empty queue or green skipped workflow is insufficient.
 
-This turns on the every-5-minutes recovery sweep (expired offers, stuck
-dispatch, failed refunds). Without it, those only run once a day.
+If you deliberately choose GitHub Actions instead, set repository secrets
+`NOWWW_APP_URL=https://nowww.co.za` and `NOWWW_CRON_SECRET` to the application
+secret, then repository variable `NOWWW_GITHUB_SCHEDULER_ENABLED=true`.
+Check the current minutes budget first. A manual run validates the setup;
+missing secrets fail it. Leave the variable unset for an external scheduler.
 
 ## 4. Supabase
 

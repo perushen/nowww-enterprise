@@ -286,6 +286,20 @@ test("the flag still overrides, because a deployment can be right before its fir
   webhookReceipt = null;
   const e = await read(CLEAN);
   assert.equal(e.blocking.some((g) => /webhook/i.test(g)), false, e.blocking.join(" | "));
+  const evidence = e as unknown as { paystackWebhookProven: boolean; paystackWebhookLastAt: string | null; paystackWebhookConfigurationOverride: boolean };
+  assert.equal(evidence.paystackWebhookProven, false, "configuration is not a signed receipt");
+  assert.equal(evidence.paystackWebhookLastAt, null);
+  assert.equal(evidence.paystackWebhookConfigurationOverride, true);
+});
+
+test("an override cannot hide a real signed webhook's timestamp", async () => {
+  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  try {
+    const body = await readFull(CLEAN);
+    const evidence = body.enterprise as { paystackWebhookProven: boolean; paystackWebhookLastAt: string | null };
+    assert.equal(evidence.paystackWebhookProven, true);
+    assert.equal(evidence.paystackWebhookLastAt, webhookReceipt.ranAt.toISOString());
+  } finally { webhookReceipt = null; }
 });
 
 /**

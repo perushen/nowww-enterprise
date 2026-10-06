@@ -19,6 +19,28 @@ const {
   validWhatsAppSignature, verificationChallenge, readInboundMessages,
 } = await import("../lib/messaging/whatsapp-inbound");
 
+test("a shared app only routes the configured WABA and phone-number ID", () => {
+  const payload = (account: string, number: string) => ({
+    object: "whatsapp_business_account",
+    entry: [{ id: account, changes: [{ field: "messages", value: {
+      metadata: { phone_number_id: number },
+      messages: [{ from: "27821234567", id: "wamid.routed", timestamp: "1700000000", type: "text", text: { body: "bread" } }],
+    } }] }],
+  });
+  const routing = { phoneNumberId: "100200300", businessAccountId: "waba-1" };
+  assert.equal(readInboundMessages(payload("waba-1", "100200300"), routing).length, 1);
+  assert.deepEqual(readInboundMessages(payload("waba-2", "100200300"), routing), []);
+  assert.deepEqual(readInboundMessages(payload("waba-1", "other-number"), routing), []);
+  assert.deepEqual(readInboundMessages(JSON.parse(inbound("bread")), routing), [], "missing routing metadata must fail closed");
+});
+
+test("malformed signed payload shapes are ignored without throwing", () => {
+  for (const payload of [
+    { object: "whatsapp_business_account", entry: {} },
+    { object: "whatsapp_business_account", entry: [null, "x", { changes: 3 }, { changes: [null, { value: { messages: {} } }, { value: { messages: [null, []] } }] }] },
+  ]) assert.deepEqual(readInboundMessages(payload), []);
+});
+
 const sign = (body: string, secret = "app-secret-for-tests") =>
   "sha256=" + createHmac("sha256", secret).update(body, "utf8").digest("hex");
 

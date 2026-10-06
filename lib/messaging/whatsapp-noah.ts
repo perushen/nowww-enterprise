@@ -117,6 +117,10 @@ export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
     sections.push(`${action.title}: ${site}${actionHref(action)}`);
   }
 
+  if (shown.some((product) => !product.proposalOnly) || answer.plan?.stores.some((store) => !store.proposalOnly)) {
+    sections.push("Choose the items on the website; this chat does not preload a basket.");
+  }
+
   const text = sections.filter(Boolean).join("\n\n");
   // Meta cuts a reply at its limit, which would take the store lists and pay
   // links off the end. The method is what gives way, at a step boundary.
@@ -125,7 +129,9 @@ export function noahForWhatsApp(answer: Answer, siteUrl: string): string {
   const knowledge = sections[0];
   const kept = knowledge.slice(0, Math.max(0, knowledge.length - over));
   sections[0] = kept.slice(0, Math.max(0, kept.lastIndexOf("\n"))) + "\n" + METHOD_SHORTENED;
-  return sections.filter(Boolean).join("\n\n").slice(0, WHATSAPP_REPLY_LIMIT);
+  // The sender can split a remaining long product list. Do not cut off its
+  // final store link/disclaimer when shortening the method was insufficient.
+  return sections.filter(Boolean).join("\n\n");
 }
 
 /**

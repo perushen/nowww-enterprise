@@ -388,10 +388,38 @@ model WhatsAppThread {
   @@index([userId])
 }
 
+/// Durable inbound work and its saved reply. Deduplication survives restarts.
+/// Personal content is cleared on completion/expiry; the hashed receipt lasts seven days.
+model WhatsAppInbox {
+  id                   String   @id
+  sequence             BigInt   @unique @default(autoincrement())
+  phoneKey             String
+  phone                String?
+  payload              Json?
+  status               String   @default("PENDING")
+  safeToRetry          Boolean  @default(false)
+  reviewRequired       Boolean  @default(false)
+  attempts             Int      @default(0)
+  sendAttempts         Int      @default(0)
+  reply                String?
+  replyPart            Int      @default(0)
+  acted                Boolean  @default(false)
+  leaseToken           String?
+  leaseUntil           DateTime?
+  nextAttemptAt        DateTime @default(now())
+  serviceWindowEndsAt  DateTime
+  lastError            String?
+  completedAt          DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([phoneKey, sequence])
+  @@index([createdAt])
+}
+
 /// A one-time code linking a WhatsApp conversation to an account.
-///
-/// Issued to a signed-in customer and sent by them to Noah on WhatsApp. Only
-/// its hash is stored, it lasts minutes, and it is deleted when used.
+/// Issued while signed in; only its hash is stored, and it is deleted when used.
 model WhatsAppLinkCode {
   codeHash  String   @id
   userId    String
