@@ -45,6 +45,31 @@ const { deliverOtp, otpDeliveryConfigured } = await import("../lib/messaging/otp
 const NUMBER = "+27821234567";
 const CODE = "482913";
 
+test("an excessive reply retains its final website link and ordering disclaimer", async () => {
+  configured(); calls = []; reply = { status: 200, payload: {} };
+  const tail = "Review on https://nowww.example/merchants/shop. Nothing was ordered.";
+  const verdict = await sendWhatsAppReply({ phone: NUMBER, text: "Details ".repeat(3000) + "\n\n" + tail });
+  assert.equal(verdict.ok, true);
+  assert.equal(calls.length, 3);
+  const last = calls.at(-1)!.body.text as { body: string };
+  assert.match(last.body, /More detail omitted/); assert.ok(last.body.endsWith(tail));
+  assert.ok(last.body.length <= WHATSAPP_REPLY_LIMIT);
+});
+
+test("a supported-version pin is configurable, and malformed routing cannot send", async () => {
+  configured(); calls = []; reply = { status: 200, payload: {} };
+  process.env.WHATSAPP_API_VERSION = "v21.0";
+  try {
+    assert.equal((await sendWhatsAppReply({ phone: NUMBER, text: "Hello" })).ok, true);
+    assert.match(calls[0].url, /\/v21\.0\//);
+    for (const version of ["v21.0/other", "https://other.example", "../v21.0"]) {
+      process.env.WHATSAPP_API_VERSION = version; calls = [];
+      assert.equal((await sendWhatsAppReply({ phone: NUMBER, text: "Hello" })).ok, false);
+      assert.equal(calls.length, 0);
+    }
+  } finally { delete process.env.WHATSAPP_API_VERSION; }
+});
+
 test("a South African number is normalised however it was typed", () => {
   for (const typed of ["+27821234567", "0821234567", "082 123 4567", "27821234567", "(082) 123-4567"]) {
     assert.equal(whatsappNumber(typed), "27821234567", typed);

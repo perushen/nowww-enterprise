@@ -1,5 +1,24 @@
 # nowww operations runbook
 
+For the current Paystack pilot use `docs/PILOT.md`, `docs/PAYSTACK_SETUP.md`
+and `docs/OWNER_TODO.md`. Noah WhatsApp activation and recovery are in
+`docs/WHATSAPP_SETUP.md`. Stripe instructions below cover legacy transactions.
+
+## Read-only production preflight
+
+`SMOKE_BASE_URL=https://nowww.co.za npm run pilot:preflight` reads health only.
+Set `NOWWW_PILOT_LIVE_PAYMENTS=true` for a live-payment canary, and
+`NOWWW_PILOT_WHATSAPP=true` when that channel is part of the pilot.
+It creates no accounts or orders. Passing automated checks still requires
+merchant approval, device UAT, provider-mode checks, staffing and rollback.
+The separate `pilot:ready` script writes fixtures and is for isolated rehearsal.
+
+Workers: recovery and push every five minutes; also WhatsApp when enabled.
+Read recent heartbeats even with empty queues. See `docs/WHATSAPP_SETUP.md`
+for failed/uncertain turns, service-window expiry and retention. GitHub's
+optional scheduler stays skipped until deliberately enabled with
+`NOWWW_GITHUB_SCHEDULER_ENABLED=true`; missing secrets fail enabled/manual runs.
+
 ## Local stack
 
 ```powershell
@@ -14,7 +33,7 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 # copy whsec_… → STRIPE_WEBHOOK_SECRET in .env, restart npm run dev
 ```
 
-## Stripe (cards)
+## Stripe (legacy cards)
 
 1. Dashboard → Developers → API keys → set `STRIPE_SECRET_KEY` + `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
 2. Webhooks → Add endpoint  
@@ -37,7 +56,9 @@ POST /api/checkout
 { "bookingId": "...", "provider": "stripe" | "demo" | "auto" }
 ```
 
-UI uses **Stripe cards (ZAR)** when configured; otherwise demo pay.
+The selected payment provider controls current checkout. The approved pilot
+uses Paystack; missing credentials disable real checkout. Test/demo transactions
+must never be described as live money, earn rewards or create real payables.
 
 ## Supabase Auth + RLS
 

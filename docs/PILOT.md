@@ -1,5 +1,10 @@
 # The 3+3 pilot: onboarding real people with real money
 
+Updated 5 October 2026. Start with one approved merchant and a staffed canary,
+then expand to three merchants and three drivers after its acceptance checks.
+FreshStop Umkomaas is the intended first merchant, subject to its agreement;
+this document does not establish a partnership.
+
 Three merchants, three drivers, real cards, real payouts. Written so that
 every step has something to check afterwards, because the whole point of
 going first with three is to find the broken step while it costs three
@@ -23,8 +28,9 @@ Paystack. Transfers is commonly disabled by default and needs business
 documents. It can take days.
 
 It does not block taking orders: money in and money out are independent rails,
-and customers pay by card regardless. What it blocks is paying anybody. Start
-it first because of the lead time, not because orders wait on it — but see
+and customers pay by card regardless. What it blocks is automated provider
+transfers. Manual payouts remain available with real payment evidence and
+reconciliation. Start it first because of the lead time — but see
 "the float" below, because the window between the first order and the first
 payout is money held on someone else's behalf, and it closes or it festers.
 
@@ -40,8 +46,9 @@ the repository or this session), and set the webhook URL at Paystack to:
 
 > **Check:** `curl -s https://nowww.co.za/api/health | grep -o '"paystackWebhookProven":[a-z]*'`
 > reads `true`. It flips the moment a signed webhook arrives and not before.
-> Until then a paid order may never be confirmed, and `readinessStatus`
-> stays `BLOCKED`.
+> `PAYSTACK_WEBHOOK_CONFIGURED=true` may override a configuration blocker,
+> but never sets this proof field. Check the receipt after a transaction in
+> the current test/live mode; an older test receipt does not certify live setup.
 >
 > The test webhook URL can be set and proven today, before live keys: set it
 > in Test Mode, make one test payment on the site with one of the test cards
@@ -70,7 +77,7 @@ sign-in fails for the people least able to work around it.
 
 ### 4. The scheduled workers
 
-Two workers must be called every few minutes: `/api/cron/recovery` (expires
+Two commerce workers must be called every few minutes: `/api/cron/recovery` (expires
 lapsed offers, fails dispatch over, retries refunds, and recovers a transfer
 stuck mid-flight — a driver who worked and was not paid) and `/api/cron/push`
 (sends queued notifications). Vercel's free plan only allows one run a day,
@@ -79,9 +86,10 @@ so something outside Vercel has to call them.
 **Use an external scheduler such as cron-job.org, not GitHub Actions.** The
 repository is private, so a five-minute GitHub schedule costs roughly 8,600
 Actions minutes a month against about 2,000 included — and when the minutes
-run out, CI stops with them. `.github/workflows/recovery-sweep.yml` exits
-without calling anything while its secrets are unset, which is the right
-state for it to stay in.
+run out, CI can stop with them. Verify the current account limits before
+choosing it. The GitHub schedule is disabled unless repository variable
+`NOWWW_GITHUB_SCHEDULER_ENABLED=true`. Disabled schedules are visibly skipped;
+an enabled/manual run with missing secrets fails instead of reporting success.
 
 In cron-job.org, two jobs, every 5 minutes, GET, each with one header:
 
@@ -101,11 +109,29 @@ redeploy after every change, and wait for Ready.
 > secret. The scheduler's run history shows the fingerprint of what it sent;
 > if the two differ, the two sides hold different secrets.
 > Then `"readinessStatus"` should no longer mention the sweep.
+> Confirm `pilot.recoverySweep.lastRanAt` and `push.workerLastRanAt` advance
+> on scheduled runs, including runs with empty queues. The read-only preflight
+> requires recent heartbeats; a 200 from health alone does not prove them.
 >
 > Paste the secret rather than typing it, with the keyboard's suggestions
 > off. On 22 September a phone keyboard ran `Bearer` into the secret, offered
 > "Authorizations" for the key, and displayed the secret in its suggestion
 > bar — that secret was then treated as exposed and replaced.
+
+If Noah on WhatsApp is enabled, add a third external job:
+`https://nowww.co.za/api/cron/whatsapp`, GET, the same Authorization header,
+every five minutes. Its recovery heartbeat is separate from normal replies.
+Do not add a third daily cron to the current Hobby-plan Vercel configuration.
+
+Read-only check, suitable for production and creates no fixtures:
+
+```bash
+SMOKE_BASE_URL=https://nowww.co.za NOWWW_PILOT_LIVE_PAYMENTS=true NOWWW_PILOT_WHATSAPP=true npm run pilot:preflight
+```
+
+For a website-only canary, omit `NOWWW_PILOT_WHATSAPP`. Passing reports
+`CHECKS_PASSED_UAT_REQUIRED`, not launch approval. `pilot:ready` is a different,
+fixture-writing rehearsal and must never be pointed at production.
 
 ### 5. A named operator
 
@@ -262,6 +288,11 @@ online because the app confused him will not appear in any of the above.
 
 ## Switching on Noah on WhatsApp
 
+Follow [WHATSAPP_SETUP.md](WHATSAPP_SETUP.md) for the current configuration,
+the `20261005_whatsapp_inbox` migration, scheduled recovery, retry behaviour,
+test transcript and phone-friendly owner checklist. The summary below is the
+shopping scope; it does not replace that activation checklist.
+
 What he does there is exactly what he does on the website for somebody not
 signed in. He finds what is listed, with NOWWW's own prices, and sends a link
 to review and pay on NOWWW. He answers danger with the emergency numbers
@@ -271,7 +302,8 @@ may belong to. He says that he cannot search the web.
 
 Owner steps, in order:
 
-1. **Meta Business verification** for the business (weeks; start now).
+1. Confirm Meta's current business/account verification requirements for this
+   number; start any outstanding verification now.
 2. In Meta for Developers, create an app with the **WhatsApp** product and add
    the business phone number.
 3. In Vercel → Project → Settings → Environment Variables (Production), set

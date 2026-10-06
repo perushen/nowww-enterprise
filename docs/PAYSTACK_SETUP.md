@@ -15,7 +15,7 @@ Account email: om3gaholdings@gmail.com. Business representative: Perushen Moodle
 
 ## Account and credentials — still required
 
-No Paystack account was created or activated by this release and no Paystack key is configured. Sign up through https://dashboard.paystack.com/ and complete the provider's verification using the real South African company and its bank account. Paystack decides account eligibility and activation. Enter verification documents and banking information directly in Paystack, never in source control or chat.
+Account activation and production credentials were not verified during the 5 October source review. Use https://dashboard.paystack.com/ and complete the provider's verification with the real South African company and its bank account. Paystack decides eligibility and activation. Enter documents and banking information directly in Paystack, never in source control or chat.
 
 Configure these server-only Vercel variables on the existing om3gaholdings-projects/nowww-enterprise project:
 
@@ -24,7 +24,7 @@ Configure these server-only Vercel variables on the existing om3gaholdings-proje
 | PAYMENT_PROVIDER | paystack |
 | PAYSTACK_SECRET_KEY | The account's test secret key, stored privately |
 | PAYSTACK_LIVE_ENABLED | false |
-| PAYSTACK_WEBHOOK_CONFIGURED | false until the dashboard webhook and signed test event are verified |
+| PAYSTACK_WEBHOOK_CONFIGURED | Optional legacy configuration assertion; it never sets paystackWebhookProven |
 | NEXT_PUBLIC_APP_URL | https://nowww.co.za |
 
 No public Paystack key is needed for this hosted redirect integration. Never reuse STRIPE_SECRET_KEY as a Paystack key; their prefixes look similar but the providers are separate.
@@ -49,9 +49,9 @@ After account approval and successful test checks, configure the live key and li
 
 ## Evidence and remaining limits
 
-340 automated tests passed, including 13 focused Paystack tests for amount/owner/mode integrity, replay, signature tampering, pending and uncertain refunds, cancellation races and safe redirects. Production build and changed-file lint passed. These tests use an isolated in-memory database and mocked Paystack responses; no Paystack API credentials were available for a real provider checkout.
+Use the current CI run and `npm test` results for automated evidence, rather than historical test counts. The suites cover amount/owner/mode integrity, replay, signature tampering, pending and uncertain refunds, cancellation races and redirects. Mocked provider responses cannot certify the real account. Health now reports a configuration assertion separately from signed-delivery proof and always reads the receipt timestamp, even with the override set. Verify the current provider mode; a historical test receipt does not certify a live webhook.
 
-The platform records merchant/driver payables in its ledger. This release does not add automated Paystack subaccount payouts, bank transfers, dispute handling or merchant fee subscriptions. Those need separate policy, provider configuration and implementation. Native Expo payment/browser-return work is not certified by these web checks. Supabase magic-link configuration remains a separate unresolved blocker documented in MAGIC_LINK_FIX_2026-09-13.md.
+The platform records merchant/driver payables and implements manual payouts and guarded Paystack transfers. Enable transfers only after actual provider permission and owner authorisation. Reconcile gross charges, provider fees and bank settlement net; fee allocation remains a commercial decision and must not be inferred from gross ledger entries. Subaccount splits, dispute handling and merchant subscriptions need separate implementation/policy. Web checks do not certify native Expo payment/browser-return behaviour. Supabase magic-link setup and device verification are in `docs/CUSTOMER_LOGIN.md`.
 
 Official references:
 - https://paystack.com/stripe/south-africa

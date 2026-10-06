@@ -10,6 +10,9 @@ import { lastWebhookAt } from "@/lib/webhook-receipt";
 import { lastEmailSignInAt } from "@/lib/auth/sign-in-receipt";
 import { notificationEvidence } from "@/lib/notification-receipt";
 import { otpChannelsAvailable } from "@/lib/messaging/otp-delivery";
+import { whatsappConfigured } from "@/lib/messaging/whatsapp";
+import { whatsappQueueHealth } from "@/lib/messaging/whatsapp-queue";
+import { whatsappInboundConfigured } from "@/lib/messaging/whatsapp-inbound";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +36,14 @@ export async function GET() {
     push = { error: "unavailable" };
   }
   const flags = integrationFlags();
+  let pushWorkerLastRanAt: string | null = null;
+  if (db === "up") {
+    try {
+      const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "push-recovery" } });
+      if (beat) pushWorkerLastRanAt = beat.ranAt.toISOString();
+    } catch { /* Readiness reports absent evidence rather than inventing it. */ }
+  }
+  const pushSchedulerStalled = !pushWorkerLastRanAt || Date.now() - Date.parse(pushWorkerLastRanAt) > 15 * 60_000;
   const milestones = milestoneReport().map((m) =>
     m.id === "prisma" && db === "up"
       ? { ...m, status: "done" as const, detail: "Postgres reachable" }
@@ -66,15 +77,20 @@ export async function GET() {
    * Whether a provider webhook has actually arrived, which is a different
    * question from whether somebody set a flag saying it would.
    *
-   * The flag is kept as an override, because a deployment can be correct
-   * before its first event -- but it is no longer the only way to answer, so
-   * an unset flag stops looking identical to a webhook nobody configured.
+   * The legacy flag can assert configuration before the first event. It must
+   * never turn that assertion into proof or hide the actual receipt timestamp.
    */
-  let webhookProven = process.env.PAYSTACK_WEBHOOK_CONFIGURED === "true";
+  const webhookOverride = process.env.PAYSTACK_WEBHOOK_CONFIGURED === "true";
+  let webhookProven = false;
   let webhookLastAt: string | null = null;
-  if (db === "up" && !webhookProven) {
+  if (db === "up") {
     const seen = await lastWebhookAt("paystack");
     if (seen) { webhookProven = true; webhookLastAt = seen.toISOString(); }
+  }
+  const webhookConfigured = webhookProven || webhookOverride;
+  let whatsapp: Awaited<ReturnType<typeof whatsappQueueHealth>> | { error: string } | null = null;
+  if (whatsappConfigured()) {
+    try { whatsapp = await whatsappQueueHealth(); } catch { whatsapp = { error: "unavailable" }; }
   }
 
   /**
@@ -179,7 +195,7 @@ export async function GET() {
     // The webhook that matters is the selected provider's. Asking for a Stripe
     // secret on a Paystack deployment reported a gap nobody could close.
     ...(paymentProvider() === "paystack"
-      ? hasPayments() && !webhookProven
+      ? hasPayments() && !webhookConfigured
         ? [
             "No signed Paystack webhook has ever reached this deployment — a paid order or a completed transfer may never be confirmed. "
               + "Set the webhook URL to /api/webhooks/paystack at the provider; this clears itself the moment one arrives. "
@@ -201,6 +217,15 @@ export async function GET() {
 
   /** Worth saying, and not a reason to hold a release. */
   const advisory: string[] = [
+    ...(paymentProvider() === "paystack" && webhookOverride && !webhookProven
+      ? ["Paystack webhook configuration was asserted by a flag, but no signed receipt proves delivery — test the current provider mode before taking a real payment"]
+      : []),
+    ...(whatsapp && ("error" in whatsapp || whatsapp.workerStalled)
+      ? ["WhatsApp recovery is unverified or stalled — configure /api/cron/whatsapp and check its heartbeat"]
+      : []),
+    ...(whatsapp && "failed" in whatsapp && (whatsapp.failed || whatsapp.reviewRequired)
+      ? [`WhatsApp has ${whatsapp.failed} failed replies and ${whatsapp.reviewRequired} turns needing review — inspect the operator runbook`]
+      : []),
     ...(otpChannels.length === 0
       ? ["No message channel is configured — a one-time code cannot be delivered to anyone, so any flow that needs one will fail"]
       : []),
@@ -221,6 +246,9 @@ export async function GET() {
     ...("workerStalled" in push && push.workerStalled
       ? [`Push deliveries have been due for ${Math.round((push.oldestDueAgeSeconds ?? 0) / 60)} minutes — the push worker is not running, so nobody is being notified`]
       : []),
+    ...(cronConfigured && pushSchedulerStalled
+      ? ["The push scheduler has no recent heartbeat — call /api/cron/push and verify scheduled runs, even when the queue is empty"]
+      : []),
     ...("abandoned" in push && push.abandoned > 0
       ? [`${push.abandoned} push deliveries were abandoned — those recipients were never reached`]
       : []),
@@ -240,6 +268,7 @@ export async function GET() {
     otpChannels,
     paystackWebhookProven: webhookProven,
     paystackWebhookLastAt: webhookLastAt,
+    paystackWebhookConfigurationOverride: webhookOverride,
     emailSignInProven,
     emailSignInLastAt,
     liveNotifications: {
@@ -293,7 +322,7 @@ export async function GET() {
     // read the flag alone, which meant a deployment a signed webhook had
     // actually reached was reported "not configured" to pilot-ready -- ready
     // here, blocked there -- until somebody also set a flag promising it.
-    paymentWebhookConfigured: paymentProvider() === "paystack" ? hasPayments() && webhookProven : stripeWebhook,
+    paymentWebhookConfigured: paymentProvider() === "paystack" ? hasPayments() && webhookConfigured : stripeWebhook,
     // How Vertex authenticates, so a silent fallback to keyword search can be
     // diagnosed without reading runtime logs. An enum, never a credential.
     vertexAuth: credentialSource(),
@@ -326,7 +355,11 @@ export async function GET() {
     // because "rewards are off" and "rewards are on at 5%" look identical from
     // outside, and only one of them costs money.
     rewards: { ...rewardsConfig(), approvedCommercialPolicy: false },
-    push,
+    push: { ...push, workerLastRanAt: pushWorkerLastRanAt, schedulerStalled: pushSchedulerStalled },
+    whatsapp: { configured: whatsappConfigured(),
+      inboundConfigured: whatsappInboundConfigured() && Boolean(process.env.WHATSAPP_VERIFY_TOKEN?.trim()),
+      webhookLastAt: db === "up" ? (await lastWebhookAt("whatsapp"))?.toISOString() ?? null : null,
+      queue: whatsapp },
     env: {
       ok: env.ok,
       missingRequired: env.missingRequired,

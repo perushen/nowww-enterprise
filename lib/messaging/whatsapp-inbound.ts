@@ -86,17 +86,43 @@ export type UnreadableKind = "voice note" | "photo" | "video" | "document";
  * receipt is not something to answer, and treating one as a message would have
  * Noah reply to himself.
  */
-export function readInboundMessages(payload: unknown): InboundMessage[] {
-  const out: InboundMessage[] = [];
-  const body = payload as {
-    object?: string;
-    entry?: Array<{ changes?: Array<{ value?: { messages?: unknown[] } }> }>;
-  } | null;
-  if (!body || body.object !== "whatsapp_business_account") return out;
+export type WhatsAppRouting = { phoneNumberId: string; businessAccountId?: string };
 
-  for (const entry of body.entry ?? []) {
-    for (const change of entry.changes ?? []) {
-      for (const raw of change.value?.messages ?? []) {
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown> : null;
+}
+
+/** Parse only messages for this deployment's number, even when an app owns several. */
+function messageChanges(payload: unknown, routing?: WhatsAppRouting): Array<Record<string, unknown>> {
+  const body = record(payload);
+  if (body?.object !== "whatsapp_business_account" || !Array.isArray(body.entry)) return [];
+  const values: Array<Record<string, unknown>> = [];
+  for (const rawEntry of body.entry) {
+    const entry = record(rawEntry);
+    if (!entry || !Array.isArray(entry.changes)) continue;
+    if (routing?.businessAccountId && entry.id !== routing.businessAccountId) continue;
+    for (const rawChange of entry.changes) {
+      const change = record(rawChange);
+      const value = record(change?.value);
+      if (!value) continue;
+      if (routing && (change?.field !== "messages" ||
+          !routing.phoneNumberId || record(value.metadata)?.phone_number_id !== routing.phoneNumberId)) continue;
+      values.push(value);
+    }
+  }
+  return values;
+}
+
+export function isWhatsAppDeliveryForNumber(payload: unknown, routing: WhatsAppRouting): boolean {
+  return messageChanges(payload, routing).length > 0;
+}
+
+export function readInboundMessages(payload: unknown, routing?: WhatsAppRouting): InboundMessage[] {
+  const out: InboundMessage[] = [];
+  for (const value of messageChanges(payload, routing)) {
+      for (const raw of Array.isArray(value.messages) ? value.messages : []) {
+        if (!record(raw)) continue;
         const message = raw as {
           from?: unknown; id?: unknown; timestamp?: unknown; type?: unknown;
           text?: { body?: unknown };
@@ -146,7 +172,6 @@ export function readInboundMessages(payload: unknown): InboundMessage[] {
           ...(unreadable ? { unreadable } : {}),
         });
       }
-    }
   }
   return out;
 }

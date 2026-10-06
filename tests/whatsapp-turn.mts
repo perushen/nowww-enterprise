@@ -102,6 +102,17 @@ const msg = (text: string, id = "wamid.1", fromButton = false) => ({
   from: NUMBER, messageId: id, text, fromButton, timestamp: 1700000000,
 });
 
+test("a durable discovery retry preserves the prior meal context after a failed answer", async () => {
+  reset();
+  await handleWhatsAppTurn(msg("bobotie for 6", "wamid.before"), registry, ask);
+  const followup = msg("make it for 10", "wamid.failed");
+  await assert.rejects(handleWhatsAppTurn(followup, registry,
+    (async () => { throw new Error("temporary model failure"); }) as never, { durableInbox: true }));
+  assert.equal(threads[0].lastMessageId, "wamid.before");
+  await handleWhatsAppTurn(followup, registry, ask, { durableInbox: true });
+  assert.deepEqual((asked.at(-1) as { history: string[] }).history, ["bobotie for 6"]);
+});
+
 async function verifyNumber() {
   proofs.push({ name: `wa-verified:${NUMBER}`, ranAt: new Date(), detail: { userId: "u1" } });
 }

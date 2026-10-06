@@ -120,6 +120,8 @@ export async function handleWhatsAppTurn(
   registry = AGENT_TOOLS,
   /** Noah's catalogue answer, injectable for the same reason. */
   ask: AskNoah = answerFromCatalogue,
+  /** The durable inbox already owns deduplication and ordering in this mode. */
+  options: { durableInbox?: boolean } = {},
 ): Promise<TurnReply> {
   const thread = await prisma.whatsAppThread.findUnique({ where: { phone: message.from } });
 
@@ -128,7 +130,7 @@ export async function handleWhatsAppTurn(
    * this, a redelivered "yes" confirms the same order a second time -- the
    * chat equivalent of the double payment the payout path used to allow.
    */
-  if (thread?.lastMessageId === message.messageId) {
+  if (!options.durableInbox && thread?.lastMessageId === message.messageId) {
     return { text: "", acted: false };
   }
   /**
@@ -139,7 +141,7 @@ export async function handleWhatsAppTurn(
    * Hashed, because a WhatsApp message id carries the sender's number inside it.
    */
   const seenKey = `whatsapp-seen:${createHash("sha256").update(message.messageId).digest("hex").slice(0, 40)}`;
-  if (!(await consumeShared(seenKey, SEEN)).allowed) {
+  if (!options.durableInbox && !(await consumeShared(seenKey, SEEN)).allowed) {
     return { text: "", acted: false };
   }
 
@@ -279,14 +281,17 @@ export async function handleWhatsAppTurn(
    * model: only the words do, and only when the owner has switched reasoning on.
    */
   const firstContact = !thread;
-  await remember(message, { clearPending: false });
-
   if (message.location && !text) {
+    await remember(message, { clearPending: false });
     return { text: "Thanks. I only use a location while you're asking for help — reply SOS to ask a private responder.", acted: false };
   }
-  if (GREETING.test(text)) return { text: whatsappIntroduction(site, { controlRoom: controlRoomEnabled() }), acted: false };
+  if (GREETING.test(text)) {
+    await remember(message, { clearPending: false });
+    return { text: whatsappIntroduction(site, { controlRoom: controlRoomEnabled() }), acted: false };
+  }
 
   if (BARE_ANSWER.test(text)) {
+    await remember(message, { clearPending: false });
     return {
       text: "There's nothing waiting for a yes or no from you. Tell me what you need — for example \"bread and milk\" or \"a ride to the airport\".",
       acted: false,
@@ -297,9 +302,11 @@ export async function handleWhatsAppTurn(
   // chat has to remember them. Without this, "make it for 10" after "bobotie
   // for 6" was searched for as products on its own.
   const history = rememberedWords(thread);
-  await rememberWords(message.from, text);
   const answer = await ask({ message: text, history, channel: "whatsapp" });
   const body = noahForWhatsApp(answer, site);
+  // A failed model/database call must not overwrite the context needed by a retry.
+  await rememberWords(message.from, text);
+  await remember(message, { clearPending: false });
   return { text: firstContact ? `Hi, I'm Noah from NOWWW.\n\n${body}` : body, acted: false };
 }
 
