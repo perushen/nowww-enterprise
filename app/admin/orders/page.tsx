@@ -39,7 +39,7 @@ export default function AdminOrdersPage() {
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
 
   const fetchBookings = useCallback(async () => {
-    const res = await apiFetch("/api/bookings", { cache: "no-store" });
+    const res = await apiFetch("/api/bookings?scope=admin", { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Failed to load");
     setBookings(data.bookings ?? []);
