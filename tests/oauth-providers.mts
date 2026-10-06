@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { OAUTH_PROVIDERS, oauthErrorMessage, providerLabel } from "../lib/auth/oauth";
+import { readAuthAvailability } from "../lib/auth/settings";
 
 /**
  * Signing in with Google, Apple and X.
@@ -25,14 +25,12 @@ test("X is sent to Supabase as twitter, which is still its API name", () => {
   assert.equal(providerLabel("twitter"), "X");
 });
 
-test("the page renders from the list, so a provider cannot be half-added", () => {
-  // The buttons were hardcoded, which is how X came to be missing from a page
-  // whose handler could have opened it.
-  const page = readFileSync(new URL("../app/auth/sign-in/page.tsx", import.meta.url).pathname, "utf8");
-  assert.ok(page.includes("OAUTH_PROVIDERS.map"), "the page hardcodes its provider buttons again");
-  for (const label of ["Continue with Google", "Continue with Apple"]) {
-    assert.equal(page.includes(label), false, `${label} is hardcoded rather than rendered from the list`);
-  }
+test("only providers confirmed enabled by Supabase are offered", () => {
+  assert.deepEqual(readAuthAvailability({ external: { google: true, apple: false, twitter: true, unknown: true, email: true } }).providers, ["google", "twitter"]);
+  assert.deepEqual(readAuthAvailability({ external: { google: "true", apple: 1 } }).providers, []);
+  assert.deepEqual(readAuthAvailability({ external: {} }).providers, []);
+  assert.equal(readAuthAvailability({}).status, "unavailable");
+  assert.deepEqual(readAuthAvailability(null).providers, []);
 });
 
 test("a provider nobody switched on says so, and points somewhere that works", () => {

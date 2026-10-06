@@ -1,373 +1,77 @@
 "use client";
-
-import { authMessage, callbackErrorMessage } from "@/lib/auth/messages";
-import { OAUTH_PROVIDERS, oauthErrorMessage, type OAuthProviderId } from "@/lib/auth/oauth";
-import { safeNext } from "@/lib/auth/profile-validation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { Suspense } from "react";
-import { AppShell } from "@/components/site/app-shell";
-import { Button } from "@/components/ui/button";
-import { useSession } from "@/lib/store";
-import { LogoHero } from "@/components/site/logo";
-import {
-  createClient,
-  isSupabaseConfigured,
-} from "@/lib/supabase/client";
+import { ArrowRight, Eye, EyeOff, LoaderCircle, Mail, LockKeyhole } from "lucide-react";
+import { AuthFrame } from "@/components/auth/auth-frame";
+import styles from "@/components/auth/auth.module.css";
+import { callbackErrorMessage } from "@/lib/auth/messages";
+import { OAUTH_PROVIDERS, type OAuthProviderId } from "@/lib/auth/oauth";
+import { safeNext } from "@/lib/auth/profile-validation";
+import type { AuthAvailability } from "@/lib/auth/settings";
 
+type Mode = "magic" | "password" | "signup" | "verify";
+async function authRequest(path: string, body: object) {
+  const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
+  return { response, data: await response.json() };
+}
 function SignInForm() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const nextPath = safeNext(params.get("next"));
-  const setProfile = useSession((s) => s.setProfile);
-  const supabaseReady = isSupabaseConfigured();
-  const isAdminNext = nextPath.startsWith("/admin");
-
-  const [mode, setMode] = useState<"signin" | "signup" | "magic">("magic");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState(
-    "",
-  );
-  const [password, setPassword] = useState("");
-  const [phone, setPhone] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(
-    callbackErrorMessage(params.get("error")),
-  );
-  const [info, setInfo] = useState<string | null>(null);
-  const [resendIn, setResendIn] = useState(0);
+  const router = useRouter(); const params = useSearchParams();
+  const asked = params.get("next"); const next = asked === null ? null : safeNext(asked); const callbackError = params.get("error");
+  const [config, setConfig] = useState<AuthAvailability | null>(null); const [configLoading, setConfigLoading] = useState(true);
+  const [mode, setMode] = useState<Mode>("magic"); const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [token, setToken] = useState("");
+  const [showPassword, setShowPassword] = useState(false); const [sentTo, setSentTo] = useState<string | null>(null); const [loading, setLoading] = useState(false); const [error, setError] = useState<string | null>(() => callbackErrorMessage(callbackError)); const [resendIn, setResendIn] = useState(0);
+  const emailReady = config?.configured === true && config.emailEnabled !== false;
+  const providers = OAUTH_PROVIDERS.filter(p => config?.providers.includes(p.id));
   useEffect(() => {
-    if (resendIn <= 0) return;
-    const timer = window.setTimeout(() => setResendIn(value => Math.max(0, value - 1)), 1000);
-    return () => window.clearTimeout(timer);
-  }, [resendIn]);
-
-  async function applySession(opts: {
-    email: string;
-    name?: string;
-    phone?: string;
-  }) {
-    const syncRes = await fetch("/api/auth/sync", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: opts.name,
-        email: opts.email,
-        phone: opts.phone,
-      }),
-    }).catch(() => null);
-    const syncData = syncRes ? await syncRes.json().catch(() => null) : null;
-
-    if (!syncRes?.ok || !syncData?.user?.id) throw new Error("Could not load your account. Please try again.");
-
-    setProfile({
-      userId: syncData?.user?.id || "",
-      name: syncData?.user?.name || opts.name || opts.email.split("@")[0],
-      email: opts.email,
-      phone: syncData?.user?.phone || opts.phone || "",
-      role: syncData?.user?.role || "USER",
-      city: syncData.user.address?.city || "",
-      onboarded: syncData.onboarded === true,
-    });
-    // Asked for nowhere in particular, a merchant or a General goes to their own
-    // console rather than the customer home, where nothing leads to it.
-    const role = syncData?.user?.role;
-    const destination = params.get("next") ? nextPath : role === "VENDOR" ? "/merchant" : role === "DRIVER" ? "/driver" : nextPath;
-    return syncData.onboarded === true ? destination : "/profile?next=" + encodeURIComponent(destination);
-  }
-
+    let active = true;
+    fetch("/api/auth/config", { cache: "no-store", signal: AbortSignal.timeout(12_000) }).then(async r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(data => { if (active) setConfig(data); }).catch(() => { if (active) setError("We couldn't check sign-in. Refresh this page and try again."); }).finally(() => { if (active) setConfigLoading(false); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => { if (resendIn <= 0) return; const timer = window.setTimeout(() => setResendIn(n => Math.max(0, n - 1)), 1000); return () => window.clearTimeout(timer); }, [resendIn]);
+  function changeMode(value: Mode) { setMode(value); setError(null); setSentTo(null); setToken(""); }
   async function federated(provider: OAuthProviderId) {
-    setLoading(true);
-    setError(null);
-    try {
-      const supabase = createClient();
-      const redirectTo = window.location.origin + "/api/auth/callback" + (params.get("next") ? "?next=" + encodeURIComponent(nextPath) : "");
-      const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo } });
-      /**
-       * The provider's own reason, not a single sentence covering all of them.
-       * "This sign-in provider is unavailable" was true of a disabled provider,
-       * a blocked pop-up and a rate limit alike, so it told a customer nothing
-       * they could act on -- and it read as though sign-in itself were down,
-       * when another provider or email would have worked.
-       */
-      if (error) {
-        setError(oauthErrorMessage(provider, error));
-        setLoading(false);
-        return;
-      }
-      // On success the browser is navigating away, so `loading` is left set
-      // deliberately: clearing it would flash an enabled button mid-redirect.
-    } catch (e) {
-      setError(oauthErrorMessage(provider, e));
-      setLoading(false);
-    }
+    if (loading) return; setLoading(true); setError(null);
+    try { const { response, data } = await authRequest("/api/auth/oauth", { provider, next }); if (!response.ok || !data.url) throw new Error(data.error || "This sign-in method could not be opened."); window.location.assign(data.url); }
+    catch (e) { setError(e instanceof Error && e.name !== "TimeoutError" ? e.message : "Sign-in took too long. Please try again."); setLoading(false); }
   }
-
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (loading || (mode === "magic" && resendIn > 0)) return;
-    setLoading(true);
-    setError(null);
-    setInfo(null);
-
-    if (!supabaseReady) {
-      setError("Sign-in is temporarily unavailable. Please try again later.");
-      setLoading(false);
-      return;
-    }
-
+  async function submit(event?: React.FormEvent, resend = false) {
+    event?.preventDefault(); if (loading || ((mode === "magic" || resend) && resendIn > 0)) return; setLoading(true); setError(null);
     try {
-      const supabase = createClient();
-      const redirectNext = nextPath;
-      /**
-       * `via=email` marks the links we ask Supabase to email, so the callback
-       * can tell an arriving magic link from an arriving OAuth code -- both
-       * come back as `code` under PKCE and are otherwise indistinguishable.
-       * It is evidence only; nothing is authorised by it.
-       */
-      const emailRedirectTo = `${window.location.origin}/api/auth/callback?${params.get("next") ? `next=${encodeURIComponent(redirectNext)}&` : ""}via=email`;
-
-      // Passwordless magic link (recommended — works without existing password)
-      if (mode === "magic") {
-        const { error: otpError } = await supabase.auth.signInWithOtp({
-          email: email.trim().toLowerCase(),
-          options: {
-            emailRedirectTo,
-            shouldCreateUser: true,
-          },
-        });
-        if (otpError) {
-          if (otpError.status === 429) setResendIn(60);
-          throw otpError;
-        }
-        setResendIn(60);
-        /**
-         * "this browser", not "this device". The PKCE code verifier is stored
-         * by the browser that asked for the link, so opening it in a different
-         * one fails even on the same phone -- which is the usual case, because
-         * a link tapped in a mail app opens in that app's own webview. Saying
-         * "device" reads as satisfied by exactly the action that breaks it.
-         */
-        setInfo(
-          `Magic link sent to ${email.trim().toLowerCase()}. Open it in this browser — if you tap it inside your email app it may open somewhere else and fail.`,
-        );
-        return;
-      }
-
-      if (mode === "signup") {
-        const { data, error: signUpError } = await supabase.auth.signUp({
-          email: email.trim().toLowerCase(),
-          password,
-          options: {
-            data: { full_name: name, phone },
-            emailRedirectTo,
-          },
-        });
-        if (signUpError) throw signUpError;
-
-        if (data.session) {
-          const destination = await applySession({ email: email.trim().toLowerCase(), name, phone });
-          router.push(destination);
-          router.refresh();
-          return;
-        }
-
-        setInfo(
-          "Check your email to confirm your account (or use Magic link), then sign in.",
-        );
-        setMode("signin");
-        return;
-      }
-
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
-      });
-      if (signInError) throw signInError;
-
-      const destination = await applySession({
-        email: email.trim().toLowerCase(),
-        name,
-        phone,
-      });
-      router.push(destination);
-      router.refresh();
-    } catch (err) {
-      setError(authMessage(err));
-    } finally {
-      setLoading(false);
-    }
+      const address = (sentTo || email).trim().toLowerCase();
+      const { response, data } = await authRequest("/api/auth/email", { action: resend ? "magic" : mode, email: address, name, password, token, next });
+      if (data.retryAfterSeconds) setResendIn(Math.min(600, data.retryAfterSeconds));
+      if (!response.ok) throw new Error(data.error || "Sign-in could not be completed.");
+      if (data.destination) { router.replace(data.destination); router.refresh(); return; }
+      if (data.sent) { setSentTo(address); setResendIn(60); setPassword(""); }
+    } catch (e) { setError(e instanceof Error && !["TimeoutError", "AbortError"].includes(e.name) ? e.message : "Sign-in took too long. Please try again."); }
+    finally { setLoading(false); }
   }
-
-  return (
-    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-bg px-4">
-      <div className="w-full max-w-md space-y-8">
-        <div className="text-center">
-          <LogoHero
-            className="mx-auto h-20 w-auto sm:h-24"
-            width={320}
-            height={100}
-            priority
-          />
-          <h1 className="mt-6 text-2xl font-bold tracking-tight">
-            {mode === "signup"
-              ? "Create account"
-              : mode === "magic"
-                ? "Sign in with email"
-                : "Sign in"}
-          </h1>
-          <p className="mt-2 text-sm text-muted">
-            {supabaseReady
-              ? mode === "magic"
-                ? "We'll email you a one-tap magic link — no password needed"
-                : "Welcome back. Sign in to continue."
-              : "Sign-in is temporarily unavailable. Please try again later."}
-          </p>
-
-        </div>
-
-        {supabaseReady && (
-          <div className="flex rounded-full border border-foreground/10 bg-foreground/[0.03] p-1 text-xs font-medium">
-            {(
-              [
-                ["magic", "Magic link"],
-                ["signin", "Password"],
-                ["signup", "Sign up"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setMode(id);
-                  setError(null);
-                  setInfo(null);
-                }}
-                className={
-                  mode === id
-                    ? "flex-1 rounded-full bg-primary px-3 py-2 text-primary-foreground"
-                    : "flex-1 rounded-full px-3 py-2 text-muted transition hover:text-foreground"
-                }
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {supabaseReady && (
-          <div className="grid gap-3" aria-label="Single sign-on">
-            {OAUTH_PROVIDERS.map((provider) => (
-              <Button
-                key={provider.id}
-                disabled={loading}
-                variant="outline"
-                onClick={() => void federated(provider.id)}
-              >
-                Continue with {provider.label}
-              </Button>
-            ))}
-            <p className="text-center text-sm text-muted">Or use your email below</p>
-          </div>
-        )}
-        <form onSubmit={onSubmit} className="card-surface space-y-4 p-6">
-          {(mode === "signup" || !supabaseReady) && (
-            <label className="block space-y-2 text-sm">
-              <span className="text-muted">Name</span>
-              <input
-                className="input-field"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required={!supabaseReady || mode === "signup"}
-                placeholder="Your full name"
-              />
-            </label>
-          )}
-          <label className="block space-y-2 text-sm">
-            <span className="text-muted">Email</span>
-            <input
-              type="email"
-              className="input-field"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              placeholder="you@email.com"
-              autoComplete="email"
-            />
-          </label>
-
-          {supabaseReady && mode !== "magic" && (
-            <label className="block space-y-2 text-sm">
-              <span className="text-muted">Password</span>
-              <input
-                type="password"
-                className="input-field"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-                placeholder="••••••••"
-                autoComplete={
-                  mode === "signup" ? "new-password" : "current-password"
-                }
-              />
-            </label>
-          )}
-          {(mode === "signup" || !supabaseReady) && (
-            <label className="block space-y-2 text-sm">
-              <span className="text-muted">Phone</span>
-              <input
-                className="input-field"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+27 82 000 0000"
-              />
-            </label>
-          )}
-
-          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          {info && <p role="status" className="text-sm text-primary">{info}</p>}
-
-          <Button type="submit" size="lg" className="w-full" disabled={loading || !supabaseReady || (mode === "magic" && resendIn > 0)}>
-            {loading
-              ? "Please wait…"
-              : mode === "magic"
-                ? resendIn > 0 ? `Send again in ${resendIn}s` : "Email magic link"
-                : mode === "signin"
-                  ? "Sign in"
-                  : "Create account"}
-          </Button>
-        </form>
-
-        <p className="text-center text-sm text-muted">
-          <Link href="/" className="text-primary hover:underline">
-            Back to home
-          </Link>
-          {isAdminNext && (
-            <>
-              {" · "}
-              <Link href="/join" className="text-primary hover:underline">
-                Portals
-              </Link>
-            </>
-          )}
-        </p>
-      </div>
-    </div>
-  );
+  const title = mode === "verify" ? "Enter your email code." : sentTo ? "Check your inbox." : mode === "signup" ? "Make yourself at home." : "Welcome to NOWWW.";
+  const subtitle = mode === "verify" ? "Use the code in your newest email. You can enter it in any browser." : sentTo ? "Use the link in your newest email to finish signing in." : mode === "signup" ? "A few details, and you're on your way." : "Sign in to pick up where you left off.";
+  return <>
+    {sentTo && <div className={styles.sentIcon}><Mail size={23} strokeWidth={1.5} /></div>}
+    <span className={styles.kicker}>{sentTo ? "One more step" : "Your account"}</span><h1 className={styles.title}>{title}</h1><p className={styles.subtitle}>{subtitle}</p>
+    {configLoading ? <p className={styles.quiet} role="status">Checking sign-in options…</p> : !config?.configured ? <div className={styles.notice} role="status">Sign-in is temporarily unavailable. Please try again shortly.</div> : config.emailEnabled === false ? <div className={styles.notice} role="status">Email sign-in is unavailable. Use an available sign-in option above.</div> : null}
+    {!sentTo && mode !== "verify" && providers.length > 0 && <><div className={styles.providers} aria-label="Single sign-on">{providers.map(provider => <button key={provider.id} type="button" className={styles.provider} disabled={loading} onClick={() => void federated(provider.id)}><span className={styles.providerMark} aria-hidden="true">{provider.id === "twitter" ? "X" : provider.label[0]}</span>Continue with {provider.label}</button>)}</div><div className={styles.divider}>or use email</div></>}
+    {!sentTo && mode !== "signup" && mode !== "verify" && emailReady && <div className={styles.tabs} aria-label="Email sign-in method"><button type="button" aria-pressed={mode === "magic"} disabled={loading} onClick={() => changeMode("magic")}>Email link</button><button type="button" aria-pressed={mode === "password"} disabled={loading} onClick={() => changeMode("password")}>Password</button></div>}
+    <form className={styles.form} onSubmit={event => void submit(event)}>
+      {!sentTo && mode === "signup" && <label className={styles.field} htmlFor="auth-name">Your name<input id="auth-name" className={styles.input} value={name} onChange={e => setName(e.target.value)} autoComplete="name" maxLength={100} required disabled={loading} placeholder="How should we call you?" /></label>}
+      {!sentTo && mode !== "verify" && <label className={styles.field} htmlFor="auth-email">Email address<div className={styles.inputWrap}><Mail size={17} /><input id="auth-email" className={`${styles.input} ${styles.withIcon}`} type="email" value={email} onChange={e => setEmail(e.target.value)} required maxLength={254} autoComplete="email" autoCapitalize="none" spellCheck={false} disabled={loading || !emailReady} placeholder="you@example.com" /></div></label>}
+      {!sentTo && ["password", "signup"].includes(mode) && <label className={styles.field} htmlFor="auth-password">Password<div className={styles.inputWrap}><LockKeyhole size={17} /><input id="auth-password" className={`${styles.input} ${styles.withIcon} ${styles.password}`} type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} required minLength={mode === "signup" ? 8 : undefined} maxLength={128} autoComplete={mode === "signup" ? "new-password" : "current-password"} disabled={loading} placeholder={mode === "signup" ? "At least 8 characters" : "Your password"} /><button type="button" className={styles.reveal} disabled={loading} onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>}
+      {sentTo && <div className={styles.notice}><div className={styles.identity}>{sentTo}</div><span>Check your spam folder too. A new email replaces the previous link.</span></div>}
+      {mode === "verify" && <label className={styles.field} htmlFor="auth-code">Sign-in code<input id="auth-code" className={styles.input} value={token} onChange={e => setToken(e.target.value.replace(/\D/g, "").slice(0, 10))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" required minLength={6} maxLength={10} disabled={loading} placeholder="Code from your email" /></label>}
+      {error && <p className={`${styles.notice} ${styles.error}`} role="alert">{error}</p>}
+      {(!sentTo || mode === "verify") && <button className={styles.submit} type="submit" disabled={loading || !emailReady || (mode === "magic" && resendIn > 0)}>{loading ? <><LoaderCircle size={17} className={styles.spinner} /> Please wait…</> : <>{mode === "signup" ? "Create account" : mode === "password" ? "Sign in" : mode === "verify" ? "Verify and sign in" : resendIn > 0 ? `Try again in ${resendIn}s` : "Send sign-in link"}<ArrowRight size={17} /></>}</button>}
+      {sentTo && <div className={styles.actions}><button type="button" className={styles.textButton} disabled={loading || resendIn > 0} onClick={() => void submit(undefined, true)}>{resendIn > 0 ? `Send a new email in ${resendIn}s` : "Send a new email"}</button>{mode !== "verify" && <button type="button" className={styles.textButton} disabled={loading} onClick={() => { setMode("verify"); setError(null); }}>My email has a code</button>}<button type="button" className={styles.textButton} disabled={loading} onClick={() => changeMode("magic")}>Use a different email</button></div>}
+      {mode === "password" && !sentTo && <button type="button" className={styles.textButton} disabled={loading} onClick={() => changeMode("magic")}>Forgot your password? Use an email link.</button>}
+    </form>
+    {!sentTo && mode !== "verify" && emailReady && <p className={styles.switch}>{mode === "signup" ? <>Already have an account? <button type="button" disabled={loading} onClick={() => changeMode("magic")}>Sign in</button></> : config.signUpEnabled !== false ? <>New here? <button type="button" disabled={loading} onClick={() => changeMode("signup")}>Create an account</button></> : "Use the email connected to your account."}</p>}
+    {mode === "verify" && <p className={styles.quiet}>Only enter a code if it appears in your email. Otherwise, use the sign-in link.</p>}
+  </>;
 }
-
-export default function SignInPage() {
-  return (
-    <AppShell><div id="main-content"><Suspense
-      fallback={
-        <div className="flex min-h-[100dvh] items-center justify-center bg-bg text-muted">
-          Loading…
-        </div>
-      }
-    >
-      <SignInForm />
-    </Suspense></div></AppShell>
-  );
+function SignInEntry() {
+  const params = useSearchParams();
+  return <SignInForm key={`${params.get("next") || ""}:${params.get("error") || ""}`} />;
 }
+export default function SignInPage() { return <AuthFrame><Suspense fallback={<p className={styles.quiet} role="status">Loading sign-in…</p>}><SignInEntry /></Suspense></AuthFrame>; }

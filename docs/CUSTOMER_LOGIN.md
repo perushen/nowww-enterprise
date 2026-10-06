@@ -1,88 +1,92 @@
-# Customer login: the magic link that arrives and then fails
+# Customer login
 
-Reported 2026-09-21: the link arrives, the customer taps it, and they land back
-on sign-in with an error.
+The web auth flow supports password sign-in, email links, email codes when the
+email includes one, and configured Google, Apple and X providers. The sign-in
+screen reads Supabase's public auth settings; disabled providers are hidden
+and cannot be started through the OAuth endpoint.
 
-## What is actually happening
+## Email links and cross-browser returns
 
-`signInWithOtp` uses **PKCE**. When the customer asks for a link, the Supabase
-client writes a *code verifier* into the storage of **the browser that asked**.
-The link comes back carrying a `code`, and the verifier is what proves the code
-belongs to this session.
+Email requests use a separate, non-persistent public client without a PKCE
+challenge. OAuth continues to use PKCE with the server's verifier cookie.
+New email links can therefore be opened in a different browser from the one
+that requested them. Old PKCE email links still need their original browser;
+request a new link after this release.
 
-On a phone the link is almost never opened in that browser. Someone requests it
-in Safari or Chrome, then taps it inside Gmail or Outlook, which opens its own
-in-app webview with its own storage. The verifier is not there, Supabase
-returns `flow_state_not_found` or `bad_code_verifier`, and the callback sends
-them back to sign-in.
+The preferred email templates send a token hash to the app. Opening the URL
+shows a confirmation screen. Only the person's confirmation POST verifies the
+hash and establishes the session; a scanner fetching the app URL cannot consume
+it. The default Supabase ConfirmationURL template also works: its verified
+session fragment is removed from the URL, checked server-side, and confirmed
+by the person before session cookies are installed. Access and refresh tokens
+must belong to the same verified Supabase identity.
 
-The code already tells these apart: `lib/auth/callback.ts` maps them to
-`error=browser`, and the page says *"Open the newest sign-in link in the same
-browser where you requested it."* That message is correct and it is also asking
-the customer to work around a flow that should not need working around.
+The app does not auto-link an existing NOWWW profile to a different Supabase
+identity merely because its email matches. An identity conflict needs explicit
+operator resolution. Profile-loading failures can be retried with the existing
+session on `/auth/complete`, without requesting another email.
 
-**This is not a code fault.** Nothing in this repository can supply a verifier
-the browser never stored.
+## Supabase configuration
 
-## The fix: move the email templates to the token_hash flow
+In Authentication → URL Configuration, use `https://nowww.co.za` as Site URL.
+Allow the callback on both supported hosts, including its query parameters:
 
-`token_hash` is verified entirely server-side. There is no browser state, so it
-works wherever the link is opened. `authCallbackDestination` already handles it
-— `verifyOtp` with `type` of `magiclink`, `signup` or `email` — and all three
-are covered by tests.
+- `https://nowww.co.za/api/auth/callback**`
+- `https://www.nowww.co.za/api/auth/callback**`
 
-In the Supabase dashboard: **Authentication → Email Templates**.
+Use exact production hostnames. Add a separate localhost callback only in a
+non-production development project. Do not allow arbitrary production domains.
 
-Because `shouldCreateUser: true` is set on `signInWithOtp`, **two** templates
-send sign-in links, and both must change. Changing only one leaves exactly half
-the customers broken — existing accounts or new ones, depending which you miss.
+In Authentication → Email Templates, update both Magic Link and Confirm signup
+if using the preferred token-hash flow. A template can use the requested redirect
+URL, which already preserves the initiating host and return destination:
 
-**Magic Link** (an account that already exists) — replace the link with:
+Magic Link:
 
+```html
+<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Sign in to NOWWW</a>
+<p>Or enter this code on the sign-in page: {{ .Token }}</p>
 ```
-{{ .SiteURL }}/api/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=/
+
+Confirm signup:
+
+```html
+<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup">Confirm your NOWWW account</a>
+<p>Or enter this code on the sign-in page: {{ .Token }}</p>
 ```
 
-**Confirm signup** (a first-time email) — replace the link with:
+These templates are for requests from the app, whose RedirectTo contains a
+query string. Keep the default ConfirmationURL if managing templates separately;
+it is supported. Do not combine a PKCE `code` and a `token_hash` in one link.
 
-```
-{{ .SiteURL }}/api/auth/callback?token_hash={{ .TokenHash }}&type=signup&next=/
-```
+Enable Email and configure a production SMTP sender. Supabase's default email
+service is restricted and is not sufficient for public pilot registration.
+Email delivery and provider credentials are account settings, not repository
+changes. The page only offers code entry when the person indicates their email
+contains a code; changing templates to include Token makes that fallback useful.
 
-Leave the rest of each template alone. Do not keep `{{ .ConfirmationURL }}`
-alongside it: a link carrying both `code` and `token_hash` is refused on
-purpose, since accepting whichever happened to verify would make the stricter
-check meaningless.
+For each SSO provider, enable it in Supabase and enter valid credentials from
+that provider. The provider's authorized callback is the Supabase project's
+`/auth/v1/callback` URL; Supabase then returns to the app callback allowed above.
+X must return a verified email address. Public auth settings only prove a
+provider is enabled, not that its external credentials or scopes are correct.
 
-### While you are in there
+## Release verification
 
-**Authentication → URL Configuration.**
+- Request a new email, open it in a different browser and confirm sign-in.
+- Verify the email code if the template includes one; expired or reused tokens
+  must fail without establishing a session.
+- Check password sign-in with an account that has a confirmed email and password.
+  An account created only with an email link may not have a password.
+- Complete each enabled provider's real OAuth flow. Disabled buttons must remain
+  hidden and direct requests for them must be rejected.
+- Confirm a database/profile-loading failure offers retry and does not silently
+  grant access or change an existing profile's verified identity or role.
 
-- *Site URL* must be `https://nowww.co.za`. `{{ .SiteURL }}` in the templates
-  above resolves to it, so a wrong value sends every link to the wrong host.
-- *Redirect URLs* must include `https://nowww.co.za/api/auth/callback`. The
-  PKCE path still uses it, as does OAuth.
+`GET /api/auth/config` reports public method availability. It contains no secrets.
+Successful verified email returns update the existing pilot sign-in receipt;
+code compilation and local rehearsals do not count as proof of real inbox delivery.
 
-## Confirming it worked
-
-Request a link, then **deliberately open it in a different browser** from the
-one you asked in — that is the case that fails today and must now succeed.
-
-If it still fails, the error in the URL says which fault it is:
-
-| `?error=` | meaning |
-| --- | --- |
-| `browser` | still on the PKCE path — a template was missed, or the old email is still in the inbox |
-| `expired` | the link is over an hour old or was already used |
-| `auth` | anything else, most often a Site URL or Redirect URL mismatch |
-
-## Not this
-
-Two things that look like this fault and are not:
-
-- **No email at all** is a different problem: Supabase's built-in mailer is
-  rate-limited and unreliable for real inboxes. That needs custom SMTP, and
-  `authMessage` already reports the send-rate and SMTP failures distinctly.
-- **Password sign-in rejected** on an account created by magic link is correct:
-  it has no password. `email_not_confirmed` and `invalid_credentials` are
-  reported separately for this reason.
+For a local-only API rehearsal, run `node scripts/rehearsal/auth-repair-check.mjs`.
+It starts a disposable provider and dev server with fake public credentials in
+one process namespace. It sends no real emails and does not use a production DB.

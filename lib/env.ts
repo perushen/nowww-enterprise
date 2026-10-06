@@ -1,3 +1,5 @@
+import { publicSupabaseConfig } from "./supabase/config";
+
  type IntegrationFlags = {
   database: boolean;
   ai: boolean;
@@ -8,10 +10,7 @@
 };
 
 export function hasSupabase() {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim(),
-  );
+  return Boolean(publicSupabaseConfig());
 }
 
 /**

@@ -1,6 +1,7 @@
 import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { publicSupabaseConfig, authFetch } from "./config";
 
 function adminEmails() {
   return (process.env.ADMIN_EMAILS || "")
@@ -11,28 +12,28 @@ function adminEmails() {
 
 function requireAdminAuth() {
   return process.env.ADMIN_REQUIRE_AUTH === "true" || !isLocalDemoAllowed() ||
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+    Boolean(publicSupabaseConfig());
 }
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const config = publicSupabaseConfig();
 
   const requestedPath = request.nextUrl.pathname;
   const protectsAdmin = requestedPath.startsWith("/admin") &&
     requestedPath !== "/admin/tech-brief" && !requestedPath.startsWith("/admin/tech-brief/");
-  if ((!url || !key) && protectsAdmin && requireAdminAuth()) {
+  if (!config && protectsAdmin && requireAdminAuth()) {
     return NextResponse.json({ error: "Authentication unavailable" }, { status: 503 });
   }
 
   // Public routes remain available if auth configuration is missing.
-  if (!url || !key) {
+  if (!config) {
     return supabaseResponse;
   }
 
-  const supabase = createServerClient(url, key, {
+  const supabase = createServerClient(config.url, config.key, {
+    global: { fetch: authFetch },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -49,9 +50,9 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // A provider outage cannot turn the public sign-in page into an error page.
+  // Protected routes below still require a verified identity and fail closed.
+  const user = await supabase.auth.getUser().then(result => result.data.user).catch(() => null);
 
   const path = request.nextUrl.pathname;
   // Public tech brief redirect under /admin/tech-brief must not be blocked
