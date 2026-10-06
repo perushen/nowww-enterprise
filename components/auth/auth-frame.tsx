@@ -5,9 +5,9 @@ import styles from "./auth.module.css";
 
 export function AuthFrame({ children }: { children: React.ReactNode }) {
   return <div className={styles.page}>
-    <header className={styles.header}><Logo height={24} /><Link href="/" className={styles.back}><ArrowLeft size={15} /> Back to NOWWW</Link></header>
+    <header className={styles.header}><Logo height={24} /><Link href="/" className={styles.back}><ArrowLeft size={15} /> Back to home</Link></header>
     <main id="main-content" className={styles.layout}>
-      <aside className={styles.story} aria-label="About NOWWW">
+      <aside className={styles.story} aria-label="About nowww">
         <span className={styles.eyebrow}><span /> A little help, every day</span>
         <h2>Your day.<br />A little <em>easier.</em></h2>
         <p>Find what you need. Make a plan with Noah.<br />Bring your everyday requests together.</p>
@@ -18,7 +18,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
         </div>
         <div className={styles.storyFooter}><ShieldCheck size={17} /><span>Your account. Your requests. One place.</span></div>
       </aside>
-      <section className={styles.formPanel} aria-label="Your NOWWW account">{children}</section>
+      <section className={styles.formPanel} aria-label="Your nowww account">{children}</section>
     </main>
     <footer className={styles.footer}><span>Anything. Anytime. Anywhere.</span><Link href="/help">Need a hand? <ArrowUpRight size={13} /></Link></footer>
   </div>;

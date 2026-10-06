@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, LoaderCircle, Mail, LockKeyhole } from "lucide-react";
 import { AuthFrame } from "@/components/auth/auth-frame";
+import { LogoHero } from "@/components/site/logo";
 import styles from "@/components/auth/auth.module.css";
 import { callbackErrorMessage } from "@/lib/auth/messages";
 import { OAUTH_PROVIDERS, type OAuthProviderId } from "@/lib/auth/oauth";
@@ -47,11 +48,12 @@ function SignInForm() {
     } catch (e) { setError(e instanceof Error && !["TimeoutError", "AbortError"].includes(e.name) ? e.message : "Sign-in took too long. Please try again."); }
     finally { setLoading(false); }
   }
-  const title = mode === "verify" ? "Enter your email code." : sentTo ? "Check your inbox." : mode === "signup" ? "Make yourself at home." : "Welcome to NOWWW.";
+  const welcoming = mode !== "verify" && !sentTo && mode !== "signup";
+  const title = mode === "verify" ? "Enter your email code." : sentTo ? "Check your inbox." : "Make yourself at home.";
   const subtitle = mode === "verify" ? "Use the code in your newest email. You can enter it in any browser." : sentTo ? "Use the link in your newest email to finish signing in." : mode === "signup" ? "A few details, and you're on your way." : "Sign in to pick up where you left off.";
   return <>
     {sentTo && <div className={styles.sentIcon}><Mail size={23} strokeWidth={1.5} /></div>}
-    <span className={styles.kicker}>{sentTo ? "One more step" : "Your account"}</span><h1 className={styles.title}>{title}</h1><p className={styles.subtitle}>{subtitle}</p>
+    <span className={styles.kicker}>{sentTo ? "One more step" : "Your account"}</span><h1 className={`${styles.title}${welcoming ? ` ${styles.welcome}` : ""}`}>{welcoming ? <><span>Welcome to</span><LogoHero height={34} /></> : title}</h1><p className={styles.subtitle}>{subtitle}</p>
     {configLoading ? <p className={styles.quiet} role="status">Checking sign-in options…</p> : !config?.configured ? <div className={styles.notice} role="status">Sign-in is temporarily unavailable. Please try again shortly.</div> : config.emailEnabled === false ? <div className={styles.notice} role="status">Email sign-in is unavailable. Use an available sign-in option above.</div> : null}
     {!sentTo && mode !== "verify" && providers.length > 0 && <><div className={styles.providers} aria-label="Single sign-on">{providers.map(provider => <button key={provider.id} type="button" className={styles.provider} disabled={loading} onClick={() => void federated(provider.id)}><span className={styles.providerMark} aria-hidden="true">{provider.id === "twitter" ? "X" : provider.label[0]}</span>Continue with {provider.label}</button>)}</div><div className={styles.divider}>or use email</div></>}
     {!sentTo && mode !== "signup" && mode !== "verify" && emailReady && <div className={styles.tabs} aria-label="Email sign-in method"><button type="button" aria-pressed={mode === "magic"} disabled={loading} onClick={() => changeMode("magic")}>Email link</button><button type="button" aria-pressed={mode === "password"} disabled={loading} onClick={() => changeMode("password")}>Password</button></div>}
