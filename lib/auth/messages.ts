@@ -8,12 +8,16 @@ export function authMessage(error: unknown): string {
   if (value?.code === "email_address_invalid") return "Enter a valid email address.";
   if (value?.code === "invalid_credentials") return "The email or password is incorrect.";
   if (value?.code === "email_not_confirmed") return "Confirm your email first, then sign in.";
+  if (value?.code === "otp_expired") return "This code or link has expired or was already used. Request a new email.";
+  if (value?.code === "weak_password") return "Choose a stronger password with at least eight characters.";
+  if (value?.code === "signup_disabled") return "New accounts are not available at the moment. Sign in to an existing account.";
+  if (/fetch|network|timeout/i.test(value?.message || "")) return "We couldn't reach sign-in. Check your connection and try again.";
   return "Sign-in could not be completed. Please try again.";
 }
 
 export function callbackErrorMessage(code: string | null): string | null {
   if (code === "expired") return "This sign-in link has expired or was already used. Request a new link.";
-  if (code === "browser") return "Open the newest sign-in link in the same browser where you requested it, or request a new link here.";
+  if (code === "browser") return "This older link needs the browser that requested it. Request a new email here, or enter the email code if one is included.";
   // The provider signed them in but gave us no verified email address. X does
   // this routinely; there is nothing the customer can do about it from here.
   if (code === "email") return "That provider did not share a verified email address, which this account needs. Sign in with email instead, or use Google or Apple.";

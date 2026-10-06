@@ -1,19 +1,16 @@
 "use client";
 
 import { createBrowserClient } from "@supabase/ssr";
+import { publicSupabaseConfig, authFetch } from "./config";
 
 export function createClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) {
+  const config = publicSupabaseConfig();
+  if (!config) {
     throw new Error("Supabase is not configured");
   }
-  return createBrowserClient(url, key);
+  return createBrowserClient(config.url, config.key, { global: { fetch: authFetch } });
 }
 
 export function isSupabaseConfigured() {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  );
+  return Boolean(publicSupabaseConfig());
 }
