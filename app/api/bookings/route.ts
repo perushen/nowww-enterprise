@@ -28,29 +28,32 @@ export function POST() {
 
 /**
  * List bookings (enterprise-scoped):
- * - Admin (role ADMIN, ADMIN_EMAILS operator, or public-admin demo): all bookings (OTP stripped)
- * - Signed-in user: own bookings only, codes stripped too: the order's own
+ * - Default: own bookings only, even for an operator. Checkout belongs to the
+ *   customer who placed the order, so an admin queue must not become "Your orders".
+ * - Explicit scope=admin: all bookings for a verified operator (OTP stripped).
+ * - Signed-in user: codes stripped too: the order's own
  *   page (/api/bookings/[id]) gives the customer their handover code, and a
  *   store order's pickup code is the store's, for the General, never theirs.
  * - Anonymous: empty list
  */
 export async function GET(req: Request) {
+  const search = new URL(req.url).searchParams;
+  const scope = search.get("scope") ?? "self";
+  if (!["self", "admin"].includes(scope)) return jsonError("Invalid order scope", 400);
   const take = Math.min(
     100,
-    Math.max(1, Number(new URL(req.url).searchParams.get("take") || 40)),
+    Math.max(1, Number(search.get("take") || 40)),
   );
 
   try {
     const identity = await resolveIdentity(req);
 
-    // Anyone the admin guard admits sees all (OTP stripped): a platform ADMIN,
-    // public-admin demo mode, and -- the case this used to miss -- a production
-    // operator named in ADMIN_EMAILS whose account role is still USER. That
-    // operator got {ok:true} with no reason, fell through to "self", and
-    // /admin/orders showed them only their own orders. The same decision as
-    // requireAdminApi, so the orders screen and every other admin route agree.
-    const admin = identity?.role === "ADMIN" ? { ok: true } : await getAdminSession(req);
-    if (admin.ok) {
+    // The admin screen opts into its queue. The selector never grants access:
+    // role ADMIN, the operator allowlist, or an explicit local demo must still
+    // satisfy the same admin guard as the other operator endpoints.
+    if (scope === "admin") {
+      const admin = identity?.role === "ADMIN" ? { ok: true } : await getAdminSession(req);
+      if (!admin.ok) return jsonError("Admin access required", identity ? 403 : 401);
       const bookings = await listBookings(take, { includeOtp: false });
       return jsonOk({ bookings, scope: "admin" });
     }
