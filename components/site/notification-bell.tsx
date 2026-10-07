@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import { useSession, apiFetch } from "@/lib/store";
@@ -78,6 +78,8 @@ export function NotificationBell({
   const [pushBusy, setPushBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
 
   const signedIn = Boolean(session.userId);
 
@@ -104,11 +106,22 @@ export function NotificationBell({
   }, [load, signedIn]);
 
   useEffect(() => {
-    function onDoc(e: MouseEvent) {
+    function onDoc(e: PointerEvent) {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     }
-    if (open) document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+    if (open) {
+      document.addEventListener("pointerdown", onDoc);
+      document.addEventListener("keydown", onKey);
+    }
+    return () => {
+      document.removeEventListener("pointerdown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   async function requestPush() {
@@ -148,18 +161,21 @@ export function NotificationBell({
   return (
     <div ref={rootRef} className={cn("relative", className)}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => {
           setOpen((o) => !o);
 
         }}
         className={cn(
-          "relative flex h-9 w-9 items-center justify-center rounded-full border border-foreground/10 bg-background/30 text-muted transition hover:border-foreground/20 hover:text-foreground",
-          compact && "h-8 w-8",
+          "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-foreground/10 bg-background/30 text-muted transition hover:border-foreground/20 hover:text-foreground",
+          compact && "notification-trigger-compact",
         )}
         aria-label="Notifications"
+        aria-expanded={open}
+        aria-controls={panelId}
       >
-        <Bell className="h-4 w-4" />
+        <Bell className="h-4 w-4" aria-hidden="true" />
         {unread > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
             {unread > 9 ? "9+" : unread}
@@ -168,25 +184,25 @@ export function NotificationBell({
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-2xl border border-foreground/10 bg-surface-elevated shadow-2xl backdrop-blur-xl">
+        <div id={panelId} role="region" aria-label="Alerts" className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-2xl border border-foreground/10 bg-surface-elevated shadow-2xl backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-foreground/10 px-3 py-2.5">
             <p className="text-sm font-semibold">Alerts</p>
             <button
               type="button"
               disabled={loading || unread === 0}
               onClick={() => void markAllRead()}
-              className="inline-flex items-center gap-1 text-[11px] text-muted transition hover:text-primary disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-1 px-2 text-[11px] text-muted transition hover:text-primary disabled:opacity-40"
             >
               {loading ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
+                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
               ) : (
-                <CheckCheck className="h-3 w-3" />
+                <CheckCheck className="h-3 w-3" aria-hidden="true" />
               )}
               Mark all read
             </button>
           </div>
           <div className="border-b border-foreground/10 px-3 py-3">
-            <button type="button" disabled={pushBusy} onClick={() => void requestPush()} className="text-sm text-primary disabled:opacity-50">{pushBusy ? "Enabling notifications…" : "Enable push on this device"}</button>
+            <button type="button" disabled={pushBusy} onClick={() => void requestPush()} className="min-h-11 text-left text-sm text-primary disabled:opacity-50">{pushBusy ? "Enabling notifications…" : "Enable push on this device"}</button>
             {pushStatus && <p role="status" className="mt-2 text-xs text-muted">{pushStatus}</p>}
           </div>
           <ul className="max-h-80 overflow-y-auto">
