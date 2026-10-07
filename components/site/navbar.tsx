@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Menu, X, Search } from "lucide-react";
 import { Logo } from "./logo";
 import { NotificationBell } from "./notification-bell";
@@ -19,6 +19,26 @@ export function Navbar() {
   const clearSession = useSession((s) => s.clearSession);
   const [email, setEmail] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const navigationRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const isCurrent = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
+  useEffect(() => {
+    if (!menu) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (!navigationRef.current?.contains(event.target as Node)) setMenu(false);
+    };
+    const dismissWithEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenu(false);
+      menuButtonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissWithEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissWithEscape);
+    };
+  }, [menu]);
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
     const supabase = createClient();
@@ -29,19 +49,19 @@ export function Navbar() {
   }, []);
   async function signOut() {
     await disableBrowserPush(apiFetch).catch(() => undefined); if (isSupabaseConfigured()) await createClient().auth.signOut(); clearSession(); setEmail(null); router.push("/"); router.refresh(); }
-  return <div className="nav-float-wrap">
+  return <div ref={navigationRef} className="nav-float-wrap">
     <header className="navigation glass-nav">
       <Logo height={34} />
-      <nav aria-label="Main navigation" className="desktop-links">{links.map((item) => <Link prefetch={false} key={item.href} href={item.href} aria-current={pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/")) ? "page" : undefined}>{item.label}</Link>)}</nav>
+      <nav aria-label="Main navigation" className="desktop-links">{links.map((item) => <Link prefetch={false} key={item.href} href={item.href} aria-current={isCurrent(item.href) ? "page" : undefined}>{item.label}</Link>)}</nav>
       <div className="nav-actions">
-        <button className="icon-button nav-search" aria-label="Search platform" onClick={() => window.dispatchEvent(new Event("nowww:open-cmdk"))}><Search size={18} /></button>
+        <button className="icon-button nav-search" aria-label="Search platform" onClick={() => window.dispatchEvent(new Event("nowww:open-cmdk"))}><Search size={18} aria-hidden="true" /></button>
         <ThemeSelector />
-        {email && <Link className="nav-signin" href="/profile">Profile</Link>}
+        {email && <Link className="nav-signin" href="/profile" aria-current={isCurrent("/profile") ? "page" : undefined}>Profile</Link>}
         {email && <NotificationBell compact />}
-        {email ? <button className="nav-signin" onClick={() => void signOut()}>Sign out</button> : <Link prefetch={false} className="nav-signin" href="/auth/sign-in">Sign in <ArrowUpRight size={15} /></Link>}
-        <button className="icon-button menu-toggle" aria-expanded={menu} aria-controls="mobile-menu" aria-label={menu ? "Close navigation" : "Open navigation"} onClick={() => setMenu(!menu)}>{menu ? <X size={20} /> : <Menu size={20} />}</button>
+        {email ? <button className="nav-signin" onClick={() => void signOut()}>Sign out</button> : <Link prefetch={false} className="nav-signin" href="/auth/sign-in">Sign in <ArrowUpRight size={15} aria-hidden="true" /></Link>}
+        <button ref={menuButtonRef} className="icon-button menu-toggle" aria-expanded={menu} aria-controls="mobile-menu" aria-label={menu ? "Close navigation" : "Open navigation"} onClick={() => setMenu(!menu)}>{menu ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button>
       </div>
     </header>
-    {menu && <nav id="mobile-menu" aria-label="Mobile navigation" className="mobile-menu glass-nav">{links.map((item) => <Link prefetch={false} onClick={() => setMenu(false)} href={item.href} key={item.href}>{item.label}</Link>)}<Link prefetch={false} href="/auth/sign-in">Sign in</Link><Link prefetch={false} href="/join">Join the network</Link></nav>}
+    {menu && <nav id="mobile-menu" aria-label="Mobile navigation" className="mobile-menu glass-nav">{links.map((item) => <Link prefetch={false} onClick={() => setMenu(false)} href={item.href} key={item.href} aria-current={isCurrent(item.href) ? "page" : undefined}>{item.label}</Link>)}{email ? <><Link prefetch={false} onClick={() => setMenu(false)} href="/profile" aria-current={isCurrent("/profile") ? "page" : undefined}>Profile</Link><button className="mobile-menu-action" onClick={() => { setMenu(false); void signOut(); }}>Sign out</button></> : <Link prefetch={false} onClick={() => setMenu(false)} href="/auth/sign-in" aria-current={isCurrent("/auth/sign-in") ? "page" : undefined}>Sign in</Link>}<Link prefetch={false} onClick={() => setMenu(false)} href="/join" aria-current={isCurrent("/join") ? "page" : undefined}>Join the network</Link></nav>}
   </div>;
 }
