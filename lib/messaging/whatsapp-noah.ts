@@ -43,6 +43,8 @@ export type WhatsAppNoahAnswer = {
 export const NOT_AN_ORDER = "A suggestion is not an order. Review the full total and confirm before paying securely.";
 
 export function noahForWhatsApp(answer: WhatsAppNoahAnswer, siteUrl: string, reviewUrl?: string): string {
+  if (answer.plan?.constraintIssue) return [answer.plan.constraintIssue,
+    ...(answer.knowledge?.trim() ? [answer.knowledgeNote ?? "From Noah's general knowledge.", answer.knowledge.trim()] : [])].join("\n\n");
   const site = siteUrl.replace(/\/$/, "");
   const products = dedupe(answer.products ?? []);
   const shown = products;

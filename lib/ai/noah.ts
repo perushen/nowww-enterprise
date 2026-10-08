@@ -1,5 +1,6 @@
 import type { CommerceProduct } from "@/lib/agent-commerce";
 import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex";
+import { budgetIssue, MEAT_WORDS, noahConstraintsFromTurns, sameMerchant } from "@/lib/noah-constraints";
 
 /**
  * Noah's reasoning, on Vertex AI.
@@ -334,10 +335,22 @@ export async function proposeFromCatalogue(
     // to the first merchant rather than handed over for checkout to reject.
     const merchant = products[0]?.vendorId;
     const single = products.filter((p) => p.vendorId === merchant);
+    // One quantity per product: a repeated model pick cannot hide spending
+    // behind the display's product deduplication. Validate our catalogue prices,
+    // not any total or approval supplied in model prose.
+    const picks = single.slice(0, 12).map(product => proposal.picks.find(pick => pick.productId === product.id)!);
+    const constraints = noahConstraintsFromTurns(conversation);
+    const wrongMerchant = constraints.merchant && single.some(product =>
+      (constraints.merchant!.scope === "all" || MEAT_WORDS.test(product.name)) &&
+      !sameMerchant(product.merchant, constraints.merchant!.name));
+    const issue = wrongMerchant
+      ? `I couldn't match that selection to ${constraints.merchant!.name}. I haven't substituted another merchant; please review the merchant or requested items.`
+      : budgetIssue(picks.reduce((sum, pick) => sum + byId.get(pick.productId)!.priceCents * pick.quantity, 0), constraints);
+    if (issue) return { ...proposal, reply: issue, picks: [], products: [], needsClarification: true };
 
     return {
       ...proposal,
-      picks: proposal.picks.filter((pick) => single.some((p) => p.id === pick.productId)),
+      picks,
       products: single.slice(0, 12),
     };
   } catch (err) {

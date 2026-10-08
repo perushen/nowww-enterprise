@@ -22,6 +22,7 @@ import {
   type Ingredient, type Protein, type Recipe, type RecipeOptions, type Unit,
 } from "@/lib/recipes";
 import { pilotProposalNote } from "@/lib/pilot-proposal";
+import { budgetIssue, MEAT_WORDS, readNoahConstraints, sameMerchant, withoutConstraintClauses, withoutMerchantClause, type NoahConstraints } from "@/lib/noah-constraints";
 
 export type PlanProduct = {
   id: string;
@@ -40,6 +41,7 @@ export type PlanOptions = RecipeOptions;
 type Dish = { recipe: Recipe; protein: Protein };
 
 export type MealRequest = {
+  constraints?: NoahConstraints;
   /** Every dish asked for, in the order the customer named them. */
   dishes: Dish[];
   /** The first dish; kept so a single-dish request reads simply. */
@@ -123,7 +125,8 @@ function findDishes(text: string): Array<{ recipe: Recipe; start: number; end: n
 
 /** What the customer asked for, read from their words. Null when it is not a meal Noah plans. */
 export function readMealRequest(message: string): MealRequest | null {
-  const text = message.toLowerCase().replace(/[’']/g, "'");
+  const constraints = readNoahConstraints(message);
+  const text = withoutMerchantClause(message).toLowerCase().replace(/[’']/g, "'");
   const cooking = COOKING.test(text);
   const found = findDishes(text).filter((d) => d.recipe.alwaysPlan || cooking);
   if (!found.length) return null;
@@ -139,6 +142,7 @@ export function readMealRequest(message: string): MealRequest | null {
   });
 
   return {
+    ...(Object.keys(constraints).length ? { constraints } : {}),
     dishes,
     recipe: dishes[0].recipe,
     people: readPeople(text),
@@ -159,7 +163,7 @@ export function readMealRequest(message: string): MealRequest | null {
  * is a request of its own and is read as one.
  */
 const FOLLOW_UP_WORD = new Set(
-  ("ok okay actually and but now rather make it change to let's lets do what how about instead please then " +
+  ("ok okay actually and but now rather make it change to let's lets do what how about instead please then keep " +
     "for feed feeds people persons guests pax of us adults kids children family party table a " +
     "halaal halal with dessert pudding something sweet too also as well can you could we're were there'll be will " +
     "one two three four five six seven eight nine ten eleven twelve fifteen twenty thirty dozen").split(" "),
@@ -181,15 +185,20 @@ export function readMealFollowUp(message: string, history: string[]): MealReques
 
 function adjustMeal(message: string, previous: MealRequest | null): MealRequest | null {
   if (!previous) return null;
-  const text = message.toLowerCase().replace(/[’']/g, "'");
+  const changes = readNoahConstraints(message);
+  const text = withoutConstraintClauses(message).toLowerCase().replace(/[’']/g, "'");
   const words = text.replace(/[.,!?]/g, " ").split(/\s+/).filter(Boolean);
-  if (!words.length || words.length > 10 || !words.every((w) => /^\d{1,3}$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
+  if ((!words.length && !Object.keys(changes).length) || words.length > 10 || !words.every((w) => /^\d{1,3}$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
   const people = namedPeople(text) ?? namedPeople("for " + text.trim());
   const halaal = /\bhal+a+l\b/.test(text);
   const dessert = /\b(dessert|pudding|something sweet)\b/.test(text);
-  if (people === undefined && !halaal && !dessert) return null;
+  if (people === undefined && !halaal && !dessert && !Object.keys(changes).length) return null;
+  const constraints = { ...previous.constraints, ...changes };
+  if (changes.budget) delete constraints.invalidBudget;
+  if (changes.invalidBudget) delete constraints.budget;
   return {
     ...previous,
+    ...(Object.keys(constraints).length ? { constraints } : {}),
     people: people ?? previous.people,
     options: { ...previous.options, halaal: previous.options.halaal || halaal, dessert: previous.options.dessert || dessert },
   };
@@ -430,6 +439,8 @@ export type PlanRecipe = {
 };
 
 export type MealPlan = {
+  /** Invalid/over-budget plans remain informative, but cannot create a draft. */
+  constraintIssue?: string;
   kind: "meal" | "list";
   title: string;
   people: number;
@@ -515,10 +526,13 @@ function chooseStores(lines: Line[], candidates: Map<Line, PlanProduct[]>, pool:
   }
 }
 
-function planLines(lines: Line[], people: number, catalogue: PlanProduct[], halaal: boolean) {
+function planLines(lines: Line[], people: number, catalogue: PlanProduct[], halaal: boolean, constraints?: NoahConstraints) {
   const candidates = new Map<Line, PlanProduct[]>();
   for (const line of lines) {
-    const found = catalogue.filter((p) => matchRank(p, line, halaal) >= 0).sort((a, b) => compare(a, b, line, halaal, people));
+    const merchant = constraints?.merchant;
+    const pool = merchant && (merchant.scope === "all" || line.meat || MEAT_WORDS.test(line.item))
+      ? catalogue.filter(p => sameMerchant(p.merchant, merchant.name)) : catalogue;
+    const found = pool.filter((p) => matchRank(p, line, halaal) >= 0).sort((a, b) => compare(a, b, line, halaal, people));
     candidates.set(line, found);
   }
 
@@ -624,7 +638,12 @@ export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): M
     ...request.dishes.map((d) => d.recipe.ingredients(optionsFor(d, options))),
     ...(addGenericDessert ? [DESSERT_LINES] : []),
   ]);
-  const { stores, missing } = planLines(lines, people, catalogue, options.halaal);
+  const { stores, missing } = planLines(lines, people, catalogue, options.halaal, request.constraints);
+  const notes = commonNotes(stores, options.halaal);
+  const merchant = request.constraints?.merchant;
+  if (merchant) notes.unshift(`${merchant.scope === "meat" ? "Meat" : "Ingredients"} must come from ${merchant.name}. I haven't substituted another merchant; missing items need your review.`);
+  if (request.constraints?.budget) notes.push("The spending limit applies to the full order. These are item prices only; delivery and any other fees still need to be checked against it at checkout.");
+  const issue = budgetIssue(stores.reduce((sum, store) => sum + store.subtotalCents, 0), request.constraints ?? {});
 
   const recipes: PlanRecipe[] = request.dishes.map((d) => ({
     id: d.recipe.id,
@@ -636,27 +655,33 @@ export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): M
   }));
 
   return {
+    ...(issue ? { constraintIssue: issue } : {}),
     kind: "meal",
     title: titleFor(request, addGenericDessert),
     people,
     stores,
     missing,
-    notes: commonNotes(stores, options.halaal),
+    notes,
     recipes,
     method: methodText(recipes),
   };
 }
 
 /** A shopping list as a plan: one line per thing asked for. */
-export function buildListPlan(items: ListItem[], catalogue: PlanProduct[]): MealPlan {
-  const { stores, missing } = planLines(listLines(items), 1, catalogue, false);
+export function buildListPlan(items: ListItem[], catalogue: PlanProduct[], constraints?: NoahConstraints): MealPlan {
+  const { stores, missing } = planLines(listLines(items), 1, catalogue, false, constraints);
+  const issue = budgetIssue(stores.reduce((sum, store) => sum + store.subtotalCents, 0), constraints ?? {});
+  const notes = commonNotes(stores, false);
+  if (constraints?.merchant) notes.unshift(`Requested merchant: ${constraints.merchant.name}. I haven't substituted another merchant for the requested items.`);
+  if (constraints?.budget) notes.push("These are item prices only; delivery and any other fees still need to be checked against the full spending limit at checkout.");
   return {
+    ...(issue ? { constraintIssue: issue } : {}),
     kind: "list",
     title: "Your shopping list",
     people: 1,
     stores,
     missing,
-    notes: commonNotes(stores, false),
+    notes,
     recipes: [],
     method: null,
   };
@@ -675,6 +700,7 @@ export function methodText(recipes: PlanRecipe[]): string | null {
 
 /** One sentence for Noah's reply, true to the plan it introduces. */
 export function planSummary(plan: MealPlan) {
+  if (plan.constraintIssue) return plan.constraintIssue;
   const found = plan.stores.reduce((n, s) => n + s.items.length, 0);
   const required = plan.missing.filter((m) => !m.optional).length;
   const live = plan.stores.filter((s) => !s.proposalOnly);

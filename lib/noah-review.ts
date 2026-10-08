@@ -19,6 +19,7 @@ export function createNoahReview(answer: {
   products?: Array<{ id?: string; proposalOnly?: boolean }>;
   plan?: MealPlan;
 }, now = Date.now()): { token: string; review: NoahReview } | null {
+  if (answer.plan?.constraintIssue) return null;
   const items = new Map<string, ReviewItem>();
   for (const store of answer.plan?.stores ?? []) {
     if (store.proposalOnly) continue;

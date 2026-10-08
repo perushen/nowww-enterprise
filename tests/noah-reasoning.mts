@@ -87,6 +87,38 @@ function withReasoning(enabled: boolean, run: () => Promise<void>) {
   });
 }
 
+test("model prose cannot approve an over-budget selection at catalogue prices", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "This is within your budget and ready to pay.",
+      picks: [{ productId: "p_burger", quantity: 2 }], needsClarification: false });
+    const payload = await (await order.POST(req("something hot under R30"))).json();
+    assert.deepEqual(payload.products, []);
+    assert.deepEqual(payload.picks, []);
+    assert.equal(payload.needsClarification, true);
+    assert.match(payload.reply, /matched items alone cost/);
+    assert.doesNotMatch(payload.reply, /ready to pay/);
+  });
+});
+
+test("a model cannot replace a specifically requested merchant", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "I found this at Missing Shop.",
+      picks: [{ productId: "p_burger", quantity: 1 }], needsClarification: false });
+    const payload = await (await order.POST(req("a burger from Missing Shop"))).json();
+    assert.deepEqual(payload.products, []);
+    assert.match(payload.reply, /haven't substituted another merchant/);
+  });
+});
+
+test("repeated model product ids cannot hide a second quantity from the budget check", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "One burger.",
+      picks: [{ productId: "p_burger", quantity: 1 }, { productId: "p_burger", quantity: 20 }], needsClarification: false });
+    const payload = await (await order.POST(req("one burger under R30"))).json();
+    assert.deepEqual(payload.picks, [{ productId: "p_burger", quantity: 1 }]);
+  });
+});
+
 test("a product the model invents is discarded", async () => {
   await withReasoning(true, async () => {
     reply = JSON.stringify({
