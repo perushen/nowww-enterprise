@@ -1,3 +1,5 @@
+import { whatsappCommerceCommand } from "@/lib/messaging/whatsapp-commerce";
+import { canSendWhatsAppReceipt } from "@/lib/messaging/whatsapp-receipts";
 import { createHash, randomUUID } from "node:crypto";
 import { Prisma, type WhatsAppInbox } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -105,8 +107,8 @@ async function release(row: WhatsAppInbox, lastError: string, attempt: number) {
  */
 async function retrySafe(message: InboundMessage) {
   const thread = await prisma.whatsAppThread.findUnique({ where: { phone: message.from } });
-  const flow = thread?.flow as { kind?: unknown } | null;
-  return !controlRoomEnabled() && !linkCodeIn(message.text) &&
+  const flow = thread?.flow as { kind?: unknown; checkout?: unknown } | null;
+  return !flow?.checkout && !whatsappCommerceCommand(message.text) && !controlRoomEnabled() && !linkCodeIn(message.text) &&
     !/^\s*(unlink|call|cancel|status|sos|help|security|ambulance|police|fire|tow)\b/i.test(message.text) && !thread?.pendingTool &&
     (!flow || flow.kind === "noah");
 }
@@ -191,6 +193,9 @@ export async function flushWhatsAppInbox(
         // old message's window with a later message, or start a new conversation.
         if (Date.now() + 10_000 >= row.serviceWindowEndsAt.getTime()) {
           await finish(row, "EXPIRED", "service_window_expired"); stats.expired++; deferred = true; break;
+        }
+        if (!(await canSendWhatsAppReceipt(row))) {
+          await finish(row, "SUPPRESSED", "receipt_identity_or_payment_changed"); deferred = true; break;
         }
         // Verify ownership before an external effect as well as after it.
         await save(row, {});

@@ -1,3 +1,4 @@
+import { scheduleWhatsAppPaymentDelivery } from "@/lib/messaging/whatsapp-payment-delivery";
 import { NextResponse } from "next/server";
 import { getErrorMessage } from "@/lib/api";
 import { getStripe } from "@/lib/stripe";
@@ -49,6 +50,7 @@ const _post = async (req: Request) => {
     // The event is recorded before it is acted on, so a replay is visible and a
     // failed handler is recoverable rather than lost.
     const result = await receiveStripeEvent(event);
+    scheduleWhatsAppPaymentDelivery();
     console.info("[stripe.webhook]", event.type, event.id, result.status);
     return NextResponse.json({ received: true, ...result });
   } catch (err) {

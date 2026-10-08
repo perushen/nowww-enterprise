@@ -83,7 +83,7 @@ test("an answer with nothing to list is just Noah's words", () => {
 
 test("the introduction says what Noah cannot do here", () => {
   const text = whatsappIntroduction(SITE);
-  assert.match(text, /can't take payment in WhatsApp/);
+  assert.match(text, /secure payment link/);
   assert.match(text, /can't search the web/);
   assert.match(text, /danger/);
   assert.match(text, /https:\/\/nowww\.example$/);

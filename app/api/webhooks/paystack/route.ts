@@ -1,3 +1,4 @@
+import { scheduleWhatsAppPaymentDelivery } from "@/lib/messaging/whatsapp-payment-delivery";
 import { NextResponse } from "next/server";
 import { validPaystackSignature } from "@/lib/paystack";
 import { handlePaystackWebhook } from "@/lib/paystack-payments";
@@ -24,7 +25,7 @@ const _post = async (request: Request) => {
    * question entirely.
    */
   await recordWebhookReceipt("paystack", String(event.event));
-  try { await handlePaystackWebhook(event); return NextResponse.json({received:true}); }
+  try { await handlePaystackWebhook(event); scheduleWhatsAppPaymentDelivery(); return NextResponse.json({received:true}); }
   catch (error) {
     // Permanent mismatches are already in the operator review queue.
     if (error instanceof PaymentMismatchError) return NextResponse.json({received:true,reviewRequired:true});

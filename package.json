@@ -40,7 +40,7 @@
     "test:security": "node --import tsx --test tests/security-regression.mts",
     "typecheck:mobile": "npm --prefix mobile exec -- tsc --noEmit --project mobile/tsconfig.json",
     "test": "node --import tsx --test tests/*.mts",
-    "test:integration": "node --import tsx --test tests/integration/*.mts",
+    "test:integration": "node --import tsx --test --test-concurrency=1 tests/integration/*.mts",
     "verify:rls": "npx tsx scripts/verify-rls.mts",
     "verify:lifecycle": "npx tsx scripts/verify-lifecycle.mts",
     "verify:onboarding": "npx tsx scripts/verify-onboarding.mts",

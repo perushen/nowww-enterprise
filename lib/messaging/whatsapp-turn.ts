@@ -17,6 +17,7 @@ import { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction } from "@/lib/
 import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
 import { noahArea, noahHistory, NOAH_MESSAGE_LIMIT } from "@/lib/noah-context";
 import { createNoahReview, recentReviews, type NoahReview } from "@/lib/noah-review";
+import { whatsappCommerceTurn, type WhatsAppCheckout } from "@/lib/messaging/whatsapp-commerce";
 import { takeWhatsAppPages, whatsappPages } from "@/lib/messaging/whatsapp-pages";
 
 /**
@@ -40,8 +41,8 @@ import { takeWhatsAppPages, whatsappPages } from "@/lib/messaging/whatsapp-pages
  * emergency numbers.
  *
  * Noah has the web text input's catalogue, planning and recipe capabilities.
- * Selection handoffs are read-only; checkout still authenticates, quotes and
- * confirms on the website. A matched phone number grants no account privileges.
+ * Selection links remain read-only. Native checkout requires a linked account,
+ * a fresh signed quote and explicit confirmation. A matched phone number grants no account privileges.
  */
 
 /** How long a proposal can wait for a yes. */
@@ -178,7 +179,7 @@ export async function handleWhatsAppTurn(
     const linked = await redeemLinkCode(message.from, code);
     return {
       text: linked
-        ? `Linked to ${linked.firstName ? `${linked.firstName}'s` : "your"} NOWWW account. You can now ask a private responder from here: reply SOS. Reply UNLINK at any time to undo this.`
+        ? `Linked to ${linked.firstName ? `${linked.firstName}'s` : "your"} NOWWW account. Reply BASKET or CHECKOUT to review an order. ${controlRoomEnabled() ? "For a private responder, reply SOS. " : ""} Reply UNLINK at any time to undo this.`
         : "That code didn't work. Codes last ten minutes and work once — get a fresh one on NOWWW and send it again.",
       acted: Boolean(linked),
     };
@@ -227,6 +228,14 @@ export async function handleWhatsAppTurn(
       text: tell ? `You're sending messages faster than I can answer. Give me ${wait(allowance.retryAfterSeconds)} and try again. ${EMERGENCY_LINE}` : "",
       acted: false,
     };
+  }
+
+  if (!thread?.pendingTool) {
+    const commerce = await whatsappCommerceTurn({ message, thread, site });
+    if (commerce.handled) {
+      await remember(message, { clearPending: false });
+      return { text: commerce.text, acted: commerce.acted };
+    }
   }
 
   const caller = await callerForNumber(message.from);
@@ -307,7 +316,7 @@ export async function handleWhatsAppTurn(
     return { text: page.text || "That's the full answer. Tell me what you'd like to change, or ask a new question.", acted: false };
   }
   if (/^(start over|new request|reset)[\s!.?]*$/i.test(text)) {
-    await saveNoahState(message.from, {});
+    await saveNoahState(message.from, state.checkout?.bookingId ? { checkout: state.checkout } : {});
     await remember(message, { clearPending: false });
     return { text: "Let's start fresh. Tell me what you need, your budget and your city.", acted: false };
   }
@@ -324,9 +333,11 @@ export async function handleWhatsAppTurn(
   const answer = await ask({ message: text, history, channel: "whatsapp", ...(area ? { area } : {}) });
   const draft = createNoahReview(answer);
   const reviewUrl = draft ? `${site.replace(/\/$/, "")}/agent/review?proposal=${draft.token}` : undefined;
-  const page = takeWhatsAppPages(whatsappPages(noahForWhatsApp(answer, site, reviewUrl)));
+  const instructions = draft ? "\n\nTo continue here, reply BASKET for numbered items, ADD 1 or SET 1 TO 2, then CHECKOUT." : "";
+  const page = takeWhatsAppPages(whatsappPages(noahForWhatsApp(answer, site, reviewUrl) + instructions));
   // A failed model/database call must not overwrite the context needed by a retry.
   await saveNoahState(message.from, {
+    ...(state.checkout?.bookingId && state.checkout.userId === linkedUserId(thread) ? { checkout: state.checkout } : {}),
     said: text, history: noahHistory([...history, text]), ...(area ? { area } : {}),
     reviews: [...recentReviews(state.reviews), ...(draft ? [draft.review] : [])].slice(-3),
     // Only the token hash belongs in stored proposal data. A very long answer
@@ -342,16 +353,16 @@ function wait(seconds: number) {
 }
 
 function needsVerifying(): string {
-  // Honest about today: nothing yet sends that check, so nothing promises it.
-  return "To order or pay from WhatsApp I need to check it's really you first, and I can't do that here yet. You can order and pay on NOWWW.";
+  // Never grant the generic tool privileges from a matched phone number.
+  return `I need to check it is really you for this action. Link your signed-in nowww account first: ${appUrl()}/whatsapp. Send the LINK code here, then reply CHECKOUT.`;
 }
 
 /** The customer's last words to Noah, while they are recent enough to follow on from. */
-type NoahState = { said?: string; history?: string[]; area?: string; reviews?: NoahReview[]; remaining?: string[] };
+type NoahState = { said?: string; history?: string[]; area?: string; reviews?: NoahReview[]; remaining?: string[]; checkout?: WhatsAppCheckout };
 function rememberedState(thread: { flow?: unknown; flowAt?: Date | null } | null): NoahState {
   const flow = thread?.flow as (NoahState & { kind?: unknown }) | null | undefined;
   if (flow?.kind !== "noah" || !thread?.flowAt) return {};
-  if (Date.now() - thread.flowAt.getTime() > REMEMBERED_MINUTES * 60_000) return {};
+  if (Date.now() - thread.flowAt.getTime() > REMEMBERED_MINUTES * 60_000) return flow.checkout?.bookingId ? { checkout: flow.checkout } : {};
   return flow;
 }
 
