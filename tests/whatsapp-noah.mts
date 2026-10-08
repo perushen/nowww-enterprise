@@ -10,7 +10,7 @@ import test from "node:test";
  * order. Each test pins one of those down.
  */
 
-const { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction, NOT_AN_ORDER, WHATSAPP_PRODUCT_LIMIT } =
+const { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction, NOT_AN_ORDER } =
   await import("../lib/messaging/whatsapp-noah");
 const { safetyResponse } = await import("../lib/safety");
 
@@ -56,11 +56,11 @@ test("products from several stores lead to Noah, because one basket holds one st
   assert.doesNotMatch(text, /\/merchants\//, "a single-store link was offered for two stores");
 });
 
-test("a long answer is cut to a phone screen, and says how many more there are", () => {
-  const many = Array.from({ length: WHATSAPP_PRODUCT_LIMIT + 3 }, (_, i) => product({ id: `p${i}`, name: `Item ${i}` }));
+test("all web catalogue matches survive WhatsApp formatting for paged delivery", () => {
+  const many = Array.from({ length: 9 }, (_, i) => product({ id: `p${i}`, name: `Item ${i}` }));
   const text = noahForWhatsApp({ reply: "x", products: many }, SITE);
-  assert.equal(text.match(/^• /gm)?.length, WHATSAPP_PRODUCT_LIMIT);
-  assert.match(text, /…and 3 more on NOWWW\./);
+  assert.equal(text.match(/^• /gm)?.length, 9);
+  assert.ok(text.includes("Item 8"), "a web catalogue choice was lost");
 });
 
 test("the same product twice is listed once", () => {

@@ -15,6 +15,9 @@ import { EMERGENCY_LINE } from "@/lib/safety-notice";
 import { callerForNumber } from "@/lib/messaging/whatsapp-identity";
 import { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction } from "@/lib/messaging/whatsapp-noah";
 import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
+import { noahArea, noahHistory, NOAH_MESSAGE_LIMIT } from "@/lib/noah-context";
+import { createNoahReview, recentReviews, type NoahReview } from "@/lib/noah-review";
+import { takeWhatsAppPages, whatsappPages } from "@/lib/messaging/whatsapp-pages";
 
 /**
  * One turn of a WhatsApp conversation.
@@ -36,12 +39,9 @@ import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
  * allowance, because nobody is ever told to wait before being given the
  * emergency numbers.
  *
- * WHAT NOAH DOES HERE, and it is deliberately the anonymous website's scope:
- * he finds what is listed, with our prices, and links to where it can be
- * reviewed and paid for. He reads nothing from the account a number may
- * match, and he never places an order. Who holds a number is not proved by
- * WhatsApp (see whatsapp-identity.ts), so account reads and ordering from the
- * chat wait on a decision about verifying it, rather than arriving by default.
+ * Noah has the web text input's catalogue, planning and recipe capabilities.
+ * Selection handoffs are read-only; checkout still authenticates, quotes and
+ * confirms on the website. A matched phone number grants no account privileges.
  */
 
 /** How long a proposal can wait for a yes. */
@@ -81,10 +81,11 @@ const SEEN = { limit: 1, windowMs: 7 * 86_400_000 };
  * What Noah remembers of a conversation, so "make it for 10" can follow
  * "bobotie for 6": the customer's own last words to him, and only for as long
  * as a follow-up is plausibly about them. POPIA's rule is to keep what is
- * needed, so it is one message, cut short, and replaced by the next.
+ * needed: the same six bounded user messages as the web, expiring after thirty
+ * minutes without a turn. Phone/account data is never added to that context.
  */
 const REMEMBERED_MINUTES = 30;
-const REMEMBERED_CHARS = 300;
+const MORE = /^(more|more please|next|continue|continue please|show more)[\s!.?]*$/i;
 
 /** "I can't read that", said once in a while rather than once per photo. */
 const UNREADABLE_NOTICE = { limit: 1, windowMs: 120_000 };
@@ -298,16 +299,42 @@ export async function handleWhatsAppTurn(
     };
   }
 
+  const state = rememberedState(thread);
+  if (MORE.test(text)) {
+    const page = takeWhatsAppPages(state.remaining ?? []);
+    await saveNoahState(message.from, { ...state, remaining: page.remaining });
+    await remember(message, { clearPending: false });
+    return { text: page.text || "That's the full answer. Tell me what you'd like to change, or ask a new question.", acted: false };
+  }
+  if (/^(start over|new request|reset)[\s!.?]*$/i.test(text)) {
+    await saveNoahState(message.from, {});
+    await remember(message, { clearPending: false });
+    return { text: "Let's start fresh. Tell me what you need, your budget and your city.", acted: false };
+  }
+  if (text.length > NOAH_MESSAGE_LIMIT) {
+    await remember(message, { clearPending: false });
+    return { text: "Enter a request of up to 2,000 characters.", acted: false };
+  }
+
   // The website sends Noah the customer's earlier messages with each one; a
   // chat has to remember them. Without this, "make it for 10" after "bobotie
   // for 6" was searched for as products on its own.
-  const history = rememberedWords(thread);
-  const answer = await ask({ message: text, history, channel: "whatsapp" });
-  const body = noahForWhatsApp(answer, site);
+  const history = noahHistory(state.history ?? (state.said ? [state.said] : []));
+  const area = noahArea(text) ?? state.area;
+  const answer = await ask({ message: text, history, channel: "whatsapp", ...(area ? { area } : {}) });
+  const draft = createNoahReview(answer);
+  const reviewUrl = draft ? `${site.replace(/\/$/, "")}/agent/review?proposal=${draft.token}` : undefined;
+  const page = takeWhatsAppPages(whatsappPages(noahForWhatsApp(answer, site, reviewUrl)));
   // A failed model/database call must not overwrite the context needed by a retry.
-  await rememberWords(message.from, text);
+  await saveNoahState(message.from, {
+    said: text, history: noahHistory([...history, text]), ...(area ? { area } : {}),
+    reviews: [...recentReviews(state.reviews), ...(draft ? [draft.review] : [])].slice(-3),
+    // Only the token hash belongs in stored proposal data. A very long answer
+    // must not stash a second copy of its bearer link in continuation pages.
+    remaining: page.remaining.map(part => reviewUrl ? part.replaceAll(reviewUrl, "the selection link in Noah's first reply") : part),
+  });
   await remember(message, { clearPending: false });
-  return { text: firstContact ? `Hi, I'm Noah from NOWWW.\n\n${body}` : body, acted: false };
+  return { text: firstContact ? `Hi, I'm Noah from NOWWW.\n\n${page.text}` : page.text, acted: false };
 }
 
 function wait(seconds: number) {
@@ -320,11 +347,12 @@ function needsVerifying(): string {
 }
 
 /** The customer's last words to Noah, while they are recent enough to follow on from. */
-function rememberedWords(thread: { flow?: unknown; flowAt?: Date | null } | null): string[] {
-  const flow = thread?.flow as { kind?: unknown; said?: unknown } | null | undefined;
-  if (flow?.kind !== "noah" || typeof flow.said !== "string" || !thread?.flowAt) return [];
-  if (Date.now() - thread.flowAt.getTime() > REMEMBERED_MINUTES * 60_000) return [];
-  return [flow.said];
+type NoahState = { said?: string; history?: string[]; area?: string; reviews?: NoahReview[]; remaining?: string[] };
+function rememberedState(thread: { flow?: unknown; flowAt?: Date | null } | null): NoahState {
+  const flow = thread?.flow as (NoahState & { kind?: unknown }) | null | undefined;
+  if (flow?.kind !== "noah" || !thread?.flowAt) return {};
+  if (Date.now() - thread.flowAt.getTime() > REMEMBERED_MINUTES * 60_000) return {};
+  return flow;
 }
 
 /**
@@ -333,8 +361,8 @@ function rememberedWords(thread: { flow?: unknown; flowAt?: Date | null } | null
  * and none to Noah, and starting one replaces this, which is the right thing
  * to forget.
  */
-async function rememberWords(phone: string, text: string) {
-  const flow = { kind: "noah", said: text.slice(0, REMEMBERED_CHARS) };
+async function saveNoahState(phone: string, state: NoahState) {
+  const flow = { ...state, kind: "noah" };
   await prisma.whatsAppThread.upsert({
     where: { phone },
     create: { phone, flow, flowAt: new Date() },
