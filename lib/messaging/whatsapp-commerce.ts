@@ -103,7 +103,9 @@ export async function whatsappCommerceTurn(input: { message: InboundMessage; thr
       const product = products[Number(change[2]) - 1];
       const quantity = change[1].toLowerCase() === "remove" ? 0 : Number(change[3] ?? 1);
       if (!product || !Number.isInteger(quantity) || quantity < 0 || quantity > 20) return reply("Use the item number from BASKET and a quantity from 0 to 20: ADD 1, SET 1 TO 3, or REMOVE 1.");
-      items = items.map(i => i.productId === product.id ? { ...i, quantity } : i);
+      const existingItem = items.find(i => i.productId === product.id);
+      if (existingItem) items = items.map(i => i.productId === product.id ? { ...i, quantity } : i);
+      else items.push({ productId: product.id, quantity });
       await save({ phase: "fulfillment", items, reviewHash: review.hash, userId, touchedAt: Date.now() });
     }
     if (/^basket$/i.test(text) || change) {
