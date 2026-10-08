@@ -39,7 +39,7 @@ export async function whatsappCommerceTurn(input: { message: InboundMessage; thr
   const active = flow?.kind === "noah" ? flow.checkout : undefined;
   const addressTurn = active?.phase === "address" || active?.phase === "address-confirm";
   if (!whatsappCommerceCommand(text) && !(active && (yes.test(text) || cancel.test(text))) && !addressTurn) return { handled: false as const };
-  const reply = (text: string, acted = false) => ({ handled: true as const, text, acted });
+  const reply = (text: string, acted = false) => ({ handled: true as const, text, acted, ...(userId ? { ownerUserId: userId } : {}) });
   const userId = linkedUserId(thread);
   if (!userId) return reply(`First link your signed-in nowww account: ${site}/whatsapp. Send the LINK code here, then reply CHECKOUT. A phone-number match alone cannot authorise an order.`);
   if (active && active.userId !== userId) return reply("Your account link changed. Ask Noah for a fresh selection before checkout.");

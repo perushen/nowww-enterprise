@@ -53,6 +53,8 @@ import { takeWhatsAppPages, whatsappPages } from "@/lib/messaging/whatsapp-pages
   text: string;
   /** True when this turn changed something. For the audit trail. */
   acted: boolean;
+  /** Account-bound checkout replies must not survive unlinking or re-binding. */
+  ownerUserId?: string;
 };
 
 const YES = /^(yes|yebo|ja|ok|okay|confirm|confirmed|do it|go ahead|place it|sure)\b/i;
@@ -234,7 +236,7 @@ export async function handleWhatsAppTurn(
     const commerce = await whatsappCommerceTurn({ message, thread, site });
     if (commerce.handled) {
       await remember(message, { clearPending: false });
-      return { text: commerce.text, acted: commerce.acted };
+      return { text: commerce.text, acted: commerce.acted, ownerUserId: commerce.ownerUserId };
     }
   }
 

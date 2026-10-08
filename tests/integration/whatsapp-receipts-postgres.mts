@@ -71,3 +71,22 @@ test("an ambiguous confirmed-checkout turn is not automatically replayed", async
   const item = await prisma.whatsAppInbox.findUniqueOrThrow({ where: { id: createHash("sha256").update(messageId).digest("hex") } });
   assert.equal(item.safeToRetry, false); assert.equal(item.status, "REVIEW"); assert.equal(item.reviewRequired, true);
 });
+test("a saved account-specific checkout reply cannot leak to an unlinked number on send retry", async () => {
+  const f = await fixture(); const messageId = `wamid.${randomUUID()}`;
+  await enqueueWhatsAppMessages([{ from: f.phone, messageId, text: "CHECKOUT", timestamp: Date.now() / 1000, fromButton: false }]);
+  let sends = 0;
+  const dependencies = { turn: (async () => ({ text: "Account-specific payment link", acted: true, ownerUserId: f.userId })) as never, send: (async () => { sends++; return { ok: false, retryable: true, unreachable: false }; }) as never };
+  await flushWhatsAppInbox(1, dependencies);
+  const id = createHash("sha256").update(messageId).digest("hex");
+  await prisma.whatsAppInbox.update({ where: { id }, data: { nextAttemptAt: new Date(0) } });
+  await prisma.whatsAppThread.update({ where: { phone: f.phone }, data: { userId: null, linkedAt: null } });
+  await flushWhatsAppInbox(1, dependencies); assert.equal(sends, 1);
+  assert.equal((await prisma.whatsAppInbox.findUniqueOrThrow({ where: { id } })).status, "SUPPRESSED");
+});
+test("inactive checkout addresses and account quotes are removed after a day", async () => {
+  const f = await fixture();
+  await prisma.whatsAppThread.update({ where: { phone: f.phone }, data: { flowAt: new Date(0), flow: { kind: "noah", history: ["bread"], checkout: { candidate: { address: "private address", lat: -29.8, lng: 31 }, quoteToken: "private account quote" } } } });
+  await recoverWhatsAppReceipts();
+  const flow = (await prisma.whatsAppThread.findUniqueOrThrow({ where: { phone: f.phone } })).flow;
+  assert.deepEqual(flow, { kind: "noah", history: ["bread"] });
+});

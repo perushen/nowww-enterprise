@@ -170,8 +170,9 @@ export async function flushWhatsAppInbox(
           try {
             const reply = await turn(message, undefined, undefined, { durableInbox: true });
             row.reply = reply.text; row.acted = reply.acted;
+            if (reply.ownerUserId) row.payload = { kind: "account_reply", userId: reply.ownerUserId };
             // A reply-send retry reads this result. It never calls the turn again.
-            await save(row, { status: "READY", reply: row.reply, acted: row.acted });
+            await save(row, { status: "READY", reply: row.reply, acted: row.acted, ...(reply.ownerUserId ? { payload: row.payload as Prisma.InputJsonValue } : {}) });
           } catch {
             if (row.safeToRetry && row.attempts < MAX_COMPOSE_ATTEMPTS) {
               await save(row, { status: "PENDING" });

@@ -28,6 +28,12 @@ export async function prepareWhatsAppReceipt(input: {
 
 /** Recheck ownership/link/payment immediately before every outbound attempt. */
 export async function canSendWhatsAppReceipt(row: { payload: unknown; phone: string | null }) {
+  const accountReply = row.payload as { kind?: string; userId?: unknown } | null;
+  if (accountReply?.kind === "account_reply") {
+    if (!row.phone || typeof accountReply.userId !== "string") return false;
+    const thread = await prisma.whatsAppThread.findUnique({ where: { phone: row.phone } });
+    return linkedUserId(thread) === accountReply.userId;
+  }
   const receipt = payloadOf(row.payload);
   if (!receipt) return true; // Ordinary customer-initiated replies.
   if (!row.phone) return false;
@@ -59,6 +65,12 @@ export async function activateWhatsAppReceipt(bookingId: string) {
 
 /** Recover a paid-but-not-activated receipt without blocking newer chat turns. */
 export async function recoverWhatsAppReceipts() {
+  // Addresses and signed account quotes have no purpose in an inactive chat after a day.
+  await prisma.$executeRaw`
+    UPDATE "WhatsAppThread" SET "flow" = "flow" - 'checkout'
+    WHERE "flowAt" <= NOW() - INTERVAL '24 hours'
+      AND "flow"->>'kind' = 'noah' AND "flow" ? 'checkout'
+  `;
   await prisma.whatsAppInbox.updateMany({ where: { status: "AWAITING_PAYMENT", serviceWindowEndsAt: { lte: new Date() } },
     data: { status: "EXPIRED", phone: null, payload: Prisma.DbNull, completedAt: new Date(), lastError: "service_window_expired" } });
   const rows = await prisma.$queryRaw<Array<{ bookingId: string }>>`
