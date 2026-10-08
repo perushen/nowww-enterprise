@@ -143,7 +143,7 @@ test("anyone can ask Noah what is listed, as they can on the website, and nothin
   assert.match(reply.text, /^Hi, I'm Noah from NOWWW\./, "a first message was not introduced");
   assert.match(reply.text, /Brown bread/);
   assert.match(reply.text, /\/agent\/review\?proposal=[a-f0-9]{64}/);
-  assert.match(reply.text, /Nothing is ordered until you review it and pay on NOWWW\./);
+  assert.match(reply.text, /A suggestion is not an order\./);
   assert.equal(invoked.length, 0, "a tool ran on an ordinary request");
   assert.equal(reply.acted, false);
 });
@@ -168,7 +168,7 @@ test("hello is answered with what Noah can and cannot do, without searching", as
   reset();
   for (const hello of ["hi", "Hello Noah!", "howzit", "Good morning", "what can you do?"]) {
     const reply = await handleWhatsAppTurn(msg(hello, `wamid.${hello}`), registry, ask);
-    assert.match(reply.text, /can't take payment in WhatsApp/, hello);
+    assert.match(reply.text, /secure payment link/, hello);
     assert.match(reply.text, /can't search the web/, hello);
   }
   assert.equal(asked.length, 0, "a greeting was sent to the catalogue");

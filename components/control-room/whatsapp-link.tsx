@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { apiFetch } from "@/lib/store";
@@ -13,7 +14,8 @@ import { apiFetch } from "@/lib/store";
  */
 type Status = { linked: boolean; numberEnding: string | null; expiresAt: string | null };
 
-export function WhatsAppLink() {
+export function WhatsAppLink({ purpose = "help" }: { purpose?: "help" | "shopping" }) {
+  const [signIn, setSignIn] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [issued, setIssued] = useState<{ message: string; expiresAt: string; whatsappUrl: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,7 +24,7 @@ export function WhatsAppLink() {
   useEffect(() => {
     let cancelled = false;
     apiFetch("/api/whatsapp/link", { cache: "no-store" })
-      .then((r) => r.json().then((b) => (r.ok ? b : null)))
+      .then((r) => { if (!cancelled && r.status === 401) setSignIn(true); if (!r.ok && r.status !== 401) throw new Error("Link status unavailable"); return r.json().then((b) => (r.ok ? b : null)); })
       .then((b) => { if (!cancelled && b) setStatus(b); })
       .catch(() => { if (!cancelled) setError("No connection."); });
     return () => { cancelled = true; };
@@ -44,8 +46,9 @@ export function WhatsAppLink() {
 
   return (
     <section className="help-card" aria-labelledby="verify-whatsapp">
-      <h2 id="verify-whatsapp"><MessageCircle size={20} aria-hidden /> Ask for help on WhatsApp <span className="text-muted">(optional)</span></h2>
-      <p>Link WhatsApp and Noah can take your Control Room request there. Send SOS, and you’ll get updates and can call the responder from the chat.</p>
+      <h2 id="verify-whatsapp"><MessageCircle size={20} aria-hidden /> {purpose === "shopping" ? "Link WhatsApp" : "Ask for help on WhatsApp"} <span className="text-muted">(optional)</span></h2>
+      <p>{purpose === "shopping" ? "Link your signed-in account once, then build your basket, review the total and confirm your order with Noah in WhatsApp. Card details stay on the payment provider’s secure checkout page." : "Link WhatsApp and Noah can take your Control Room request there. Send SOS, and you’ll get updates and can call the responder from the chat."}</p>
+      {signIn && <Link className="action-primary" href={purpose === "shopping" ? "/auth/sign-in?next=%2Fwhatsapp" : "/auth/sign-in?next=%2Fcontrol-room"}>Sign in to link WhatsApp</Link>}
       {status?.linked && !issued && (
         <>
           <p role="status">Linked to the number ending {status.numberEnding}{status.expiresAt ? `, until ${new Date(status.expiresAt).toLocaleDateString("en-ZA")}` : ""}.</p>
@@ -64,6 +67,7 @@ export function WhatsAppLink() {
       ) : status && !status.linked && (
         <div className="help-actions"><button type="button" className="action-primary" disabled={busy} onClick={() => void run("POST")}>Link WhatsApp</button></div>
       )}
+      {!status && !signIn && !error && <p role="status">Checking your account link…</p>}
       {error && <p role="alert">{error}</p>}
     </section>
   );

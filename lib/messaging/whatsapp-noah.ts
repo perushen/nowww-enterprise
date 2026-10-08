@@ -12,13 +12,9 @@ import { PILOT_PROPOSAL, pilotProposalNote } from "@/lib/pilot-proposal";
  * Noah's words, the products he found with our prices, and one link to where
  * they can be reviewed and paid for.
  *
- * WHAT IT WILL NOT DO. It never takes an order or a payment in the chat, and
- * says so, because a customer who types "yes" to a list of products would
- * otherwise reasonably believe they had bought them. Checkout stays on NOWWW,
- * where the customer sees the full total, the fees and the store before paying.
- * It also never shows a price as firmer than it is: a shelf price nobody at the
- * store has confirmed is marked, and a store that is only listed as a preview
- * is not offered as somewhere to order from.
+ * Suggestions never authorise an order. Linked customers can select quantities,
+ * review a signed total and explicitly confirm in chat. Card details are entered
+ * only on the provider's secure page; previews and unconfirmed prices cannot sell.
  */
 
 type Product = {
@@ -44,7 +40,7 @@ export type WhatsAppNoahAnswer = {
 };
 
 /** Said on every answer that lists something, so nobody believes a reply is a purchase. */
-export const NOT_AN_ORDER = "Nothing is ordered until you review it and pay on NOWWW.";
+export const NOT_AN_ORDER = "A suggestion is not an order. Review the full total and confirm before paying securely.";
 
 export function noahForWhatsApp(answer: WhatsAppNoahAnswer, siteUrl: string, reviewUrl?: string): string {
   const site = siteUrl.replace(/\/$/, "");
@@ -141,7 +137,7 @@ export function whatsappIntroduction(siteUrl: string, options: { controlRoom?: b
   const site = siteUrl.replace(/\/$/, "");
   return [
     "Hi, I'm Noah from NOWWW.",
-    "Tell me what you need — groceries, a meal, a ride or a delivery. I can plan meals, give recipes, find catalogue items and work through follow-ups, just like the text input on NOWWW. Tell me your budget, dietary needs and city. I'll keep your selection for review on NOWWW. I can't take payment in WhatsApp, and I can't search the web.",
+    "Tell me what you need — groceries, a meal, a ride or a delivery. I can plan meals, give recipes, find catalogue items and work through follow-ups, just like the text input on NOWWW. Tell me your budget, dietary needs and city. Reply BASKET to choose quantities and CHECKOUT to review the total and confirm here. I'll send a secure payment link; enter card details only on the payment provider's page. I can't search the web.",
     `If you're ever in danger, say so and I'll give you the emergency numbers straight away.${options.controlRoom ? " To ask a private responder near you — security, ambulance, towing and more — reply SOS." : ""} The full app: ${site}`,
   ].join("\n\n");
 }
