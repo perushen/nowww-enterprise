@@ -7,13 +7,14 @@ import type { Place } from "@/lib/transport";
 import { apiFetch } from "@/lib/store";
 import type { CommerceProduct, CommerceQuote } from "@/lib/agent-commerce";
 import { PILOT_PROPOSAL, PILOT_PROPOSAL_TAG, pilotProposalNote } from "@/lib/pilot-proposal";
-import { loadSharedCart, saveSharedCart } from "@/lib/client-cart";
+import { loadSharedCart, saveSharedCart, assertSharedCatalogue } from "@/lib/client-cart";
 import type { CartState } from "@/lib/commerce-cart";
 import type { NoahConstraints } from "@/lib/noah-constraints";
 type Line = CommerceProduct & { quantity: number };
 const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
 export function CommerceBasket({ products, initialItems = [], returnTo = "/agent", constraints }: { products: CommerceProduct[]; initialItems?: Array<{ productId: string; quantity: number }>; returnTo?: string; constraints?: NoahConstraints }) {
   const shared = useRef<CartState | null>(null);
+  const unavailable = useRef(false);
   const productsRef = useRef(products);
   useEffect(() => { productsRef.current = products; }, [products]);
   const draftKey = returnTo === "/agent" ? "noah-basket-draft" : `noah-basket-draft:${products[0]?.vendorId}:${returnTo}`;
@@ -35,12 +36,13 @@ export function CommerceBasket({ products, initialItems = [], returnTo = "/agent
     void loadSharedCart().then(loaded => {
       if (!active || !loaded || shared.current) return;
       shared.current = loaded.cart;
+      try { assertSharedCatalogue(loaded); } catch (error) { unavailable.current = true; throw error; }
       if (loaded.cart.items.length) setItems(loaded.cart.items.flatMap(item => {
         const product = loaded.products.find(p => p.id === item.productId);
         const inScope = returnTo === "/agent" || productsRef.current.some(p => p.id === item.productId);
         return product && inScope ? [{ ...product, quantity: item.quantity }] : [];
       }));
-    }).catch(() => {});
+    }).catch(error => { if (active) setError(error instanceof Error ? error.message : "Your shared basket could not load."); });
     return () => { active = false; };
   }, [returnTo]);
   useEffect(() => {
@@ -67,6 +69,7 @@ export function CommerceBasket({ products, initialItems = [], returnTo = "/agent
   const anyIndicative = unique.some(p => !p.priceConfirmed);
   const basketHasHot = items.some(p => p.servedHot);
   async function persistItems(next: Line[], reset = false) {
+    if (unavailable.current && !reset) throw new Error("A saved item is unavailable. Nothing was removed. Review the complete plan or clear the shared basket before continuing.");
     if (!shared.current) {
       const loaded = await loadSharedCart();
       if (!loaded) return; // A signed-out draft is restored after sign-in and revalidated.
@@ -76,6 +79,7 @@ export function CommerceBasket({ products, initialItems = [], returnTo = "/agent
     const scope = new Set(products.map(p => p.id));
     const rest = returnTo === "/agent" ? [] : shared.current.items.filter(i => !scope.has(i.productId));
     shared.current = await saveSharedCart(shared.current.version, [...rest, ...next.map(p => ({ productId: p.id, quantity: p.quantity }))], constraints, reset);
+    unavailable.current = false;
   }
   async function change(product: CommerceProduct, quantity: number) {
     setError(""); setReview(null); setConfirmed(false); setBookingId("");

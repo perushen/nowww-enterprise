@@ -35,7 +35,7 @@ function ReviewRequest() {
   const cart = useSession((s) => s.cart);
   const location = useSession((s) => s.location);
   const setProfile = useSession((s) => s.setProfile);
-  useEffect(() => { void useSession.getState().hydrateCart().catch(() => {}); }, []);
+  useEffect(() => { void useSession.getState().hydrateCart().catch(error => setError(error instanceof Error ? error.message : "Your shared basket could not load.")); }, []);
 
   const [fulfillment, setFulfillment] = useState<"delivery" | "collection">(search.get("fulfillment") === "collection" ? "collection" : "delivery");
   // A null draft follows the persisted Explore location, including hydration.

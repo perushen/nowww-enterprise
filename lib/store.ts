@@ -204,18 +204,20 @@ let sharedEpoch = 0;
 function resetSharedWriter() { sharedEpoch++; sharedWriteError = null; }
 export async function hydrateSharedBasket() {
   const before = useSession.getState();
-  const { loadSharedCart } = await import("@/lib/client-cart");
+  const { loadSharedCart, assertSharedCatalogue } = await import("@/lib/client-cart");
   const loaded = await loadSharedCart();
   if (!loaded) return;
   const state = useSession.getState();
   if (state.cartVersion !== before.cartVersion || state.userId !== before.userId || JSON.stringify(state.cart) !== JSON.stringify(before.cart)) return;
+  try { assertSharedCatalogue(loaded); }
+  catch (error) { useSession.setState({ cartVersion: null, cartNotice: error instanceof Error ? error.message : "Review the complete basket." }); throw error; }
   const cart = loaded.cart.items.flatMap(item => {
     const p = loaded.products.find(p => p.id === item.productId);
     return p ? [{ id: p.id, name: p.name, price: p.priceCents / 100, qty: item.quantity, vendor: p.merchant, vendorId: p.vendorId, category: p.category }] : [];
   });
   // Adopt an existing shared draft. An anonymous local draft is imported only into an empty shared cart.
   useSession.setState({ cartVersion: loaded.cart.version, cartConstraints: loaded.cart.constraints, userId: loaded.cart.userId,
-    ...(loaded.cart.items.length || !state.cart.length ? { cart } : {}) });
+    ...(loaded.cart.items.length || !state.cart.length || state.userId && state.userId !== loaded.cart.userId ? { cart } : {}) });
 }
 function queueSharedBasket(reset = false) {
   const snapshot = useSession.getState();
@@ -229,7 +231,8 @@ function queueSharedBasket(reset = false) {
     if (version === null) {
       const loaded = await loadSharedCart();
       if (!loaded) throw new Error("Sign in before saving your shared basket.");
-      if (loaded.cart.items.length && JSON.stringify(loaded.cart.items) !== JSON.stringify(items)) throw new Error("Your shared basket changed. Reload it and review the current items.");
+      if (loaded.cart.userId !== snapshot.userId) throw new Error("Your signed-in account changed. Reload and review its basket before continuing.");
+      if (!reset && loaded.cart.items.length && JSON.stringify(loaded.cart.items) !== JSON.stringify(items)) throw new Error("Your shared basket changed. Reload it and review the current items.");
       version = loaded.cart.version;
     }
     const saved = await saveSharedCart(version, items, snapshot.cartConstraints, reset);
