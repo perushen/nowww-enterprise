@@ -12,7 +12,7 @@ Assistant messages, phone numbers, account identity and GPS coordinates are not
 added to reasoning context. WhatsApp's active context expires after thirty
 minutes of inactivity. Consecutive meal adjustments preserve the original meal
 and updated servings/dietary requirements; a different request resets that meal.
-An explicitly named supported town (for example, "I'm in Durban") persists in
+An explicitly named town (for example, "I'm in Umkomaas") persists in
 WhatsApp context. `START OVER` clears context. `MORE` delivers subsequent pages
 of a long answer without querying Noah again or dropping recipe steps.
 

@@ -15,6 +15,8 @@ export function webNoahHistory(value: unknown): string[] {
 
 /** Only an explicitly named town is retained; shared GPS coordinates stay out of Noah's context. */
 export function noahArea(message: string): string | undefined {
-  const match = /\b(?:my (?:area|city|town) is|(?:i am|i'm|im) in|area:)\s+(Cape Town|Johannesburg|Durban|Pretoria|Tshwane|Sandton|Soweto|Pietermaritzburg|Umhlanga|Gqeberha|Port Elizabeth|East London|Bloemfontein|Polokwane|Mbombela|Nelspruit|Centurion|Stellenbosch|George|Ballito|Richards Bay)\b/i.exec(message);
-  return match?.[1];
+  const match = /\b(?:my (?:area|city|town) is|(?:i am|i'm|im) in|area:)\s+([\p{L}][\p{L} '\-]{1,79})/iu.exec(message);
+  const area = match?.[1].split(/\s+(?:and|but|please|i need|i want|get|need|want)\b/i)[0].trim();
+  if (!area || area.split(/\s+/).length > 5 || /\b(road|street|avenue|drive|lane|apartment|flat|suite)\b/i.test(area)) return undefined;
+  return area;
 }

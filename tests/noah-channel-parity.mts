@@ -48,7 +48,7 @@ const { commerceSelection } = await import("../lib/agent-commerce");
 const { whatsappPages, takeWhatsAppPages } = await import("../lib/messaging/whatsapp-pages");
 const { whatsappReplyParts, WHATSAPP_REPLY_LIMIT } = await import("../lib/messaging/whatsapp");
 const { noahForWhatsApp } = await import("../lib/messaging/whatsapp-noah");
-const { webNoahHistory, noahHistory } = await import("../lib/noah-context");
+const { webNoahHistory, noahHistory, noahArea } = await import("../lib/noah-context");
 const { buildMealPlan, readMealRequest } = await import("../lib/meal-plans");
 const message = (text: string, number: number) => ({ from: "27820000001", text, timestamp: 1700000000, fromButton: false, messageId: `parity.${number}` });
 
@@ -94,6 +94,10 @@ test("web and chat retain the same six user messages without assistant/system co
 });
 
 test("chat retains a named city, keeps identity/GPS out of Noah and rejects oversized requests", async () => {
+  assert.equal(noahArea("I'm in Umkomaas and need groceries"), "Umkomaas");
+  assert.equal(noahArea("my city is Cape Town"), "Cape Town");
+  assert.equal(noahArea("I'm in 12 Lighthouse Road"), undefined);
+  assert.equal(noahArea("I'm in -29.72, 31.07"), undefined);
   threads = [];
   const inputs: unknown[] = [];
   const ask = async (input: Parameters<typeof answerFromCatalogue>[0]) => { inputs.push(input); return answerFromCatalogue(input); };
