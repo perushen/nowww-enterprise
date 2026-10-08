@@ -111,5 +111,8 @@ test("multi-merchant plans require a merchant choice and exclude other merchants
   const request = async (text: string) => whatsappCommerceTurn({ thread, site: "https://nowww.co.za", message: { from: thread.phone, text, messageId: text, timestamp: Date.now() / 1000, fromButton: false } }, { ...deps, selection });
   const choice = await request("CHECKOUT"); assert.ok(choice.handled); assert.match(choice.text, /MERCHANT 1/); assert.equal(bookings.size, 0);
   await request("MERCHANT 1"); assert.deepEqual(thread.flow.checkout!.items, [{ productId: "bread", quantity: 2 }]);
+  // Merchant filtering must not make a still-listed product impossible to add back.
+  await request("ADD 2"); assert.deepEqual(thread.flow.checkout!.items, [{ productId: "bread", quantity: 2 }, { productId: "soap", quantity: 1 }]);
+  await request("REMOVE 2");
   await request("COLLECTION"); await request("CONFIRM ORDER"); assert.equal(bookings.size, 1); assert.equal([...bookings.values()][0].vendorId, "market");
 });
