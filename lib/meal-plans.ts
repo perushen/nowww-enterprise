@@ -21,10 +21,13 @@ import {
   DESSERT_LINES, PRODUCE, RECIPES, STAPLES, timeInWords,
   type Ingredient, type Protein, type Recipe, type RecipeOptions, type Unit,
 } from "@/lib/recipes";
+import { evidenceCovers, productConstraintIssue, type Evidence } from "@/lib/product-evidence";
 import { pilotProposalNote } from "@/lib/pilot-proposal";
-import { budgetIssue, MEAT_WORDS, readNoahConstraints, sameMerchant, withoutConstraintClauses, withoutMerchantClause, type NoahConstraints } from "@/lib/noah-constraints";
+import { mergeNoahConstraints, budgetIssue, MEAT_WORDS, readNoahConstraints, sameMerchant, withoutConstraintClauses, withoutMerchantClause, type NoahConstraints } from "@/lib/noah-constraints";
 
 export type PlanProduct = {
+  stockRemaining?: number | null;
+  dietaryEvidence?: Evidence;
   id: string;
   name: string;
   priceCents: number;
@@ -58,7 +61,7 @@ export type MealRequest = {
  * Words that say the customer means to cook, rather than buy the dish ready
  * made. "A bunny chow" may be a takeaway; "make bunny chow for 4" is not.
  */
-const COOKING = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake)|make|making|cook|cooking|prepare|preparing|bake|baking|ingredients?|everything (?:i|we) (?:need|will need|'ll need)|what (?:do )?(?:i|we) need|shop(?:ping)? for|feed|feeding|serves?|for (?:\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a family|the family|my family)|\d{1,3} (?:people|persons|guests|pax|of us|adults))\b/;
+const COOKING = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake)|make|making|cook|cooking|prepare|preparing|bake|baking|ingredients?|everything (?:for|(?:i|we) (?:need|will need|'ll need))|what (?:do )?(?:i|we) need|shop(?:ping)? for|feed|feeding|serves?|for (?:\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|a family|the family|my family)|\d{1,3} (?:people|persons|guests|pax|of us|adults))\b/;
 
 /** The customer wants the method too. */
 const METHOD = /\b(recipes?|how (?:do|to|can|would|should)|steps|method|instructions)\b/;
@@ -193,7 +196,7 @@ function adjustMeal(message: string, previous: MealRequest | null): MealRequest 
   const halaal = /\bhal+a+l\b/.test(text);
   const dessert = /\b(dessert|pudding|something sweet)\b/.test(text);
   if (people === undefined && !halaal && !dessert && !Object.keys(changes).length) return null;
-  const constraints = { ...previous.constraints, ...changes };
+  const constraints = mergeNoahConstraints(previous.constraints ?? {}, changes);
   if (changes.budget) delete constraints.invalidBudget;
   if (changes.invalidBudget) delete constraints.budget;
   return {
@@ -345,7 +348,6 @@ export function packSize(name: string): { amount: number; unit: Unit } | null {
   return null;
 }
 
-const HALAAL_NAMED = /\bhal+a+l\b/i;
 
 /** Words that make a product something made from the thing asked for. */
 const PROCESSED = ["juice", "sauce", "jam", "flavour", "flavoured", "cordial", "pie", "tart", "cake", "chips", "crisps", "yoghurt", "blend", "pudding", "meal", "sweets", "jelly", "paste", "powder", "essence", "spread", "salad", "soup", "ice", "dried"];
@@ -357,7 +359,7 @@ function matchRank(product: PlanProduct, line: Line, halaal: boolean): number {
   if (line.exclude?.some((word) => name.includes(word))) return -1;
   // Halaal cannot be checked from a listing. Meat is only offered when the
   // store itself names it halaal, and even then the plan says so plainly.
-  if (halaal && line.meat && !HALAAL_NAMED.test(product.name)) return -1;
+  if (halaal && line.meat && !evidenceCovers(product, ["halal"])) return -1;
   if (line.allWords) {
     // Whole words, plurals allowed: "egg" finds "Large Eggs 18s".
     const ok = line.allWords.every((w) => new RegExp(`\\b${escape(w)}(?:s|es|ies)?\\b`).test(name));
@@ -387,15 +389,15 @@ function quantityFor(product: PlanProduct, line: Line, people: number): { quanti
     const size = packSize(product.name);
     const count = Math.max(1, Math.round(line.fixed ?? 1));
     if (line.roughCount) return { quantity: 1, sized: false };
-    if (size?.unit === "each" && line.unit === "each" && line.allWords) return { quantity: Math.min(20, Math.ceil(count / size.amount - 1e-9)), sized: true };
-    return { quantity: Math.min(20, count), sized: true };
+    if (size?.unit === "each" && line.unit === "each" && line.allWords) return { quantity: Math.ceil(count / size.amount - 1e-9), sized: true };
+    return { quantity: count, sized: true };
   }
   const amount = need(line, people);
   const size = packSize(product.name);
   if (size && size.unit === line.unit && size.amount > 0) {
-    return { quantity: Math.min(20, Math.max(1, Math.ceil(amount / size.amount - 1e-9))), sized: true };
+    return { quantity: Math.max(1, Math.ceil(amount / size.amount - 1e-9)), sized: true };
   }
-  if (line.unit === "each") return { quantity: Math.min(20, Math.max(1, Math.ceil(amount - 1e-9))), sized: true };
+  if (line.unit === "each") return { quantity: Math.max(1, Math.ceil(amount - 1e-9)), sized: true };
   return { quantity: 1, sized: false };
 }
 
@@ -423,7 +425,7 @@ export type PlanItem = {
   need: string;
   /** False when the pack size could not be read, so the quantity is a guess of one. */
   sized: boolean;
-  /** Named halaal by the store; NOWWW has not checked a certificate. */
+  /** Legacy field name: current product-specific halal evidence was reviewed. */
   halaalNamed?: boolean;
   /** The store has not confirmed this price. */
   indicative?: boolean;
@@ -439,6 +441,7 @@ export type PlanRecipe = {
 };
 
 export type MealPlan = {
+  constraints?: NoahConstraints;
   /** Invalid/over-budget plans remain informative, but cannot create a draft. */
   constraintIssue?: string;
   kind: "meal" | "list";
@@ -456,7 +459,7 @@ export type MealPlan = {
     items: PlanItem[];
     subtotalCents: number;
   }>;
-  missing: Array<{ item: string; need: string; optional: boolean; reason: "not_listed" | "halaal_unverified" }>;
+  missing: Array<{ item: string; need: string; optional: boolean; reason: "not_listed" | "halaal_unverified" | "dietary_unverified" | "quantity_unavailable" }>;
   notes: string[];
   /** How to cook each dish, step by step. Empty for a shopping list. */
   recipes: PlanRecipe[];
@@ -532,7 +535,10 @@ function planLines(lines: Line[], people: number, catalogue: PlanProduct[], hala
     const merchant = constraints?.merchant;
     const pool = merchant && (merchant.scope === "all" || line.meat || MEAT_WORDS.test(line.item))
       ? catalogue.filter(p => sameMerchant(p.merchant, merchant.name)) : catalogue;
-    const found = pool.filter((p) => matchRank(p, line, halaal) >= 0).sort((a, b) => compare(a, b, line, halaal, people));
+    const found = pool.filter((p) => {
+      const { quantity } = quantityFor(p, line, people);
+      return quantity <= 20 && (p.stockRemaining == null || p.stockRemaining >= quantity) && !productConstraintIssue(p, constraints ?? {}) && matchRank(p, line, halaal) >= 0;
+    }).sort((a, b) => compare(a, b, line, halaal, people));
     candidates.set(line, found);
   }
 
@@ -551,8 +557,9 @@ function planLines(lines: Line[], people: number, catalogue: PlanProduct[], hala
     // Within the chosen stores, a live one before a proposal.
     const pick = options.find((p) => !p.proposalOnly) ?? options[0];
     if (!pick) {
-      const halaalBlocked = halaal && line.meat && catalogue.some((p) => matchRank(p, line, false) >= 0);
-      missing.push({ item: line.item, need: describeNeed(line, people), optional: Boolean(line.optional), reason: halaalBlocked ? "halaal_unverified" : "not_listed" });
+      const halaalBlocked = halaal && catalogue.some((p) => matchRank(p, line, false) >= 0 && (line.meat ? !evidenceCovers(p, ["halal"]) : Boolean(productConstraintIssue(p, { dietary: { halal: true } }))));
+      const dietaryBlocked = catalogue.some(p => matchRank(p, line, false) >= 0 && productConstraintIssue(p, constraints ?? {}));
+      missing.push({ item: line.item, need: describeNeed(line, people), optional: Boolean(line.optional), reason: halaalBlocked ? "halaal_unverified" : dietaryBlocked ? "dietary_unverified" : catalogue.some(p => matchRank(p, line, halaal) >= 0 && (quantityFor(p, line, people).quantity > 20 || p.stockRemaining != null && p.stockRemaining < quantityFor(p, line, people).quantity)) ? "quantity_unavailable" : "not_listed" });
       continue;
     }
     const store = stores.get(pick.vendorId) ?? { vendorId: pick.vendorId, merchant: pick.merchant, proposalOnly: pick.proposalOnly, items: [], subtotalCents: 0 };
@@ -574,7 +581,7 @@ function planLines(lines: Line[], people: number, catalogue: PlanProduct[], hala
 function commonNotes(stores: MealPlan["stores"], halaal: boolean): string[] {
   const notes: string[] = [];
   if (halaal) {
-    notes.push("Halaal: NOWWW can't check halaal certificates. Meat is only included when the store names it halaal — confirm the certificate with the store before you pay.");
+    notes.push("Halaal: check the product evidence and your requirements with the store. Products are only included when current product-specific halaal evidence has been reviewed; a product name alone is not certification.");
   }
   const live = stores.filter((s) => !s.proposalOnly);
   if (live.length > 1) {
@@ -656,6 +663,7 @@ export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): M
 
   return {
     ...(issue ? { constraintIssue: issue } : {}),
+    ...(request.constraints ? { constraints: request.constraints } : {}),
     kind: "meal",
     title: titleFor(request, addGenericDessert),
     people,
@@ -676,6 +684,7 @@ export function buildListPlan(items: ListItem[], catalogue: PlanProduct[], const
   if (constraints?.budget) notes.push("These are item prices only; delivery and any other fees still need to be checked against the full spending limit at checkout.");
   return {
     ...(issue ? { constraintIssue: issue } : {}),
+    ...(constraints ? { constraints } : {}),
     kind: "list",
     title: "Your shopping list",
     people: 1,

@@ -61,7 +61,7 @@ const post = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-const basket = { items: [{ productId: "p1", quantity: 1 }], fulfillment: "collection" };
+const basket = { cartVersion: 0, items: [{ productId: "p1", quantity: 1 }], fulfillment: "collection" };
 
 const token = signQuote({
   id: "11111111-1111-1111-1111-111111111111",
@@ -102,7 +102,7 @@ test("a message written for the customer still reaches them", async () => {
   assert.equal(res.status, 400);
   assert.match(((await res.json()) as { error: string }).error, /no longer available/i);
 
-  const empty = await quote.POST(post("/api/agent/quote", { items: [], fulfillment: "collection" }));
+  const empty = await quote.POST(post("/api/agent/quote", { cartVersion: 0, items: [], fulfillment: "collection" }));
   assert.match(((await empty.json()) as { error: string }).error, /1–20 products/);
 });
 

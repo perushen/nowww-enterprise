@@ -1,3 +1,4 @@
+import { halalEvidence } from "./helpers/catalogue-evidence";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -12,7 +13,7 @@ const { readMealRequest, readMealFollowUp, buildMealPlan, buildListPlan, readSho
 let n = 0;
 const p = (name: string, priceCents: number, vendorId = "butcher", over: Record<string, unknown> = {}) => ({
   id: `p${n++}`, name, priceCents, vendorId, merchant: vendorId === "butcher" ? "Test Butchery" : vendorId === "grocer" ? "Test Grocer" : "Test Bakery",
-  category: "Grocery", proposalOnly: false, priceConfirmed: true, ...over,
+  category: "Grocery", proposalOnly: false, priceConfirmed: true, ...(/\bhal+a+l\b/i.test(name) ? { dietaryEvidence: halalEvidence } : {}), ...over,
 });
 
 const catalogue = [
@@ -57,7 +58,7 @@ test("the customer's words are read: the meal, how many, halaal, dessert", () =>
   assert.equal(readMealRequest("braai tonight")!.people, 4, "no number given should fall back to a small family, not one");
 });
 
-test("halaal: only meat the store names halaal is offered, the rest is said to be unverified, never swapped in", () => {
+test("halaal: only meat with reviewed product evidence is offered, the rest is said to be unverified, never swapped in", () => {
   const plan = buildMealPlan(readMealRequest("braai for 10 halal")!, catalogue);
   const all = plan.stores.flatMap((s) => s.items);
   const meat = all.filter((i) => ["Boerewors", "Lamb chops", "Chicken pieces"].includes(i.for));
@@ -65,7 +66,7 @@ test("halaal: only meat the store names halaal is offered, the rest is said to b
   assert.ok(meat.every((i) => i.halaalNamed), "halaal meat was not marked as the store's own claim");
   const chicken = plan.missing.find((m) => m.item === "Chicken pieces");
   assert.equal(chicken?.reason, "halaal_unverified", "chicken with no halaal claim should be missing, not swapped");
-  assert.match(plan.notes.join(" "), /can't check halaal certificates/);
+  assert.match(plan.notes.join(" "), /product-specific halaal evidence/);
 });
 
 test("quantities scale with the people and the pack size", () => {

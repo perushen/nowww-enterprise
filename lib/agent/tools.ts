@@ -72,14 +72,16 @@ const searchCatalogue = define({
         priceConfirmed: product.priceConfirmed,
         proposalOnly: product.proposalOnly,
         servedHot: product.servedHot,
+        stockRemaining: product.stockRemaining ?? null,
+        dietaryEvidence: product.dietaryEvidence ?? null,
       })),
       /**
        * What this tool cannot tell you. Said on every response so an answer built
        * from it cannot imply knowledge the platform does not have.
        */
       limits: [
-        "Availability is a merchant flag, not a live stock count.",
-        "There is no verified allergen, dietary, halaal or medical information. Tell the customer to confirm with the merchant.",
+        "A null stock count is untracked inventory. Counted units are reserved only after explicit order confirmation.",
+        "Dietary claims require current product-specific dietaryEvidence. Names are not certification or medical suitability.",
         "A product marked priceConfirmed false has a price nobody at the merchant has confirmed.",
         "A merchant marked proposalOnly has not agreed to supply anything and cannot take a payment.",
       ],
@@ -107,7 +109,9 @@ const quoteBasket = define({
     try {
       // Prices come from our own rows and the quote is HMAC-signed and expiring.
       // The agent cannot alter a total: it can only ask for one to be computed.
-      const quote = await prepareQuote(identity.userId, items);
+      const { readCart } = await import("@/lib/commerce-cart");
+      const cart = await readCart(identity.userId);
+      const quote = await prepareQuote(identity.userId, items, undefined, cart.version);
       return ok({
         token: signQuote(quote),
         merchant: quote.merchant,

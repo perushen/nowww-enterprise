@@ -1,3 +1,4 @@
+import { reviewedHalalEvidence } from "./helpers/catalogue-evidence";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -7,7 +8,7 @@ let threads: Row[] = [];
 let reads = 0;
 let pricesChanged = false;
 const rows = [
-  { id: "beef", name: "Halaal beef boerewors 1kg", price: 139.99, vendorId: "butcher" },
+  { id: "beef", dietaryEvidence: reviewedHalalEvidence, name: "Halaal beef boerewors 1kg", price: 139.99, vendorId: "butcher" },
   { id: "rolls", name: "Bread rolls 6 pack", price: 24.99, vendorId: "grocer" },
   { id: "bread", name: "Brown bread 700g", price: 21.99, vendorId: "grocer" },
   { id: "milk", name: "Full cream milk 2L", price: 32.99, vendorId: "grocer" },

@@ -1,11 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { CommerceProduct } from "@/lib/agent-commerce";
+import type { NoahConstraints } from "@/lib/noah-constraints";
 import type { MealPlan, PlanRecipe } from "@/lib/meal-plans";
 
 export const NOAH_REVIEW_TTL = 30 * 60_000;
 export type ReviewItem = { productId: string; quantity: number };
 export type NoahReview = {
+  constraints?: NoahConstraints;
   hash: string;
   expiresAt: number;
   items: ReviewItem[];
@@ -16,6 +18,7 @@ export type NoahReview = {
 
 /** Read-only catalogue selection. No phone, identity, address or quote is put in the link. */
 export function createNoahReview(answer: {
+  constraints?: NoahConstraints;
   products?: Array<{ id?: string; proposalOnly?: boolean }>;
   plan?: MealPlan;
 }, now = Date.now()): { token: string; review: NoahReview } | null {
@@ -34,6 +37,7 @@ export function createNoahReview(answer: {
   if (!items.size) return null;
   const token = randomBytes(32).toString("hex");
   return { token, review: {
+    ...(answer.plan?.constraints ?? answer.constraints ? { constraints: answer.plan?.constraints ?? answer.constraints } : {}),
     hash: reviewHash(token), expiresAt: now + NOAH_REVIEW_TTL,
     items: [...items.values()].slice(0, 60),
     recipes: answer.plan?.recipes ?? [], notes: answer.plan?.notes ?? [], missing: answer.plan?.missing ?? [],

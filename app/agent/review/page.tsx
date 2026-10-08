@@ -27,7 +27,7 @@ export default async function NoahReviewPage({ searchParams }: { searchParams: P
       {selection.unavailable > 0 && <p role="status">{selection.unavailable} selected {selection.unavailable === 1 ? "item is" : "items are"} no longer available to order and {selection.unavailable === 1 ? "has" : "have"} been left out.</p>}
       {selection.groups.map(group => <section className="space-y-3" key={group.vendorId}>
         <h2 className="text-xl font-semibold">{group.merchant}</h2>
-        <CommerceBasket products={group.products} initialItems={group.initialItems} returnTo={returnTo} />
+        <CommerceBasket products={group.products} initialItems={group.initialItems} returnTo={returnTo} constraints={review.constraints} />
       </section>)}
       {!selection.groups.length && <p role="status">These items are no longer available to order. <Link href="/agent">Ask Noah for alternatives.</Link></p>}
       {!!review.missing.length && <section><h2 className="text-xl font-semibold">Still needed</h2><ul className="list-disc pl-5">{review.missing.map((item, index) => <li key={index}>{item.item} — {item.need}{item.optional ? " (optional)" : ""}{item.reason === "halaal_unverified" ? "; halaal listing not verified" : "; not listed"}</li>)}</ul></section>}

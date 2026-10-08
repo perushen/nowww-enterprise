@@ -17,9 +17,10 @@ const _post = async (req: Request, _context: unknown, requestId: string) => {
   if (limited) return limited;
   try {
     const body = await readJsonObject(req);
-    only(body, ["items", "fulfillment", "destination"]);
+    only(body, ["items", "fulfillment", "destination", "cartVersion"]);
     if (body.fulfillment === "delivery" && !body.destination) return jsonError("Choose a delivery address", 400);
-    const quote = await prepareQuote(identity.userId, body.items, body.fulfillment === "delivery" ? (body.destination as never) : undefined);
+    if (!Number.isSafeInteger(body.cartVersion) || (body.cartVersion as number) < 0) return jsonError("Reload your basket before reviewing an order.", 409);
+    const quote = await prepareQuote(identity.userId, body.items, body.fulfillment === "delivery" ? (body.destination as never) : undefined, body.cartVersion as number);
     return jsonOk({ quote, token: signQuote(quote) });
   } catch (error) {
     // Only a message written for a person is shown to one. This used to return

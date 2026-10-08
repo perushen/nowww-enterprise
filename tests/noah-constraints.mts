@@ -1,3 +1,4 @@
+import { halalEvidence } from "./helpers/catalogue-evidence";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -6,7 +7,7 @@ const { readMealRequest, readMealFollowUp, buildMealPlan, planSummary } = await 
 const { createNoahReview } = await import("../lib/noah-review");
 const { noahForWhatsApp } = await import("../lib/messaging/whatsapp-noah");
 const product = (id: string, name: string, merchant: string, priceCents = 10000) => ({
-  id, name, merchant, priceCents, vendorId: merchant, category: "GROCERY", proposalOnly: false, priceConfirmed: true,
+  id, name, merchant, priceCents, vendorId: merchant, category: "GROCERY", proposalOnly: false, priceConfirmed: true, dietaryEvidence: halalEvidence,
 });
 
 test("South African budget notation preserves cents and strict versus inclusive limits", () => {

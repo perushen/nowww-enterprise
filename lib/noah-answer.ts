@@ -1,6 +1,7 @@
 import { commerceCatalogue } from "@/lib/agent-commerce";
 import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
 import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList } from "@/lib/meal-plans";
+import { productConstraintIssue } from "@/lib/product-evidence";
 import { recipeNames } from "@/lib/recipes";
 import { keywordMatches } from "@/lib/noah-search";
 import { parseRideIntent } from "@/lib/ride/intent";
@@ -34,7 +35,7 @@ const LIVE_QUESTION = /\b(weather|forecast|rain|news|traffic|load ?shedding|exch
 /** Asked how to cook something: answered with the dishes Noah can plan, not "I couldn't find a product". */
 const RECIPE_QUESTION = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake))\b/i;
 
-export async function answerFromCatalogue(input: {
+async function catalogueAnswer(input: {
   message: string;
   /** The customer's own earlier messages, oldest first. */
   history: string[];
@@ -66,6 +67,8 @@ export async function answerFromCatalogue(input: {
     // "Actually make it for 10" changes the meal just asked about.
     const meal = readMealRequest(message) ?? readMealFollowUp(message, history);
     if (meal) {
+      meal.constraints = constraints;
+      meal.options.halaal = meal.options.halaal || constraints.dietary?.halal === true;
       const plan = buildMealPlan(meal, catalogue);
       if (plan.constraintIssue) return {
         reply: plan.constraintIssue,
@@ -164,13 +167,14 @@ export async function answerFromCatalogue(input: {
     let alternative = false;
     if (!matches.length && food) { matches = pool.filter(p => /groc|food/i.test(p.category)); alternative = true; }
     const constrained = /allerg|gluten.free|vegan|vegetarian|halal|kosher|nut.free/i.test(context);
-    const products = constrained || constraints.invalidBudget ? [] : matches.filter(p =>
-      !constraints.budget || fitsNoahBudget(p.priceCents, constraints.budget)).slice(0,6);
+    const products = constraints.invalidBudget ? [] : matches.filter(p => !productConstraintIssue(p, constraints) &&
+      (!constrained || Boolean(constraints.dietary)) &&
+      (!constraints.budget || fitsNoahBudget(p.priceCents, constraints.budget))).slice(0,6);
     let reply = products.length
       ? (alternative ? "I don’t have an exact match, but these grocery options are listed." : "I found these catalogue options.") + (channel === "whatsapp"
         ? " Open the link to choose quantities, pick delivery or collection, and see the total before you pay."
         : " Add items to your basket, adjust quantities, then review the total. This checkout is for delivery or collection; check collection arrangements with the merchant.")
-      : constrained ? "The catalogue doesn’t include verified dietary or allergen information. Please confirm your requirements with the merchant before choosing a product."
+      : constrained ? "I couldn’t find matching products with current evidence for these dietary requirements. I haven’t certified or substituted an alternative."
       : constraints.invalidBudget ? budgetIssue(0, constraints)!
       : matches.length && constraints.budget ? "No matching product fits that budget. Try a different item or adjust your budget."
       : constraints.merchant ? `I couldn't find those items from ${constraints.merchant.name}. I haven't substituted another merchant.`
@@ -185,3 +189,8 @@ export async function answerFromCatalogue(input: {
 }
 
 export type NoahAnswer = Awaited<ReturnType<typeof answerFromCatalogue>>;
+
+export async function answerFromCatalogue(input: Parameters<typeof catalogueAnswer>[0]) {
+  const answer = await catalogueAnswer(input);
+  return { ...answer, constraints: noahConstraintsFromTurns([...input.history, input.message]) };
+}

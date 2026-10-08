@@ -3,15 +3,16 @@ export type NoahConstraints = {
   budget?: { maximumCents: number; inclusive: boolean; currency: "ZAR" };
   invalidBudget?: boolean;
   merchant?: { name: string; scope: "meat" | "all" };
+  dietary?: { halal?: boolean; vegan?: boolean; vegetarian?: boolean; avoid?: string[]; unresolved?: boolean };
 };
 
 const AMOUNT = "(?:\\d{1,3}(?:[ ,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)";
-const BUDGET = new RegExp(`\\b(under|below|less than|at most|up to|no more than|budget(?: is| of)?|maximum(?: of)?)\\s*(?:R|ZAR\\s*)?\\s*(${AMOUNT})(?![\\d.,])`, "gi");
-const RAND_AMOUNT = new RegExp(`\\b(R|ZAR)\\s*(${AMOUNT})(?![\\d.,])`, "gi");
+const BUDGET = new RegExp(`\\b(under|below|less than|at most|up to|no more than|budget(?: is| of)?|maximum(?: of)?)\\s*(?:R|ZAR\\s*)?\\s*(${AMOUNT})(?!\\d|[.,]\\d)`, "gi");
+const RAND_AMOUNT = new RegExp(`\\b(R|ZAR)\\s*(${AMOUNT})(?!\\d|[.,]\\d)`, "gi");
 // A named store is literal evidence from the customer, not a fuzzy match to a
 // similarly named merchant. Stop before headcounts, budgets, sides or method.
 const MERCHANT = /\bfrom\s+([^,;.!?\n]+?)(?=\s+(?:for\s+(?:\d|one|two|three|four|five|six|seven|eight|nine|ten|twelve|collection|delivery|pickup)|under\b|below\b|with\b|and\b|medium\b|rice\b|please\b|only\b|today\b|tonight\b)|[,;.!?\n]|$)/i;
-export const MEAT_WORDS = /\b(meat|mutton|lamb|beef|chicken|pork|bacon|boerewors|chops|steak|mince|sausages?)\b/i;
+export const MEAT_WORDS = /\b(meat|mutton|lamb|beef|chicken|pork|bacon|boerewors|chops|steak|mince|sausages?|dro[eë]wors|biltong|gelatin|gelatine|fish|salmon|tuna|prawns?)\b/i;
 
 function randCents(value: string): number | null {
   let clean = value.replace(/ /g, "");
@@ -26,6 +27,26 @@ function randCents(value: string): number | null {
 
 export function readNoahConstraints(message: string): NoahConstraints {
   const result: NoahConstraints = {};
+  const dietary: NonNullable<NoahConstraints["dietary"]> = {};
+  if (/\bhal+a+l\b/i.test(message)) dietary.halal = true;
+  if (/\bvegan\b/i.test(message)) dietary.vegan = true;
+  if (/\bvegetarian\b/i.test(message)) dietary.vegetarian = true;
+  const allergens: Record<string, string> = { peanuts: "peanut", peanut: "peanut", nuts: "tree-nut", nut: "tree-nut", "tree nuts": "tree-nut", milk: "milk", dairy: "milk", eggs: "egg", egg: "egg", soy: "soy", soya: "soy", wheat: "wheat", gluten: "gluten", sesame: "sesame", fish: "fish", shellfish: "shellfish" };
+  const avoid = new Set<string>();
+  for (const [word, allergen] of Object.entries(allergens)) {
+    if (new RegExp(`(?:\\b(?:no|without|avoid|allergic to)\\s+(?:any\\s+)?${word}\\b|\\b${word}[ -]free\\b|\\b${word}\\s+allerg(?:y|ies)\\b)`, "i").test(message)) avoid.add(allergen);
+  }
+  // Explicit exclusion lists, bounded to allergen words. Do not scan unrelated
+  // positive ingredients later in the sentence as if they were exclusions.
+  const allergenWords = Object.keys(allergens).sort((a, b) => b.length - a.length).join("|");
+  const lists = new RegExp(`\\b(?:no|without|avoid|allergic to)\\s+(?:any\\s+)?((?:${allergenWords})(?:\\s*(?:,|and|or|&)\\s*(?:${allergenWords}))*)\\b`, "gi");
+  for (const list of message.matchAll(lists)) {
+    for (const word of list[1].toLowerCase().split(/\s*(?:,|\band\b|\bor\b|&)\s*/)) if (allergens[word]) avoid.add(allergens[word]);
+  }
+  if (avoid.has("tree-nut") && /(?:\b(?:no|without|avoid|allergic to)\s+(?:any\s+)?nuts\b|\bnut[s]?[ -]free\b|\bnuts\s+allerg)/i.test(message)) avoid.add("peanut");
+  if (avoid.size) dietary.avoid = [...avoid];
+  if (/\ballerg(?:y|ies|ic|ens?)\b/i.test(message) && !avoid.size) dietary.unresolved = true;
+  if (Object.keys(dietary).length) result.dietary = dietary;
   const explicit = [...message.matchAll(BUDGET)];
   const amounts = explicit.length ? explicit : [...message.matchAll(RAND_AMOUNT)];
   const last = amounts.at(-1);
@@ -58,13 +79,22 @@ export function withoutConstraintClauses(message: string): string {
 }
 
 export function noahConstraintsFromTurns(turns: string[]): NoahConstraints {
-  const result: NoahConstraints = {};
+  let result: NoahConstraints = {};
   for (const turn of turns) {
-    const next = readNoahConstraints(turn);
-    Object.assign(result, next);
-    if (next.budget) delete result.invalidBudget;
-    if (next.invalidBudget) delete result.budget;
+    result = mergeNoahConstraints(result, readNoahConstraints(turn));
   }
+  return result;
+}
+
+/** Omitted requirements survive follow-ups; a new basket is the explicit reset boundary. */
+export function mergeNoahConstraints(previous: NoahConstraints, next: NoahConstraints): NoahConstraints {
+  const result = { ...previous, ...next };
+  if (next.dietary) {
+    result.dietary = { ...previous.dietary, ...next.dietary, avoid: [...new Set([...(previous.dietary?.avoid ?? []), ...(next.dietary.avoid ?? [])])] };
+    if (next.dietary.avoid?.length && !next.dietary.unresolved) delete result.dietary.unresolved;
+  }
+  if (next.budget) delete result.invalidBudget;
+  if (next.invalidBudget) delete result.budget;
   return result;
 }
 
