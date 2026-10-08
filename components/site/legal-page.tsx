@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/site/logo";
 import styles from "./legal-page.module.css";
 
-export const PRIVACY_EMAIL = "om3gaholdings@gmail.com";
+export const PRIVACY_EMAIL = "support@nowww.co.za";
 export const PRIVACY_REQUEST_URL = `mailto:${PRIVACY_EMAIL}?subject=nowww%20privacy%20request`;
 export const DELETION_REQUEST_URL = `mailto:${PRIVACY_EMAIL}?subject=Delete%20my%20nowww%20data`;
 

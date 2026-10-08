@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       <li><a href="#contact">Contact us</a></li>
     </ul></nav>
     <section id="about"><h2>1. Who we are</h2>
-      <p>nowww is a South African service operated by founder Perushen Moodley. This policy covers our website at <a href="https://nowww.co.za">nowww.co.za</a>, Noah, our WhatsApp integration, and customer, merchant and General (driver or delivery partner) services. For questions or privacy requests, email <a href={PRIVACY_REQUEST_URL}>{PRIVACY_EMAIL}</a>.</p>
+      <p>nowww is a South African service. This policy covers our website at <a href="https://nowww.co.za">nowww.co.za</a>, Noah, our WhatsApp integration, and customer, merchant and General (driver or delivery partner) services. For questions or privacy requests, email <a href={PRIVACY_REQUEST_URL}>{PRIVACY_EMAIL}</a>.</p>
       <p>Other businesses, including merchants, payment providers and WhatsApp, also process information under their own privacy policies. This policy explains our handling of information, including information received through those services.</p>
     </section>
     <section id="information"><h2>2. Information we collect</h2><ul>
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
       <p>Children should not submit identity documents or sensitive information without involvement of a parent or other legally competent person. Age-restricted goods and services may require age or identity verification. A parent or legally competent person can contact us about a child&apos;s information or request its deletion.</p>
     </section>
     <section id="contact"><h2>10. Contact and policy changes</h2>
-      <p>Privacy contact: Perushen Moodley, nowww, South Africa — <a href={PRIVACY_REQUEST_URL}>{PRIVACY_EMAIL}</a>. Include &ldquo;nowww privacy request&rdquo; in the subject. We will review your request and explain the outcome or any additional information needed.</p>
+      <p>Privacy contact: nowww support, South Africa — <a href={PRIVACY_REQUEST_URL}>{PRIVACY_EMAIL}</a>. Include &ldquo;nowww privacy request&rdquo; in the subject. We will review your request and explain the outcome or any additional information needed.</p>
       <p>We may update this policy as the service changes. The date above identifies the current version. Material changes will be communicated through an appropriate service channel where necessary.</p>
     </section>
   </LegalPage>;
