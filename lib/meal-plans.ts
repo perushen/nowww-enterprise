@@ -168,11 +168,18 @@ const FOLLOW_UP_WORD = new Set(
 /**
  * A short follow-up to the meal in the customer's previous message, read as
  * that meal changed: the same dishes and protein, with the new headcount, and
- * halaal or dessert added when asked. Only the message just before counts, so
- * "for 10" never reaches back past something else to an older meal.
+ * halaal or dessert added when asked. Replay consecutive adjustments so a third
+ * turn keeps the second turn's headcount. An unrelated request resets the meal.
  */
 export function readMealFollowUp(message: string, history: string[]): MealRequest | null {
-  const previous = history.length ? readMealRequest(history[history.length - 1]) : null;
+  let previous: MealRequest | null = null;
+  for (const words of history) {
+    previous = readMealRequest(words) ?? adjustMeal(words, previous);
+  }
+  return adjustMeal(message, previous);
+}
+
+function adjustMeal(message: string, previous: MealRequest | null): MealRequest | null {
   if (!previous) return null;
   const text = message.toLowerCase().replace(/[’']/g, "'");
   const words = text.replace(/[.,!?]/g, " ").split(/\s+/).filter(Boolean);

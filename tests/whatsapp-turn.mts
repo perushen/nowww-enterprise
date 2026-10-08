@@ -142,7 +142,7 @@ test("anyone can ask Noah what is listed, as they can on the website, and nothin
   const reply = await handleWhatsAppTurn(msg("bread please"), registry, ask);
   assert.match(reply.text, /^Hi, I'm Noah from NOWWW\./, "a first message was not introduced");
   assert.match(reply.text, /Brown bread/);
-  assert.match(reply.text, /\/merchants\/v1/);
+  assert.match(reply.text, /\/agent\/review\?proposal=[a-f0-9]{64}/);
   assert.match(reply.text, /Nothing is ordered until you review it and pay on NOWWW\./);
   assert.equal(invoked.length, 0, "a tool ran on an ordinary request");
   assert.equal(reply.acted, false);
@@ -314,12 +314,13 @@ test("a follow-up reaches Noah with the message it follows, so 'make it for 10' 
   assert.equal(JSON.stringify(asked).includes("821234567"), false, "the phone number reached Noah");
 });
 
-test("what Noah remembers is one recent message, and an old one is forgotten", async () => {
+test("Noah retains bounded user messages and expires an inactive conversation", async () => {
   reset();
   await handleWhatsAppTurn(msg("bobotie for 6", "wamid.o1"), registry, ask);
   await handleWhatsAppTurn(msg("x".repeat(1000), "wamid.o2"), registry, ask);
   const kept = (threads[0].flow as { said: string }).said;
-  assert.ok(kept.length <= 300, "a whole long message was kept");
+  assert.equal(kept.length, 1000, "the web-compatible message was shortened");
+  assert.deepEqual((threads[0].flow as { history: string[] }).history, ["bobotie for 6", "x".repeat(1000)]);
   threads[0].flowAt = new Date(Date.now() - 31 * 60_000);
   await handleWhatsAppTurn(msg("make it for 10", "wamid.o3"), registry, ask);
   assert.deepEqual((asked[2] as { history: string[] }).history, [], "a conversation from half an hour ago was followed on from");

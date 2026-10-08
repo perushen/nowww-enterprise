@@ -54,6 +54,12 @@ export async function commerceCatalogue(): Promise<CommerceProduct[]> {
   return eligibleCommerceProducts();
 }
 
+/** Bounded, fresh catalogue lookup for a read-only Noah selection handoff. */
+export async function commerceSelection(ids: string[]): Promise<CommerceProduct[]> {
+  const unique = [...new Set(ids)].filter(id => typeof id === "string" && id.length <= 128).slice(0, 60);
+  return unique.length ? eligibleCommerceProducts(unique) : [];
+}
+
 /**
  * How many products discovery loads: Noah's plans, search and the agent tools.
  *

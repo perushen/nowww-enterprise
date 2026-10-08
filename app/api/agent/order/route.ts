@@ -3,6 +3,7 @@ import { enforce } from "@/lib/rate-limit";
 import { noahAvailable } from "@/lib/ai/noah";
 import { answerFromCatalogue } from "@/lib/noah-answer";
 import { detectSafety, safetyResponse } from "@/lib/safety";
+import { webNoahHistory } from "@/lib/noah-context";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
     });
   }
 
-  const history: string[] = Array.isArray(body.history) ? body.history.slice(-6).filter((h: {role?:unknown;content?:unknown}) => h?.role === "user" && typeof h.content === "string").map((h: {content:string}) => h.content.slice(0,2000)) : [];
+  const history = webNoahHistory(body.history);
   // The town the customer is shopping in, so "the airport" can be resolved to a
   // real one. An area, never coordinates.
   const areaRaw = typeof body.location?.city === "string" ? body.location.city
