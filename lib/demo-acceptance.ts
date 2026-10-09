@@ -35,7 +35,7 @@ export function evaluateDemoAcceptance(input: unknown, health: unknown, now = Da
   check("fresh_health", Number.isFinite(healthTime) && healthTime <= now + 60_000 && now - healthTime <= 5 * 60_000,
     "Read current environment health, not a cached release report");
   checks.push(...evaluatePilotHealth(health, { whatsapp: true, livePayments: target === 7 }).checks);
-  check("provider_mode", journey.provider === "paystack" && (target === 7 ? journey.paymentMode === "live" : ["test", "live"].includes(String(journey.paymentMode))) &&
+  check("provider_mode", ["paystack", "yoco"].includes(String(journey.provider)) && journey.provider === obj(obj(health).enterprise).paymentProvider && (target === 7 ? journey.paymentMode === "live" : ["test", "live"].includes(String(journey.paymentMode))) &&
     journey.paymentMode === obj(obj(health).enterprise).paymentMode,
     "Record the current provider mode; sandbox settlement cannot substantiate operational payments");
   check("order_trace", text(journey.orderId) && text(journey.quoteId) && text(journey.providerReceiptId) && journey.receiptOrderId === journey.orderId,

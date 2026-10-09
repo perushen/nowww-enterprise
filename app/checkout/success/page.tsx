@@ -12,6 +12,7 @@ const TITLE: Record<PaymentReturn["status"], string> = {
   paid: "Payment confirmed.",
   pending: "Your payment is pending.",
   failed: "Your payment did not go through.",
+  refunded: "Your payment was refunded.",
   unverified: "Payment not confirmed.",
   offline: "We could not check your payment.",
 };
@@ -23,6 +24,7 @@ const BODY: Record<PaymentReturn["status"], string> = {
   // The provider has answered that this attempt failed or was abandoned, so
   // there is nothing to wait for. Paying again uses the same checkout.
   failed: "The payment service told us this payment was not completed. Your order is still open, and you can try paying again.",
+  refunded: "The payment service confirmed your refund. Check your orders for details. Bank processing times may apply.",
   unverified: "We couldn’t verify a successful payment. Sign in and check your order before making another payment.",
   // Nothing is known, so nothing is claimed -- only that paying again now
   // could charge twice.

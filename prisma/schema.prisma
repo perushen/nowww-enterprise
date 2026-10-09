@@ -237,6 +237,7 @@ model Booking {
   driver                Driver?          @relation(fields: [driverId], references: [id])
   paymentEvents         PaymentEvent[]
   paystackAttempt       PaystackAttempt?
+  yocoAttempt           YocoAttempt?
   /// When this booking first became claimable. Dispatch is given a budget from
   /// here, after which the platform stops pretending a driver is coming.
   dispatchOpenedAt      DateTime?
@@ -906,6 +907,29 @@ enum PaymentStatus {
 }
 
 /// One provider reference per booking prevents duplicate checkout and refund requests.
+model YocoAttempt {
+  id                String   @id @default(cuid())
+  bookingId         String   @unique
+  booking           Booking  @relation(fields: [bookingId], references: [id])
+  requestKey        String   @unique
+  /// Opaque capability for the forwarding page. No account or card data exposed.
+  linkToken         String   @unique
+  returnOrigin      String
+  accountKeyHash    String
+  amountCents       Int
+  currency          String   @default("ZAR")
+  mode              String
+  status            String   @default("INITIALIZING")
+  checkoutId        String?  @unique
+  checkoutUrl       String?
+  paymentId         String?  @unique
+  refundId          String?  @unique
+  refundStatus      String?
+  refundRequestedAt DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
 model PaystackAttempt {
   id            String   @id @default(cuid())
   bookingId     String   @unique

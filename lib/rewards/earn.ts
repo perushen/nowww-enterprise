@@ -147,6 +147,7 @@ export async function earnOnCompletion(bookingId: string): Promise<EarnResult> {
       total: true, totalCents: true, vendorId: true,
       paymentProvider: true, aiAgentLog: true,
       paystackAttempt: { select: { mode: true } },
+      yocoAttempt: { select: { mode: true } },
       vendor: { select: { businessName: true } },
     },
   });

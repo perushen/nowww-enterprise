@@ -25,7 +25,7 @@
 
 export type PaymentReturn =
   | { status: "checking" }
-  | { status: "paid" | "pending" | "failed"; id?: string; testMode: boolean }
+  | { status: "paid" | "pending" | "failed" | "refunded"; id?: string; testMode: boolean }
   | { status: "unverified" }
   | { status: "offline" };
 
@@ -33,6 +33,7 @@ export type ReturnParams = {
   reference: string | null;
   sessionId: string | null;
   bookingId: string | null;
+  yoco?: boolean;
 };
 
 /** Paystack appends `reference` (and the older `trxref`) to our callback URL. */
@@ -41,10 +42,12 @@ export function returnParams(params: URLSearchParams): ReturnParams {
     reference: params.get("provider") === "paystack" ? params.get("reference") || params.get("trxref") : null,
     sessionId: params.get("session_id"),
     bookingId: params.get("booking_id"),
+    ...(params.get("provider") === "yoco" ? { yoco: true } : {}),
   };
 }
 
-export function paymentCheckUrl({ reference, sessionId, bookingId }: ReturnParams): string | null {
+export function paymentCheckUrl({ reference, sessionId, bookingId, yoco }: ReturnParams): string | null {
+  if (yoco) return bookingId ? `/api/checkout/yoco/confirm?booking_id=${encodeURIComponent(bookingId)}` : null;
   if (reference) return `/api/checkout/paystack/confirm?reference=${encodeURIComponent(reference)}`;
   if (sessionId) return `/api/checkout/confirm?session_id=${encodeURIComponent(sessionId)}`;
   if (bookingId) return `/api/bookings/${encodeURIComponent(bookingId)}`;
@@ -83,12 +86,13 @@ export async function checkPayment(params: ReturnParams, fetcher: Fetcher): Prom
   }
   if (!res.ok || !data || typeof data !== "object") return { status: "unverified" };
 
-  const fromProvider = Boolean(params.reference || params.sessionId);
+  const fromProvider = Boolean(params.yoco || params.reference || params.sessionId);
   const paid = fromProvider ? data.paymentStatus === "paid" : data.booking?.paymentStatus === "PAID";
   const failed = fromProvider ? data.paymentStatus === "failed" : data.booking?.paymentStatus === "FAILED";
+  const refunded = fromProvider ? data.paymentStatus === "refunded" : data.booking?.paymentStatus === "REFUNDED";
   const id = data.bookingId || data.booking?.id;
   return {
-    status: paid ? "paid" : failed ? "failed" : "pending",
+    status: paid ? "paid" : refunded ? "refunded" : failed ? "failed" : "pending",
     ...(typeof id === "string" ? { id } : {}),
     testMode: fromProvider ? data.testMode === true : data.booking?.aiAgentLog?.testMode === true,
   };

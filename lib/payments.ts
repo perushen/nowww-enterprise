@@ -2,10 +2,10 @@ import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
-import { appUrl, hasStripe, hasPaystack, paymentProvider } from "@/lib/env";
+import { appUrl, hasStripe, hasPaystack, hasYoco, paymentProvider } from "@/lib/env";
 import { logError } from "@/lib/observability";
 
-export type PaymentProvider = "stripe" | "paystack" | "demo" | "auto";
+export type PaymentProvider = "stripe" | "paystack" | "yoco" | "demo" | "auto";
 
 function mergeAgentLog(
   existing: unknown,
@@ -18,9 +18,10 @@ function mergeAgentLog(
   return { ...base, ...patch };
 }
 
-export function availablePaymentProviders(): Array<"stripe" | "paystack" | "demo"> {
-  const list: Array<"stripe" | "paystack" | "demo"> = [];
-  if (paymentProvider() === "paystack") { if (hasPaystack()) list.push("paystack"); }
+export function availablePaymentProviders(): Array<"stripe" | "paystack" | "yoco" | "demo"> {
+  const list: Array<"stripe" | "paystack" | "yoco" | "demo"> = [];
+  if (paymentProvider() === "yoco") { if (hasYoco()) list.push("yoco"); }
+  else if (paymentProvider() === "paystack") { if (hasPaystack()) list.push("paystack"); }
   else if (hasStripe()) list.push("stripe");
   if (isLocalDemoAllowed()) list.push("demo");
   return list;
@@ -28,11 +29,11 @@ export function availablePaymentProviders(): Array<"stripe" | "paystack" | "demo
 
 export function resolveProvider(
   requested?: string | null,
-): "stripe" | "paystack" | "demo" {
+): "stripe" | "paystack" | "yoco" | "demo" {
   const r = (requested || "auto").toLowerCase();
   const available = availablePaymentProviders();
   if (r === "auto" && available.length) return available[0];
-  if ((r === "stripe" || r === "paystack" || r === "demo") && available.includes(r)) return r;
+  if ((r === "stripe" || r === "paystack" || r === "yoco" || r === "demo") && available.includes(r)) return r;
   throw new Error("Payment provider unavailable");
 }
 
@@ -41,7 +42,7 @@ export async function markBookingPaid(opts: {
   bookingId: string;
   stripeSessionId?: string;
   stripePaymentIntentId?: string | null;
-  mode: "demo" | "stripe" | "webhook" | "proposal" | "paystack";
+  mode: "demo" | "stripe" | "webhook" | "proposal" | "paystack" | "yoco";
   provider?: string;
 }) {
   if (opts.mode === "demo" && !isLocalDemoAllowed()) throw new Error("Demo payments disabled");
@@ -62,7 +63,7 @@ export async function markBookingPaid(opts: {
   if (["PAID", "REFUNDED"].includes(booking.paymentStatus)) return booking;
 
   const result = await prisma.booking.updateMany({
-    where: { id: opts.bookingId, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] } },
+    where: { id: opts.bookingId, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] }, ...(opts.mode === "yoco" ? { paymentProvider: "yoco" } : {}) },
     data: {
       paymentStatus: "PAID",
       // The merchant clock and the dispatch budget both start from here.
@@ -241,7 +242,7 @@ export async function createStripeCheckout(bookingId: string) {
   if (["CANCELLED", "COMPLETED"].includes(booking.status) || booking.paymentStatus === "REFUNDED") throw new Error("Order is closed");
 
   if (booking.vendorId && (!booking.vendor || booking.vendor.proposalOnly || booking.vendor.approvalStatus !== "APPROVED")) throw new Error("This merchant cannot accept payments yet.");
-  if (booking.paymentProvider === "paystack") throw new Error("This order uses Paystack.");
+  if (booking.paymentProvider && booking.paymentProvider !== "stripe") throw new Error("This order already uses another payment provider.");
   const stripe = getStripe();
   // What is due, not what the order is worth: reward credit the platform funded is
   // not charged to the card.
@@ -659,7 +660,7 @@ export async function validatePaidSession(session: Stripe.Checkout.Session, book
   // what the session was opened for. Comparing against the full total would reject
   // every legitimate payment on an order that used credit.
   const { amountDueCents } = await import("@/lib/rewards/redemption");
-  if (!booking || booking.paymentProvider === "paystack" || session.payment_status !== "paid" ||
+  if (!booking || (booking.paymentProvider && booking.paymentProvider !== "stripe") || session.payment_status !== "paid" ||
     session.metadata?.bookingId !== booking.id ||
     session.metadata?.userId !== booking.userId ||
     (booking.stripeSessionId && booking.stripeSessionId !== session.id) ||

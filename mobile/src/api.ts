@@ -145,7 +145,9 @@ export async function confirmCollected(bookingId: string) {
  * always safe and never charges anything.
  */
 export async function verifyPayment(opened: CheckoutOpened) {
-  const path = opened.mode === "paystack" && opened.reference
+  const path = opened.mode === "yoco" && opened.bookingId
+    ? `/api/checkout/yoco/confirm?booking_id=${encodeURIComponent(opened.bookingId)}`
+    : opened.mode === "paystack" && opened.reference
     ? `/api/checkout/paystack/confirm?reference=${encodeURIComponent(opened.reference)}`
     : opened.mode === "stripe" && opened.sessionId
       ? `/api/checkout/confirm?session_id=${encodeURIComponent(opened.sessionId)}`
@@ -173,6 +175,7 @@ export type CheckoutOpened = {
   reference?: string;
   /** Stripe's checkout session. */
   sessionId?: string;
+  bookingId?: string;
   testMode?: boolean;
   notice?: string;
 };

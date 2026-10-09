@@ -6,6 +6,7 @@ import { publicSupabaseConfig } from "./supabase/config";
   supabase: boolean;
   stripe: boolean;
   paystack: boolean;
+  yoco: boolean;
   mapbox: boolean;
 };
 
@@ -32,8 +33,16 @@ export function hasStripe() {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
 }
 
-export function paymentProvider(): "stripe" | "paystack" {
-  return process.env.PAYMENT_PROVIDER === "paystack" ? "paystack" : "stripe";
+export function paymentProvider(): "stripe" | "paystack" | "yoco" {
+  return process.env.PAYMENT_PROVIDER === "yoco" ? "yoco" : process.env.PAYMENT_PROVIDER === "paystack" ? "paystack" : "stripe";
+}
+export function yocoMode(): "test" | "live" | "unset" {
+  const key = process.env.YOCO_SECRET_KEY?.trim();
+  return key?.startsWith("sk_test_") ? "test" : key?.startsWith("sk_live_") ? "live" : "unset";
+}
+export function hasYoco() {
+  const mode = yocoMode();
+  return mode === "test" || (mode === "live" && process.env.YOCO_LIVE_ENABLED === "true");
 }
 export function paystackMode(): "test" | "live" | "unset" {
   const key = process.env.PAYSTACK_SECRET_KEY?.trim();
@@ -69,10 +78,10 @@ export function transfersConfigured() {
 }
 
 export function hasPayments() {
-  return paymentProvider() === "paystack" ? hasPaystack() : hasStripe();
+  return paymentProvider() === "yoco" ? hasYoco() : paymentProvider() === "paystack" ? hasPaystack() : hasStripe();
 }
 export function paymentMode() {
-  return paymentProvider() === "paystack" ? paystackMode() : stripeMode();
+  return paymentProvider() === "yoco" ? yocoMode() : paymentProvider() === "paystack" ? paystackMode() : stripeMode();
 }
 
 export function hasMapbox() {
@@ -118,6 +127,7 @@ export function integrationFlags(): IntegrationFlags {
     supabase: hasSupabase(),
     stripe: hasStripe(),
     paystack: hasPaystack(),
+    yoco: hasYoco(),
     mapbox: hasMapbox(),
   };
 }
@@ -243,6 +253,8 @@ export function validateEnv(strict = false): {
     "GOOGLE_CLOUD_PROJECT",
     "NEXT_PUBLIC_MAPBOX_TOKEN",
     "PAYSTACK_SECRET_KEY",
+    "YOCO_SECRET_KEY",
+    "YOCO_WEBHOOK_SECRET",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
     "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",

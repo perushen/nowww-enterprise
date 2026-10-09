@@ -7,6 +7,7 @@ import { colors, fonts } from "../src/theme";
 import { ApiError } from "../src/request";
 import { checkout, getBooking, verifyPayment, type CheckoutOpened, type CustomerBooking } from "../src/api";
 import { customerOrderLine } from "../src/customer-order-status";
+import { paymentUrl } from "../src/payment-url";
 
 /**
  * Paying for an order.
@@ -84,7 +85,7 @@ export default function CheckoutScreen() {
       // The local demo provider settles on the server before it answers, and
       // its link is the website's receipt page, so there is nothing to open.
       if (result.url && result.mode !== "demo") {
-        await Linking.openURL(result.url);
+        await Linking.openURL(paymentUrl(result.url, result.mode));
       } else {
         await load();
       }
