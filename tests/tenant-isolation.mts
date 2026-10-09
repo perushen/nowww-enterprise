@@ -30,11 +30,13 @@ let drivers: Row[];
 let products: Row[];
 let bookings: Row[];
 let productUpdates: Row[];
+let merchantEvents: Row[];
+let notificationRows: Row[];
 
 function reset() {
   vendors = [
-    { id: "storeA", userId: "merchantA", businessName: "Store A", services: ["GROCERY"], approvalStatus: "APPROVED" },
-    { id: "storeB", userId: "merchantB", businessName: "Store B", services: ["GROCERY"], approvalStatus: "APPROVED" },
+    { id: "storeA", userId: "merchantA", businessName: "Store A", services: ["GROCERY"], approvalStatus: "APPROVED", proposalOnly: false },
+    { id: "storeB", userId: "merchantB", businessName: "Store B", services: ["GROCERY"], approvalStatus: "APPROVED", proposalOnly: false },
   ];
   drivers = ["A", "B"].map((s) => ({
     id: `general${s}`, userId: `driver${s}`, vehicle: `Car ${s}`, rideProduct: "go",
@@ -57,6 +59,8 @@ function reset() {
     },
   ];
   productUpdates = [];
+  merchantEvents = [];
+  notificationRows = [];
 }
 reset();
 
@@ -65,6 +69,10 @@ const booking = () => bookings[0];
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key, value]) => {
     if (key === "bookings") return true;
+    if (key === "vendor") {
+      const owner=vendors.find(v=>v.id===row.vendorId);
+      return Boolean(owner&&matches(owner,value as Row));
+    }
     if (value && typeof value === "object" && !(value instanceof Date)) {
       const op = value as Row;
       if ("in" in op) return (op.in as unknown[]).includes(row[key]);
@@ -138,19 +146,23 @@ const db = {
       return row;
     },
   },
-  bookingEvent: { create: async () => null, findFirst: async () => null },
+  bookingEvent: { create: async ({data}:{data:Row}) => {merchantEvents.push(structuredClone(data));return data;}, findFirst: async () => null },
   ledgerEntry: { createMany: async () => ({ count: 0 }), findMany: async () => [] },
   dispatchOffer: { findMany: async () => [], createMany: async () => ({ count: 0 }), updateMany: async () => ({ count: 0 }) },
   pushDevice: { findMany: async () => [] },
   notificationDelivery: { createMany: async () => ({ count: 0 }) },
   notification: {
-    create: async ({ data }: { data: Row }) => data,
+    create: async ({ data }: { data: Row }) => {const row={id:`notification-${notificationRows.length}`, ...data};notificationRows.push(row);return row;},
     createMany: async ({ data }: { data: Row[] }) => ({ count: data.length }),
   },
+  $queryRaw: async () => [{count:1,windowEnd:new Date(Date.now()+60000)}],
 };
 
 Object.assign(globalThis, {
-  prisma: { ...db, $transaction: async (fn: (tx: typeof db) => Promise<unknown>) => fn(db) },
+  prisma: { ...db, $transaction: async (fn: (tx: typeof db) => Promise<unknown>) => {
+    const before=structuredClone({vendors,drivers,products,bookings,productUpdates,merchantEvents,notificationRows});
+    try{return await fn(db);}catch(error){({vendors,drivers,products,bookings,productUpdates,merchantEvents,notificationRows}=before);throw error;}
+  } },
 });
 
 const bookingDetail = await import("../app/api/bookings/[id]/route");

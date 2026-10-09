@@ -63,6 +63,9 @@ Object.assign(globalThis, {
   },
 });
 
+const fake = (globalThis as unknown as { prisma: Record<string, unknown> }).prisma;
+fake.$transaction = async (fn: (tx: unknown) => unknown) => fn(fake);
+fake.$queryRaw = async () => [{ paymentStatus: bookingRow.paymentStatus ?? "PAID" }];
 const ledger = await import("../lib/ledger");
 
 const balance = () => entries.reduce((sum, e) => sum + Number(e.amountCents), 0);
@@ -278,4 +281,24 @@ test("a General's screen shows what the ledger will pay them, not a share of the
   const shown = ledger.withDriverEarnings({ id: "b", ...delivery });
   assert.equal(shown.earnCents, 3200);
   assert.equal("orderLines" in shown, false, "the basket's prices are not sent to the General");
+});
+
+
+test("a settled Paystack attempt preserves the actual charge after cancellation restored credit", async () => {
+  reset({ total:250, totalCents:25000, creditAppliedCents:0, paymentProvider:"paystack",
+    paystackAttempt:{amountCents:20000, transactionId:"123", status:"PAID"} });
+  addLine(12000,2);
+  const money=await ledger.resolveBookingMoney("order");
+  assert.equal(money!.chargedCents,20000);assert.equal(money!.creditCents,5000);
+  await ledger.postSettlement("order");assert.equal(byRef(":charge")!.amountCents,20000);
+  assert.equal(byRef(":reward-credit")!.amountCents,5000);assert.equal(balance(),0);
+  await ledger.postFullRefundReversal("order");assert.equal(byRef(":charge:reversal")!.amountCents,-20000);assert.equal(balance(),0);
+});
+
+test("unverified Paystack attempts cannot change the charge and invalid persisted amounts fail closed",async()=>{
+ reset({total:250,totalCents:25000,creditAppliedCents:5000,paymentProvider:"paystack",
+   paystackAttempt:{amountCents:1,status:"INITIALIZING",transactionId:null}});
+ assert.equal((await ledger.resolveBookingMoney("order"))!.chargedCents,20000);
+ bookingRow.paystackAttempt={amountCents:26000,status:"PAID",transactionId:"123"};
+ await assert.rejects(ledger.resolveBookingMoney("order"),/requires reconciliation/);
 });

@@ -161,27 +161,29 @@ export async function POST(req: Request) {
     return jsonError("A reason is required to reject or suspend an account", 400);
   }
 
-  /**
-   * An approval needs the documents, or a reason it went ahead without them.
-   *
-   * Only `approve` is gated. Reinstating a suspended account restores an
-   * approval that was already made on whatever evidence existed then, and
-   * demanding a fresh upload to lift a suspension would make suspension a
-   * harsher act than it is meant to be.
-   */
+  // Approval fields are mutable snapshots, not proof of a historical approval.
+  // Reinstatement must start from a suspension and recheck the current evidence;
+  // an explicit, recorded override remains available for documents held offline.
   let noteToStore: string | null = note || null;
-  if (action === "approve") {
+  let suspendedAt: Date | undefined;
+  if (action === "approve" || action === "reinstate") {
     const applicantUser =
       actor === "MERCHANT"
         ? await prisma.vendor.findUnique({
             where: { id },
-            select: { user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
+            select: { approvalStatus: true, approvalUpdatedAt: true, user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
           })
         : await prisma.driver.findUnique({
             where: { id },
-            select: { user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
+            select: { approvalStatus: true, approvalUpdatedAt: true, user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
           });
     if (!applicantUser) return jsonError(actor === "MERCHANT" ? "Merchant not found" : "General not found", 404);
+    if (action === "reinstate") {
+      if (applicantUser.approvalStatus !== "SUSPENDED") {
+        return jsonError("Only a suspended account can be reinstated. Use the approval review for this account.", 409);
+      }
+      suspendedAt = applicantUser.approvalUpdatedAt;
+    }
 
     const verdict = gateApproval({
       uploads: readUploads(applicantUser.user?.documents, actor),
@@ -209,7 +211,12 @@ export async function POST(req: Request) {
     if (actor === "MERCHANT") {
       const vendor = await prisma.vendor.findUnique({ where: { id }, select: { userId: true, businessName: true } });
       if (!vendor) return jsonError("Merchant not found", 404);
-      await prisma.vendor.update({ where: { id }, data });
+      if (action === "reinstate") {
+        const changed = await prisma.vendor.updateMany({ where: { id, approvalStatus: "SUSPENDED", approvalUpdatedAt: suspendedAt }, data });
+        if (!changed.count) return jsonError("Account status changed. Refresh and review it again.", 409);
+      } else {
+        await prisma.vendor.update({ where: { id }, data });
+      }
       await notifyCustomer({
         userId: vendor.userId,
         title: next === "APPROVED" ? "Merchant account approved" : `Merchant account ${next.toLowerCase().replace("_", " ")}`,
@@ -226,10 +233,13 @@ export async function POST(req: Request) {
     if (!driver) return jsonError("General not found", 404);
     // Losing approval must also remove the account from dispatch immediately.
     const offline = next !== "APPROVED" && driver.status !== "BUSY";
-    await prisma.driver.update({
-      where: { id },
-      data: { ...data, ...(offline ? { status: "OFFLINE" as const } : {}) },
-    });
+    const driverData = { ...data, ...(offline ? { status: "OFFLINE" as const } : {}) };
+    if (action === "reinstate") {
+      const changed = await prisma.driver.updateMany({ where: { id, approvalStatus: "SUSPENDED", approvalUpdatedAt: suspendedAt }, data: driverData });
+      if (!changed.count) return jsonError("Account status changed. Refresh and review it again.", 409);
+    } else {
+      await prisma.driver.update({ where: { id }, data: driverData });
+    }
     await notifyCustomer({
       userId: driver.userId,
       title: next === "APPROVED" ? "General account approved" : `General account ${next.toLowerCase().replace("_", " ")}`,

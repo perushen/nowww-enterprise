@@ -1,11 +1,11 @@
 /**
- * Pilot readiness gate — scores production against soft-pilot criteria.
+ * Isolated fixture rehearsal — exercises engineering gates, not release readiness.
  *
  * Usage:
  *   SMOKE_BASE_URL=https://nowww-enterprise.vercel.app npx tsx scripts/pilot-ready.ts
  *
- * Exit 0 = soft pilot GO
- * Exit 1 = blocking gaps remain
+ * Exit 0 = runnable fixture checks passed; operational UAT remains mandatory
+ * Exit 1 = fixture checks have blocking failures
  */
 import "dotenv/config";
 // Fixture writers must be explicitly enabled against an isolated test environment.
@@ -979,7 +979,7 @@ async function main() {
   }
 
   // ── Score ────────────────────────────────────────────────
-  console.log("\n═══ PILOT SCORECARD ═══\n");
+  console.log("\n═══ FIXTURE ENGINEERING SCORECARD ═══\n");
 
   const skipped = gates.filter((g) => g.category === "skipped");
   const blockers = gates.filter((g) => g.category === "blocker");
@@ -994,7 +994,7 @@ async function main() {
   const pFail = pilot.filter((g) => !g.ok);
 
   console.log(
-    `Blockers:  ${bPass}/${blockers.length}  ${bFail.length ? "← MUST FIX" : "GO"}`,
+    `Blockers:  ${bPass}/${blockers.length}  ${bFail.length ? "← MUST FIX" : "CHECKS PASSED"}`,
   );
   console.log(`Pilot:     ${pPass}/${pilot.length}`);
   console.log(`Nice:      ${nPass}/${nice.length}`);
@@ -1004,12 +1004,12 @@ async function main() {
     for (const g of bFail) console.log(`  ✗ ${g.title}: ${g.detail}`);
   }
   if (pFail.length) {
-    console.log("\nPilot gaps (non-blocking for closed cohort):");
+    console.log("\nAdditional fixture gaps (require operational assessment):");
     for (const g of pFail) console.log(`  ○ ${g.title}: ${g.detail}`);
   }
 
-  const softPilotGo = bFail.length === 0;
-  const openCommunityGo = softPilotGo && pFail.length === 0 && gaps.length === 0;
+  const engineeringChecksPassed = bFail.length === 0;
+  const allEvaluatedChecksPassed = engineeringChecksPassed && pFail.length === 0 && gaps.length === 0 && skipped.length === 0;
 
     if (skipped.length) {
     console.log("\nCould not be evaluated here (neither passed nor failed):");
@@ -1019,23 +1019,18 @@ async function main() {
   }
 
 console.log("\n─── VERDICT ───");
-  if (softPilotGo) {
-    console.log("SOFT PILOT: READY ✓");
-    console.log(
-      "Closed cohort OK: recruited Generals, partner stores, invited customers.",
-    );
-    console.log(
-      "Ops: /join onboard · live in-app alerts · Stripe cards · OTP handover · admin locked.",
-    );
+  if (engineeringChecksPassed) {
+    console.log("FIXTURE REHEARSAL: CHECKS_PASSED_UAT_REQUIRED");
   } else {
-    console.log("SOFT PILOT: NOT READY ✗");
+    console.log("FIXTURE REHEARSAL: BLOCKED");
   }
 
   console.log(
-    openCommunityGo
-      ? "OPEN COMMUNITY: READY ✓"
-      : "OPEN COMMUNITY: NOT YET — needs SMS/FCM, formal KYC/doc approval queue, optional legal pages.",
+    allEvaluatedChecksPassed
+      ? "All fixture gates were evaluated without reported gaps."
+      : "Some fixture gates failed, were skipped or reported gaps; inspect the scorecard.",
   );
+  console.log("RELEASE: NOT CERTIFIED. Synthetic actors and demo settlement cannot establish merchant operations, provider receipts, device delivery, pilot readiness or TRL. Use the current evidence dossier and independent review.");
 
   console.log(`\nKnown residual gaps from /api/health:`);
   for (const g of gaps.length ? gaps : ["(none critical)"]) {
@@ -1043,7 +1038,7 @@ console.log("\n─── VERDICT ───");
   }
 
   console.log(`
-Pilot SOP (closed cohort):
+Illustrative operating steps (not a release approval):
   1. Invite 5–15 merchants → /onboard/merchant
   2. Recruit 10–25 Generals → /onboard/driver → Go online
   3. Soft-launch customers → /join or /agent (Noah)
@@ -1052,7 +1047,7 @@ Pilot SOP (closed cohort):
   6. Liquor/cannabis: age-gate + licence checklist (attestations)
 `);
 
-  process.exit(softPilotGo ? 0 : 1);
+  process.exit(engineeringChecksPassed ? 0 : 1);
 }
 
 main().catch((e) => {

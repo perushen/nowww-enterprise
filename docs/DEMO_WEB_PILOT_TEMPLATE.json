@@ -1,0 +1,222 @@
+{
+  "targetTrl": 6,
+  "scope": "first-merchant-web",
+  "origin": "https://nowww.co.za",
+  "buildSha": null,
+  "deployedBuildSha": null,
+  "environment": "staging",
+  "fixtureData": null,
+  "merchantAuthorised": null,
+  "journey": {
+    "orderId": null,
+    "quoteId": null,
+    "providerReceiptId": null,
+    "receiptOrderId": null,
+    "provider": null,
+    "paymentMode": null,
+    "currency": null,
+    "approvedCents": null,
+    "receiptCents": null,
+    "orderCents": null,
+    "ledgerBalanceCents": null,
+    "approvedAt": null,
+    "paidAt": null,
+    "fulfilledAt": null,
+    "requiredIngredientGaps": null,
+    "unknownPackSizes": null,
+    "status": null
+  },
+  "proofs": {
+    "deployment_migration": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "merchant_authorisation": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "inventory_prices_pack_sizes": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "dietary_sources": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "customer_phone_signin": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "signature_request": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "complete_editable_cart": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "explicit_quote_approval": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "signed_payment_receipt": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "merchant_preparation": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "fulfilment": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "ledger_reconciliation": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "failure_recovery": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "english_native_review": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "privacy_security": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "performance_cost": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "operating_staff_rollback": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "visual_baseline": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "merchant_rejection_refund": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "dispatch_delivery_exception": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "backup_restore": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "pilot_scope_approval": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    }
+  },
+  "merchantCount": 1,
+  "channels": [
+    "web"
+  ],
+  "languages": [
+    "en"
+  ],
+  "excludedCapabilities": [
+    "whatsapp",
+    "voice",
+    "afrikaans",
+    "isizulu",
+    "controlled_research",
+    "multi_merchant"
+  ]
+}

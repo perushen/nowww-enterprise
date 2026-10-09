@@ -45,6 +45,10 @@ type Dish = { recipe: Recipe; protein: Protein };
 
 export type MealRequest = {
   constraints?: NoahConstraints;
+  /** Explicit pantry statements affect purchases, never the cooking method. */
+  ownedIngredients?: string[];
+  servingIssue?: string;
+  servingsAssumed?: boolean;
   /** Every dish asked for, in the order the customer named them. */
   dishes: Dish[];
   /** The first dish; kept so a single-dish request reads simply. */
@@ -61,7 +65,7 @@ export type MealRequest = {
  * Words that say the customer means to cook, rather than buy the dish ready
  * made. "A bunny chow" may be a takeaway; "make bunny chow for 4" is not.
  */
-const COOKING = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake)|make|making|cook|cooking|prepare|preparing|bake|baking|ingredients?|everything (?:for|(?:i|we) (?:need|will need|'ll need))|what (?:do )?(?:i|we) need|shop(?:ping)? for|feed|feeding|serves?|for (?:\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|a family|the family|my family)|\d{1,3} (?:people|persons|guests|pax|of us|adults))\b/;
+const COOKING = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake)|make|making|cook|cooking|prepare|preparing|bake|baking|ingredients?|everything (?:for|(?:i|we) (?:need|will need|'ll need))|what (?:do )?(?:i|we) need|shop(?:ping)? for|feed|feeding|serves?|for (?:-?\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|a family|the family|my family|[a-z-]+ (?:people|persons|guests|adults|children))|\d+ (?:people|persons|guests|pax|of us|adults))\b/;
 
 /** The customer wants the method too. */
 const METHOD = /\b(recipes?|how (?:do|to|can|would|should)|steps|method|instructions)\b/;
@@ -71,26 +75,56 @@ const NUMBER_WORDS: Record<string, number> = {
   eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, dozen: 12,
 };
 
-function readPeople(text: string): number {
-  // No number: a small family, not one person.
-  return namedPeople(text) ?? 4;
-}
-
 /** The headcount the customer said, if they said one. */
 function namedPeople(text: string): number | undefined {
   const digits =
-    /\b(?:for|feed|feeds|feeding|serves?|serving|of)\s+(\d{1,3})\b/.exec(text) ??
-    /\b(\d{1,3})\s*(?:people|persons|guests|pax|of us|adults|kids|children)\b/.exec(text);
-  if (digits) return clampPeople(Number(digits[1]));
+    /\b(?:for|feed|feeds|feeding|serves?|serving|of)\s+(-?\d+(?:[.,]\d+)?)\b/.exec(text) ??
+    /\b(-?\d+(?:[.,]\d+)?)\s*(?:people|persons|guests|pax|of us|adults|kids|children)\b/.exec(text);
+  if (digits) return Number(digits[1]);
   const words = /\b(?:for|feed|feeds|feeding|serves?|family of|party of|table of)\s+(?:a\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|dozen)\b/.exec(text)
     ?? /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty)\s+(?:people|persons|guests|of us|adults)\b/.exec(text);
-  if (words) return clampPeople(NUMBER_WORDS[words[1]]);
-  const family = /\bfamily of\s+(\d{1,2})\b/.exec(text);
-  if (family) return clampPeople(Number(family[1]));
+  if (words) return NUMBER_WORDS[words[1]];
   return undefined;
 }
 
-const clampPeople = (n: number) => Math.min(Math.max(n || 4, 1), 60);
+const SERVING_ISSUE = "Please confirm the number of people using a whole number from 1 to 60. I haven't prepared a basket or reduced the requested servings.";
+function servingIssue(text: string, people: number | undefined): string | undefined {
+  if (people !== undefined && (!Number.isSafeInteger(people) || people < 1 || people > 60)) return SERVING_ISSUE;
+  const unknown = /\b(?:for|feed|feeds|feeding|serves?)\s+([a-z-]+)\b/.exec(text)?.[1];
+  const safeNonCount = new Set(["a", "the", "my", "our", "tonight", "today", "tomorrow", "lunch", "dinner", "breakfast", "collection", "delivery", "pickup"]);
+  // Ranges/alternatives and untranslated quantity phrases are uncertain, not
+  // permission to silently buy for the default family of four.
+  if (/\b(?:for|feed|feeds|feeding|serves?)\s+(?:\d+|[a-z]+)\s*(?:[-–—/]|to\b|or\b|maybe\b)/.test(text) ||
+      /\b(?:for|feed|feeds|feeding|serves?)\s+(?:\d+|[a-z]+)\s+(?:famil(?:y|ies)|days?|weeks?|meals?|hundred|thousand)\b/.test(text) ||
+      /\b(?:for|feed|feeds|feeding|serves?)\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty)\s+(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(text) ||
+      /\bvir\s+[^,.!?]+\s+(?:mense|persone|kinders)\b|\byabantu\b/.test(text) ||
+      people === undefined && unknown && !safeNonCount.has(unknown) ||
+      people === undefined && /\b(?:for|feed|feeds|feeding|serves?)\s+[a-z-]+\s+(?:people|persons|guests|adults|children)\b/.test(text)) return SERVING_ISSUE;
+  return undefined;
+}
+
+/** Literal owned ingredients only; unknown/partial quantities stay in the plan. */
+function pantryStatement(message: string): { owned: string[]; remainder: string } {
+  const owned: string[] = [];
+  const remainder = message.replace(/\b(?:i |we )?(?:already have|have enough|(?:don't|do not) need to buy|no need to buy)\s+([^.;!?\n]+)/gi, (clause, list: string, offset: number) => {
+    if (/\b(?:not|don't|do not)\s*$/.test(message.slice(Math.max(0, offset - 12), offset).toLowerCase())) return clause;
+    const stop = /\s+(?:but|need|want|buy|get|add|for)\b/i.exec(list);
+    const ingredients = stop ? list.slice(0, stop.index) : list;
+    for (const item of ingredients.toLowerCase().split(/\s*(?:,|\band\b|&)\s*/)) {
+      const clean = item.trim().replace(/^(?:enough |the )/, "");
+      if (clean && /^[a-z][a-z '-]{0,59}$/.test(clean)) owned.push(clean);
+    }
+    return stop ? list.slice(stop.index) : " ";
+  });
+  return { owned: [...new Set(owned)], remainder };
+}
+
+function ownedLine(line: Line, owned: string[]): boolean {
+  // Whole ingredient phrases prevent 'tomato paste' removing fresh tomatoes,
+  // or a customer owning ginger removing a combined ginger/garlic requirement.
+  const aliases = new Set([line.item.toLowerCase(), ...line.search.map(s => s.toLowerCase())]);
+  return owned.some(item => aliases.has(item));
+}
 
 const PROTEIN_WORDS: Array<[RegExp, Protein]> = [
   [/\bchicken\b/, "chicken"],
@@ -129,7 +163,8 @@ function findDishes(text: string): Array<{ recipe: Recipe; start: number; end: n
 /** What the customer asked for, read from their words. Null when it is not a meal Noah plans. */
 export function readMealRequest(message: string): MealRequest | null {
   const constraints = readNoahConstraints(message);
-  const text = withoutMerchantClause(message).toLowerCase().replace(/[’']/g, "'");
+  const pantry = pantryStatement(message.replace(/[’']/g, "'"));
+  const text = withoutMerchantClause(pantry.remainder).toLowerCase();
   const cooking = COOKING.test(text);
   const found = findDishes(text).filter((d) => d.recipe.alwaysPlan || cooking);
   if (!found.length) return null;
@@ -146,9 +181,12 @@ export function readMealRequest(message: string): MealRequest | null {
 
   return {
     ...(Object.keys(constraints).length ? { constraints } : {}),
+    ...(pantry.owned.length ? { ownedIngredients: pantry.owned } : {}),
+    ...(servingIssue(text, namedPeople(text)) ? { servingIssue: servingIssue(text, namedPeople(text)) } : {}),
+    servingsAssumed: namedPeople(text) === undefined,
     dishes,
     recipe: dishes[0].recipe,
-    people: readPeople(text),
+    people: Number.isFinite(namedPeople(text)) ? namedPeople(text)! : 4,
     options: {
       halaal: /\bhal+a+l\b/.test(text),
       dessert: /\b(dessert|pudding|something sweet|sweets)\b/.test(text),
@@ -189,18 +227,27 @@ export function readMealFollowUp(message: string, history: string[]): MealReques
 function adjustMeal(message: string, previous: MealRequest | null): MealRequest | null {
   if (!previous) return null;
   const changes = readNoahConstraints(message);
-  const text = withoutConstraintClauses(message).toLowerCase().replace(/[’']/g, "'");
+  const pantry = pantryStatement(message.replace(/[’']/g, "'"));
+  const text = withoutConstraintClauses(pantry.remainder).toLowerCase();
   const words = text.replace(/[.,!?]/g, " ").split(/\s+/).filter(Boolean);
-  if ((!words.length && !Object.keys(changes).length) || words.length > 10 || !words.every((w) => /^\d{1,3}$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
+  const explicitCountIssue = servingIssue(text, namedPeople(text));
+  if (explicitCountIssue && /^\s*(?:(?:actually|please|now|but|and)\s+)*(?:make it|change it|for)\b/.test(text)) {
+    const requested = namedPeople(text);
+    return { ...previous, ...(requested !== undefined && Number.isFinite(requested) ? { people: requested } : {}), servingIssue: explicitCountIssue };
+  }
+  if ((!words.length && !Object.keys(changes).length && !pantry.owned.length) || words.length > 10 || !words.every((w) => /^-?\d+$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
   const people = namedPeople(text) ?? namedPeople("for " + text.trim());
   const halaal = /\bhal+a+l\b/.test(text);
   const dessert = /\b(dessert|pudding|something sweet)\b/.test(text);
-  if (people === undefined && !halaal && !dessert && !Object.keys(changes).length) return null;
+  if (people === undefined && !halaal && !dessert && !Object.keys(changes).length && !pantry.owned.length) return null;
   const constraints = mergeNoahConstraints(previous.constraints ?? {}, changes);
   if (changes.budget) delete constraints.invalidBudget;
   if (changes.invalidBudget) delete constraints.budget;
   return {
     ...previous,
+    ownedIngredients: [...new Set([...(previous.ownedIngredients ?? []), ...pantry.owned])],
+    servingIssue: servingIssue(text, people) ?? (people === undefined ? previous.servingIssue : undefined),
+    servingsAssumed: people === undefined ? previous.servingsAssumed : false,
     ...(Object.keys(constraints).length ? { constraints } : {}),
     people: people ?? previous.people,
     options: { ...previous.options, halaal: previous.options.halaal || halaal, dessert: previous.options.dessert || dessert },
@@ -640,13 +687,19 @@ function titleFor(request: MealRequest, addGenericDessert: boolean) {
  */
 export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): MealPlan {
   const { people, options } = request;
+  const countIssue = request.servingIssue ?? (!Number.isSafeInteger(people) || people < 1 || people > 60 ? SERVING_ISSUE : undefined);
+  if (countIssue) return { kind: "meal", title: "Serving count needs confirmation", people, stores: [], missing: [], notes: [], recipes: [], method: null, constraintIssue: countIssue, ...(request.constraints ? { constraints: request.constraints } : {}) };
   const addGenericDessert = options.dessert && !request.dishes.some((d) => d.recipe.course === "dessert");
-  const lines = mergeLines([
+  const requiredLines = mergeLines([
     ...request.dishes.map((d) => d.recipe.ingredients(optionsFor(d, options))),
     ...(addGenericDessert ? [DESSERT_LINES] : []),
   ]);
+  const pantryLines = requiredLines.filter(line => ownedLine(line, request.ownedIngredients ?? []));
+  const lines = requiredLines.filter(line => !pantryLines.includes(line));
   const { stores, missing } = planLines(lines, people, catalogue, options.halaal, request.constraints);
   const notes = commonNotes(stores, options.halaal);
+  if (request.servingsAssumed) notes.unshift("I've assumed four people because no serving count was given; change it before checkout if needed.");
+  if (pantryLines.length) notes.unshift(`You said you already have ${pantryLines.map(line => line.item.toLowerCase()).join(", ")}. I left these out of the basket; check you have enough for ${people} people. They remain in the recipe instructions.`);
   const merchant = request.constraints?.merchant;
   if (merchant) notes.unshift(`${merchant.scope === "meat" ? "Meat" : "Ingredients"} must come from ${merchant.name}. I haven't substituted another merchant; missing items need your review.`);
   if (request.constraints?.budget) notes.push("The spending limit applies to the full order. These are item prices only; delivery and any other fees still need to be checked against it at checkout.");

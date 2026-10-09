@@ -114,7 +114,14 @@ const db = {
   pushDevice: { findMany: async () => [] },
   user: { findMany: async () => [] },
 };
-Object.assign(globalThis, { prisma: db });
+const transactionalDb = Object.assign(db, {
+  $queryRaw: async (sql: TemplateStringsArray, id: string) => {
+    assert.match(sql.join("?"), /FOR UPDATE/);
+    return id === booking.id ? [{ paymentStatus: booking.paymentStatus }] : [];
+  },
+});
+Object.assign(transactionalDb, { $transaction: async (fn: (tx: typeof transactionalDb) => Promise<unknown>) => fn(transactionalDb) });
+Object.assign(globalThis, { prisma: transactionalDb });
 
 Object.assign(globalThis, {
   stripe: {

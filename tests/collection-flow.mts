@@ -4,13 +4,15 @@ Object.assign(process.env,{NODE_ENV:"test",ENTERPRISE_DEMO:"true",STRIPE_SECRET_
 delete process.env.NEXT_PUBLIC_SUPABASE_URL; delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const order = {id:"noah_test",userId:"customer",type:"GROCERY",status:"PENDING",vendorId:"merchant",merchantStatus:"PENDING",fulfillment:"collection",dispatchReady:false,paymentStatus:"PAID",total:220,currency:"zar",stripeSessionId:null as string|null,orderLines:[] as unknown[],aiAgentLog:{source:"noah-commerce",vendorId:"merchant",fulfillment:"collection"},user:{email:"customer@test.invalid"},vendor:{approvalStatus:"APPROVED",proposalOnly:false},paymentProvider:null as string|null};
 const notices: Array<{userId:string}>=[];
+const merchantEvents: Array<Record<string,unknown>>=[];
 let driverCalls=0;
 Object.assign(globalThis,{prisma:{
   user:{findUnique:async({where}:{where:{id:string}})=>({id:where.id,email:where.id+"@test.invalid",name:where.id,phone:"1",role:where.id.includes("vendor")?"VENDOR":"USER"})},
-  vendor:{findUnique:async({where}:{where:{id?:string;userId?:string}})=>({id:where.userId==="other-vendor"?"other":"merchant",userId:"vendor",businessName:"Market",services:["GROCERY"],approvalStatus:"APPROVED"})},
+  vendor:{findUnique:async({where}:{where:{id?:string;userId?:string}})=>({id:where.userId==="other-vendor"?"other":"merchant",userId:"vendor",businessName:"Market",services:["GROCERY"],approvalStatus:"APPROVED",proposalOnly:false})},
   booking:{
     findUnique:async()=>({...order}),
-    updateMany:async({where,data}:{where:{vendorId?:string;merchantStatus?:string;status?:string|{notIn:string[]};paymentStatus?:string|{in:string[]};stripeSessionId?:string|null;OR?:Array<{paymentProvider:string|null}>};data:object})=>{
+    updateMany:async({where,data}:{where:{vendorId?:string;merchantStatus?:string;status?:string|{notIn:string[]};paymentStatus?:string|{in:string[]};stripeSessionId?:string|null;OR?:Array<{paymentProvider:string|null}>;vendor?:{userId:string;approvalStatus:string;proposalOnly:boolean}};data:object})=>{
+      if(where.vendor && (where.vendor.userId!=="vendor"||where.vendor.approvalStatus!==order.vendor.approvalStatus||where.vendor.proposalOnly!==order.vendor.proposalOnly))return{count:0};
       if(where.OR && !where.OR.some(option => option.paymentProvider===order.paymentProvider)) return {count:0};
       if("stripeSessionId" in where && where.stripeSessionId!==order.stripeSessionId) return {count:0};
       if(typeof where.status==="string" && where.status!==order.status) return {count:0};
@@ -23,15 +25,21 @@ Object.assign(globalThis,{prisma:{
     },
     update:async({data}:{data:object})=>Object.assign(order,data),
   },
-  notification:{create:async({data}:{data:{userId:string}})=>{notices.push(data);return data;}},
+  notification:{create:async({data}:{data:{userId:string}})=>{notices.push(data);return{id:`notification-${notices.length}`, ...data};}},
   driver:{findMany:async()=>{driverCalls++;return[];}},
 }});
-// The audit trail and ledger are written on real lifecycle moves. These suites
-// are not asserting them, so they get inert stubs: without them the resilient
-// catch in the production code would fill the output with misleading errors.
+// Merchant moves now require a transaction and durable audit. Retain those
+// records here; this isolated suite does not model a real ledger or chat.
 Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).prisma, {
-  bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
+  bookingEvent: { create: async ({data}:{data:Record<string,unknown>}) => {merchantEvents.push(structuredClone(data));return data;} },
   ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
+  conversation: {findMany:async()=>[]},
+  $queryRaw: async () => [{count:1,windowEnd:new Date(Date.now()+60000)}],
+  $transaction: async (work:(tx:unknown)=>Promise<unknown>)=>{
+    const prior=structuredClone(order),noticeCount=notices.length,eventCount=merchantEvents.length;
+    try{return await work((globalThis as unknown as {prisma:unknown}).prisma);}
+    catch(error){Object.assign(order,prior);notices.splice(noticeCount);merchantEvents.splice(eventCount);throw error;}
+  },
 });
 const ack=await import("../app/api/vendors/orders/ack/route");
 const collected=await import("../app/api/agent/collected/route");
@@ -53,6 +61,8 @@ test("merchant prepares and marks ready; only owner confirms collection",async()
   assert.equal(order.status,"IN_PROGRESS");
   assert.equal((await ack.POST(request("vendor",{bookingId:order.id,action:"ready"}))).status,200);
   assert.equal(order.status,"ARRIVED");
+  assert.deepEqual(merchantEvents.filter(e=>String(e.event).startsWith("MERCHANT_")).map(e=>e.event),["MERCHANT_PREPARING","MERCHANT_READY"]);
+  assert.equal(merchantEvents.some(e=>e.event==="DISPATCH_OPENED"),false,"collection never dispatches a General");
   assert.equal((await collected.POST(request("other",{bookingId:order.id,confirmed:true}))).status,404);
   assert.equal((await collected.POST(request("customer",{bookingId:order.id,confirmed:true}))).status,200);
   assert.equal(order.status,"COMPLETED");

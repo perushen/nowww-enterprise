@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { LedgerAccount, LedgerEntryType } from "@prisma/client";
+import type { LedgerAccount, LedgerEntryType, Prisma } from "@prisma/client";
 import { logError } from "@/lib/observability";
 
 /**
@@ -52,12 +52,13 @@ type EntryInput = {
 };
 
 /** Split a booking into the amounts the ledger needs. */
-export async function resolveBookingMoney(bookingId: string): Promise<BookingMoney | null> {
-  const booking = await prisma.booking.findUnique({
+export async function resolveBookingMoney(bookingId: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<BookingMoney | null> {
+  const booking = await db.booking.findUnique({
     where: { id: bookingId },
     select: {
       id: true, total: true, totalCents: true, currency: true, vendorId: true,
-      creditAppliedCents: true,
+      creditAppliedCents: true, paymentProvider: true,
+      paystackAttempt: { select: { amountCents: true, transactionId: true, status: true } },
       orderLines: { select: { lineTotalCents: true } },
     },
   });
@@ -69,7 +70,17 @@ export async function resolveBookingMoney(bookingId: string): Promise<BookingMon
   const merchandiseCents = booking.orderLines.reduce((sum, line) => sum + line.lineTotalCents, 0);
   // Clamped to the order: a credit larger than the order would be a data fault,
   // and the ledger must not silently absorb one.
-  const creditCents = Math.max(0, Math.min(booking.creditAppliedCents ?? 0, totalCents));
+  const settledAttempt = booking.paymentProvider === "paystack" &&
+    booking.paystackAttempt?.transactionId && booking.paystackAttempt.status === "PAID"
+    ? booking.paystackAttempt : null;
+  // Cancellation restores reserved credit; it must never rewrite what the
+  // provider actually charged on the original approved checkout.
+  if (settledAttempt && (!Number.isSafeInteger(settledAttempt.amountCents) ||
+      settledAttempt.amountCents < 0 || settledAttempt.amountCents > totalCents)) {
+    throw new Error("Persisted payment amount requires reconciliation.");
+  }
+  const creditCents = settledAttempt ? totalCents - settledAttempt.amountCents
+    : Math.max(0, Math.min(booking.creditAppliedCents ?? 0, totalCents));
   return {
     bookingId: booking.id,
     currency: booking.currency,
@@ -108,10 +119,10 @@ export function withDriverEarnings<T extends { total: number; totalCents?: numbe
 }
 
 /** Write entries, ignoring any that were already posted. */
-async function post(bookingId: string, currency: string, entries: EntryInput[]) {
+async function post(bookingId: string, currency: string, entries: EntryInput[], db: Prisma.TransactionClient | typeof prisma = prisma) {
   const usable = entries.filter((e) => e.amountCents !== 0);
   if (!usable.length) return 0;
-  const result = await prisma.ledgerEntry.createMany({
+  const result = await db.ledgerEntry.createMany({
     data: usable.map((e) => ({
       bookingId,
       currency,
@@ -139,8 +150,8 @@ async function post(bookingId: string, currency: string, entries: EntryInput[]) 
  * owed the full goods value either way — a discount the platform chose to give is
  * not a discount the merchant agreed to.
  */
-export async function postSettlement(bookingId: string) {
-  const money = await resolveBookingMoney(bookingId);
+async function postSettlementEntries(bookingId: string, tx: Prisma.TransactionClient) {
+  const money = await resolveBookingMoney(bookingId, tx);
   if (!money || money.totalCents <= 0) return 0;
 
   return post(money.bookingId, money.currency, [
@@ -173,7 +184,26 @@ export async function postSettlement(bookingId: string) {
       reference: `${money.bookingId}:transport-hold`,
       detail: "Transport fee held until the trip completes",
     },
-  ]);
+  ], tx);
+}
+
+/** Settlement/reversal share one row lock, so neither can miss the other's write. */
+async function withMoneyLock(bookingId: string, fn: (tx: Prisma.TransactionClient, paymentStatus: string) => Promise<number>) {
+  return prisma.$transaction(async tx => {
+    const rows = await tx.$queryRaw<Array<{ paymentStatus: string }>>`
+      SELECT "paymentStatus" FROM "Booking" WHERE id = ${bookingId} FOR UPDATE`;
+    if (!rows.length) return 0;
+    if (!["PAID", "REFUNDED"].includes(rows[0].paymentStatus)) throw new Error("Ledger requires a confirmed payment.");
+    return fn(tx, rows[0].paymentStatus);
+  });
+}
+
+export async function postSettlement(bookingId: string) {
+  return withMoneyLock(bookingId, async (tx, status) => {
+    const posted = await postSettlementEntries(bookingId, tx);
+    if (status === "REFUNDED") return posted + await postRefundEntries(bookingId, tx);
+    return posted;
+  });
 }
 
 /**
@@ -183,8 +213,8 @@ export async function postSettlement(bookingId: string) {
  * A collection order has no driver: the whole transport component, if any,
  * becomes platform revenue.
  */
-export async function postCompletion(bookingId: string, driverId?: string | null) {
-  const money = await resolveBookingMoney(bookingId);
+async function postCompletionEntries(bookingId: string, tx: Prisma.TransactionClient, driverId?: string | null) {
+  const money = await resolveBookingMoney(bookingId, tx);
   if (!money || money.transportCents <= 0) return 0;
 
   const rate = driverKeepRate();
@@ -214,7 +244,15 @@ export async function postCompletion(bookingId: string, driverId?: string | null
       reference: `${money.bookingId}:platform-fee`,
       detail: driverId ? "Platform share of the transport fee" : "Transport fee retained, no driver was dispatched",
     },
-  ]);
+  ], tx);
+}
+
+export async function postCompletion(bookingId: string, driverId?: string | null) {
+  return withMoneyLock(bookingId, async (tx, status) => {
+    await postSettlementEntries(bookingId, tx);
+    if (status === "REFUNDED") return postRefundEntries(bookingId, tx);
+    return postCompletionEntries(bookingId, tx, driverId);
+  });
 }
 
 /**
@@ -226,16 +264,11 @@ export async function postCompletion(bookingId: string, driverId?: string | null
  * refund is a policy decision no one has made.
  */
 export async function postFullRefundReversal(bookingId: string, detail?: string) {
-  /**
-   * Rewards follow the money, and they follow it from here.
-   *
-   * Every refund path in the platform already funnels through this function, so
-   * putting it here means a new refund path cannot forget: credit earned on the
-   * order is taken back, and credit spent on it is returned. It is deliberately
-   * after nothing and before nothing critical — a rewards failure must never
-   * prevent a refund from being recorded, so it logs and carries on, and both
-   * operations are idempotent so the next attempt completes them.
-   */
+  const reversed = await withMoneyLock(bookingId, async tx => {
+    // A crash after PAID cannot leave a refund with no base charge to reverse.
+    await postSettlementEntries(bookingId, tx);
+    return postRefundEntries(bookingId, tx, detail);
+  });
   try {
     const rewards = await import("@/lib/rewards/ledger");
     await rewards.refundRedeemedCredit(bookingId);
@@ -244,7 +277,11 @@ export async function postFullRefundReversal(bookingId: string, detail?: string)
     logError("[ledger.refund.rewards]", e, bookingId);
   }
 
-  const existing = await prisma.ledgerEntry.findMany({
+  return reversed;
+}
+
+async function postRefundEntries(bookingId: string, tx: Prisma.TransactionClient, detail?: string) {
+  const existing = await tx.ledgerEntry.findMany({
     where: { bookingId, reference: { not: { endsWith: ":reversal" } } },
     select: { entryType: true, account: true, amountCents: true, reference: true, vendorId: true, driverId: true, currency: true },
   });
@@ -258,7 +295,7 @@ export async function postFullRefundReversal(bookingId: string, detail?: string)
     vendorId: entry.vendorId,
     driverId: entry.driverId,
     detail: detail || `Reversal of ${entry.reference}`,
-  })));
+  })), tx);
 
   return reversed;
 }

@@ -25,7 +25,16 @@ const _post = async (request: Request) => {
    * question entirely.
    */
   await recordWebhookReceipt("paystack", String(event.event));
-  try { await handlePaystackWebhook(event); scheduleWhatsAppPaymentDelivery(); return NextResponse.json({received:true}); }
+  try {
+    const outcome = await handlePaystackWebhook(event);
+    // Reachability is not commerce proof. Only a matched authoritative settled
+    // charge/full refund qualifies, scoped to its own provider mode.
+    if (outcome && typeof outcome === "object" && "verified" in outcome && outcome.verified === true &&
+        "testMode" in outcome && typeof outcome.testMode === "boolean") {
+      await recordWebhookReceipt(`paystack:${outcome.testMode ? "test" : "live"}`, String(event.event));
+    }
+    scheduleWhatsAppPaymentDelivery(); return NextResponse.json({received:true});
+  }
   catch (error) {
     // Permanent mismatches are already in the operator review queue.
     if (error instanceof PaymentMismatchError) return NextResponse.json({received:true,reviewRequired:true});

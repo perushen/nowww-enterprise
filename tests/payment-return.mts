@@ -102,3 +102,12 @@ test("the failed page says so plainly and offers to pay again on the order", asy
   // checkout and reference, never straight to a new charge.
   assert.match(page, /status === "failed" && id \?[\s\S]*?href=\{`\/track\/\$\{id\}`\}[\s\S]*?Try paying again/);
 });
+
+
+test("authoritative refunded responses never become paid or pending",async()=>{
+ assert.deepEqual(await checkPayment(paystack,json({bookingId:"b1",paymentStatus:"refunded",testMode:true})),
+   {status:"refunded",id:"b1",testMode:true});
+ const booking=returnParams(new URLSearchParams("booking_id=b2"));
+ assert.equal((await checkPayment(booking,json({booking:{id:"b2",paymentStatus:"REFUNDED"}}))).status,"refunded");
+ assert.equal((await checkPayment(paystack,json({booking:{paymentStatus:"REFUNDED"}}))).status,"pending");
+});

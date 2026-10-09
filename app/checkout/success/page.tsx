@@ -10,6 +10,7 @@ import { checkPayment, returnParams, type PaymentReturn } from "@/lib/payment-re
 const TITLE: Record<PaymentReturn["status"], string> = {
   checking: "Checking your payment…",
   paid: "Payment confirmed.",
+  refunded: "Your payment was refunded.",
   pending: "Your payment is pending.",
   failed: "Your payment did not go through.",
   unverified: "Payment not confirmed.",
@@ -19,6 +20,7 @@ const TITLE: Record<PaymentReturn["status"], string> = {
 const BODY: Record<PaymentReturn["status"], string> = {
   checking: "Waiting for a verified status from the payment service.",
   paid: "Your payment has been recorded. Check your request for the latest fulfilment status.",
+  refunded: "The payment service confirmed the full refund. Check your request for the latest details.",
   pending: "We haven’t received a successful payment confirmation yet. Check your orders for updates before trying again.",
   // The provider has answered that this attempt failed or was abandoned, so
   // there is nothing to wait for. Paying again uses the same checkout.

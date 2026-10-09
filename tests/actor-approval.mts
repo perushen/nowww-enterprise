@@ -441,16 +441,19 @@ test("a merchant is gated on the merchant checklist", async () => {
   assert.equal(vendorRow.approvalStatus, "SUBMITTED");
 });
 
-test("lifting a suspension does not demand a fresh upload", async () => {
+test("lifting a suspension rechecks current documents or requires an explicit override", async () => {
   reset();
-  // Reinstating restores an approval already made on whatever evidence existed
-  // then. Demanding documents to lift a suspension would make suspension a
-  // harsher act than it is meant to be.
+  // Mutable approval snapshots cannot prove a past approval. Missing documents
+  // require the same recorded exception as a first approval.
   Object.assign(driverRow, { approvalStatus: "SUSPENDED", status: "OFFLINE" });
   (driverRow.user as Row).documents = [];
   const res = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "reinstate" }));
-  assert.equal(res.status, 200);
+  assert.equal(res.status, 409);
+  assert.equal(driverRow.approvalStatus, "SUSPENDED");
+  const restored = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "reinstate", override: true, note: "Original evidence held securely at the pilot office" }));
+  assert.equal(restored.status, 200);
   assert.equal(driverRow.approvalStatus, "APPROVED");
+  assert.match(String(driverRow.approvalNote), /APPROVED WITHOUT DOCUMENTS/);
 });
 
 test("rejecting and suspending are never blocked by missing documents", async () => {

@@ -1,7 +1,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import { evaluateDemoAcceptance, DEMO_GATES } from "../lib/demo-acceptance";
+import { evaluateDemoAcceptance, demoGatesForScope } from "../lib/demo-acceptance";
 
 // Read-only: no dotenv, credentials, database client, fixture or payment writer.
 try {
@@ -21,7 +21,7 @@ try {
   if (!response.ok) throw new Error(`Health HTTP ${response.status}`);
   const result = evaluateDemoAcceptance(manifest, await response.json());
   const root = dirname(manifestPath);
-  for (const id of DEMO_GATES) {
+  for (const id of demoGatesForScope(manifest.scope)) {
     const proof = manifest.proofs?.[id];
     let ok = false;
     try {

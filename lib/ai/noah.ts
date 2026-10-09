@@ -2,6 +2,38 @@ import { productConstraintIssue } from "@/lib/product-evidence";
 import type { CommerceProduct } from "@/lib/agent-commerce";
 import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex";
 import { budgetIssue, MEAT_WORDS, noahConstraintsFromTurns, sameMerchant } from "@/lib/noah-constraints";
+import { logEvent, newRequestId } from "@/lib/observability";
+
+export const NOAH_MODEL_TIMEOUT_MS = 8_000;
+export const NOAH_MODEL_MAX_OUTPUT_TOKENS = 2_048;
+
+/** Bound authentication + SDK work as well as the HTTP request itself. */
+export async function boundedNoahCall<T>(run: (signal: AbortSignal) => Promise<T>, timeoutMs = NOAH_MODEL_TIMEOUT_MS): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        const error = new Error("noah_timeout");
+        error.name = "NoahTimeoutError";
+        reject(error);
+      }, timeoutMs);
+    });
+    return await Promise.race([run(controller.signal), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Classifications never include provider prose, tokens, queries or credentials. */
+export function noahProviderFailure(error: unknown): string {
+  if (error instanceof Error && (error.name === "NoahTimeoutError" || error.name === "TimeoutError" || error.name === "AbortError")) return "timeout";
+  const status = error && typeof error === "object" && "status" in error ? (error as { status?: unknown }).status : undefined;
+  if (status === 401 || status === 403) return "provider_auth";
+  if (status === 429) return "provider_rate_limit";
+  return "provider_failure";
+}
 
 /**
  * Noah's reasoning, on Vertex AI.
@@ -302,7 +334,7 @@ export async function proposeFromCatalogue(
     .slice(-6);
 
   try {
-    const response = await getVertexClient().models.generateContent({
+    const response = await boundedNoahCall(signal => getVertexClient().models.generateContent({
       model: VERTEX_MODEL,
       contents:
         "CATALOGUE:\n" +
@@ -311,11 +343,14 @@ export async function proposeFromCatalogue(
         "\n\nCUSTOMER:\n" +
         conversation.join("\n"),
       config: {
+        abortSignal: signal,
+        httpOptions: { timeout: NOAH_MODEL_TIMEOUT_MS, retryOptions: { attempts: 1 } },
+        maxOutputTokens: NOAH_MODEL_MAX_OUTPUT_TOKENS,
         systemInstruction: SYSTEM,
         temperature: 0.2,
         responseMimeType: "application/json",
       },
-    });
+    }));
 
     const proposal = parseProposal(response.text ?? "");
     if (!proposal) return null;
@@ -356,8 +391,7 @@ export async function proposeFromCatalogue(
       products: single.slice(0, 12),
     };
   } catch (err) {
-    // A provider error can name the project and the missing grant.
-    console.error("[noah.vertex]", err instanceof Error ? err.message : "request failed");
+    logEvent("warn", "noah_provider_failed", { requestId: newRequestId(), route: "/api/agent/order", reason: noahProviderFailure(err) });
     return null;
   }
 }

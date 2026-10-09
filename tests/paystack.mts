@@ -15,6 +15,8 @@ type Args = { where: Row; data: Row; include: Row; create: Row; update: Row };
 let booking: Row, attempt: Row | null, transaction: Row & { reference: string }, refund: Row;
 let calls: Array<{path:string;body?:Row}>, events: Row[], ledger: Row[];
 let verifyFailure = false, refundTimeout = false, cancelDuringVerification = false;
+let heartbeats: Row[] = [];
+let failLedgerWrites=false;
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key,value]) => {
     if(key === "OR") return (value as Row[]).some((x)=>matches(row,x));
@@ -22,13 +24,15 @@ function matches(row: Row, where: Row): boolean {
       const op = value as Row;
       if(op.in) return (op.in as unknown[]).includes(row[key]);
       if(op.notIn) return !(op.notIn as unknown[]).includes(row[key]);
+      if("not" in op) return row[key] !== op.not;
     }
     return row[key] === value;
   });
 }
 const db: Row = {
+ opsHeartbeat: { upsert: async({where,create,update}:Args)=>{const old=heartbeats.find(e=>e.name===where.name);if(old)Object.assign(old,update);else heartbeats.push(create);return old||create;} },
  booking: {
-  findUnique: async()=>structuredClone(booking),
+  findUnique: async()=>({...structuredClone(booking),paystackAttempt:structuredClone(attempt)}),
   updateMany: async({where,data}:Args)=>{if(!matches(booking,where))return {count:0};Object.assign(booking,data);return {count:1};},
  },
  paystackAttempt: {
@@ -37,15 +41,16 @@ const db: Row = {
   update:async({data}:Args)=>{Object.assign(attempt!,data);return structuredClone(attempt);},
   updateMany:async({where,data}:Args)=>{if(!attempt||!matches(attempt,where))return {count:0};Object.assign(attempt,data);return {count:1};},
  },
- paymentEvent:{updateMany:async({where,data}:Args)=>{const found=events.filter(e=>matches(e,where));found.forEach(e=>Object.assign(e,data));return {count:found.length};},upsert:async({where,create,update}:Args)=>{const old=events.find(e=>e.providerEventId===where.providerEventId);if(old)Object.assign(old,update);else events.push(create);return old||create;}},
+ paymentEvent:{findUnique:async({where}:Args)=>events.find(e=>e.providerEventId===where.providerEventId)||null,updateMany:async({where,data}:Args)=>{const found=events.filter(e=>matches(e,where));found.forEach(e=>Object.assign(e,data));return {count:found.length};},upsert:async({where,create,update}:Args)=>{const old=events.find(e=>e.providerEventId===where.providerEventId);if(old)Object.assign(old,update);else events.push(create);return old||create;}},
  bookingEvent:{create:async()=>({})},
- ledgerEntry:{findMany:async()=>[],createMany:async({data}:Args)=>{const rows=data as unknown as Row[];ledger.push(...rows);return {count:rows.length};}},
+ ledgerEntry:{findMany:async({where}:Args)=>structuredClone(ledger.filter(e=>!(where?.reference as {not?:{endsWith?:string}})?.not?.endsWith || !String(e.reference).endsWith((where.reference as {not:{endsWith:string}}).not.endsWith))),createMany:async({data}:Args)=>{if(failLedgerWrites)throw new Error("synthetic ledger outage");const rows=(data as unknown as Row[]).filter(e=>!ledger.some(old=>old.reference===e.reference));ledger.push(...rows);return {count:rows.length};}},
  user:{findUnique:async()=>({id:"customer",email:"buyer@example.invalid",name:"Buyer",phone:"+27821111111",role:"USER"})},
  vendor:{findUnique:async()=>null},
  notification:{create:async()=>({id:"notice"})},
  pushDevice:{findMany:async()=>[]},
  driver:{findMany:async()=>[]},
 };
+db.$queryRaw=async()=>[{paymentStatus:booking.paymentStatus}];
 db.$transaction=async(fn: (db:Row)=>unknown)=>fn(db);
 Object.assign(globalThis,{prisma:db});
 globalThis.fetch=(async(input: string|URL|Request,init?:RequestInit)=>{
@@ -72,7 +77,7 @@ beforeEach(()=>{
  Object.assign(process.env,{NODE_ENV:"test",ENTERPRISE_DEMO:"true",PAYMENT_PROVIDER:"paystack",PAYSTACK_SECRET_KEY:"sk_test_isolated",PAYSTACK_LIVE_ENABLED:"false",NEXT_PUBLIC_APP_URL:"https://nowww.co.za"});
  delete process.env.NEXT_PUBLIC_SUPABASE_URL;delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;delete process.env.VERCEL_ENV;
  booking={id:"booking",userId:"customer",type:"GROCERY",status:"PENDING",paymentStatus:"UNPAID",paymentProvider:null,stripeSessionId:null,stripePaymentIntentId:null,total:170,totalCents:17000,currency:"zar",vendor:null,vendorId:null,user:{email:"buyer@example.invalid"},orderLines:[],aiAgentLog:{},dispatchReady:false};
- attempt=null;calls=[];events=[];ledger=[];verifyFailure=false;refundTimeout=false;cancelDuringVerification=false;
+ attempt=null;calls=[];events=[];ledger=[];heartbeats=[];failLedgerWrites=false;verifyFailure=false;refundTimeout=false;cancelDuringVerification=false;
  transaction={id:123,reference:payments.paystackReference("booking","test"),status:"success",amount:17000,currency:"ZAR",domain:"test",metadata:{bookingId:"booking",userId:"customer"}};
  refund={id:456,transaction:123,status:"pending",amount:17000,currency:"ZAR",domain:"test"};
 });
@@ -164,4 +169,54 @@ test("checkout navigation accepts only the matching provider's secure domain",()
 test("cancellation during provider verification also triggers a refund",async()=>{
  await payments.createPaystackCheckout("booking");cancelDuringVerification=true;refund.status="processed";
  await payments.confirmPaystackPayment(String(transaction.reference));assert.equal(booking.status,"CANCELLED");assert.equal(booking.paymentStatus,"REFUNDED");
+});
+
+
+test("refunded confirmation and its replay never say paid; an unbacked flag is refused",async()=>{
+ await payments.createPaystackCheckout("booking");await payments.confirmPaystackPayment(transaction.reference);
+ refund.status="processed";await payments.requestPaystackRefund("booking");transaction.status="reversed";
+ assert.equal((await payments.confirmPaystackPayment(transaction.reference)).paymentStatus,"refunded");
+ const before=calls.length;assert.equal((await payments.confirmPaystackPayment(transaction.reference)).paymentStatus,"refunded");
+ assert.equal(calls.length,before,"persisted provider proof is enough; do not initiate a payment");
+ events=[];await assert.rejects(payments.confirmPaystackPayment(transaction.reference),/requires provider reconciliation/);
+});
+
+test("a stale pending refund observation cannot downgrade processed proof",async()=>{
+ await payments.createPaystackCheckout("booking");await payments.confirmPaystackPayment(transaction.reference);
+ refund.status="processed";await payments.requestPaystackRefund("booking");
+ const settled=structuredClone(attempt!);refund.status="pending";
+ assert.equal(await payments.reconcilePaystackRefund(settled as never,refund as never),false);
+ assert.equal(attempt!.refundStatus,"processed");
+ assert.equal(events.find(e=>e.providerEventId===`paystack:refund:${refund.id}`)?.status,"PROCESSED");
+ assert.equal((await payments.confirmPaystackPayment(transaction.reference)).paymentStatus,"refunded");
+});
+
+test("payment proof heartbeat is mode-scoped and excludes unknown, pending and mismatched signed events",async()=>{
+ const deliver=async(event:Row)=>{const body=JSON.stringify(event);return webhook.POST(new Request("http://localhost/api/webhooks/paystack",{
+ method:"POST",headers:{"x-paystack-signature":createHmac("sha512",process.env.PAYSTACK_SECRET_KEY!).update(body).digest("hex")},body}));};
+ await deliver({event:"unknown.event",data:{}});
+ assert.ok(heartbeats.some(h=>h.name==="webhook:paystack"));
+ assert.equal(heartbeats.some(h=>h.name==="webhook:paystack:test"),false);
+ await payments.createPaystackCheckout("booking");transaction.status="pending";
+ await deliver({event:"charge.success",data:{reference:transaction.reference}});
+ assert.equal(heartbeats.some(h=>h.name==="webhook:paystack:test"),false);
+ transaction.status="success";transaction.amount=1;
+ await deliver({event:"charge.success",data:{reference:transaction.reference}});
+ assert.equal(heartbeats.some(h=>h.name==="webhook:paystack:test"),false);
+ events=[];transaction.amount=17000;await deliver({event:"charge.success",data:{reference:transaction.reference}});
+ assert.ok(heartbeats.some(h=>h.name==="webhook:paystack:test"));
+ assert.equal(heartbeats.some(h=>h.name==="webhook:paystack:live"),false);
+});
+
+
+test("payment fact survives a ledger outage; a verified replay repairs it before proof is acknowledged",async()=>{
+ await payments.createPaystackCheckout("booking");failLedgerWrites=true;
+ await assert.rejects(payments.confirmPaystackPayment(transaction.reference),/synthetic ledger outage/);
+ assert.equal(booking.paymentStatus,"PAID","real provider fact survives accounting failure");
+ assert.equal(ledger.length,0);assert.equal(events.some(e=>e.type==="charge.success"&&e.status==="PROCESSED"),false);
+ failLedgerWrites=false;
+ assert.equal((await payments.confirmPaystackPayment(transaction.reference)).paymentStatus,"paid");
+ assert.equal(ledger.filter(e=>e.entryType==="CHARGE").length,1);
+ assert.equal(events.filter(e=>e.type==="charge.success"&&e.status==="PROCESSED").length,1);
+ const count=ledger.length;await payments.confirmPaystackPayment(transaction.reference);assert.equal(ledger.length,count);
 });

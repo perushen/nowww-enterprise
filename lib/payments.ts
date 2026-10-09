@@ -59,7 +59,15 @@ export async function markBookingPaid(opts: {
       : null;
     if (!vendor?.proposalOnly) throw new Error("Proposal settlement is only available to a proposal merchant");
   }
-  if (["PAID", "REFUNDED"].includes(booking.paymentStatus)) return booking;
+  if (["PAID", "REFUNDED"].includes(booking.paymentStatus)) {
+    // A payment-state commit may outlive a crashed ledger/fanout. Repair only
+    // idempotent accounting here; never duplicate customer notifications.
+    if (opts.mode !== "proposal") {
+      const { postSettlement } = await import("@/lib/ledger");
+      await postSettlement(booking.id);
+    }
+    return booking;
+  }
 
   const result = await prisma.booking.updateMany({
     where: { id: opts.bookingId, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] } },
@@ -90,10 +98,17 @@ export async function markBookingPaid(opts: {
   });
 
   const updated = await prisma.booking.findUnique({ where: { id: opts.bookingId } });
-  if (!updated || result.count === 0) return updated;
+  if (!updated) return null;
+  if (result.count === 0) {
+    if (opts.mode !== "proposal" && ["PAID", "REFUNDED"].includes(updated.paymentStatus)) {
+      const { postSettlement } = await import("@/lib/ledger");
+      await postSettlement(updated.id);
+    }
+    return updated;
+  }
 
-  // Money arrived, so it must be accounted for. A ledger failure is logged and
-  // surfaced by reconciliation rather than allowed to undo a real payment.
+  // Money arrived, so it must be accounted for. Preserve the real payment fact
+  // if accounting fails, but return a retryable error so the replay repairs it.
   //
   // A proposal is the exception: no card was charged, nothing is owed to a
   // merchant or a driver, and posting it would put invented money in the books.
@@ -103,6 +118,9 @@ export async function markBookingPaid(opts: {
       await postSettlement(updated.id);
     } catch (e) {
       logError("[markBookingPaid.ledger]", e);
+      // PAID records the real provider fact; retry must repair the ledger before
+      // the callback/webhook can claim successful reconciliation.
+      throw e;
     }
   }
 

@@ -41,6 +41,7 @@ async function booking() {
 
 test("concurrent settlement, completion, and refund retries retain one balanced set of entries", async () => {
   const row = await booking();
+  await prisma.booking.update({ where: { id: row.id }, data: { paymentStatus: "PAID" } });
   const settled = await Promise.all(Array.from({ length: 12 }, () => ledger.postSettlement(row.id)));
   assert.equal(settled.reduce((a, b) => a + b, 0), 3);
   assert.equal(await prisma.ledgerEntry.count({ where: { bookingId: row.id } }), 3);

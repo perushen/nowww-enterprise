@@ -210,6 +210,30 @@
       "reviewedBy": null,
       "artifactRef": null,
       "sha256": null
+    },
+    "merchant_rejection_refund": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "dispatch_delivery_exception": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
+    },
+    "backup_restore": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
     }
   }
 }
