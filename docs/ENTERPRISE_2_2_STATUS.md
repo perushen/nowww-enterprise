@@ -4,6 +4,8 @@ Updated 9 October 2026. Review branch: codex/noah-constraints-2-2, PR #34. This 
 
 Latest demo work: docs/END_TO_END_DEMO.md defines the full customer/merchant/General/support/finance rehearsal and TRL 6/7 evidence boundaries. npm run demo:acceptance checks fresh environment health, matching deployed candidate/order/payment amounts, complete required ingredients, current reviewed evidence and local artifact integrity. It is read-only and never certifies TRL or approves release. The template starts unverified. The signature PostgreSQL integration case composes the recipe/cart/signed-approval/inventory chain using explicitly local fixtures and leaves payment UNPAID. Actual provider/device/merchant and multilingual/voice/research proof remains mandatory.
 
+The demo increment at a684d544 passed the real PostgreSQL CI job, including its new signature test, and mobile checks. The security follow-up pins Next.js and its lint config to stable 16.4.0. Registry audit now reports zero critical findings; remaining high/moderate findings still require reachability review and remediation. See docs/DEMO_SECURITY_REVIEW.md. This does not patch production or satisfy the security acceptance gate.
+
 CI at head 987d79cc: mobile and PostgreSQL jobs passed; web lint failed because checkout hydration referenced setError before its hook declaration. The follow-up moves the effect below state declarations and reruns verification. Fresh production health at 2026-10-09T04:15:52.751Z remains blocked: no signed Paystack proof, recovery 105 minutes old despite the old health threshold, stale push scheduler and one failed WhatsApp reply. The candidate is not deployed. TRL 6–7 is NOT established.
 
 ## Evidence and traceability
