@@ -1,17 +1,21 @@
 # Enterprise 2.2 / Noah Section 17 — implementation and acceptance
 
-Updated 8 October 2026. Review branch: codex/noah-constraints-2-2, PR #34. This is a release candidate, not a completed production solution. Production has not been changed by this increment.
+Updated 9 October 2026. Review branch: codex/noah-constraints-2-2, PR #34. This is a release candidate, not a completed production solution. Production has not been changed by this increment.
+
+Latest demo work: docs/END_TO_END_DEMO.md defines the full customer/merchant/General/support/finance rehearsal and TRL 6/7 evidence boundaries. npm run demo:acceptance checks fresh environment health, matching deployed candidate/order/payment amounts, complete required ingredients, current reviewed evidence and local artifact integrity. It is read-only and never certifies TRL or approves release. The template starts unverified. The signature PostgreSQL integration case composes the recipe/cart/signed-approval/inventory chain using explicitly local fixtures and leaves payment UNPAID. Actual provider/device/merchant and multilingual/voice/research proof remains mandatory.
+
+CI at head 987d79cc: mobile and PostgreSQL jobs passed; web lint failed because checkout hydration referenced setError before its hook declaration. The follow-up moves the effect below state declarations and reruns verification. Fresh production health at 2026-10-09T04:15:52.751Z remains blocked: no signed Paystack proof, recovery 105 minutes old despite the old health threshold, stale push scheduler and one failed WhatsApp reply. The candidate is not deployed. TRL 6–7 is NOT established.
 
 ## Evidence and traceability
 
 | ID | Observable behaviour | State | Evidence / environment | Remaining gate |
 | --- | --- | --- | --- | --- |
-| CORE-001 | Signed quote, immutable lines and idempotent order confirmation | PARTIAL | Unit/WhatsApp tests; existing provider compensation tests; new Postgres confirmation race suite | CI transaction proof and authorised provider rehearsal |
-| CORE-002 | Counted inventory is held atomically; unpaid expiry releases once | PARTIAL | Additive InventoryHold migration; row locks, counted decrements and rollback; tests/integration/cart-inventory-postgres.mts | Real Postgres CI and merchant stock operating agreement |
+| CORE-001 | Signed quote, immutable lines and idempotent order confirmation | PARTIAL | Unit/WhatsApp tests; existing provider compensation tests; Postgres confirmation race suite passed CI | Authorised provider rehearsal |
+| CORE-002 | Counted inventory is held atomically; unpaid expiry releases once | PARTIAL | Additive InventoryHold migration; row locks, counted decrements and rollback; tests/integration/cart-inventory-postgres.mts passed CI | Merchant stock operating agreement and staged migration |
 | NOAH-001 | Merchant/budget/dietary constraints survive follow-ups | VERIFIED | Local pure engine/channel tests and N17 parser benchmarks | Native language evaluation remains unverified |
 | NOAH-002 | Dietary selection requires current product-specific evidence | VERIFIED | Local negative cases for names, expired/revoked records, vegan/vegetarian, allergen exclusions and unspecified allergies | Authorised operator must review actual sources; fixtures are not certification |
-| NOAH-003 | Shared cart versions reject stale web/WhatsApp edits and quotes | PARTIAL | Canonical owned CommerceCart; CAS edits; strict owner route tests; signed cartVersion; Postgres race tests added | CI, staged migration and browser/device rehearsal |
-| NOAH-004 | Full-cart budget includes quoted fees and earlier confirmed orders | PARTIAL | Integer-cent cart validator; per-merchant consumption retains remaining items and cumulative commitment | Postgres CI and actual multi-merchant fee/serviceability data |
+| NOAH-003 | Shared cart versions reject stale web/WhatsApp edits and quotes | PARTIAL | Canonical owned CommerceCart; CAS edits; strict owner route tests; signed cartVersion; Postgres race tests passed CI | Staged migration and browser/device rehearsal |
+| NOAH-004 | Full-cart budget includes quoted fees and earlier confirmed orders | PARTIAL | Integer-cent cart validator; per-merchant consumption retains remaining items and cumulative commitment; Postgres CI passed | Actual multi-merchant fee/serviceability data |
 | NOAH-005 | Truthful customer progress and complete pack quantities | VERIFIED | Removed timer-based stage claims; known inadequate stock or >20 packs produces a visible gap; batch cart addition validates before local mutation | No streamed server stages are claimed; verify actual inventory feed |
 | NOAH-006 | Licensed bounded Google research feeds sourced recommendations only | MISSING | Current engine labels recipe knowledge as not checked on the web | Licensed provider scope/budget, isolated adapter, source attribution and injection tests |
 | LANG-001 | English/Afrikaans/isiZulu text/voice and code-switching preserve critical meaning | PARTIAL | Bounded English parser and model fallback exist; 10 native-review benchmark requests defined | Consent-based speech flow, typed multilingual extraction and native-speaker evaluation |

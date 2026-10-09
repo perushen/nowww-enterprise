@@ -35,7 +35,6 @@ function ReviewRequest() {
   const cart = useSession((s) => s.cart);
   const location = useSession((s) => s.location);
   const setProfile = useSession((s) => s.setProfile);
-  useEffect(() => { void useSession.getState().hydrateCart().catch(error => setError(error instanceof Error ? error.message : "Your shared basket could not load.")); }, []);
 
   const [fulfillment, setFulfillment] = useState<"delivery" | "collection">(search.get("fulfillment") === "collection" ? "collection" : "delivery");
   // A null draft follows the persisted Explore location, including hydration.
@@ -51,6 +50,8 @@ function ReviewRequest() {
   const [error, setError] = useState("");
   const [signIn, setSignIn] = useState(false);
   const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+
+  useEffect(() => { void useSession.getState().hydrateCart().catch(error => setError(error instanceof Error ? error.message : "Your shared basket could not load.")); }, []);
 
   const items = cart.map((line) => ({ productId: line.id, quantity: line.qty }));
   const ownSubtotal = cart.reduce((sum, line) => sum + line.price * line.qty, 0);

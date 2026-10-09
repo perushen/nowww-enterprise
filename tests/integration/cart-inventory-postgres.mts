@@ -125,3 +125,38 @@ test("database bounds reject negative counted stock and invalid reservation stat
   const booking = await prisma.booking.create({ data: { userId: f.users[0], type: "GROCERY", total: 20, totalCents: 2000 } });
   await assert.rejects(prisma.inventoryHold.create({ data: { bookingId: booking.id, items: [], status: "INVENTED", expiresAt: new Date() } }));
 }));
+
+test("signature curry composes catalogue planning, edited shared cart, signed approval, immutable lines and replay-safe stock against PostgreSQL", async () => fixture(async f => {
+  // These are deliberately fabricated LOCAL CI products, never merchant/provider proof.
+  const names = ["Potatoes 2kg", "Onions 1kg", "Tomatoes 1kg", "Ginger and garlic 100g", "Curry masala 100g",
+    "Garam masala 100g", "Curry leaves 1 pack", "Sunflower oil 750ml", "White rice 1kg", "Dhania 1 bunch"];
+  await prisma.product.createMany({ data: names.map(name => ({ vendorId: f.vendor, name, category: "grocery", price: 10,
+    stockRemaining: 20, dietaryEvidence: reviewedHalalEvidence })) });
+  const products = await prisma.product.findMany({ where: { vendorId: f.vendor } });
+  const { buildMealPlan, readMealRequest, readMealFollowUp } = await import("../../lib/meal-plans");
+  const { signQuote, verifyQuote } = await import("../../lib/agent-commerce");
+  const catalogue = await commerceSelection(products.map(p => p.id));
+  const request = "Noah, get me everything for a halal mutton curry for eight people.";
+  const initial = buildMealPlan(readMealRequest(request)!, catalogue);
+  assert.equal(initial.people, 8); assert.equal(initial.missing.length, 0);
+  assert.equal(initial.stores.length, 1); assert.ok(initial.method?.includes("For 8"));
+  assert.equal(initial.stores[0].items.find(i => i.productId === f.product)?.quantity, 2);
+  const revised = buildMealPlan(readMealFollowUp("Actually make it for four", [request])!, catalogue);
+  assert.equal(revised.people, 4); assert.equal(revised.missing.length, 0);
+  assert.equal(revised.stores[0].items.find(i => i.productId === f.product)?.quantity, 1);
+  const items = initial.stores.flatMap(store => store.items.map(i => ({ productId: i.productId, quantity: i.quantity })));
+  const cart = await writeCart(f.users[0], 0, items, { constraints: { dietary: { halal: true }, budget: { currency: "ZAR", maximumCents: 20000, inclusive: true } } });
+  const quoted = await prepareQuote(cart.userId, items, undefined, cart.version);
+  const token = signQuote(quoted);
+  assert.equal(await prisma.booking.count({ where: { userId: cart.userId } }), 0, "Planning, cart edits and signed quotation do not place orders");
+  assert.throws(() => verifyQuote(token, f.users[1]), /quote|basket|review/i);
+  const approved = verifyQuote(token, cart.userId);
+  const booking = await confirmQuote(approved);
+  assert.equal((await confirmQuote(approved)).id, booking.id);
+  assert.equal(booking.totalCents, items.reduce((total, i) => total + catalogue.find(p => p.id === i.productId)!.priceCents * i.quantity, 0));
+  assert.equal(booking.paymentStatus, "UNPAID", "Order confirmation must not invent payment success");
+  assert.equal(await prisma.orderLine.count({ where: { bookingId: booking.id } }), items.length);
+  assert.deepEqual((await readCart(cart.userId)).items, []);
+  assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: f.product } })).stockRemaining, 18);
+  assert.equal(await prisma.inventoryHold.count({ where: { bookingId: booking.id } }), 1);
+}, 20));
