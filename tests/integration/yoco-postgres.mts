@@ -28,7 +28,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   return new Response(JSON.stringify(responses.get(key)), { status: 200 });
 }) as typeof fetch;
 
-async function fixture(run: (f: { bookingId: string; userId: string; vendorId: string }) => Promise<void>) {
+async function fixture(run: (f: { bookingId: string; userId: string; otherUserId: string; vendorId: string }) => Promise<void>) {
   const users = [randomUUID(), randomUUID()]; let vendorId = "", bookingId = "";
   try {
     await prisma.user.createMany({ data: users.map(id => ({ id, name: "Isolated payment CI", email: id + "@example.invalid", phone: "ci-" + id })) });
@@ -37,7 +37,7 @@ async function fixture(run: (f: { bookingId: string; userId: string; vendorId: s
     const booking = await prisma.booking.create({ data: { userId: users[0], vendorId, type: "GROCERY", total: 170, totalCents: 17000, fulfillment: "collection",
       orderLines: { create: { vendorId, nameSnapshot: "Isolated basket", unitCents: 17000, lineTotalCents: 17000, quantity: 1 } } } });
     bookingId = booking.id;
-    await run({ bookingId, userId: users[0], vendorId });
+    await run({ bookingId, userId: users[0], otherUserId: users[1], vendorId });
   } finally {
     if (bookingId) {
       await prisma.paymentEvent.deleteMany({ where: { bookingId } });
@@ -99,7 +99,7 @@ test("Yoco success return requires ownership and stored signed proof, with autho
   const req = () => new Request(`https://nowww.co.za/api/checkout/yoco/confirm?booking_id=${f.bookingId}`, { headers: { "x-nowww-user-id": f.userId } });
   assert.equal((await (await GET(req())).json()).paymentStatus, "pending");
   assert.equal((await GET(new Request(req().url))).status, 401);
-  assert.equal((await GET(new Request(req().url, { headers: { "x-nowww-user-id": "other" } }))).status, 404);
+  assert.equal((await GET(new Request(req().url, { headers: { "x-nowww-user-id": f.otherUserId } }))).status, 404);
   await POST(signed(await event(f.bookingId)));
   const result = await (await GET(req())).json(); assert.equal(result.paymentStatus, "paid"); assert.equal(result.testMode, true);
 }));

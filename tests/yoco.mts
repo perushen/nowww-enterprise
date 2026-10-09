@@ -6,6 +6,7 @@ type Row = Record<string, unknown>;
 type Args = { where: Row; data: Row; include?: Row; select?: Row; create: Row; update: Row };
 let booking: Row, attempt: Row | null, events: Row[], ledger: Row[], heartbeat: Row[];
 let calls: { path: string; body: Row; key: string }[], timeout: boolean, patch: Row, beforeClaim: (() => void) | null;
+let duplicateEvent: boolean;
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key, value]) => {
     if (key === "OR") return (value as Row[]).some(w => matches(row, w));
@@ -33,7 +34,8 @@ const db: Row = {
     updateMany: async ({ where, data }: Args) => { if (!attempt || !matches(attempt, where)) return { count: 0 }; Object.assign(attempt, data); return { count: 1 }; },
   },
   paymentEvent: {
-    upsert: async ({ where, create, update }: Args) => { let row = events.find(e => e.providerEventId === where.providerEventId); if (row) Object.assign(row, update); else { row = { status: "RECEIVED", ...create }; events.push(row); } return structuredClone(row); },
+    upsert: async ({ where, create, update }: Args) => { if (duplicateEvent) { duplicateEvent = false; throw Object.assign(Error("Concurrent insert"), { code: "P2002" }); } let row = events.find(e => e.providerEventId === where.providerEventId); if (row) Object.assign(row, update); else { row = { status: "RECEIVED", ...create }; events.push(row); } return structuredClone(row); },
+    findUnique: async ({ where }: Args) => structuredClone(events.find(e => e.providerEventId === where.providerEventId) ?? null),
     update: async ({ where, data }: Args) => { const row = events.find(e => matches(e, where)); assert.ok(row); Object.assign(row, data); return row; },
     updateMany: async ({ where, data }: Args) => { const rows = events.filter(e => matches(e, where)); rows.forEach(e => Object.assign(e, data)); return { count: rows.length }; },
   },
@@ -64,6 +66,8 @@ const payments = await import("../lib/yoco-payments");
 const webhook = await import("../app/api/webhooks/yoco/route");
 const confirm = await import("../app/api/checkout/yoco/confirm/route");
 const forwarding = await import("../app/pay/yoco/[token]/route");
+const checkoutRoute = await import("../app/api/checkout/route");
+const { whatsappPaymentLink } = await import("../lib/messaging/whatsapp-payment");
 const env = await import("../lib/env");
 const { safeCheckoutUrl } = await import("../lib/checkout-url");
 const { paidInTestMode } = await import("../lib/payouts");
@@ -73,7 +77,7 @@ beforeEach(() => {
   Object.assign(process.env, { NODE_ENV: "test", ENTERPRISE_DEMO: "true", PAYMENT_PROVIDER: "yoco", YOCO_SECRET_KEY: "sk_test_isolated", YOCO_WEBHOOK_SECRET: secret, YOCO_LIVE_ENABLED: "false", NEXT_PUBLIC_APP_URL: "https://nowww.co.za" });
   delete process.env.NEXT_PUBLIC_SUPABASE_URL; delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; delete process.env.VERCEL_ENV;
   booking = { id: "booking", userId: "customer", type: "GROCERY", status: "PENDING", paymentStatus: "UNPAID", paymentProvider: null, stripeSessionId: null, stripePaymentIntentId: null, total: 170, totalCents: 17000, creditAppliedCents: 0, currency: "zar", vendor: null, vendorId: null, orderLines: [], aiAgentLog: {}, dispatchReady: false };
-  attempt = null; calls = []; events = []; ledger = []; heartbeat = []; timeout = false; patch = {}; beforeClaim = null;
+  attempt = null; calls = []; events = []; ledger = []; heartbeat = []; timeout = false; patch = {}; beforeClaim = null; duplicateEvent = false;
 });
 const event = (type = "payment.succeeded", overrides: Row = {}) => api.readYocoEvent({ id: "evt_" + type.replace(".", "_"), type, payload: {
   id: type.startsWith("refund") ? "rfd_test" : "pmt_test", amount: 17000, currency: "ZAR", mode: attempt?.mode || "test", status: type.endsWith("succeeded") ? "succeeded" : "failed", type: type.startsWith("refund") ? "refund" : "payment", metadata: { checkoutId: "ch_test", nowwwRequestKey: attempt?.requestKey }, ...overrides,
@@ -249,5 +253,30 @@ test("Yoco event validation protects schema boundaries and never retains payment
   for (const overrides of [{ amount: 1.2 }, { amount: -1 }, { mode: "unknown" }, { id: "../bad" }, { status: "pending" }, { currency: "zar" }]) assert.throws(() => event("payment.succeeded", overrides));
   const value = api.readYocoEvent(rawEvent())!; assert.deepEqual(Object.keys(value.payload).sort(), ["amount", "checkoutId", "currency", "id", "mode", "status", "type"].sort());
   assert.equal(api.readYocoEvent({ type: "unknown.event" }), null);
+});
+
+test("the actual checkout route and linked WhatsApp reuse the same Yoco attempt and enforce ownership", async () => {
+  const req = (owner: string) => new Request("https://nowww.co.za/api/checkout", { method: "POST", headers: { "content-type": "application/json", "x-nowww-user-id": owner }, body: JSON.stringify({ bookingId: "booking", provider: "auto" }) });
+  booking.userId = "another_customer"; assert.equal((await checkoutRoute.POST(req("customer"))).status, 404); assert.equal(calls.length, 0);
+  booking.userId = "customer";
+  const response = await checkoutRoute.POST(req("customer")); assert.equal(response.status, 200); const opened = await response.json();
+  assert.equal(opened.provider, "yoco");
+  const linked = await whatsappPaymentLink("customer", "booking"); assert.equal(linked.paid, false);
+  if (!linked.paid) assert.equal(linked.url, opened.url);
+  await assert.rejects(whatsappPaymentLink("another_customer", "booking"), /unavailable/); assert.equal(calls.length, 1);
+});
+
+test("manual booking flags without signed attempt proof cannot claim payment or refund", async () => {
+  await payments.createYocoCheckout("booking");
+  const req = new Request("https://nowww.co.za/api/checkout/yoco/confirm?booking_id=booking", { headers: { "x-nowww-user-id": "customer" } });
+  for (const state of ["PAID", "REFUNDED", "FAILED"]) {
+    booking.paymentStatus = state; assert.equal((await (await confirm.GET(req)).json()).paymentStatus, "pending");
+  }
+});
+
+test("a concurrent receipt insert reads the unique-index winner and does not fail a valid replay", async () => {
+  await payments.createYocoCheckout("booking"); await payments.handleYocoWebhook(event()); const count = ledger.length;
+  duplicateEvent = true; await payments.handleYocoWebhook(event());
+  assert.equal(booking.paymentStatus, "PAID"); assert.equal(ledger.length, count);
 });
 

@@ -112,12 +112,22 @@ export async function handleYocoWebhook(event: YocoEvent) {
     return { ignored: true };
   }
   const providerEventId = `yoco:${event.id}`;
-  const receipt = await prisma.paymentEvent.upsert({ where: { providerEventId }, create: {
-    provider: "yoco", providerEventId, bookingId: attempt.bookingId, type: event.type, sessionId: event.payload.checkoutId,
-    paymentIntentId: event.payload.id, amountCents: event.payload.amount, currency: event.payload.currency.toLowerCase(),
-  }, update: {} });
+  let receipt;
   try {
-    if (receipt.bookingId !== attempt.bookingId || receipt.type !== event.type || receipt.paymentIntentId !== event.payload.id ||
+    receipt = await prisma.paymentEvent.upsert({ where: { providerEventId }, create: {
+      provider: "yoco", providerEventId, bookingId: attempt.bookingId, type: event.type, sessionId: event.payload.checkoutId,
+      paymentIntentId: event.payload.id, amountCents: event.payload.amount, currency: event.payload.currency.toLowerCase(),
+    }, update: {} });
+  } catch (error) {
+    // Prisma can emulate an empty-update upsert with a read then insert.
+    // Concurrent copies then hit the unique index: read the winner rather
+    // than fail a correctly signed delivery. Other database failures retry.
+    if (!duplicate(error)) throw error;
+    receipt = await prisma.paymentEvent.findUnique({ where: { providerEventId } });
+    if (!receipt) throw error;
+  }
+  try {
+    if (receipt.provider !== "yoco" || receipt.bookingId !== attempt.bookingId || receipt.type !== event.type || receipt.paymentIntentId !== event.payload.id ||
         receipt.amountCents !== event.payload.amount || receipt.currency !== event.payload.currency.toLowerCase()) throw new PaymentMismatchError("Yoco event ID was reused with different data.");
     const original = await prisma.booking.findUniqueOrThrow({ where: { id: attempt.bookingId } });
     validateYocoPayment(event, attempt, original);

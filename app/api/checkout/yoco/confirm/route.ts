@@ -14,6 +14,6 @@ export async function GET(request: Request) {
   const attempt = await prisma.yocoAttempt.findUnique({ where: { bookingId }, include: { booking: true } });
   if (!attempt || attempt.booking.userId !== identity.userId || attempt.booking.paymentProvider !== "yoco") return NextResponse.json({ error: "Payment not found" }, { status: 404 });
   const status = attempt.booking.paymentStatus;
-  return NextResponse.json({ bookingId, paymentStatus: status === "PAID" && attempt.paymentId && attempt.status === "PAID" ? "paid" : status === "FAILED" ? "failed" : status === "REFUNDED" ? "refunded" : "pending",
+  return NextResponse.json({ bookingId, paymentStatus: status === "PAID" && attempt.paymentId && attempt.status === "PAID" ? "paid" : status === "FAILED" && attempt.status === "FAILED" ? "failed" : status === "REFUNDED" && attempt.refundId && attempt.refundStatus === "succeeded" && attempt.status === "REFUNDED" ? "refunded" : "pending",
     testMode: attempt.mode === "test" }, { headers: { "Cache-Control": "no-store" } });
 }
