@@ -43,12 +43,3 @@ test("test payments and unresolved WhatsApp actions fail the live pilot check", 
 test("missing or malformed evidence fails closed", () => {
   for (const value of [null, {}, { enterprise: { ready: true } }]) assert.equal(evaluatePilotHealth(value, options).ok, false);
 });
-
-test("Yoco can satisfy pilot payment gates only with its own matched signed receipt", () => {
-  const value = clean() as unknown as Record<string, unknown>;
-  const enterprise = value.enterprise as Record<string, unknown>;
-  enterprise.paymentProvider = "yoco";
-  assert.equal(evaluatePilotHealth(value, options).checks.find(c => c.id === "payment_webhook")?.ok, false);
-  enterprise.yocoWebhookProven = true; enterprise.yocoWebhookLastAt = "2026-10-05T12:00:00Z";
-  assert.equal(evaluatePilotHealth(value, options).ok, true);
-});

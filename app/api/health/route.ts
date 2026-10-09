@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProvider, hasPayments, hasSupabase, validateEnv } from "@/lib/env";
-import { yocoWebhookKey } from "@/lib/yoco";
 import { credentialSource } from "@/lib/ai/vertex";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
 import { pilotConfig, chatConfig, chatAttachmentsEnabled } from "@/lib/pilot-config";
@@ -89,9 +88,6 @@ export async function GET() {
     if (seen) { webhookProven = true; webhookLastAt = seen.toISOString(); }
   }
   const webhookConfigured = webhookProven || webhookOverride;
-  const yocoWebhookConfigured = Boolean(yocoWebhookKey());
-  const yocoSeen = db === "up" && paymentProvider() === "yoco" ? await lastWebhookAt(`yoco:${paymentMode()}`) : null;
-  const yocoWebhookProven = Boolean(yocoSeen);
   let whatsapp: Awaited<ReturnType<typeof whatsappQueueHealth>> | { error: string } | null = null;
   if (whatsappConfigured()) {
     try { whatsapp = await whatsappQueueHealth(); } catch { whatsapp = { error: "unavailable" }; }
@@ -206,11 +202,7 @@ export async function GET() {
               + "PAYSTACK_WEBHOOK_CONFIGURED=true overrides it.",
           ]
         : []
-      : paymentProvider() === "yoco"
-        ? [...(paymentMode() === "live" && !hasPayments() ? ["Yoco live payments are disabled — YOCO_LIVE_ENABLED requires explicit pilot approval"] : []),
-            ...(!yocoWebhookConfigured ? ["YOCO_WEBHOOK_SECRET missing or invalid — Yoco checkout is disabled"] : []),
-            ...(!yocoWebhookProven ? ["No matched signed Yoco webhook has reached this deployment in the selected payment mode — verify /api/webhooks/yoco before accepting orders"] : [])]
-        : !stripeWebhook
+      : !stripeWebhook
         ? ["STRIPE_WEBHOOK_SECRET missing — card payments may not auto-confirm"]
         : []),
   ];
@@ -277,8 +269,6 @@ export async function GET() {
     paystackWebhookProven: webhookProven,
     paystackWebhookLastAt: webhookLastAt,
     paystackWebhookConfigurationOverride: webhookOverride,
-    yocoWebhookProven,
-    yocoWebhookLastAt: yocoSeen?.toISOString() ?? null,
     emailSignInProven,
     emailSignInLastAt,
     liveNotifications: {
@@ -332,7 +322,7 @@ export async function GET() {
     // read the flag alone, which meant a deployment a signed webhook had
     // actually reached was reported "not configured" to pilot-ready -- ready
     // here, blocked there -- until somebody also set a flag promising it.
-    paymentWebhookConfigured: paymentProvider() === "yoco" ? hasPayments() && yocoWebhookConfigured && yocoWebhookProven : paymentProvider() === "paystack" ? hasPayments() && webhookConfigured : stripeWebhook,
+    paymentWebhookConfigured: paymentProvider() === "paystack" ? hasPayments() && webhookConfigured : stripeWebhook,
     // How Vertex authenticates, so a silent fallback to keyword search can be
     // diagnosed without reading runtime logs. An enum, never a credential.
     vertexAuth: credentialSource(),

@@ -47,7 +47,7 @@ const _post = async (req: Request) => {
   // Provider is validated here rather than by the helper so that the reply can
   // keep telling the caller which providers are actually available.
   const requestedProvider = typeof body.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
-  if (!["auto", "stripe", "paystack", "yoco", "demo"].includes(requestedProvider)) {
+  if (!["auto", "stripe", "paystack", "demo"].includes(requestedProvider)) {
     return NextResponse.json({ error: "Unsupported payment provider", available: availablePaymentProviders() }, { status: 400 });
   }
 
@@ -90,8 +90,8 @@ const _post = async (req: Request) => {
     }
 
     // Existing checkouts keep their original provider across a platform switch.
-    const provider = booking.paymentProvider === "yoco" ? "yoco" : booking.paymentProvider === "paystack" ? "paystack"
-      : booking.paymentProvider === "stripe" || booking.stripeSessionId ? "stripe" : resolveProvider(requestedProvider);
+    const provider = booking.paymentProvider === "paystack" ? "paystack"
+      : booking.stripeSessionId ? "stripe" : resolveProvider(requestedProvider);
     const available = availablePaymentProviders();
 
     if (provider === "demo") {
@@ -109,10 +109,6 @@ const _post = async (req: Request) => {
       });
     }
 
-    if (provider === "yoco") {
-      const { createYocoCheckout } = await import("@/lib/yoco-payments");
-      return NextResponse.json({ mode: "yoco", provider, available, ...await createYocoCheckout(bookingId) });
-    }
     if (provider === "paystack") {
       const { createPaystackCheckout } = await import("@/lib/paystack-payments");
       return NextResponse.json({ mode: "paystack", provider, available, ...await createPaystackCheckout(bookingId) });

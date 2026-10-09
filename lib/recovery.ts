@@ -195,15 +195,6 @@ export async function requestRefund(
   const failed = (failure: RefundFailure) => recordRefundFailure(bookingId, failure, retry);
 
   const booking = await prisma.booking.findUnique({where:{id:bookingId}});
-  if (booking?.paymentProvider === "yoco") {
-    try {
-      const { requestYocoRefund } = await import("@/lib/yoco-payments");
-      return await requestYocoRefund(bookingId, { recordRequest: false });
-    } catch {
-      await failed({ actorType: "SYSTEM", metadata: { provider: "yoco", reason: "Refund not yet verified; reconcile the original request." } });
-      return false;
-    }
-  }
   if (booking?.paymentProvider === "paystack") {
     try {
       const { requestPaystackRefund } = await import("@/lib/paystack-payments");

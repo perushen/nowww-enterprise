@@ -122,14 +122,3 @@ test("a test-mode order earns no reward credit; a live one does", async () => {
   assert.ok(fromLive.cashbackCents > 0, "a live order earns cashback");
   assert.ok(rewardWrites.some((w) => w.kind === "ORDER_CASHBACK" && w.bookingId === "live-order"));
 });
-
-test("Yoco's persisted test mode excludes completed orders from real rewards and payout balances", async () => {
-  const yocoTest = { status: "COMPLETED", paymentProvider: "yoco", aiAgentLog: { testMode: false }, yocoAttempt: { mode: "test" } };
-  ledger = [entry("MERCHANT", -20_000, yocoTest), entry("DRIVER", -4_000, yocoTest)];
-  assert.ok((await owedToMerchant("ven1")).readyCents === 0);
-  assert.ok((await owedToDriver("drv1")).readyCents === 0);
-  bookings = [{ ...order("yoco-test", yocoTest), yocoAttempt: { mode: "test" } }]; rewardWrites = [];
-  const result = await earnOnCompletion("yoco-test");
-  assert.equal(result.cashbackCents + result.welcomeCents + result.missionCents, 0);
-  assert.equal(rewardWrites.length, 0);
-});

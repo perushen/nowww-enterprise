@@ -76,14 +76,13 @@ export function paidInTestMode(booking: {
   paymentProvider?: string | null;
   aiAgentLog?: unknown;
   paystackAttempt?: { mode?: string | null } | null;
-  yocoAttempt?: { mode?: string | null } | null;
 } | null | undefined): boolean {
   if (!booking) return false;
   // Demo never moves money, whatever else the row says.
   if (booking.paymentProvider === "demo") return true;
-  const attemptMode = booking.paymentProvider === "yoco" ? booking.yocoAttempt?.mode : booking.paystackAttempt?.mode;
+  const attemptMode = booking.paystackAttempt?.mode;
   if (attemptMode === "test") return true;
-  if (attemptMode === "live" && ["paystack", "yoco"].includes(booking.paymentProvider || "")) return false;
+  if (attemptMode === "live" && booking.paymentProvider === "paystack") return false;
   const log = booking.aiAgentLog;
   return Boolean(
     log && typeof log === "object" && !Array.isArray(log) &&
@@ -104,7 +103,6 @@ async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: str
         select: {
           status: true, paymentProvider: true, aiAgentLog: true,
           paystackAttempt: { select: { mode: true } },
-          yocoAttempt: { select: { mode: true } },
         },
       },
     },

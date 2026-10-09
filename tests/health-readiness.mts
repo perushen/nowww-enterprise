@@ -33,7 +33,7 @@ Object.assign(globalThis, {
     $queryRaw: async () => [{ one: 1 }],
     opsHeartbeat: {
       findUnique: async ({ where }: { where: { name: string } }) =>
-        where.name === "recovery" ? heartbeat : webhookReceipt?.name === where.name ? webhookReceipt : null,
+        where.name === "recovery" ? heartbeat : webhookReceipt,
     },
   },
 });
@@ -363,21 +363,4 @@ test("a missing quote-signing secret is blocking: no basket can be priced withou
   }
   const ok = await read(CLEAN);
   assert.equal(ok.blocking.some((g) => /NOAH_QUOTE_SECRET/.test(g)), false);
-});
-
-test("Yoco needs a matched receipt in the current mode, never a Paystack or test-mode substitute", async () => {
-  const configured = { ...CLEAN, PAYMENT_PROVIDER: "yoco", YOCO_SECRET_KEY: "sk_live_pretend", YOCO_LIVE_ENABLED: "true", YOCO_WEBHOOK_SECRET: "whsec_" + Buffer.alloc(32, 7).toString("base64") };
-  try {
-    for (const name of ["webhook:paystack", "webhook:yoco:test"]) {
-      webhookReceipt = { name, ranAt: new Date(), detail: { lastEvent: "payment.succeeded" } };
-      const body = await readFull(configured), e = body.enterprise as { yocoWebhookProven: boolean; paymentWebhookConfigured: boolean; blocking: string[] };
-      assert.equal(e.yocoWebhookProven, false); assert.equal(e.paymentWebhookConfigured, false);
-      assert.ok(e.blocking.some(s => /signed Yoco webhook/.test(s)));
-    }
-    webhookReceipt = { name: "webhook:yoco:live", ranAt: new Date(), detail: { lastEvent: "payment.succeeded" } };
-    const body = await readFull(configured), e = body.enterprise as { yocoWebhookProven: boolean; paymentWebhookConfigured: boolean };
-    assert.equal(e.yocoWebhookProven, true); assert.equal(e.paymentWebhookConfigured, true);
-    const missing = await readFull({ ...configured, YOCO_WEBHOOK_SECRET: undefined });
-    assert.equal((missing.enterprise as { paymentWebhookConfigured: boolean }).paymentWebhookConfigured, false);
-  } finally { webhookReceipt = null; }
 });

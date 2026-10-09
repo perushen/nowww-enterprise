@@ -22,11 +22,8 @@ export function evaluatePilotHealth(payload: unknown, options: { whatsapp: boole
   if (enterprise.paymentProvider === "paystack") {
     check("payment_webhook", enterprise.paystackWebhookProven === true && typeof enterprise.paystackWebhookLastAt === "string",
       "A signed Paystack receipt is required; PAYSTACK_WEBHOOK_CONFIGURED is not proof. Verify it in the current test/live mode");
-  } else if (enterprise.paymentProvider === "yoco") {
-    check("payment_webhook", enterprise.yocoWebhookProven === true && typeof enterprise.yocoWebhookLastAt === "string",
-      "Require a matched signed Yoco receipt in the selected test/live mode; redirects and secret configuration are not payment evidence");
   } else {
-    check("payment_provider", false, "The pilot supports Paystack or Yoco; reconcile a different provider before launch");
+    check("payment_provider", false, "The approved pilot uses Paystack; reconcile a different provider before launch");
   }
   if (options.livePayments) check("live_payment_mode", enterprise.paymentMode === "live", "The approved live pilot needs verified live credentials");
   check("recovery", pilot.recoverySweepConfigured === true && recovery.stalled === false &&

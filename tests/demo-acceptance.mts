@@ -62,12 +62,3 @@ test("sandbox payment or staging environment cannot support TRL 7", () => {
 test("malformed inputs cannot claim acceptance", () => {
   for (const m of [null, [], {}, { targetTrl: 7, proofs: true }]) assert.equal(evaluateDemoAcceptance(m, health(), now).ok, false);
 });
-
-test("demo provider evidence must match the deployed provider and Yoco's signed receipt", () => {
-  const m = manifest(), h = health(); m.journey.provider = "yoco";
-  assert.equal(evaluateDemoAcceptance(m, h, now).ok, false);
-  h.enterprise.paymentProvider = "yoco";
-  assert.equal(evaluateDemoAcceptance(m, h, now).ok, false);
-  Object.assign(h.enterprise, { yocoWebhookProven: true, yocoWebhookLastAt: at });
-  assert.equal(evaluateDemoAcceptance(m, h, now).ok, true);
-});

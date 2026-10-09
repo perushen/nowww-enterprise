@@ -243,7 +243,3 @@ npm run db:seed
 All **code milestones complete**. `npm run build` passing.  
 Remaining steps are account credentials (Supabase / Stripe / Vercel / EAS / stores) — see `docs/MILESTONES.md`.
 
-
-### Yoco payment provider
-
-Yoco hosted checkout is available as an alternative to Paystack/Stripe without changing NOWWW's visual identity. Follow [docs/YOCO_SETUP.md](docs/YOCO_SETUP.md) for the additive migration, exact server variables, webhook registration and test/live acceptance. Selecting `PAYMENT_PROVIDER=yoco` does not prove payment delivery or authorize live charges. Existing attempts retain their original provider.

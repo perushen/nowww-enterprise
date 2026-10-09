@@ -59,7 +59,6 @@ export async function resolveBookingMoney(bookingId: string): Promise<BookingMon
       id: true, total: true, totalCents: true, currency: true, vendorId: true,
       creditAppliedCents: true,
       orderLines: { select: { lineTotalCents: true } },
-      yocoAttempt: { select: { amountCents: true, paymentId: true } },
     },
   });
   if (!booking) return null;
@@ -70,10 +69,7 @@ export async function resolveBookingMoney(bookingId: string): Promise<BookingMon
   const merchandiseCents = booking.orderLines.reduce((sum, line) => sum + line.lineTotalCents, 0);
   // Clamped to the order: a credit larger than the order would be a data fault,
   // and the ledger must not silently absorb one.
-  // Cancellation releases reserved credit. A late Yoco receipt must still
-  // post the exact amount originally charged, rather than the new amount due.
-  const recordedCharge = booking.yocoAttempt?.paymentId ? booking.yocoAttempt.amountCents : null;
-  const creditCents = recordedCharge !== null ? Math.max(0, totalCents - recordedCharge) : Math.max(0, Math.min(booking.creditAppliedCents ?? 0, totalCents));
+  const creditCents = Math.max(0, Math.min(booking.creditAppliedCents ?? 0, totalCents));
   return {
     bookingId: booking.id,
     currency: booking.currency,

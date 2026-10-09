@@ -58,7 +58,3 @@ Existing reproducible engineering checks: npm test; npm run typecheck; npm run l
 ## Current external gates (9 October 2026)
 
 PR #34 remains unmerged; production is not this candidate. The fresh public health check at 04:15 UTC showed database and email sign-in evidence, Paystack test mode with no signed-webhook proof, recovery 105 minutes old, stale push scheduling and one failed WhatsApp reply. These are demo blockers even when older health thresholds label recovery not stalled. Vercel deployment inspection was denied by connector scope. Actual authorised merchant inventory/evidence, complete provider/device/fulfilment rehearsal and language/voice/research evidence remain missing. No TRL 6–7 claim is supported yet.
-
-## Optional Yoco checkout
-
-The pilot can use Yoco when explicitly configured. See [YOCO_SETUP.md](YOCO_SETUP.md). Record `journey.provider: "yoco"` only when deployment health reports Yoco as the selected provider and a matched, signed receipt in the same test/live mode. Paystack evidence cannot satisfy Yoco's payment gates. Yoco test transactions cannot be refunded; synthetic reversal tests do not satisfy an actual refund gate or TRL 7. WhatsApp/native links must pass through the verified NOWWW forwarding document, and live account/domain approval plus a real-device checkout and an authorised full refund remain release requirements.
