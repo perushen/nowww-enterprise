@@ -10,6 +10,22 @@ datasource db {
   // URL is configured in prisma.config.ts (Prisma 7+)
 }
 
+/// Append-only operator history; no cascading relation or document paths.
+model ActorApprovalDecision {
+  id             String         @id @default(cuid())
+  actor          String
+  actorId        String
+  operator       String
+  action         String
+  previousStatus ApprovalStatus
+  nextStatus     ApprovalStatus
+  note           String?
+  evidence       Json
+  createdAt      DateTime       @default(now())
+
+  @@index([actor, actorId, createdAt, id])
+}
+
 model User {
   id                    String                    @id @default(cuid())
   email                 String                    @unique

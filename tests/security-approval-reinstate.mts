@@ -29,6 +29,8 @@ const actorModel = {
 Object.assign(globalThis, { prisma: {
   user: { findUnique: async () => ({ id: "operator", role: "ADMIN", email: "ops@example.invalid", name: "Fixture operator", phone: "+27820000000" }) },
   driver: actorModel, vendor: actorModel,
+  actorApprovalDecision: { create: async () => ({ id: "approval-history" }) },
+  $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn((globalThis as unknown as { prisma: unknown }).prisma),
   notification: { create: async () => ({ id: "notification" }) },
   pushDevice: { findMany: async () => [] },
 } });
