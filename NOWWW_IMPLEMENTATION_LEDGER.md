@@ -1,5 +1,9 @@
 # NOWWW implementation ledger
 
+## Deployment access update — 9 October 2026
+
+Authorised browser access is now VERIFIED. Production remains at `a29c07e`; candidate preview `8b8ff71` is Ready. Explicit Preview and Pre-production filters contain **no environment variables**; no shared variables are linked. Production lists 21 scoped names but lacks `DATABASE_URL`, the `NEXT_PUBLIC_SUPABASE_*` client settings and `NOAH_QUOTE_SECRET` expected by the inspected candidate. Connector runtime fetch still returns project/team authorization 403; browser health navigation was client-blocked. No runtime health, database connection or checkout success is claimed. [Inspection and exact safe setup](docs/evidence/20261009-vercel-environment.md). Verdict remains **NO-GO**.
+
 ## Latest follow-up — 9 October 2026
 
 Source [`f84bc6ac06ee69f4f2cbadb95adfc7823e061466`](https://github.com/perushen/nowww-enterprise/commit/f84bc6ac06ee69f4f2cbadb95adfc7823e061466) adds atomic, append-only merchant/driver approval history. [CI 37966704576](https://github.com/perushen/nowww-enterprise/actions/runs/37966704576) completed successfully at **2026-10-09 17:33:58 UTC**: 1,468 unit tests, 64 actual PostgreSQL integration tests including all eight new history cases, 217 additional database checks, 35-migration fresh replay/base33→35 upgrade/schema agreement, web typecheck/build and mobile typecheck/18 screens. All tests passed without skips; lint retains three existing warnings. Actions tested synthetic PR merge `4e692f8e01577807ec099eaa27cbe3a7359265ac`. This is engineering evidence, not deployment or operational proof. Local current-source unit tests: **1,468 passed, 0 failed, 0 skipped**; typecheck and scoped lint passed. Independent reviewer reran **50 targeted tests**, all passed. No production migration, deployment, message or financial transaction was performed. Detailed custody and limits: [approval history evidence](docs/evidence/20261009-approval-history.md). Release verdict remains **NO-GO**.
@@ -61,7 +65,7 @@ These engineering role assignments coordinate this inspection. They do not asser
 
 | Capability | Status | Boundary |
 | --- | --- | --- |
-| Current scoped deployment/staging database/backup | BLOCKED | Vercel connector scope denied; founder authorised browser fallback. Login reached 2FA but the session expired; project access is still unverified |
+| Current scoped deployment/staging database/backup | PARTIAL / BLOCKED | Browser project access and exact deployment source SHAs VERIFIED; connector runtime fetch denied. Preview and Pre-production contain no environment variables; isolated DB/schema/backup and runtime journey remain blocked |
 | Actual authorised merchant products/stock/pickup/zone/hours | BLOCKED | Proposal storefronts/fixtures never establish participation or current inventory |
 | Authoritative sandbox provider journey | BLOCKED | Founder configuration progress is not signed transaction delivery; live approval separate |
 | Staffed merchant/driver/support/finance end-to-end delivery | NOT TESTED | Distinct role sessions, physical handover, exceptions and independent reconciliation required |
