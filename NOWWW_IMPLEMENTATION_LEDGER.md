@@ -1,0 +1,74 @@
+# NOWWW implementation ledger
+
+Engineering candidate: [`58c2705c5c30a460b2e449a36577d5e5dd2abed5`](https://github.com/perushen/nowww-enterprise/commit/58c2705c5c30a460b2e449a36577d5e5dd2abed5); [CI 37913705286](https://github.com/perushen/nowww-enterprise/actions/runs/37913705286) completed successfully at **2026-10-09 09:53:08 UTC**. Actions tested synthetic PR merge `39fdf92ea7f12bcffb6eb94868f835751e6435d5` against base `a29c07e0329371ffe7b92a36780cc0a9fb4ba196`. This is source verification, not a production merge, deployment, provider transaction or TRL certification. The document commit records this tested candidate. Structured results: [CI evidence summary](docs/evidence/20261009-ci-summary.json).
+
+9 October 2026. Release verdict: **NO-GO — BLOCKERS REMAIN**. This ledger is evidence-scoped: VERIFIED denotes the stated executed engineering checks only. IMPLEMENTED BUT UNTESTED is classified NOT TESTED until checks run; external BLOCKED cannot be cleared by fixtures. No production deployment, external account mutation, actual provider payment/refund, real merchant onboarding or customer message is asserted.
+
+## Source and baseline
+
+Review PR #34, branch `codex/noah-constraints-2-2`. Initial inspected head `17ba490701e0ff8b1617c0ab15354fd032395a93`; main `a29c07e0329371ffe7b92a36780cc0a9fb4ba196`. Existing scoped CI run 37890649120 passed web/mobile/database with 1,401 unit and 51 PostgreSQL integration tests plus 107 domain, 42 policy, 32 onboarding, 22 lifecycle and 14 rate-limit checks. Fresh replay/upgrade reached 34 migrations. That baseline does not cover subsequent working-tree edits or a production system.
+
+## Published candidate
+
+Source `58c2705c5c30a460b2e449a36577d5e5dd2abed5`, tree `150c47a4d59061218fc282ef2a21cf5a4fe99a02`; [CI run 37913705286](https://github.com/perushen/nowww-enterprise/actions/runs/37913705286) successful in all three jobs. The root retrieved actual job logs; independent QA review is tracked in NOWWW_TEST_REPORT.md. The documents-only follow-up does not change this tested runtime source. The PR remains a release candidate, not evidence of deployment.
+
+## Current work packages
+
+| ID / owner | Change and exact source scope | State and actual verification | Remaining review/gate |
+| --- | --- | --- | --- |
+| AUD-01 / readiness auditor | Root system audit, architecture, gap/dependency map, evidence baseline/ledger/register, runbook/founder actions | VERIFIED, source audit only; QA independently checked baseline and dashboard/source traces; documentation has no runtime effect | Current private env/schema/SHA and complete operational evidence blocked |
+| PAY-02 / payment architect | `lib/paystack-payments.ts`, `lib/payments.ts`, `lib/ledger.ts`: qualified signed mode-specific payment/refund proof, sticky processed receipts, duplicate binding, replay ledger repair, persisted charge/credit accounting and Booking row-lock serialized financial writes | VERIFIED, targeted synthetic tests: 53 pass/0 fail; lint passed scoped files. External provider not called | Whole-candidate CI and independent real-PG tests passed; actual sandbox signed payment/refund/reconciliation still missing |
+| PAY-03 / payment architect | `lib/payment-return.ts`, existing success page/Paystack webhook route: authoritative refunded return state and matched test/live heartbeat | VERIFIED in targeted synthetic return/webhook cases; existing layout retained, only accurate refunded status copy | Browser/device receipt flow; current provider mode and refund proof |
+| QA-PG-01 / independent QA | `tests/integration/paystack-ledger-postgres.mts`: five guarded real-PostgreSQL payment ledger race/invariant tests | VERIFIED, CI 37913705286 database job 113764693080: all five pass among 56 integration checks | Actual provider network/hosted catalogue/production database remain outside fixture scope |
+| MER-02 / marketplace/logistics | Vendor orders ack: owned pre-acceptance reasoned rejection, transactionally durable cancellation/refund intent/audit/outbox, prepare/ready vendor+booking locks and fresh-state guard; no new rejection UI | VERIFIED, synthetic targeted 17 tests (11 rejection + 6 audit) pass/0 fail; no provider refund/customer delivery | Actual merchant portal usability and signed refund/notification UAT; paid stock not implicitly returned |
+| NOAH-02 / AI lead | `lib/meal-plans.ts`, `lib/ai/noah.ts`: exact owned-pantry ingredient exclusions, conservative partial/negated amounts, preserved recipe steps/context/reset; uncertain/range/foreign/zero/fractional/compound group counts clarify; disclosed safe default; external model deadline/abort and bounded output | VERIFIED, targeted 11-file 179 tests pass/0 fail/0 skipped; targeted ESLint passed | Real catalogue/complete quantities, external model behaviour/cost, native voice/multilingual and research remain unproven |
+| GATE-02 / chief architect | `lib/demo-acceptance.ts`, CLI/template/tests: explicit full Section 17 vs single-merchant typed-English web profile, declared excluded capabilities and reviewed scope approval, financial/physical delivery/security/recovery evidence retained | VERIFIED in final local full suite; no founder scope approval or authentic operational artifact is invented | No release or TRL certification from validator; actual independent operator artifacts mandatory |
+| EVID-02 / independent QA | `scripts/pilot-ready.ts`, `scripts/e2e-platform.ts`, `.github/workflows/smoke-payment.yml`, `tests/payment-smoke-proof.mts`: fixture-only output, known health-status consistency and outcome-conditioned provider summary | VERIFIED, targeted 5 tests pass/0 fail; summary exercised across five outcomes; fixture/status source checks | Skipped, failed, local synthetic or partial checks never claim commercial readiness |
+| DOC-02 / readiness auditor | README technical onboarding/configuration/readiness claims corrected to explicit local-only demo guards, selected Paystack, real Vertex credentials, separate migration/release and dated evidence; approved product tagline retained | VERIFIED, source inspection/document link and fence checks; no runtime code change | Actual deployed/UAT evidence still required; historical handover/pilot counts are not current proof |
+| REP-01 / subsystem leads | Root test/security/payment/Noah/pilot operations/TRL 6/pilot plan reports | VERIFIED, source/evidence documentation scope; statuses preserve missing external acceptance | Independent release assessment and operational original artifacts |
+
+Local targeted counts overlap; do not add them together. Published candidate complete-suite count is 1,458 tests. New five database tests executed on actual disposable PostgreSQL in CI; they use synthetic provider seams. Initial CI17ba490 remains historical evidence; the new published SHA and CI are current candidate engineering evidence.
+
+## Final candidate engineering checks
+
+Final local `npm test`: **1,458 passed, 0 failed, 0 skipped**, 18.513 seconds; web typecheck and production build passed; lint had 0 errors and 3 existing warnings. Local mobile typecheck could not complete because Expo dependencies were not installed; it was not a mobile source pass. The published [CI run 37913705286](https://github.com/perushen/nowww-enterprise/actions/runs/37913705286) then installed mobile dependencies and passed typecheck plus 18/18 screen mounts.
+
+Actual CI logs: web 113764692958=1,458 pass/0 fail/0 skip, type/build success, lint 3 existing warnings; database 113764693080=56 pass/0 fail including five new actual-PG payment race/crash tests, fresh 34/schema agreement and33 → 34 upgrade; additional107 domain + 42 RLS + 32 onboarding + 22 lifecycle + 14 rate checks all pass; mobile 113764693232=typecheck/18 screens success. Six actual built-local origin/auth/CORS/recovery GET/HEAD HTTP probes passed without real actor/database/provider. These results bind to `58c2705c5c30a460b2e449a36577d5e5dd2abed5` and do not certify deployed payment, delivery, staffing, security or TRL readiness.
+
+Runtime preflight now requires finite non-future timestamps (up to 60-second clock tolerance), recovery/push/WhatsApp worker ages ≤15 minutes, valid nonnegative finite backlog ages, and authoritative matching test/live payment proof within seven days. Generic signed-webhook reachability/configuration flags do not establish commerce proof. The first-merchant web evidence profile still requires reviewed scope approval and mandatory financial/delivery/refund/restore/security gates.
+
+## Ownership and independent verification
+
+| Critical subsystem | Implementation owner | Independent verification owner / boundary |
+| --- | --- | --- |
+| Identity and tenant boundaries | Full-stack/security engineer | QA/security reviewer distinct from implementer; current hosted role UAT unproven |
+| Database/cart/inventory | Database/commerce architect | QA real-PG concurrency plus SRE staged migration/restore review |
+| Payments/ledger/refunds | Payments architect | QA five guarded PG race tests plus finance original provider/order reconciliation |
+| Merchant/dispatch/delivery | Marketplace/logistics engineer | QA separate actor sessions plus pilot lead witnessed physical operation |
+| Noah tools/model | AI lead | QA catalogue/permission benchmarks plus native reviewers for languages/voice |
+| CI/workers/backup/alerts | SRE | Independent QA recovery/load/restore observation |
+| UX/privacy/staff operations | UX/privacy/commercial owners | Independent accessibility/privacy review and merchant/operator unaided rehearsal |
+| Final readiness/TRL dossier | Readiness auditor | Independent QA checked baseline traces; final representative demonstration assessor still required |
+
+These engineering role assignments coordinate this inspection. They do not assert that named operational staff, legal advisers or an accredited external assessor are engaged. Initial independent source review is not a completed production security or TRL assessment.
+
+## External / deferred / out-of-scope ledger
+
+| Capability | Status | Boundary |
+| --- | --- | --- |
+| Current scoped deployment/staging database/backup | BLOCKED | Vercel scope denied and no operational local credentials; no later authorised access evidence |
+| Actual authorised merchant products/stock/pickup/zone/hours | BLOCKED | Proposal storefronts/fixtures never establish participation or current inventory |
+| Authoritative sandbox provider journey | BLOCKED | Founder configuration progress is not signed transaction delivery; live approval separate |
+| Staffed merchant/driver/support/finance end-to-end delivery | NOT TESTED | Distinct role sessions, physical handover, exceptions and independent reconciliation required |
+| Routine stock/pack UI and merchant trading/service controls | PARTIAL / MISSING | API exists; ordinary merchant controls/hours/zones absent; developer-operated stock edits do not satisfy independent operation |
+| Structured product variants / multi-staff membership | MISSING | Fixed-pack SKUs and single owner possible only in explicit scoped agreement |
+| Alert/cadence/load/accessibility/restore/rollback | NOT TESTED | Source mechanisms and plans exist; operating tests/evidence absent |
+| Controlled Google research | MISSING | Requires authorised bounded adapter/source/injection/cost proof; SDK alone is not research |
+| Speech/native isiZulu/Afrikaans and mixed language | PARTIAL | Benchmarks are definitions, not executed native/speech accuracy |
+| Real WhatsApp device parity | PARTIAL | Shared backend exists; account/receipt/device/opt-in/queue proof absent |
+| Persistent preference consent/view/edit/delete/export | MISSING | Conversation cart constraints do not equal consent-controlled personalisation; global model flag is not per-customer consent |
+| True single payment/split multi-merchant checkout | OUT OF SCOPE for first merchant; MISSING for expanded scope | Existing plan branches are independent per-merchant checkouts; no consolidated financial commitment is claimed |
+| Paid private safety response/provider partnerships | OUT OF SCOPE for first merchant | Separate commercial/legal/partner gates; existing safety routes not proof of operational responders |
+| Live charges, automated transfers, production release | BLOCKED, explicitly approval-gated | Current engineering instruction does not authorise money movement or irreversible production actions |
+
+No capability is silently DEFERRED: a reduced `first-merchant-web` decision needs reviewed founder scope approval and disclosed exclusions. Full Section 17 still requires its research/voice/native/channel evidence. See NOWWW_GAP_REGISTER.md for severity, owner, remediation and acceptance records. Preserve approved identity and require preview approval before material UI changes.

@@ -1,0 +1,91 @@
+# NOWWW test report
+
+Engineering candidate: [`58c2705c5c30a460b2e449a36577d5e5dd2abed5`](https://github.com/perushen/nowww-enterprise/commit/58c2705c5c30a460b2e449a36577d5e5dd2abed5); [CI 37913705286](https://github.com/perushen/nowww-enterprise/actions/runs/37913705286) completed successfully at **2026-10-09 09:53:08 UTC**. Actions tested synthetic PR merge `39fdf92ea7f12bcffb6eb94868f835751e6435d5` against base `a29c07e0329371ffe7b92a36780cc0a9fb4ba196`. This is source verification, not a production merge, deployment, provider transaction or TRL certification. The document commit records this tested candidate. Structured results: [CI evidence summary](docs/evidence/20261009-ci-summary.json).
+
+Assessment date: 9 October 2026. Verdict: **NO-GO — BLOCKERS REMAIN** for release certification. Engineering checks are not an operational demonstration.
+
+## Independently inspected evidence
+
+The QA auditor independently retrieved final GitHub metadata, all three job records and their actual logs for [CI run 37913705286](https://github.com/perushen/nowww-enterprise/actions/runs/37913705286). Source head: **`58c2705c5c30a460b2e449a36577d5e5dd2abed5`**, branch `codex/noah-constraints-2-2`, PR #34. Run conclusion: **success**, completed 2026-10-09 09:53:08 UTC. Actions checked out the associated synthetic PR merge snapshot (`39fdf92…`) against base `a29c07e0329371ffe7b92a36780cc0a9fb4ba196`; that is CI integration testing, not a production merge/deployment.
+
+| Final clean-CI check | Independently observed result | Job |
+| --- | --- | --- |
+| Web install/typecheck/build | Successful | [113764692958](https://github.com/perushen/nowww-enterprise/actions/runs/37913705286/job/113764692958) |
+| Web lint | 0 errors, 3 existing warnings | Same web job |
+| Unit/regression suite | 1,458 passed, 0 failed, 0 skipped | Same web job |
+| Real PostgreSQL integration suite | 56 passed, 0 failed, 0 skipped, including all five new payment-accounting cases | [113764693080](https://github.com/perushen/nowww-enterprise/actions/runs/37913705286/job/113764693080) |
+| Fresh/base-upgrade migration agreement | 34 fresh migrations match; base 33 → 34 with shared-cart inventory migration, schema agreement | Same database job |
+| Domain/RLS/onboarding/lifecycle/rate-limit verifiers | 107 + 42 + 32 + 22 + 14 = 217 checks, all passed | Same database job |
+| Mobile typecheck/bundle/screen smoke | Successful; 18/18 screens rendered clean | [113764693232](https://github.com/perushen/nowww-enterprise/actions/runs/37913705286/job/113764693232) |
+
+These results validate source and isolated test environments. They provide no deployed database/provider, physical handset, merchant partnership, backup/restore, realistic load or operating-staff proof.
+
+### Historical starting baseline
+
+The earlier independently retrieved [CI run 37890649120](https://github.com/perushen/nowww-enterprise/actions/runs/37890649120) validated source `17ba490701e0ff8b1617c0ab15354fd032395a93` and completed at 2026-10-09 05:55:07 UTC. It is retained below for the before-change audit and is superseded by the final engineering increment above, not treated as production evidence.
+
+| Check | Observed result | Evidence | Limit |
+| --- | --- | --- | --- |
+| Web typecheck, lint and build | All successful | Job 113690578562 | Does not prove deployed sessions or external integrations |
+| Unit/regression suite | 1,401 passed, 0 failed | Same job, TAP summary | Test seams and synthetic fixtures; many checks inspect source contracts |
+| Database integration suite | 51 passed, 0 failed | Job 113690578749 | Actual disposable PostgreSQL 16; provider network is not exercised |
+| Fresh migration replay | 34 migrations; schema agreement | Same database job | No production drift, populated-data restore or production DDL timing measured |
+| Existing-schema upgrade | Base 33 migrations upgraded with `20261008_shared_cart_inventory` to 34; schema agreement | Same database job | Base-schema fixture upgrade, not a production backup rehearsal |
+| Domain database verifier | 107 checks passed, 0 failed | Same database job | Synthetic actors and transactions removed afterwards |
+| Supabase policy verifier | 42 checks passed, 0 failed | Same database job | Policies executed on local PostgreSQL; current remote Supabase configuration remains unverified |
+| Onboarding verifier | 32 checks passed, 0 failed | Same database job | Does not prove external document storage or current phone sign-in |
+| Lifecycle verifier | 22 checks passed, 0 failed | Same database job | Actual domain functions/database, internal demo payment and synthetic fulfilment |
+| Shared rate-limit verifier | 14 checks passed, 0 failed | Same database job | Atomic local counter; not realistic hosted load/performance evidence |
+| Mobile typecheck/bundle/screens | Successful | Job 113690578724 | Expo web/Chromium screen mount and offline fallbacks, not physical Android/iOS checkout or push delivery |
+
+## Coverage and safeguards
+
+`tests/integration/cart-inventory-postgres.mts` exercises optimistic cart edits, concurrent last-unit purchases, idempotent booking confirmation, rollback, budget including committed branches, expired holds and revoked dietary evidence. The signature shopping chain stops unpaid by design. `scripts/verify-lifecycle.mts` composes synthetic ride and delivery lifecycle functions with balanced ledger assertions but uses the internal demo payment path. `scripts/verify-onboarding.mts` checks application routes with real database records; `scripts/verify-rls.mts` executes policy SQL locally. Fixture writers refuse production targets through `scripts/fixture-target.ts` and require explicit mock-data opt-in. Preserve these boundaries.
+
+`.github/workflows/ci.yml` checks append-only migrations, fresh replay, schema agreement and a genuine isolated base-branch upgrade. Application `build` generates the client; it does not apply production migrations. `.github/workflows/migrate.yml` is separately dispatched and needs explicit database-deploy confirmation. No production database or provider mutation was performed by this QA audit.
+
+## Gaps found during inspection
+
+| Gap | Severity | Required acceptance evidence |
+| --- | --- | --- |
+| No authenticated deployed customer → sandbox payment → merchant → driver → delivery → reconciliation demonstration | P0 | Exact deployed SHA; real merchant-authorised catalogue; matching signed sandbox receipt; separate actor sessions; full 18-step journey and redacted records |
+| No current staging/production schema, backup retention/access or completed restore/rollback proof | P1 | Isolated restore of a recent encrypted backup; row/count and schema checks; timing; application rollback; recorded RPO/RTO and accountable reviewer |
+| No pilot load/latency assessment | P1 | Approved staging load profile, measured p50/p95/p99/error rate, database contention and AI/provider latency/cost; repeat after recovery |
+| Worker code exists; actual cadence and escalation unproven | P1 | Three consecutive successful scheduled runs, recovery age ≤15 minutes, no unreviewed queue failures, tested alert to named operations owner |
+| Legacy fixture readiness output can imply release readiness | P1 | Fixture output must explicitly remain engineering/UAT-required; skipped and synthetic gates cannot certify a commercial pilot |
+| Legacy platform smoke confuses configuration cleanliness with readiness | P2 | Check health's actual `CONFIG_CLEAN_UNVERIFIED`/`BLOCKED` status; do not demand configuration `ready=false` when config is valid |
+| Payment smoke workflow can claim success in an `always()` summary despite earlier failure | P1 evidence integrity | Emit provider proof only after successful smoke step; failed/skipped runs must say no payment-path proof was established |
+| No representative physical-device accessibility/session/connectivity journey | P1 | Keyboard/screen-reader review, real mobile sessions, network interruption and recovery; same order/amount after retries |
+| No native-speaker voice/multilingual or controlled research demonstration | P4 for explicitly scoped web pilot; required for full Noah standard | Native-speaker evaluation and consented transcripts, correct constraints and confirmation, real controlled research and injection tests |
+
+## Current audit changes
+
+The legacy readiness tool now calls itself a fixture engineering rehearsal and reports `CHECKS_PASSED_UAT_REQUIRED` or `BLOCKED`, never pilot approval. It preserves the engineering blocker exit contract and displays skipped/additional failures explicitly. The platform smoke now checks configuration/status consistency without confusing `enterprise.ready` with a certificate. The payment smoke workflow ties its summary to the actual smoke step outcome; failed, skipped, cancelled or absent outcomes establish no provider proof.
+
+The auditor ran `node --import tsx --test tests/payment-smoke-proof.mts tests/pilot-ready-gates.mts`: **5 passed, 0 failed**. The new payment-summary regression actually executes the workflow's summary shell for success, failure, skipped, cancelled and absent outcomes. No payment/provider request occurs in that regression. These regressions also passed in the final full clean CI suite.
+
+Independent payment review found a more serious pre-existing gap: a PAID write could survive a failed settlement insert, while replay returned early; a processed refund could race settlement and miss the base entries. The payment implementation owner added per-booking row locks around accounting, idempotent replay repair, immutable actual charge amounts, sticky matched refund proof and duplicate-receipt binding validation. `tests/integration/paystack-ledger-postgres.mts` was added by the independent QA owner to test PAID-write crash repair, refund-before-settlement, cross-phase concurrency, concurrent receipt insertion and refusal of a foreign receipt binding against real local PostgreSQL. **All five cases passed in final CI database job 113764693080**, independently confirmed from its logs. Provider network verification in those cases is deterministic synthetic data, not external Paystack proof.
+
+The root implementation ledger records subsequent full-suite/CI validation and any remaining findings. This report separates inspection findings, implementation changes and executed proof.
+
+## Reproducible validation
+
+For the same candidate run `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`; run guarded `npm run test:integration` and `verify:db`, `verify:rls`, `verify:onboarding`, `verify:lifecycle`, `verify:ratelimit` on a disposable local database only. Reuse CI for clean install and base upgrade. `npm run e2e` is a surface/security smoke, not the 18-step commercial journey. `npm run pilot:ready` is a fixture tool, not a launch decision. `npm run pilot:preflight` is read-only health/configuration evidence and explicitly requires UAT.
+
+`npm run demo:acceptance -- <private-manifest.json> <origin>` reads health and checks a reviewed private evidence bundle. It refuses fixture data, SHA mismatches, wrong receipt/order/amount, incomplete carts, stale/future reports and sandbox TRL 7 claims. Hashes authenticate file integrity, not the truth of operator submissions. Exit 0 means `EVIDENCE_COMPLETE_REVIEW_REQUIRED`, never a TRL or release certificate.
+
+## Required release rehearsal
+
+Capture each mandatory 18-step acceptance action in the master directive using a real authorised catalogue, distinct customer/merchant/driver/admin sessions and the exact deployed SHA. Repeat failed payment, stale price/stock, double submit, duplicate/late webhook, merchant rejection, interrupted connectivity, unavailable driver, incorrect handover and refund/reconciliation discrepancy. Record expected and actual state, amount in ZAR integer cents, order/quote/provider references, inventory holds, ledger balance, timestamps and reviewer. No signed webhook proof means payment remains unproven. Synthetic cases must stay visibly separate from external-provider and operational evidence.
+
+## Current local verification increment
+
+The coordinating engineer executed the frozen source increment on 9 October 2026: **1,458 unit/regression tests passed, 0 failed, 0 skipped** (18.513 seconds); web typecheck passed; lint reported **0 errors and 3 existing navigation warnings**; production build passed. These local checks were subsequently corroborated by final clean-install CI above. The clean CI TAP run has its own measured duration; do not present the local 18.513 seconds as hosted/provider performance.
+
+Targeted Noah checks reported **179 passed**; strengthened finite/current health and scope evidence checks reported **47 passed**. These subsets overlap the whole suite and must not be added to 1,458. The QA auditor separately executed the five workflow-summary/readiness tests described above. Physical handset sessions, native-speaking users, authorised Google/Paystack runtime and merchant operation were not involved in those results.
+
+Local mobile typecheck was unavailable because Expo dependencies were not installed; final clean CI independently validated typecheck, bundle and 18 screens. Final database CI passed all five new accounting cases. Neither creates physical-device, live-account or merchant operating proof. No local operational database or provider credential was used. Dependency/security findings, including reported high-severity advisories, are not cleared by these checks; current reachability and remediation status belong in `NOWWW_SECURITY_REPORT.md`.
+
+The coordinating engineer additionally exercised six HTTP boundaries against the actual built Next.js 16.4 localhost process: hostile-cookie POST → 403 guard; same-origin POST → 401 downstream authentication; originless invalid native bearer → 401 authentication; OPTIONS → 204; hostile-cookie recovery GET → 403; recovery HEAD → 403. This demonstrates middleware integration in a local production build; it used no real account/database/provider and is not hosted production proof. The server was stopped after probes.
+
+Independent QA verdict: **engineering source regression gates passed; commercial release remains NO-GO**. Runtime merchant, payment, physical-device, restore, staffing, exploitable advisory disposition and performance proof remain launch blockers. Do not infer provider success or TRL 6/7 from the passed fixture counts.
