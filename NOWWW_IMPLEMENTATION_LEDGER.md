@@ -1,8 +1,12 @@
 # NOWWW implementation ledger
 
+## Dependency follow-up — 10 October 2026 SAST
+
+SEC-DEP-02 / dependency owner with independent root review: semver-compatible lock-only leaf refresh,18 records/27 satisfied parent constraints; root/direct versions unchanged. Fresh audit9 high4 moderate (full),4 high4 moderate (omit-dev). **VERIFIED** clean install/46 focused tests; full updated-lock CI **NOT TESTED** until published run completes. Remaining findings and all hosted release gates stay **BLOCKED/PARTIAL**. [Evidence](docs/evidence/20261010-dependency-refresh.md).
+
 ## Migration work package — 10 October 2026 SAST
 
-DB-MIG-02 / Database-SRE owner; independent migration-safety reviewer. Files: .github/workflows/migrate.yml, prisma.config.ts, scripts/migration-{safety,inspect,runner}, unit and PostgreSQL tests. Separate manual staging/production selection, secret-free dispatch validation, exact identity binding, session/direct migration URL, strict TLS, fresh/failed/diverged history handling and redacted fixed-argv Prisma commands are implemented. **VERIFIED** within local 46 focused tests and scoped typecheck/lint; seven actual PostgreSQL cases **NOT TESTED** until current CI executes. Hosted environment/run remains **BLOCKED**. No existing SQL migration, runtime commerce logic or approved UI changed. [Detailed evidence](docs/evidence/20261010-migration-safety.md).
+DB-MIG-02 / Database-SRE owner; independent migration-safety reviewer. Files: .github/workflows/migrate.yml, prisma.config.ts, scripts/migration-{safety,inspect,runner}, unit and PostgreSQL tests. Separate manual staging/production selection, secret-free dispatch validation, exact identity binding, session/direct migration URL, strict TLS, fresh/failed/diverged history handling and redacted fixed-argv Prisma commands are implemented. **VERIFIED** within local 46 focused tests and scoped typecheck/lint; all seven added PostgreSQL cases **VERIFIED** on PostgreSQL 16.15 in [CI 38007829863](https://github.com/perushen/nowww-enterprise/actions/runs/38007829863) for source7920703; complete CI passed 1,514 unit / 71 PostgreSQL tests, 217 additional checks, web and mobile checks. [Structured custody](docs/evidence/20261010-migration-ci.json). Hosted environment/run remains **BLOCKED**. No existing SQL migration, runtime commerce logic or approved UI changed. [Detailed evidence](docs/evidence/20261010-migration-safety.md).
 
 ## Deployment access update — 9 October 2026
 

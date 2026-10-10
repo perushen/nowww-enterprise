@@ -1,0 +1,88 @@
+{
+  "assessment_date_sast": "2026-10-10",
+  "source_sha": "7920703feaf5b2c7fc67dbe8b35f0e7341b4a21b",
+  "source_tree": "e9a4f33d500cc47ff66d82923617859e822b02bc",
+  "base_sha": "a29c07e0329371ffe7b92a36780cc0a9fb4ba196",
+  "checkout_synthetic_merge_sha": "e2ef6f67de98a1ddf0c1aab57c15eb68e39e093c",
+  "pull_request": "https://github.com/perushen/nowww-enterprise/pull/34",
+  "ci": {
+    "id": 38007829863,
+    "url": "https://github.com/perushen/nowww-enterprise/actions/runs/38007829863",
+    "conclusion": "success",
+    "completed_at_utc": "2026-10-10T00:13:49Z",
+    "jobs": [
+      {
+        "id": 114080631662,
+        "name": "Database migrations and transactional invariants",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 114080631849,
+        "name": "Mobile typecheck",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 114080631854,
+        "name": "Web build",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "results": {
+    "unit": {
+      "passed": 1514,
+      "failed": 0,
+      "skipped": 0
+    },
+    "integration_actual_postgresql": {
+      "version": "16.15",
+      "passed": 71,
+      "failed": 0,
+      "skipped": 0,
+      "new_migration_tests": 7
+    },
+    "additional_database_checks": {
+      "domain": 107,
+      "rls": 42,
+      "onboarding": 32,
+      "lifecycle": 22,
+      "rate_limit": 14,
+      "failed": 0
+    },
+    "migrations": {
+      "fresh": 35,
+      "upgrade_from": 33,
+      "upgrade_to": 35,
+      "schema_agreement": true,
+      "prior_sql_changed": false
+    },
+    "web": {
+      "typecheck": "pass",
+      "build": "pass",
+      "lint_errors": 0,
+      "lint_existing_warnings": 3
+    },
+    "mobile": {
+      "typecheck": "pass",
+      "expo_web_chromium_screens": 18,
+      "physical_handset_verified": false
+    }
+  },
+  "independent_review": {
+    "focused_tests_passed": 46,
+    "failed": 0,
+    "skipped": 0,
+    "database_ci_and_sha_custody": "independently retrieved"
+  },
+  "limits": [
+    "Disposable PostgreSQL and synthetic fixtures are not hosted merchant/provider evidence.",
+    "No hosted migration was dispatched and no credentials/environment values were revealed or changed.",
+    "No live charge, message, onboarding, production deployment or operational TRL demonstration performed.",
+    "Vercel Preview scope freshly rechecked: no environment variables added.",
+    "Dependency and other launch blockers remain; see gap register."
+  ],
+  "verdict": "NO-GO — BLOCKERS REMAIN"
+}

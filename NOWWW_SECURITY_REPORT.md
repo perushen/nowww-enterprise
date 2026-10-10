@@ -1,8 +1,12 @@
 # NOWWW security review — pilot candidate
 
+## Dependency follow-up — 10 October 2026 SAST
+
+Compatible dependency refresh reduced fresh full audit from 15 high/5 moderate to **9 high/4 moderate**; omit-dev from7 high/5 moderate to **4 high/4 moderate**. Only lockfile records changed; all direct versions stay fixed. Independent root review checked18 records/27 resolving edges. Clean install and46 focused tests pass. Full CI with the new lock is pending; source792 migration CI does not cover it. Remaining advisories require actual remediation/reachability review, not dismissal by counts. [Reproduction and remaining findings](docs/evidence/20261010-dependency-refresh.md).
+
 ## Migration boundary review — 10 October 2026 SAST
 
-Independent read-only review found and implementation closed dispatch shell interpolation plus PostgreSQL connection-query identity/TLS overrides. Input validation precedes database credentials; dependency installation has no database credential and no lifecycle scripts. Migration credentials are selected by environment and bound independently to host/database/user. Explicit node-postgres fields validate certificates; Prisma CLI receives sslmode=require & sslaccept=strict verified against the pinned schema-engine source. Unsupported/duplicate parameters, transaction pooling and ambiguous paths fail closed. Provider/parser/CLI output is not logged. 46 focused tests pass independently; actual PostgreSQL CI and hosted permissions/TLS remain unverified. Existing dependency, operational and production security blockers remain. [Evidence](docs/evidence/20261010-migration-safety.md).
+Independent read-only review found and implementation closed dispatch shell interpolation plus PostgreSQL connection-query identity/TLS overrides. Input validation precedes database credentials; dependency installation has no database credential and no lifecycle scripts. Migration credentials are selected by environment and bound independently to host/database/user. Explicit node-postgres fields validate certificates; Prisma CLI receives sslmode=require & sslaccept=strict verified against the pinned schema-engine source. Unsupported/duplicate parameters, transaction pooling and ambiguous paths fail closed. Provider/parser/CLI output is not logged. 46 focused tests pass independently; actual PostgreSQL CI then passed all seven new cases within 71 integration checks, source7920703 / CI38007829863. Hosted permissions/TLS remain unverified. Existing dependency, operational and production security blockers remain. [Evidence](docs/evidence/20261010-migration-safety.md).
 
 ## Latest follow-up — 9 October 2026
 

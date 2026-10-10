@@ -1,8 +1,12 @@
 # NOWWW gap register
 
+## Dependency follow-up — 10 October 2026 SAST
+
+SEC-DEP-02: **P1 PARTIAL**, owner Security/Full-stack. Compatible lock-only remediation reduces current full audit to9 high4 moderate; omit-dev4 high4 moderate. Remaining roots are braces and pinned Prisma descendants, requiring compatible remediation plus complete runtime/build reachability review and independent regression/security evidence. Current clean install/46 focused checks pass; updated-lock full CI pending. No risk acceptance or security clearance is inferred. [Exact remaining registry findings](docs/evidence/20261010-dependency-audit.json).
+
 ## Staging migration follow-up — 10 October 2026 SAST
 
-DB-MIG-02: **P0 PARTIAL**, owner Database/SRE, independent security review completed. Candidate fixes production-only targeting, dispatch shell interpolation, fresh-history failure, hidden status errors and connection identity/TLS bypasses. Local focused tests: 46 pass, 0 fail/skip; scoped typecheck/lint pass. Seven actual PostgreSQL cases are implemented but await current CI. Acceptance remaining: exact-SHA clean CI, isolated environment credentials, authorised status/deploy/schema agreement and recovery evidence. ENV-01 / DB-01 remain **BLOCKED**; no hosted migration, Preview configuration or commerce success is inferred. [Evidence and founder setup](docs/evidence/20261010-migration-safety.md).
+DB-MIG-02: **P0 PARTIAL**, owner Database/SRE, independent security review completed. Candidate fixes production-only targeting, dispatch shell interpolation, fresh-history failure, hidden status errors and connection identity/TLS bypasses. Local focused tests: 46 pass, 0 fail/skip; scoped typecheck/lint pass. All seven actual PostgreSQL cases passed in exact-source7920703 [CI 38007829863](https://github.com/perushen/nowww-enterprise/actions/runs/38007829863), with full web/mobile/database checks successful. Acceptance remaining: isolated environment credentials, authorised hosted status/deploy/schema agreement and recovery evidence. ENV-01 / DB-01 remain **BLOCKED**; no hosted migration, Preview configuration or commerce success is inferred. [Evidence and founder setup](docs/evidence/20261010-migration-safety.md).
 
 ## Deployment access update — 9 October 2026
 

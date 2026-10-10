@@ -1,8 +1,12 @@
 # NOWWW test report
 
+## Dependency follow-up — 10 October 2026 SAST
+
+Updated dependency lock independently reviewed:18 records,27 resolving parent ranges, unchanged direct/root versions. Clean install and46 focused migration tests pass. Full exact-SHA CI with this new lock is **PENDING**; complete source792 CI below remains historical evidence for the prior lock. [Dependency evidence](docs/evidence/20261010-dependency-refresh.md).
+
 ## Migration follow-up — 10 October 2026 SAST
 
-New local focused suite: **46 passed, 0 failed, 0 skipped**. Scoped strict TypeScript and ESLint completed successfully; partial workspace ESLint reports its missing-pages-directory notice, not a whole-app lint result. Independent reviewer reran the same 46 tests successfully. Workflow YAML parsed; manual-only trigger and secret-free validation job checked. Seven real PostgreSQL tests are added for fresh/pending/failed/diverged/rolled-back history and actual committed replay checksums. They have **not yet run locally** because PostgreSQL server/client and Docker are absent; full clean current-candidate CI is pending. Historical f84/58 CI results below do not cover this new code. [Custody, setup and limits](docs/evidence/20261010-migration-safety.md).
+New local focused suite: **46 passed, 0 failed, 0 skipped**. Scoped strict TypeScript and ESLint completed successfully; partial workspace ESLint reports its missing-pages-directory notice, not a whole-app lint result. Independent reviewer reran the same 46 tests successfully. Workflow YAML parsed; manual-only trigger and secret-free validation job checked. All seven new PostgreSQL cases then executed successfully in [CI 38007829863](https://github.com/perushen/nowww-enterprise/actions/runs/38007829863), completed **2026-10-10 00:13:49 UTC** for source `7920703feaf5b2c7fc67dbe8b35f0e7341b4a21b` through synthetic PR merge `e2ef6f67de98a1ddf0c1aab57c15eb68e39e093c`. Full clean CI: **1,514 unit tests and 71 actual PostgreSQL integration tests passed**, zero failures/skips; 217 additional checks; fresh 35/base33→35/schema agreement; web typecheck/build/lint (0 errors, 3 existing warnings); mobile typecheck and 18/18 Expo Web Chromium screens. Independent review retrieved actual database logs and SHA custody. Local PostgreSQL binaries remain absent; these database results came from real PostgreSQL 16.15 in CI. Hosted migration/rehearsal is unperformed. [Structured evidence](docs/evidence/20261010-migration-ci.json). [Custody, setup and limits](docs/evidence/20261010-migration-safety.md).
 
 ## Latest follow-up — 9 October 2026
 
