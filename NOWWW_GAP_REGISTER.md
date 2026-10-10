@@ -1,5 +1,9 @@
 # NOWWW gap register
 
+## Staging migration follow-up — 10 October 2026 SAST
+
+DB-MIG-02: **P0 PARTIAL**, owner Database/SRE, independent security review completed. Candidate fixes production-only targeting, dispatch shell interpolation, fresh-history failure, hidden status errors and connection identity/TLS bypasses. Local focused tests: 46 pass, 0 fail/skip; scoped typecheck/lint pass. Seven actual PostgreSQL cases are implemented but await current CI. Acceptance remaining: exact-SHA clean CI, isolated environment credentials, authorised status/deploy/schema agreement and recovery evidence. ENV-01 / DB-01 remain **BLOCKED**; no hosted migration, Preview configuration or commerce success is inferred. [Evidence and founder setup](docs/evidence/20261010-migration-safety.md).
+
 ## Deployment access update — 9 October 2026
 
 Authorised browser access is now VERIFIED. Production remains at `a29c07e`; candidate preview `8b8ff71` is Ready. Explicit Preview and Pre-production filters contain **no environment variables**; no shared variables are linked. Production lists 21 scoped names but lacks `DATABASE_URL`, the `NEXT_PUBLIC_SUPABASE_*` client settings and `NOAH_QUOTE_SECRET` expected by the inspected candidate. Connector runtime fetch still returns project/team authorization 403; browser health navigation was client-blocked. No runtime health, database connection or checkout success is claimed. [Inspection and exact safe setup](docs/evidence/20261009-vercel-environment.md). Verdict remains **NO-GO**.
@@ -46,3 +50,4 @@ Published source `58c2705c5c30a460b2e449a36577d5e5dd2abed5` passed [CI run 37913
 ## Clearing and scope decisions
 
 A gap clears only with the stated executed evidence, environment, commit, timestamp and independent reviewer. Code implementation alone moves MISSING to PARTIAL or NOT TESTED. P4 voice/research/WhatsApp may be deferred only in an explicitly founder-approved first-merchant web scope; full Noah signature remains incomplete. No automatic deferral is inferred here. Core cart/payment/merchant/delivery/security/operating proof cannot be substituted with mock data or collection-only demonstration.
+

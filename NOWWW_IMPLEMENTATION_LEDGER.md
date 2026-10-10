@@ -1,5 +1,9 @@
 # NOWWW implementation ledger
 
+## Migration work package — 10 October 2026 SAST
+
+DB-MIG-02 / Database-SRE owner; independent migration-safety reviewer. Files: .github/workflows/migrate.yml, prisma.config.ts, scripts/migration-{safety,inspect,runner}, unit and PostgreSQL tests. Separate manual staging/production selection, secret-free dispatch validation, exact identity binding, session/direct migration URL, strict TLS, fresh/failed/diverged history handling and redacted fixed-argv Prisma commands are implemented. **VERIFIED** within local 46 focused tests and scoped typecheck/lint; seven actual PostgreSQL cases **NOT TESTED** until current CI executes. Hosted environment/run remains **BLOCKED**. No existing SQL migration, runtime commerce logic or approved UI changed. [Detailed evidence](docs/evidence/20261010-migration-safety.md).
+
 ## Deployment access update — 9 October 2026
 
 Authorised browser access is now VERIFIED. Production remains at `a29c07e`; candidate preview `8b8ff71` is Ready. Explicit Preview and Pre-production filters contain **no environment variables**; no shared variables are linked. Production lists 21 scoped names but lacks `DATABASE_URL`, the `NEXT_PUBLIC_SUPABASE_*` client settings and `NOAH_QUOTE_SECRET` expected by the inspected candidate. Connector runtime fetch still returns project/team authorization 403; browser health navigation was client-blocked. No runtime health, database connection or checkout success is claimed. [Inspection and exact safe setup](docs/evidence/20261009-vercel-environment.md). Verdict remains **NO-GO**.
@@ -81,3 +85,4 @@ These engineering role assignments coordinate this inspection. They do not asser
 | Live charges, automated transfers, production release | BLOCKED, explicitly approval-gated | Current engineering instruction does not authorise money movement or irreversible production actions |
 
 No capability is silently DEFERRED: a reduced `first-merchant-web` decision needs reviewed founder scope approval and disclosed exclusions. Full Section 17 still requires its research/voice/native/channel evidence. See NOWWW_GAP_REGISTER.md for severity, owner, remediation and acceptance records. Preserve approved identity and require preview approval before material UI changes.
+
