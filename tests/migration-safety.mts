@@ -4,10 +4,32 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { assessMigrationHistory, validateMigrationConnection, validateMigrationDispatch } from "../scripts/migration-safety.mjs";
+import { assessMigrationHistory, describeMigrationFailure, validateMigrationConnection, validateMigrationDispatch } from "../scripts/migration-safety.mjs";
 
 const dispatch = { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/codex/staging", INPUT_TARGET: "staging", INPUT_MODE: "status" };
 const connection = { DIRECT_URL: "postgresql://postgres.synthetic:synthetic%21@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require", MIGRATION_DB_HOST: "aws-0-eu-west-1.pooler.supabase.com", MIGRATION_DB_NAME: "postgres", MIGRATION_DB_USER: "postgres.synthetic" };
+
+test("hosted provider diagnostics distinguish actionable categories without leaking details", () => {
+  for (const [code, expected] of [["28P01", /authentication/], ["28000", /authorisation/], ["42501", /privileges/], ["ENOTFOUND", /hostname resolution/], ["EAI_AGAIN", /hostname resolution/], ["ECONNREFUSED", /network connection/], ["ECONNRESET", /network connection/], ["ETIMEDOUT", /timed out/], ["57014", /cancelled or exceeded/], ["SELF_SIGNED_CERT_IN_CHAIN", /TLS certificate/], ["ERR_TLS_CERT_ALTNAME_INVALID", /TLS certificate/]] as const) {
+    const provider = Object.assign(new Error("postgresql://private-user:private-password@private-host/database"), {code, detail:"private-detail", cause:new Error("private-cause")});
+    const diagnostic = describeMigrationFailure(provider);
+    assert.match(diagnostic,expected);
+    assert.doesNotMatch(diagnostic,/private-|postgresql:|Error:|\n/);
+  }
+});
+test("unknown or hostile provider errors cannot forge log content or expose nested secrets", () => {
+  const fallback = describeMigrationFailure(null);
+  for (const error of [undefined, "private-password", {code:"28P01\nforged-secret",message:"private-secret"}, {code:"UNKNOWN",cause:{code:"28P01",message:"private-secret"}}, {message:"timeout expired private-secret"}, new Proxy({}, {getOwnPropertyDescriptor(){throw new Error("private-secret");}})]) assert.equal(describeMigrationFailure(error),fallback);
+  let getterRead = false;
+  assert.equal(describeMigrationFailure({get code(){getterRead=true;throw new Error("private-secret");},get message(){getterRead=true;throw new Error("private-secret");}}),fallback);
+  assert.equal(getterRead,false);
+});
+test("code-free pg timeouts use exact fixed messages and retain strict TLS", () => {
+  for (const message of ["timeout expired", "Connection terminated due to connection timeout", "Query read timeout"]) assert.match(describeMigrationFailure(new Error(message)),/timed out/);
+  assert.match(describeMigrationFailure({code:"SELF_SIGNED_CERT_IN_CHAIN"}),/Certificate validation remains enabled/);
+  assert.match(readFileSync("scripts/migration-runner.mts","utf8"),/ssl: \{ rejectUnauthorized: true \}/);
+  assert.match(readFileSync("scripts/migration-runner.mts","utf8"),/describeMigrationFailure\(error\)/);
+});
 
 test("staging status is explicitly read-only without deploy confirmation", () => assert.deepEqual(validateMigrationDispatch(dispatch), {target:"staging",mode:"status"}));
 for (const target of ["staging", "production"]) {

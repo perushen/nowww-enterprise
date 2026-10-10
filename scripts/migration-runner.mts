@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Client } from "pg";
-import { MigrationSafetyError, validateMigrationConnection, validateMigrationDispatch } from "./migration-safety.mjs";
+import { describeMigrationFailure, MigrationSafetyError, validateMigrationConnection, validateMigrationDispatch } from "./migration-safety.mjs";
 import { inspectMigrationHistory } from "./migration-inspect";
 
 async function run() {
@@ -44,6 +44,6 @@ async function run() {
 }
 
 run().catch(error => {
-  console.error(error instanceof MigrationSafetyError ? error.message : "Migration inspection failed; review connectivity and access privately. No provider error text was logged.");
+  console.error(error instanceof MigrationSafetyError ? error.message : describeMigrationFailure(error));
   process.exitCode = 1;
 });

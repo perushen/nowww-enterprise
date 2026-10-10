@@ -5,6 +5,30 @@ export class MigrationSafetyError extends Error {}
 /** @param {string} message @returns {never} */
 const refuse = (message) => { throw new MigrationSafetyError(message); };
 
+/** Fixed diagnostic categories only. Never interpolate provider fields, causes,
+ * stack traces, messages, credentials, or connection strings into logs.
+ * @param {unknown} error
+ * @returns {string}
+ */
+export function describeMigrationFailure(error) {
+  const fallback = "Migration inspection failed; review connectivity and access privately. No provider error text was logged.";
+  if (!error || typeof error !== "object") return fallback;
+  try {
+    // Do not invoke getters on an untrusted error object.
+    const code = Object.getOwnPropertyDescriptor(error, "code")?.value;
+    if (code === "28P01" || code === "28000") return "Database authentication or authorisation was rejected; verify the configured connection credentials privately. No provider error text was logged.";
+    if (code === "42501") return "Database role lacks required inspection access; review its privileges privately. No provider error text was logged.";
+    if (code === "ENOTFOUND" || code === "EAI_AGAIN") return "Database hostname resolution failed; verify the configured endpoint and DNS reachability. No provider error text was logged.";
+    if (code === "ECONNREFUSED" || code === "ECONNRESET" || code === "EHOSTUNREACH" || code === "ENETUNREACH" || code === "EPIPE") return "Database network connection failed; review endpoint reachability and provider network restrictions. No provider error text was logged.";
+    if (["SELF_SIGNED_CERT_IN_CHAIN", "DEPTH_ZERO_SELF_SIGNED_CERT", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "UNABLE_TO_GET_ISSUER_CERT", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID"].includes(code)) return "Database TLS certificate validation failed; review the provider certificate chain and hostname. Certificate validation remains enabled. No provider error text was logged.";
+    if (code === "57014") return "Database query was cancelled or exceeded its time limit; review inspection limits and cancellation privately. No provider error text was logged.";
+    if (code === "ETIMEDOUT") return "Database connection or inspection timed out; review connectivity and query limits. No provider error text was logged.";
+    const message = Object.getOwnPropertyDescriptor(error, "message")?.value;
+    if (message === "timeout expired" || message === "Connection terminated due to connection timeout" || message === "Query read timeout") return "Database connection or inspection timed out; review connectivity and query limits. No provider error text was logged.";
+  } catch { /* Malformed/proxied provider fields receive the generic verdict. */ }
+  return fallback;
+}
+
 /** @param {Record<string, string | undefined>} env */
 export function validateMigrationDispatch(env) {
   if (env.GITHUB_EVENT_NAME !== "workflow_dispatch") refuse("Only manual dispatch is allowed.");
