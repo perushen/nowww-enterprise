@@ -1,5 +1,20 @@
 # NOWWW founder actions
 
+## Current two-merchant pilot proposal actions — 10 October 2026
+
+The current proposal targets FreshStop and Food Lover's Market only. Paystack account verification is externally pending; do not introduce another provider or treat a browser redirect as payment proof.
+
+| Action | Exact location | Why | Verification |
+| --- | --- | --- | --- |
+| Review the tested candidate release | https://github.com/perushen/nowww-enterprise/pull/34 | Source changes are separate from the live site. Production promotion requires release approval and access. | Exact-head CI passes; approved deployment reports the reviewed source. |
+| Restore project access for the release operator | Existing NOWWW project in https://vercel.com/dashboard → Settings → Team/Project access | The connected scope returned 403; no unchanged login retry was performed. | Operator can inspect the existing deployment and isolated Preview without copying production secrets. |
+| Complete isolated database authentication if not already accepted | https://github.com/perushen/nowww-enterprise/settings/environments/23952677115/edit → staging → environment secrets → MIGRATION_DB_PASSWORD | The previous staging password was rejected. Save the original current staging password privately; no manual URL encoding. | Read-only staging status succeeds before any reviewed migration/fixture application. |
+| Add Food Lover's proposal to the approved demo database | Repository `scripts/seed-foodlovers-store.mts`; dry run is the default | Food Lover's is absent from the live catalogue. No seed was run against a database in this package. | Approved application completes atomically; catalogue returns only the two permitted merchant IDs; Food Lover's is proposalOnly with all prices unconfirmed. |
+| Obtain the chosen Food Lover's branch catalogue and consent | https://foodloversmarket.co.za/specials/ and chosen branch; repository `docs/pilot/foodlovers-merchant-template.csv` | Existing 215 items are invented illustration. Promotions do not establish inventory. | Branch supplies current SKU/pack names, prices, availability, stock and relevant certificates; evidence records source/branch/date/consent. |
+| Review real catalogue import and merchant activation | https://nowww.co.za/merchant → catalogue import; `/api/vendors/products/import?dryRun=true`; authorised operator console | Existing importer adds records and refuses duplicate names. Proposal rows require explicit review/update/withdrawal; no silent replacement. | Dry run succeeds, stored data matches approved source, confirmed prices/stock/pickup are validated, full sandbox lifecycle passes before proposalOnly is cleared. |
+
+No payment, verified inventory, fulfilment, delivery or TRL status is established by showing this proposal. See `docs/pilot/TWO_MERCHANT_CATALOGUE.md` for exact safeguards and the remaining release gates. Earlier dated actions below are historical where superseded by this section.
+
 ## Focused lifecycle worker and live readiness check — 10 October 2026
 
 A bounded worker repaired a reproducible Paystack checkout race in `lib/paystack-payments.ts` and added two regressions in `tests/paystack.mts`. The customer no longer receives a link when a fresh booking/merchant/amount/pickup read rejects the checkout after a provider wait. The durable attempt stays available for reconciliation. Root independently reviewed the existing 409 API classification and reran the 40 focused provider/pickup/payment-event tests: all passed, zero failures/skips. Scoped ESLint passed. These use synthetic provider responses; they are not external Paystack evidence.

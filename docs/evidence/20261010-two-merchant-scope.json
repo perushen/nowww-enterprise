@@ -1,0 +1,57 @@
+{
+  "date": "2026-10-10",
+  "baselineSource": "a1356949671ee263e3b124280a9110a17d37a429",
+  "baselineCI": {
+    "run": 38082691604,
+    "conclusion": "success",
+    "jobs": [
+      "web",
+      "database",
+      "mobile"
+    ]
+  },
+  "scope": {
+    "default": [
+      "vendor_freshstop_umkomaas",
+      "vendor_foodlovers_proposal"
+    ],
+    "reversibleOptOut": "NOWWW_PILOT_MERCHANT_SCOPE=all",
+    "preserved": [
+      "admin",
+      "historical orders",
+      "approval requirements",
+      "proposal checkout prohibition"
+    ],
+    "unlocatedProposalCoverage": null
+  },
+  "foodlovers": {
+    "products": 215,
+    "source": "invented illustrative proposal",
+    "merchantVerified": false,
+    "seedDefault": "dry-run",
+    "databaseApplyPerformed": false,
+    "catalogueTemplate": "docs/pilot/foodlovers-merchant-template.csv"
+  },
+  "checks": {
+    "focusedTests": 52,
+    "passed": 52,
+    "failed": 0,
+    "skipped": 0,
+    "strictScopedTypecheck": "passed",
+    "scopedESLint": "passed",
+    "newSourceCI": "pending"
+  },
+  "productionReadOnlyBrowse": {
+    "merchantIds": [
+      "vendor_freshstop_umkomaas",
+      "vendor_cityfuel_umkomaas",
+      "vendor_copper_chimney_umkomaas",
+      "vendor_engen_allys_umkomaas",
+      "vendor_kfc_umkomaas"
+    ],
+    "foodloversPresent": false
+  },
+  "paystack": "account verification pending; no payment source changes",
+  "releasePerformed": false,
+  "readiness": "NO-GO \u2014 hosted release, merchant data, lifecycle and external access evidence remain outstanding"
+}

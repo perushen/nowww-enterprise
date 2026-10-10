@@ -8,6 +8,7 @@ import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 import { publicEvidence, type Evidence } from "@/lib/product-evidence";
 import { assertMerchantPickup, lockMerchantPickup } from "@/lib/merchant-pickup";
 import { CommerceError } from "@/lib/commerce-error";
+import { pilotMerchantVisible, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
 export { CommerceError } from "@/lib/commerce-error";
 
 /**
@@ -77,14 +78,15 @@ async function eligibleCommerceProducts(productIds?: string[]): Promise<Commerce
     where: {
       available: true,
       OR: [{ stockRemaining: null }, { stockRemaining: { gt: 0 } }],
-      vendor: { approvalStatus: "APPROVED" },
+      vendor: { approvalStatus: "APPROVED", ...pilotMerchantWhere() },
       ...(productIds ? { id: { in: productIds } } : {}),
     },
     take: productIds ? productIds.length : DISCOVERY_LIMIT,
     orderBy: { name: "asc" },
     include: { vendor: true },
   });
-  return products.filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
+  return products.filter(p => pilotMerchantVisible(p.vendorId))
+    .filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
     .filter(p => !/^(e2e|smoke|pilot)\b/i.test(p.vendor.businessName))
     .flatMap(p => {
       try { return [{ id: p.id, name: p.name, priceCents: moneyCents(p.price), category: p.category, vendorId: p.vendorId, merchant: p.vendor.businessName, proposalOnly: p.vendor.proposalOnly, servedHot: p.servedHot, priceConfirmed: p.priceConfirmed, stockRemaining: p.stockRemaining, dietaryEvidence: publicEvidence(p.dietaryEvidence) }]; }

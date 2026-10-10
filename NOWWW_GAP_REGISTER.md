@@ -1,5 +1,15 @@
 # NOWWW gap register
 
+## Current scope and catalogue delta — 10 October 2026
+
+| Gap | Status | Owner | Remediation and required evidence |
+| --- | --- | --- | --- |
+| Other merchants visible in the targeted proposal | PARTIAL — source fixed/tested, release pending | Full-stack / release operator | Deploy reviewed two-merchant scope; browse/direct storefront/Noah/WhatsApp return only FreshStop and Food Lover's. Preserve admin/history. |
+| Food Lover's absent from deployed catalogue | PARTIAL — guarded proposal seed prepared, not applied | Catalogue / release operator | Apply approved proposal seed to authorised target, verify 215 illustrative/unconfirmed rows and no checkout; obtain actual branch data before commercial use. |
+| Actual Food Lover's inventory, pricing and halal verification | BLOCKED | Merchant operations | Obtain authorised branch catalogue/stock/certificates and consent, validate imports and dietary evidence. Never use invented proposal data as evidence. |
+| Paystack account verification | BLOCKED — explicitly deferred pending provider response | Founder / provider | Await account verification; existing payment sandbox/webhook/reconciliation tests and release gates still required. No provider change. |
+| Hosted release and full customer-to-merchant-to-driver evidence | BLOCKED | Release / operations / independent QA | Restore existing project/database access, rehearse actual authorised sandbox lifecycle and failure cases, review release evidence. TRL6/7 remains unestablished. |
+
 ## Current candidate assessment — 10 October 2026
 
 **NO-GO — BLOCKERS REMAIN.** Source `f1a13519515ec2c05baee5047125cac2d2be4098` passed [CI38042839420](https://github.com/perushen/nowww-enterprise/actions/runs/38042839420) at2026-10-10T09:55:08Z:1,565 unit tests,82 actual PostgreSQL tests,217 additional database checks,35 fresh/33→35 upgrade/schema agreement,web typecheck/build,lint0 errors/3 existing warnings,mobile typecheck/18 Expo Web screen probes. Zero test failures/skips. Root and independent reviewers retrieved exact job logs and verified checkout merge `d76f4907e3f5f6fe4e05235e1a1c26fbc483e4de` shares source tree `2e8b4def21e676abe8a9ed9acb9e807a5313cecb`. This supersedes earlier candidate/pending-CI statements for source verification only. A subsequent documentation commit records this tested source; it does not claim that its new tree was already tested.

@@ -1,5 +1,15 @@
 # NOWWW implementation ledger
 
+## Two-merchant proposal scope — 10 October 2026
+
+User scope: FreshStop and Food Lover's Market only; Paystack account verification remains pending and payment code is unchanged in this package. Default discovery now filters the public catalogue, direct storefront links, Noah, shared quote product selection and WhatsApp by stable merchant IDs. Admin and historical orders are retained. An explicit scope value `all` restores wider discovery. CI uses that opt-out for legacy synthetic fixtures; dedicated tests unset it and verify the default restrictions. Unlocated proposals remain visible without a fabricated delivery distance or coverage.
+
+The Food Lover's seed has 215 existing illustrative products, not merchant-authorised inventory. Preparation is now a database-free dry run by default. Explicit application requires target acknowledgement, runs atomically, refuses operational/confirmed/foreign records, and withdraws only its own orphaned proposal IDs. Unknown branches have no invented coordinates. Illustrative descriptions no longer claim supplier halal verification. A blank merchant CSV template and source/import instructions are in `docs/pilot/`.
+
+Root independently ran 52 focused tests: all passed, zero failures/skips. Actual strict scoped TypeScript and scoped ESLint passed. The prior exact head a1356949671ee263e3b124280a9110a17d37a429 passed all three jobs in [CI38082691604](https://github.com/perushen/nowww-enterprise/actions/runs/38082691604); that result predates this merchant package. New-source full CI is pending publication.
+
+Read-only production browse still lists FreshStop, CityFuel, Copper Chimney, Engen and KFC, and does not contain Food Lover's. No production deployment, database seed, merchant onboarding, customer message or payment was performed. Existing Vercel scope access and accepted database credentials remain external access gates. True branch catalogue/prices/stock/dietary evidence and merchant consent remain necessary. This is source-tested proposal preparation, not TRL6/7 or live pilot completion. NO-GO remains. Evidence: `docs/evidence/20261010-two-merchant-scope.json`.
+
 ## Focused lifecycle worker and live readiness check — 10 October 2026
 
 A bounded worker repaired a reproducible Paystack checkout race in `lib/paystack-payments.ts` and added two regressions in `tests/paystack.mts`. The customer no longer receives a link when a fresh booking/merchant/amount/pickup read rejects the checkout after a provider wait. The durable attempt stays available for reconciliation. Root independently reviewed the existing 409 API classification and reran the 40 focused provider/pickup/payment-event tests: all passed, zero failures/skips. Scoped ESLint passed. These use synthetic provider responses; they are not external Paystack evidence.
