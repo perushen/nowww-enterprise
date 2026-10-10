@@ -1,5 +1,15 @@
 # NOWWW test report
 
+## Policy and demo work package — 10 October 2026 SAST
+
+SEC-WORKFLOW-02 replacement is **IMPLEMENTED / CI PENDING**: secret-free dispatch validation, explicit staging/status defaults, exact target confirmation, main-only Production, independently bound session/direct credentials, strict certificate checks, read-only repeatable status with nonzero drift verdict, atomic apply/check/commit and redacted errors. Existing SQL is unchanged. The configured named-policy/grant checks are not a complete predicate/extra-policy or hosted RLS review.
+
+Demo preparation adds private pending capture forms and an 18-step rehearsal/video protocol. It creates no merchant/order/payment, calls no service and leaves evidence unverified. Root verification: **93 targeted tests pass, 0 fail/skip** (46 migration +32 policy +15 demo acceptance/preparation); scoped checks are recorded in the work-package evidence. Seven new actual PostgreSQL policy cases await exact-source CI. No hosted workflow was dispatched.
+
+Preview was freshly inspected on 10 October: **no environment variables added**. Supabase sign-in reached a separate Google authentication destination blocked by automatic approval review; no Supabase staging inspection or credential entry is claimed. Isolated hosted acceptance remains BLOCKED.
+
+Independent residual dependency review found validated tooling paths (ESLint glob, Prisma config/dev/Studio) and no direct residual imports among 446 application/library/component/script sources at source4122. Generated/deployed traces and hosted exposure remain unverified. **9 high/4 moderate package entries remain unresolved**, not accepted risk. [Static review and limits](docs/evidence/20261010-dependency-reachability.json). New work does not certify TRL or approve release. [Rehearsal and footage protocol](NOWWW_DEMO_REHEARSAL.md).
+
 ## Dependency follow-up — 10 October 2026 SAST
 
 Updated dependency lock independently reviewed:18 records,27 resolving parent ranges, unchanged direct/root versions. Clean install and46 focused migration tests pass. Full exact-source `340be5e290c662b29434de737e50d03fa22918d7` [CI 38039180066](https://github.com/perushen/nowww-enterprise/actions/runs/38039180066) completed **SUCCESS** at **2026-10-10 08:52:56 UTC / 10:52:56 SAST**: 1,514 unit tests, 71 actual PostgreSQL tests and 217 additional database checks, no failures; fresh35/base33→35/schema agreement; web typecheck/build/lint (0 errors, 3 existing warnings); mobile typecheck and 18/18 Expo Web Chromium screens. Root and independent reviewer retrieved all three job logs and verified synthetic-merge custody. [Exact-source evidence](docs/evidence/20261010-dependency-ci.json). Source792 CI below remains historical evidence for the prior lock. [Dependency evidence](docs/evidence/20261010-dependency-refresh.md).

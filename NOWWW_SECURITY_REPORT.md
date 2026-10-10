@@ -1,5 +1,15 @@
 # NOWWW security review — pilot candidate
 
+## Policy and demo work package — 10 October 2026 SAST
+
+SEC-WORKFLOW-02 replacement is **IMPLEMENTED / CI PENDING**: secret-free dispatch validation, explicit staging/status defaults, exact target confirmation, main-only Production, independently bound session/direct credentials, strict certificate checks, read-only repeatable status with nonzero drift verdict, atomic apply/check/commit and redacted errors. Existing SQL is unchanged. The configured named-policy/grant checks are not a complete predicate/extra-policy or hosted RLS review.
+
+Demo preparation adds private pending capture forms and an 18-step rehearsal/video protocol. It creates no merchant/order/payment, calls no service and leaves evidence unverified. Root verification: **93 targeted tests pass, 0 fail/skip** (46 migration +32 policy +15 demo acceptance/preparation); scoped checks are recorded in the work-package evidence. Seven new actual PostgreSQL policy cases await exact-source CI. No hosted workflow was dispatched.
+
+Preview was freshly inspected on 10 October: **no environment variables added**. Supabase sign-in reached a separate Google authentication destination blocked by automatic approval review; no Supabase staging inspection or credential entry is claimed. Isolated hosted acceptance remains BLOCKED.
+
+Independent residual dependency review found validated tooling paths (ESLint glob, Prisma config/dev/Studio) and no direct residual imports among 446 application/library/component/script sources at source4122. Generated/deployed traces and hosted exposure remain unverified. **9 high/4 moderate package entries remain unresolved**, not accepted risk. [Static review and limits](docs/evidence/20261010-dependency-reachability.json). New work does not certify TRL or approve release. [Rehearsal and footage protocol](NOWWW_DEMO_REHEARSAL.md).
+
 ## Separate policy workflow finding — 10 October 2026 SAST
 
 SEC-WORKFLOW-02: **P1 PARTIAL**, owner Security/SRE. Read-only source review of `.github/workflows/supabase-policies.yml` found the legacy confirmation expression interpolated directly into Bash in a production job with `SUPABASE_DB_URL` available. This is separate from the hardened `migrate.yml`; no malicious input was executed and no hosted job dispatched. Remediation: secret-free validated dispatch, explicit staging/production selection, independent identity binding, strict TLS/redacted errors and fixed-argument execution. Acceptance evidence: inert malicious-input tests, actual isolated PostgreSQL policy/grant checks, independently reviewed source and authorised hosted status before apply. Do not use the legacy policy dispatch until remediated.

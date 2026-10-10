@@ -1,6 +1,6 @@
 # NOWWW release runbook
 
-SEC-WORKFLOW-02 release hold: do not dispatch the legacy `supabase-policies.yml` status/apply workflow. Its confirmation is embedded in shell code with production database credentials in scope. Harden and independently test its input/environment/identity/TLS boundary before any hosted use. The separate `migrate.yml` safety changes do not remediate this workflow.
+SEC-WORKFLOW-02 replacement is implemented and independently source-reviewed; exact-source CI remains pending. Do not dispatch the old main workflow. After source review, successful candidate CI and workflow availability, use the replacement on target staging / mode status with DIRECT_URL and independent identity variables; authorise atomic apply separately. Hosted role/policy predicate/access tests remain release requirements. [Private rehearsal and demo capture](NOWWW_DEMO_REHEARSAL.md).
 
 ## Staging migration safety — 10 October 2026 SAST
 

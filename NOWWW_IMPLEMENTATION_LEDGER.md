@@ -1,5 +1,15 @@
 # NOWWW implementation ledger
 
+## Policy and demo work package — 10 October 2026 SAST
+
+SEC-WORKFLOW-02 replacement is **IMPLEMENTED / CI PENDING**: secret-free dispatch validation, explicit staging/status defaults, exact target confirmation, main-only Production, independently bound session/direct credentials, strict certificate checks, read-only repeatable status with nonzero drift verdict, atomic apply/check/commit and redacted errors. Existing SQL is unchanged. The configured named-policy/grant checks are not a complete predicate/extra-policy or hosted RLS review.
+
+Demo preparation adds private pending capture forms and an 18-step rehearsal/video protocol. It creates no merchant/order/payment, calls no service and leaves evidence unverified. Root verification: **93 targeted tests pass, 0 fail/skip** (46 migration +32 policy +15 demo acceptance/preparation); scoped checks are recorded in the work-package evidence. Seven new actual PostgreSQL policy cases await exact-source CI. No hosted workflow was dispatched.
+
+Preview was freshly inspected on 10 October: **no environment variables added**. Supabase sign-in reached a separate Google authentication destination blocked by automatic approval review; no Supabase staging inspection or credential entry is claimed. Isolated hosted acceptance remains BLOCKED.
+
+Independent residual dependency review found validated tooling paths (ESLint glob, Prisma config/dev/Studio) and no direct residual imports among 446 application/library/component/script sources at source4122. Generated/deployed traces and hosted exposure remain unverified. **9 high/4 moderate package entries remain unresolved**, not accepted risk. [Static review and limits](docs/evidence/20261010-dependency-reachability.json). New work does not certify TRL or approve release. [Rehearsal and footage protocol](NOWWW_DEMO_REHEARSAL.md).
+
 ## Dependency follow-up — 10 October 2026 SAST
 
 SEC-DEP-02 / dependency owner with independent root review: semver-compatible lock-only leaf refresh,18 records/27 satisfied parent constraints; root/direct versions unchanged. Fresh audit9 high4 moderate (full),4 high4 moderate (omit-dev). **VERIFIED** clean install/46 focused tests; full updated-lock CI **VERIFIED** on source340be5e in [CI 38039180066](https://github.com/perushen/nowww-enterprise/actions/runs/38039180066): 1,514 unit / 71 actual PostgreSQL tests, 217 additional database checks, web build/typecheck, 18 screen probes; independent review checked all three logs, source-tree custody and three peer ranges. [Exact-source evidence](docs/evidence/20261010-dependency-ci.json). Remaining findings and all hosted release gates stay **BLOCKED/PARTIAL**. [Evidence](docs/evidence/20261010-dependency-refresh.md).

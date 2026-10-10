@@ -31,6 +31,7 @@
     "pilot:ready": "npx tsx scripts/pilot-ready.ts",
     "pilot:preflight": "node --import tsx scripts/pilot-preflight.mts",
     "demo:acceptance": "node --import tsx scripts/demo-acceptance.mts",
+    "demo:prepare": "node --import tsx scripts/prepare-demo.mts",
     "ci": "npm run typecheck && npm run typecheck:mobile && npm run lint && npm test && npm run build",
     "mobile": "npm --prefix mobile start",
     "mobile:android": "npm --prefix mobile run android",
@@ -80,3 +81,4 @@
     "typescript": "^5"
   }
 }
+

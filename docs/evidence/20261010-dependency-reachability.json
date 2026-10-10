@@ -1,0 +1,31 @@
+{
+  "head": "4122fe4cd15874628d2afd4b4df27153d1b64edd",
+  "scope": "Read-only static dependency reachability; no runtime certification",
+  "sourceScan": {
+    "sha": "4122fe4cd15874628d2afd4b4df27153d1b64edd",
+    "success": 446,
+    "failed": [],
+    "matches": [],
+    "total": 446
+  },
+  "runtimePrisma": {
+    "entry": "lib/prisma.ts:1-2",
+    "imports": [
+      "@prisma/client",
+      "@prisma/adapter-pg"
+    ],
+    "adapterDependency": "pg",
+    "installedRuntimeLeafTokenScan": "No matches in @prisma/client/runtime, @prisma/client-runtime-utils or @prisma/adapter-pg JS/MJS; generated client absent locally"
+  },
+  "tooling": {
+    "eslint": "eslint.config.mjs:1-3 -> eslint-config-next -> @next/eslint-plugin-next -> fast-glob -> micromatch -> braces",
+    "prismaConfig": "prisma.config.ts:4 -> prisma/config -> @prisma/config -> deepmerge-ts (dist/index.js:591)",
+    "prismaDev": "prisma CLI -> @prisma/dev -> Hono/tiny, Hono validator, valibot; dynamic @hono/node-server",
+    "mysql": "Prisma Studio MySQL adapter -> mysql2/promise; schema provider postgresql and runtime pg"
+  },
+  "limitations": [
+    "No deployed bundle/trace inspection or hosted listener test",
+    "No risk approval or patch of residual issues",
+    "npm production inclusion via optional Prisma peer does not prove public HTTP exploit path"
+  ]
+}
