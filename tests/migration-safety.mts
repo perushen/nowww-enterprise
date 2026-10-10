@@ -75,6 +75,61 @@ test("validated workflow outputs contain only the allowed target and mode", () =
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 test("Supabase session endpoint is accepted without rewriting its hostname", () => assert.equal(validateMigrationConnection(connection).hostname,connection.MIGRATION_DB_HOST));
+test("staging original passwords survive reserved characters, Unicode and literal percent encodings exactly once", () => {
+  for (const password of ["reserved:@/#?[]+&=\\\\!", "literal%40%25", " isiZulu-é-🍛 ", " leading and trailing "]) {
+    const url = validateMigrationConnection({...connection,INPUT_TARGET:"staging",DIRECT_URL:"stale-malformed-uri",MIGRATION_DB_PASSWORD:password});
+    assert.equal(decodeURIComponent(url.password),password);
+    assert.equal(decodeURIComponent(url.username),connection.MIGRATION_DB_USER);
+    assert.equal(url.hostname,connection.MIGRATION_DB_HOST);
+    assert.equal(url.port,"5432");
+    assert.equal(url.searchParams.get("sslmode"),"require");
+    assert.equal(url.searchParams.get("sslaccept"),"strict");
+  }
+});
+test("original password input cannot alter connection identity or TLS", () => {
+  const password = "private-pass@attacker.invalid:6543/other?sslmode=disable#fragment";
+  const url = validateMigrationConnection({...connection,INPUT_TARGET:"staging",MIGRATION_DB_PASSWORD:password});
+  assert.equal(decodeURIComponent(url.password),password);
+  assert.equal(url.hostname,connection.MIGRATION_DB_HOST);
+  assert.equal(url.pathname,"/postgres");
+  assert.equal(url.hash,"");
+  assert.equal(url.searchParams.get("sslmode"),"require");
+  assert.equal(url.searchParams.get("sslaccept"),"strict");
+});
+test("separate password is staging-only and errors never expose it", () => {
+  for (const INPUT_TARGET of [undefined,"production","other"]) {
+    assert.throws(()=>validateMigrationConnection({...connection,INPUT_TARGET,MIGRATION_DB_PASSWORD:"private-password"}),error=>{
+      assert.match(String(error),/staging-only/);assert.doesNotMatch(String(error),/private-password/);return true;
+    });
+  }
+  for (const password of ["private-password\n", "private-password\r", "private-password\u0000", "private-password\ud800"]) {
+    assert.throws(()=>validateMigrationConnection({...connection,INPUT_TARGET:"staging",MIGRATION_DB_PASSWORD:password}),error=>{
+      assert.doesNotMatch(String(error),/private-password|postgresql:\/\//);return true;
+    });
+  }
+});
+test("separate password requires all identity variables and refuses malformed hosts", () => {
+  const env={...connection,INPUT_TARGET:"staging",MIGRATION_DB_PASSWORD:"private-password"};
+  for (const key of ["MIGRATION_DB_HOST","MIGRATION_DB_NAME","MIGRATION_DB_USER"]) assert.throws(()=>validateMigrationConnection({...env,[key]:""}));
+  for (const host of ["localhost","aws-0-eu-west-1.pooler.supabase.com:6543","bad host","host/other","host@other"]) {
+    assert.throws(()=>validateMigrationConnection({...env,MIGRATION_DB_HOST:host}));
+  }
+});
+test("missing separate password preserves existing production DIRECT_URL behaviour", () => {
+  for (const MIGRATION_DB_PASSWORD of [undefined,""]) {
+    const url=validateMigrationConnection({...connection,INPUT_TARGET:"production",MIGRATION_DB_PASSWORD});
+    assert.equal(decodeURIComponent(url.password),"synthetic!");
+  }
+});
+test("both protected workflows pass the password only to the database job", () => {
+  for (const path of [".github/workflows/migrate.yml",".github/workflows/supabase-policies.yml"]) {
+    const workflow=readFileSync(path,"utf8");
+    assert.equal((workflow.match(/secrets\.MIGRATION_DB_PASSWORD/g)??[]).length,1);
+    const beforeDatabaseJob=workflow.slice(0,workflow.indexOf("  migrate:")>=0?workflow.indexOf("  migrate:"):workflow.indexOf("  policies:"));
+    assert.doesNotMatch(beforeDatabaseJob,/secrets\.MIGRATION_DB_PASSWORD/);
+    assert.doesNotMatch(workflow,/run:.*MIGRATION_DB_PASSWORD/);
+  }
+});
 test("direct PostgreSQL endpoint is accepted when independently bound", () => assert.equal(validateMigrationConnection({...connection,DIRECT_URL:"postgres://postgres:synthetic@db.synthetic.supabase.co:5432/postgres?sslmode=verify-full",MIGRATION_DB_HOST:"db.synthetic.supabase.co",MIGRATION_DB_USER:"postgres"}).hostname,"db.synthetic.supabase.co"));
 test("Prisma CLI URI is normalised to its required TLS and strict certificate form", () => {
   for (const mode of ["require","verify-full"]) {

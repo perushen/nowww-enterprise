@@ -1,6 +1,21 @@
 # NOWWW founder actions
 
-## Latest hosted check — 10 October 2026, 16:15 SAST
+## Staging password input correction — 10 October 2026
+
+Status: IMPLEMENTED AND LOCALLY TESTED; HOSTED CONNECTION BLOCKED.
+
+The latest observed hosted attempt remains run 38058817377, attempt 2, runtime source efd6c76ee8e1e4e19cec34ddf9b66ce806e0d736. Its database job 114239074823 rejected password authentication at 2026-10-10T14:47:51Z (16:47 SAST), after DIRECT_URL metadata showed a save at 14:44:14Z. No migration history, migration apply or schema agreement succeeded. A subsequent secure dashboard login timed out; no authenticated Supabase session was established.
+
+The staging migration and policy workflows now accept an optional environment secret named `MIGRATION_DB_PASSWORD`. Its value is the original database password, not an encoded component or complete URI. The shared connection validator assembles the session URI from the three existing independent identity variables, encodes the password exactly once and retains strict TLS, port 5432, hostname verification and all existing validation. If present, this secret takes precedence over DIRECT_URL; there is no retry with another credential, trimming, decoding or password guessing. This option is refused for production. Existing DIRECT_URL behavior remains supported when the separate password is absent.
+
+Tests: 97/97 focused migration, TLS and policy tests passed, zero failures or skips; scoped ESLint passed. Added cases cover reserved characters, Unicode, literal percent sequences, surrounding spaces, credential injection, malformed identity, secret-redacted refusals and production isolation. This is local evidence only; full hosted CI and the new staging credential path have not been verified.
+
+Minimum private action: [GitHub staging environment](https://github.com/perushen/nowww-enterprise/settings/environments/23952677115/edit) → Add environment secret → Name `MIGRATION_DB_PASSWORD` → Value: the original password currently set for separate Supabase project `nowww-staging` / `zrjnxfwehbitqwzerwli` → Save. Do not use the Supabase account login password, production database password, API key, encoded password or full URI. Do not paste it into chat. The offline encoder is no longer needed for this option. Saving a secret is not evidence that authentication passed.
+
+After this action, execute one read-only staging/status check at the new reviewed candidate SHA with blank deploy confirmation. Require the actual fresh/0-applied/35-pending result before the previously reviewed conditional staging migration step. No production changes, migration retries, resets, financial actions or readiness certification were made. Verdict remains NO-GO; hosted sandbox commerce and TRL evidence are outstanding.
+
+
+## Historical hosted check — 10 October 2026, 16:15 SAST
 
 **BLOCKED: staging password authentication rejected.** URI parsing is now corrected. Root inspected only DIRECT_URL saved metadata (2026-10-10T14:06:14Z) in the restricted staging environment; the credential value was never accessed. Read-only run38056364976 attempt4 at source7427dfe890791beb4ac505b98863592d84086707 reached authentication and failed14:08:18Z (database job114231413222; validation114231414062 passed).
 

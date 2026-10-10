@@ -73,6 +73,7 @@ jobs:
           INPUT_MODE: ${{ needs.validate.outputs.mode }}
           INPUT_CONFIRM: ${{ inputs.confirm }}
           DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          MIGRATION_DB_PASSWORD: ${{ secrets.MIGRATION_DB_PASSWORD }}
           MIGRATION_DB_HOST: ${{ vars.MIGRATION_DB_HOST }}
           MIGRATION_DB_NAME: ${{ vars.MIGRATION_DB_NAME }}
           MIGRATION_DB_USER: ${{ vars.MIGRATION_DB_USER }}

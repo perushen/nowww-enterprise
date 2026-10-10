@@ -46,7 +46,22 @@ export function validateMigrationDispatch(env) {
  * @param {Record<string, string | undefined>} env
  */
 export function validateMigrationConnection(env) {
-  const raw = env.DIRECT_URL;
+  let raw = env.DIRECT_URL;
+  // Staging operators can supply the original password privately instead of
+  // constructing a URI. Never guess, trim, decode or fall back after rejection.
+  if (env.MIGRATION_DB_PASSWORD) {
+    if (env.INPUT_TARGET !== "staging") refuse("The separate password option is staging-only.");
+    if (!env.MIGRATION_DB_HOST || !env.MIGRATION_DB_NAME || !env.MIGRATION_DB_USER) refuse("Configure all three independent migration identity variables.");
+    if (/[\u0000\r\n]/.test(env.MIGRATION_DB_PASSWORD)) refuse("The staging database password cannot contain line breaks or NUL.");
+    try {
+      const assembled = new URL("postgresql://localhost:5432/postgres?sslmode=require");
+      assembled.hostname = env.MIGRATION_DB_HOST;
+      assembled.username = encodeURIComponent(env.MIGRATION_DB_USER);
+      assembled.password = encodeURIComponent(env.MIGRATION_DB_PASSWORD);
+      assembled.pathname = `/${encodeURIComponent(env.MIGRATION_DB_NAME)}`;
+      raw = assembled.toString();
+    } catch { refuse("The staging database credentials contain invalid characters."); }
+  }
   if (!raw || /[\r\n]|YOUR[-_ ]PASSWORD|\[|\]/i.test(raw)) refuse("A complete DIRECT_URL secret is required.");
   let url;
   try { url = new URL(raw); } catch { refuse("DIRECT_URL must be a valid PostgreSQL URI."); }
