@@ -1,5 +1,7 @@
 # NOWWW release runbook
 
+SEC-WORKFLOW-02 release hold: do not dispatch the legacy `supabase-policies.yml` status/apply workflow. Its confirmation is embedded in shell code with production database credentials in scope. Harden and independently test its input/environment/identity/TLS boundary before any hosted use. The separate `migrate.yml` safety changes do not remediate this workflow.
+
 ## Staging migration safety — 10 October 2026 SAST
 
 The manual migration workflow now defaults to **target=staging, mode=status**. Configure the selected GitHub environment's DIRECT_URL secret and independent MIGRATION_DB_HOST / MIGRATION_DB_NAME / MIGRATION_DB_USER variables; use Supabase session port 5432 or a verified direct connection. Runtime DATABASE_URL may use transaction port 6543, but migrations reject it. Production is restricted to main and requires its own exact typed confirmation and existing founder/backup/release approval.

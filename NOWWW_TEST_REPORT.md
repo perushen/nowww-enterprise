@@ -2,7 +2,7 @@
 
 ## Dependency follow-up — 10 October 2026 SAST
 
-Updated dependency lock independently reviewed:18 records,27 resolving parent ranges, unchanged direct/root versions. Clean install and46 focused migration tests pass. Full exact-SHA CI with this new lock is **PENDING**; complete source792 CI below remains historical evidence for the prior lock. [Dependency evidence](docs/evidence/20261010-dependency-refresh.md).
+Updated dependency lock independently reviewed:18 records,27 resolving parent ranges, unchanged direct/root versions. Clean install and46 focused migration tests pass. Full exact-source `340be5e290c662b29434de737e50d03fa22918d7` [CI 38039180066](https://github.com/perushen/nowww-enterprise/actions/runs/38039180066) completed **SUCCESS** at **2026-10-10 08:52:56 UTC / 10:52:56 SAST**: 1,514 unit tests, 71 actual PostgreSQL tests and 217 additional database checks, no failures; fresh35/base33→35/schema agreement; web typecheck/build/lint (0 errors, 3 existing warnings); mobile typecheck and 18/18 Expo Web Chromium screens. Root and independent reviewer retrieved all three job logs and verified synthetic-merge custody. [Exact-source evidence](docs/evidence/20261010-dependency-ci.json). Source792 CI below remains historical evidence for the prior lock. [Dependency evidence](docs/evidence/20261010-dependency-refresh.md).
 
 ## Migration follow-up — 10 October 2026 SAST
 

@@ -1,8 +1,12 @@
 # NOWWW security review — pilot candidate
 
+## Separate policy workflow finding — 10 October 2026 SAST
+
+SEC-WORKFLOW-02: **P1 PARTIAL**, owner Security/SRE. Read-only source review of `.github/workflows/supabase-policies.yml` found the legacy confirmation expression interpolated directly into Bash in a production job with `SUPABASE_DB_URL` available. This is separate from the hardened `migrate.yml`; no malicious input was executed and no hosted job dispatched. Remediation: secret-free validated dispatch, explicit staging/production selection, independent identity binding, strict TLS/redacted errors and fixed-argument execution. Acceptance evidence: inert malicious-input tests, actual isolated PostgreSQL policy/grant checks, independently reviewed source and authorised hosted status before apply. Do not use the legacy policy dispatch until remediated.
+
 ## Dependency follow-up — 10 October 2026 SAST
 
-Compatible dependency refresh reduced fresh full audit from 15 high/5 moderate to **9 high/4 moderate**; omit-dev from7 high/5 moderate to **4 high/4 moderate**. Only lockfile records changed; all direct versions stay fixed. Independent root review checked18 records/27 resolving edges. Clean install and46 focused tests pass. Full CI with the new lock is pending; source792 migration CI does not cover it. Remaining advisories require actual remediation/reachability review, not dismissal by counts. [Reproduction and remaining findings](docs/evidence/20261010-dependency-refresh.md).
+Compatible dependency refresh reduced fresh full audit from 15 high/5 moderate to **9 high/4 moderate**; omit-dev from7 high/5 moderate to **4 high/4 moderate**. Only lockfile records changed; all direct versions stay fixed. Independent root review checked18 records/27 resolving edges. Clean install and46 focused tests pass. Full CI with the new lock passed on exact source340be5e in [CI 38039180066](https://github.com/perushen/nowww-enterprise/actions/runs/38039180066); root and independent reviewer retrieved all three logs and verified source-tree custody. [Exact-source evidence](docs/evidence/20261010-dependency-ci.json). Passing tests do not clear the remaining advisories or hosted security gates. Remaining advisories require actual remediation/reachability review, not dismissal by counts. [Reproduction and remaining findings](docs/evidence/20261010-dependency-refresh.md).
 
 ## Migration boundary review — 10 October 2026 SAST
 

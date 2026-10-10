@@ -1,0 +1,96 @@
+{
+  "assessment_date_sast": "2026-10-10",
+  "source_sha": "340be5e290c662b29434de737e50d03fa22918d7",
+  "source_tree": "2b533b11dc137092a87a0b826f5ce2fd4a2fdadb",
+  "base_sha": "a29c07e0329371ffe7b92a36780cc0a9fb4ba196",
+  "checkout_synthetic_merge_sha": "1abbf9d8b18414a4921553dccd8b62627d858924",
+  "pull_request": "https://github.com/perushen/nowww-enterprise/pull/34",
+  "ci": {
+    "id": 38039180066,
+    "url": "https://github.com/perushen/nowww-enterprise/actions/runs/38039180066",
+    "conclusion": "success",
+    "completed_at_utc": "2026-10-10T08:52:56Z",
+    "jobs": [
+      {
+        "id": 114175835851,
+        "name": "Mobile typecheck",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 114175836050,
+        "name": "Database migrations and transactional invariants",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 114175836071,
+        "name": "Web build",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "results": {
+    "unit": {
+      "passed": 1514,
+      "failed": 0,
+      "skipped": 0
+    },
+    "integration_actual_postgresql": {
+      "version": "16.15",
+      "passed": 71,
+      "failed": 0,
+      "skipped": 0,
+      "new_migration_tests": 7
+    },
+    "additional_database_checks": {
+      "domain": 107,
+      "rls": 42,
+      "onboarding": 32,
+      "lifecycle": 22,
+      "rate_limit": 14,
+      "failed": 0
+    },
+    "migrations": {
+      "fresh": 35,
+      "upgrade_from": 33,
+      "upgrade_to": 35,
+      "schema_agreement": true,
+      "prior_sql_changed": false
+    },
+    "web": {
+      "typecheck": "pass",
+      "build": "pass",
+      "lint_errors": 0,
+      "lint_existing_warnings": 3
+    },
+    "mobile": {
+      "typecheck": "pass",
+      "expo_web_chromium_screens": 18,
+      "physical_handset_verified": false
+    }
+  },
+  "independent_review": {
+    "focused_tests_passed": 46,
+    "failed": 0,
+    "skipped": 0,
+    "database_ci_and_sha_custody": "independently retrieved",
+    "all_three_ci_logs_and_sha_custody": "independently retrieved by root and reviewer",
+    "lock_records_changed_or_added": 18,
+    "lock_records_removed": 0,
+    "compatible_parent_ranges": 27,
+    "compatible_peer_ranges": 3,
+    "root_and_direct_versions": "unchanged"
+  },
+  "limits": [
+    "Disposable PostgreSQL and synthetic fixtures are not hosted merchant/provider evidence.",
+    "No hosted migration was dispatched and no credentials/environment values were revealed or changed.",
+    "No live charge, message, onboarding, production deployment or operational TRL demonstration performed.",
+    "Vercel Preview scope freshly rechecked: no environment variables added.",
+    "Dependency and other launch blockers remain; see gap register.",
+    "Docs-only follow-up records this source CI; it does not assert the subsequent documentation commit has completed CI.",
+    "Legacy Supabase policy workflow has a separate unresolved dispatch interpolation and production credential-boundary finding."
+  ],
+  "verdict": "NO-GO — BLOCKERS REMAIN"
+}

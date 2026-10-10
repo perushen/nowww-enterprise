@@ -1,8 +1,12 @@
 # NOWWW gap register
 
+## Separate policy workflow finding — 10 October 2026 SAST
+
+SEC-WORKFLOW-02: **P1 PARTIAL**, owner Security/SRE. Read-only source review of `.github/workflows/supabase-policies.yml` found the legacy confirmation expression interpolated directly into Bash in a production job with `SUPABASE_DB_URL` available. This is separate from the hardened `migrate.yml`; no malicious input was executed and no hosted job dispatched. Remediation: secret-free validated dispatch, explicit staging/production selection, independent identity binding, strict TLS/redacted errors and fixed-argument execution. Acceptance evidence: inert malicious-input tests, actual isolated PostgreSQL policy/grant checks, independently reviewed source and authorised hosted status before apply. Do not use the legacy policy dispatch until remediated.
+
 ## Dependency follow-up — 10 October 2026 SAST
 
-SEC-DEP-02: **P1 PARTIAL**, owner Security/Full-stack. Compatible lock-only remediation reduces current full audit to9 high4 moderate; omit-dev4 high4 moderate. Remaining roots are braces and pinned Prisma descendants, requiring compatible remediation plus complete runtime/build reachability review and independent regression/security evidence. Current clean install/46 focused checks pass; updated-lock full CI pending. No risk acceptance or security clearance is inferred. [Exact remaining registry findings](docs/evidence/20261010-dependency-audit.json).
+SEC-DEP-02: **P1 PARTIAL**, owner Security/Full-stack. Compatible lock-only remediation reduces current full audit to9 high4 moderate; omit-dev4 high4 moderate. Remaining roots are braces and pinned Prisma descendants, requiring compatible remediation plus complete runtime/build reachability review and independent regression/security evidence. Current clean install/46 focused checks pass; updated-lock full CI **VERIFIED** on source340be5e in [CI 38039180066](https://github.com/perushen/nowww-enterprise/actions/runs/38039180066), independently reviewed. No risk acceptance or security clearance is inferred. [Exact remaining registry findings](docs/evidence/20261010-dependency-audit.json).
 
 ## Staging migration follow-up — 10 October 2026 SAST
 

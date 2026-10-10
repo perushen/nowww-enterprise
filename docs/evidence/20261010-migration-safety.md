@@ -34,3 +34,7 @@ Production migration configuration is intentionally no longer inferred from lega
 ## Remaining release blockers
 
 Preview configuration and hosted schema/role/TLS verification; authorised merchant catalogue/stock/hours/zones; actual matched sandbox payment/refund/reconciliation; separate merchant/driver/admin operation and physical delivery; failed-delivery/recovery/backup/load/alert/staff evidence; outstanding dependency/security findings. See [gap register](../../NOWWW_GAP_REGISTER.md) and [founder actions](../../NOWWW_FOUNDER_ACTIONS.md). TRL 6 VERIFIED, TRL 7 PILOT READY and TRL 7 DEMONSTRATED remain unestablished.
+
+## Current lock regression verification
+
+The same migration implementation with the compatible updated dependency lock passed CI38039180066 on source340be5e: all seven safety PostgreSQL cases within 71 integration tests, 1,514 unit tests, 217 additional database checks, fresh35/base33→35/schema agreement and web/mobile checks. Root and independent reviewer retrieved all three logs and source custody. [Current-source record](20261010-dependency-ci.json). No hosted migration or pilot readiness is inferred.

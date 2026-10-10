@@ -2,7 +2,7 @@
 
 ## Dependency follow-up — 10 October 2026 SAST
 
-SEC-DEP-02 / dependency owner with independent root review: semver-compatible lock-only leaf refresh,18 records/27 satisfied parent constraints; root/direct versions unchanged. Fresh audit9 high4 moderate (full),4 high4 moderate (omit-dev). **VERIFIED** clean install/46 focused tests; full updated-lock CI **NOT TESTED** until published run completes. Remaining findings and all hosted release gates stay **BLOCKED/PARTIAL**. [Evidence](docs/evidence/20261010-dependency-refresh.md).
+SEC-DEP-02 / dependency owner with independent root review: semver-compatible lock-only leaf refresh,18 records/27 satisfied parent constraints; root/direct versions unchanged. Fresh audit9 high4 moderate (full),4 high4 moderate (omit-dev). **VERIFIED** clean install/46 focused tests; full updated-lock CI **VERIFIED** on source340be5e in [CI 38039180066](https://github.com/perushen/nowww-enterprise/actions/runs/38039180066): 1,514 unit / 71 actual PostgreSQL tests, 217 additional database checks, web build/typecheck, 18 screen probes; independent review checked all three logs, source-tree custody and three peer ranges. [Exact-source evidence](docs/evidence/20261010-dependency-ci.json). Remaining findings and all hosted release gates stay **BLOCKED/PARTIAL**. [Evidence](docs/evidence/20261010-dependency-refresh.md).
 
 ## Migration work package — 10 October 2026 SAST
 

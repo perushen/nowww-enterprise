@@ -150,7 +150,14 @@
       "skipped": 0
     }
   },
-  "full_updated_lock_ci": "PENDING",
+  "full_updated_lock_ci": {
+    "source_sha": "340be5e290c662b29434de737e50d03fa22918d7",
+    "run_id": 38039180066,
+    "conclusion": "success",
+    "completed_at_utc": "2026-10-10T08:52:56Z",
+    "evidence_file": "20261010-dependency-ci.json",
+    "independent_review": "all three job logs and source-tree custody retrieved"
+  },
   "remaining_vulnerabilities": {
     "@hono/node-server": {
       "name": "@hono/node-server",
