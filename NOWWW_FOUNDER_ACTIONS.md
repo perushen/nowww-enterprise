@@ -1,6 +1,15 @@
 # NOWWW founder actions
 
-## Current hosted staging and source verdict — 10 October 2026, 15:26 SAST
+## Latest hosted retry — 10 October 2026, 15:37 SAST
+
+**BLOCKED: staging PostgreSQL authentication/authorisation.** The founder updated DIRECT_URL in the correct restricted staging GitHub environment at 2026-10-10T13:33:42Z; root inspected only this saved metadata. Read-only staging/status run [38056364976](https://github.com/perushen/nowww-enterprise/actions/runs/38056364976), exact source `7427dfe890791beb4ac505b98863592d84086707`, again rejected authentication/authorisation at 13:37:03Z. No migration history was inspected and no migrations ran. Independent reviewer verified run/head/logs. CI38055918288 passed this candidate. Prior strict-CA/TLS fix remains effective.
+
+Required private correction: use the PostgreSQL database password belonging to separate `nowww-staging` project `zrjnxfwehbitqwzerwli`, URL-encode only the original password component exactly once, and replace the staging DIRECT_URL secret. Preserve verified user `postgres.zrjnxfwehbitqwzerwli`, host `aws-1-eu-central-1.pooler.supabase.com`, session port5432, database postgres and sslmode=require. If the password is unknown, the founder must reset **only nowww-staging** in their own Supabase browser (Database → Settings), update affected staging connections, then save the new URI in GitHub. No password/API key enters chat; agent must not read or reset credentials. Re-run read-only status once after correction.
+
+Independent review inspected all35 exact committed migration files and passed58 focused migration/TLS tests. Isolated staging deploy is conditional on actual fresh=true/0applied/35pending; this condition is not yet met. Before fixtures/application use, inspect actual Supabase Data API grants because most Prisma tables lack RLS. No customer traffic/data or provider operations are authorised by connectivity alone. NO-GO/TRL verdicts remain unchanged. [Retry evidence](docs/evidence/20261010-staging-auth-retry.md).
+
+
+## Historical hosted staging and source verdict — 10 October 2026, 15:26 SAST
 
 **NO-GO — BLOCKERS REMAIN.** Reviewed source `e94e79257a25b62d17cc09d0a7b21aab28a52bf2` passed [CI 38055488819](https://github.com/perushen/nowww-enterprise/actions/runs/38055488819): 1,577 unit tests, 82 actual PostgreSQL tests, 217 additional database checks, 35 fresh migrations / 33→35 upgrade / schema agreement, web typecheck/build and mobile typecheck/18 Expo Web screens. Zero test failures/skips; lint has zero errors and three existing warnings. Synthetic checkout `f660bbdbc50dcbab6dbaeb733af83b85137ed2a4` has the same `fa27d191e4889b4f92642bacc8aee1b6bd518976` tree as source and the verified base/source parents. [Structured evidence](docs/evidence/20261010-staging-tls-ci.json).
 
