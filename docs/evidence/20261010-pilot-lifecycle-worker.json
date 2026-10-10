@@ -69,5 +69,17 @@
   "verdict": "NO-GO — BLOCKERS REMAIN",
   "trl6_verified": false,
   "trl7_pilot_ready": false,
-  "trl7_demonstrated": false
+  "trl7_demonstrated": false,
+  "followup": {
+    "observed_ci_run": 38082460304,
+    "source": "6626c5f1129a9e7d70698ec706dab64f8590b313",
+    "web_result": "TypeScript test failure: nullable attempt was narrowed to never before mocked asynchronous mutation",
+    "database_job": 114302009253,
+    "database_result": "success",
+    "correction": "Test rereads persisted attempt through existing typed mock database handle. Runtime code unchanged.",
+    "root_strict_typescript": "passed using actual repository config/imports; no shims",
+    "root_focused_tests": 40,
+    "root_eslint": "passed",
+    "new_source_ci": "not yet observed"
+  }
 }

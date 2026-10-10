@@ -109,6 +109,7 @@ test("checkout reuse withholds the link when cancellation happens during provide
 });
 test("initial checkout withholds the link after cancellation or an amount change during initialization", async () => {
  const originalFetch = globalThis.fetch;
+ const persistedAttempts = db.paystackAttempt as { findUnique: (args: { where: Row }) => Promise<Row | null> };
  try {
   for (const change of [() => { booking.status = "CANCELLED"; }, () => { booking.creditAppliedCents = 100; }]) {
    booking.status = "PENDING"; booking.paymentStatus = "UNPAID"; booking.creditAppliedCents = 0; attempt = null;
@@ -118,7 +119,8 @@ test("initial checkout withholds the link after cancellation or an amount change
     return response;
    };
    await assert.rejects(payments.createPaystackCheckout("booking"), /Order changed/);
-   assert.equal(attempt?.checkoutUrl, "https://checkout.paystack.com/isolated");
+   const persisted = await persistedAttempts.findUnique({ where: { bookingId: "booking" } });
+   assert.equal(persisted?.checkoutUrl, "https://checkout.paystack.com/isolated");
   }
  } finally { globalThis.fetch = originalFetch; }
 });
