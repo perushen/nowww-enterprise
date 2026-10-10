@@ -7,6 +7,7 @@ const owner = { id: "merchant", role: "VENDOR", name: "Merchant", email: "mercha
 let writes = 0;
 const products = [{ id: "own", vendorId: "store", name: "Milk", price: 20, category: "Grocery", available: false }, { id: "other", vendorId: "other-store", name: "Bread", price: 15, category: "Grocery", available: true }];
 const db = {
+ $queryRaw: async () => [],
  user: { findUnique: async ({where}: {where: {id:string}}) => where.id === owner.id ? owner : null, update: async ({data}: {data: object}) => { writes++; Object.assign(owner, data); return owner; } },
  vendor: { findUnique: async () => ({ id: "store", services: ["GROCERY"], user: owner }), update: async () => { writes++; return {id:"store"}; } },
  product: { findFirst: async ({where}: {where: {id:string;vendorId:string}}) => products.find(p => p.id === where.id && p.vendorId === where.vendorId) ?? null, updateMany: async ({where,data}: {where: {id:string;vendorId:string};data:object}) => {const row = products.find(p => p.id === where.id && p.vendorId === where.vendorId); if (!row) return {count:0}; writes++; Object.assign(row,data); return {count:1};}, create: async ({data}: {data:object}) => {writes++; return data;} }
@@ -106,3 +107,4 @@ test("a live store that moves its checked pickup loses the check and the operato
     delete extra.notification;
   }
 });
+

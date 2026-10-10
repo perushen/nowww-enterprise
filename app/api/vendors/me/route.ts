@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { validateMerchantProfile } from "@/lib/merchant-validation";
 import { REGULATED_SERVICES, type ServiceType } from "@/lib/service-types";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -97,6 +97,10 @@ export async function PATCH(req: Request) {
     let movedWhileLive = false;
     let addedRegulated: string[] = [];
     const vendor = await prisma.$transaction(async tx => {
+      // Acquire the reciprocal lock before changing the address. A checkout
+      // cannot authorise the old reviewed pin while this transaction moves it.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Vendor" WHERE "userId" = ${identity.userId} FOR UPDATE`);
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "User" WHERE "id" = ${identity.userId} FOR UPDATE`);
       const current = await tx.vendor.findUnique({ where: { userId: identity.userId }, include: { user: { select: { address: true } } } });
       if (!current) throw Error("Complete merchant onboarding first");
       if (data.pickup) {
@@ -122,9 +126,9 @@ export async function PATCH(req: Request) {
       } : {};
       return tx.vendor.update({ where: { userId: identity.userId }, data: { ...(data.businessName ? { businessName: data.businessName } : {}), ...(data.services ? { services: data.services } : {}), ...(moved ? { pickupVerified: false } : {}), ...reReview } });
     });
-    // A live store keeps selling after it moves its pin, so the operator is
-    // told: nothing else would say that Generals are now sent somewhere nobody
-    // has checked. The store's name only; the address stays in the console.
+    // Delivery pauses until the moved pin is reviewed; collection remains
+    // separate. Notify the operator who can verify the shop door. The store's
+    // name only; the address stays in the console.
     if (movedWhileLive) {
       await notifyOperators({
         title: "A live store moved its pickup point",
@@ -144,3 +148,4 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ vendor, ...(addedRegulated.length ? { notice: "Adding a licensed service sends your store back for a quick review. You can't take orders until an operator approves it." } : {}) });
   } catch { return NextResponse.json({ error: "Could not save store details. Complete onboarding and try again." }, { status: 409 }); }
 }
+

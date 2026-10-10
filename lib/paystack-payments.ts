@@ -7,6 +7,7 @@ import { recordBookingEvent } from "@/lib/booking-events";
 import { postFullRefundReversal } from "@/lib/ledger";
 import { amountDueCents } from "@/lib/rewards/redemption";
 import { PaystackError, paystackCheckoutUrl, paystackRequest, verifyPaystackTransaction, type PaystackRefund, type PaystackTransaction } from "@/lib/paystack";
+import { assertCheckoutPickup, lockMerchantPickup } from "@/lib/merchant-pickup";
 
 // What is due, not what the order is worth: reward credit the platform funded is
 // not charged to the card.
@@ -36,6 +37,7 @@ export async function createPaystackCheckout(bookingId: string) {
   if (!booking) throw new Error("Booking not found");
   if (["PAID", "REFUNDED"].includes(booking.paymentStatus) || ["CANCELLED", "COMPLETED"].includes(booking.status)) throw new Error("Order is closed or already paid.");
   if (booking.vendor && (booking.vendor.proposalOnly || booking.vendor.approvalStatus !== "APPROVED")) throw new Error("This merchant cannot accept payments yet.");
+  await assertCheckoutPickup(booking);
   if (booking.stripeSessionId || (booking.paymentProvider && booking.paymentProvider !== "paystack")) throw new Error("This order already uses another payment provider.");
   const total = amount(booking);
   if (!Number.isSafeInteger(total) || total < 100 || booking.currency.toUpperCase() !== "ZAR") throw new Error("Invalid rand checkout amount.");
@@ -46,6 +48,7 @@ export async function createPaystackCheckout(bookingId: string) {
   if (!attempt) {
     try {
       attempt = await prisma.$transaction(async tx => {
+        if (booking.vendorId && booking.fulfillment === "delivery") await lockMerchantPickup(tx, booking.vendorId, booking.pickup);
         // creditAppliedCents is part of the claim because `total` was worked out
         // from it: credit applied since the read would have the provider charge
         // more than is due. The claim fails and the customer retries instead.
@@ -69,6 +72,7 @@ export async function createPaystackCheckout(bookingId: string) {
         throw new Error("Payment received. Check Orders for confirmation.");
       }
       if (attempt.checkoutUrl && ["pending", "ongoing", "abandoned", "failed"].includes(transaction.status)) {
+        await assertCheckoutPickup(booking);
         return { url: paystackCheckoutUrl(attempt.checkoutUrl), reference: attempt.reference, reused: true, testMode: mode === "test" };
       }
       throw new Error("Existing payment needs verification. Contact support.");
@@ -76,7 +80,10 @@ export async function createPaystackCheckout(bookingId: string) {
       // Only a definite missing reference may be retried, always with that same
       // unique reference. Timeouts never justify creating another transaction.
       if (!(e instanceof PaystackError) || e.status !== 404) throw e;
-      if (attempt.checkoutUrl) return { url: paystackCheckoutUrl(attempt.checkoutUrl), reference: attempt.reference, reused: true, testMode: mode === "test" };
+      if (attempt.checkoutUrl) {
+        await assertCheckoutPickup(booking);
+        return { url: paystackCheckoutUrl(attempt.checkoutUrl), reference: attempt.reference, reused: true, testMode: mode === "test" };
+      }
     }
   }
   const checkout = await paystackRequest<{authorization_url:string;reference:string}>("/transaction/initialize", {
@@ -87,6 +94,7 @@ export async function createPaystackCheckout(bookingId: string) {
   if (checkout.reference !== attempt.reference) throw new PaymentMismatchError();
   const url = paystackCheckoutUrl(checkout.authorization_url);
   await prisma.paystackAttempt.update({ where: { id: attempt.id }, data: { checkoutUrl: url, status: "PENDING" } });
+  await assertCheckoutPickup(booking);
   await recordBookingEvent({ bookingId, event: "PAYMENT_INITIATED", actorType: "CUSTOMER", actorId: booking.userId, metadata: {provider:"paystack",reference:attempt.reference,amountCents:total,currency:"ZAR",testMode:mode==="test"} });
   return { url, reference: attempt.reference, reused: false, testMode: mode === "test" };
 }
@@ -258,3 +266,4 @@ export async function handlePaystackWebhook(event: {event?:string;data?:Record<s
   }
   return {ignored:true};
 }
+

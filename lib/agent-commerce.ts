@@ -6,6 +6,9 @@ import { prisma } from "@/lib/prisma";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 import { publicEvidence, type Evidence } from "@/lib/product-evidence";
+import { assertMerchantPickup, lockMerchantPickup } from "@/lib/merchant-pickup";
+import { CommerceError } from "@/lib/commerce-error";
+export { CommerceError } from "@/lib/commerce-error";
 
 /**
  * A message this module wrote for the customer to read.
@@ -21,12 +24,6 @@ import { publicEvidence, type Evidence } from "@/lib/product-evidence";
  * Deliberately a marker and nothing more: it carries no status, so adopting it
  * could not change the status any route already returns.
  */
-export class CommerceError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "CommerceError";
-  }
-}
 
 export type CommerceProduct = {
   stockRemaining?: number | null;
@@ -133,9 +130,8 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
   if (destination) {
     const { validPlace, roadRoute, transportFare, testTransportMode } = await import("@/lib/transport");
     const vendor = await prisma.vendor.findUnique({where:{id:first.vendorId},include:{user:{select:{address:true}}}});
-    const savedPickup = vendor?.user.address;
-    if (!validPlace(savedPickup)) throw new CommerceError("This merchant has not configured a delivery pickup address.");
-    const pickup = { address: savedPickup.address, lat: savedPickup.lat, lng: savedPickup.lng };
+    const pickup = assertMerchantPickup(vendor);
+    if (!validPlace(destination)) throw new CommerceError("Select a valid delivery destination.");
     // Said in words the customer can act on, rather than "could not price that basket".
     let testMode: boolean;
     try { testMode = testTransportMode(); }
@@ -188,14 +184,16 @@ export async function confirmQuote(quote: CommerceQuote) {
     const { validPlace, nearbyDrivers, testTransportMode } = await import("@/lib/transport");
     if (!validPlace(quote.pickup) || !validPlace(quote.dropoff) || quote.testMode !== testTransportMode()) throw new CommerceError("Request a new delivery quote.");
     const merchant = await prisma.vendor.findUnique({where:{id:quote.vendorId},include:{user:{select:{address:true}}}});
-    const currentPickup = merchant?.user.address;
-    if (!validPlace(currentPickup) || currentPickup.address !== quote.pickup.address || currentPickup.lat !== quote.pickup.lat || currentPickup.lng !== quote.pickup.lng) throw new CommerceError("Merchant pickup address changed. Request a new quote.");
+    assertMerchantPickup(merchant, quote.pickup);
     if (!(await nearbyDrivers(quote.pickup)).length) throw new CommerceError("No nearby General is available for delivery. Try again shortly.");
   }
   // The signed quote ID is also the booking key: concurrent retries cannot create duplicate orders.
   // A checkout must never see a booking whose immutable basket failed to save.
   // Commit both together so a network/database failure can be safely retried.
   const booking = await prisma.$transaction(async tx => {
+    // Always checked, including older untracked/no-cart orders. The shared pin
+    // lock stays held until the immutable order and optional reservation commit.
+    if (quote.fulfillment === "delivery") await lockMerchantPickup(tx, quote.vendorId, quote.pickup);
     let constraints: import("@/lib/noah-constraints").NoahConstraints = {};
     if (quote.cartVersion !== undefined) {
       const replay = await tx.booking.findUnique({ where: { id } });
@@ -211,10 +209,10 @@ export async function confirmQuote(quote: CommerceQuote) {
         aiAgentLog: { source: "noah-commerce", vendorId: quote.vendorId, fulfillment: quote.fulfillment, transportCents:quote.deliveryCents||0, route:quote.route||null, testMode:quote.testMode||false, quoteId: quote.id, items: quote.items, totalCents: quote.totalCents, approvedAt: new Date().toISOString() },
       },
     });
-    if (fresh.inventoryTracked || quote.cartVersion !== undefined) {
-      const { reserveInventory } = await import("@/lib/inventory");
-      await reserveInventory(tx, id, quote.items, quote.vendorId, constraints, quote.type);
-    }
+    // Even untracked/legacy baskets require a locked final price, merchant and
+    // product-details check. Null stock is not decremented or invented.
+    const { reserveInventory } = await import("@/lib/inventory");
+    await reserveInventory(tx, id, quote.items, quote.vendorId, constraints, quote.type);
     // Immutable snapshot of what was approved. skipDuplicates makes a concurrent
     // retry a no-op rather than a doubled order. Nothing updates these rows later,
     // so a later price or name change cannot rewrite what the customer agreed to.
@@ -247,4 +245,5 @@ export async function confirmQuote(quote: CommerceQuote) {
 
   return booking;
 }
+
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -138,12 +138,19 @@ test("policies: workflow separates dispatch/dependencies from credentials and us
   assert.match(runner, /process\.exitCode = policyResultExitCode\(result\)/);
 });
 test("policies: actual status verdict process fails on drift and succeeds only on passed checks", () => {
-  const source = `import { assessPolicyChecks, policyResultExitCode } from './scripts/supabase-policy-operation.ts'; const rows = JSON.parse(process.env.SYNTHETIC_POLICY_CHECK_ROWS); process.exitCode = policyResultExitCode(assessPolicyChecks({rows}));`;
-  for (const [rows, expected] of [[clean.rows, 0], [[...clean.rows, { problem: "synthetic-drift" }], 1]] as const) {
-    const child = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "--eval", source], { encoding: "utf8", timeout: 15000, env: { ...process.env, SYNTHETIC_POLICY_CHECK_ROWS: JSON.stringify(rows) } });
-    assert.equal(child.status, expected);
-    assert.equal(child.stderr, "");
-  }
+  const dir = mkdtempSync(join(tmpdir(), "nowww-policy-verdict-"));
+  try {
+    // A real .mts entry point follows the runner's tsx loading path. Node 22's
+    // native ESM eval cannot discover named exports from tsx's CJS .ts module.
+    const entry = join(dir, "verdict.mts");
+    const operation = new URL("../scripts/supabase-policy-operation.ts", import.meta.url).href;
+    writeFileSync(entry, `import { assessPolicyChecks, policyResultExitCode } from ${JSON.stringify(operation)}; const rows = JSON.parse(process.env.SYNTHETIC_POLICY_CHECK_ROWS); process.exitCode = policyResultExitCode(assessPolicyChecks({rows}));\n`);
+    for (const [rows, expected] of [[clean.rows, 0], [[...clean.rows, { problem: "synthetic-drift" }], 1]] as const) {
+      const child = spawnSync(process.execPath, ["--import", "tsx", entry], { encoding: "utf8", timeout: 15000, env: { ...process.env, SYNTHETIC_POLICY_CHECK_ROWS: JSON.stringify(rows) } });
+      assert.equal(child.status, expected, child.stderr);
+      assert.equal(child.stderr, "");
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 test("policies: provider connection failures never disclose URI, user, password or host", () => {
   const child = spawnSync(process.execPath, ["--import", "tsx", "scripts/supabase-policy-runner.mts"], { encoding: "utf8", timeout: 20000, env: { ...process.env, ...valid,

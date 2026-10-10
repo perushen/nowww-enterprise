@@ -100,6 +100,46 @@ test("proposal merchants, Stripe orders and invalid amounts cannot create a Pays
  booking.vendor=null;booking.stripeSessionId="cs_old";await assert.rejects(payments.createPaystackCheckout("booking"));
  booking.stripeSessionId=null;booking.totalCents=0;await assert.rejects(payments.createPaystackCheckout("booking"));assert.equal(calls.length,0);
 });
+test("delivery initiation and reuse reject an unverified or moved merchant pin without provider calls", async () => {
+ const vendorModel = db.vendor as { findUnique: () => Promise<unknown> };
+ const userModel = db.user as { findUnique: () => Promise<unknown> };
+ const previousVendor = vendorModel.findUnique, previousUser = userModel.findUnique;
+ const pickup = { address: "Synthetic reviewed shop door", lat: -30.2, lng: 30.8 };
+ let verified = false; let address = { ...pickup };
+ vendorModel.findUnique = async () => ({ userId: "merchant", pickupVerified: verified, proposalOnly: false, approvalStatus: "APPROVED" });
+ userModel.findUnique = async () => ({ address });
+ booking.vendorId = "merchant"; booking.vendor = { approvalStatus: "APPROVED", proposalOnly: false };
+ booking.fulfillment = "delivery"; booking.pickup = pickup;
+ try {
+  await assert.rejects(payments.createPaystackCheckout("booking"), /needs verification/); assert.equal(calls.length, 0);
+  verified = true;
+  assert.equal((await payments.createPaystackCheckout("booking")).reused, false);
+  transaction.status = "pending";
+  const requests = calls.length;
+  verified = false;
+  await assert.rejects(payments.createPaystackCheckout("booking"), /needs verification/); assert.equal(calls.length, requests);
+  verified = true; address = { ...pickup, lat: -30.21 };
+  await assert.rejects(payments.createPaystackCheckout("booking"), /changed/); assert.equal(calls.length, requests);
+  booking.fulfillment = "collection";
+  assert.equal((await payments.createPaystackCheckout("booking")).reused, true);
+ } finally { vendorModel.findUnique = previousVendor; userModel.findUnique = previousUser; }
+});
+test("a pin move during Paystack initialization keeps durable reconciliation but withholds the link", async () => {
+ const vendorModel = db.vendor as { findUnique: () => Promise<unknown> };
+ const userModel = db.user as { findUnique: () => Promise<unknown> };
+ const previousVendor = vendorModel.findUnique, previousUser = userModel.findUnique, previousFetch = globalThis.fetch;
+ const pickup = { address: "Synthetic reviewed shop door", lat: -30.2, lng: 30.8 }; let verified = true;
+ vendorModel.findUnique = async () => ({ userId: "merchant", pickupVerified: verified, proposalOnly: false, approvalStatus: "APPROVED" });
+ userModel.findUnique = async () => ({ address: pickup });
+ booking.vendorId = "merchant"; booking.vendor = { approvalStatus: "APPROVED", proposalOnly: false }; booking.fulfillment = "delivery"; booking.pickup = pickup;
+ globalThis.fetch = async (input, init) => { const result = await previousFetch(input, init); if (String(input).includes("/transaction/initialize")) verified = false; return result; };
+ try {
+  await assert.rejects(payments.createPaystackCheckout("booking"), /needs verification/);
+  assert.equal(calls.filter(c => c.path === "/transaction/initialize").length, 1);
+  assert.equal(attempt?.checkoutUrl, "https://checkout.paystack.com/isolated");
+  assert.equal(booking.paymentStatus, "PENDING");
+ } finally { vendorModel.findUnique = previousVendor; userModel.findUnique = previousUser; globalThis.fetch = previousFetch; }
+});
 test("only verified matching payments settle, and replay does not repost the ledger",async()=>{
  await payments.createPaystackCheckout("booking");
  await payments.confirmPaystackPayment(String(transaction.reference));assert.equal(booking.paymentStatus,"PAID");
@@ -220,3 +260,4 @@ test("payment fact survives a ledger outage; a verified replay repairs it before
  assert.equal(events.filter(e=>e.type==="charge.success"&&e.status==="PROCESSED").length,1);
  const count=ledger.length;await payments.confirmPaystackPayment(transaction.reference);assert.equal(ledger.length,count);
 });
+
