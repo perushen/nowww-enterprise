@@ -31,6 +31,19 @@ export function validatePaystackPayment(transaction: PaystackTransaction, attemp
       !/^[0-9]+$/.test(String(transaction.id))) throw new PaymentMismatchError("Paystack payment does not match the booking.");
 }
 
+/** Provider calls can outlive cancellation, credit changes or merchant suspension. */
+async function assertCurrentPaystackCheckout(attempt: PaystackAttempt) {
+  const current = await prisma.booking.findUnique({ where: { id: attempt.bookingId }, include: { vendor: true } });
+  if (!current || ["CANCELLED", "COMPLETED"].includes(current.status) ||
+      !["UNPAID", "PENDING", "FAILED"].includes(current.paymentStatus) ||
+      current.paymentProvider !== "paystack" || current.stripeSessionId ||
+      current.currency.toUpperCase() !== attempt.currency || amount(current) !== attempt.amountCents ||
+      (current.vendor && (current.vendor.proposalOnly || current.vendor.approvalStatus !== "APPROVED"))) {
+    throw new Error("Order changed while checkout was opening. Refresh before paying.");
+  }
+  await assertCheckoutPickup(current);
+}
+
 export async function createPaystackCheckout(bookingId: string) {
   if (!hasPaystack()) throw new Error("Paystack checkout is awaiting account configuration.");
   const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { user: true, vendor: true } });
@@ -72,7 +85,7 @@ export async function createPaystackCheckout(bookingId: string) {
         throw new Error("Payment received. Check Orders for confirmation.");
       }
       if (attempt.checkoutUrl && ["pending", "ongoing", "abandoned", "failed"].includes(transaction.status)) {
-        await assertCheckoutPickup(booking);
+        await assertCurrentPaystackCheckout(attempt);
         return { url: paystackCheckoutUrl(attempt.checkoutUrl), reference: attempt.reference, reused: true, testMode: mode === "test" };
       }
       throw new Error("Existing payment needs verification. Contact support.");
@@ -81,7 +94,7 @@ export async function createPaystackCheckout(bookingId: string) {
       // unique reference. Timeouts never justify creating another transaction.
       if (!(e instanceof PaystackError) || e.status !== 404) throw e;
       if (attempt.checkoutUrl) {
-        await assertCheckoutPickup(booking);
+        await assertCurrentPaystackCheckout(attempt);
         return { url: paystackCheckoutUrl(attempt.checkoutUrl), reference: attempt.reference, reused: true, testMode: mode === "test" };
       }
     }
@@ -94,8 +107,8 @@ export async function createPaystackCheckout(bookingId: string) {
   if (checkout.reference !== attempt.reference) throw new PaymentMismatchError();
   const url = paystackCheckoutUrl(checkout.authorization_url);
   await prisma.paystackAttempt.update({ where: { id: attempt.id }, data: { checkoutUrl: url, status: "PENDING" } });
-  await assertCheckoutPickup(booking);
   await recordBookingEvent({ bookingId, event: "PAYMENT_INITIATED", actorType: "CUSTOMER", actorId: booking.userId, metadata: {provider:"paystack",reference:attempt.reference,amountCents:total,currency:"ZAR",testMode:mode==="test"} });
+  await assertCurrentPaystackCheckout(attempt);
   return { url, reference: attempt.reference, reused: false, testMode: mode === "test" };
 }
 

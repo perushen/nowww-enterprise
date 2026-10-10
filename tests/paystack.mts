@@ -100,6 +100,28 @@ test("proposal merchants, Stripe orders and invalid amounts cannot create a Pays
  booking.vendor=null;booking.stripeSessionId="cs_old";await assert.rejects(payments.createPaystackCheckout("booking"));
  booking.stripeSessionId=null;booking.totalCents=0;await assert.rejects(payments.createPaystackCheckout("booking"));assert.equal(calls.length,0);
 });
+test("checkout reuse withholds the link when cancellation happens during provider verification", async () => {
+ await payments.createPaystackCheckout("booking");
+ transaction.status = "pending"; cancelDuringVerification = true;
+ await assert.rejects(payments.createPaystackCheckout("booking"), /Order changed/);
+ assert.equal(booking.status, "CANCELLED");
+ assert.equal(calls.filter(c => c.path === "/transaction/initialize").length, 1);
+});
+test("initial checkout withholds the link after cancellation or an amount change during initialization", async () => {
+ const originalFetch = globalThis.fetch;
+ try {
+  for (const change of [() => { booking.status = "CANCELLED"; }, () => { booking.creditAppliedCents = 100; }]) {
+   booking.status = "PENDING"; booking.paymentStatus = "UNPAID"; booking.creditAppliedCents = 0; attempt = null;
+   globalThis.fetch = async (input, init) => {
+    const response = await originalFetch(input, init);
+    if (String(input).includes("/transaction/initialize")) change();
+    return response;
+   };
+   await assert.rejects(payments.createPaystackCheckout("booking"), /Order changed/);
+   assert.equal(attempt?.checkoutUrl, "https://checkout.paystack.com/isolated");
+  }
+ } finally { globalThis.fetch = originalFetch; }
+});
 test("delivery initiation and reuse reject an unverified or moved merchant pin without provider calls", async () => {
  const vendorModel = db.vendor as { findUnique: () => Promise<unknown> };
  const userModel = db.user as { findUnique: () => Promise<unknown> };

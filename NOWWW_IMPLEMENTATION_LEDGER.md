@@ -1,5 +1,18 @@
 # NOWWW implementation ledger
 
+## Focused lifecycle worker and live readiness check — 10 October 2026
+
+A bounded worker repaired a reproducible Paystack checkout race in `lib/paystack-payments.ts` and added two regressions in `tests/paystack.mts`. The customer no longer receives a link when a fresh booking/merchant/amount/pickup read rejects the checkout after a provider wait. The durable attempt stays available for reconciliation. Root independently reviewed the existing 409 API classification and reran the 40 focused provider/pickup/payment-event tests: all passed, zero failures/skips. Scoped ESLint passed. These use synthetic provider responses; they are not external Paystack evidence.
+
+Baseline exact source `ab7272b7321e4ecfd2a8a517b50c2b24c07b2004` passed full [CI38072313308](https://github.com/perushen/nowww-enterprise/actions/runs/38072313308), completed 17:38:49Z: 1,584 unit tests, 82 actual PostgreSQL tests, 217 additional database checks and 18 Expo Web screen probes. Root retrieved all three job logs. This CI result predates the new checkout change; do not attribute its full counts to the new source.
+
+Fresh read-only production health and `pilot:preflight` at 2026-10-10T19:58:40.837Z confirm reachable database and reported admin/login/payment configuration. Preflight still exits 1: payment webhook proof, recovery heartbeat and push readiness fail. The production database is reachable; separate staging password authentication remains unverified. Vercel deployment read returned scope permission 403. No browser sign-in, worker mutation, payment, message, migration or production deployment was attempted.
+
+Required external gates: save the original staging password as `MIGRATION_DB_PASSWORD` in the restricted staging environment; obtain existing Vercel project access and configure isolated Preview; execute approved sandbox checkout with real signed receipt; restore approved five-minute worker scheduling and observe three successes; demonstrate actual authorised merchant catalogue/fulfilment, driver delivery, reconciliation and failure cases. Do not use a webhook-configured flag as payment proof. Existing links cannot be revoked by the new guard; verified late-payment refunds/reconciliation remain necessary.
+
+Status: checkout change IMPLEMENTED / LOCALLY TESTED, new-source CI PENDING, hosted acceptance BLOCKED. NO-GO; TRL6 VERIFIED, TRL7 PILOT READY and TRL7 DEMONSTRATED remain unestablished. [Structured evidence](docs/evidence/20261010-pilot-lifecycle-worker.json).
+
+
 ## Staging password input correction — 10 October 2026
 
 Status: IMPLEMENTED AND LOCALLY TESTED; HOSTED CONNECTION BLOCKED.
