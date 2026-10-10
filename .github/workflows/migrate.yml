@@ -74,5 +74,6 @@ jobs:
           MIGRATION_DB_HOST: ${{ vars.MIGRATION_DB_HOST }}
           MIGRATION_DB_NAME: ${{ vars.MIGRATION_DB_NAME }}
           MIGRATION_DB_USER: ${{ vars.MIGRATION_DB_USER }}
+          MIGRATION_DB_CA_CERT: ${{ vars.MIGRATION_DB_CA_CERT }}
         run: node --import tsx scripts/migration-runner.mts
 

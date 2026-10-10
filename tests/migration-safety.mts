@@ -27,7 +27,8 @@ test("unknown or hostile provider errors cannot forge log content or expose nest
 test("code-free pg timeouts use exact fixed messages and retain strict TLS", () => {
   for (const message of ["timeout expired", "Connection terminated due to connection timeout", "Query read timeout"]) assert.match(describeMigrationFailure(new Error(message)),/timed out/);
   assert.match(describeMigrationFailure({code:"SELF_SIGNED_CERT_IN_CHAIN"}),/Certificate validation remains enabled/);
-  assert.match(readFileSync("scripts/migration-runner.mts","utf8"),/ssl: \{ rejectUnauthorized: true \}/);
+  assert.match(readFileSync("scripts/migration-runner.mts","utf8"),/ssl: tls\.ssl/);
+  assert.match(readFileSync("scripts/migration-tls.mjs","utf8"),/rejectUnauthorized: true/);
   assert.match(readFileSync("scripts/migration-runner.mts","utf8"),/describeMigrationFailure\(error\)/);
 });
 

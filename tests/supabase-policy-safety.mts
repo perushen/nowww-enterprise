@@ -132,7 +132,8 @@ test("policies: workflow separates dispatch/dependencies from credentials and us
   assert.match(workflow, /DIRECT_URL: \$\{\{ secrets\.DIRECT_URL \}\}/);
   const runner = readFileSync("scripts/supabase-policy-runner.mts", "utf8");
   assert.match(runner, /validateMigrationConnection\(process\.env\)/);
-  assert.match(runner, /ssl: \{ rejectUnauthorized: true \}/);
+  assert.match(runner, /ssl: tls\.ssl/);
+  assert.match(readFileSync("scripts/migration-tls.mjs", "utf8"), /rejectUnauthorized: true/);
   assert.doesNotMatch(runner, /connectionString:|execFile|execSync/);
   assert.match(runner, /error instanceof MigrationSafetyError \? error\.message : "Policy operation failed;/);
   assert.match(runner, /process\.exitCode = policyResultExitCode\(result\)/);
