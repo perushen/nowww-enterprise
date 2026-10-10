@@ -1,5 +1,14 @@
 # NOWWW implementation ledger
 
+## Current candidate assessment — 10 October 2026
+
+**NO-GO — BLOCKERS REMAIN.** Source `f1a13519515ec2c05baee5047125cac2d2be4098` passed [CI38042839420](https://github.com/perushen/nowww-enterprise/actions/runs/38042839420) at2026-10-10T09:55:08Z:1,565 unit tests,82 actual PostgreSQL tests,217 additional database checks,35 fresh/33→35 upgrade/schema agreement,web typecheck/build,lint0 errors/3 existing warnings,mobile typecheck/18 Expo Web screen probes. Zero test failures/skips. Root and independent reviewers retrieved exact job logs and verified checkout merge `d76f4907e3f5f6fe4e05235e1a1c26fbc483e4de` shares source tree `2e8b4def21e676abe8a9ed9acb9e807a5313cecb`. This supersedes earlier candidate/pending-CI statements for source verification only. A subsequent documentation commit records this tested source; it does not claim that its new tree was already tested.
+
+Reviewed pickup and final untracked-cart product validation are implemented; policy workflow safety and private demo capture preparation are implemented. A compatible mobile shell-quote leaf patch removes its reported critical audit entry;22 high/11 moderate mobile entries and9 high/4 moderate root entries remain assessed separately. Deployed/native exposure is not cleared. No SQL/schema or approved visual identity changes in these work packages. See [current CI evidence](docs/evidence/20261010-final-candidate-ci.json), [merchant work package](docs/evidence/20261010-merchant-pickup.md), [mobile assessment](docs/evidence/20261010-mobile-dependency-audit.json) and [demo rehearsal](NOWWW_DEMO_REHEARSAL.md).
+
+Preview is unconfigured; Supabase inspection is blocked at a separate Google sign-in destination awaiting explicit authorisation after automatic approval review rejected access. Hosted catalogue/payment/merchant/delivery/refund/recovery evidence, routine merchant stock/hours/zone controls, staffed operations and security review remain incomplete. No hosted end-to-end demo or video is recorded. No production merge/deployment, hosted migration, live charge, customer message or real-business onboarding occurred. TRL6 VERIFIED,TRL7 PILOT READY andTRL7 DEMONSTRATED remain unestablished. [Required founder actions](NOWWW_FOUNDER_ACTIONS.md) and [gap acceptance criteria](NOWWW_GAP_REGISTER.md) identify remediation and proof.
+
+
 ## Policy and demo work package — 10 October 2026 SAST
 
 SEC-WORKFLOW-02 replacement is **IMPLEMENTED / CI PENDING**: secret-free dispatch validation, explicit staging/status defaults, exact target confirmation, main-only Production, independently bound session/direct credentials, strict certificate checks, read-only repeatable status with nonzero drift verdict, atomic apply/check/commit and redacted errors. Existing SQL is unchanged. The configured named-policy/grant checks are not a complete predicate/extra-policy or hosted RLS review.
@@ -113,3 +122,28 @@ The preceding policy/demo CI [38041362533](https://github.com/perushen/nowww-ent
 Known boundary: previously issued provider links can outlive a later pickup change. New/reused link handoff revalidates, Stripe initialization-race sessions are expired, and Paystack keeps its durable attempt for reconciliation while withholding the URL. Already-authoritative settlement must still be recorded and operationally fulfilled/cancelled/refunded; no automatic retroactive Paystack expiry is claimed. Trading hours/service-zone controls and routine stock/pack UI remain separate gaps.
 
 No production merge/deployment, hosted mutation, real provider call, customer message, charge or onboarding occurred. NO-GO remains: hosted roles/schema/integrations, actual catalogue/staff, sandbox financial proof, physical delivery, recovery, operations and security gates are unproven. TRL 6 / TRL 7 are not certified.
+
+
+### Exact-source CI result: b1565a0 / run38042017448
+
+CI tested merge `8c9baf13a2397a1f328a64c2cbf691b85b5b1b00`, with parents main `a29c07e0329371ffe7b92a36780cc0a9fb4ba196` and source `b1565a0af40645d0a91e44b73267b104e776a2ab`. Merge/source tree equality: `c5a74678c58d2991925fb6f936979c9961a7c801`. Full result FAILURE: web typecheck/lint passed, 1,562/1,564 unit tests passed, two failed and none skipped; build skipped. Failures were older proposal-store checkout and regulated merchant re-review fixture seams. Repair and fresh exact-source CI are required; successful database/mobile jobs do not establish full CI success.
+
+Actual database results: 82/82 PostgreSQL tests, zero failures/skips, including all four new merchant tests and seven policy tests. Additional suites107+42+32+22+14=217 passed. Fresh35 and33→35 upgrade/schema agreement passed. Mobile typecheck and18/18 Expo Web screen probes passed. These counts overlap focused checks and are not summed with them.
+
+Separate mobile install audit reported34 vulnerabilities:11 moderate,22 high,1 critical. The root web lock's9 high/4 moderate assessment does not cover mobile. Advisory reachability and remediation remain unverified; no repository-wide security clearance or native pilot approval follows from passing mobile screen probes. Hosted operations, financial proof, physical delivery and TRL remain unverified.
+
+
+### Repaired candidate full CI — 10 October 2026
+
+[CI38042454302](https://github.com/perushen/nowww-enterprise/actions/runs/38042454302) passed source `6096e2556f8fec0c54913d43ef94d07fe5058b46`, completed 2026-10-10T09:47:31Z. Exact checkout merge `6215154b2579c9262715aca8d6ab09681a22a87d` parents main `a29c07e0329371ffe7b92a36780cc0a9fb4ba196` and source6096 share tree `38a48bb67fbda592ff6095fcd82e8a970744e40f`. All three job logs independently retrieved. Web1,565/1,565 unit tests, zero fail/skip; typecheck/build passed; lint0 errors/3 existing warnings. PostgreSQL82/82 zero fail/skip,217 additional checks,35 fresh/33→35 upgrade/schema agreement. Mobile typecheck and18/18 Expo Web screen probes passed.
+
+The two older fixture failures were repaired without relaxing runtime guards: explicit synthetic reviewed merchant/pin and reciprocal lock seams, response checks for every regulated re-review case, independent saved state, and a new unverified delivery refusal. Root and Node22 targeted checks8/8; strict scoped checks passed. This supersedes pending/failed CI for the repaired source, while retaining failures for audit history.
+
+Code verification is not hosted or operational proof. The approved visual identity remains unchanged. Isolated Preview configuration, actual catalogue, hosted provider/delivery/refund/recovery, ordinary merchant controls and security/operations assessment remain required. No video has been recorded and no TRL certification or release approval is claimed.
+
+
+### Bounded mobile critical-advisory patch
+
+Mobile is a separate lock: its fresh pre-patch full and omit-dev audits reported1 critical/22 high/11 moderate entries. Changed exactly one installed leaf, shell-quote1.10.0→1.12.0, within react-devtools-core6.1.5's ^1.6.1 range. Mobile manifest, all direct/root versions, all other records and root web lock remain unchanged. Registry integrity, Node22 engine/range/quote contract and five bounded Node22/24 quote/advisory regression probes independently verified. Isolated npm ci --ignore-scripts installed636 packages successfully; no lifecycle scripts ran. Existing Expo/worklets optional peer warning remains.
+
+Both fresh mobile audits now report0 critical/22 high/11 moderate entries. Counts are package entries, not proven deployed vulnerabilities. The unchanged React DevTools standalone embedded parser and native release/deep-link exposure still require separate assessment; this installed-leaf patch never certifies those bundles. Root web9 high/4 moderate remains separate. Do not use forced Expo/React Native downgrades to erase audit counts. Source `f1a13519515ec2c05baee5047125cac2d2be4098`, tree `2e8b4def21e676abe8a9ed9acb9e807a5313cecb`: exact-source full CI pending. See docs/evidence/20261010-mobile-dependency-audit.json.

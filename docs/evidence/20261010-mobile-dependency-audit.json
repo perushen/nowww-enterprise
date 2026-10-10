@@ -1,0 +1,1218 @@
+{
+  "baselineAssessment": {
+    "sourceSha": "b1565a0af40645d0a91e44b73267b104e776a2ab",
+    "equivalentMobileFilesAt": "6096e2556f8fec0c54913d43ef94d07fe5058b46",
+    "capturedAt": "2026-10-10T09:46:44.383797+00:00",
+    "method": "Exact immutable mobile/package.json and mobile/package-lock.json copied to private temp directory; npm audit --json and npm audit --omit=dev --json, no installation or lifecycle scripts",
+    "status": "PARTIAL; no native production safety clearance",
+    "lockBlob": "4af4a8134dae9315dc25be8bf43f5f21763670d6",
+    "packageBlob": "d90ee3e7df843999c54f6a325311f5850ad3271f",
+    "counts": {
+      "full": {
+        "info": 0,
+        "low": 0,
+        "moderate": 11,
+        "high": 22,
+        "critical": 1,
+        "total": 34
+      },
+      "omitDev": {
+        "info": 0,
+        "low": 0,
+        "moderate": 11,
+        "high": 22,
+        "critical": 1,
+        "total": 34
+      }
+    },
+    "entries": [
+      {
+        "name": "@expo/cli",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/expo/node_modules/@expo/cli": "57.0.26"
+        },
+        "via": [
+          "@expo/code-signing-certificates",
+          "@expo/config",
+          "@expo/config-plugins",
+          "@expo/inline-modules",
+          "@expo/metro",
+          "@expo/metro-config",
+          "@expo/prebuild-config",
+          "node-forge"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "@expo/code-signing-certificates",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/code-signing-certificates": "0.0.6"
+        },
+        "via": [
+          "node-forge"
+        ],
+        "fixAvailable": true
+      },
+      {
+        "name": "@expo/config",
+        "severity": "moderate",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/config": "57.0.9"
+        },
+        "via": [
+          "@expo/config-plugins"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "@expo/config-plugins",
+        "severity": "moderate",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/config-plugins": "57.0.9"
+        },
+        "via": [
+          "xcode"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "@expo/inline-modules",
+        "severity": "moderate",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/inline-modules": "0.1.7"
+        },
+        "via": [
+          "@expo/config-plugins"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "@expo/local-build-cache-provider",
+        "severity": "moderate",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/local-build-cache-provider": "57.0.8"
+        },
+        "via": [
+          "@expo/config"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "@expo/metro",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/metro": "56.0.2"
+        },
+        "via": [
+          "metro",
+          "metro-config",
+          "metro-file-map",
+          "metro-transform-worker"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "@expo/metro-config",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/metro-config": "57.0.12"
+        },
+        "via": [
+          "@expo/config",
+          "@expo/metro"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "@expo/metro-file-map",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/metro-file-map": "57.0.3"
+        },
+        "via": [
+          "micromatch"
+        ],
+        "fixAvailable": true
+      },
+      {
+        "name": "@expo/prebuild-config",
+        "severity": "moderate",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/prebuild-config": "57.0.16"
+        },
+        "via": [
+          "@expo/config",
+          "@expo/config-plugins"
+        ],
+        "fixAvailable": true
+      },
+      {
+        "name": "@react-native/community-cli-plugin",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@react-native/community-cli-plugin": "0.86.3"
+        },
+        "via": [
+          "@react-native/metro-config",
+          "metro",
+          "metro-config"
+        ],
+        "fixAvailable": {
+          "name": "react-native",
+          "version": "0.72.17",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "@react-native/metro-config",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@react-native/metro-config": "0.86.3"
+        },
+        "via": [
+          "metro-config"
+        ],
+        "fixAvailable": {
+          "name": "react-native",
+          "version": "0.72.17",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "@react-native/virtualized-lists",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@react-native/virtualized-lists": "0.86.3"
+        },
+        "via": [
+          "react-native"
+        ],
+        "fixAvailable": {
+          "name": "react-native",
+          "version": "0.72.17",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "@xmldom/xmldom",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@xmldom/xmldom": "0.8.13",
+          "node_modules/plist/node_modules/@xmldom/xmldom": "0.9.10"
+        },
+        "via": [
+          {
+            "source": 1158517,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: XML fragment injection via invalid EntityReference.nodeName during requireWellFormed serialization",
+            "url": "https://github.com/advisories/GHSA-6gmq-8vp8-gcm6",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-116"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0 <=0.9.11"
+          },
+          {
+            "source": 1158518,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: XML fragment injection via invalid EntityReference.nodeName during requireWellFormed serialization",
+            "url": "https://github.com/advisories/GHSA-6gmq-8vp8-gcm6",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-116"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "source": 1193671,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: HTML raw-text closing-tag case mismatch causes output amplification",
+            "url": "https://github.com/advisories/GHSA-6mj3-qw4j-hgrw",
+            "severity": "high",
+            "cwe": [
+              "CWE-178",
+              "CWE-400"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0-beta.1 <=0.9.11"
+          },
+          {
+            "source": 1193687,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom PI grammar regex ReDoS: quadratic backtracking on unterminated processing instructions",
+            "url": "https://github.com/advisories/GHSA-g53g-w8rj-fmg7",
+            "severity": "high",
+            "cwe": [
+              "CWE-400",
+              "CWE-1333"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0-beta.9 <=0.9.10"
+          },
+          {
+            "source": 1193689,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Element name injection via createElement() bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-w2rr-34g9-rvrj",
+            "severity": "high",
+            "cwe": [
+              "CWE-91"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.7.0 <=0.8.13"
+          },
+          {
+            "source": 1193690,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Element name injection via createElement() bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-w2rr-34g9-rvrj",
+            "severity": "high",
+            "cwe": [
+              "CWE-91"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0 <=0.9.10"
+          },
+          {
+            "source": 1193692,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Attribute name injection via setAttribute() bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-4w3w-2rp5-g8jm",
+            "severity": "high",
+            "cwe": [
+              "CWE-91"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.7.0 <=0.8.13"
+          },
+          {
+            "source": 1193693,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Attribute name injection via setAttribute() bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-4w3w-2rp5-g8jm",
+            "severity": "high",
+            "cwe": [
+              "CWE-91"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0 <=0.9.10"
+          },
+          {
+            "source": 1193695,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Processing Instruction Target Injection Bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-c7q8-3ch8-vqpv",
+            "severity": "high",
+            "cwe": [
+              "CWE-91"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0 <=0.9.11"
+          },
+          {
+            "source": 1193696,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Processing Instruction Target Injection Bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-c7q8-3ch8-vqpv",
+            "severity": "high",
+            "cwe": [
+              "CWE-91"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "source": 1193699,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: DocType `name` Injection Bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-27p8-2357-5qqv",
+            "severity": "high",
+            "cwe": [
+              "CWE-91"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0 <=0.9.11"
+          },
+          {
+            "source": 1193700,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: DocType `name` Injection Bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-27p8-2357-5qqv",
+            "severity": "high",
+            "cwe": [
+              "CWE-91"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "source": 1193701,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Creation-time XML Name/QName validation is bypassable via an embedded line terminator, allowing injection on the default serialization path",
+            "url": "https://github.com/advisories/GHSA-3px3-54cx-rmw9",
+            "severity": "high",
+            "cwe": [
+              "CWE-91",
+              "CWE-625"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0 <=0.9.11"
+          },
+          {
+            "source": 1193702,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: requireWellFormed DocType publicId/systemId validation is bypassable via an embedded line terminator",
+            "url": "https://github.com/advisories/GHSA-vr34-hp96-76pp",
+            "severity": "high",
+            "cwe": [
+              "CWE-91",
+              "CWE-625"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.10 <=0.9.11"
+          },
+          {
+            "source": 1193704,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Parser silently accepts a not-well-formed end tag whose name is followed by a line break and trailing content",
+            "url": "https://github.com/advisories/GHSA-6h8r-xr42-gp59",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-1286"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0 <=0.9.11"
+          },
+          {
+            "source": 1193705,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Parser silently accepts a not-well-formed end tag whose name is followed by a line break and trailing content",
+            "url": "https://github.com/advisories/GHSA-6h8r-xr42-gp59",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-1286"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "source": 1193707,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Quadratic-time attribute deduplication",
+            "url": "https://github.com/advisories/GHSA-8344-3jmq-59r6",
+            "severity": "high",
+            "cwe": [
+              "CWE-407"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0 <=0.9.11"
+          },
+          {
+            "source": 1193708,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Quadratic-time attribute deduplication",
+            "url": "https://github.com/advisories/GHSA-8344-3jmq-59r6",
+            "severity": "high",
+            "cwe": [
+              "CWE-407"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "source": 1193709,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: End-tag Whitespace-Trim Regex ReDoS \u2014 quadratic backtracking in the 0.8.x end-tag parser",
+            "url": "https://github.com/advisories/GHSA-x4fp-j954-r2f4",
+            "severity": "high",
+            "cwe": [
+              "CWE-400",
+              "CWE-1333"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "source": 1193711,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Quadratic-memory consumption",
+            "url": "https://github.com/advisories/GHSA-965w-775f-mr7g",
+            "severity": "high",
+            "cwe": [
+              "CWE-770"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0 <=0.9.11"
+          },
+          {
+            "source": 1193712,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Quadratic-memory consumption",
+            "url": "https://github.com/advisories/GHSA-965w-775f-mr7g",
+            "severity": "high",
+            "cwe": [
+              "CWE-770"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "source": 1193714,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Quadratic-time parsing via the malformed-input recovery path \u2014 `parseElementStartPart` re-scan and `normalize()` adjacent-text merge",
+            "url": "https://github.com/advisories/GHSA-93r5-fhx6-vmg9",
+            "severity": "high",
+            "cwe": [
+              "CWE-400",
+              "CWE-407"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.9.0 <=0.9.11"
+          },
+          {
+            "source": 1193715,
+            "name": "@xmldom/xmldom",
+            "dependency": "@xmldom/xmldom",
+            "title": "xmldom: Quadratic-time parsing via the malformed-input recovery path \u2014 `parseElementStartPart` re-scan and `normalize()` adjacent-text merge",
+            "url": "https://github.com/advisories/GHSA-93r5-fhx6-vmg9",
+            "severity": "high",
+            "cwe": [
+              "CWE-400",
+              "CWE-407"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": ">=0.7.0 <=0.8.14"
+          }
+        ],
+        "fixAvailable": true
+      },
+      {
+        "name": "brace-expansion",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/brace-expansion": "5.0.7"
+        },
+        "via": [
+          {
+            "source": 1130591,
+            "name": "brace-expansion",
+            "dependency": "brace-expansion",
+            "title": "brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash",
+            "url": "https://github.com/advisories/GHSA-mh99-v99m-4gvg",
+            "severity": "high",
+            "cwe": [
+              "CWE-400",
+              "CWE-770"
+            ],
+            "cvss": {
+              "score": 7.5,
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+            },
+            "range": ">=4.0.0 <5.0.8"
+          },
+          {
+            "source": 1130734,
+            "name": "brace-expansion",
+            "dependency": "brace-expansion",
+            "title": "brace-expansion: DoS via unbounded intermediate arrays, bypassing the CVE-2026-14257 mitigation",
+            "url": "https://github.com/advisories/GHSA-rgw5-rvv9-x895",
+            "severity": "high",
+            "cwe": [
+              "CWE-400",
+              "CWE-770"
+            ],
+            "cvss": {
+              "score": 7.5,
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+            },
+            "range": ">=4.0.0 <5.0.9"
+          },
+          {
+            "source": 1240103,
+            "name": "brace-expansion",
+            "dependency": "brace-expansion",
+            "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service",
+            "url": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-400",
+              "CWE-407"
+            ],
+            "cvss": {
+              "score": 5.3,
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+            },
+            "range": ">=4.0.0 <5.0.12"
+          },
+          {
+            "source": 1240107,
+            "name": "brace-expansion",
+            "dependency": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-qhr7-859c-m2p7",
+            "severity": "high",
+            "cwe": [
+              "CWE-400",
+              "CWE-674"
+            ],
+            "cvss": {
+              "score": 7.5,
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+            },
+            "range": ">=4.0.0 <5.0.11"
+          },
+          {
+            "source": 1240111,
+            "name": "brace-expansion",
+            "dependency": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p",
+            "severity": "high",
+            "cwe": [
+              "CWE-400",
+              "CWE-674"
+            ],
+            "cvss": {
+              "score": 7.5,
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+            },
+            "range": ">=4.0.0 <5.0.10"
+          }
+        ],
+        "fixAvailable": true
+      },
+      {
+        "name": "braces",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/braces": "3.0.3"
+        },
+        "via": [
+          {
+            "source": 1240992,
+            "name": "braces",
+            "dependency": "braces",
+            "title": "braces vulnerable to stack-exhaustion denial of service through deeply nested patterns",
+            "url": "https://github.com/advisories/GHSA-vfj7-8cjw-p6xm",
+            "severity": "high",
+            "cwe": [
+              "CWE-674"
+            ],
+            "cvss": {
+              "score": 7.5,
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+            },
+            "range": "<=3.0.3"
+          }
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "decode-uri-component",
+        "severity": "moderate",
+        "direct": false,
+        "versions": {
+          "node_modules/decode-uri-component": "0.2.2"
+        },
+        "via": [
+          {
+            "source": 1147955,
+            "name": "decode-uri-component",
+            "dependency": "decode-uri-component",
+            "title": "decode-uri-component: Denial of service via exponential decoding of malformed percent-encoded input",
+            "url": "https://github.com/advisories/GHSA-vcc3-ghjq-m6fr",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-400",
+              "CWE-405",
+              "CWE-407",
+              "CWE-1176"
+            ],
+            "cvss": {
+              "score": 0,
+              "vectorString": null
+            },
+            "range": "<=0.4.2"
+          }
+        ],
+        "fixAvailable": {
+          "name": "expo-router",
+          "version": "58.0.17",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "expo",
+        "severity": "high",
+        "direct": true,
+        "versions": {
+          "node_modules/expo": "57.0.24"
+        },
+        "via": [
+          "@expo/cli",
+          "@expo/config",
+          "@expo/config-plugins",
+          "@expo/local-build-cache-provider",
+          "@expo/metro",
+          "@expo/metro-config"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "expo-router",
+        "severity": "moderate",
+        "direct": true,
+        "versions": {
+          "node_modules/expo-router": "57.0.22"
+        },
+        "via": [
+          "query-string"
+        ],
+        "fixAvailable": {
+          "name": "expo-router",
+          "version": "58.0.17",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "expo-splash-screen",
+        "severity": "moderate",
+        "direct": true,
+        "versions": {
+          "node_modules/expo-splash-screen": "57.0.9"
+        },
+        "via": [
+          "@expo/config-plugins"
+        ],
+        "fixAvailable": {
+          "name": "expo-splash-screen",
+          "version": "55.0.25",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "metro",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/metro/node_modules/metro": "0.84.5",
+          "node_modules/metro": "0.84.6"
+        },
+        "via": [
+          "metro-config",
+          "metro-file-map",
+          "metro-transform-worker"
+        ],
+        "fixAvailable": {
+          "name": "react-native",
+          "version": "0.72.17",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "metro-config",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/metro/node_modules/metro-config": "0.84.5",
+          "node_modules/metro-config": "0.84.6"
+        },
+        "via": [
+          "metro"
+        ],
+        "fixAvailable": {
+          "name": "react-native",
+          "version": "0.72.17",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "metro-file-map",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/metro/node_modules/metro-file-map": "0.84.5",
+          "node_modules/metro-file-map": "0.84.6"
+        },
+        "via": [
+          "micromatch"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "metro-transform-worker",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/@expo/metro/node_modules/metro-transform-worker": "0.84.5",
+          "node_modules/metro-transform-worker": "0.84.6"
+        },
+        "via": [
+          "metro"
+        ],
+        "fixAvailable": true
+      },
+      {
+        "name": "micromatch",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/micromatch": "4.0.8"
+        },
+        "via": [
+          "braces"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "node-forge",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/node-forge": "1.4.0"
+        },
+        "via": [
+          {
+            "source": 1240912,
+            "name": "node-forge",
+            "dependency": "node-forge",
+            "title": "node-forge RSA PKCS#1 v1.5 signature verification accepts extra nested DigestAlgorithm elements",
+            "url": "https://github.com/advisories/GHSA-86w9-cpqp-85rv",
+            "severity": "high",
+            "cwe": [
+              "CWE-347"
+            ],
+            "cvss": {
+              "score": 7.5,
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N"
+            },
+            "range": "<=1.4.0"
+          }
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "query-string",
+        "severity": "moderate",
+        "direct": false,
+        "versions": {
+          "node_modules/query-string": "7.1.3"
+        },
+        "via": [
+          "decode-uri-component"
+        ],
+        "fixAvailable": {
+          "name": "expo-router",
+          "version": "58.0.17",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "react-native",
+        "severity": "high",
+        "direct": true,
+        "versions": {
+          "node_modules/react-native": "0.86.3"
+        },
+        "via": [
+          "@react-native/community-cli-plugin",
+          "@react-native/virtualized-lists"
+        ],
+        "fixAvailable": {
+          "name": "react-native",
+          "version": "0.72.17",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "react-native-reanimated",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/react-native-reanimated": "4.7.0"
+        },
+        "via": [
+          "react-native",
+          "react-native-worklets"
+        ],
+        "fixAvailable": true
+      },
+      {
+        "name": "react-native-worklets",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/react-native-worklets": "0.13.0"
+        },
+        "via": [
+          "@react-native/metro-config",
+          "react-native"
+        ],
+        "fixAvailable": true
+      },
+      {
+        "name": "shell-quote",
+        "severity": "critical",
+        "direct": false,
+        "versions": {
+          "node_modules/shell-quote": "1.10.0"
+        },
+        "via": [
+          {
+            "source": 1241332,
+            "name": "shell-quote",
+            "dependency": "shell-quote",
+            "title": "shell-quote: `quote()` command injection via a line terminator in a token after a `{ comment }` token",
+            "url": "https://github.com/advisories/GHSA-pqg4-j6r4-53mv",
+            "severity": "critical",
+            "cwe": [
+              "CWE-78"
+            ],
+            "cvss": {
+              "score": 8.1,
+              "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H"
+            },
+            "range": ">=1.8.4 <1.11.0"
+          }
+        ],
+        "fixAvailable": true
+      },
+      {
+        "name": "source-map-js",
+        "severity": "high",
+        "direct": false,
+        "versions": {
+          "node_modules/source-map-js": "1.2.1"
+        },
+        "via": [
+          {
+            "source": 1241209,
+            "name": "source-map-js",
+            "dependency": "source-map-js",
+            "title": "source-map-js allows event-loop denial of service through indexed source-map section offsets",
+            "url": "https://github.com/advisories/GHSA-68fv-2mgg-jv7q",
+            "severity": "high",
+            "cwe": [
+              "CWE-1284"
+            ],
+            "cvss": {
+              "score": 7.5,
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+            },
+            "range": ">=1.0.0 <1.2.2"
+          }
+        ],
+        "fixAvailable": true
+      },
+      {
+        "name": "uuid",
+        "severity": "moderate",
+        "direct": false,
+        "versions": {
+          "node_modules/uuid": "7.0.3"
+        },
+        "via": [
+          {
+            "source": 1119441,
+            "name": "uuid",
+            "dependency": "uuid",
+            "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
+            "url": "https://github.com/advisories/GHSA-w5hq-g745-h8pq",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-787",
+              "CWE-1285"
+            ],
+            "cvss": {
+              "score": 7.5,
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N"
+            },
+            "range": "<11.1.1"
+          }
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      },
+      {
+        "name": "xcode",
+        "severity": "moderate",
+        "direct": false,
+        "versions": {
+          "node_modules/xcode": "3.0.1"
+        },
+        "via": [
+          "uuid"
+        ],
+        "fixAvailable": {
+          "name": "expo",
+          "version": "44.0.6",
+          "isSemVerMajor": true
+        }
+      }
+    ],
+    "observedBoundaries": [
+      "mobile/app/_layout.tsx imports expo-router and react-native; expo-router\u2192query-string7.1.3\u2192decode-uri-component0.2.2 remains a potential runtime routing path, not dismissed as dev-only",
+      "react-native0.86.3\u2192react-devtools-core6.1.5\u2192shell-quote1.10.0; parent range ^1.6.1 can accept1.11.0",
+      "Exact npm RN archive integrity matches lock. Libraries/Core/setUpReactDevTools.js requires react-devtools-core only under __DEV__",
+      "Exact npm devtools archive integrity matches lock. package main dist/backend.js and backend source map contain no shell-quote source; dist/standalone.js source map includes embedded shell-quote/index.js and child_process",
+      "CLI/Metro/config/code-signing parents are production-declared dependencies; npm --omit=dev does not remove them. Installed dependency label does not prove production-bundle exploitability"
+    ],
+    "limits": [
+      "No actual signed native production bundle, end-user deep-link exploit test or deployed build trace",
+      "Embedded standalone parser not changed or certified by an installed shell-quote leaf refresh",
+      "No forced Expo/RN downgrade; audit suggested major downgrade remedies require compatibility review",
+      "Root web audit is separate9high4moderate and must not be combined into mobile security clearance"
+    ]
+  },
+  "boundedPatch": {
+    "baselineSource": "6096e2556f8fec0c54913d43ef94d07fe5058b46",
+    "baselineLockBlob": "4af4a8134dae9315dc25be8bf43f5f21763670d6",
+    "candidateLockBlob": "99b7c2b87d2e6bfafde517c3f7d9b769a5be659a",
+    "manifestBlob": "d90ee3e7df843999c54f6a325311f5850ad3271f",
+    "capturedAt": "2026-10-10T09:50:01.642128+00:00",
+    "changedPackages": [
+      {
+        "path": "node_modules/shell-quote",
+        "before": "1.10.0",
+        "after": "1.12.0",
+        "parent": "react-devtools-core6.1.5",
+        "parentRange": "^1.6.1",
+        "integrity": "sha512-PcByqNyT/38F2kDNi006HAMRJaULuBzq/FOsw3qdZvX/GA9W/jamDaRskgHjubHiftXK5sIFxLNkvrXUwcof6Q=="
+      }
+    ],
+    "manifestUnchanged": true,
+    "rootLockUnchanged": true,
+    "allOtherLockEntriesUnchanged": true,
+    "allTopLevelMetadataUnchanged": true,
+    "commands": [
+      "npm update shell-quote --package-lock-only --ignore-scripts --save=false --no-audit --no-fund",
+      "npm view shell-quote@1.12.0 version dist.integrity dist.tarball --json",
+      "npm ci --ignore-scripts --no-audit --no-fund",
+      "npm audit --json",
+      "npm audit --omit=dev --json",
+      "Node22.23.3 and Node24.19.0 quote-smoke.cjs"
+    ],
+    "install": {
+      "exitCode": 0,
+      "packagesInstalled": 636,
+      "lifecycleScriptsExecuted": false,
+      "existingPeerWarning": "expo-modules-core57.0.18 optional peer excludes react-native-worklets0.13.0; no resolution change made"
+    },
+    "smoke": {
+      "checks": 5,
+      "pass": 5,
+      "runtimes": [
+        "22.23.3",
+        "24.19.0"
+      ],
+      "covers": [
+        "ordinary quote/parse roundtrip",
+        "line terminators LF,CR,U+2028,U+2029 after comment token rejected"
+      ],
+      "shellCommandsExecutedBySmoke": false
+    },
+    "audits": {
+      "full": {
+        "info": 0,
+        "low": 0,
+        "moderate": 11,
+        "high": 22,
+        "critical": 0,
+        "total": 33
+      },
+      "omitDev": {
+        "info": 0,
+        "low": 0,
+        "moderate": 11,
+        "high": 22,
+        "critical": 0,
+        "total": 33
+      }
+    },
+    "limitations": [
+      "This changes the installed dependency only, not embedded React DevTools standalone parser",
+      "Remaining22high11moderate advisories need independent reachability/remediation review",
+      "No native release bundle, store distribution, deep-link adversarial test or deployed end-to-end journey certified",
+      "Existing optional peer mismatch remains; screen smoke is not native production acceptance"
+    ]
+  },
+  "candidateSourceSha": "f1a13519515ec2c05baee5047125cac2d2be4098",
+  "candidateTree": "2e8b4def21e676abe8a9ed9acb9e807a5313cecb",
+  "exactSourceCI": {
+    "run": 38042839420,
+    "conclusion": "success",
+    "completedAt": "2026-10-10T09:55:08Z",
+    "checkoutMerge": "d76f4907e3f5f6fe4e05235e1a1c26fbc483e4de",
+    "sourceTree": "2e8b4def21e676abe8a9ed9acb9e807a5313cecb",
+    "mobileScreensPassed": 18,
+    "mobileTypecheck": "passed",
+    "actualInstallAudit": {
+      "critical": 0,
+      "high": 22,
+      "moderate": 11
+    }
+  },
+  "independentReview": "Compatible one-leaf patch approved for CI. Native bundle and embedded parser assessment remain unverified."
+}
