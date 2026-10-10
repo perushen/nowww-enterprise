@@ -1,20 +1,20 @@
 # NOWWW implementation ledger
 
-## Latest hosted check — 10 October 2026, 15:51 SAST
+## Latest hosted check — 10 October 2026, 16:15 SAST
 
-**BLOCKED: malformed staging DIRECT_URL; database connection was not attempted.** Founder reports resetting the separate staging database password and updating GitHub. Root verified only the staging secret's saved metadata timestamp, 2026-10-10T13:48:21Z. Read-only run [38056364976 attempt 3](https://github.com/perushen/nowww-enterprise/actions/runs/38056364976/job/114228321578), exact reviewed source `7427dfe890791beb4ac505b98863592d84086707`, failed at 13:51:41.4696182Z with fixed diagnostic `DIRECT_URL must be a valid PostgreSQL URI.` Request validation job114228322344 passed. Root and independent reviewer verified the fresh job114228321578 and canonical completion13:51:44Z.
+**BLOCKED: staging password authentication rejected.** URI parsing is now corrected. Root inspected only DIRECT_URL saved metadata (2026-10-10T14:06:14Z) in the restricted staging environment; the credential value was never accessed. Read-only run38056364976 attempt4 at source7427dfe890791beb4ac505b98863592d84086707 reached authentication and failed14:08:18Z (database job114231413222; validation114231414062 passed).
 
-Replace the staging secret with the **entire connection URI**, not just a password or a .env assignment:
+A small independently reviewed diagnostic improvement was implemented in `scripts/migration-safety.mjs` and `tests/migration-safety.mts`, exact commit `efd6c76ee8e1e4e19cec34ddf9b66ce806e0d736`. Password rejection (28P01) and broader authentication/access rejection (28000) now produce separate fixed, redacted messages. No connection validation, TLS, workflow, SQL or migration behavior changed. Local91/91 migration/policy/TLS tests and scoped ESLint passed. Full CI [38058693651](https://github.com/perushen/nowww-enterprise/actions/runs/38058693651) completed successfully for exact efd source. Prior documentation CI38057524528 passed exact d82 source. No new full-suite test counts are inferred from these CI verdicts.
+
+The single new read-only diagnostic run [38058817377](https://github.com/perushen/nowww-enterprise/actions/runs/38058817377/job/114232718536), sourceefd, staging/status/blank confirmation, failed at14:15:11.0191482Z with `Database password authentication was rejected`. Validation114232697560 passed; database job114232718536 failed; canonical completion14:15:13Z independently verified. No hosted migration history or schema agreement was verified; no migrations ran. This outcome identifies the provider's password-rejection class without proving whether the cause is original password, incorrect encoding or provider credential cache.
+
+Minimum private founder action: build the entire URI from the **original** password most recently set for separate `nowww-staging` project `zrjnxfwehbitqwzerwli`, encode only that password once, and save the entire URI as the existing staging DIRECT_URL secret. The delivered standalone `NOWWW_Staging_URL_Helper.html` performs this locally with fixed verified identity, no network/storage APIs and restrictive CSP. Download/open locally, enter original password, Build URL, Copy complete URL, then [GitHub staging settings](https://github.com/perushen/nowww-enterprise/settings/environments/23952677115/edit) → Edit DIRECT_URL → Value → Save. Helper independently tested with synthetic reserved characters, Unicode and literal percent encodings; empty/stale output, invalid character and page-exit clearing verified. Never enter credentials in chat or an online encoder. A copied URL remains in clipboard until replaced.
 
 ```text
 postgresql://postgres.zrjnxfwehbitqwzerwli:ENCODED_PASSWORD@aws-1-eu-central-1.pooler.supabase.com:5432/postgres?sslmode=require
 ```
 
-Replace ENCODED_PASSWORD privately with the original staging database password URL-encoded exactly once. Save only the URI, without quotes, DIRECT_URL=, export commands or additional text. Exact destination: [GitHub staging environment](https://github.com/perushen/nowww-enterprise/settings/environments/23952677115/edit) → Environment secrets → Edit DIRECT_URL. Never send credentials into chat. The stored contents were not inspected; a password-only value is a possible cause, not an established fact. Another password reset is unnecessary to address URI parsing.
-
-No TLS/authentication/history/migration was reached in attempt3. The earlier attempt2 at13:47:03Z rejected authentication before this latest secret update. That single unchanged-secret retry was justified by newly checked [official Supavisor post-rotation cache guidance](https://supabase.com/docs/guides/troubleshooting/supavisor-error-password-authentication-failed-after-password-rotation); caching was never diagnosed and does not explain attempt3's local parsing failure.
-
-Next gate: successful read-only status showing fresh=true/0applied/35pending before conditional isolated staging deployment. Data API grants review remains required before fixtures/application use. No schema change, production deployment, live charge or customer message occurred. NO-GO and all TRL verification limits remain unchanged.
+No further unchanged-secret retry is planned. Successful read-only status showing fresh=true/0applied/35pending remains required before conditional isolated staging migrations; Data API grant review remains required before fixtures/application use. Preview configuration, hosted sandbox lifecycle and real pilot evidence remain outstanding. NO-GO; TRL6 VERIFIED, TRL7 PILOT READY and TRL7 DEMONSTRATED are not established.
 
 ## Historical hosted staging and source verdict — 10 October 2026, 15:26 SAST
 
