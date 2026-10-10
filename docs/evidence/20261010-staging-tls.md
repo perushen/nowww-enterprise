@@ -21,3 +21,11 @@ Previous source cea9e4b CI run 38054631464 passed web build/typecheck/lint (zero
 ## Pending acceptance
 
 Run candidate-branch migration status against staging and record the actual authentication/history result. Only after verified fresh empty application schema, reviewed source and passing checks may isolated staging deploy proceed. Prisma strict CA trust and schema agreement must be observed on the actual provider. Policy apply/status, preview runtime configuration and the 18-step sandbox commerce rehearsal remain outstanding. Never weaken TLS or infer payment/delivery readiness from connectivity.
+
+## Hosted retry and exact-source CI outcome
+
+Source e94e79257a25b62d17cc09d0a7b21aab28a52bf2 passed CI 38055488819 at 2026-10-10T13:25:37Z (1,577 unit tests; 82 actual PostgreSQL tests; 217 additional checks; fresh 35/base33→35/schema agreement; mobile typecheck/18 Expo Web screens; web typecheck/build; no test failures/skips; three existing lint warnings). Root fetched all three job logs and verified synthetic merge f660bbdbc50dcbab6dbaeb733af83b85137ed2a4 has the exact candidate tree and base/source parents.
+
+Read-only hosted staging status run 38055623847 / job114223412456 at this source failed at 2026-10-10T13:25:36Z with fixed database authentication or authorisation rejection. TLS certificate validation succeeded sufficiently to receive that PostgreSQL response. The configured secret must be corrected privately by the founder. No migration history or database authentication success is asserted. No schema mutation/deploy occurred. User-provided secret values were never read. Do not retry unchanged credentials or weaken TLS. After private correction, inspect read-only status before isolated migration/Prisma strict-CA/schema validation.
+
+Independent reviewer retrieved canonical CI/run/commit API and all four CI/hosted job logs, verified the same tree/parents/counts and read-only failure, and reran the final 90/90 focused tests. No blocking source defect was found. Authentication category covers PostgreSQL authentication/authorisation codes; it does not prove specifically that the password alone is wrong.

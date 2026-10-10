@@ -1,10 +1,21 @@
 # NOWWW founder actions
 
-## Hosted staging update — 10 October 2026, 14:30 SAST
+## Current hosted staging and source verdict — 10 October 2026, 15:26 SAST
+
+**NO-GO — BLOCKERS REMAIN.** Reviewed source `e94e79257a25b62d17cc09d0a7b21aab28a52bf2` passed [CI 38055488819](https://github.com/perushen/nowww-enterprise/actions/runs/38055488819): 1,577 unit tests, 82 actual PostgreSQL tests, 217 additional database checks, 35 fresh migrations / 33→35 upgrade / schema agreement, web typecheck/build and mobile typecheck/18 Expo Web screens. Zero test failures/skips; lint has zero errors and three existing warnings. Synthetic checkout `f660bbdbc50dcbab6dbaeb733af83b85137ed2a4` has the same `fa27d191e4889b4f92642bacc8aee1b6bd518976` tree as source and the verified base/source parents. [Structured evidence](docs/evidence/20261010-staging-tls-ci.json).
+
+GitHub staging DIRECT_URL secret presence is verified without reading its value. Official Supabase CA was independently sourced and saved as staging-only MIGRATION_DB_CA_CERT. Strict TLS remains enabled, including hostname verification. [Hosted read-only run 38055623847](https://github.com/perushen/nowww-enterprise/actions/runs/38055623847) now reaches authentication and reports **database authentication or authorisation rejected**. Certificate validation no longer blocks this connection. Authentication, migration history, schema agreement and hosted commerce remain unverified; no schema deployment was attempted. [Trust source, tests and result](docs/evidence/20261010-staging-tls.md).
+
+**Next required access action:** privately correct DIRECT_URL in the [restricted GitHub staging environment](https://github.com/perushen/nowww-enterprise/settings/environments/23952677115/edit), using the PostgreSQL password belonging to separate `nowww-staging` project `zrjnxfwehbitqwzerwli`. Session endpoint/user/database are independently configured and already match. URL-encode the password once; retain TLS and port 5432. If unavailable, the founder must manage/reset that staging password in their Supabase dashboard; the agent must not change it or receive it in chat. Re-run candidate-branch staging/status before any isolated migration. No production credentials are copied.
+
+Vercel Preview runtime variables, real merchant catalogue/consent, provider sandbox signed receipt, merchant-to-driver fulfilment/delivery, reconciliation, failure/recovery/security/operations evidence and demo video remain outstanding. TRL6 VERIFIED, TRL7 PILOT READY and TRL7 DEMONSTRATED are not established. Prior dated sections below are historical and superseded where they conflict with this current result.
+
+
+## Historical staging inspection — 10 October 2026, 14:30 SAST
 
 Supabase sign-in is VERIFIED after founder handoff. The separate healthy `nowww-staging` project `zrjnxfwehbitqwzerwli` has zero public tables; its overview reports no migrations/backups. GitHub staging environment is now created, limited to branch `codex/noah-constraints-2-2`, with verified MIGRATION_DB_HOST / MIGRATION_DB_NAME / MIGRATION_DB_USER values saved. Its DIRECT_URL secret is still missing. No hosted migration or runtime journey has run. [Exact inspection and next action](docs/evidence/20261010-staging-access.md). This clears the former sign-in/access blocker only; release and TRL verdicts remain NO-GO.
 
-## Current candidate assessment — 10 October 2026
+## Historical candidate assessment — 10 October 2026
 
 **NO-GO — BLOCKERS REMAIN.** Source `f1a13519515ec2c05baee5047125cac2d2be4098` passed [CI38042839420](https://github.com/perushen/nowww-enterprise/actions/runs/38042839420) at2026-10-10T09:55:08Z:1,565 unit tests,82 actual PostgreSQL tests,217 additional database checks,35 fresh/33→35 upgrade/schema agreement,web typecheck/build,lint0 errors/3 existing warnings,mobile typecheck/18 Expo Web screen probes. Zero test failures/skips. Root and independent reviewers retrieved exact job logs and verified checkout merge `d76f4907e3f5f6fe4e05235e1a1c26fbc483e4de` shares source tree `2e8b4def21e676abe8a9ed9acb9e807a5313cecb`. This supersedes earlier candidate/pending-CI statements for source verification only. A subsequent documentation commit records this tested source; it does not claim that its new tree was already tested.
 
@@ -13,7 +24,7 @@ Reviewed pickup and final untracked-cart product validation are implemented; pol
 Preview remains unconfigured; Supabase sign-in and isolated staging inspection are now verified, with an empty public schema and a missing GitHub staging DIRECT_URL secret. Hosted catalogue/payment/merchant/delivery/refund/recovery evidence, routine merchant stock/hours/zone controls, staffed operations and security review remain incomplete. No hosted end-to-end demo or video is recorded. No production merge/deployment, hosted migration, live charge, customer message or real-business onboarding occurred. TRL6 VERIFIED,TRL7 PILOT READY andTRL7 DEMONSTRATED remain unestablished. [Required founder actions](NOWWW_FOUNDER_ACTIONS.md) and [gap acceptance criteria](NOWWW_GAP_REGISTER.md) identify remediation and proof.
 
 
-Current next action: privately add DIRECT_URL in the [configured GitHub staging environment](https://github.com/perushen/nowww-enterprise/settings/environments/23952677115/edit). The three identity variables and exact candidate branch restriction are already saved; [verified staging details](docs/evidence/20261010-staging-access.md). Then inspect read-only migration status. No production-secret copying. Vercel Preview, merchant consent/catalogue and test-payment setup remain required. [Deadline rehearsal and demo video protocol](NOWWW_DEMO_REHEARSAL.md).
+Historical next action (completed secret entry; see current authentication blocker above): privately add DIRECT_URL in the [configured GitHub staging environment](https://github.com/perushen/nowww-enterprise/settings/environments/23952677115/edit). The three identity variables and exact candidate branch restriction are already saved; [verified staging details](docs/evidence/20261010-staging-access.md). Then inspect read-only migration status. No production-secret copying. Vercel Preview, merchant consent/catalogue and test-payment setup remain required. [Deadline rehearsal and demo video protocol](NOWWW_DEMO_REHEARSAL.md).
 
 ## Staging migration setup — 10 October 2026 SAST
 

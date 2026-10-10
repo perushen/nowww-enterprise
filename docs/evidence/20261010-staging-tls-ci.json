@@ -1,0 +1,75 @@
+{
+  "source": "e94e79257a25b62d17cc09d0a7b21aab28a52bf2",
+  "tree": "fa27d191e4889b4f92642bacc8aee1b6bd518976",
+  "ci": {
+    "id": 38055488819,
+    "status": "completed",
+    "conclusion": "success",
+    "completed_at": "2026-10-10T13:25:37Z",
+    "checkout_merge": "f660bbdbc50dcbab6dbaeb733af83b85137ed2a4",
+    "web": {
+      "job_id": 114222956427,
+      "unit": 1577,
+      "failed": 0,
+      "skipped": 0,
+      "typecheck": "passed",
+      "build": "passed",
+      "pages": 70,
+      "lint_errors": 0,
+      "existing_lint_warnings": 3
+    },
+    "database": {
+      "job_id": 114222956384,
+      "postgres_tests": 82,
+      "failed": 0,
+      "skipped": 0,
+      "additional_checks": [
+        107,
+        42,
+        32,
+        22,
+        14
+      ],
+      "fresh_migrations": 35,
+      "upgrade": [
+        33,
+        35
+      ],
+      "schema_agreement": "passed"
+    },
+    "mobile": {
+      "job_id": 114222956247,
+      "typecheck": "passed",
+      "expo_web_screens": 18,
+      "physical_device_journey": "NOT TESTED"
+    }
+  },
+  "hosted": {
+    "run_id": 38055623847,
+    "job_id": 114223412456,
+    "target": "staging",
+    "mode": "status",
+    "conclusion": "failure",
+    "observed_at": "2026-10-10T13:25:36Z",
+    "category": "authentication_or_authorisation_rejected",
+    "tls": "certificate validation passed before authentication response",
+    "credentials": "value never read",
+    "history": "NOT VERIFIED",
+    "schema_changes": false
+  },
+  "verdict": "NO-GO — BLOCKERS REMAIN",
+  "limitations": [
+    "No hosted full customer/merchant/driver journey",
+    "No real catalogue/provider sandbox signed payment evidence",
+    "No TRL6/7 certification",
+    "No production merge/deployment/live charge/messages/onboarding"
+  ],
+  "local": {
+    "focused_tests": 90,
+    "failed": 0,
+    "skipped": 0,
+    "scoped_typecheck": "passed",
+    "scoped_lint": "passed",
+    "independent_before_clock_test": 89
+  }
+}
