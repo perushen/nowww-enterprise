@@ -17,6 +17,14 @@ test("hosted provider diagnostics distinguish actionable categories without leak
     assert.doesNotMatch(diagnostic,/private-|postgresql:|Error:|\n/);
   }
 });
+test("password rejection and authentication access rejection remain distinct without provider details", () => {
+  const password = describeMigrationFailure({code:"28P01", message:"private-password private-host", detail:"private-detail"});
+  const access = describeMigrationFailure({code:"28000", message:"private-password private-host", detail:"private-detail"});
+  assert.notEqual(password,access);
+  assert.match(password,/password authentication was rejected/);
+  assert.doesNotMatch(access,/password authentication was rejected/);
+  for (const diagnostic of [password,access]) assert.doesNotMatch(diagnostic,/private-|28P01|28000|postgresql:|\n/);
+});
 test("unknown or hostile provider errors cannot forge log content or expose nested secrets", () => {
   const fallback = describeMigrationFailure(null);
   for (const error of [undefined, "private-password", {code:"28P01\nforged-secret",message:"private-secret"}, {code:"UNKNOWN",cause:{code:"28P01",message:"private-secret"}}, {message:"timeout expired private-secret"}, new Proxy({}, {getOwnPropertyDescriptor(){throw new Error("private-secret");}})]) assert.equal(describeMigrationFailure(error),fallback);

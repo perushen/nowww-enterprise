@@ -16,7 +16,8 @@ export function describeMigrationFailure(error) {
   try {
     // Do not invoke getters on an untrusted error object.
     const code = Object.getOwnPropertyDescriptor(error, "code")?.value;
-    if (code === "28P01" || code === "28000") return "Database authentication or authorisation was rejected; verify the configured connection credentials privately. No provider error text was logged.";
+    if (code === "28P01") return "Database password authentication was rejected; verify the original database password and its one-time URL encoding privately. No provider error text was logged.";
+    if (code === "28000") return "Database authentication or authorisation access was rejected; verify the configured role, project and provider access privately. No provider error text was logged.";
     if (code === "42501") return "Database role lacks required inspection access; review its privileges privately. No provider error text was logged.";
     if (code === "ENOTFOUND" || code === "EAI_AGAIN") return "Database hostname resolution failed; verify the configured endpoint and DNS reachability. No provider error text was logged.";
     if (code === "ECONNREFUSED" || code === "ECONNRESET" || code === "EHOSTUNREACH" || code === "ENETUNREACH" || code === "EPIPE") return "Database network connection failed; review endpoint reachability and provider network restrictions. No provider error text was logged.";
