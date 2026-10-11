@@ -23,4 +23,7 @@ jobs:
         env:
           APP_URL: ${{ secrets.NOWWW_APP_URL }}
           CRON_SECRET: ${{ secrets.NOWWW_CRON_SECRET }}
+          # Default preserves all workers; web explicitly excludes WhatsApp.
+          WORKER_CHANNELS: ${{ vars.NOWWW_WORKER_CHANNELS || 'all' }}
         run: bash scripts/run-scheduled-workers.sh
+

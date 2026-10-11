@@ -1,5 +1,13 @@
 # NOWWW founder actions
 
+## Current worker and release actions — 11 October 2026
+
+Paystack remains pending external account verification; do not replace providers or use a webhook override as transaction evidence. Candidate PR #34 contains the two-merchant restriction and guarded Food Lover's proposal preparation. Production currently still shows other merchants and has no Food Lover's listing. Complete release/access gates before representing those changes as deployed.
+
+Worker configuration lives at https://github.com/perushen/nowww-enterprise/settings/variables/actions and https://github.com/perushen/nowww-enterprise/settings/secrets/actions . The existing scheduler requires NOWWW_GITHUB_SCHEDULER_ENABLED=true and private secrets NOWWW_APP_URL (HTTPS origin only) and NOWWW_CRON_SECRET. Optional NOWWW_WORKER_CHANNELS=web excludes WhatsApp; absent/all preserves all workers. Activation is an authorised operational step after sandbox review, not something performed here. Verify at least three scheduled successes, current recovery/push heartbeats and an alert/failure drill. Fresh production health still reports stale recovery and no recent push heartbeat.
+
+Existing Vercel project access/isolated Preview, accepted staging database authentication and branch-authorised catalogue/pricing/stock/consent are still required. Food Lover's existing 215 products are invented illustration; use docs/pilot/foodlovers-merchant-template.csv for the branch's actual data. Do not enable proposal ordering to make a demo appear complete. Current source test and release evidence are recorded in NOWWW_TEST_REPORT.md; earlier dated instructions below are historical where superseded.
+
 ## Current two-merchant pilot proposal actions — 10 October 2026
 
 The current proposal targets FreshStop and Food Lover's Market only. Paystack account verification is externally pending; do not introduce another provider or treat a browser redirect as payment proof.

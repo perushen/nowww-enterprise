@@ -1,5 +1,13 @@
 # NOWWW test report
 
+## Worker hardening and CI correction — 11 October 2026
+
+The two-merchant source 93bbe157be99b1f14c57744d9f5abe3e22b37333 failed [CI38083703121](https://github.com/perushen/nowww-enterprise/actions/runs/38083703121): database and mobile passed, but web typecheck rejected test configuration objects typed as NodeJS.ProcessEnv after Next.js added required NODE_ENV. The helper now accepts a readonly string-value configuration map, retaining runtime checks. Scoped strict verification explicitly includes the actual Next.js global declarations, rather than assuming the previous partial check represents full CI.
+
+The existing scheduled runner now validates a public HTTPS origin before sending its credential, rejects header newlines, suppresses private provider bodies, cleans temporary responses and continues other workers after failure. Default channels remain recovery/push/WhatsApp. An explicit repository variable NOWWW_WORKER_CHANNELS=web excludes WhatsApp without claiming it ran. Neither scheduling nor production cron calls were activated. Root ran 58 focused tests, zero failures/skips; actual scoped strict TypeScript, scoped ESLint and Bash syntax passed. New-source full CI must be checked for the exact candidate commit before release.
+
+Fresh read-only production health remains BLOCKED: recovery is stale and push has no recent heartbeat. Browse still shows FreshStop plus CityFuel/Copper Chimney/Engen/KFC; Food Lover's is absent. The 215-item Food Lover's range remains invented proposal illustration, not the branch's verified catalogue. Deployment/import remain unperformed, Paystack account verification remains externally pending and no payment source changed. Existing project/database access and merchant-confirmed data/consent remain required. NO-GO; no TRL6/7 certification. See docs/evidence/20261011-worker-hardening.json.
+
 ## Current hosted staging and source verdict — 10 October 2026, 15:26 SAST
 
 **NO-GO — BLOCKERS REMAIN.** Reviewed source `e94e79257a25b62d17cc09d0a7b21aab28a52bf2` passed [CI 38055488819](https://github.com/perushen/nowww-enterprise/actions/runs/38055488819): 1,577 unit tests, 82 actual PostgreSQL tests, 217 additional database checks, 35 fresh migrations / 33→35 upgrade / schema agreement, web typecheck/build and mobile typecheck/18 Expo Web screens. Zero test failures/skips; lint has zero errors and three existing warnings. Synthetic checkout `f660bbdbc50dcbab6dbaeb733af83b85137ed2a4` has the same `fa27d191e4889b4f92642bacc8aee1b6bd518976` tree as source and the verified base/source parents. [Structured evidence](docs/evidence/20261010-staging-tls-ci.json).

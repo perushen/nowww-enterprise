@@ -1,5 +1,13 @@
 # NOWWW implementation ledger
 
+## Worker hardening and CI correction — 11 October 2026
+
+The two-merchant source 93bbe157be99b1f14c57744d9f5abe3e22b37333 failed [CI38083703121](https://github.com/perushen/nowww-enterprise/actions/runs/38083703121): database and mobile passed, but web typecheck rejected test configuration objects typed as NodeJS.ProcessEnv after Next.js added required NODE_ENV. The helper now accepts a readonly string-value configuration map, retaining runtime checks. Scoped strict verification explicitly includes the actual Next.js global declarations, rather than assuming the previous partial check represents full CI.
+
+The existing scheduled runner now validates a public HTTPS origin before sending its credential, rejects header newlines, suppresses private provider bodies, cleans temporary responses and continues other workers after failure. Default channels remain recovery/push/WhatsApp. An explicit repository variable NOWWW_WORKER_CHANNELS=web excludes WhatsApp without claiming it ran. Neither scheduling nor production cron calls were activated. Root ran 58 focused tests, zero failures/skips; actual scoped strict TypeScript, scoped ESLint and Bash syntax passed. New-source full CI must be checked for the exact candidate commit before release.
+
+Fresh read-only production health remains BLOCKED: recovery is stale and push has no recent heartbeat. Browse still shows FreshStop plus CityFuel/Copper Chimney/Engen/KFC; Food Lover's is absent. The 215-item Food Lover's range remains invented proposal illustration, not the branch's verified catalogue. Deployment/import remain unperformed, Paystack account verification remains externally pending and no payment source changed. Existing project/database access and merchant-confirmed data/consent remain required. NO-GO; no TRL6/7 certification. See docs/evidence/20261011-worker-hardening.json.
+
 ## Two-merchant proposal scope — 10 October 2026
 
 User scope: FreshStop and Food Lover's Market only; Paystack account verification remains pending and payment code is unchanged in this package. Default discovery now filters the public catalogue, direct storefront links, Noah, shared quote product selection and WhatsApp by stable merchant IDs. Admin and historical orders are retained. An explicit scope value `all` restores wider discovery. CI uses that opt-out for legacy synthetic fixtures; dedicated tests unset it and verify the default restrictions. Unlocated proposals remain visible without a fabricated delivery distance or coverage.

@@ -12,7 +12,7 @@ export function assertFoodloversProposalTarget(
 }
 
 /** Missing coordinates mean unlocated; never substitute a town-centre shop. */
-export function foodloversProposalPickup(env: NodeJS.ProcessEnv) {
+export function foodloversProposalPickup(env: Readonly<Record<string, string | undefined>>) {
   const address = env.FOODLOVERS_ADDRESS?.trim();
   const rawLat = env.FOODLOVERS_LAT?.trim();
   const rawLng = env.FOODLOVERS_LNG?.trim();
