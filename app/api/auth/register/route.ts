@@ -47,6 +47,7 @@ export async function POST(req:Request){
    }
  }
  const result=await prisma.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT "id" FROM "User" WHERE "email" = ${email} FOR UPDATE`;
    const existing=await tx.user.findUnique({where:{email}});
    if(existing&&(!supabaseId||existing.supabaseId!==supabaseId||(existing.role!=="USER"&&existing.role!==role)))throw new Error("Account exists; use the original sign-in method and account type");
    const now=new Date().toISOString();

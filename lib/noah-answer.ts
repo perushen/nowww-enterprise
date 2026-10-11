@@ -7,6 +7,7 @@ import { keywordMatches } from "@/lib/noah-search";
 import { parseRideIntent } from "@/lib/ride/intent";
 import { budgetIssue, fitsNoahBudget, MEAT_WORDS, noahConstraintsFromTurns, sameMerchant, withoutConstraintClauses } from "@/lib/noah-constraints";
 import { freshStopListClarification, resolvedShoppingMessage, signatureMealTurn, signaturePlanGreeting } from "@/lib/noah-signature";
+import { profileConstraintDefaults, type CustomerProfile } from "@/lib/noah-customer-profile";
 import { routedCatalogue } from "@/lib/noah-routing";
 
 /**
@@ -48,15 +49,16 @@ async function catalogueAnswer(input: {
    * products differs: the website has a basket beside it, WhatsApp has a link.
    */
   channel?: "web" | "whatsapp";
+  profile?: CustomerProfile;
 }) {
   const { message, history, area, channel = "web" } = input;
   const context = [...history, message].join(" ");
-  const constraints = noahConstraintsFromTurns([...history, message]);
+  const constraints = profileConstraintDefaults(input.profile, noahConstraintsFromTurns([...history, message]));
   const actions = [];
   const signature = signatureMealTurn(message, history);
   const medicineQuestion = freshStopListClarification(message, history);
   if (signature?.needsClarification || medicineQuestion) return {
-    reply: medicineQuestion ?? signature!.reply,
+    reply: (medicineQuestion ?? signature!.reply) + (input.profile?.enabled && input.profile.answers.household && /how many|people|serving/i.test(signature?.reply ?? "") ? ` Your usual household is ${input.profile.answers.household}; shall we use that today?` : ""),
     products: [], actions: [], agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
     model: "meal-choices", needsClarification: true, catalogueAvailable: false,
   };
@@ -83,6 +85,11 @@ async function catalogueAnswer(input: {
       meal.options.halaal = meal.options.halaal || constraints.dietary?.halal === true;
       const plan = buildMealPlan(meal, catalogue);
       plan.notes.push(...route.notes);
+      const saved = input.profile?.enabled ? input.profile.answers : {};
+      if (saved?.budget && !noahConstraintsFromTurns([...history, message]).budget) plan.notes.push(`Using your saved maximum basket budget of R${saved.budget}. Delivery fees may be extra; change your budget anytime.`);
+      if (saved?.diet && saved.diet !== "no_preference") plan.notes.push(`Your saved dietary preference is ${saved.diet}; actual suitability still requires product evidence. Today's explicit requirements take priority.`);
+      if (saved?.pantry?.length) plan.notes.push(`You usually keep ${saved.pantry.map(item => item.replaceAll("_", " ")).join(", ")}. I have kept the ingredients in this basket until you confirm what you have and how much.`);
+      const greeting = saved?.tone === "direct" ? "" : saved?.tone === "warm" ? "Let's make a lovely meal. " : signature ? signaturePlanGreeting(meal, plan.stores.length > 0 && !plan.missing.some(item => !item.optional)) : meal.wantsMethod ? "Here's how to make it, and what you'll need. " : "";
       if (plan.constraintIssue) return {
         reply: plan.constraintIssue,
         ...(plan.method ? { knowledge: plan.method, knowledgeNote: KNOWLEDGE_NOTE } : {}),
@@ -90,7 +97,7 @@ async function catalogueAnswer(input: {
         model: "meal-plan", needsClarification: true, catalogueAvailable: true,
       };
       return {
-        reply: (signature ? signaturePlanGreeting(meal, plan.stores.length > 0 && !plan.missing.some(item => !item.optional)) : meal.wantsMethod ? "Here's how to make it, and what you'll need. " : "") + planSummary(plan), plan,
+        reply: greeting + planSummary(plan), plan,
         ...(plan.method ? { knowledge: plan.method, knowledgeNote: KNOWLEDGE_NOTE } : {}),
         products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
         model: "meal-plan", needsClarification: false, catalogueAvailable: true,
@@ -104,6 +111,10 @@ async function catalogueAnswer(input: {
     if (list) {
       const plan = buildListPlan(list, catalogue, constraints);
       plan.notes.push(...route.notes);
+      const saved = input.profile?.enabled ? input.profile.answers : {};
+      if (saved?.budget && !noahConstraintsFromTurns([...history, message]).budget) plan.notes.push(`Using your saved maximum basket budget of R${saved.budget}. Delivery fees may be extra; change your budget anytime.`);
+      if (saved?.diet && saved.diet !== "no_preference") plan.notes.push(`Your saved dietary preference is ${saved.diet}; actual suitability still requires product evidence. Today's explicit requirements take priority.`);
+      if (saved?.pantry?.length) plan.notes.push(`You usually keep ${saved.pantry.map(item => item.replaceAll("_", " ")).join(", ")}. I have kept the ingredients in this basket until you confirm what you have and how much.`);
       if (plan.constraintIssue) return {
         reply: plan.constraintIssue, products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
         model: "shopping-list", needsClarification: true, catalogueAvailable: true,
@@ -121,7 +132,9 @@ async function catalogueAnswer(input: {
     // and the server keeps only the ones that are real, priced from our own
     // rows. Anything less than a usable answer falls through to keyword search
     // below rather than showing the customer an apology.
-    const reasoned = await proposeFromCatalogue(message, history, catalogue, area);
+    // Stored requirements also constrain model suggestions. Private profile data is never sent to the model.
+    const reasoningCatalogue = constraints.invalidBudget ? [] : catalogue.filter(product => !productConstraintIssue(product, constraints) && (!constraints.budget || fitsNoahBudget(product.priceCents, constraints.budget)));
+    const reasoned = await proposeFromCatalogue(message, history, reasoningCatalogue, area);
     // A knowledge answer with no products is still an answer: a recipe, a
     // plan or a joke must not fall through to keyword search and come back as
     // "I couldn't find a matching product".
@@ -140,18 +153,25 @@ async function catalogueAnswer(input: {
         destinationQuery: service.destinationQuery,
         createBooking: false,
       }));
+      const allowedIds = new Set(reasoningCatalogue.map(product => product.id));
+      const safeProducts = reasoned.products.filter(product => allowedIds.has(product.id));
+      const safePicks = reasoned.picks.filter(pick => allowedIds.has(pick.productId));
+      const prices = new Map(reasoningCatalogue.map(product => [product.id, product.priceCents]));
+      const totalCents = safePicks.reduce((total, pick) => total + (prices.get(pick.productId) ?? 0) * pick.quantity, 0);
+      const savedBudgetIssue = budgetIssue(totalCents, constraints);
+      if (savedBudgetIssue) return { reply: savedBudgetIssue, products: [], picks: [], actions: reasonedActions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-budget", needsClarification: true, catalogueAvailable: true };
       return {
         reply: reasoned.liveInfoRequested ? `${LIVE_INFO_NOTE} ${reasoned.reply}` : reasoned.reply,
         ...(reasoned.knowledge ? { knowledge: reasoned.knowledge, knowledgeNote: KNOWLEDGE_NOTE } : {}),
-        products: reasoned.products,
-        picks: reasoned.picks,
+        products: safeProducts,
+        picks: safePicks,
         actions: reasonedActions.length ? reasonedActions : actions,
         agent: "Noah",
         bookingId: null,
         bookingIds: [],
         bookings: [],
         model: "vertex-" + (process.env.VERTEX_MODEL ?? "gemini-2.5-flash"),
-        needsClarification: reasoned.needsClarification || !reasoned.products.length,
+        needsClarification: reasoned.needsClarification || !safeProducts.length,
         catalogueAvailable: true,
       };
     }
@@ -206,5 +226,5 @@ export type NoahAnswer = Awaited<ReturnType<typeof answerFromCatalogue>>;
 
 export async function answerFromCatalogue(input: Parameters<typeof catalogueAnswer>[0]) {
   const answer = await catalogueAnswer(input);
-  return { ...answer, constraints: noahConstraintsFromTurns([...input.history, input.message]) };
+  return { ...answer, constraints: profileConstraintDefaults(input.profile, noahConstraintsFromTurns([...input.history, input.message])) };
 }

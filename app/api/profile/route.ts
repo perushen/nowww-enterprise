@@ -19,9 +19,12 @@ export async function PATCH(req:Request){
   const city=typeof body.city==="string"?body.city.trim():"";
   if(name.length<2||name.length>100||!validSouthAfricanPhone(phone)||city.length<2||city.length>100||typeof body.marketing!=="boolean")return jsonError("Enter your name, South African phone (+27), city and communication preference",400);
   try{
-    const current=await prisma.user.findUnique({where:{id:actor.userId}});if(!current)return jsonError("Profile not found",404);
+    const saved=await prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${actor.userId} FOR UPDATE`;
+    const current=await tx.user.findUnique({where:{id:actor.userId}});if(!current)return null;
     const address=(current.address&&typeof current.address==="object"&&!Array.isArray(current.address)?current.address:{}) as Prisma.InputJsonObject;
-    const user=await prisma.user.update({where:{id:actor.userId},data:{name,phone,address:{...address,city,marketing:body.marketing,profileCompletedAt:new Date().toISOString()}},select:{id:true,email:true,name:true,phone:true,role:true,address:true}});
-    return jsonOk({user,onboarded:true});
+    return tx.user.update({where:{id:actor.userId},data:{name,phone,address:{...address,city,marketing:body.marketing,profileCompletedAt:new Date().toISOString()}},select:{id:true,email:true,name:true,phone:true,role:true,address:true}});
+    });
+    return saved?jsonOk({user:saved,onboarded:true}):jsonError("Profile not found",404);
   }catch(e){return jsonError((e as {code?:string}).code==="P2002"?"That phone number is already in use":"Could not save your profile",409);}
 }

@@ -1,9 +1,10 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CommerceProduct } from "@/lib/agent-commerce";
 import { detectSafety, safetyResponse, type SafetyResponse } from "@/lib/safety";
 import type { MealPlan } from "@/lib/meal-plans";
-import { apiFetch } from "@/lib/store";
+import { readProfileOperation, type ProfileLearningCandidate } from "@/lib/noah-customer-profile";
+import { apiFetch, useSession } from "@/lib/store";
 
 /**
  * One conversation with Noah, usable anywhere.
@@ -24,6 +25,7 @@ export type NoahAction = {
 
 export type NoahMessage = {
   role: "user" | "agent";
+  preferenceSuggestion?: ProfileLearningCandidate;
   content: string;
   actions?: NoahAction[];
   products?: CommerceProduct[];
@@ -51,6 +53,8 @@ export function useNoah({ city }: { city?: string } = {}) {
   const [error, setError] = useState("");
   const lastAttempt = useRef<{ text: string; options: { budget?: string; context?: string } } | null>(null);
   const inFlight = useRef(false);
+  const pending = useRef<AbortController | null>(null);
+  const generation = useRef(0);
 
   // The conversation as of this instant. State alone is not enough: a request
   // needs the history synchronously, and a reply must append to whatever the
@@ -61,11 +65,21 @@ export function useNoah({ city }: { city?: string } = {}) {
     setMessages(next);
   }, []);
 
+  useEffect(() => {
+    const invalidate = () => { generation.current++; pending.current?.abort(); };
+    const unsubscribe = useSession.subscribe((next, previous) => { if (next.userId !== previous.userId) { invalidate(); inFlight.current = false; commit([]); lastAttempt.current = null; setError(""); setLoading(false); } });
+    return () => { unsubscribe(); invalidate(); };
+  }, [commit]);
+
   const send = useCallback(
     async (text: string, options: { retry?: boolean; budget?: string; context?: string } = {}) => {
       const value = text.trim();
       if (!value || inFlight.current) return;
       inFlight.current = true;
+      const requestOwner = useSession.getState().userId;
+      const requestGeneration = ++generation.current;
+      const controller = new AbortController();
+      pending.current = controller;
       // Snapshot the request, including the discovery context and budget. A
       // transient failure must not turn retry into a different shopping request.
       lastAttempt.current = { text: value, options: { budget: options.budget, context: options.context } };
@@ -99,7 +113,7 @@ export function useNoah({ city }: { city?: string } = {}) {
         const res = await apiFetch("/api/agent/order", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(45000),
+          signal: AbortSignal.any([AbortSignal.timeout(45000), controller.signal]),
           body: JSON.stringify({
             message,
             location: city ? { city } : undefined,
@@ -107,6 +121,7 @@ export function useNoah({ city }: { city?: string } = {}) {
           }),
         });
         const data = await res.json();
+        if (requestOwner !== useSession.getState().userId || requestGeneration !== generation.current) return;
         if (!res.ok) throw new Error("unavailable");
         const actions = Array.isArray(data.actions)
           ? data.actions.filter((a: NoahAction) => a && typeof a.title === "string" && a.type !== "CANNABIS")
@@ -118,6 +133,7 @@ export function useNoah({ city }: { city?: string } = {}) {
             content: data.reply || "Tell me a little more about what you need.",
             actions,
             products: Array.isArray(data.products) ? data.products : [],
+            ...(data.preferenceSuggestion && typeof data.preferenceSuggestion.prompt === "string" && data.preferenceSuggestion.prompt.length <= 250 && readProfileOperation({ op: "update", answers: { [data.preferenceSuggestion.questionId]: data.preferenceSuggestion.value } }) ? { preferenceSuggestion: data.preferenceSuggestion as ProfileLearningCandidate } : {}),
             safety: data.mode === "safety" && data.safety ? data.safety : undefined,
             ...(data.plan && Array.isArray(data.plan.stores) ? { plan: data.plan as MealPlan } : {}),
             ...(typeof data.knowledge === "string" && data.knowledge
@@ -126,10 +142,10 @@ export function useNoah({ city }: { city?: string } = {}) {
           },
         ]);
       } catch {
+        if (requestOwner !== useSession.getState().userId || requestGeneration !== generation.current) return;
         setError("I couldn't reach the marketplace just then. Nothing has been ordered or booked.");
       } finally {
-        inFlight.current = false;
-        setLoading(false);
+        if (requestGeneration === generation.current) { inFlight.current = false; pending.current = null; setLoading(false); }
       }
     },
     [city, commit],
