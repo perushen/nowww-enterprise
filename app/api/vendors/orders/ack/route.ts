@@ -15,7 +15,7 @@ export async function POST(req:Request){
   if(!vendor||!booking||booking.vendorId!==vendor.id)return jsonError("Order not found",404);
   if(vendor.approvalStatus!=="APPROVED")return jsonError("This merchant account is not approved to fulfil orders",403);
   // Nothing a pilot proposal holds was paid for; readying it would offer real Generals a job.
-  if(vendor.proposalOnly)return jsonError("This store is a pilot proposal. It fulfils orders once it is switched live.",403);
+  if(vendor.proposalOnly)return jsonError("This is a pilot store. It fulfils orders once it is switched live.",403);
   const ready=body.action==="ready",from=ready?"PREPARING":"PENDING",to=ready?"READY":"PREPARING";
   if(booking.merchantStatus===to)return jsonOk({ok:true});
   // The permitted move is declared in one place rather than implied by the

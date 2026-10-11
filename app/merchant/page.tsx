@@ -339,7 +339,7 @@ function MerchantDashboard() {
               {/* Checked first: a pilot proposal is approved to be shown, and
                   told it was "live" while checkout refused every order. */}
               {vendor?.proposalOnly
-                ? "Pilot proposal — not taking orders yet. Your NOWWW operator switches your store live once your documents, pickup and prices are confirmed."
+                ? "Pilot — not taking orders yet. Your NOWWW operator switches your store live once your documents, pickup and prices are confirmed."
                 : vendor?.approvalStatus === "APPROVED"
                 ? "✓ Approved by NOWWW — your catalogue is live"
                 : vendor?.approvalStatus === "SUSPENDED"

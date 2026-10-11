@@ -94,7 +94,7 @@ export function noahForWhatsApp(answer: WhatsAppNoahAnswer, siteUrl: string, rev
     const proposals = stores.filter((p) => p.proposalOnly).map((p) => p.merchant);
     const orderable = stores.filter((p) => !p.proposalOnly);
     if (proposals.length) {
-      sections.push(`${list(proposals)} ${proposals.length === 1 ? "is a pilot proposal" : "are pilot proposals"} and can't take orders yet.`);
+      sections.push(`${list(proposals)} ${proposals.length === 1 ? "is a pilot store" : "are pilot stores"} and can't take orders yet.`);
     }
     if (orderable.length === 1 && !reviewUrl) {
       sections.push(`Review and pay: ${site}/merchants/${encodeURIComponent(orderable[0].vendorId)}\n${NOT_AN_ORDER}`);

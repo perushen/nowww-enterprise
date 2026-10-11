@@ -87,7 +87,7 @@ test("located browse retains an unlocated proposal without claiming delivery cov
 test("visible proposal merchants still cannot create orders", async () => {
   const quote = await commerce.prepareQuote("synthetic", [{ productId: "product-1", quantity: 1 }]);
   assert.equal(quote.proposalOnly, true);
-  await assert.rejects(commerce.confirmQuote(quote), /pilot proposal/);
+  await assert.rejects(commerce.confirmQuote(quote), /pilot store/);
 });
 test("web and WhatsApp Noah answers use the same two-merchant catalogue", async () => {
   for (const channel of ["web", "whatsapp"] as const) {

@@ -64,7 +64,7 @@ test("the app's copy of the wording is the website's, byte for byte", () => {
 
 test("the wording says what a pilot proposal means for the customer", async () => {
   const { PILOT_PROPOSAL, PILOT_PROPOSAL_TAG, pilotProposalNote } = await import("../lib/pilot-proposal");
-  assert.equal(PILOT_PROPOSAL, "Pilot proposal");
-  assert.match(PILOT_PROPOSAL_TAG, /^Pilot proposal · ordering unavailable$/);
-  assert.match(pilotProposalNote("Food Lover's Market"), /^Food Lover's Market is a pilot proposal: its prices are indicative and it can't take orders/);
+  assert.equal(PILOT_PROPOSAL, "Pilot");
+  assert.match(PILOT_PROPOSAL_TAG, /^Pilot · ordering unavailable$/);
+  assert.match(pilotProposalNote("Food Lover's Market"), /^Food Lover's Market is a pilot store: its prices are indicative and it can't take orders/);
 });

@@ -67,7 +67,7 @@ test("a proposal store is a pilot proposal: shown in full, with every price mark
   assert.equal(plan.stores.length, 1);
   assert.equal(plan.stores[0].proposalOnly, true);
   assert.ok(plan.stores[0].items.every((i) => i.indicative), "an invented price was shown as confirmed");
-  assert.match(plan.notes.join(" "), /Food Lover's Market is a pilot proposal: its prices are indicative and it can't take orders on NOWWW yet/);
+  assert.match(plan.notes.join(" "), /Food Lover's Market is a pilot store: its prices are indicative and it can't take orders on NOWWW yet/);
   // Noah prefixes "Here's how to make it" when asked for a method; the
   // summary must not say "Here's" a second time.
   assert.doesNotMatch(planSummary(plan), /Here's/);

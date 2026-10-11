@@ -43,7 +43,7 @@ test("a shelf price nobody at the store confirmed is marked, and hot food is fla
 
 test("a store listed only as a preview is not offered as somewhere to order", () => {
   const text = noahForWhatsApp({ reply: "x", products: [product({ proposalOnly: true, merchant: "Kota Palace" })] }, SITE);
-  assert.match(text, /Kota Palace is a pilot proposal and can't take orders yet\./);
+  assert.match(text, /Kota Palace is a pilot store and can't take orders yet\./);
   assert.doesNotMatch(text, /Review and pay/, "a preview store was offered as a checkout");
   assert.equal(text.includes(NOT_AN_ORDER), false);
 });
@@ -139,7 +139,7 @@ test("a pilot proposal in a meal plan is explained once, not twice", async () =>
     { id: "m", name: "Beef Mince 1kg", priceCents: 11999, vendorId: "fl", merchant: "Proposal Market", category: "GROCERY", proposalOnly: true, priceConfirmed: false },
   ]);
   const text = noahForWhatsApp({ reply: "Bobotie for 6.", plan }, SITE);
-  assert.equal(text.split("Proposal Market is a pilot proposal").length - 1, 1, text);
-  assert.doesNotMatch(text, /Review and pay/, "a pilot proposal was offered as a checkout");
+  assert.equal(text.split("Proposal Market is a pilot store").length - 1, 1, text);
+  assert.doesNotMatch(text, /Review and pay/, "a pilot store was offered as a checkout");
 });
 

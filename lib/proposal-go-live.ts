@@ -46,7 +46,7 @@ export function goLiveChecks(s: GoLiveSnapshot, supabase = hasSupabase()): Readi
   return [
     {
       id: "proposal",
-      label: "Listed as a pilot proposal",
+      label: "Listed for the pilot",
       ok: s.proposalOnly,
       detail: s.proposalOnly ? "Yes" : "Already live: nothing to switch.",
     },
