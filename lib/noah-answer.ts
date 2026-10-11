@@ -218,7 +218,7 @@ async function catalogueAnswer(input: {
     if (!catalogue.length) reply = "There are no eligible products listed for checkout yet. Please try again after merchants add their products.";
     return { reply, products, picks: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: !products.length, catalogueAvailable: true };
   } catch {
-    return { reply: "The catalogue is unavailable right now. Please try again shortly; I haven’t created an order.", products: [], actions, bookingIds: [], model: "catalogue-search", catalogueAvailable: false };
+    return { reply: "The catalogue is unavailable right now. Please try again shortly; I haven’t created an order.", products: [], picks: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], needsClarification: true, model: "catalogue-search", catalogueAvailable: false };
   }
 }
 
