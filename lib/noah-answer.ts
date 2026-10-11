@@ -200,7 +200,7 @@ async function catalogueAnswer(input: {
     let matches = keywordMatches(searched, pool);
     let alternative = false;
     if (!matches.length && food) { matches = pool.filter(p => /groc|food/i.test(p.category)); alternative = true; }
-    const constrained = /allerg|gluten.free|vegan|vegetarian|halal|kosher|nut.free/i.test(context);
+    const constrained = /allerg|gluten.free|vegan|vegetarian|halal|kosher|nut.free/i.test(context) || Boolean(constraints.dietary);
     const products = constraints.invalidBudget ? [] : matches.filter(p => !productConstraintIssue(p, constraints) &&
       (!constrained || Boolean(constraints.dietary)) &&
       (!constraints.budget || fitsNoahBudget(p.priceCents, constraints.budget))).slice(0,6);
@@ -216,7 +216,7 @@ async function catalogueAnswer(input: {
       : GENERAL_QUESTION.test(message) ? "Right now I can only help with what’s listed on NOWWW, a ride or a delivery, so I can’t answer that one. Tell me what you need and I’ll find it."
       : "I couldn’t find a matching product. Try a product name, groceries, beauty or fashion. I can only offer products currently listed.";
     if (!catalogue.length) reply = "There are no eligible products listed for checkout yet. Please try again after merchants add their products.";
-    return { reply, products, actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: !products.length, catalogueAvailable: true };
+    return { reply, products, picks: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: !products.length, catalogueAvailable: true };
   } catch {
     return { reply: "The catalogue is unavailable right now. Please try again shortly; I haven’t created an order.", products: [], actions, bookingIds: [], model: "catalogue-search", catalogueAvailable: false };
   }
