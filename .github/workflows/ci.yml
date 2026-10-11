@@ -39,6 +39,7 @@ jobs:
           # Legacy synthetic merchants remain usable only inside unit tests.
           # Scope-specific tests clear this opt-out to exercise the pilot filter.
           NOWWW_PILOT_MERCHANT_SCOPE: all
+          NODE_ENV: test
 
       - name: Build
         run: npm run build

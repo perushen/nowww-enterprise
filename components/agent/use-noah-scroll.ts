@@ -28,10 +28,10 @@ export function useNoahScroll(messages: NoahMessage[]) {
   useLayoutEffect(() => {
     if (messages.length === seen.current) return;
     seen.current = messages.length;
-    if (!messages.length) { following.current = true; setUnread(false); return; }
+    if (!messages.length) { following.current = true; return; }
     const last = messages[messages.length - 1];
     if (last.role === "user" || following.current) latest();
     else setUnread(true);
   }, [messages]);
-  return { scrollRef, onScroll, unread, latest };
+  return { scrollRef, onScroll, unread: messages.length > 0 && unread, latest };
 }

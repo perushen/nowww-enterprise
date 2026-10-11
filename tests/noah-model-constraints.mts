@@ -13,7 +13,7 @@ Object.assign(globalThis, { vertexClient: { models: { generateContent: async (in
 
 const { proposeFromCatalogue } = await import("../lib/ai/noah");
 const { noahConstraintsFromTurns, readNoahConstraints } = await import("../lib/noah-constraints");
-const catalogue = [{ id: "peanuts", name: "Peanuts 500g", priceCents: 12000, vendorId: "other", merchant: "Other merchant", category: "grocery", proposalOnly: false, priceConfirmed: true }];
+const catalogue = [{ id: "peanuts", name: "Peanuts 500g", priceCents: 12000, vendorId: "other", merchant: "Other merchant", category: "grocery", proposalOnly: false, priceConfirmed: true, servedHot: false }];
 const interveningTurns = ["first unrelated turn", "second unrelated turn", "third unrelated turn", "fourth unrelated turn", "fifth unrelated turn"];
 
 async function expectRefusal(requirement: string, later = interveningTurns) {

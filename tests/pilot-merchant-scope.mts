@@ -3,6 +3,7 @@ import test, { beforeEach, after } from "node:test";
 import { PILOT_MERCHANT_IDS, pilotMerchantScopeEnabled, pilotMerchantVisible } from "../lib/pilot-merchant-scope";
 
 const previousScope = process.env.NOWWW_PILOT_MERCHANT_SCOPE;
+Object.assign(process.env, { NODE_ENV: "test" });
 const merchants = [
   { id: PILOT_MERCHANT_IDS[0], businessName: "FreshStop Umkomaas" },
   { id: PILOT_MERCHANT_IDS[1], businessName: "Food Lover's Market" },
@@ -36,6 +37,12 @@ test("default pilot scope uses stable IDs; a matching name cannot widen it", () 
   assert.equal(pilotMerchantVisible("unapproved-by-scope"), false);
   process.env.NOWWW_PILOT_MERCHANT_SCOPE = "typo";
   assert.equal(pilotMerchantVisible("unapproved-by-scope"), false);
+});
+test("production cannot restore other public merchants through an environment flag", () => {
+  process.env.NOWWW_PILOT_MERCHANT_SCOPE = "all";
+  Object.assign(process.env, { NODE_ENV: "production" });
+  try { assert.equal(pilotMerchantVisible("unapproved-by-scope"), false); }
+  finally { Object.assign(process.env, { NODE_ENV: "test" }); }
 });
 test("public browse and direct storefront hide outsiders while retaining both proposal brands", async () => {
   const data = await (await catalog.GET(new Request("https://nowww.co.za/api/vendors/catalog"))).json();
