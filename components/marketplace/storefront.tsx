@@ -9,6 +9,7 @@ import { aisleOf, presentAisles } from "@/lib/aisles";
 import { PILOT_PROPOSAL_NO_ORDERS, PILOT_PROPOSAL_STOREFRONT, PILOT_PROPOSAL_TAG } from "@/lib/pilot-proposal";
 import { CartSummary } from "@/components/marketplace/catalogue";
 import { MerchantLogo } from "@/components/marketplace/merchant-logo";
+import { filterStorefrontProducts } from "@/lib/storefront-search";
 
 /**
  * One merchant's own storefront.
@@ -64,6 +65,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
   const [added, setAdded] = useState("");
   const addToCart = useSession((s) => s.addToCart);
   const railRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -80,10 +82,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
   }, [merchantId, attempt]);
 
   const visible = useMemo(() => {
-    const all = merchant?.products ?? [];
-    const q = query.trim().toLowerCase();
-    if (!q) return all;
-    return all.filter((p) => `${p.name} ${p.description ?? ""} ${p.aisle ?? ""}`.toLowerCase().includes(q));
+    return filterStorefrontProducts(merchant?.products ?? [], query);
   }, [merchant, query]);
 
   const aisles = useMemo(() => presentAisles(visible.map((p) => p.aisle)), [visible]);
@@ -98,7 +97,14 @@ export function Storefront({ merchantId }: { merchantId: string }) {
   }
 
   function jump(aisle: string) {
-    document.getElementById(slug(aisle))?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+    const section = document.getElementById(slug(aisle));
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+  }
+
+  function clearSearch() {
+    setQuery("");
+    searchRef.current?.focus();
   }
 
   if (loading) {
@@ -184,15 +190,21 @@ export function Storefront({ merchantId }: { merchantId: string }) {
             <Search size={17} aria-hidden />
             <span className="sr-only">Search {merchant.businessName}</span>
             <input
+              ref={searchRef}
+              style={{ minWidth: 0 }}
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={`Search ${merchant.businessName}`}
             />
-            {query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X size={15} /></button>}
+            {query && <button type="button" aria-label="Clear search" style={{ minWidth: 44, minHeight: 44 }} onClick={clearSearch}><X size={15} /></button>}
           </label>
         </div>
       </header>
+
+      <p role="status" aria-live="polite" className="sr-only">
+        {query.trim() ? `${visible.length} ${visible.length === 1 ? "result" : "results"} for ${query.trim()}` : `${visible.length} items listed`}
+      </p>
 
       {!!aisles.length && (
         <nav className="aisle-chips" aria-label="Shop by aisle">
@@ -210,19 +222,19 @@ export function Storefront({ merchantId }: { merchantId: string }) {
               <Store size={38} strokeWidth={1.3} />
               <h2>{query ? "Nothing matches just yet." : "No products listed yet."}</h2>
               {query
-                ? <button className="action-secondary" onClick={() => setQuery("")}>Clear search</button>
+                ? <button className="action-secondary" onClick={clearSearch}>Clear search</button>
                 : <Link className="action-secondary" href="/explore">Browse other merchants <ArrowUpRight size={16} /></Link>}
             </div>
           ) : (
             aisles.map((aisle) => {
               const items = visible.filter((p) => aisleOf(p.aisle) === aisle);
               return (
-                <section className="aisle-section" id={slug(aisle)} key={aisle}>
+                <section className="aisle-section" id={slug(aisle)} key={aisle} tabIndex={-1} aria-labelledby={`${slug(aisle)}-heading`}>
                   <div className="aisle-heading">
-                    <h2>{aisle}</h2>
+                    <h2 id={`${slug(aisle)}-heading`}>{aisle}</h2>
                     <span>{items.length}</span>
                   </div>
-                  <div className="shelf-rail" ref={(el) => { railRefs.current[aisle] = el; }}>
+                  <div className="shelf-rail" tabIndex={0} role="region" aria-label={`${aisle} products`} ref={(el) => { railRefs.current[aisle] = el; }}>
                     {items.map(card)}
                   </div>
                 </section>

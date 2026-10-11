@@ -2,14 +2,16 @@
 import { useEffect, useRef, useState } from "react";
 
 const suggestions = [
-  "Plan dinner for two within my budget…",
-  "Help me plan my next ride…",
-  "Explore food and grocery merchants…",
-  "Help me plan a parcel delivery…",
-  "Find beauty and everyday essentials…",
-  "Turn my to-do list into a plan…",
-  "Help me compare my options…",
-  "Plan my day around my budget…",
+  "Plan a mutton curry for 8; I already have rice…",
+  "Build a braai list for 10, including charcoal…",
+  "Find a cooked chicken and drinks at FreshStop…",
+  "Find bread, milk and eggs at Food Lover’s…",
+  "Plan a vegetarian dinner for 4 under R250…",
+  "Build a school lunch list for 5 weekdays…",
+  "Compare smaller and larger packs of basmati rice…",
+  "Help me plan a ride for 3 people…",
+  "Help me send a parcel weighing 2kg…",
+  "Find toothpaste, soap and laundry powder…",
 ];
 
 export function useRotatingSuggestion(paused: boolean) {
@@ -51,7 +53,7 @@ export function useRotatingSuggestion(paused: boolean) {
         setText(phrase.slice(0, current.length));
         if (current.length === phrase.length) {
           current.phase = "hold";
-          delay = 1900;
+          delay = 5000;
         }
       }
       timer = setTimeout(step, delay);
@@ -60,7 +62,7 @@ export function useRotatingSuggestion(paused: boolean) {
       clearTimeout(timer);
       timer = setTimeout(step, 0);
     }
-    timer = setTimeout(step, reduced.matches ? 0 : progress.current.phase === "hold" ? 1900 : 48);
+    timer = setTimeout(step, reduced.matches ? 0 : progress.current.phase === "hold" ? 5000 : 48);
     reduced.addEventListener("change", motionChanged);
     return () => { clearTimeout(timer); reduced.removeEventListener("change", motionChanged); };
   }, [paused]);
