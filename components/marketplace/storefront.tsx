@@ -191,6 +191,7 @@ export function Storefront({ merchantId }: { merchantId: string }) {
             <span className="sr-only">Search {merchant.businessName}</span>
             <input
               ref={searchRef}
+              style={{ minWidth: 0 }}
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
