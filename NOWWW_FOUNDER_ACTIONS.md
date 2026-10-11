@@ -1,5 +1,14 @@
 # NOWWW founder actions
 
+## Isolated Preview runtime and access — 11 October 2026
+
+This section supersedes earlier Vercel-access/configuration entries only. **NO-GO — BLOCKERS REMAIN.** Detailed Vercel project/deployment/domain/settings reads now succeed for the correct nowww-enterprise project. The previously built af343 Preview was READY but its actual protected health at 06:41:34Z had db=down and BLOCKED. Twelve branch-scoped Preview settings were created and read back, including separate quote/worker secrets and the reviewed public provider CA; no Production setting/credential was copied, decrypted or changed.
+
+Runtime safeguards reject foreign Preview database/auth targets, accept an optional original staging password without manual encoding, retain strict CA/hostname checks through explicit pg fields, and cover browser/bearer/storage clients. Health no longer reports configuration-clean when its database or hosted auth is unavailable, and includes valid platform commit provenance. Root: **84 focused tests passed**, zero failures/skips; scoped strict TypeScript with actual Next globals and ESLint passed. Independent final review: **59 focused tests passed**, no bounded publication blocker. New full-source CI and updated hosted Preview verification are pending at this commit; prior af343 CI success is not attributed to these changes.
+
+Hosted database authentication/schema, auth callback/email delivery, authorised merchant catalogue/stock/fulfilment, signed sandbox payment/reconciliation, delivery/failure/restore drills, staffing and real-world pilot evidence remain unverified. Paystack account verification remains pending; no payment-provider code change, hosted migration, worker call, customer message, live charge, real-business activation or production merge/deployment occurred. TRL6 VERIFIED, TRL7 PILOT READY and TRL7 DEMONSTRATED remain unestablished. Exact private inputs and next sequence: [isolated Preview setup](docs/pilot/ISOLATED_PREVIEW_SETUP.md). [Structured evidence](docs/evidence/20261011-preview-runtime.json).
+
+
 ## Current worker and release actions — 11 October 2026
 
 Paystack remains pending external account verification; do not replace providers or use a webhook override as transaction evidence. Candidate PR #34 contains the two-merchant restriction and guarded Food Lover's proposal preparation. Production currently still shows other merchants and has no Food Lover's listing. Complete release/access gates before representing those changes as deployed.

@@ -1,5 +1,14 @@
 # NOWWW security review — pilot candidate
 
+## Isolated Preview runtime and access — 11 October 2026
+
+This section supersedes earlier Vercel-access/configuration entries only. **NO-GO — BLOCKERS REMAIN.** Detailed Vercel project/deployment/domain/settings reads now succeed for the correct nowww-enterprise project. The previously built af343 Preview was READY but its actual protected health at 06:41:34Z had db=down and BLOCKED. Twelve branch-scoped Preview settings were created and read back, including separate quote/worker secrets and the reviewed public provider CA; no Production setting/credential was copied, decrypted or changed.
+
+Runtime safeguards reject foreign Preview database/auth targets, accept an optional original staging password without manual encoding, retain strict CA/hostname checks through explicit pg fields, and cover browser/bearer/storage clients. Health no longer reports configuration-clean when its database or hosted auth is unavailable, and includes valid platform commit provenance. Root: **84 focused tests passed**, zero failures/skips; scoped strict TypeScript with actual Next globals and ESLint passed. Independent final review: **59 focused tests passed**, no bounded publication blocker. New full-source CI and updated hosted Preview verification are pending at this commit; prior af343 CI success is not attributed to these changes.
+
+Hosted database authentication/schema, auth callback/email delivery, authorised merchant catalogue/stock/fulfilment, signed sandbox payment/reconciliation, delivery/failure/restore drills, staffing and real-world pilot evidence remain unverified. Paystack account verification remains pending; no payment-provider code change, hosted migration, worker call, customer message, live charge, real-business activation or production merge/deployment occurred. TRL6 VERIFIED, TRL7 PILOT READY and TRL7 DEMONSTRATED remain unestablished. Exact private inputs and next sequence: [isolated Preview setup](docs/pilot/ISOLATED_PREVIEW_SETUP.md). [Structured evidence](docs/evidence/20261011-preview-runtime.json).
+
+
 ## Current hosted staging and source verdict — 10 October 2026, 15:26 SAST
 
 **NO-GO — BLOCKERS REMAIN.** Reviewed source `e94e79257a25b62d17cc09d0a7b21aab28a52bf2` passed [CI 38055488819](https://github.com/perushen/nowww-enterprise/actions/runs/38055488819): 1,577 unit tests, 82 actual PostgreSQL tests, 217 additional database checks, 35 fresh migrations / 33→35 upgrade / schema agreement, web typecheck/build and mobile typecheck/18 Expo Web screens. Zero test failures/skips; lint has zero errors and three existing warnings. Synthetic checkout `f660bbdbc50dcbab6dbaeb733af83b85137ed2a4` has the same `fa27d191e4889b4f92642bacc8aee1b6bd518976` tree as source and the verified base/source parents. [Structured evidence](docs/evidence/20261010-staging-tls-ci.json).

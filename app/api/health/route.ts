@@ -13,6 +13,7 @@ import { otpChannelsAvailable } from "@/lib/messaging/otp-delivery";
 import { whatsappConfigured } from "@/lib/messaging/whatsapp";
 import { whatsappQueueHealth } from "@/lib/messaging/whatsapp-queue";
 import { whatsappInboundConfigured } from "@/lib/messaging/whatsapp-inbound";
+import { deploymentEvidence } from "@/lib/staging-isolation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,8 +46,9 @@ export async function GET() {
   }
   const pushSchedulerStalled = !pushWorkerLastRanAt || Date.now() - Date.parse(pushWorkerLastRanAt) > 15 * 60_000;
   const milestones = milestoneReport().map((m) =>
-    m.id === "prisma" && db === "up"
-      ? { ...m, status: "done" as const, detail: "Postgres reachable" }
+    m.id === "prisma"
+      ? { ...m, status: db === "up" ? "done" as const : "blocked" as const,
+          detail: db === "up" ? "Postgres reachable" : "Postgres unavailable; configuration is not connectivity proof" }
       : m,
   );
 
@@ -162,6 +164,9 @@ export async function GET() {
    * deployment with no payment credential reported a clean bill of health.
    */
   const blocking: string[] = [
+    ...(db !== "up" ? ["Database unavailable — catalogue, durable orders and operational records cannot be verified."] : []),
+    ...((process.env.NODE_ENV === "production" || process.env.VERCEL_ENV) && !hasSupabase()
+      ? ["Hosted sign-in is not configured for this environment — configure its own Supabase public credentials."] : []),
     // Unsafe configuration outranks missing configuration: it can destroy data.
     ...env.hazards,
     ...(paymentMode() === "unset"
@@ -235,7 +240,7 @@ export async function GET() {
       ? ["No message channel is configured — a one-time code cannot be delivered to anyone, so any flow that needs one will fail"]
       : []),
     ...(paymentMode() === "test"
-      ? ["The selected payment key is a test key — checkout completes but no real money moves"]
+      ? ["The selected payment key is a test key — no real money moves; checkout and signed confirmation still require a successful rehearsal"]
       : []),
     // Advisory, not blocking: a deployment nobody has signed into yet is new,
     // not broken. It becomes the first thing to check the moment a real
@@ -343,6 +348,7 @@ export async function GET() {
   return NextResponse.json({
     ok: db === "up",
     service: "nowww-enterprise",
+    deployment: deploymentEvidence(process.env),
     version: process.env.npm_package_version || "0.1.0",
     db,
     integrations: flags,

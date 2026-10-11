@@ -1,4 +1,5 @@
 import { publicSupabaseConfig } from "./supabase/config";
+import { previewAuthIsolationHazards, previewDatabaseIsolationHazards } from "./staging-isolation";
 
  type IntegrationFlags = {
   database: boolean;
@@ -97,7 +98,8 @@ export function hasMapbox() {
 }
 
  function hasDatabase() {
-  return Boolean(process.env.DATABASE_URL?.trim());
+  return Boolean(process.env.VERCEL_ENV === "preview" && process.env.NOWWW_STAGING_DB_PASSWORD !== undefined
+    ? process.env.NOWWW_STAGING_DB_PASSWORD.length : process.env.DATABASE_URL?.trim());
 }
 
 export function appUrl() {
@@ -212,7 +214,10 @@ export function milestoneReport(): Milestone[] {
  * release rather than degrade a feature.
  */
 export function configHazards(): string[] {
-  const hazards: string[] = [];
+  const hazards: string[] = [
+    ...previewAuthIsolationHazards(process.env),
+    ...previewDatabaseIsolationHazards(process.env),
+  ];
   const database = process.env.DATABASE_URL?.trim();
   const shadow = process.env.SHADOW_DATABASE_URL?.trim();
   if (database && shadow && database === shadow) {
@@ -251,7 +256,7 @@ export function validateEnv(strict = false): {
     "NEXT_PUBLIC_APP_URL",
   ];
 
-  const missingRequired = required.filter((k) => !process.env[k]?.trim());
+  const missingRequired = required.filter((k) => k === "DATABASE_URL" ? !hasDatabase() : !process.env[k]?.trim());
   const missingOptional = optional.filter((k) => !process.env[k]?.trim());
   const hazards = configHazards();
 

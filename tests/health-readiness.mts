@@ -389,3 +389,31 @@ test("recovery that misses three five-minute runs is stalled in health itself", 
     assert.equal((body.enterprise as { ready: boolean }).ready, false);
   } finally { heartbeat = { name: "recovery", ranAt: new Date(), detail: null }; }
 });
+
+test("database failure blocks readiness even when the credential is configured", async () => {
+  const db = (globalThis as unknown as { prisma: { $queryRaw: unknown } }).prisma;
+  const original = db.$queryRaw;
+  db.$queryRaw = async () => { throw new Error("database unavailable"); };
+  try {
+    const body = await readFull({ ...CLEAN, DATABASE_URL: "configured-synthetic-url" });
+    const e = body.enterprise as { ready: boolean; blocking: string[] };
+    assert.equal(e.ready, false);
+    assert.ok(e.blocking.some(g => /Database unavailable/.test(g)));
+    const items = (body.milestones as { items: { id: string; status: string }[] }).items;
+    assert.equal(items.find(m => m.id === "prisma")?.status, "blocked");
+  } finally { db.$queryRaw = original; }
+});
+
+test("hosted authentication cannot be reported configuration-clean when public credentials are absent", async () => {
+  const e = await read({ ...CLEAN, VERCEL_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: undefined,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: undefined });
+  assert.equal(e.ready, false);
+  assert.ok(e.blocking.some(g => /Hosted sign-in is not configured/.test(g)));
+});
+
+test("health records exact valid platform source without certifying a release", async () => {
+  const sha = "a".repeat(40);
+  const body = await readFull({ ...CLEAN, VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: sha });
+  assert.deepEqual(body.deployment, { environment: "production", buildSha: sha });
+  assert.notEqual((body.enterprise as { readinessStatus: string }).readinessStatus, "PILOT_READY");
+});

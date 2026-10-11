@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Compile the non-secret target into client bundles. Private process.env
+  // lookups are not available in the browser and cannot enforce preview auth.
+  env: { NEXT_PUBLIC_NOWWW_DEPLOYMENT_ENV: process.env.VERCEL_ENV || "local" },
   async headers() {
     return [{ source: "/:path*", headers: [
       { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },

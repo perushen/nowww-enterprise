@@ -1,0 +1,181 @@
+{
+  "assessedAt": "2026-10-11T07:00:19.048Z",
+  "candidateBaseSha": "af343bb6c48d9a9fb826c26dfbfa794d4e8252b7",
+  "verdict": "NO-GO — BLOCKERS REMAIN",
+  "trl6Verified": false,
+  "trl7PilotReady": false,
+  "trl7Demonstrated": false,
+  "access": {
+    "projectId": "prj_T61z7R4Cknn3v7conSB8jUG0m4A1",
+    "teamId": "team_KQX9w2xmuOGbCEfBI5DemIph",
+    "projectName": "nowww-enterprise",
+    "detailedReads": "VERIFIED",
+    "domain": "nowww.co.za",
+    "domainVerified": true
+  },
+  "runtimeBeforeChanges": {
+    "sha": "af343bb6c48d9a9fb826c26dfbfa794d4e8252b7",
+    "deploymentId": "dpl_2Ft9bPHdqjSGnPRJ4kWXNwRKgShk",
+    "buildState": "READY",
+    "healthHttpStatus": 200,
+    "db": "down",
+    "readinessStatus": "BLOCKED",
+    "capturedAt": "2026-10-11T06:41:34.011Z",
+    "settingsAtBuild": "empty"
+  },
+  "configuredPreview": {
+    "scope": {
+      "environment": "preview",
+      "gitBranch": "codex/noah-constraints-2-2"
+    },
+    "variables": [
+      {
+        "key": "NOWWW_STAGING_DB_CA_CERT",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "plain"
+      },
+      {
+        "key": "NOWWW_STAGING_SUPABASE_PROJECT_REF",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "plain"
+      },
+      {
+        "key": "NOAH_QUOTE_SECRET",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "sensitive"
+      },
+      {
+        "key": "CRON_SECRET",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "sensitive"
+      },
+      {
+        "key": "PAYMENT_PROVIDER",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "plain"
+      },
+      {
+        "key": "PAYSTACK_LIVE_ENABLED",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "plain"
+      },
+      {
+        "key": "PAYSTACK_TRANSFERS_ENABLED",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "plain"
+      },
+      {
+        "key": "NOWWW_PILOT_MERCHANT_SCOPE",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "plain"
+      },
+      {
+        "key": "ENTERPRISE_DEMO",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "plain"
+      },
+      {
+        "key": "NOWWW_ALLOW_EXTERNAL_AI",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "plain"
+      },
+      {
+        "key": "NEXT_PUBLIC_SUPABASE_URL",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "plain"
+      },
+      {
+        "key": "NEXT_PUBLIC_APP_URL",
+        "target": [
+          "preview"
+        ],
+        "gitBranch": "codex/noah-constraints-2-2",
+        "type": "plain"
+      }
+    ],
+    "readBack": "VERIFIED",
+    "credentialsDecrypted": false,
+    "productionValuesCopied": false,
+    "productionSettingsChanged": false
+  },
+  "tests": {
+    "root": {
+      "focusedTests": 84,
+      "passed": 84,
+      "failed": 0,
+      "skipped": 0,
+      "scopedStrictTypecheck": "PASSED (includes actual Next global declarations)",
+      "scopedLint": "PASSED"
+    },
+    "independentReviewer": {
+      "role": "migration_safety_review",
+      "finalFocusedTests": 59,
+      "passed": 59,
+      "failed": 0,
+      "skipped": 0,
+      "publicationReview": "No blocking defect in bounded package"
+    },
+    "fullCandidateCi": "PENDING AFTER SOURCE PUBLICATION",
+    "hostedDatabaseAuthentication": "NOT RETRIED; previous rejection unchanged",
+    "hostedSchemaAgreement": "NOT VERIFIED",
+    "hostedSandboxLifecycle": "NOT RUN"
+  },
+  "limitations": [
+    "No accepted hosted staging credential or schema evidence",
+    "Staging public auth key and callback/delivery not configured/tested",
+    "No branch-authorised merchant inventory, stock or fulfilment evidence",
+    "Paystack account verification pending; no provider code change or payment",
+    "No hosted worker/restore/performance/staffed pilot proof",
+    "Browser inventory contains no authenticated dashboard session"
+  ],
+  "changedBoundaries": [
+    "Preview-only fixed verified Supabase database/auth identity",
+    "Private original staging password encoded once without production reuse",
+    "Explicit strict pg TLS/CA fields avoid URI overriding the CA",
+    "Guarded cookie/browser/bearer/storage auth configuration",
+    "Health blocks database/auth failures and records valid platform SHA"
+  ],
+  "prohibitedActionsPerformed": {
+    "liveCharges": false,
+    "customerMessages": false,
+    "realMerchantOnboarding": false,
+    "productionMerge": false,
+    "productionDeployment": false,
+    "hostedMigration": false,
+    "scheduledWorkerCalls": false
+  },
+  "nextActionsDocument": "docs/pilot/ISOLATED_PREVIEW_SETUP.md"
+}
