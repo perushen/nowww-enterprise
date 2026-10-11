@@ -126,7 +126,7 @@ export function NoahThread({
           )}
           <ReadableReply content={message.content} urgent={message.role === "user" || !!message.safety} />
           {message.plan && <>
-            {message.plan.stores.some(store => store.proposalOnly) && <p role="note" className="meal-plan-note">Pilot proposal — merchant participation and prices are not confirmed. Ordering is unavailable for proposal stores.</p>}
+            {message.plan.stores.some(store => store.proposalOnly) && <p role="note" className="meal-plan-note">Pilot — merchant participation and prices are not confirmed. Ordering is unavailable for pilot stores.</p>}
             {message.plan.missing.some(item => !item.optional) && <p role="note" className="meal-plan-note">{message.plan.missing.filter(item => !item.optional).length} required items could not be matched. Review what’s missing before ordering.</p>}
             <details className="meal-plan-recipe"><summary><ShoppingBag size={16} aria-hidden /> Review basket, quantities and recipe</summary><MealPlanView plan={message.plan} /></details>
           </>}

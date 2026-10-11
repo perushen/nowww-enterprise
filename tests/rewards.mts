@@ -855,7 +855,7 @@ test("credit cannot be applied to a proposal listing, where no money moves", asy
   await grant(5000, "lot");
   const outcome = await redemption.applyCreditToBooking({ bookingId: "order", userId: "customer", requestedCents: 1000 });
   assert.equal(outcome.ok, false);
-  if (!outcome.ok) assert.match(outcome.reason, /proposal/);
+  if (!outcome.ok) assert.match(outcome.reason, /pilot store/);
 });
 
 test("credit cannot be applied to someone else's order, and they are not told it exists", async () => {

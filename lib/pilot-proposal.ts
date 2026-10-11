@@ -15,19 +15,19 @@
  */
 
 /** The name of the thing, on its own: badges, headings, step labels. */
-export const PILOT_PROPOSAL = "Pilot proposal";
+export const PILOT_PROPOSAL = "Pilot";
 
 /** A badge or tag beside a merchant or product. */
-export const PILOT_PROPOSAL_TAG = "Pilot proposal · ordering unavailable";
+export const PILOT_PROPOSAL_TAG = "Pilot · ordering unavailable";
 
 /** One merchant, explained in a sentence. */
 export function pilotProposalNote(merchant: string) {
-  return `${merchant} is a pilot proposal: its prices are indicative and it can't take orders on NOWWW yet.`;
+  return `${merchant} is a pilot store: its prices are indicative and it can't take orders on NOWWW yet.`;
 }
 
 /** Above a pilot proposal's own catalogue. */
 export const PILOT_PROPOSAL_STOREFRONT =
-  "This catalogue is a pilot proposal for the merchant to review. Prices and availability need the merchant's confirmation, and no payment or delivery can be requested here.";
+  "This pilot catalogue is for the merchant to review. Prices and availability need the merchant's confirmation, and no payment or delivery can be requested here.";
 
 /** When somebody tries to add to a basket or order from one. */
-export const PILOT_PROPOSAL_NO_ORDERS = "This is a pilot proposal. Ordering isn't available yet.";
+export const PILOT_PROPOSAL_NO_ORDERS = "This is a pilot store. Ordering isn't available yet.";

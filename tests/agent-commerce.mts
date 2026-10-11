@@ -160,7 +160,7 @@ test("an order snapshot failure rolls back the booking and permits a complete re
 test("a proposal or pricing-verification change requires renewed customer approval", async () => {
   price=220;available=true;
   const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
-  await assert.rejects(commerce.confirmQuote({...q,proposalOnly:!q.proposalOnly}), /Catalogue changed|pilot proposal/);
+  await assert.rejects(commerce.confirmQuote({...q,proposalOnly:!q.proposalOnly}), /Catalogue changed|pilot store/);
   await assert.rejects(commerce.confirmQuote({...q,indicativePricing:!q.indicativePricing}), /Catalogue changed|hasn't confirmed/);
   await assert.rejects(commerce.confirmQuote({...q,testMode:!q.testMode}), /Catalogue changed/);
   assert.equal(saved.has("noah_"+q.id),false);
@@ -172,7 +172,7 @@ test("a pilot proposal, or a price its store never confirmed, never becomes an o
     proposalOnly=true;
     const proposal=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
     assert.equal(proposal.proposalOnly,true);
-    await assert.rejects(commerce.confirmQuote(proposal), /pilot proposal\. Ordering isn't available yet/);
+    await assert.rejects(commerce.confirmQuote(proposal), /pilot store\. Ordering isn't available yet/);
     assert.equal(saved.has("noah_"+proposal.id),false,"a booking was created against a proposal");
 
     proposalOnly=false; priceConfirmed=false;

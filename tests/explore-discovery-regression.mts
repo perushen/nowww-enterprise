@@ -14,7 +14,7 @@ test("proposal listings remain discoverable without outranking real merchants or
   const live = merchant("live", { distanceKm: 4 });
   assert.deepEqual(merchantsInCategory([demo, live], "grocery").map((r) => r.merchant.id), ["live", "demo"]);
   assert.deepEqual(searchProducts([demo, live], "milk").map((r) => r.merchant.id), ["live", "demo"]);
-  assert.match(relevanceFor(demo, { closestId: "demo" }), /proposal.*ordering unavailable/i);
+  assert.match(relevanceFor(demo, { closestId: "demo" }), /pilot.*ordering unavailable/i);
   assert.equal(closestOf([demo, live]), null);
 });
 

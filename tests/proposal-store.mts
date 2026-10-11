@@ -92,7 +92,7 @@ test("a proposal storefront cannot open a card payment, whatever provider is ask
     const res = await checkout.POST(req(provider));
     assert.equal(res.status, 409, `asking for ${provider ?? "nothing"} opened something`);
     assert.equal(stripeSessions, 0, "no provider session may be opened");
-    assert.match((await res.json()).error, /pilot proposal\. Ordering isn't available yet/);
+    assert.match((await res.json()).error, /pilot store\. Ordering isn't available yet/);
   }
 });
 
