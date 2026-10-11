@@ -144,6 +144,7 @@ $env:EXPO_PUBLIC_API_URL="http://YOUR_LAN_IP:3000"
 | `npm run smoke` | API smoke tests |
 | `npm run verify:onboarding:browser` | Phone/desktop onboarding correction and retry checks against a local app |
 | `npm run verify:storefront:browser` | Both pilot storefronts in light/dark at phone/desktop sizes with isolated catalogue fixtures |
+| `npm run verify:pilot:browser` | Merchant, General ride/delivery and rider journeys, including action failures and recovery, in both themes |
 | `npm run smoke:notify` | OTP + notification fanout E2E |
 | `npm test` | The isolated suite. No database, no secrets, no network |
 | `npm run verify:db` | The same domain against a **real** PostgreSQL database |
@@ -237,6 +238,8 @@ npm run verify:onboarding:browser    # actual onboarding UI with synthetic regis
 ```
 
 The browser command uses `playwright-core` from the installed `mobile/` dependencies and Chromium. Set `SMOKE_CHROMIUM` or `CHROMIUM_EXECUTABLE_PATH` to an installed Chromium executable, or use Playwright's installed browser. It accepts only loopback servers (`SMOKE_BASE_URL`, default `http://127.0.0.1:3000`) and blocks external browser requests. Customer, merchant and General journeys run at phone and desktop sizes, including correction from review, retained fields, pending submission, duplicate-contact errors and retry. Registration is intercepted; no real accounts, documents or payments are created. Reports and screenshots are written to ignored `coverage/onboarding-browser/`.
+
+Against the same rebuilt server, run `npm run verify:storefront:browser` and `npm run verify:pilot:browser`. These also require the installed mobile dependencies and Chromium, accept loopback only, intercept every API call and block external requests. The storefront suite checks both pilot stores at 390px/1360px in light/dark, search and aisle intersections, sorting, pagination, illustration labels, text contrast, theme persistence and closed ordering for proposals. The pilot suite walks merchant editing/publishing/preparation, General ride and delivery handovers, rider route/tier review and failed checkout retry. It exercises lost updates, retained action errors and a deliberately slow superseded quote. Evidence goes to ignored `coverage/storefront-browser/` and `coverage/pilot-browser/`; providers, physical journeys and real payment are not certified. The dated four-day acceptance checklist is [the 16 October pilot build](docs/PILOT_BUILD_2026-10-16.md).
 
 Provider approval, current-mode signed payment/webhook evidence and an actual merchant/customer fulfilment demonstration remain separate pilot gates. Business-document submission alone does not establish approval.
 

@@ -1,7 +1,7 @@
 "use client";
 import { safeCheckoutUrl } from "@/lib/checkout-url";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/site/app-shell";
 import { AddressSearch } from "@/components/map/address-search";
@@ -9,7 +9,7 @@ import { LiveMap } from "@/components/map/live-map";
 import { RideOptions } from "@/components/ride/ride-options";
 import { getRideProduct } from "@/lib/ride/products";
 import { FareBreakdown } from "@/components/ride/fare-breakdown";
-import { apiFetch } from "@/lib/store";
+import { apiFetch, useSession } from "@/lib/store";
 import type { FareOption, Place, TransportQuote } from "@/lib/transport";
 import { formatZar } from "@/lib/utils";
 import { GENERAL_MEANS } from "@/lib/terms";
@@ -29,6 +29,9 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   */
  const [options,setOptions]=useState<FareOption[]|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[login,setLogin]=useState(false),[approved,setApproved]=useState(false),[bookingId,setBookingId]=useState("");
+ const [confirming,setConfirming]=useState(false);
+ const quoteRequest=useRef<AbortController|null>(null),active=useRef(true);
+ useEffect(()=>{active.current=true;return()=>{active.current=false;quoteRequest.current?.abort();};},[]);
  /**
   * Whether the pickup field may fill itself in from the device.
   *
@@ -38,7 +41,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   * and only when nothing else has claimed the pickup.
   */
  const [autoPickup,setAutoPickup]=useState(false);
- function reset(){setReview(null);setApproved(false);setBookingId("");setError("");}
+ function reset(){if(quoteRequest.current){quoteRequest.current.abort();quoteRequest.current=null;setBusy(false);}setReview(null);setApproved(false);setBookingId("");setError("");setLogin(false);}
  /** A different route means every price on screen is for the wrong journey. */
  function resetRoute(){reset();setOptions(null);}
  useEffect(()=>{const timer=setTimeout(()=>{
@@ -58,26 +61,28 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   setAutoPickup(!claimed);
  },0);return()=>clearTimeout(timer);},[service,promptPickup,promptDestination]);
  function saveRoute(){try{sessionStorage.setItem("nowww-route-"+service,JSON.stringify({from,to,product,savedAt:Date.now()}));}catch{/* Optional draft recovery */}}
- async function request(path:string,body:object){
+ async function request(path:string,body:object,signal?:AbortSignal){
   saveRoute();
-  const res=await apiFetch(path,{method:"POST",body:JSON.stringify(body)});const data=await res.json();
+  const res=await apiFetch(path,{method:"POST",body:JSON.stringify(body),signal});const data=await res.json();
+  if(!active.current||signal?.aborted)throw new DOMException("Request superseded","AbortError");
   if(!res.ok){if(res.status===401)setLogin(true);throw new Error(data.error||"Please try again.");}return data;
  }
- async function quote(){setBusy(true);setError("");setLogin(false);try{
-  const data=await request("/api/transport/quote",{service,productId:product,pickup:from,dropoff:to});
+ async function quote(){if(!from||!to||busy)return;const controller=new AbortController();quoteRequest.current=controller;setBusy(true);setError("");setLogin(false);try{
+  const data=await request("/api/transport/quote",{service,productId:product,pickup:from,dropoff:to},controller.signal);
+  if(controller.signal.aborted||quoteRequest.current!==controller)return;
   setReview({quote:data.quote,token:data.token});
   setOptions(Array.isArray(data.options)?data.options:null);
   setApproved(false);
- }catch(e){setError(e instanceof Error?e.message:"Quote unavailable");}finally{setBusy(false);}}
+ }catch(e){if(!controller.signal.aborted&&active.current)setError(e instanceof Error?e.message:"Quote unavailable");}finally{if(quoteRequest.current===controller){quoteRequest.current=null;if(active.current)setBusy(false);}}}
  async function confirm(){
-  if(!review||!approved||busy)return;setBusy(true);setError("");
+  if(!review||!approved||busy)return;setBusy(true);setConfirming(true);setError("");
   try{
    const result=bookingId?{bookingId,paymentStatus:"UNPAID"}:await request("/api/transport/confirm",{token:review.token,confirmed:true});setBookingId(result.bookingId);
    if(result.paymentStatus==="PAID"){window.location.assign("/track/"+result.bookingId);return;}
    const payment=await request("/api/checkout",{bookingId:result.bookingId,provider:"auto"});
    const url=safeCheckoutUrl(payment.url,payment.provider);
    window.location.assign(url);
-  }catch(e){setError(e instanceof Error?e.message:"Request failed");}finally{setBusy(false);}
+  }catch(e){if(active.current)setError(e instanceof Error?e.message:"Request failed");}finally{if(active.current){setBusy(false);setConfirming(false);}}
  }
  const prices=options?.length?Object.fromEntries(options.map(o=>[o.productId,o.totalCents])):null;
  /**
@@ -100,13 +105,16 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
     {(promptPickup||promptDestination)&&<p role="status" className="text-sm text-primary">Your ride request is started. Select the matching address below and confirm your pickup to get a fare.</p>}
 
     {/* The two ends of one journey, joined, rather than two unrelated fields. */}
-    <div className="route-rail">
+    <fieldset disabled={confirming}>
+     <legend className="sr-only">Your route</legend>
+     <div className="route-rail">
      <span className="route-rail-track" aria-hidden><i className="route-dot-from"/><i className="route-line"/><i className="route-dot-to"/></span>
      <div className="route-rail-fields">
-      <AddressSearch autoLocate={autoPickup} searchOnLoad={!!promptPickup} label="Pickup" value={pickup} onChange={v=>{setPickup(v);setFrom(null);resetRoute();}} onSelect={p=>{setFrom(p);resetRoute();}} placeholder="Choose a pickup address"/>
-      <AddressSearch allowCurrentLocation={false} searchOnLoad={!!promptDestination} label="Destination" value={destination} onChange={v=>{setDestination(v);setTo(null);resetRoute();}} onSelect={p=>{setTo(p);resetRoute();}} placeholder="Choose a destination"/>
+      <AddressSearch autoLocate={autoPickup} searchOnLoad={!!promptPickup} label="Pickup" value={pickup} onChange={v=>{if(confirming)return;setPickup(v);setFrom(null);resetRoute();}} onSelect={p=>{if(confirming)return;setFrom(p);resetRoute();}} placeholder="Choose a pickup address"/>
+      <AddressSearch allowCurrentLocation={false} searchOnLoad={!!promptDestination} label="Destination" value={destination} onChange={v=>{if(confirming)return;setDestination(v);setTo(null);resetRoute();}} onSelect={p=>{if(confirming)return;setTo(p);resetRoute();}} placeholder="Choose a destination"/>
      </div>
-    </div>
+     </div>
+    </fieldset>
 
     {service==="RIDE"&&<div className="space-y-2">
      <p className="text-sm text-muted">Ride option</p>
@@ -124,7 +132,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
      <p>{review.quote.availableDrivers} nearby available General{review.quote.availableDrivers===1?"":"s"}. Assignment is confirmed only when a General accepts.</p>
      {!review.quote.availableDrivers&&<p className="text-sm text-muted">No nearby General is currently available. Refresh your quote after a General goes online.</p>}
      <p className="text-sm">Quote valid for 10 minutes. {review.quote.testMode?"Test payment mode; no real payment will be collected.":""}</p>
-     <label className="noah-confirm"><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/>I approve this route and fare and want to request {service==="RIDE"?"a ride":"parcel delivery"}.</label>
+     <label className="noah-confirm"><input type="checkbox" disabled={busy} checked={approved} onChange={e=>setApproved(e.target.checked)}/>I approve this route and fare and want to request {service==="RIDE"?"a ride":"parcel delivery"}.</label>
      <button className="action-primary w-full" disabled={!approved||busy||!review.quote.availableDrivers} onClick={()=>void confirm()}>{busy?"Opening checkout…":bookingId?"Retry payment":"Confirm & continue to payment"}</button>
     </div>}
 
@@ -141,4 +149,4 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
 }
 
 
-export function TransportRequest({service}:{service:"RIDE"|"DELIVERY"}){return <Suspense fallback={<p className="p-8">Preparing your route…</p>}><TransportRequestForm service={service}/></Suspense>;}
+export function TransportRequest({service}:{service:"RIDE"|"DELIVERY"}){const userId=useSession(s=>s.userId);return <Suspense fallback={<p className="p-8">Preparing your route…</p>}><TransportRequestForm key={`${service}:${userId}`} service={service}/></Suspense>;}

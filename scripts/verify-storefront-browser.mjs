@@ -46,5 +46,5 @@ try {
       console.log(`PASS ${merchant.id} ${width}px ${theme}: browsing, provenance, ordering disabled, theme persistence`);
     } finally { await context.close(); }
   }
-} finally { await fixtures.browser.close(); fixtures.report(results); }
+} finally { await fixtures.browser.close(); fixtures.report(results, 8); }
 assert.equal(results.length, 8);

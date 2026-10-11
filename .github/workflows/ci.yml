@@ -68,6 +68,7 @@ jobs:
           curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3000/onboard/customer
           npm run verify:onboarding:browser
           npm run verify:storefront:browser
+          npm run verify:pilot:browser
 
       - name: Onboarding server log on failure
         if: failure()
@@ -88,6 +89,14 @@ jobs:
         with:
           name: storefront-browser-evidence
           path: coverage/storefront-browser/
+          if-no-files-found: ignore
+
+      - name: Retain synthetic pilot browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pilot-browser-evidence
+          path: coverage/pilot-browser/
           if-no-files-found: ignore
 
   database:

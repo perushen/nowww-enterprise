@@ -17,7 +17,7 @@ export async function launchFixtures(name) {
     executablePath: process.env.SMOKE_CHROMIUM || process.env.CHROMIUM_EXECUTABLE_PATH,
     headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
-  return { browser, output, report: results => writeFileSync(resolve(output, "report.json"), JSON.stringify({ synthetic: true, liveProvidersVerified: false, results }, null, 2)) };
+  return { browser, output, report: (results, expected) => writeFileSync(resolve(output, "report.json"), JSON.stringify({ synthetic: true, liveProvidersVerified: false, expectedChecks: expected, complete: results.length === expected, results }, null, 2)) };
 }
 
 export async function fixtureContext(browser, width, theme, role = "") {
@@ -47,21 +47,34 @@ export async function fixtureContext(browser, width, theme, role = "") {
 }
 export const json = (route, data, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
 
+export async function screenshot(page, path) {
+  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo({ top: 0, behavior: "instant" }); });
+  await page.screenshot({ path, fullPage: true });
+}
+
 export async function checkThemeLayout(page, theme) {
   await page.waitForFunction(t => document.documentElement.dataset.theme === t, theme);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "Page must not overflow horizontally");
-  const samples = await page.locator("h1, h2, .sf-price, .sf-detail, .sf-product-aisle, .sf-image-note, .sf-image-pending > span, .sf-illustration, .sf-hot").evaluateAll(elements => {
-    function rgb(value) { return value.match(/[\d.]+/g)?.slice(0, 3).map(Number); }
+  const samples = await page.locator("h1, h2, .sf-price, .sf-detail, .sf-product-aisle, .sf-image-note, .sf-image-pending > span, .sf-illustration, .sf-hot, #main-content p, #main-content label, h2 + ul li span").evaluateAll(elements => {
+    // Let the browser resolve modern CSS colour spaces and composite every
+    // translucent ancestor. Treating a 10% amber panel as opaque tests a colour
+    // that nobody sees and can miss real contrast failures.
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
     function luminance(channels) { return channels.map(c => c / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0); }
-    return elements.filter(e => e.getBoundingClientRect().width).map(e => {
+    return elements.filter(e => e.getBoundingClientRect().width && e.textContent.trim()).map(e => {
       const style = getComputedStyle(e);
-      let parent = e, background;
+      let parent = e;
+      const layers = [];
       while (parent) {
-        const value = getComputedStyle(parent).backgroundColor;
-        if (value !== "rgba(0, 0, 0, 0)" && value !== "transparent") { background = rgb(value); break; }
+        layers.push(getComputedStyle(parent).backgroundColor);
         parent = parent.parentElement;
       }
-      const a = luminance(rgb(style.color)), b = luminance(background || [255, 255, 255]);
+      context.fillStyle = "white"; context.fillRect(0, 0, 1, 1);
+      for (const background of layers.reverse()) { context.fillStyle = background; context.fillRect(0, 0, 1, 1); }
+      const b = luminance([...context.getImageData(0, 0, 1, 1).data].slice(0, 3));
+      context.fillStyle = style.color; context.fillRect(0, 0, 1, 1);
+      const a = luminance([...context.getImageData(0, 0, 1, 1).data].slice(0, 3));
       const threshold = parseFloat(style.fontSize) >= 24 || (parseFloat(style.fontSize) >= 18.66 && parseInt(style.fontWeight) >= 700) ? 3 : 4.5;
       return { text: e.textContent.slice(0, 70), ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05), threshold };
     });

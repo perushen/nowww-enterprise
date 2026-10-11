@@ -18,6 +18,7 @@ import { ProductPhoto } from "@/components/merchant/product-photo";
 import { formatZar } from "@/lib/utils";
 import { typeLabel } from "@/components/admin/labels";
 import { merchantOrderLabel, merchantTabTitle, placedAgo, waitingForMerchant } from "@/lib/merchant-orders";
+import { DashboardSync, dashboardData, useDashboardSync } from "@/components/portal/dashboard-sync";
 
 const nav = [
   { href: "/merchant", label: "Dashboard" },
@@ -102,24 +103,19 @@ function MerchantDashboard() {
 
   const signedIn = Boolean(session.userId && session.role === "VENDOR");
 
-  const refresh = useCallback(async () => {
-    if (!signedIn) return;
-    const [res, nRes] = await Promise.all([
-      apiFetch("/api/vendors/me"),
-      apiFetch("/api/notifications?take=12"),
+  const loadDashboard = useCallback(async (signal: AbortSignal) => {
+    const [store, notifications] = await Promise.allSettled([
+      dashboardData<{ vendor: typeof vendor; recentDemand?: typeof demand; metrics?: typeof metrics }>("/api/vendors/me", signal, "Could not load your store."),
+      dashboardData<{ notifications?: Notif[] }>("/api/notifications?take=12", signal, "Order alerts could not be updated."),
     ]);
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "Failed");
-      return;
+    if (signal.aborted) return null;
+    if (store.status === "fulfilled") {
+      setVendor(store.value.vendor);
+      setDemand(store.value.recentDemand || []);
+      setMetrics(store.value.metrics || null);
     }
-    setError(null);
-    setVendor(data.vendor);
-    setDemand(data.recentDemand || []);
-    setMetrics(data.metrics || null);
-
-    if (nRes.ok) {
-      const nData = await nRes.json();
+    if (notifications.status === "fulfilled") {
+      const nData = notifications.value;
       const list: Notif[] = (nData.notifications || []).filter(
         (x: Notif) =>
           x.type === "ORDER_PLACED" ||
@@ -128,13 +124,10 @@ function MerchantDashboard() {
       );
       setOrderAlerts(list.slice(0, 8));
     }
-  }, [signedIn]);
-
-  useEffect(() => {
-    const initial = setTimeout(() => void refresh().catch(() => setError("Could not load your store. Please refresh.")), 0);
-    const t = setInterval(() => void refresh().catch(() => setError("Connection lost. Reconnecting to your store…")), 4000);
-    return () => { clearTimeout(initial); clearInterval(t); };
-  }, [refresh]);
+    const failed = [store, notifications].filter(r => r.status === "rejected");
+    return failed.length ? failed.map(r => r.reason instanceof Error ? r.reason.message : "Dashboard updates unavailable.").join(" ") : null;
+  }, []);
+  const { refresh, syncError, lastUpdated } = useDashboardSync(signedIn, loadDashboard);
 
   // The orders that need the merchant now, first on the page and in the tab.
   const waiting = demand.filter(waitingForMerchant);
@@ -297,6 +290,27 @@ function MerchantDashboard() {
   return (
     <PortalShell title="Merchant" accent="#fbbf24" nav={nav}>
       <div className="space-y-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="mb-1 flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+              </span>
+              <span className="text-[11px] font-medium text-primary">
+                Merchant dashboard
+              </span>
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight">
+              {vendor?.businessName || "Your store"}
+            </h1>
+            <p className="mt-1 text-sm text-muted">
+              Verticals: {(vendor?.services || []).map(typeLabel).join(", ") || "—"}
+            </p>
+          </div>
+        </div>
+
+        <DashboardSync error={syncError} lastUpdated={lastUpdated} onRetry={refresh} />
         {/* React's <title>, as Next's docs advise for client components: it
             puts the count in the browser tab, so a waiting order shows even
             when the portal is not the tab in front. */}
@@ -322,6 +336,31 @@ function MerchantDashboard() {
             </ul>
           </section>
         )}
+        {metrics && (
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="card-surface p-4 text-center">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
+                Products
+              </p>
+              <p className="mt-1 text-xl font-bold">{metrics.productCount}</p>
+            </div>
+            <div className="card-surface p-4 text-center">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
+                Demand 7d
+              </p>
+              <p className="mt-1 text-xl font-bold">{metrics.weekDemand}</p>
+            </div>
+            <div className="card-surface p-4 text-center">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
+                Paid GMV
+              </p>
+              <p className="mt-1 text-sm font-bold text-primary">
+                {formatZar(metrics.weekGmvPaid)}
+              </p>
+            </div>
+          </div>
+        )}
+
         <ArrivalAlerts what="paid orders" />
         <section className="card-surface p-5" aria-label="Store setup checklist">
           <h2 className="text-lg font-semibold">Prepare your store for the pilot</h2>
@@ -393,50 +432,7 @@ function MerchantDashboard() {
           )}
         </section>
         <section className="card-surface p-5"><h2 className="text-lg mb-3">Delivery pickup address</h2><p className="text-sm text-muted mb-3">{vendor?.user?.address?.address || "Set your store address before customers can request delivery."}</p><AddressSearch label="Store pickup" value={pickupAddress} onChange={v=>{setPickupAddress(v);setPickupPlace(null);}} onSelect={setPickupPlace} placeholder="Choose your store address"/><button className="action-primary mt-3" disabled={!pickupPlace||busy} onClick={()=>void savePickup()}>Save pickup address</button></section>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="mb-1 flex items-center gap-2">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-              </span>
-              <span className="text-[11px] font-medium text-primary">
-                Live · stores ecosystem
-              </span>
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight">
-              {vendor?.businessName || "Your store"}
-            </h1>
-            <p className="mt-1 text-sm text-muted">
-              Verticals: {(vendor?.services || []).map(typeLabel).join(", ") || "—"}
-            </p>
-          </div>
-        </div>
 
-        {metrics && (
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            <div className="card-surface p-4 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-muted">
-                Products
-              </p>
-              <p className="mt-1 text-xl font-bold">{metrics.productCount}</p>
-            </div>
-            <div className="card-surface p-4 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-muted">
-                Demand 7d
-              </p>
-              <p className="mt-1 text-xl font-bold">{metrics.weekDemand}</p>
-            </div>
-            <div className="card-surface p-4 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-muted">
-                Paid GMV
-              </p>
-              <p className="mt-1 text-sm font-bold text-primary">
-                {formatZar(metrics.weekGmvPaid)}
-              </p>
-            </div>
-          </div>
-        )}
 
         {error && (
           <p className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-warning" role="alert">
@@ -446,15 +442,15 @@ function MerchantDashboard() {
 
         {orderAlerts.length > 0 && (
           <section className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4">
-            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-amber-100">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-warning">
               <Bell className="h-4 w-4" />
               Live order alerts
             </h2>
             <ul className="space-y-2">
               {orderAlerts.map((a) => (
-                <li key={a.id} className="text-sm text-amber-50/90">
+                <li key={a.id} className="text-sm text-foreground">
                   <span className="font-medium">{a.title}</span>
-                  <span className="text-warning/70"> - {a.body}</span>
+                  <span className="text-muted"> — {a.body}</span>
                 </li>
               ))}
             </ul>
@@ -465,6 +461,8 @@ function MerchantDashboard() {
           <div>
             <h2 id="product-editor" className="mb-3 text-lg font-semibold">{editingId ? "Edit product" : "Add product"}</h2>
             <form onSubmit={addProduct} className="card-surface space-y-3 p-5">
+              <fieldset disabled={busy || importing} className="space-y-3">
+                <legend className="sr-only">Product details</legend>
               <input
                 className="input-field"
                 aria-label="Product name"
@@ -521,6 +519,7 @@ function MerchantDashboard() {
               <Button type="submit" disabled={busy || !selectedCategory} className="w-full">
                 {editingId ? "Save changes" : "Save product"}
               </Button>
+              </fieldset>
             </form>
           </div>
 
