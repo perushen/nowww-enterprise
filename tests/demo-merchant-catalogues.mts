@@ -55,6 +55,21 @@ test("explicit dessert flavour is retained, can change, and is missing rather th
   assert.ok(direct.stores.flatMap(s => s.items).some(i => /vanilla ice cream/i.test(i.name)));
 });
 
+test("unavailable flavours and brand wording never authorize a different flavour", () => {
+  const source = "Get me everything for a mutton curry";
+  for (const dessert of ["pistachio ice cream", "mint choc chip ice cream", "vanilla Haagen Dazs ice cream", "vanilla Häagen-Dazs ice cream"]) {
+    const turn = signatureMealTurn(`Eight people, rice, curry pieces, ${dessert}`, [source])!;
+    const noVanilla = catalogue.filter(p => !/vanilla/i.test(p.name));
+    const plan = buildMealPlan(turn.request, noVanilla);
+    assert.ok(plan.missing.some(i => /ice cream/i.test(i.item)), dessert);
+    assert.ok(!plan.stores.flatMap(s => s.items).some(i => /ice cream/i.test(i.name)), dessert);
+  }
+  const branded = signatureMealTurn("Eight people, rice, curry pieces, vanilla Haagen Dazs ice cream", [source])!;
+  assert.equal(branded.request.options.iceCreamFlavour, "vanilla");
+  const generic = signatureMealTurn("Eight people, rice, curry pieces, some ice cream", [source])!;
+  assert.equal(generic.request.options.iceCreamFlavour, undefined);
+});
+
 test("braai basket includes food, sides, dessert and fire supplies from Food Lover's", () => {
   const request = readMealRequest("braai for twelve with dessert")!;
   const plan = buildMealPlan(request, routedCatalogue("braai for twelve", [], catalogue, "cook").catalogue);

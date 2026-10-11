@@ -50,7 +50,8 @@ export type RecipeOptions = {
   braaiMeats?: Array<"boerewors" | "mutton_chops" | "lamb_chops" | "chicken" | "steak">;
   braaiSides?: Array<"pap" | "rolls" | "potato_salad" | "green_salad" | "chakalaka">;
   dessertChoice?: "ice_cream" | "malva" | "none";
-  iceCreamFlavour?: "vanilla" | "chocolate" | "strawberry";
+  /** Explicit customer wording, including flavours the catalogue does not carry. */
+  iceCreamFlavour?: string;
 };
 
 export type Recipe = {
@@ -781,8 +782,18 @@ export const DESSERT_LINES: Ingredient[] = [
 
 /** A selected ready-made dessert is not permission to add two alternatives. */
 export function readIceCreamFlavour(text: string): RecipeOptions["iceCreamFlavour"] {
-  const found = [...text.toLowerCase().matchAll(/\b(vanilla|chocolate|strawberry)\s+ice[ -]?cream\b|\bice[ -]?cream\s+(?:in\s+)?(vanilla|chocolate|strawberry)\b/g)].map(m => m[1] ?? m[2]);
-  return new Set(found).size === 1 ? found[0] as RecipeOptions["iceCreamFlavour"] : undefined;
+  const normal = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\bhaagen[ -]?dazs\b/g, " ");
+  const generic = new Set(["some", "any", "an", "the", "and", "with", "plus", "add", "include", "get", "want", "me", "please", "dessert"]);
+  const found: string[] = [];
+  for (const match of normal.matchAll(/\bice[ -]?cream\b/g)) {
+    const before = normal.slice(0, match.index).match(/([a-z]+)(?:\s+(?:or|and)\s+([a-z]+))?\s*$/);
+    const after = normal.slice(match.index! + match[0].length).match(/^\s+in\s+([a-z]+)/);
+    const words = after ? [after[1]] : before ? [before[1], before[2]].filter(Boolean) : [];
+    found.push(...words.filter(word => !generic.has(word)));
+  }
+  // An unavailable or ambiguous named flavour stays a constraint: never downgrade it to generic ice cream.
+  const unique = [...new Set(found)];
+  return unique.length ? unique.join(" or ") : undefined;
 }
 export function dessertIngredients(choice: RecipeOptions["dessertChoice"], flavour?: RecipeOptions["iceCreamFlavour"]): Ingredient[] {
   if (choice === "none") return [];
