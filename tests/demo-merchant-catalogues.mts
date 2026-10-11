@@ -35,7 +35,24 @@ test("Sunday curry fills rice, bread and bunny options, for curry pieces and leg
     assert.ok(plan.recipes[0].steps.length >= 4);
     assert.ok(plan.stores.every(s => s.vendorId === "vendor_foodlovers_proposal" && s.proposalOnly));
     assert.ok(plan.stores.flatMap(s => s.items).every(i => i.indicative));
+    assert.ok(plan.stores.flatMap(s => s.items).some(i => /vanilla ice cream/i.test(i.name)));
+    assert.ok(!plan.stores.flatMap(s => s.items).some(i => /chocolate ice cream/i.test(i.name)));
   }
+});
+
+test("explicit dessert flavour is retained, can change, and is missing rather than substituted", () => {
+  const source = "Get me everything for a mutton curry";
+  const history = [source, "Eight people, rice, curry pieces, vanilla ice cream"];
+  const initial = signatureMealTurn(history[1], [source])!;
+  assert.equal(initial.request.options.iceCreamFlavour, "vanilla");
+  const changed = signatureMealTurn("Chocolate ice cream instead", history)!;
+  assert.equal(changed.request.options.iceCreamFlavour, "chocolate");
+  const missing = signatureMealTurn("Strawberry ice cream instead", history)!;
+  const plan = buildMealPlan(missing.request, routedCatalogue("mutton curry for eight", [], catalogue, "cook").catalogue);
+  assert.ok(plan.missing.some(i => i.item === "Strawberry ice cream"));
+  assert.ok(!plan.stores.flatMap(s => s.items).some(i => /ice cream/i.test(i.name)));
+  const direct = buildMealPlan(readMealRequest("mutton curry for 8 with vanilla ice cream")!, catalogue);
+  assert.ok(direct.stores.flatMap(s => s.items).some(i => /vanilla ice cream/i.test(i.name)));
 });
 
 test("braai basket includes food, sides, dessert and fire supplies from Food Lover's", () => {

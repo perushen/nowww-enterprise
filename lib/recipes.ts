@@ -50,6 +50,7 @@ export type RecipeOptions = {
   braaiMeats?: Array<"boerewors" | "mutton_chops" | "lamb_chops" | "chicken" | "steak">;
   braaiSides?: Array<"pap" | "rolls" | "potato_salad" | "green_salad" | "chakalaka">;
   dessertChoice?: "ice_cream" | "malva" | "none";
+  iceCreamFlavour?: "vanilla" | "chocolate" | "strawberry";
 };
 
 export type Recipe = {
@@ -779,9 +780,13 @@ export const DESSERT_LINES: Ingredient[] = [
 ];
 
 /** A selected ready-made dessert is not permission to add two alternatives. */
-export function dessertIngredients(choice: RecipeOptions["dessertChoice"]): Ingredient[] {
+export function readIceCreamFlavour(text: string): RecipeOptions["iceCreamFlavour"] {
+  const found = [...text.toLowerCase().matchAll(/\b(vanilla|chocolate|strawberry)\s+ice[ -]?cream\b|\bice[ -]?cream\s+(?:in\s+)?(vanilla|chocolate|strawberry)\b/g)].map(m => m[1] ?? m[2]);
+  return new Set(found).size === 1 ? found[0] as RecipeOptions["iceCreamFlavour"] : undefined;
+}
+export function dessertIngredients(choice: RecipeOptions["dessertChoice"], flavour?: RecipeOptions["iceCreamFlavour"]): Ingredient[] {
   if (choice === "none") return [];
-  if (choice === "ice_cream") return [iceCream];
+  if (choice === "ice_cream") return [flavour ? { ...iceCream, item: `${flavour.charAt(0).toUpperCase() + flavour.slice(1)} ice cream`, requiredWords: [flavour] } : iceCream];
   if (choice === "malva") return [{ item: "Ready-made malva pudding", search: ["malva pudding", "malva"], exclude: ["mix", "flour", "custard", "ice cream"], unit: "kg", perPerson: 0.12 }];
   return DESSERT_LINES;
 }
