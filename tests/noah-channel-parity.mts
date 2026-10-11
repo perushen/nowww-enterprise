@@ -69,8 +69,21 @@ test("the real web and WhatsApp engines produce the same meal, adjustments, reci
     assert.deepEqual(chat.actions, web.actions);
     assert.equal(reply.acted, false, "a catalogue answer placed an order");
     assert.equal(web.plan.people, index ? 10 : 6);
-    if (index === 2) assert.ok(web.plan.stores.some((store: { items: Array<{ halaalNamed?: boolean }> }) => store.items.some(item => item.halaalNamed)));
     const token = /proposal=([a-f0-9]{64})/.exec(reply.text)?.[1];
+    if (index === 2) {
+      // Production catalogue mapping does not emit reviewed evidence in this
+      // release. A synthetic row name cannot certify it or create a pay link.
+      assert.deepEqual(web.plan.stores, []);
+      assert.ok(web.plan.missing.some((item: { reason: string }) => item.reason === "halaal_unverified"));
+      assert.equal(token, undefined);
+      assert.equal(createNoahReview(web), null);
+      for (const recipe of web.plan.recipes) for (const step of recipe.steps) {
+        const state = threads[0].flow as { remaining: string[] };
+        assert.ok([reply.text, ...state.remaining].join("\n").includes(step), "the unavailable meal lost cooking guidance");
+      }
+      history.push({ role: "user", content: text }, { role: "agent", content: web.reply });
+      continue;
+    }
     assert.ok(token);
     const review = await findNoahReview(token);
     assert.ok(review);
@@ -171,3 +184,4 @@ test("meal methods are shown on WhatsApp even when the question didn't explicitl
   const reply = noahForWhatsApp({ reply: "Braai for 6", plan }, "https://nowww.co.za");
   for (const recipe of plan.recipes) for (const step of recipe.steps) assert.ok(reply.includes(step));
 });
+

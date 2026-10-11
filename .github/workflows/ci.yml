@@ -35,6 +35,10 @@ jobs:
       # Real Postgres invariants are covered by the database job below.
       - name: Tests
         run: npm test
+        env:
+          # Legacy synthetic merchants remain usable only inside unit tests.
+          # Scope-specific tests clear this opt-out to exercise the pilot filter.
+          NOWWW_PILOT_MERCHANT_SCOPE: all
 
       - name: Build
         run: npm run build
@@ -243,3 +247,4 @@ jobs:
       - name: Metro log on failure
         if: failure()
         run: tail -100 /tmp/metro.log || true
+

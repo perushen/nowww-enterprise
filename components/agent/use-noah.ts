@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { CommerceProduct } from "@/lib/agent-commerce";
 import { detectSafety, safetyResponse, type SafetyResponse } from "@/lib/safety";
 import type { MealPlan } from "@/lib/meal-plans";
@@ -38,20 +38,16 @@ export type NoahMessage = {
 /**
  * What Noah is doing while it works, said in plain words.
  *
- * These describe the steps the server actually takes in order — read the
- * request, look at what is listed nearby, choose what fits — rather than a
- * spinner, so the wait reads as progress. They advance on a timer because the
- * server does not stream, and they stop at the last step rather than looping,
- * so nothing claims to be happening that has already finished.
+ * The request is pending. The server does not stream individual stages, so
+ * this notice never claims that stock checks or product matching have finished.
  */
-export const THINKING_STEPS = ["Understanding your request", "Checking what's available nearby", "Choosing what fits"];
-
-const STEP_MS = 1100;
+// A pending request is observable; inventory-checking stages are not streamed.
+export const THINKING_STEPS = ["Noah is working on your request"];
 
 export function useNoah({ city }: { city?: string } = {}) {
   const [messages, setMessages] = useState<NoahMessage[]>([]);
   const [loading, setLoading] = useState(false);
-  const [step, setStep] = useState(0);
+  const step = 0;
   const [error, setError] = useState("");
   const lastAttempt = useRef<{ text: string; options: { budget?: string; context?: string } } | null>(null);
   const inFlight = useRef(false);
@@ -65,12 +61,6 @@ export function useNoah({ city }: { city?: string } = {}) {
     setMessages(next);
   }, []);
 
-  useEffect(() => {
-    if (!loading) return;
-    const timer = setInterval(() => setStep((s) => Math.min(s + 1, THINKING_STEPS.length - 1)), STEP_MS);
-    return () => clearInterval(timer);
-  }, [loading]);
-
   const send = useCallback(
     async (text: string, options: { retry?: boolean; budget?: string; context?: string } = {}) => {
       const value = text.trim();
@@ -80,7 +70,6 @@ export function useNoah({ city }: { city?: string } = {}) {
       // transient failure must not turn retry into a different shopping request.
       lastAttempt.current = { text: value, options: { budget: options.budget, context: options.context } };
       setError("");
-      setStep(0);
       setLoading(true);
 
       // A retry re-sends a message that is already in the conversation, so it is
@@ -160,3 +149,4 @@ export function useNoah({ city }: { city?: string } = {}) {
 
   return { messages, loading, step, thinking: THINKING_STEPS[step], error, send, retry, reset };
 }
+

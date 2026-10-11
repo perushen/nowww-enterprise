@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { halalEvidence } from "./helpers/catalogue-evidence";
 
 /**
  * Noah's meal plans. What must never happen: meat offered as halaal that
- * nobody said was halaal, a quantity that ignores the number of people, a
+ * lacks reviewed product evidence, a quantity that ignores the number of people, a
  * product invented to fill a gap, or a missing ingredient quietly dropped.
  */
 
@@ -17,9 +18,9 @@ const p = (name: string, priceCents: number, vendorId = "butcher", over: Record<
 
 const catalogue = [
   p("Beef boerewors 1kg", 12999),
-  p("Halaal beef boerewors 1kg", 13999),
+  p("Halaal beef boerewors 1kg", 13999, "butcher", { dietaryEvidence: halalEvidence }),
   p("Lamb chops 1kg", 22999),
-  p("Halal lamb chops 500g", 12999),
+  p("Halal lamb chops 500g", 12999, "butcher", { dietaryEvidence: halalEvidence }),
   p("Chicken braai pack 2kg", 15999),
   p("Bread rolls 6 pack", 2499, "bakery"),
   p("Unsliced white bread 700g", 1899, "bakery"),
@@ -29,7 +30,7 @@ const catalogue = [
   p("Tomatoes 1kg", 2699, "grocer"),
   p("Onions 1kg", 2199, "grocer"),
   p("Mutton curry cuts 1kg", 18999, "butcher"),
-  p("Halaal mutton curry cuts 1kg", 19999, "butcher"),
+  p("Halaal mutton curry cuts 1kg", 19999, "butcher", { dietaryEvidence: halalEvidence }),
   p("Rajah curry masala 100g", 3299, "grocer"),
   p("Sunflower oil 750ml", 3999, "grocer"),
   p("Charcoal 4kg", 5999, "grocer"),
@@ -57,15 +58,18 @@ test("the customer's words are read: the meal, how many, halaal, dessert", () =>
   assert.equal(readMealRequest("braai tonight")!.people, 4, "no number given should fall back to a small family, not one");
 });
 
-test("halaal: only meat the store names halaal is offered, the rest is said to be unverified, never swapped in", () => {
+test("halaal: only explicit synthetic product evidence qualifies meat; names alone do not", () => {
   const plan = buildMealPlan(readMealRequest("braai for 10 halal")!, catalogue);
   const all = plan.stores.flatMap((s) => s.items);
   const meat = all.filter((i) => ["Boerewors", "Lamb chops", "Chicken pieces"].includes(i.for));
+  assert.equal(meat.length, 2, "reviewed fixture meat must remain selectable");
   for (const item of meat) assert.match(item.name, /hal+a+l/i, `non-halaal meat was offered in a halaal plan: ${item.name}`);
-  assert.ok(meat.every((i) => i.halaalNamed), "halaal meat was not marked as the store's own claim");
+  assert.ok(meat.every((i) => i.halaalNamed), "reviewed fixture meat was not marked");
   const chicken = plan.missing.find((m) => m.item === "Chicken pieces");
   assert.equal(chicken?.reason, "halaal_unverified", "chicken with no halaal claim should be missing, not swapped");
-  assert.match(plan.notes.join(" "), /can't check halaal certificates/);
+  assert.match(plan.notes.join(" "), /product-specific halaal evidence/);
+  const namesOnly = catalogue.map(product => ({ ...product, dietaryEvidence: undefined }));
+  assert.deepEqual(buildMealPlan(readMealRequest("braai for 10 halal")!, namesOnly).stores, []);
 });
 
 test("quantities scale with the people and the pack size", () => {
@@ -240,3 +244,4 @@ test("a short follow-up changes the meal just asked about, and only that", () =>
   assert.equal(readMealFollowUp("for 10", ["how do I make bobotie for 6", "I need a ride to the airport"]), null);
   assert.equal(readMealFollowUp("for 10", []), null);
 });
+

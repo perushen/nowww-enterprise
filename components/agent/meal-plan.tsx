@@ -57,7 +57,7 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
       </p>
 
       {recipes.map((recipe) => (
-        <details key={recipe.id} className="meal-plan-recipe" open>
+        <details key={recipe.id} className="meal-plan-recipe">
           <summary><ChefHat size={16} aria-hidden /> How to make {recipe.title.toLowerCase()}</summary>
           <p className="meal-plan-sub">
             Serves {recipe.serves} · prep about {recipe.prepMinutes} min · cooking about {recipe.cookMinutes} min.
@@ -132,3 +132,4 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
     </section>
   );
 }
+

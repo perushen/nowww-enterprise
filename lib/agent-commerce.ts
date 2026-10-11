@@ -5,6 +5,7 @@ import { generateOtp } from "@/lib/otp";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
+import { pilotMerchantVisible, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
 
 /**
  * A message this module wrote for the customer to read.
@@ -28,6 +29,8 @@ export class CommerceError extends Error {
 }
 
 export type CommerceProduct = {
+  /** Optional verified product claims; absence is never interpreted as certification. */
+  dietaryEvidence?: import("@/lib/product-evidence").Evidence;
   id: string;
   name: string;
   priceCents: number;
@@ -76,14 +79,15 @@ async function eligibleCommerceProducts(productIds?: string[]): Promise<Commerce
   const products = await prisma.product.findMany({
     where: {
       available: true,
-      vendor: { approvalStatus: "APPROVED" },
+      vendor: { approvalStatus: "APPROVED", ...pilotMerchantWhere() },
       ...(productIds ? { id: { in: productIds } } : {}),
     },
     take: productIds ? productIds.length : DISCOVERY_LIMIT,
     orderBy: { name: "asc" },
     include: { vendor: true },
   });
-  return products.filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
+  return products.filter(p => pilotMerchantVisible(p.vendorId))
+    .filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
     .filter(p => !/^(e2e|smoke|pilot)\b/i.test(p.vendor.businessName))
     .flatMap(p => {
       try { return [{ id: p.id, name: p.name, priceCents: moneyCents(p.price), category: p.category, vendorId: p.vendorId, merchant: p.vendor.businessName, proposalOnly: p.vendor.proposalOnly, servedHot: p.servedHot, priceConfirmed: p.priceConfirmed }]; }
@@ -221,4 +225,5 @@ export async function confirmQuote(quote: CommerceQuote) {
 
   return booking;
 }
+
 

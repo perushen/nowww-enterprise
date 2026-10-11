@@ -3,9 +3,10 @@ import { PolishedIcon } from "@/components/ui/polished-icon";
 import { NoahMark } from "@/components/site/noah-mark";
 import { useRotatingSuggestion } from "@/components/agent/use-rotating-suggestion";
 import { useNoah } from "@/components/agent/use-noah";
+import { useNoahScroll } from "@/components/agent/use-noah-scroll";
 import { NoahThread } from "@/components/agent/noah-thread";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { ArrowRight, ArrowUpRight, ShoppingBag, Car, Package, Heart, MapPin, Crosshair, CornerDownLeft, Check, Store, Route, Plus, ChevronDown } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
@@ -45,15 +46,7 @@ export function IntentHome() {
   const momentKey = useSyncExternalStore(noSubscription, minuteKey, serverKey);
   const moment = momentKey ? momentFor(new Date(Number(momentKey) * 60_000)) : null;
   const workspace = useRef<HTMLDivElement>(null);
-  const threadEnd = useRef<HTMLDivElement>(null);
-
-  // Keep the newest reply in view inside the workspace, without moving the page
-  // out from under the person reading it.
-  useEffect(() => {
-    if (!working) return;
-    const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    threadEnd.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "instant" : "smooth" });
-  }, [noah.messages, noah.loading, working]);
+  const { scrollRef, onScroll, unread, latest } = useNoahScroll(noah.messages);
 
   function start(value: string) {
     const text = value.trim();
@@ -84,12 +77,13 @@ export function IntentHome() {
         </div>
 
         {working && (
-          <div className="intent-thread" role="log" aria-live="polite" aria-label="Conversation with Noah">
+          <div className="intent-thread" style={{ maxHeight: "min(55dvh, 560px)", overflowY: "auto" }} ref={scrollRef} onScroll={onScroll} tabIndex={0} role="log" aria-live="polite" aria-label="Conversation with Noah">
             <NoahThread messages={noah.messages} loading={noah.loading} thinking={noah.thinking} error={noah.error} onRetry={noah.retry} />
-            <div ref={threadEnd} />
+
           </div>
         )}
 
+        {unread && <button type="button" className="action-secondary" onClick={latest}>Read Noah’s latest reply</button>}
         <form onSubmit={(e) => { e.preventDefault(); start(intent); }} className="intent-composer">
           <label htmlFor="home-intent" className="sr-only">{working ? "Reply to Noah" : "Tell Noah what you need"}</label>
           <textarea id="home-intent" rows={working ? 1 : 2} placeholder={working ? "Add a detail or ask something else" : suggestion} onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)} value={intent} onChange={(e) => setIntent(e.target.value)} maxLength={2000} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); start(intent); } }} />
@@ -116,3 +110,4 @@ export function IntentHome() {
     <footer className="home-footer"><span>nowww <span className="text-muted">/ Your world, handled.</span></span><div><Link prefetch={false} href="/onboard/merchant"><Store size={15} /> Become a merchant</Link><Link prefetch={false} href="/onboard/driver" title={"A General is " + GENERAL_MEANS}><Route size={15} /> Drive or deliver as a General</Link><Link prefetch={false} href="/privacy">Privacy</Link></div></footer>
   </main></AppShell>;
 }
+

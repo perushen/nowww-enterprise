@@ -4,6 +4,7 @@ import { isServiceType, type ServiceType } from "@/lib/service-types";
 import { enforce } from "@/lib/rate-limit";
 import { estimateRoadKm } from "@/lib/ride/geo";
 import { pilotConfig } from "@/lib/pilot-config";
+import { pilotMerchantVisible, pilotMerchantScopeEnabled, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,6 +70,7 @@ export async function GET(req: Request) {
     const rows = await prisma.vendor.findMany({
       where: {
         approvalStatus: "APPROVED",
+        ...(pilotMerchantScopeEnabled() ? { AND: [pilotMerchantWhere()] } : {}),
         ...(merchantId ? { id: merchantId } : {}),
         ...(service ? { services: { has: service } } : {}),
         products: { some: { available: true } },
@@ -90,7 +92,7 @@ export async function GET(req: Request) {
       },
     });
 
-    const merchants = rows.map((v) => {
+    const merchants = rows.filter((v) => pilotMerchantVisible(v.id) && (!merchantId || v.id === merchantId)).map((v) => {
       const address = v.user.address && typeof v.user.address === "object" ? (v.user.address as Pickup) : {};
       const pickup = pickupOf(v.user.address);
       const estimatedRoadKm = shopper && pickup ? estimateRoadKm(shopper, pickup) : null;
@@ -120,7 +122,7 @@ export async function GET(req: Request) {
     const listed =
       shopper && !merchantId
         ? merchants
-            .filter((m) => m.deliversToYou)
+            .filter((m) => m.deliversToYou || m.proposalOnly)
             .sort((a, b) => Number(b.featured) - Number(a.featured) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
         : merchants;
 
@@ -137,3 +139,4 @@ export async function GET(req: Request) {
     return jsonError(getErrorMessage(err, "Catalogue unavailable"), 500);
   }
 }
+
