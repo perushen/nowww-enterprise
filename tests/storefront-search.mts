@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterStorefrontProducts } from "../lib/storefront-search.ts";
+import { filterStorefrontProducts } from "../lib/storefront-search";
 
 const products = [
   { id: "rice", name: "Basmati Rice 2kg", aisle: "Pantry", description: "Price and stock await merchant confirmation." },
