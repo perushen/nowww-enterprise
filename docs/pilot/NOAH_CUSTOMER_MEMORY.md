@@ -25,3 +25,7 @@ Disable clears answers/skips and revokes offers consent. Delete removes the Noah
 31 focused profile, API and account-profile tests passed locally: consent, strict input, self-only access, same-origin, optimistic version, role changes, delete, sibling preservation and stale-writer ordering. These storage tests use mocks and do not establish real PostgreSQL concurrency or production account behaviour. Existing 22 profile/signature/channel suites passed separately with synthetic catalogue fixtures. Full repository CI and browser component evaluation are required for publication; append actual results below.
 
 Production merchant participation, current stock/prices, Paystack approval and the TRL 7 live demonstration remain external pilot gates. This feature makes no claim that those gates passed.
+
+## Actual component browser evaluation
+
+97 assertions passed at 1280×960 and 390×844, zero runtime errors. Real profile/suggestion/chat components with compiled app CSS and synthetic API/store fixtures: one-question flow, save/skip/edit/revisit/disable/delete, rejected writes, wrong owner, switch while request pending, immediate next-account send and ignored late reply. Proof includes an explicit synthetic banner. 39 focused backend/profile tests passed. Full repository CI must additionally pass before merge.
