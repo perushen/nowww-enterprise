@@ -28,4 +28,6 @@ Production merchant participation, current stock/prices, Paystack approval and t
 
 ## Actual component browser evaluation
 
-97 assertions passed at 1280×960 and 390×844, zero runtime errors. Real profile/suggestion/chat components with compiled app CSS and synthetic API/store fixtures: one-question flow, save/skip/edit/revisit/disable/delete, rejected writes, wrong owner, switch while request pending, immediate next-account send and ignored late reply. Proof includes an explicit synthetic banner. 39 focused backend/profile tests passed. Full repository CI must additionally pass before merge.
+107 assertions passed at 1280×960 and 390×844, zero runtime errors. Real profile/suggestion/chat components with compiled app CSS and synthetic API/store fixtures: one-question flow, save/skip/edit/revisit/disable/delete, rejected writes, wrong owner, switch while request pending, immediate next-account send and ignored late reply. Proof includes an explicit synthetic banner. 39 focused backend/profile tests passed. Full repository CI must additionally pass before merge.
+
+Reproduce the synthetic browser checks from repository root: `node scripts/verify-noah-profile/build.mjs`, then `node scripts/verify-noah-profile/test.mjs` with Playwright/Chromium installed. See the adjacent README for scope and output. The harness imports the actual product components; API and accounts are synthetic.
