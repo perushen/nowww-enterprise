@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { merchantArtwork } from "@/lib/merchant-artwork";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { isServiceType, type ServiceType } from "@/lib/service-types";
 import { enforce } from "@/lib/rate-limit";
@@ -93,6 +94,7 @@ export async function GET(req: Request) {
     });
 
     const merchants = rows.filter((v) => pilotMerchantVisible(v.id) && (!merchantId || v.id === merchantId)).map((v) => {
+      const artwork = merchantArtwork(v.id);
       const address = v.user.address && typeof v.user.address === "object" ? (v.user.address as Pickup) : {};
       const pickup = pickupOf(v.user.address);
       const estimatedRoadKm = shopper && pickup ? estimateRoadKm(shopper, pickup) : null;
@@ -105,10 +107,10 @@ export async function GET(req: Request) {
         // supply anything before they look at its prices, not after.
         proposalOnly: v.proposalOnly,
         featured: v.featured,
-        logoUrl: v.logoUrl,
-        logoOnDark: v.logoOnDark,
+        logoUrl: v.logoUrl || artwork?.logoUrl || null,
+        logoOnDark: v.logoUrl ? v.logoOnDark : artwork?.logoOnDark ?? false,
         productCount: v._count.products,
-        products: v.products,
+        products: v.products.map(product => ({ ...product, imageUrl: product.imageUrl || artwork?.placeholderUrl || null })),
         city: typeof address.city === "string" ? address.city : null,
         distanceKm,
         // Retained for existing clients; this means estimated coverage only.

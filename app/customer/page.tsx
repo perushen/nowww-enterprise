@@ -1,4 +1,5 @@
 "use client";
+import { NoahCustomerProfile } from "@/components/agent/noah-customer-profile";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -146,6 +147,8 @@ function CustomerDashboard() {
             </div>
           )}
         </div>
+
+        <NoahCustomerProfile autoInvite />
 
         {alerts.length > 0 && (
           <section className="rounded-2xl border border-primary/25 bg-primary/10 p-4">

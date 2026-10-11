@@ -3,6 +3,9 @@ import { enforce } from "@/lib/rate-limit";
 import { noahAvailable } from "@/lib/ai/noah";
 import { answerFromCatalogue } from "@/lib/noah-answer";
 import { detectSafety, safetyResponse } from "@/lib/safety";
+import { resolveIdentity } from "@/lib/auth/identity";
+import { loadCustomerProfile, mayPersonalise } from "@/lib/noah-customer-profile-store";
+import { emptyCustomerProfile, suggestProfileLearning } from "@/lib/noah-customer-profile";
 import { webNoahHistory } from "@/lib/noah-context";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +50,12 @@ export async function POST(req: Request) {
     : typeof body.area === "string" ? body.area
     : "";
   const area = areaRaw.trim().slice(0, 80) || undefined;
-  return jsonOk(await answerFromCatalogue({ message, history, area }));
+  let profile = emptyCustomerProfile();
+  try { const actor = await resolveIdentity(req); if (mayPersonalise(actor)) profile = await loadCustomerProfile(actor); } catch { /* Optional memory must never take down shopping. */ }
+  const preferenceSuggestion = suggestProfileLearning(message, profile);
+  if (preferenceSuggestion && /^(remember|i usually|we usually|my usual|my household|we are a household)/i.test(message) && !/\b(get|buy|order|find|plan|curry|braai)\b/i.test(message)) { const result = jsonOk({ reply: "That can help me make future suggestions more useful. Shall I remember it?", products: [], actions: [], agent: "Noah", preferenceSuggestion, needsClarification: true }); result.headers.set("Cache-Control", "no-store"); return result; }
+  const result = jsonOk({ ...await answerFromCatalogue({ message, history, area, profile }), ...(preferenceSuggestion ? { preferenceSuggestion } : {}) });
+  result.headers.set("Cache-Control", "no-store");
+  return result;
 }
 

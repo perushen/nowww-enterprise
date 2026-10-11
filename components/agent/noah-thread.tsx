@@ -1,4 +1,5 @@
 "use client";
+import { NoahMemorySuggestion } from "./noah-memory-suggestion";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, Loader2, MapPin, Phone, RotateCcw, Share2, ShieldAlert, ShoppingBag } from "lucide-react";
@@ -129,6 +130,7 @@ export function NoahThread({
             {message.plan.missing.some(item => !item.optional) && <p role="note" className="meal-plan-note">{message.plan.missing.filter(item => !item.optional).length} required items could not be matched. Review what’s missing before ordering.</p>}
             <details className="meal-plan-recipe"><summary><ShoppingBag size={16} aria-hidden /> Review basket, quantities and recipe</summary><MealPlanView plan={message.plan} /></details>
           </>}
+          {message.preferenceSuggestion && <NoahMemorySuggestion candidate={message.preferenceSuggestion} />}
           {message.safety && <SafetyPanel safety={message.safety} />}
           {!!message.actions?.length && (
             <div className="proposal-list">
