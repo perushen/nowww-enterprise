@@ -787,7 +787,8 @@ export function readIceCreamFlavour(text: string): RecipeOptions["iceCreamFlavou
   const found: string[] = [];
   for (const match of normal.matchAll(/\bice[ -]?cream\b/g)) {
     const before = normal.slice(0, match.index).match(/([a-z]+)(?:\s+(?:or|and)\s+([a-z]+))?\s*$/);
-    const after = normal.slice(match.index! + match[0].length).match(/^\s+in\s+([a-z]+)/);
+    const suffix = normal.slice(match.index! + match[0].length);
+    const after = suffix.match(/^\s+in\s+([a-z]+)/) ?? suffix.match(/^\s+(vanilla|chocolate|strawberry|pistachio)\b/);
     const words = after ? [after[1]] : before ? [before[1], before[2]].filter(Boolean) : [];
     found.push(...words.filter(word => !generic.has(word)));
   }

@@ -57,7 +57,7 @@ test("explicit dessert flavour is retained, can change, and is missing rather th
 
 test("unavailable flavours and brand wording never authorize a different flavour", () => {
   const source = "Get me everything for a mutton curry";
-  for (const dessert of ["pistachio ice cream", "mint choc chip ice cream", "vanilla Haagen Dazs ice cream", "vanilla Häagen-Dazs ice cream"]) {
+  for (const dessert of ["pistachio ice cream", "mint choc chip ice cream", "vanilla Haagen Dazs ice cream", "vanilla Häagen-Dazs ice cream", "ice cream strawberry", "ice cream in strawberry"]) {
     const turn = signatureMealTurn(`Eight people, rice, curry pieces, ${dessert}`, [source])!;
     const noVanilla = catalogue.filter(p => !/vanilla/i.test(p.name));
     const plan = buildMealPlan(turn.request, noVanilla);
