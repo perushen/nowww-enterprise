@@ -5,6 +5,19 @@ import { mergeNoahConstraints, noahConstraintsFromTurns } from "../lib/noah-cons
 import { buildMealPlan, readMealRequest } from "../lib/meal-plans";
 import { reviewedHalalEvidence, halalEvidence } from "./helpers/catalogue-evidence";
 
+test("ordinary commerce does not require halal evidence; explicit restrictions still do", () => {
+  const product = { id: "m", name: "Mutton curry cuts 1kg", priceCents: 10000, vendorId: "v", merchant: "Fixture merchant", category: "grocery", proposalOnly: false, priceConfirmed: true, stockRemaining: 20 };
+  assert.equal(productConstraintIssue(product, {}), null);
+  assert.equal(productConstraintIssue(product, { dietary: {} }), null);
+  assert.ok(productConstraintIssue(product, { dietary: { halal: true } }));
+  assert.ok(productConstraintIssue(product, { dietary: { avoid: ["peanut"] } }));
+  const plain = buildMealPlan(readMealRequest("everything for a mutton curry for eight")!, [product]);
+  assert.equal(plain.stores.length, 1);
+  const restricted = buildMealPlan(readMealRequest("everything for a halal mutton curry for eight")!, [product]);
+  assert.equal(restricted.stores.length, 0);
+  assert.ok(restricted.missing.length > 0);
+});
+
 test("a halal product or merchant name does not establish certification", () => {
   for (const name of ["Halal mutton", "Halaal rice", "Droëwors", "Salami", "Worcestershire sauce"]) {
     assert.ok(productConstraintIssue({ name }, { dietary: { halal: true } }));

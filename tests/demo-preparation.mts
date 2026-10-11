@@ -17,6 +17,8 @@ test("preparation records intent and leaves every actual evidence field unverifi
   assert.ok(Object.values(m.journey).every(v => v === null));
   assert.equal(evaluateDemoAcceptance(m, {}).ok, false);
   assert.equal(DEMO_JOURNEY.length, 18);
+  assert.deepEqual(m.deferredCapabilities, ["halal_certified_commerce"]);
+  assert.equal(DEMO_JOURNEY[1], "Customer asks Noah for a mutton curry for eight");
 });
 test("reduced scope retains mandatory approval, refund, physical delivery and restore evidence", () => {
   const m = prepareDemoManifest(origin, source, "first-merchant-web");

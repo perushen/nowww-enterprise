@@ -51,14 +51,6 @@
       "artifactRef": null,
       "sha256": null
     },
-    "dietary_sources": {
-      "status": "not-run",
-      "buildSha": null,
-      "capturedAt": null,
-      "reviewedBy": null,
-      "artifactRef": null,
-      "sha256": null
-    },
     "customer_phone_signin": {
       "status": "not-run",
       "buildSha": null,
@@ -234,6 +226,17 @@
       "reviewedBy": null,
       "artifactRef": null,
       "sha256": null
+    },
+    "dietary_request_safety": {
+      "status": "not-run",
+      "buildSha": null,
+      "capturedAt": null,
+      "reviewedBy": null,
+      "artifactRef": null,
+      "sha256": null
     }
-  }
+  },
+  "deferredCapabilities": [
+    "halal_certified_commerce"
+  ]
 }

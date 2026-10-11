@@ -1,5 +1,7 @@
 # NOWWW TRL 6 evidence dossier
 
+> **Pilot scope update — 11 October 2026:** Halal certification is not a general FreshStop/Food Lover’s pilot or demo gate. Certified halal commerce is DEFERRED until an approved halal butcher is onboarded. The default demonstration is a mutton curry for eight without a halal claim. Earlier requirements for general certification are superseded; evidence remains required for any explicitly requested dietary claim, or Noah must report it as unavailable. Merchant consent, current stock/prices, payment, fulfilment and release evidence remain mandatory. See [scope and acceptance rules](docs/pilot/HALAL_SCOPE_DEFERRAL.md).
+
 ## Isolated Preview runtime and access — 11 October 2026
 
 This section supersedes earlier Vercel-access/configuration entries only. **NO-GO — BLOCKERS REMAIN.** Detailed Vercel project/deployment/domain/settings reads now succeed for the correct nowww-enterprise project. The previously built af343 Preview was READY but its actual protected health at 06:41:34Z had db=down and BLOCKED. Twelve branch-scoped Preview settings were created and read back, including separate quote/worker secrets and the reviewed public provider CA; no Production setting/credential was copied, decrypted or changed.

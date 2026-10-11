@@ -106,18 +106,20 @@
     "publishedPriceEvidence": true,
     "branchPriceConfirmed": false,
     "halalCertificationVerified": false,
+    "halalCertificationRequiredForGeneralPilot": false,
+    "halalCertifiedCommerce": "DEFERRED_UNTIL_HALAL_BUTCHER_ONBOARDING",
     "stockVerified": false,
     "deliveryEligibilityVerified": false,
     "checkoutEligible": false,
     "multiBuyRule": "Store deal total and required quantity; never infer a single-unit price from a bundle or mixed offer.",
     "weighedProducts": "Amounts are cents per kg; actual weight/packing/rounding must be confirmed by the merchant.",
     "futureAndExpiredOffers": "Filter by exact local validity window before displaying as a current advertised estimate.",
-    "dietaryRule": "No halal conclusion from names, absence of pork, or chain-level menu. Separate current certificate/product evidence required.",
+    "dietaryRule": "No halal conclusion from names, absence of pork, or chain-level menu. Certification is not a general pilot gate; explicitly requested dietary claims require current evidence or an unavailable response.",
     "remainingPilotGates": [
       "Branch consent and approved pilot branch",
       "Merchant SKU/variants and current price confirmation",
       "Available stock and reservation path",
-      "Dietary certificates and reviewed pickup/service zone",
+      "Reviewed pickup/service zone; dietary evidence only for explicitly claimed or requested restrictions",
       "Authoritative sandbox transaction, fulfilment, dispatch, delivery and reconciliation"
     ]
   },

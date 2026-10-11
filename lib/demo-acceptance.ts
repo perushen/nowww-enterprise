@@ -3,7 +3,7 @@ import { evaluatePilotHealth, type PreflightCheck } from "./pilot-preflight";
 /** Operator-reviewed evidence, not a certification service or provider simulator. */
 export const DEMO_GATES = [
   "deployment_migration", "merchant_authorisation", "inventory_prices_pack_sizes",
-  "dietary_sources", "customer_phone_signin", "signature_request", "complete_editable_cart",
+  "dietary_request_safety", "customer_phone_signin", "signature_request", "complete_editable_cart",
   "explicit_quote_approval", "signed_payment_receipt", "merchant_preparation",
   "fulfilment", "ledger_reconciliation", "whatsapp_device_parity", "failure_recovery",
   "english_native_review", "afrikaans_native_review", "isizulu_native_review",
@@ -11,6 +11,11 @@ export const DEMO_GATES = [
   "performance_cost", "operating_staff_rollback", "visual_baseline",
   "merchant_rejection_refund", "dispatch_delivery_exception", "backup_restore",
 ] as const;
+
+/** Founder-deferred capability: ordinary commerce does not require halal certification.
+ * Dietary safety evidence still covers refusal of unsupported requested claims.
+ */
+export const DEFERRED_PILOT_CAPABILITIES = ["halal_certified_commerce"] as const;
 
 /** The web pilot is an explicit assessment scope, never completion of Noah 2.0. */
 export const WEB_PILOT_EXCLUSIONS = ["whatsapp", "voice", "afrikaans", "isizulu", "controlled_research", "multi_merchant"] as const;
@@ -75,6 +80,7 @@ export function evaluateDemoAcceptance(input: unknown, health: unknown, now = Da
   }
   const ok = checks.every(c => c.ok);
   return { ok, status: ok ? "EVIDENCE_COMPLETE_REVIEW_REQUIRED" : "BLOCKED", targetTrl: target === 6 || target === 7 ? target : null,
-    certifiedTrl: null, assessedScope: run.scope, excludedCapabilities: webPilot ? [...WEB_PILOT_EXCLUSIONS] : [], checks,
+    certifiedTrl: null, assessedScope: run.scope, excludedCapabilities: webPilot ? [...WEB_PILOT_EXCLUSIONS] : [],
+    deferredCapabilities: [...DEFERRED_PILOT_CAPABILITIES], checks,
     note: "This checks operator-supplied evidence and health within the declared scope. It does not complete excluded capabilities, independently authenticate provider exports, certify TRL, approve a release or execute a payment." };
 }

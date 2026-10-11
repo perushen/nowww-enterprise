@@ -1,4 +1,4 @@
-import { demoGatesForScope, WEB_PILOT_EXCLUSIONS } from "./demo-acceptance";
+import { demoGatesForScope, WEB_PILOT_EXCLUSIONS, DEFERRED_PILOT_CAPABILITIES } from "./demo-acceptance";
 
 export type DemoScope = "full-section-17" | "first-merchant-web";
 
@@ -16,6 +16,7 @@ export function prepareDemoManifest(originInput: string, sourceSha: string, scop
   return {
     targetTrl: 6, scope, origin: origin.origin, buildSha: sourceSha, deployedBuildSha: null,
     environment: "staging", fixtureData: null, merchantAuthorised: null,
+    deferredCapabilities: [...DEFERRED_PILOT_CAPABILITIES],
     ...(scope === "first-merchant-web" ? {
       merchantCount: 1, channels: ["web"], languages: ["en"], excludedCapabilities: [...WEB_PILOT_EXCLUSIONS],
     } : {}),
@@ -34,8 +35,8 @@ export function prepareDemoManifest(originInput: string, sourceSha: string, scop
 
 export const DEMO_JOURNEY = [
   "Customer signs in on the representative phone",
-  "Customer asks Noah for a halal mutton curry for eight",
-  "Noah matches actual authorised merchant products and dietary evidence",
+  "Customer asks Noah for a mutton curry for eight",
+  "Noah matches actual authorised merchant products; requested dietary claims require evidence",
   "Customer edits cart and confirms delivery address",
   "Backend verifies current price, stock, packs and delivery eligibility",
   "Customer explicitly approves and completes Paystack sandbox checkout",

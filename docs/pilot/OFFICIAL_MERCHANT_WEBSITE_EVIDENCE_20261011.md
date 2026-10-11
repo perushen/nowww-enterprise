@@ -1,5 +1,7 @@
 # Official merchant website evidence — 11 October 2026
 
+> **Pilot scope update — 11 October 2026:** Halal certification is not a general FreshStop/Food Lover’s pilot or demo gate. Certified halal commerce is DEFERRED until an approved halal butcher is onboarded. The default demonstration is a mutton curry for eight without a halal claim. Earlier requirements for general certification are superseded; evidence remains required for any explicitly requested dietary claim, or Noah must report it as unavailable. Merchant consent, current stock/prices, payment, fulfilment and release evidence remain mandatory. See [scope and acceptance rules](HALAL_SCOPE_DEFERRAL.md).
+
 ## Result
 
 Obtained **123 public promotional offer records** from four official assets, with exact source links, SHA-256 hashes, page references, pack descriptions, integer ZAR cents, deal quantities and validity windows. These are a partial published promotions set, not a complete SKU catalogue or stock feed.
@@ -42,7 +44,7 @@ Food Lover's official FAQ https://foodloversmarket.co.za/faqs/ lists Access Park
 
 1. Select and obtain participation approval from the actual branch, including catalogue reuse/collection arrangements.
 2. Obtain its SKU/variant catalogue and current prices, weights, stock and reservation/refresh process. Public promotions can support price research but cannot set transactional truth.
-3. Verify relevant dietary certificates, allergen information, approved substitutions and collection/service-area details.
+3. Verify allergen information, approved substitutions and collection/service-area details. Dietary certificates are required only for explicitly claimed or requested restrictions; halal-certified commerce is deferred until butcher onboarding.
 4. Map reviewed merchant data into the existing catalogue using a dry-run import, then explicitly confirm pricing/stock through authorised controls.
 5. Keep proposalOnly enabled until the integration and operational release gates pass; the existing illustrative 215-item Food Lover's seed has not been converted into verified merchant data by this evidence collection.
 6. Complete hosted authentication/schema checks, sandbox payment/webhook/reconciliation, merchant/driver delivery rehearsal, recovery/monitoring and independent release review. Paystack remains pending; no provider changes.

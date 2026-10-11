@@ -63,6 +63,16 @@ test("malformed inputs cannot claim acceptance", () => {
   for (const m of [null, [], {}, { targetTrl: 7, proofs: true }]) assert.equal(evaluateDemoAcceptance(m, health(), now).ok, false);
 });
 
+test("general demo needs dietary safety review, not a halal certificate", () => {
+  const m = manifest();
+  assert.equal("dietary_sources" in m.proofs, false);
+  const result = evaluateDemoAcceptance(m, health(), now);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.deferredCapabilities, ["halal_certified_commerce"]);
+  delete m.proofs.dietary_request_safety;
+  assert.equal(evaluateDemoAcceptance(m, health(), now).checks.find(c => c.id === "dietary_request_safety")?.ok, false);
+});
+
 const webManifest = () => {
   const full = manifest();
   return { ...full, scope: "first-merchant-web", merchantCount: 1, channels: ["web"], languages: ["en"],

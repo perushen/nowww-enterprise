@@ -1,5 +1,7 @@
 # NOWWW pilot and demo rehearsal
 
+> **Pilot scope update — 11 October 2026:** Halal certification is not a general FreshStop/Food Lover’s pilot or demo gate. Certified halal commerce is DEFERRED until an approved halal butcher is onboarded. The default demonstration is a mutton curry for eight without a halal claim. Earlier requirements for general certification are superseded; evidence remains required for any explicitly requested dietary claim, or Noah must report it as unavailable. Merchant consent, current stock/prices, payment, fulfilment and release evidence remain mandatory. See [scope and acceptance rules](docs/pilot/HALAL_SCOPE_DEFERRAL.md).
+
 Planning window: week beginning **12 October 2026**, subject to the founder's actual merchant/demo schedule. Current status: **NOT RUN / NO-GO — BLOCKERS REMAIN**. This is a capture protocol, not a finished video, live release approval or TRL certification. Preserve the existing lockup, copy, typography, colours and 3D icon design; capture the approved interface without redesigning it.
 
 ## Critical path
@@ -8,7 +10,7 @@ Planning window: week beginning **12 October 2026**, subject to the founder's ac
 | --- | --- | --- |
 | 1 | Founder/SRE: securely configure isolated staging | Vercel branch Preview DATABASE_URL, staging Supabase public auth names, quote secret, app origin, Paystack test configuration; GitHub staging DIRECT_URL + identity variables; no Production credential copying |
 | 2 | Engineering/SRE: review candidate, stage and migrate with authorisation | Exact deployed SHA, fresh current CI, validated database identity/history, migration/schema agreement and recovery point; protected access retained |
-| 3 | Merchant/commercial owner: supply approved operating data | Actual current products/prices/pack sizes/stock, dietary sources, verified pickup, agreed service area/hours, consent and trained merchant/General/support owners |
+| 3 | Merchant/commercial owner: supply approved operating data | Actual current products/prices/pack sizes/stock, evidence for explicitly requested dietary claims, verified pickup, agreed service area/hours, consent and trained merchant/General/support owners |
 | 4 | QA and participants: complete the same order through 18 steps | Actual sandbox checkout/webhook, merchant preparation, physical collection/handover, customer updates, admin trace and reconciliation; separate role sessions |
 | 5 | Independent reviewers: exercise failures and release controls | Stock/price changes, rejected/duplicate/pending payment, merchant rejection/refund, wrong code, no-driver/delivery exception, tenant denial, worker outage, alerts and restore |
 | 6 | Founder/producer: record and approve the demo | Reviewed clean rehearsal, recording consent, truthful on-screen mode/scope labels and redacted footage. Live pilot authorisation remains separate |
@@ -61,7 +63,7 @@ The timings below are editing targets, not promised system response times. Recor
 | 2:35–2:55 | Completed customer order and restricted admin/finance review | Same order trace and matched provider/order/ledger amount. Show only redacted information and explain the dispatch model actually used |
 | 2:55–3:00 | Approved lockup and accurate capability/scope caption | “Pilot rehearsal” or approved operational pilot wording, according to the evidence. No TRL 7 achieved caption before independent operational assessment |
 
-Signature input: **“Noah, get me everything for a halal mutton curry for eight people.”** If verified halal products or required ingredients are unavailable, demonstrate the honest partial result and customer correction, then fix the catalogue for a complete signature rehearsal. Never rename a synthetic catalogue as merchant stock.
+Signature input: **“Noah, get me everything for a mutton curry for eight people.”** If required ingredients are unavailable, demonstrate the honest partial result and customer correction, then fix the catalogue for a complete signature rehearsal. Never rename a synthetic catalogue as merchant stock.
 
 Optional WhatsApp/voice/language footage is recorded only after that actual channel passes its own grounded cart, confirmation and shared-order tests. Exclude unavailable footage and disclose the assessed scope; do not imply parity from a web recording.
 

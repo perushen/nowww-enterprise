@@ -1,5 +1,7 @@
 # FreshStop and Food Lover's Market pilot proposal
 
+> **Pilot scope update — 11 October 2026:** Halal certification is not a general FreshStop/Food Lover’s pilot or demo gate. Certified halal commerce is DEFERRED until an approved halal butcher is onboarded. The default demonstration is a mutton curry for eight without a halal claim. Earlier requirements for general certification are superseded; evidence remains required for any explicitly requested dietary claim, or Noah must report it as unavailable. Merchant consent, current stock/prices, payment, fulfilment and release evidence remain mandatory. See [scope and acceptance rules](HALAL_SCOPE_DEFERRAL.md).
+
 Scope: FreshStop (`vendor_freshstop_umkomaas`) and Food Lover's Market (`vendor_foodlovers_proposal`) only. Public browse, individual storefronts, Noah product selection and WhatsApp use this default scope. Other vendors and historical orders are retained. `NOWWW_PILOT_MERCHANT_SCOPE=all` explicitly restores wider discovery; it is used by legacy synthetic CI fixtures. Dedicated scope tests unset it and verify the production default.
 
 ## Catalogue provenance
@@ -21,7 +23,7 @@ After the database target and release are approved, an authorised operator can a
 
 ## Replace illustration with the merchant's actual catalogue
 
-Give the chosen branch `foodlovers-merchant-template.csv`. It deliberately contains no invented products or prices. The branch supplies exact SKU/pack names, ZAR prices, supported category (`Grocery` or `Food`), availability, description and shared aisle. Keep the source file, branch, confirmation date, merchant consent and dietary certificates as evidence. Stock counts require the existing stock controls separately; CSV availability is not an inventory reservation.
+Give the chosen branch `foodlovers-merchant-template.csv`. It deliberately contains no invented products or prices. The branch supplies exact SKU/pack names, ZAR prices, supported category (`Grocery` or `Food`), availability, description and shared aisle. Keep the source file, branch, confirmation date, merchant consent as evidence; require dietary certificates only for claimed or explicitly requested restrictions. Stock counts require the existing stock controls separately; CSV availability is not an inventory reservation.
 
 An authorised merchant signs in at `/merchant` and uses the existing catalogue import. `POST /api/vendors/products/import?dryRun=true` validates before writing. The API rejects malformed rows and duplicate names and commits all new products in one transaction. Existing proposal names cannot silently be overwritten by this add-only API: explicitly review/update or withdraw those proposal rows before adding colliding real names. Confirmed pricing and dietary evidence must be reviewed using existing merchant/admin controls, not inferred from CSV text.
 
