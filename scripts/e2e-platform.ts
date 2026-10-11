@@ -74,9 +74,11 @@ async function main() {
     assert(res.ok, `status ${res.status}`);
     assert(data.db === "up", `db=${data.db}`);
     const ent = data.enterprise as Record<string, unknown> | undefined;
-    // readinessStatus is deliberately NOT_VERIFIED: configuration and
-    // connectivity are not evidence of a safe release, and health says so.
-    assert(ent?.ready === false, "health must not claim readiness");
+    assert(ent, "health must publish its configuration assessment");
+    // ready means configuration cleanliness, not certified release readiness.
+    // Both legitimate configuration states remain explicitly unverified.
+    assert(["BLOCKED", "CONFIG_CLEAN_UNVERIFIED"].includes(String(ent?.readinessStatus)), "health must distinguish configuration from release certification");
+    assert(ent?.ready === (ent.readinessStatus === "CONFIG_CLEAN_UNVERIFIED"), "health configuration status must be consistent");
     assert(ent?.adminLocked === true, "admin should be locked");
     const gaps = (ent?.gaps as string[]) || [];
     return `db up · ${gaps.length} gap${gaps.length === 1 ? "" : "s"} reported`;

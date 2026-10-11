@@ -15,7 +15,7 @@ const users: Record<string, object> = {
 let writes = 0;
 let reads = 0;
 const booking = { id: 'booking', userId: 'owner', status: 'ASSIGNED', paymentStatus: 'UNPAID',
-  total: 249.99, currency: 'zar', otpCode: '1234', otpVerified: false, stripeSessionId: 'session',
+  total: 249.99, currency: 'zar', orderLines: [], otpCode: '1234', otpVerified: false, stripeSessionId: 'session',
   driver: { id: 'general', userId: 'driver', currentLat: -29.7, currentLng: 31.1, user: { name: 'General' } } };
 const fake = {
   user: {
@@ -40,6 +40,18 @@ Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).pri
   bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
   ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
 });
+const transactionFake = (globalThis as unknown as { prisma: Record<string, unknown> }).prisma;
+const counters = new Map<string, {count:number;windowEnd:Date}>();
+transactionFake.$queryRaw = async (sql: TemplateStringsArray, id: string, windowEnd: Date) => {
+  if (sql.join("?").includes('"RateLimitCounter"')) {
+    const previous = counters.get(id);
+    const row = !previous || previous.windowEnd <= new Date() ? {count:1,windowEnd} : {...previous,count:previous.count+1};
+    counters.set(id,row);return [row];
+  }
+  assert.match(sql.join("?"), /FOR UPDATE/);
+  return id === booking.id ? [{ paymentStatus: booking.paymentStatus }] : [];
+};
+transactionFake.$transaction = async (fn: (tx: typeof transactionFake) => Promise<unknown>) => fn(transactionFake);
 const detail = await import('../app/api/bookings/[id]/route');
 const cancel = await import('../app/api/bookings/[id]/cancel/route');
 const otp = await import('../app/api/bookings/[id]/otp/route');

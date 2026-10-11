@@ -4,6 +4,7 @@ import { isServiceType, type ServiceType } from "@/lib/service-types";
 import { enforce } from "@/lib/rate-limit";
 import { estimateRoadKm } from "@/lib/ride/geo";
 import { pilotConfig } from "@/lib/pilot-config";
+import { pilotMerchantVisible, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ function shopperOf(url: URL): { lat: number; lng: number } | null {
  * area checks and a General's availability are resolved by the order flow.
  * A merchant with no pickup point cannot be estimated for delivery.
  *
- * Without a position every approved merchant is returned, marked unlocated, so
+ * Without a position approved merchants within the pilot scope are returned, so
  * browsing still works for someone who declines to share where they are.
  */
 export async function GET(req: Request) {
@@ -65,10 +66,12 @@ export async function GET(req: Request) {
 
     const service = (serviceRaw || null) as ServiceType | null;
     const maxTripKm = pilotConfig().maxTripKm;
+    const scope = pilotMerchantWhere();
 
     const rows = await prisma.vendor.findMany({
       where: {
         approvalStatus: "APPROVED",
+        ...(scope.id ? { AND: [scope] } : {}),
         ...(merchantId ? { id: merchantId } : {}),
         ...(service ? { services: { has: service } } : {}),
         products: { some: { available: true } },
@@ -90,7 +93,7 @@ export async function GET(req: Request) {
       },
     });
 
-    const merchants = rows.map((v) => {
+    const merchants = rows.filter(v => pilotMerchantVisible(v.id) && (!merchantId || v.id === merchantId)).map((v) => {
       const address = v.user.address && typeof v.user.address === "object" ? (v.user.address as Pickup) : {};
       const pickup = pickupOf(v.user.address);
       const estimatedRoadKm = shopper && pickup ? estimateRoadKm(shopper, pickup) : null;
@@ -116,11 +119,13 @@ export async function GET(req: Request) {
     });
 
     // A single storefront is always returned, so a shared link still opens and
-    // can show its estimated coverage. Lists apply the same estimate filter.
+    // can show its estimated coverage. Unlocated proposals remain browseable;
+    // live listings still require estimated coverage when a position is given.
     const listed =
       shopper && !merchantId
         ? merchants
-            .filter((m) => m.deliversToYou)
+            // An unlocated proposal may be browsed, without inventing coverage.
+            .filter((m) => m.deliversToYou || (m.proposalOnly && m.distanceKm === null))
             .sort((a, b) => Number(b.featured) - Number(a.featured) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
         : merchants;
 

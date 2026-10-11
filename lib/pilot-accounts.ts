@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasSupabase } from "@/lib/env";
 import { PLACEHOLDER_OWNER } from "@/lib/proposal-go-live";
@@ -65,7 +65,7 @@ export async function linkStoreOwner(input: { vendorId: string; email: string; f
   await prisma.$transaction(async (tx) => {
     // Conditional on the owner it was read with, so two operators linking at
     // once cannot both succeed.
-    const moved = await tx.vendor.updateMany({ where: { id: vendor.id, userId: vendor.userId }, data: { userId: user.id } });
+    const moved = await tx.vendor.updateMany({ where: { id: vendor.id, userId: vendor.userId }, data: { userId: user.id, pickupVerified: false } });
     if (!moved.count) throw new PilotAccountError("Someone else has just changed this store's owner. Refresh and check.");
     // The pickup point lives on the owner's address, so it moves with the
     // account. Merged, never replacing: the record also holds their finished
@@ -83,12 +83,19 @@ export async function linkStoreOwner(input: { vendorId: string; email: string; f
  * are sent to it. Cleared by itself when the store moves the pin.
  */
 export async function confirmStorePickup(vendorId: string) {
-  const vendor = await prisma.vendor.findUnique({ where: { id: vendorId }, include: { user: { select: { address: true } } } });
+  return prisma.$transaction(async tx => {
+  await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Vendor" WHERE "id" = ${vendorId} FOR UPDATE`);
+  const vendor = await tx.vendor.findUnique({ where: { id: vendorId } });
   if (!vendor) throw new PilotAccountError("That store does not exist.", 404);
-  const place = asObject(vendor.user.address) as { address?: string; lat?: unknown; lng?: unknown };
-  if (typeof place.lat !== "number" || typeof place.lng !== "number") {
+  await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "User" WHERE "id" = ${vendor.userId} FOR SHARE`);
+  const user = await tx.user.findUnique({ where: { id: vendor.userId }, select: { address: true } });
+  const place = asObject(user?.address) as { address?: string; lat?: unknown; lng?: unknown };
+  if (typeof place.address !== "string" || place.address.trim().length < 3 || place.address.length > 300 ||
+    typeof place.lat !== "number" || !Number.isFinite(place.lat) || Math.abs(place.lat) > 90 ||
+    typeof place.lng !== "number" || !Number.isFinite(place.lng) || Math.abs(place.lng) > 180) {
     throw new PilotAccountError(`${vendor.businessName} has no pickup point yet. The owner saves it on /merchant first.`);
   }
-  await prisma.vendor.update({ where: { id: vendor.id }, data: { pickupVerified: true } });
+  await tx.vendor.update({ where: { id: vendor.id }, data: { pickupVerified: true } });
   return { businessName: vendor.businessName, address: place.address ?? "", lat: place.lat, lng: place.lng };
+  });
 }

@@ -95,6 +95,7 @@ function matches(row: Row, where: Row): boolean {
 
 Object.assign(globalThis, {
   prisma: {
+    inventoryHold: { findMany: async () => [] },
     booking: {
       findMany: async ({ where }: { where: Row }) => {
         let rows = bookings.filter((b) => matches(b, where));

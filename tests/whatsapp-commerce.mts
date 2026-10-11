@@ -5,6 +5,7 @@ import type { WhatsAppCheckout } from "../lib/messaging/whatsapp-commerce";
 import type { InboundMessage } from "../lib/messaging/whatsapp-inbound";
 type Thread = { phone: string; userId: string | null; linkedAt: Date | null; flowAt: Date; flow: { kind: string; reviews: Array<{ hash: string; expiresAt: number; items: Array<{ productId: string; quantity: number }> }>; checkout?: WhatsAppCheckout } };
 let thread: Thread;
+let shared: { userId: string; version: number; items: Array<{productId: string; quantity: number}>; constraints: object; sourceHash: string | null; committedCents: number };
 let price = 20;
 let paymentCalls = 0;
 let failPayment = false;
@@ -12,10 +13,21 @@ let configured = true;
 const bookings = new Map<string, { id: string; userId: string; status: string; paymentStatus: string; vendorId?: string } & Record<string, unknown>>();
 const lines = new Map<string, { id: string }>();
 let lastDestination: unknown;
-const product = () => ({ id: "bread", name: "Bread", price, priceConfirmed: true, available: true, category: "grocery", vendorId: "market", vendor: { id: "market", businessName: "Verified Market", approvalStatus: "APPROVED", services: ["GROCERY"], proposalOnly: false } });
+const product = () => ({ id: "bread", name: "Bread", price, priceConfirmed: true, available: true, stockRemaining: null, category: "grocery", vendorId: "market", vendor: { id: "market", businessName: "Verified Market", approvalStatus: "APPROVED", services: ["GROCERY"], proposalOnly: false } });
 const db = {
+  $queryRaw: async () => [],
+  inventoryHold: { findUnique: async () => null },
+  vendor: { findUnique: async () => product().vendor },
+  commerceCart: {
+    upsert: async () => structuredClone(shared),
+    findUnique: async () => structuredClone(shared),
+    updateMany: async ({where,data}: {where: {version: number}; data: Record<string, unknown>}) => {
+      if (where.version !== shared.version) return {count: 0};
+      const version = shared.version + 1; Object.assign(shared, data, {version}); return {count: 1};
+    },
+  },
   whatsAppThread: { findUnique: async () => thread },
-  product: { findMany: async () => [product()] },
+  product: { findMany: async () => [product()], findUnique: async ({where}: {where: {id: string}}) => (await db.product.findMany()).find(p => p.id === where.id) },
   booking: {
     findUnique: async ({ where }: { where: { id: string } }) => bookings.get(where.id) ?? null,
     upsert: async ({ where, create }: { where: { id: string }; create: { id: string; userId: string } & Record<string, unknown> }) => { if (!bookings.has(where.id)) bookings.set(where.id, { ...create, paymentStatus: "UNPAID", status: "PENDING" }); return bookings.get(where.id); },
@@ -28,6 +40,7 @@ Object.assign(globalThis, { prisma: db });
 const { whatsappCommerceTurn } = await import("../lib/messaging/whatsapp-commerce");
 const { prepareQuote } = await import("../lib/agent-commerce");
 function reset() {
+  shared = { userId: "customer", version: 0, items: [], constraints: {}, sourceHash: null, committedCents: 0 };
   bookings.clear(); lines.clear(); price = 20; paymentCalls = 0; failPayment = false; configured = true; lastDestination = undefined;
   thread = { phone: "27820000000", userId: "customer", linkedAt: new Date(), flowAt: new Date(), flow: { kind: "noah", reviews: [{ hash: "review", expiresAt: Date.now() + 1800000, items: [{ productId: "bread", quantity: 0 }] }] } };
 }
@@ -36,7 +49,7 @@ const deps = {
   configured: () => configured,
   receipt: async () => {}, activate: async () => false,
   payment: async (_userId: string, bookingId: string) => { paymentCalls++; assert.ok(bookings.has(bookingId)); if (failPayment) throw new Error("secret database failure"); return { paid: false as const, url: "https://checkout.stripe.com/test", testMode: true }; },
-  quote: async (userId: string, items: unknown, destination?: { address: string; lat: number; lng: number }) => { lastDestination = destination; return prepareQuote(userId, items); },
+  quote: async (userId: string, items: unknown, destination?: { address: string; lat: number; lng: number }, version?: number) => { lastDestination = destination; return prepareQuote(userId, items, undefined, version); },
   nameOfPlace: async () => "1 Test Street, Durban, South Africa",
   findPlace: async () => ({ address: "1 Test Street, Durban, South Africa", lat: -29.8, lng: 31.0 }),
 };
@@ -108,6 +121,8 @@ test("preview and unconfirmed-price merchants never get a confirmed order", asyn
 test("multi-merchant plans require a merchant choice and exclude other merchants from that quote", async () => {
   reset(); thread.flow.reviews[0].items = [{ productId: "bread", quantity: 2 }, { productId: "soap", quantity: 1 }];
   const selection = async () => [{ id: "bread", name: "Bread", priceCents: 2000, priceConfirmed: true, servedHot: false, category: "grocery", vendorId: "market", merchant: "Verified Market", proposalOnly: false }, { id: "soap", name: "Soap", priceCents: 1000, priceConfirmed: true, servedHot: false, category: "beauty", vendorId: "other", merchant: "Other Market", proposalOnly: false }];
+  const originalProducts = db.product.findMany;
+  db.product.findMany = async () => [...await originalProducts(), { ...product(), id: "soap", name: "Soap", price: 10, category: "beauty", vendorId: "other", vendor: { ...product().vendor, id: "other", businessName: "Other Market", services: ["BEAUTY"] } }];
   const request = async (text: string) => whatsappCommerceTurn({ thread, site: "https://nowww.co.za", message: { from: thread.phone, text, messageId: text, timestamp: Date.now() / 1000, fromButton: false } }, { ...deps, selection });
   const choice = await request("CHECKOUT"); assert.ok(choice.handled); assert.match(choice.text, /MERCHANT 1/); assert.equal(bookings.size, 0);
   await request("MERCHANT 1"); assert.deepEqual(thread.flow.checkout!.items, [{ productId: "bread", quantity: 2 }]);
@@ -115,4 +130,5 @@ test("multi-merchant plans require a merchant choice and exclude other merchants
   await request("ADD 2"); assert.deepEqual(thread.flow.checkout!.items, [{ productId: "bread", quantity: 2 }, { productId: "soap", quantity: 1 }]);
   await request("REMOVE 2");
   await request("COLLECTION"); await request("CONFIRM ORDER"); assert.equal(bookings.size, 1); assert.equal([...bookings.values()][0].vendorId, "market");
+  db.product.findMany = originalProducts;
 });

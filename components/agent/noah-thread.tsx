@@ -134,7 +134,7 @@ export function NoahThread({
           )}
         </div>
       ))}
-      <CommerceBasket products={messages.flatMap((m) => m.products || [])} />
+      <CommerceBasket products={messages.flatMap((m) => m.products || [])} constraints={messages.filter(m => m.role === "agent").at(-1)?.constraints} />
       {loading && (
         <div className="noah-thinking" role="status" aria-live="polite">
           <span className="noah-thinking-dot" aria-hidden />

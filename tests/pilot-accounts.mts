@@ -31,6 +31,7 @@ reset();
 
 const withUser = (v: Row | undefined) => v ? { ...v, user: users.find((u) => u.id === v.userId) } : null;
 const db = {
+  $queryRaw: async () => [],
   user: {
     findUnique: async ({ where }: { where: Row }) => users.find((u) => u.id === where.id || u.email === where.email) ?? null,
     update: async ({ where, data }: { where: Row; data: Row }) => { const u = users.find((x) => x.id === where.id)!; Object.assign(u, data); return u; },
@@ -51,9 +52,11 @@ const { linkStoreOwner, confirmStorePickup, maskedEmail } = await import("../lib
 
 test("linking hands a proposal store to its owner and keeps their finished profile", async () => {
   reset();
+  vendors[0].pickupVerified = true;
   const result = await linkStoreOwner({ vendorId: "kfc", email: "Thandi@KFC.test" });
   assert.deepEqual(result, { businessName: "KFC Umkomaas", alreadyLinked: false });
   assert.equal(vendors[0].userId, "owner");
+  assert.equal(vendors[0].pickupVerified, false, "Changing ownership requires a fresh pin confirmation");
   const owner = users.find((u) => u.id === "owner")!;
   assert.equal(owner.role, "VENDOR");
   const address = owner.address as Row;
@@ -87,6 +90,9 @@ test("a pickup is confirmed only where there is one", async () => {
   assert.equal(place.businessName, "KFC Umkomaas");
   assert.equal(vendors[0].pickupVerified, true);
   await assert.rejects(confirmStorePickup("missing"), /does not exist/);
+  const source = users.find(u => u.id === "placeholder")!;
+  source.address = { address: "Synthetic broken pin", lat: Infinity, lng: 30 };
+  await assert.rejects(confirmStorePickup("kfc"), /no pickup point yet/);
 });
 
 test("emails are masked to a recognisable minimum", () => {
@@ -124,3 +130,4 @@ test("only an operator links an owner or confirms a pickup, and the pickup must 
     delete process.env.ADMIN_REQUIRE_AUTH;
   }
 });
+

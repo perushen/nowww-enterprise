@@ -1,0 +1,9 @@
+# Hosted migration connection inspection — 10 October 2026
+
+GitHub staging DIRECT_URL secret presence was verified at 15:02 SAST, with all three independently bound identity variables and exact candidate branch restriction. Secret value was neither viewed nor logged.
+
+Manual workflow run [38054320713](https://github.com/perushen/nowww-enterprise/actions/runs/38054320713), source `a86c6fad9346508020bf77127640f873e411405d`, target staging, mode status, blank deploy confirmation: request validation job 114219555046 passed; database job 114219581057 failed with fixed generic inspection message. No applied/pending result was produced. No Prisma deploy/schema mutation occurred; no credential success, TLS root cause or wrong-password diagnosis is inferred.
+
+Small diagnostic change: `scripts/migration-safety.mjs` exports fixed allowlisted categories for authentication/permissions/DNS/network/TLS/timeout/query-cancellation; `scripts/migration-runner.mts` uses it for unexpected inspection exceptions. Unknown or hostile codes/messages/causes remain generic; getters are not invoked and malformed proxies fail closed. Provider code/message/stack/detail/URI/password are never interpolated. Code-free pg timeouts use exact equality only. Strict certificate validation and all SQL/workflow/target identity rules are unchanged.
+
+Local owner and independent reviewer each ran 49/49 migration safety tests, zero failures/skips; scoped strict TypeScript and ESLint passed. Final text correction changes 'staging' to 'configured' credentials because the runner supports both targets. Full new-source CI and hosted classified retry are pending at publication. Prior f1 full CI evidence remains historical, not verification of this new source. No deploy, live charge, customer message, production change or TRL certification occurred. NO-GO remains.

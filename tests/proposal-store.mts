@@ -16,6 +16,9 @@ process.env.STRIPE_SECRET_KEY = "sk_test_stub";
 type Row = Record<string, unknown>;
 
 const CUSTOMER = "usr-p71mv4";
+const MERCHANT = "synthetic-proposal-test-owner";
+const PICKUP = { address: "Synthetic reviewed shop door", lat: -30.2, lng: 30.8 };
+const pickupLocks: string[] = [];
 
 let vendors: Record<string, Row> = {};
 let bookings: Record<string, Row> = {};
@@ -24,6 +27,7 @@ let stripeSessions = 0;
 
 const users: Record<string, Row> = {
   [CUSTOMER]: { id: CUSTOMER, email: "buyer-p71@test.invalid", name: "Buyer", phone: "+27829930003", role: "USER" },
+  [MERCHANT]: { id: MERCHANT, email: "merchant@test.invalid", name: "Synthetic merchant", phone: "+27829930004", role: "VENDOR", address: PICKUP },
 };
 
 Object.assign(globalThis, {
@@ -56,6 +60,15 @@ Object.assign(globalThis, {
     checkout: { sessions: { create: async () => { stripeSessions++; return { id: "cs_test", url: "https://stripe.invalid/pay" }; } } },
   },
 });
+const db = (globalThis as unknown as { prisma: Row }).prisma;
+db.$queryRaw = async (query: TemplateStringsArray | { strings: string[] }) => {
+  const sql = (Array.isArray(query) ? query : (query as { strings: string[] }).strings).join("?");
+  if (sql.includes("RateLimitCounter")) return [{ count: 1, windowEnd: new Date(Date.now() + 60000) }];
+  assert.match(sql, /(?:Vendor|User).*FOR SHARE/);
+  pickupLocks.push(sql);
+  return [];
+};
+db.$transaction = async (fn: (tx: Row) => Promise<unknown>) => fn(db);
 
 const { resetRateLimits } = await import("../lib/rate-limit");
 const checkout = await import("../app/api/checkout/route");
@@ -63,19 +76,21 @@ const payments = await import("../lib/payments");
 
 function seed(proposalOnly: boolean) {
   vendors = {
-    v1: { id: "v1", businessName: "FreshStop at Astron Umkomaas", proposalOnly, approvalStatus: "APPROVED" },
+    v1: { id: "v1", userId: MERCHANT, businessName: "FreshStop at Astron Umkomaas", proposalOnly, approvalStatus: "APPROVED", pickupVerified: true },
   };
   bookings = {
     b1: {
       id: "b1", userId: CUSTOMER, vendorId: "v1", type: "GROCERY", status: "PENDING",
       paymentStatus: "UNPAID", totalCents: 8700, total: 87, currency: "zar",
       dispatchReady: true, fulfillment: "delivery", aiAgentLog: {},
+      pickup: PICKUP,
       // createStripeCheckout reads the buyer off the booking.
       user: users[CUSTOMER],
     },
   };
   ledgerWrites = [];
   stripeSessions = 0;
+  pickupLocks.length = 0;
   resetRateLimits();
 }
 
@@ -119,7 +134,21 @@ test("proposal settlement is refused against a trading merchant", async () => {
 
 test("a trading merchant is unaffected and still reaches the provider", async () => {
   seed(false);
-  const payload = await (await checkout.POST(req("stripe"))).json();
+  const response = await checkout.POST(req("stripe"));
+  assert.equal(response.status, 200);
+  const payload = await response.json();
   assert.equal(payload.mode, "stripe");
   assert.equal(stripeSessions, 1, "a real merchant must still be able to take money");
+  assert.ok(pickupLocks.some(sql => /Vendor.*FOR SHARE/.test(sql)));
+  assert.ok(pickupLocks.some(sql => /User.*FOR SHARE/.test(sql)));
 });
+test("an approved trading merchant with an unverified delivery pin cannot open a payment", async () => {
+  seed(false);
+  vendors.v1.pickupVerified = false;
+  const response = await checkout.POST(req("stripe"));
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).error, /pickup point needs verification/);
+  assert.equal(stripeSessions, 0);
+  assert.equal(bookings.b1.paymentStatus, "UNPAID");
+});
+

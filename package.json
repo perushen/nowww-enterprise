@@ -30,6 +30,8 @@
     "verify:all": "bash scripts/local-postgres.sh all",
     "pilot:ready": "npx tsx scripts/pilot-ready.ts",
     "pilot:preflight": "node --import tsx scripts/pilot-preflight.mts",
+    "demo:acceptance": "node --import tsx scripts/demo-acceptance.mts",
+    "demo:prepare": "node --import tsx scripts/prepare-demo.mts",
     "ci": "npm run typecheck && npm run typecheck:mobile && npm run lint && npm test && npm run build",
     "mobile": "npm --prefix mobile start",
     "mobile:android": "npm --prefix mobile run android",
@@ -56,7 +58,7 @@
     "framer-motion": "^12.42.2",
     "lucide-react": "^1.24.0",
     "mapbox-gl": "^3.26.0",
-    "next": "16.2.10",
+    "next": "16.4.0",
     "pg": "^8.22.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -72,10 +74,11 @@
     "@types/react-dom": "^19",
     "dotenv": "^17.4.2",
     "eslint": "^9",
-    "eslint-config-next": "16.2.10",
+    "eslint-config-next": "16.4.0",
     "prisma": "^7.8.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.0",
     "typescript": "^5"
   }
 }
+

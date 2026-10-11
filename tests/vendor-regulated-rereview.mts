@@ -15,7 +15,15 @@ type Row = Record<string, unknown>;
 const owner = { id: "merchant", role: "VENDOR", name: "M", email: "m@test.invalid", phone: "+27821111111", supabaseId: null, address: { city: "Umkomaas" } };
 let vendor: Row;
 let saved: Row = {};
-const specific: Record<string, Row> = {
+const locks: string[] = [];
+const specific: Row = {
+  $queryRaw: async (query: { strings: string[]; values: unknown[] }) => {
+    const sql = query.strings.join("?");
+    assert.match(sql, /(?:Vendor|User).*FOR UPDATE/);
+    assert.deepEqual(query.values, [owner.id]);
+    locks.push(sql);
+    return [];
+  },
   user: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === owner.id ? owner : null), update: async () => owner, findMany: async () => [] },
   vendor: {
     findUnique: async () => ({ ...vendor, user: owner }),
@@ -32,6 +40,8 @@ const patch = (body: unknown) => profile.PATCH(new Request("https://nowww.invali
 }));
 
 test("an approved store adding liquor goes back for review", async () => {
+  locks.length = 0;
+  saved = {};
   vendor = { id: "store", businessName: "Corner Store", services: ["GROCERY"], approvalStatus: "APPROVED", pickupVerified: true, proposalOnly: false };
   const res = await patch({ services: ["GROCERY", "LIQUOR"] });
   assert.equal(res.status, 200);
@@ -39,16 +49,21 @@ test("an approved store adding liquor goes back for review", async () => {
   assert.equal(saved.approvedById, null);
   assert.match(String(saved.approvalNote), /liquor/);
   assert.match((await res.json()).notice, /review/);
+  assert.match(locks[0], /Vendor.*FOR UPDATE/);
+  assert.match(locks[1], /User.*FOR UPDATE/);
 });
 
 test("an approved store adding an ordinary service stays approved", async () => {
+  saved = {};
   vendor = { id: "store", businessName: "Corner Store", services: ["GROCERY"], approvalStatus: "APPROVED", pickupVerified: true, proposalOnly: false };
-  await patch({ services: ["GROCERY", "BEAUTY"] });
+  assert.equal((await patch({ services: ["GROCERY", "BEAUTY"] })).status, 200);
   assert.equal(saved.approvalStatus, undefined);
 });
 
 test("a store that already sells pharmacy is not sent back for keeping it", async () => {
+  saved = {};
   vendor = { id: "store", businessName: "Corner Store", services: ["PHARMACY"], approvalStatus: "APPROVED", pickupVerified: true, proposalOnly: false };
-  await patch({ services: ["PHARMACY", "GROCERY"] });
+  assert.equal((await patch({ services: ["PHARMACY", "GROCERY"] })).status, 200);
   assert.equal(saved.approvalStatus, undefined);
 });
+

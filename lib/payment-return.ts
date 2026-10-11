@@ -25,7 +25,7 @@
 
 export type PaymentReturn =
   | { status: "checking" }
-  | { status: "paid" | "pending" | "failed"; id?: string; testMode: boolean }
+  | { status: "paid" | "pending" | "failed" | "refunded"; id?: string; testMode: boolean }
   | { status: "unverified" }
   | { status: "offline" };
 
@@ -85,10 +85,11 @@ export async function checkPayment(params: ReturnParams, fetcher: Fetcher): Prom
 
   const fromProvider = Boolean(params.reference || params.sessionId);
   const paid = fromProvider ? data.paymentStatus === "paid" : data.booking?.paymentStatus === "PAID";
+  const refunded = fromProvider ? data.paymentStatus === "refunded" : data.booking?.paymentStatus === "REFUNDED";
   const failed = fromProvider ? data.paymentStatus === "failed" : data.booking?.paymentStatus === "FAILED";
   const id = data.bookingId || data.booking?.id;
   return {
-    status: paid ? "paid" : failed ? "failed" : "pending",
+    status: refunded ? "refunded" : paid ? "paid" : failed ? "failed" : "pending",
     ...(typeof id === "string" ? { id } : {}),
     testMode: fromProvider ? data.testMode === true : data.booking?.aiAgentLog?.testMode === true,
   };

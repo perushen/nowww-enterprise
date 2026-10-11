@@ -1,3 +1,4 @@
+import { halalEvidence } from "./helpers/catalogue-evidence";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -12,7 +13,7 @@ const { readMealRequest, readMealFollowUp, buildMealPlan, buildListPlan, readSho
 let n = 0;
 const p = (name: string, priceCents: number, vendorId = "butcher", over: Record<string, unknown> = {}) => ({
   id: `p${n++}`, name, priceCents, vendorId, merchant: vendorId === "butcher" ? "Test Butchery" : vendorId === "grocer" ? "Test Grocer" : "Test Bakery",
-  category: "Grocery", proposalOnly: false, priceConfirmed: true, ...over,
+  category: "Grocery", proposalOnly: false, priceConfirmed: true, ...(/\bhal+a+l\b/i.test(name) ? { dietaryEvidence: halalEvidence } : {}), ...over,
 });
 
 const catalogue = [
@@ -40,6 +41,86 @@ const catalogue = [
   p("Preview-only lamb chops 1kg", 100, "preview", { proposalOnly: true }),
 ];
 
+test("owned rice and oil remain in recipe instructions but are excluded from purchase requirements", () => {
+  const request = readMealRequest("Get me everything for a mutton curry for eight people, but I already have rice and oil")!;
+  const plan = buildMealPlan(request, [...catalogue, p("Rice 2kg", 3999, "grocer")]);
+  const requirements = [...plan.missing.map(item => item.item), ...plan.stores.flatMap(store => store.items.map(item => item.for))];
+  assert.equal(plan.people, 8);
+  assert.ok(!requirements.includes("Rice"));
+  assert.ok(!requirements.includes("Cooking oil"));
+  assert.ok(requirements.includes("Potatoes"));
+  assert.match(plan.notes.join(" "), /already have.*cooking oil.*rice/i);
+  assert.match(plan.method!, /rice|oil/i);
+});
+
+test("owned pantry ingredients survive serving changes and are reset for a new recipe", () => {
+  const history = ["mutton curry for 8", "but I already have rice and oil"];
+  const request = readMealFollowUp("make it for 10", history)!;
+  assert.equal(request.people, 10);
+  const plan = buildMealPlan(request, []);
+  assert.ok(!plan.missing.some(item => ["Rice", "Cooking oil"].includes(item.item)));
+  assert.match(plan.notes.join(" "), /enough for 10/);
+  assert.ok(buildMealPlan(readMealRequest("mutton curry for 4")!, []).missing.some(item => item.item === "Rice"));
+});
+
+test("owned ingredient phrases do not discard a different ingredient or a partial quantity", () => {
+  for (const owned of ["tomato paste", "ginger", "100g rice", "no rice"]) {
+    const plan = buildMealPlan(readMealRequest(`mutton curry for 8, I already have ${owned}`)!, []);
+    assert.ok(plan.missing.some(item => item.item === "Tomatoes"));
+    assert.ok(plan.missing.some(item => item.item === "Ginger and garlic"));
+    assert.ok(plan.missing.some(item => item.item === "Rice"));
+  }
+  const negative = buildMealPlan(readMealRequest("mutton curry for 8, I don't already have rice")!, []);
+  assert.ok(negative.missing.some(item => item.item === "Rice"));
+  const more = buildMealPlan(readMealRequest("mutton curry for 8, I already have rice and oil but buy potatoes")!, []);
+  assert.ok(more.missing.some(item => item.item === "Potatoes"));
+});
+
+test("unsupported headcounts never become silently reduced or rounded baskets", () => {
+  for (const count of ["100", "1000", "0", "-2", "6.5", "1,000", "fourteen people", "six or eight"]) {
+    const request = readMealRequest(`mutton curry for ${count}`)!;
+    assert.ok(request, count);
+    const plan = buildMealPlan(request, catalogue);
+    assert.match(plan.constraintIssue!, /whole number from 1 to 60/, count);
+    assert.deepEqual(plan.stores, []);
+    assert.deepEqual(plan.recipes, []);
+  }
+  assert.ok(buildMealPlan(readMealRequest("braai for thirteen")!, catalogue).constraintIssue);
+  for (const count of ["2 families", "twenty five people", "one hundred people", "7 days"]) {
+    assert.ok(buildMealPlan(readMealRequest(`braai for ${count}`)!, catalogue).constraintIssue, count);
+  }
+  assert.ok(buildMealPlan(readMealFollowUp("actually make it for six or eight", ["braai for 4"])!, catalogue).constraintIssue);
+  const follow = readMealFollowUp("make it for 100", ["braai for 8"])!;
+  assert.equal(follow.people, 100);
+  assert.ok(buildMealPlan(follow, catalogue).constraintIssue);
+  const corrected = readMealFollowUp("make it for 12", ["braai for 100"])!;
+  assert.equal(corrected.people, 12);
+  assert.equal(buildMealPlan(corrected, catalogue).constraintIssue, undefined);
+});
+
+test("untranslated serving phrases need clarification while a genuine default is disclosed", () => {
+  const af = buildMealPlan(readMealRequest("Ek soek alles vir n braai vir tien mense")!, catalogue);
+  assert.match(af.constraintIssue!, /confirm the number/);
+  assert.deepEqual(af.stores, []);
+  const normal = buildMealPlan(readMealRequest("braai tonight")!, catalogue);
+  assert.equal(normal.people, 4);
+  assert.match(normal.notes.join(" "), /assumed four people/);
+});
+
+test("Unicode and slash serving ranges require clarification without treating a cooking time as a range", () => {
+  for (const range of ["8–12", "8—12", "8/12", "8 / 12", "eight–twelve"]) {
+    const request = readMealRequest(`mutton curry for ${range} people`)!;
+    const plan = buildMealPlan(request, catalogue);
+    assert.match(plan.constraintIssue!, /confirm the number/, range);
+    assert.deepEqual(plan.stores, []);
+    const followUp = buildMealPlan(readMealFollowUp(`make it for ${range} people`, ["mutton curry for 4"])!, catalogue);
+    assert.match(followUp.constraintIssue!, /confirm the number/, range);
+  }
+  const valid = buildMealPlan(readMealRequest("mutton curry for 8 people at 12:00")!, catalogue);
+  assert.equal(valid.people, 8);
+  assert.equal(valid.constraintIssue, undefined);
+});
+
 test("the customer's words are read: the meal, how many, halaal, dessert", () => {
   const braai = readMealRequest("braai for 10, halal, need dessert and everything that goes with it")!;
   assert.equal(braai.recipe.id, "braai");
@@ -57,7 +138,7 @@ test("the customer's words are read: the meal, how many, halaal, dessert", () =>
   assert.equal(readMealRequest("braai tonight")!.people, 4, "no number given should fall back to a small family, not one");
 });
 
-test("halaal: only meat the store names halaal is offered, the rest is said to be unverified, never swapped in", () => {
+test("halaal: only meat with reviewed product evidence is offered, the rest is said to be unverified, never swapped in", () => {
   const plan = buildMealPlan(readMealRequest("braai for 10 halal")!, catalogue);
   const all = plan.stores.flatMap((s) => s.items);
   const meat = all.filter((i) => ["Boerewors", "Lamb chops", "Chicken pieces"].includes(i.for));
@@ -65,7 +146,7 @@ test("halaal: only meat the store names halaal is offered, the rest is said to b
   assert.ok(meat.every((i) => i.halaalNamed), "halaal meat was not marked as the store's own claim");
   const chicken = plan.missing.find((m) => m.item === "Chicken pieces");
   assert.equal(chicken?.reason, "halaal_unverified", "chicken with no halaal claim should be missing, not swapped");
-  assert.match(plan.notes.join(" "), /can't check halaal certificates/);
+  assert.match(plan.notes.join(" "), /product-specific halaal evidence/);
 });
 
 test("quantities scale with the people and the pack size", () => {

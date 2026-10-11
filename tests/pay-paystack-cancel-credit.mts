@@ -50,7 +50,7 @@ function matches(row: Row, where: Row): boolean {
 const db: Row = {
   booking: {
     findUnique: async () => {
-      const copy = structuredClone(booking);
+      const copy = { ...structuredClone(booking), paystackAttempt: structuredClone(attempt) };
       const hook = afterFirstRead;
       afterFirstRead = null;
       hook?.();
@@ -78,6 +78,7 @@ const db: Row = {
     },
   },
   paymentEvent: {
+    findUnique: async ({ where }: { where: Row }) => paymentEvents.find(e => e.providerEventId === where.providerEventId) ?? null,
     upsert: async ({ where, create, update }: { where: Row; create: Row; update: Row }) => {
       const old = paymentEvents.find((e) => e.providerEventId === where.providerEventId);
       if (old) Object.assign(old, update); else paymentEvents.push({ ...create });
@@ -92,6 +93,7 @@ const db: Row = {
   pushDevice: { findMany: async () => [] },
   driver: { findMany: async () => [] },
 };
+db.$queryRaw = async () => [{paymentStatus:booking.paymentStatus}];
 db.$transaction = async (fn: (tx: Row) => unknown) => fn(db);
 Object.assign(globalThis, { prisma: db });
 
@@ -145,7 +147,7 @@ test("paid after cancellation with credit applied: the amount paid is refunded, 
   cancelUnpaidWithCredit();
 
   const result = await payments.confirmPaystackPayment(transaction.reference);
-  assert.equal(result.paymentStatus, "paid");
+  assert.equal(result.paymentStatus, "refunded");
   assert.equal(refundPosts().length, 1);
   assert.equal(refundPosts()[0].body?.amount, 20_000, "exactly what the customer paid goes back");
   assert.equal(booking.status, "CANCELLED", "never reopened for fulfilment");

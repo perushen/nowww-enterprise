@@ -1,6 +1,7 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { hasSupabase } from "@/lib/env";
+import { publicSupabaseConfig, authFetch } from "@/lib/supabase/config";
 
 /**
  * The private bucket an applicant's documents live in, reached as the applicant.
@@ -64,14 +65,13 @@ const globalForStorage = globalThis as unknown as {
  * second case every Expo build would be told its own documents do not exist.
  */
 export async function supabaseForCaller(req: Request) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-  if (!url || !anon) throw new StorageError("Document upload is not configured on this deployment.", 503);
+  const config = publicSupabaseConfig();
+  if (!config) throw new StorageError("Document upload is not configured on this deployment.", 503);
 
   const header = req.headers.get("authorization");
   if (header?.toLowerCase().startsWith("bearer ")) {
-    return createSupabaseClient(url, anon, {
-      global: { headers: { Authorization: header } },
+    return createSupabaseClient(config.url, config.key, {
+      global: { headers: { Authorization: header }, fetch: authFetch },
       auth: { persistSession: false, autoRefreshToken: false },
     });
   }

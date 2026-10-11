@@ -9,6 +9,7 @@ import { readVehicleIdentity, vehicleChanged } from "@/lib/vehicle";
 
 import { enforceShared } from "@/lib/rate-limit-store";
 import type { Prisma, Role, ServiceType } from "@prisma/client";
+import { readOnboardingUser } from "@/lib/merchant-pickup";
 export const runtime="nodejs";
 export async function POST(req:Request){
  // Anonymous, so counted by forwarded address. Sign-up sends verification mail
@@ -47,7 +48,7 @@ export async function POST(req:Request){
    }
  }
  const result=await prisma.$transaction(async tx=>{
-   const existing=await tx.user.findUnique({where:{email}});
+   const existing=await readOnboardingUser(tx,email);
    if(existing&&(!supabaseId||existing.supabaseId!==supabaseId||(existing.role!=="USER"&&existing.role!==role)))throw new Error("Account exists; use the original sign-in method and account type");
    const now=new Date().toISOString();
    const previous=existing?.address&&typeof existing.address==="object"&&!Array.isArray(existing.address)?existing.address:{};
@@ -82,3 +83,4 @@ export async function POST(req:Request){
  return NextResponse.json({ok:true,...result,onboarded:true},{status:201});
  }catch(e){return NextResponse.json({error:(e as {code?:string}).code==="P2002"?"An account already uses those contact details":"Could not finish onboarding. Check your account details and try again."},{status:409});}
 }
+

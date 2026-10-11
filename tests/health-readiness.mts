@@ -33,7 +33,7 @@ Object.assign(globalThis, {
     $queryRaw: async () => [{ one: 1 }],
     opsHeartbeat: {
       findUnique: async ({ where }: { where: { name: string } }) =>
-        where.name === "recovery" ? heartbeat : webhookReceipt,
+        where.name === "recovery" ? heartbeat : webhookReceipt?.name === where.name ? webhookReceipt : null,
     },
   },
 });
@@ -269,7 +269,7 @@ test("a deployment no webhook has ever reached is blocking, flag or no flag", as
 });
 
 test("one signed webhook clears it, with no flag set at all", async () => {
-  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  webhookReceipt = { name: "webhook:paystack:live", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
   try {
     const e = await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined });
     assert.equal(e.blocking.some((g) => /webhook/i.test(g)), false, e.blocking.join(" | "));
@@ -293,7 +293,7 @@ test("the flag still overrides, because a deployment can be right before its fir
 });
 
 test("an override cannot hide a real signed webhook's timestamp", async () => {
-  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  webhookReceipt = { name: "webhook:paystack:live", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
   try {
     const body = await readFull(CLEAN);
     const evidence = body.enterprise as { paystackWebhookProven: boolean; paystackWebhookLastAt: string | null };
@@ -313,7 +313,7 @@ test("the webhook field pilot-ready reads agrees with the blocking list", async 
   type Ent = { paymentWebhookConfigured: boolean; blocking: string[] };
   const webhookBlocked = (e: Ent) => e.blocking.some((g) => /webhook/i.test(g));
 
-  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  webhookReceipt = { name: "webhook:paystack:live", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
   try {
     const e = (await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined })) as unknown as Ent;
     assert.equal(webhookBlocked(e), false);
@@ -363,4 +363,57 @@ test("a missing quote-signing secret is blocking: no basket can be priced withou
   }
   const ok = await read(CLEAN);
   assert.equal(ok.blocking.some((g) => /NOAH_QUOTE_SECRET/.test(g)), false);
+});
+
+test("a generic signed event establishes reachability without proving matched payment", async () => {
+  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "unknown.event" } };
+  try {
+    const body = await readFull(CLEAN);
+    const e = body.enterprise as { paystackWebhookProven: boolean; paystackWebhookMode: string | null; paystackWebhookReachableLastAt: string | null };
+    assert.equal(e.paystackWebhookProven, false); assert.equal(e.paystackWebhookMode, null);
+    assert.equal(e.paystackWebhookReachableLastAt, webhookReceipt.ranAt.toISOString());
+  } finally { webhookReceipt = null; }
+});
+test("a test-mode matched event cannot prove a live deployment", async () => {
+  webhookReceipt = { name: "webhook:paystack:test", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  try {
+    const body = await readFull(CLEAN);
+    assert.equal((body.enterprise as { paystackWebhookProven: boolean }).paystackWebhookProven, false);
+  } finally { webhookReceipt = null; }
+});
+test("recovery that misses three five-minute runs is stalled in health itself", async () => {
+  heartbeat = { name: "recovery", ranAt: new Date(Date.now() - 20 * 60_000), detail: null };
+  try {
+    const body = await readFull(CLEAN);
+    assert.equal((body.pilot as { recoverySweep: { stalled: boolean } }).recoverySweep.stalled, true);
+    assert.equal((body.enterprise as { ready: boolean }).ready, false);
+  } finally { heartbeat = { name: "recovery", ranAt: new Date(), detail: null }; }
+});
+
+test("database failure blocks readiness even when the credential is configured", async () => {
+  const db = (globalThis as unknown as { prisma: { $queryRaw: unknown } }).prisma;
+  const original = db.$queryRaw;
+  db.$queryRaw = async () => { throw new Error("database unavailable"); };
+  try {
+    const body = await readFull({ ...CLEAN, DATABASE_URL: "configured-synthetic-url" });
+    const e = body.enterprise as { ready: boolean; blocking: string[] };
+    assert.equal(e.ready, false);
+    assert.ok(e.blocking.some(g => /Database unavailable/.test(g)));
+    const items = (body.milestones as { items: { id: string; status: string }[] }).items;
+    assert.equal(items.find(m => m.id === "prisma")?.status, "blocked");
+  } finally { db.$queryRaw = original; }
+});
+
+test("hosted authentication cannot be reported configuration-clean when public credentials are absent", async () => {
+  const e = await read({ ...CLEAN, VERCEL_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: undefined,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: undefined });
+  assert.equal(e.ready, false);
+  assert.ok(e.blocking.some(g => /Hosted sign-in is not configured/.test(g)));
+});
+
+test("health records exact valid platform source without certifying a release", async () => {
+  const sha = "a".repeat(40);
+  const body = await readFull({ ...CLEAN, VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: sha });
+  assert.deepEqual(body.deployment, { environment: "production", buildSha: sha });
+  assert.notEqual((body.enterprise as { readinessStatus: string }).readinessStatus, "PILOT_READY");
 });

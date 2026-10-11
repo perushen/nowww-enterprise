@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { appUrl, hasStripe, hasPaystack, paymentProvider } from "@/lib/env";
 import { logError } from "@/lib/observability";
+import { assertCheckoutPickup, lockMerchantPickup } from "@/lib/merchant-pickup";
 
 export type PaymentProvider = "stripe" | "paystack" | "demo" | "auto";
 
@@ -59,7 +60,15 @@ export async function markBookingPaid(opts: {
       : null;
     if (!vendor?.proposalOnly) throw new Error("Proposal settlement is only available to a proposal merchant");
   }
-  if (["PAID", "REFUNDED"].includes(booking.paymentStatus)) return booking;
+  if (["PAID", "REFUNDED"].includes(booking.paymentStatus)) {
+    // A payment-state commit may outlive a crashed ledger/fanout. Repair only
+    // idempotent accounting here; never duplicate customer notifications.
+    if (opts.mode !== "proposal") {
+      const { postSettlement } = await import("@/lib/ledger");
+      await postSettlement(booking.id);
+    }
+    return booking;
+  }
 
   const result = await prisma.booking.updateMany({
     where: { id: opts.bookingId, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] } },
@@ -90,10 +99,17 @@ export async function markBookingPaid(opts: {
   });
 
   const updated = await prisma.booking.findUnique({ where: { id: opts.bookingId } });
-  if (!updated || result.count === 0) return updated;
+  if (!updated) return null;
+  if (result.count === 0) {
+    if (opts.mode !== "proposal" && ["PAID", "REFUNDED"].includes(updated.paymentStatus)) {
+      const { postSettlement } = await import("@/lib/ledger");
+      await postSettlement(updated.id);
+    }
+    return updated;
+  }
 
-  // Money arrived, so it must be accounted for. A ledger failure is logged and
-  // surfaced by reconciliation rather than allowed to undo a real payment.
+  // Money arrived, so it must be accounted for. Preserve the real payment fact
+  // if accounting fails, but return a retryable error so the replay repairs it.
   //
   // A proposal is the exception: no card was charged, nothing is owed to a
   // merchant or a driver, and posting it would put invented money in the books.
@@ -103,6 +119,9 @@ export async function markBookingPaid(opts: {
       await postSettlement(updated.id);
     } catch (e) {
       logError("[markBookingPaid.ledger]", e);
+      // PAID records the real provider fact; retry must repair the ledger before
+      // the callback/webhook can claim successful reconciliation.
+      throw e;
     }
   }
 
@@ -241,6 +260,7 @@ export async function createStripeCheckout(bookingId: string) {
   if (["CANCELLED", "COMPLETED"].includes(booking.status) || booking.paymentStatus === "REFUNDED") throw new Error("Order is closed");
 
   if (booking.vendorId && (!booking.vendor || booking.vendor.proposalOnly || booking.vendor.approvalStatus !== "APPROVED")) throw new Error("This merchant cannot accept payments yet.");
+  await assertCheckoutPickup(booking);
   if (booking.paymentProvider === "paystack") throw new Error("This order uses Paystack.");
   const stripe = getStripe();
   // What is due, not what the order is worth: reward credit the platform funded is
@@ -269,6 +289,7 @@ export async function createStripeCheckout(bookingId: string) {
           existing.metadata?.bookingId !== booking.id || existing.metadata?.userId !== booking.userId) {
         throw new PaymentMismatchError("Existing checkout does not match the booking. Contact support.");
       }
+      await assertCheckoutPickup(booking);
       return { session: existing, reused: true as const };
     }
     if (existing.status !== "expired") {
@@ -278,7 +299,7 @@ export async function createStripeCheckout(bookingId: string) {
 
   // Claim the provider before contacting it. Paystack uses the reciprocal
   // conditional claim, so concurrent requests cannot open two chargeable sessions.
-  const claimed = await prisma.booking.updateMany({
+  const claim = (tx: Pick<typeof prisma, "booking">) => tx.booking.updateMany({
     where: {
       id: booking.id,
       status: { notIn: ["CANCELLED", "COMPLETED"] },
@@ -292,6 +313,11 @@ export async function createStripeCheckout(bookingId: string) {
     },
     data: { paymentProvider: "stripe", paymentStatus: "PENDING" },
   });
+  const claimed = booking.vendorId && booking.fulfillment === "delivery"
+    ? await prisma.$transaction(async tx => {
+      await lockMerchantPickup(tx, booking.vendorId!, booking.pickup);
+      return claim(tx);
+    }) : await claim(prisma);
   if (!claimed.count) throw new Error("Order changed. Refresh before paying.");
 
   const session = await stripe.checkout.sessions.create({
@@ -353,6 +379,15 @@ export async function createStripeCheckout(bookingId: string) {
       logError("[createStripeCheckout.expire]", e);
     }
     throw new Error("This order changed while checkout was opening, so nothing was charged. Refresh your order before paying.");
+  }
+
+  try { await assertCheckoutPickup(booking); }
+  catch (error) {
+    // A move while the provider was opening the page must never hand a new link
+    // to the customer. Keep the durable session reference for reconciliation.
+    try { await stripe.checkout.sessions.expire(session.id); }
+    catch (expireError) { logError("[createStripeCheckout.pickupExpire]", expireError); }
+    throw error;
   }
 
   const { recordBookingEvent } = await import("@/lib/booking-events");
@@ -669,3 +704,4 @@ export async function validatePaidSession(session: Stripe.Checkout.Session, book
   }
   return booking;
 }
+

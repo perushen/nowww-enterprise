@@ -88,6 +88,12 @@ Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).pri
   bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
   ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
 });
+const fake = (globalThis as unknown as { prisma: Record<string, unknown> }).prisma;
+fake.$queryRaw = async (sql: TemplateStringsArray, id: string) => {
+  assert.match(sql.join("?"), /FOR UPDATE/);
+  return !bookingMissing && id === bookingRow.id ? [{ paymentStatus: bookingRow.paymentStatus }] : [];
+};
+fake.$transaction = async (fn: (tx: typeof fake) => Promise<unknown>) => fn(fake);
 const payments = await import("../lib/payments");
 
 const paidSession = (patch: Row = {}) => ({

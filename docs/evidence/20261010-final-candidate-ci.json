@@ -1,0 +1,60 @@
+{
+  "sourceSha": "f1a13519515ec2c05baee5047125cac2d2be4098",
+  "treeSha": "2e8b4def21e676abe8a9ed9acb9e807a5313cecb",
+  "runId": 38042839420,
+  "runUrl": "https://github.com/perushen/nowww-enterprise/actions/runs/38042839420",
+  "conclusion": "success",
+  "completedAt": "2026-10-10T09:55:08Z",
+  "checkoutMerge": "d76f4907e3f5f6fe4e05235e1a1c26fbc483e4de",
+  "parents": [
+    "a29c07e0329371ffe7b92a36780cc0a9fb4ba196",
+    "f1a13519515ec2c05baee5047125cac2d2be4098"
+  ],
+  "sameSourceTree": true,
+  "jobs": {
+    "web": {
+      "id": 114186362944,
+      "tests": 1565,
+      "pass": 1565,
+      "fail": 0,
+      "skip": 0,
+      "typecheck": "passed",
+      "build": "passed",
+      "lintErrors": 0,
+      "lintExistingWarnings": 3
+    },
+    "database": {
+      "id": 114186362979,
+      "tests": 82,
+      "pass": 82,
+      "fail": 0,
+      "skip": 0,
+      "additionalChecks": [
+        107,
+        42,
+        32,
+        22,
+        14
+      ],
+      "freshMigrations": 35,
+      "baseUpgrade": "33 to 35",
+      "schemaAgreement": "passed",
+      "newMerchantTests": 4,
+      "newPolicyTests": 7
+    },
+    "mobile": {
+      "id": 114186363158,
+      "typecheck": "passed",
+      "screens": 18,
+      "screensPassed": 18,
+      "scope": "Expo Web Chromium; not native commerce",
+      "installAudit": {
+        "critical": 0,
+        "high": 22,
+        "moderate": 11
+      }
+    }
+  },
+  "evidenceBoundary": "Exact-source engineering verification. No hosted rehearsal, real provider/merchant/delivery evidence, security clearance, video or TRL certification. Documentation commits record this source rather than claiming new-tree CI.",
+  "releaseVerdict": "NO-GO \u2014 BLOCKERS REMAIN"
+}

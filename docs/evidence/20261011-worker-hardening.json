@@ -1,0 +1,45 @@
+{
+  "date": "2026-10-11",
+  "baselineSource": "93bbe157be99b1f14c57744d9f5abe3e22b37333",
+  "baselineCI": {
+    "run": 38083703121,
+    "web": "failed TypeScript",
+    "database": "passed",
+    "mobile": "passed"
+  },
+  "remediation": "readonly configuration map; strict scoped check includes actual Next global declarations",
+  "workerChanges": [
+    "public HTTPS origin validation",
+    "header newline rejection",
+    "response body redaction",
+    "temporary file cleanup",
+    "continue other workers after failure",
+    "explicit optional web scope; default channels unchanged"
+  ],
+  "checks": {
+    "focused": 58,
+    "passed": 58,
+    "failed": 0,
+    "skipped": 0,
+    "strictTypecheckIncludingNextGlobal": "passed",
+    "scopedLint": "passed",
+    "bashSyntax": "passed",
+    "fullNewSourceCI": "not run at commit creation; retrieve exact commit check before release"
+  },
+  "production": {
+    "recovery": "stale",
+    "push": "no recent heartbeat",
+    "foodloversPresent": false,
+    "otherProposalMerchantsStillVisible": true
+  },
+  "paystack": "external verification pending; untouched",
+  "operationsPerformed": {
+    "productionDeployment": false,
+    "databaseImport": false,
+    "schedulerActivation": false,
+    "cronCalls": false,
+    "payments": false,
+    "messages": false
+  },
+  "readiness": "NO-GO — release/access, real merchant data and lifecycle evidence outstanding"
+}

@@ -31,7 +31,7 @@ let driverQueryWhere: Row | null;
 function reset() {
   driverRow = {
     id: "general", userId: "driver", vehicle: "Toyota Corolla", rideProduct: "go",
-    status: "OFFLINE", approvalStatus: "SUBMITTED",
+    status: "OFFLINE", approvalStatus: "SUBMITTED", approvalUpdatedAt: new Date("2026-09-01"),
     currentLat: pickup.lat, currentLng: pickup.lng,
     locationUpdatedAt: new Date(), locationAccuracy: 10,
     plate: "CA123456", vehicleMake: "Toyota", vehicleModel: "Corolla", vehicleYear: 2019, vehicleColour: "White",
@@ -52,7 +52,7 @@ function reset() {
     },
   };
   vendorRow = {
-    id: "store", userId: "merchant", businessName: "Store", approvalStatus: "SUBMITTED",
+    id: "store", userId: "merchant", businessName: "Store", approvalStatus: "SUBMITTED", approvalUpdatedAt: new Date("2026-09-01"),
     user: {
       name: "Merchant", email: "merchant@test.invalid", phone: "+27821111113",
       address: { city: "Durban", onboarding: { submittedAt: "2026-09-01T00:00:00.000Z", declarations: { documents: { cipc: true, id: true, bank: false } } } },
@@ -89,6 +89,7 @@ Object.assign(globalThis, {
       findUnique: async () => structuredClone(vendorRow),
       findMany: async () => [structuredClone(vendorRow)],
       update: async ({ data }: { data: Row }) => { vendorUpdates.push(data); Object.assign(vendorRow, data); return vendorRow; },
+      updateMany: async ({ data }: { data: Row }) => { vendorUpdates.push(data); Object.assign(vendorRow, data); return { count: 1 }; },
       count: async () => 1,
     },
     booking: {
@@ -108,6 +109,8 @@ Object.assign(globalThis, {
 // are not asserting them, so they get inert stubs: without them the resilient
 // catch in the production code would fill the output with misleading errors.
 Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).prisma, {
+  actorApprovalDecision: { create: async () => ({ id: "approval-history" }) },
+  $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn((globalThis as unknown as { prisma: unknown }).prisma),
   bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
   ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
 });
@@ -425,7 +428,7 @@ test("an override with a reason goes through and is impossible to miss afterward
   }));
   assert.equal(res.status, 200);
   assert.equal(driverRow.approvalStatus, "APPROVED");
-  // There is no separate audit table for approvals, so the note is the trail.
+  // The current snapshot remains clear; append-only history has its own tests.
   const stored = String(driverRow.approvalNote);
   assert.ok(stored.startsWith(OVERRIDE_PREFIX), stored);
   assert.match(stored, /SA ID or passport/, "the note names what was missing");
@@ -441,16 +444,19 @@ test("a merchant is gated on the merchant checklist", async () => {
   assert.equal(vendorRow.approvalStatus, "SUBMITTED");
 });
 
-test("lifting a suspension does not demand a fresh upload", async () => {
+test("lifting a suspension rechecks current documents or requires an explicit override", async () => {
   reset();
-  // Reinstating restores an approval already made on whatever evidence existed
-  // then. Demanding documents to lift a suspension would make suspension a
-  // harsher act than it is meant to be.
+  // Mutable approval snapshots cannot prove a past approval. Missing documents
+  // require the same recorded exception as a first approval.
   Object.assign(driverRow, { approvalStatus: "SUSPENDED", status: "OFFLINE" });
   (driverRow.user as Row).documents = [];
   const res = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "reinstate" }));
-  assert.equal(res.status, 200);
+  assert.equal(res.status, 409);
+  assert.equal(driverRow.approvalStatus, "SUSPENDED");
+  const restored = await approvals.POST(req("operator", { actor: "DRIVER", id: "general", action: "reinstate", override: true, note: "Original evidence held securely at the pilot office" }));
+  assert.equal(restored.status, 200);
   assert.equal(driverRow.approvalStatus, "APPROVED");
+  assert.match(String(driverRow.approvalNote), /APPROVED WITHOUT DOCUMENTS/);
 });
 
 test("rejecting and suspending are never blocked by missing documents", async () => {

@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nextCartAddition, type CartItem } from "../lib/store";
+import { nextCartAddition, nextCartBatch, type CartItem } from "../lib/store";
 
 const milk = { id: "milk", name: "Milk", price: 20, vendor: "Same trading name", vendorId: "merchant-a", category: "GROCERY" };
 const existing: CartItem[] = [{ ...milk, qty: 2 }];
+
+test("a failed batch cannot leave the first ingredients added", () => {
+  const failed = nextCartBatch(existing, [{ ...milk, id: "bread" }, { ...milk, id: "wrong", vendorId: "merchant-b" }]);
+  assert.equal(failed.ok, false);
+  assert.equal(existing.length, 1);
+  const complete = nextCartBatch(existing, [{ ...milk, id: "bread" }, { ...milk, id: "rice", qty: 2 }]);
+  assert.equal(complete.ok, true);
+  if (complete.ok) assert.equal(complete.cart.length, 3);
+});
 
 test("new and same-merchant additions keep identity and quantities", () => {
   const first = nextCartAddition([], milk);

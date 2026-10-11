@@ -27,19 +27,15 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
     Object.fromEntries(plan.stores.flatMap((s) => s.items.map((i) => [i.productId, i.quantity]))));
   const [added, setAdded] = useState<Record<string, string>>({});
   const cart = useSession((s) => s.cart);
-  const addToCart = useSession((s) => s.addToCart);
-  const clearCart = useSession((s) => s.clearCart);
+  const addCartBatch = useSession((s) => s.addCartBatch);
 
   function put(store: MealPlan["stores"][number], replace = false) {
-    if (replace) clearCart();
     const items = store.items.filter((i) => (quantities[i.productId] ?? 0) > 0);
-    for (const item of items) {
-      const result = addToCart({
+    const result = addCartBatch(items.map(item => ({
         id: item.productId, name: item.name, price: item.unitCents / 100, qty: quantities[item.productId],
         vendor: store.merchant, vendorId: store.vendorId, category: item.category,
-      });
-      if (!result.ok) { setAdded((a) => ({ ...a, [store.vendorId]: `error:${result.message}` })); return; }
-    }
+      })), plan.constraints, replace);
+    if (!result.ok) { setAdded((a) => ({ ...a, [store.vendorId]: `error:${result.message}` })); return; }
     setAdded((a) => ({ ...a, [store.vendorId]: "ok" }));
   }
 
@@ -84,7 +80,7 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
                 <li key={item.productId}>
                   <div>
                     <b>{item.name}</b>
-                    <small>For {item.for.toLowerCase()} · you need {/\d\s*(kg|g|litres?)$/.test(item.need) ? "about " : ""}{item.need}{item.halaalNamed ? " · named halaal by the store" : ""}{!item.sized ? " · check pack size" : ""}{item.indicative ? " · price not confirmed" : ""}</small>
+                    <small>For {item.for.toLowerCase()} · you need {/\d\s*(kg|g|litres?)$/.test(item.need) ? "about " : ""}{item.need}{item.halaalNamed ? " · halaal evidence reviewed" : ""}{!item.sized ? " · check pack size" : ""}{item.indicative ? " · price not confirmed" : ""}</small>
                   </div>
                   <label>
                     <span className="sr-only">Quantity of {item.name}</span>
@@ -125,7 +121,7 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
       {required.length > 0 && (
         <div className="meal-plan-missing">
           <b>Not on NOWWW near you yet</b>
-          <ul>{required.map((m) => <li key={m.item}>{m.item} — about {m.need}{m.reason === "halaal_unverified" ? " (none listed as halaal)" : ""}</li>)}</ul>
+          <ul>{required.map((m) => <li key={m.item}>{m.item} — about {m.need}{m.reason === "halaal_unverified" ? " (current halaal evidence missing)" : m.reason === "dietary_unverified" ? " (dietary evidence missing)" : m.reason === "quantity_unavailable" ? " (enough packs aren’t available within this order’s limits)" : ""}</li>)}</ul>
         </div>
       )}
       {optional.length > 0 && <p className="meal-plan-sub">Also useful, not listed: {optional.map((m) => m.item.toLowerCase()).join(", ")}.</p>}

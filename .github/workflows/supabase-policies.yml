@@ -1,173 +1,80 @@
-# Apply the Supabase row-level security policies, deliberately.
-#
-# These live in supabase/migrations/ and have always been applied by hand in the
-# dashboard SQL editor, because this repository holds no credential for that
-# database. That is a bad place for a security change to live: nothing executes
-# it, nothing checks it afterwards, and it cannot be done at all from a device
-# that will not load a heavy editor. That is how 001 shipped with a recursion
-# that makes every non-admin profile read fail.
-#
-# This is the same shape as migrate.yml, and keeps its rules:
-#
-#   - It never runs on its own. A build, a merge and a deploy cannot reach it.
-#   - `mode=status` is read-only and prints what the database currently has.
-#   - `mode=apply` additionally needs a confirmation typed in full.
-#   - After applying it ASSERTS the outcome -- non-recursive policies, both
-#     helpers present, neither callable before sign-in -- and fails if any of
-#     that is untrue. Applying without checking is how the defect survived.
-#   - The credential lives in GitHub's secret store, scoped to the `production`
-#     environment, and is never printed. The log names the host only.
-
 name: Apply Supabase policies
 
 on:
   workflow_dispatch:
     inputs:
-      mode:
-        description: "status (read-only) or apply (runs the policy script)"
+      target:
+        description: Environment with independently configured database identity
+        type: choice
+        options: [staging, production]
+        default: staging
         required: true
-        default: status
+      mode:
+        description: Status is read-only; apply changes policies atomically
         type: choice
         options: [status, apply]
+        default: status
+        required: true
       confirm:
-        description: 'For apply, type exactly: apply the supabase policies'
-        required: false
+        description: 'For apply: type "apply the staging supabase policies" or "apply the production supabase policies"'
         type: string
+        default: ""
+
+permissions:
+  contents: read
 
 concurrency:
   group: supabase-policies
   cancel-in-progress: false
 
 jobs:
-  policies:
-    name: Supabase policies
+  validate:
+    name: Validate request without database credentials
     runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 10
-    env:
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    outputs:
+      target: ${{ steps.request.outputs.target }}
+      mode: ${{ steps.request.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate manual target and confirmation
+        id: request
+        run: node scripts/supabase-policy-safety.mjs
+        env:
+          INPUT_TARGET: ${{ inputs.target }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_CONFIRM: ${{ inputs.confirm }}
 
-      - name: Require the credential
-        run: |
-          if [ -z "${SUPABASE_DB_URL:-}" ]; then
-            echo "::error::No SUPABASE_DB_URL secret is available to this job. Add it to the repository's 'production' environment (Settings -> Environments -> production -> Add secret). Nothing was run."
-            exit 1
-          fi
-
-      # Supabase offers three connection strings and only two of them can run
-      # DDL. Transaction mode (port 6543) pools per statement, so it cannot hold
-      # the session a CREATE POLICY needs. This refuses it by name rather than
-      # letting psql fail halfway through a security change -- the same class of
-      # mistake as the Neon pooled endpoint in migrate.yml, which cost two runs.
-      - name: Name the target, and refuse a connection that cannot run DDL
-        run: |
-          set -euo pipefail
-          host=$(printf '%s' "$SUPABASE_DB_URL" | sed -E 's#^[a-z+]+://[^@]*@##; s#[:/].*$##')
-          port=$(printf '%s' "$SUPABASE_DB_URL" | sed -nE 's#^[a-z+]+://[^@]*@[^:/]+:([0-9]+).*$#\1#p')
-          echo "Host: $host"
-          echo "Port: ${port:-5432}"
-          if [ "${port:-5432}" = "6543" ]; then
-            echo "::error::That is Supabase's transaction-mode pooler (port 6543), which cannot run DDL. Copy the 'Session pooler' string (port 5432) or the direct connection instead, and update the secret. Nothing was run."
-            exit 1
-          fi
-          echo "### Target" >> "$GITHUB_STEP_SUMMARY"
-          echo "Host \`$host\`, port \`${port:-5432}\`." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: What the database has now, read-only
-        run: |
-          set -euo pipefail
-          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -At <<'SQL'
-          \echo '--- does the profiles table exist, and is row security on? ---'
-          select coalesce(
-            (select case when relrowsecurity then 'public.profiles: RLS enabled'
-                         else 'public.profiles: RLS DISABLED' end
-               from pg_class where oid = to_regclass('public.profiles')),
-            'public.profiles: table does not exist');
-          \echo '--- helper functions ---'
-          select 'is_admin: ' || coalesce(to_regprocedure('public.is_admin()')::text, 'missing');
-          select 'my_role: '  || coalesce(to_regprocedure('public.my_role()')::text, 'missing');
-          \echo '--- policies, and whether each one re-enters the table ---'
-          select polname || ' | ' ||
-                 case when coalesce(pg_get_expr(polqual, polrelid), '') ~ 'profiles'
-                        or coalesce(pg_get_expr(polwithcheck, polrelid), '') ~ 'profiles'
-                      then 'RECURSIVE (reads profiles from inside a profiles policy)'
-                      else 'ok' end
-            from pg_policy
-           where polrelid = to_regclass('public.profiles')
-           order by polname;
-          SQL
-
-      - name: Decide whether to apply
-        id: decide
-        run: |
-          set -euo pipefail
-          apply=no
-          reason="dispatched with mode=status, which is read-only"
-          if [ "${{ inputs.mode }}" = "apply" ]; then
-            if [ "${{ inputs.confirm }}" = "apply the supabase policies" ]; then
-              apply=yes
-              reason="dispatched with mode=apply and the typed confirmation"
-            else
-              echo "::error::mode=apply needs the confirmation typed exactly: apply the supabase policies"
-              exit 1
-            fi
-          fi
-          echo "apply=$apply" >> "$GITHUB_OUTPUT"
-          echo "$reason"
-          echo "### Decision: apply=$apply" >> "$GITHUB_STEP_SUMMARY"
-          echo "$reason" >> "$GITHUB_STEP_SUMMARY"
-
-      # The same file a person would paste, so this route and that one cannot
-      # drift apart. It is 001 followed by 002 and is safe to run twice.
-      - name: Apply the policy script
-        if: steps.decide.outputs.apply == 'yes'
-        run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/APPLY_IN_DASHBOARD.sql
-
-      # Applying is not the same as having worked, and neither is not applying.
-      #
-      # This runs in BOTH modes, because the check is entirely read-only and the
-      # question it answers -- are the policies correct right now -- is exactly
-      # what someone dispatching `status` wants to know. Printing the table's
-      # policies, as the step above does, cannot answer it: whether the helpers
-      # are still callable before sign-in is a grant, not a policy, and the first
-      # draft of 002 revoked from `anon` rather than PUBLIC, which revokes
-      # nothing. A database carrying that older draft looks perfectly correct in
-      # the listing above and is not.
-      #
-      # It fails the run only when we applied. In status mode it reports, because
-      # status is for looking.
-      - name: Check the policies against the rules
-        run: |
-          set -euo pipefail
-          out=$(psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -At -f supabase/checks/policies-are-correct.sql)
-
-          # The file always emits ok_marker. Its absence means the check did not
-          # run, which must not read as a pass.
-          if ! printf '%s\n' "$out" | grep -qx 'ok_marker'; then
-            echo "::error::The verification query produced no marker, so it did not run. Treating this as a failure."
-            printf '%s\n' "$out"
-            exit 1
-          fi
-
-          problems=$(printf '%s\n' "$out" | grep -vx 'ok_marker' || true)
-
-          if [ -z "$problems" ]; then
-            echo "Correct: non-recursive, both helpers present, callable only after sign-in, RLS enabled."
-            echo "### Policies are correct" >> "$GITHUB_STEP_SUMMARY"
-            echo "Non-recursive, both helpers present, callable only after sign-in, RLS enabled." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          echo "### Policies need attention" >> "$GITHUB_STEP_SUMMARY"
-          printf '%s\n' "$problems" >> "$GITHUB_STEP_SUMMARY"
-
-          if [ "${{ steps.decide.outputs.apply }}" = "yes" ]; then
-            echo "::error::The policies are not correct after applying:"
-            printf '%s\n' "$problems"
-            exit 1
-          fi
-
-          echo "::warning::The policies are not correct. Re-run with mode=apply to fix them."
-          printf '%s\n' "$problems"
+  policies:
+    name: Check or apply verified target policies
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: ${{ needs.validate.outputs.target }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install without database credentials or lifecycle scripts
+        run: npm ci --ignore-scripts
+      - name: Inspect or atomically apply and verify policies
+        run: node --import tsx scripts/supabase-policy-runner.mts
+        env:
+          INPUT_TARGET: ${{ needs.validate.outputs.target }}
+          INPUT_MODE: ${{ needs.validate.outputs.mode }}
+          INPUT_CONFIRM: ${{ inputs.confirm }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          MIGRATION_DB_PASSWORD: ${{ secrets.MIGRATION_DB_PASSWORD }}
+          MIGRATION_DB_HOST: ${{ vars.MIGRATION_DB_HOST }}
+          MIGRATION_DB_NAME: ${{ vars.MIGRATION_DB_NAME }}
+          MIGRATION_DB_USER: ${{ vars.MIGRATION_DB_USER }}
+          MIGRATION_DB_CA_CERT: ${{ vars.MIGRATION_DB_CA_CERT }}

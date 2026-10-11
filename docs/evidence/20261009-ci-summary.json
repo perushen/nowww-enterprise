@@ -1,0 +1,129 @@
+{
+  "assessmentDate": "2026-10-09",
+  "classification": "synthetic engineering evidence",
+  "repository": "perushen/nowww-enterprise",
+  "pullRequest": 34,
+  "sourceHeadSha": "58c2705c5c30a460b2e449a36577d5e5dd2abed5",
+  "sourceTreeSha": "150c47a4d59061218fc282ef2a21cf5a4fe99a02",
+  "baseSha": "a29c07e0329371ffe7b92a36780cc0a9fb4ba196",
+  "testedSyntheticMergeSha": "39fdf92ea7f12bcffb6eb94868f835751e6435d5",
+  "workflowRun": {
+    "id": 37913705286,
+    "url": "https://github.com/perushen/nowww-enterprise/actions/runs/37913705286",
+    "conclusion": "success",
+    "completedAt": "2026-10-09T09:53:08Z",
+    "actualLogsRetrieved": true,
+    "independentlyReviewed": true
+  },
+  "web": {
+    "jobId": 113764692958,
+    "typecheck": "pass",
+    "build": "pass",
+    "unitTests": {
+      "passed": 1458,
+      "failed": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "errors": 0,
+      "existingWarnings": 3
+    }
+  },
+  "database": {
+    "jobId": 113764693080,
+    "postgresVersion": 16,
+    "integrationTests": {
+      "passed": 56,
+      "failed": 0,
+      "skipped": 0
+    },
+    "freshMigrations": 34,
+    "baseMigrations": 33,
+    "upgradedMigrations": 34,
+    "schemaAgreement": true,
+    "additionalChecks": {
+      "domain": 107,
+      "supabasePolicies": 42,
+      "onboarding": 32,
+      "lifecycle": 22,
+      "rateLimit": 14
+    },
+    "newPaymentCases": [
+      "paid_write_crash_replay",
+      "refund_before_settlement",
+      "settlement_refund_confirmation_race",
+      "concurrent_receipt_binding",
+      "foreign_booking_receipt_rejected"
+    ],
+    "providerResponses": "deterministic synthetic fixtures",
+    "realProviderContacted": false
+  },
+  "mobile": {
+    "jobId": 113764693232,
+    "typecheck": "pass",
+    "bundle": "pass",
+    "renderedScreens": 18,
+    "failedScreens": 0,
+    "environment": "Expo web and Chromium",
+    "physicalDeviceJourneyTested": false
+  },
+  "localBuiltHttpProbes": {
+    "framework": "Next.js 16.4.0",
+    "loopbackOnly": true,
+    "syntheticCredentialsOnly": true,
+    "observedBy": "coordinating engineer",
+    "passed": 6,
+    "failed": 0,
+    "serverStopped": true,
+    "results": [
+      {
+        "case": "hostile_cookie_post",
+        "status": 403
+      },
+      {
+        "case": "same_origin_auth_denial",
+        "status": 401
+      },
+      {
+        "case": "native_invalid_bearer_auth_denial",
+        "status": 401
+      },
+      {
+        "case": "cors_preflight",
+        "status": 204
+      },
+      {
+        "case": "hostile_recovery_get",
+        "status": 403
+      },
+      {
+        "case": "hostile_recovery_head",
+        "status": 403
+      }
+    ]
+  },
+  "registryAudit": {
+    "critical": 0,
+    "high": 15,
+    "moderate": 5,
+    "disposition": "unresolved; package counts do not establish exploit reachability"
+  },
+  "operationalEvidence": {
+    "deployedSha": "unknown",
+    "authorisedMerchantCatalogue": "unverified",
+    "realSandboxPayment": "not demonstrated",
+    "physicalDelivery": "not demonstrated",
+    "restoreLoadStaffing": "not demonstrated"
+  },
+  "releaseVerdict": "NO-GO — BLOCKERS REMAIN",
+  "trl6Verified": false,
+  "trl7PilotReady": false,
+  "trl7Demonstrated": false,
+  "limitations": [
+    "CI uses synthetic actors and provider fixtures",
+    "Policy execution is on disposable PostgreSQL, not the current hosted project",
+    "Mobile screen smoke is not real-device checkout or push proof",
+    "No live charges, merchant onboarding, customer messages or production deployment performed",
+    "Exact staged commerce, security, recovery and operating evidence remains required"
+  ]
+}

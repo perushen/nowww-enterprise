@@ -10,6 +10,22 @@ datasource db {
   // URL is configured in prisma.config.ts (Prisma 7+)
 }
 
+/// Append-only operator history; no cascading relation or document paths.
+model ActorApprovalDecision {
+  id             String         @id @default(cuid())
+  actor          String
+  actorId        String
+  operator       String
+  action         String
+  previousStatus ApprovalStatus
+  nextStatus     ApprovalStatus
+  note           String?
+  evidence       Json
+  createdAt      DateTime       @default(now())
+
+  @@index([actor, actorId, createdAt, id])
+}
+
 model User {
   id                    String                    @id @default(cuid())
   email                 String                    @unique
@@ -43,6 +59,7 @@ model User {
   safetyCases           SafetyCase[]
   whatsappThreads       WhatsAppThread[]
   whatsappLinkCodes     WhatsAppLinkCode[]
+  commerceCart         CommerceCart?
 }
 
 model Vendor {
@@ -85,6 +102,10 @@ model Product {
   price          Float
   category       String
   available      Boolean @default(true)
+  /// Null is explicitly untracked inventory, never a live stock claim.
+  stockRemaining Int?
+  /// Product-specific operator-reviewed evidence; merchants cannot self-certify.
+  dietaryEvidence Json?
   /// Handed over hot, so the customer is told the trip time rather than sold a
   /// warm meal as though distance did not matter.
   servedHot      Boolean @default(false)
@@ -100,6 +121,40 @@ model Product {
   vendor         Vendor  @relation(fields: [vendorId], references: [id])
 
   @@index([aisle])
+}
+
+model CommerceCart {
+  userId       String   @id
+  version      Int      @default(0)
+  items        Json     @default("[]")
+  constraints  Json     @default("{}")
+  sourceHash   String?
+  committedCents Int    @default(0)
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ProductAudit {
+  id          String   @id @default(cuid())
+  productId   String
+  actorId     String
+  kind        String
+  previous    Json
+  next        Json
+  createdAt   DateTime @default(now())
+
+  @@index([productId, createdAt])
+}
+
+model InventoryHold {
+  bookingId    String   @id
+  items        Json
+  status       String   @default("ACTIVE")
+  expiresAt    DateTime
+  updatedAt    DateTime @updatedAt
+  booking      Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
 }
 
 model Order {
@@ -206,6 +261,7 @@ model Booking {
   /// When the customer's money was confirmed, which starts the merchant clock.
   paidAt                DateTime?
   orderLines            OrderLine[]
+  inventoryHold         InventoryHold?
   ledgerEntries         LedgerEntry[]
   events                BookingEvent[]
   offers                DispatchOffer[]

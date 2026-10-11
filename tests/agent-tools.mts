@@ -44,6 +44,7 @@ const users: Record<string, Row> = {
   operator: { id: "operator", email: "ops@test.invalid", name: "Ops", phone: "+27826666666", role: "ADMIN" },
 };
 
+let toolQuantity = 1;
 let bookings: Row[];
 let products: Row[];
 let cases: Row[];
@@ -53,7 +54,7 @@ let seq: number;
 
 function reset() {
   resetRateLimits();
-  seq = 0;
+  seq = 0; toolQuantity = 1;
   cases = [];
   events = [];
   rewardEntries = [];
@@ -104,6 +105,7 @@ function matches(row: Row, where: Row): boolean {
 
 Object.assign(globalThis, {
   prisma: {
+    commerceCart: { upsert: async () => ({ userId: "customer", version: 1, items: [{ productId: "p1", quantity: toolQuantity }], constraints: {}, sourceHash: null, committedCents: 0 }) },
     user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
     product: {
       findMany: async ({ where }: { where?: Row }) => {
@@ -447,14 +449,14 @@ test("the catalogue tool states what it cannot know", async () => {
   const { body } = await call("customer", "search_catalogue", { query: "milk" });
   const limits = (body.data.limits as string[]).join(" ").toLowerCase();
   assert.match(limits, /allergen|dietary|halaal/);
-  assert.match(limits, /not a live stock count/);
+  assert.match(limits, /null stock count is untracked/);
   // Per-product honesty as well as a blanket note.
   assert.equal(body.data.products[0].priceConfirmed, true);
   assert.equal(body.data.products[0].proposalOnly, false);
 });
 
 test("a quote from the agent is a customer-bound signed quote, not an order", async () => {
-  reset();
+  reset(); toolQuantity = 2;
   const { body } = await call("customer", "prepare_basket_quote", {
     items: [{ productId: "p1", quantity: 2 }],
   });

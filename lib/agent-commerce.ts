@@ -5,6 +5,11 @@ import { generateOtp } from "@/lib/otp";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
+import { publicEvidence, type Evidence } from "@/lib/product-evidence";
+import { assertMerchantPickup, lockMerchantPickup } from "@/lib/merchant-pickup";
+import { CommerceError } from "@/lib/commerce-error";
+import { pilotMerchantVisible, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
+export { CommerceError } from "@/lib/commerce-error";
 
 /**
  * A message this module wrote for the customer to read.
@@ -20,14 +25,10 @@ import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
  * Deliberately a marker and nothing more: it carries no status, so adopting it
  * could not change the status any route already returns.
  */
-export class CommerceError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "CommerceError";
-  }
-}
 
 export type CommerceProduct = {
+  stockRemaining?: number | null;
+  dietaryEvidence?: Evidence;
   id: string;
   name: string;
   priceCents: number;
@@ -42,7 +43,7 @@ export type CommerceProduct = {
   priceConfirmed: boolean;
 };
  type BasketItem = { productId: string; quantity: number };
-export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; proposalOnly?: boolean; servedHot?: boolean; indicativePricing?: boolean; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number };
+export type CommerceQuote = { cartVersion?: number; inventoryTracked?: boolean; id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; proposalOnly?: boolean; servedHot?: boolean; indicativePricing?: boolean; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number };
 const categories: Record<string, CommerceQuote["type"]> = { grocery: "GROCERY", groceries: "GROCERY", food: "GROCERY", beauty: "BEAUTY", fashion: "FASHION" };
 export function commerceType(category: string) { return categories[category.trim().toLowerCase()]; }
  function moneyCents(price: number) {
@@ -76,17 +77,19 @@ async function eligibleCommerceProducts(productIds?: string[]): Promise<Commerce
   const products = await prisma.product.findMany({
     where: {
       available: true,
-      vendor: { approvalStatus: "APPROVED" },
+      OR: [{ stockRemaining: null }, { stockRemaining: { gt: 0 } }],
+      vendor: { approvalStatus: "APPROVED", ...pilotMerchantWhere() },
       ...(productIds ? { id: { in: productIds } } : {}),
     },
     take: productIds ? productIds.length : DISCOVERY_LIMIT,
     orderBy: { name: "asc" },
     include: { vendor: true },
   });
-  return products.filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
+  return products.filter(p => pilotMerchantVisible(p.vendorId))
+    .filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
     .filter(p => !/^(e2e|smoke|pilot)\b/i.test(p.vendor.businessName))
     .flatMap(p => {
-      try { return [{ id: p.id, name: p.name, priceCents: moneyCents(p.price), category: p.category, vendorId: p.vendorId, merchant: p.vendor.businessName, proposalOnly: p.vendor.proposalOnly, servedHot: p.servedHot, priceConfirmed: p.priceConfirmed }]; }
+      try { return [{ id: p.id, name: p.name, priceCents: moneyCents(p.price), category: p.category, vendorId: p.vendorId, merchant: p.vendor.businessName, proposalOnly: p.vendor.proposalOnly, servedHot: p.servedHot, priceConfirmed: p.priceConfirmed, stockRemaining: p.stockRemaining, dietaryEvidence: publicEvidence(p.dietaryEvidence) }]; }
       catch { return []; }
     });
 }
@@ -94,12 +97,12 @@ export function validateBasket(value: unknown): BasketItem[] {
   if (!Array.isArray(value) || !value.length || value.length > 20) throw new CommerceError("Choose 1–20 products");
   const seen = new Set<string>();
   return value.map(item => {
-    if (!item || typeof item.productId !== "string" || item.productId.length > 100 || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20 || seen.has(item.productId)) throw new CommerceError("Invalid basket quantities");
+    if (!item || typeof item.productId !== "string" || !item.productId.trim() || item.productId.length > 100 || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20 || seen.has(item.productId)) throw new CommerceError("Invalid basket quantities");
     seen.add(item.productId);
     return { productId: item.productId, quantity: item.quantity };
   });
 }
-export async function prepareQuote(userId: string, input: unknown, destination?: Place): Promise<CommerceQuote> {
+export async function prepareQuote(userId: string, input: unknown, destination?: Place, cartVersion?: number): Promise<CommerceQuote> {
   const basket = validateBasket(input);
   const catalogue = await eligibleCommerceProducts(basket.map((item) => item.productId));
   const selected = basket.map(item => {
@@ -117,21 +120,31 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
   const indicativePricing = selected.some(i => !i.product.priceConfirmed);
   const totalCents = items.reduce((sum, item) => sum + item.quantity * item.unitCents, 0);
   if (totalCents > 10000000) throw new CommerceError("Basket exceeds checkout limit");
+  const inventoryTracked = selected.some(i => i.product.stockRemaining !== undefined && i.product.stockRemaining !== null);
+  const cartFields = cartVersion === undefined ? {} : { cartVersion };
+  const validateCart = async (quotedTotal: number) => {
+    if (cartVersion === undefined) return;
+    const { assertCartQuote, readCart } = await import("@/lib/commerce-cart");
+    const cart = await readCart(userId);
+    const products = await commerceSelection(cart.items.map(item => item.productId));
+    await assertCartQuote(userId, cartVersion, basket, quotedTotal, products);
+  };
   if (destination) {
     const { validPlace, roadRoute, transportFare, testTransportMode } = await import("@/lib/transport");
     const vendor = await prisma.vendor.findUnique({where:{id:first.vendorId},include:{user:{select:{address:true}}}});
-    const savedPickup = vendor?.user.address;
-    if (!validPlace(savedPickup)) throw new CommerceError("This merchant has not configured a delivery pickup address.");
-    const pickup = { address: savedPickup.address, lat: savedPickup.lat, lng: savedPickup.lng };
+    const pickup = assertMerchantPickup(vendor);
+    if (!validPlace(destination)) throw new CommerceError("Select a valid delivery destination.");
     // Said in words the customer can act on, rather than "could not price that basket".
     let testMode: boolean;
     try { testMode = testTransportMode(); }
     catch { throw new CommerceError("Delivery isn't available yet. Choose collection, or try again later."); }
     const route = await roadRoute(pickup,destination);
     const deliveryCents = transportFare(route,"go","DELIVERY");
-    return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode,items,totalCents:totalCents+deliveryCents};
+    await validateCart(totalCents + deliveryCents);
+    return {...cartFields,inventoryTracked,id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode,items,totalCents:totalCents+deliveryCents};
   }
-  return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
+  await validateCart(totalCents);
+  return { ...cartFields,inventoryTracked,id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
 }
 function quoteKey() {
   const key = process.env.NOAH_QUOTE_SECRET;
@@ -167,20 +180,29 @@ export async function confirmQuote(quote: CommerceQuote) {
   // or an old quote says. Every screen already says so; this is where it holds.
   if (quote.proposalOnly) throw new CommerceError(PILOT_PROPOSAL_NO_ORDERS);
   if (quote.indicativePricing) throw new CommerceError("This store hasn't confirmed one of these prices yet, so it can't be ordered. Remove it or try again later.");
-  const fresh = await prepareQuote(quote.userId, quote.items);
+  const fresh = await prepareQuote(quote.userId, quote.items, undefined, quote.cartVersion);
   if (Boolean(fresh.proposalOnly) !== Boolean(quote.proposalOnly) || Boolean(fresh.indicativePricing) !== Boolean(quote.indicativePricing) || (quote.fulfillment === "collection" && fresh.testMode !== quote.testMode) || fresh.vendorId !== quote.vendorId || fresh.type !== quote.type || JSON.stringify(fresh.items) !== JSON.stringify(quote.items) || fresh.totalCents + (quote.deliveryCents || 0) !== quote.totalCents) throw new CommerceError("Catalogue changed. Review the updated prices before ordering.");
   if (quote.fulfillment === "delivery") {
     const { validPlace, nearbyDrivers, testTransportMode } = await import("@/lib/transport");
     if (!validPlace(quote.pickup) || !validPlace(quote.dropoff) || quote.testMode !== testTransportMode()) throw new CommerceError("Request a new delivery quote.");
     const merchant = await prisma.vendor.findUnique({where:{id:quote.vendorId},include:{user:{select:{address:true}}}});
-    const currentPickup = merchant?.user.address;
-    if (!validPlace(currentPickup) || currentPickup.address !== quote.pickup.address || currentPickup.lat !== quote.pickup.lat || currentPickup.lng !== quote.pickup.lng) throw new CommerceError("Merchant pickup address changed. Request a new quote.");
+    assertMerchantPickup(merchant, quote.pickup);
     if (!(await nearbyDrivers(quote.pickup)).length) throw new CommerceError("No nearby General is available for delivery. Try again shortly.");
   }
   // The signed quote ID is also the booking key: concurrent retries cannot create duplicate orders.
   // A checkout must never see a booking whose immutable basket failed to save.
   // Commit both together so a network/database failure can be safely retried.
   const booking = await prisma.$transaction(async tx => {
+    // Always checked, including older untracked/no-cart orders. The shared pin
+    // lock stays held until the immutable order and optional reservation commit.
+    if (quote.fulfillment === "delivery") await lockMerchantPickup(tx, quote.vendorId, quote.pickup);
+    let constraints: import("@/lib/noah-constraints").NoahConstraints = {};
+    if (quote.cartVersion !== undefined) {
+      const replay = await tx.booking.findUnique({ where: { id } });
+      if (replay) return replay;
+      const { consumeCart } = await import("@/lib/commerce-cart");
+      constraints = (await consumeCart(tx, quote.userId, quote.cartVersion, quote.items, quote.totalCents)).constraints;
+    }
     const booking = await tx.booking.upsert({
       where: { id }, update: {}, create: {
         id, userId: quote.userId, type: quote.type, total: quote.totalCents / 100, totalCents: quote.totalCents, currency: "zar",
@@ -189,6 +211,10 @@ export async function confirmQuote(quote: CommerceQuote) {
         aiAgentLog: { source: "noah-commerce", vendorId: quote.vendorId, fulfillment: quote.fulfillment, transportCents:quote.deliveryCents||0, route:quote.route||null, testMode:quote.testMode||false, quoteId: quote.id, items: quote.items, totalCents: quote.totalCents, approvedAt: new Date().toISOString() },
       },
     });
+    // Even untracked/legacy baskets require a locked final price, merchant and
+    // product-details check. Null stock is not decremented or invented.
+    const { reserveInventory } = await import("@/lib/inventory");
+    await reserveInventory(tx, id, quote.items, quote.vendorId, constraints, quote.type);
     // Immutable snapshot of what was approved. skipDuplicates makes a concurrent
     // retry a no-op rather than a doubled order. Nothing updates these rows later,
     // so a later price or name change cannot rewrite what the customer agreed to.
@@ -221,4 +247,5 @@ export async function confirmQuote(quote: CommerceQuote) {
 
   return booking;
 }
+
 

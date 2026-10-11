@@ -1,0 +1,120 @@
+{
+  "sourceSha": "6096e2556f8fec0c54913d43ef94d07fe5058b46",
+  "sourceTree": "38a48bb67fbda592ff6095fcd82e8a970744e40f",
+  "sourceRoot": "perushen/nowww-enterprise",
+  "status": "SOURCE_CI_PASSED_NOT_PILOT_READY",
+  "localRootFocusedTests": {
+    "passed": 143,
+    "failed": 0,
+    "skipped": 0
+  },
+  "postgreSQLNewTests": {
+    "count": 4,
+    "execution": "Passed in actual PostgreSQL CI"
+  },
+  "files": [
+    {
+      "path": "lib/commerce-error.ts",
+      "sha256": "62f10228cd19918d3c7731c3cea8afc72eb91efb09c37f1c042e45beac202098"
+    },
+    {
+      "path": "lib/merchant-pickup.ts",
+      "sha256": "367bee9d08dc18a455043960fe0eb6786325a005198dc5d7f530660de384746f"
+    },
+    {
+      "path": "lib/agent-commerce.ts",
+      "sha256": "371ee83e77f43971fb01b739701368693692e67b924750b64565b3dc7b1bfdae"
+    },
+    {
+      "path": "lib/payments.ts",
+      "sha256": "7b54a80730ddeb7c236cde6112f12617c278c31812718f8ede4ede8c21883bde"
+    },
+    {
+      "path": "lib/paystack-payments.ts",
+      "sha256": "34ffeb02eca257bd43024cfae385a437cc44514998692577632348e44d8791dc"
+    },
+    {
+      "path": "lib/pilot-accounts.ts",
+      "sha256": "62ea08c58d2e047bdf9373a4e40b8516d4da38b8218195b588470b1cadbcf063"
+    },
+    {
+      "path": "app/api/vendors/me/route.ts",
+      "sha256": "084f05514d8b1c289537addfe8a2a2b1ed9d8b701643f15840276465dc1ec7cf"
+    },
+    {
+      "path": "app/api/profile/route.ts",
+      "sha256": "4ce686b17714ff9034c5439a3c1741eb56f43c6b81fc52e2bf008f10527c0411"
+    },
+    {
+      "path": "app/api/auth/register/route.ts",
+      "sha256": "87d43cc25b4d2da1f618aef5c1273534c473d2f87374d07d58b3bd9031eb6adc"
+    },
+    {
+      "path": "tests/merchant-pickup.mts",
+      "sha256": "778207fd221a77137300ffdbb35aa7f7e8af3b86ac43a913468fcc1d7be1c816"
+    },
+    {
+      "path": "tests/stripe-merchant-pickup.mts",
+      "sha256": "622ab0e2e2553b670218328d952ceaaa0fd468c37e62312936e528e9d81a403f"
+    },
+    {
+      "path": "tests/paystack.mts",
+      "sha256": "87d0b4b61c020cc6ce86f4f21cd2249bd420e045088b641e0f4e95ef9d3e0b69"
+    },
+    {
+      "path": "tests/profile-auth.mts",
+      "sha256": "5635acc7419de9d247a8a67b42120c977a5fff7a1600d26b9f792a110389ce00"
+    },
+    {
+      "path": "tests/merchant-setup.mts",
+      "sha256": "bc2923f7ae51d6b5ff6b48921fd4a945b39b4800330bcd8950ea5ddb58789942"
+    },
+    {
+      "path": "tests/pilot-accounts.mts",
+      "sha256": "e0fadc9334d175a68a2fe859789f509a8aaaacdba1cafd94fe3ae7dd1efbdc25"
+    },
+    {
+      "path": "tests/agent-commerce.mts",
+      "sha256": "aee2643927c8a323d5b3fc2e56dcda89923cf994ca6388416bc8b6f70af0eb84"
+    },
+    {
+      "path": "tests/integration/merchant-pickup-postgres.mts",
+      "sha256": "efe40013d087d23d9d0480233e4761fb97bf432aab02d1d08727d2f60ffb2408"
+    },
+    {
+      "path": "tests/supabase-policy-safety.mts",
+      "sha256": "6d180c84a23eed1f86854ecf5dba1c0c844b6be92b9d8513024ad42a1c5626e4"
+    },
+    {
+      "path": "tests/proposal-store.mts",
+      "sha256": "0b487efbaf414e7ed4aee88020f8910228b4a33fe01197daed412fc0774479af"
+    },
+    {
+      "path": "tests/vendor-regulated-rereview.mts",
+      "sha256": "70d98a2c3aff82360280c82d1faf62c00d52170cf2e72e473cf0126accf223c1"
+    }
+  ],
+  "limits": [
+    "Source verification does not verify hosted credentials or workflows.",
+    "Existing provider links can outlive later pickup moves; authoritative settlement requires operational reconciliation.",
+    "No stock/pack UI or trading-hours/service-zone control is added.",
+    "No UI redesign, SQL/schema change, production release, live charge or customer message."
+  ],
+  "ciRun": 38042454302,
+  "ciCompletedAt": "2026-10-10T09:47:31Z",
+  "ciCheckoutMerge": "6215154b2579c9262715aca8d6ab09681a22a87d",
+  "fullCI": {
+    "unitPassed": 1565,
+    "unitFailed": 0,
+    "unitSkipped": 0,
+    "postgresPassed": 82,
+    "postgresFailed": 0,
+    "postgresSkipped": 0,
+    "additionalDatabaseChecks": 217,
+    "mobileScreensPassed": 18,
+    "webTypecheck": "passed",
+    "webBuild": "passed",
+    "lintErrors": 0,
+    "lintExistingWarnings": 3
+  }
+}

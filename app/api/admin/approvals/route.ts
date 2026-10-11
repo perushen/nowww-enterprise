@@ -5,7 +5,7 @@ import { notifyCustomer } from "@/lib/notifications";
 import type { ApprovalStatus } from "@prisma/client";
 import { DECLARATION_NOTICE, readDeclarations } from "@/lib/onboarding-declarations";
 import { UPLOAD_NOTICE, readUploads } from "@/lib/onboarding-uploads";
-import { MIN_OVERRIDE_REASON, gateApproval } from "@/lib/onboarding-approval-gate";
+import { applyActorApproval } from "@/lib/actor-approval";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -134,6 +134,7 @@ export async function POST(req: Request) {
   const denied = await requireAdminApi(req);
   if (denied) return denied;
   const session = await getAdminSession(req);
+  if (!session.ok) return jsonError("Admin session expired", 401);
 
   let body: { actor?: string; id?: string; action?: string; note?: string; override?: unknown };
   try {
@@ -161,90 +162,29 @@ export async function POST(req: Request) {
     return jsonError("A reason is required to reject or suspend an account", 400);
   }
 
-  /**
-   * An approval needs the documents, or a reason it went ahead without them.
-   *
-   * Only `approve` is gated. Reinstating a suspended account restores an
-   * approval that was already made on whatever evidence existed then, and
-   * demanding a fresh upload to lift a suspension would make suspension a
-   * harsher act than it is meant to be.
-   */
-  let noteToStore: string | null = note || null;
-  if (action === "approve") {
-    const applicantUser =
-      actor === "MERCHANT"
-        ? await prisma.vendor.findUnique({
-            where: { id },
-            select: { user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
-          })
-        : await prisma.driver.findUnique({
-            where: { id },
-            select: { user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
-          });
-    if (!applicantUser) return jsonError(actor === "MERCHANT" ? "Merchant not found" : "General not found", 404);
-
-    const verdict = gateApproval({
-      uploads: readUploads(applicantUser.user?.documents, actor),
-      override: body.override === true,
-      note,
-    });
-    if (!verdict.allowed) {
-      return jsonError(verdict.reason, 409, {
-        missingRequired: verdict.missingRequired,
-        requiresOverride: verdict.requiresOverride,
-        minReasonLength: MIN_OVERRIDE_REASON,
-      });
-    }
-    noteToStore = verdict.note;
-  }
-
   try {
-    const data = {
-      approvalStatus: next,
-      approvalNote: noteToStore,
-      approvalUpdatedAt: new Date(),
-      approvedById: session.email || "operator",
-    };
-
-    if (actor === "MERCHANT") {
-      const vendor = await prisma.vendor.findUnique({ where: { id }, select: { userId: true, businessName: true } });
-      if (!vendor) return jsonError("Merchant not found", 404);
-      await prisma.vendor.update({ where: { id }, data });
-      await notifyCustomer({
-        userId: vendor.userId,
-        title: next === "APPROVED" ? "Merchant account approved" : `Merchant account ${next.toLowerCase().replace("_", " ")}`,
-        body: next === "APPROVED"
-          ? "Your catalogue is now live on NOWWW."
-          : note || "Open your merchant portal for details.",
-        type: `MERCHANT_${next}`,
-        href: "/merchant",
-      });
-      return jsonOk({ ok: true, actor, id, approvalStatus: next });
-    }
-
-    const driver = await prisma.driver.findUnique({ where: { id }, select: { userId: true, status: true } });
-    if (!driver) return jsonError("General not found", 404);
-    // Losing approval must also remove the account from dispatch immediately.
-    const offline = next !== "APPROVED" && driver.status !== "BUSY";
-    await prisma.driver.update({
-      where: { id },
-      data: { ...data, ...(offline ? { status: "OFFLINE" as const } : {}) },
-    });
+    const result = await prisma.$transaction(tx => applyActorApproval(tx, {
+      actor, id, action, next, note, override: body.override === true,
+      operator: session.email || "local-demo-operator",
+    }));
+    if (result.error !== undefined) return jsonError(result.error, result.status, result.details);
+    const merchant = actor === "MERCHANT";
     await notifyCustomer({
-      userId: driver.userId,
-      title: next === "APPROVED" ? "General account approved" : `General account ${next.toLowerCase().replace("_", " ")}`,
+      userId: result.userId,
+      title: next === "APPROVED"
+        ? (merchant ? "Merchant account approved" : "General account approved")
+        : `${merchant ? "Merchant" : "General"} account ${next.toLowerCase().replace("_", " ")}`,
       body: next === "APPROVED"
-        ? "You can now go online and receive jobs."
-        : note || "Open the General app for details.",
-      type: `DRIVER_${next}`,
-      href: "/driver",
+        ? (merchant ? "Your catalogue is now live on NOWWW." : "You can now go online and receive jobs.")
+        : note || `Open ${merchant ? "your merchant portal" : "the General app"} for details.`,
+      type: `${actor}_${next}`,
+      href: merchant ? "/merchant" : "/driver",
     });
-    return jsonOk({
-      ok: true, actor, id, approvalStatus: next,
-      // An account mid-job is not yanked offline; the operator is told instead.
-      stillOnJob: next !== "APPROVED" && driver.status === "BUSY",
+    return jsonOk({ ok: true, actor, id, approvalStatus: next,
+      ...(!merchant ? { stillOnJob: result.stillOnJob } : {}),
     });
-  } catch (err) {
-    return jsonError(getErrorMessage(err, "Approval update failed"), 500);
+  } catch {
+    // Database errors may include the private operator note. Do not echo them.
+    return jsonError("Approval update failed", 500);
   }
 }

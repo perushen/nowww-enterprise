@@ -43,6 +43,8 @@ export type WhatsAppNoahAnswer = {
 export const NOT_AN_ORDER = "A suggestion is not an order. Review the full total and confirm before paying securely.";
 
 export function noahForWhatsApp(answer: WhatsAppNoahAnswer, siteUrl: string, reviewUrl?: string): string {
+  if (answer.plan?.constraintIssue) return [answer.plan.constraintIssue,
+    ...(answer.knowledge?.trim() ? [answer.knowledgeNote ?? "From Noah's general knowledge.", answer.knowledge.trim()] : [])].join("\n\n");
   const site = siteUrl.replace(/\/$/, "");
   const products = dedupe(answer.products ?? []);
   const shown = products;
@@ -61,7 +63,7 @@ export function noahForWhatsApp(answer: WhatsAppNoahAnswer, siteUrl: string, rev
     const plan = answer.plan;
     plan.stores.forEach((store, i) => {
       const head = `${plan.stores.length > 1 ? `Store ${i + 1} of ${plan.stores.length}: ` : ""}${store.merchant}`;
-      const lines = store.items.map((it) => `• ${it.quantity} × ${it.name} — ${formatZar((it.quantity * it.unitCents) / 100)}${it.halaalNamed ? " (named halaal by the store)" : ""}${it.indicative ? " (price not confirmed)" : ""}`);
+      const lines = store.items.map((it) => `• ${it.quantity} × ${it.name} — ${formatZar((it.quantity * it.unitCents) / 100)}${it.halaalNamed ? " (halaal evidence reviewed)" : ""}${it.indicative ? " (price not confirmed)" : ""}`);
       // A pilot proposal cannot take an order, so it gets no "pay" link.
       const close = store.proposalOnly
         ? `Indicative total ${formatZar(store.subtotalCents / 100)}. ${pilotProposalNote(store.merchant)}`

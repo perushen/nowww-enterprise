@@ -1,0 +1,85 @@
+{
+  "checked_at": "2026-10-10T19:58:40.837Z",
+  "baseline_source": "ab7272b7321e4ecfd2a8a517b50c2b24c07b2004",
+  "baseline_ci": {
+    "run": 38072313308,
+    "conclusion": "success",
+    "unit": {
+      "passed": 1584,
+      "failed": 0,
+      "skipped": 0
+    },
+    "postgres": {
+      "passed": 82,
+      "failed": 0,
+      "skipped": 0
+    },
+    "additional_database_checks": [
+      107,
+      42,
+      32,
+      22,
+      14
+    ],
+    "expo_web_screens": 18,
+    "completed_at": "2026-10-10T17:38:49Z"
+  },
+  "worker": {
+    "purpose": "Bounded independent Priority 0 checkout review",
+    "files": [
+      "lib/paystack-payments.ts",
+      "tests/paystack.mts"
+    ],
+    "finding": "Order state can change while Paystack initializes or verifies a checkout. All payment-link returns now recheck authoritative booking, merchant, payable amount and reviewed pickup.",
+    "verification": {
+      "worker_targeted_tests": 40,
+      "root_targeted_tests": 40,
+      "failed": 0,
+      "skipped": 0,
+      "scoped_eslint": "passed",
+      "provider": "synthetic; no external payment initiated"
+    },
+    "limits": [
+      "Previously issued provider URLs cannot be revoked by this check.",
+      "Cancellation after the final read remains possible; existing verified late-payment refund and reconciliation paths remain necessary.",
+      "New candidate hosted CI not yet observed."
+    ]
+  },
+  "production_readonly_preflight": {
+    "origin": "https://nowww.co.za",
+    "database": true,
+    "admin": true,
+    "login_health_evidence": true,
+    "payment_credentials": true,
+    "payment_mode": "test",
+    "configuration": false,
+    "payment_webhook": false,
+    "recovery": false,
+    "push": false,
+    "exit_code": 1,
+    "status": "BLOCKED",
+    "operations_mutated": false
+  },
+  "access": {
+    "vercel_scope": "om3gaholdings-projects",
+    "deployment_read": "403 permission denied",
+    "browser_login_attempts": 0,
+    "staging_credential_path": "optional MIGRATION_DB_PASSWORD implemented at baseline; original password must be saved privately; no accepted connection evidence"
+  },
+  "verdict": "NO-GO — BLOCKERS REMAIN",
+  "trl6_verified": false,
+  "trl7_pilot_ready": false,
+  "trl7_demonstrated": false,
+  "followup": {
+    "observed_ci_run": 38082460304,
+    "source": "6626c5f1129a9e7d70698ec706dab64f8590b313",
+    "web_result": "TypeScript test failure: nullable attempt was narrowed to never before mocked asynchronous mutation",
+    "database_job": 114302009253,
+    "database_result": "success",
+    "correction": "Test rereads persisted attempt through existing typed mock database handle. Runtime code unchanged.",
+    "root_strict_typescript": "passed using actual repository config/imports; no shims",
+    "root_focused_tests": 40,
+    "root_eslint": "passed",
+    "new_source_ci": "not yet observed"
+  }
+}

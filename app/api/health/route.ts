@@ -13,6 +13,7 @@ import { otpChannelsAvailable } from "@/lib/messaging/otp-delivery";
 import { whatsappConfigured } from "@/lib/messaging/whatsapp";
 import { whatsappQueueHealth } from "@/lib/messaging/whatsapp-queue";
 import { whatsappInboundConfigured } from "@/lib/messaging/whatsapp-inbound";
+import { deploymentEvidence } from "@/lib/staging-isolation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,8 +46,9 @@ export async function GET() {
   }
   const pushSchedulerStalled = !pushWorkerLastRanAt || Date.now() - Date.parse(pushWorkerLastRanAt) > 15 * 60_000;
   const milestones = milestoneReport().map((m) =>
-    m.id === "prisma" && db === "up"
-      ? { ...m, status: "done" as const, detail: "Postgres reachable" }
+    m.id === "prisma"
+      ? { ...m, status: db === "up" ? "done" as const : "blocked" as const,
+          detail: db === "up" ? "Postgres reachable" : "Postgres unavailable; configuration is not connectivity proof" }
       : m,
   );
 
@@ -69,9 +71,9 @@ export async function GET() {
    * and errors nothing, so the only way to see it is to look for the receipt it
    * leaves when it does run.
    *
-   * Stale is generous on purpose: the documented cadence is five minutes and
-   * the daily Vercel backstop is 24 hours apart, so anything past two hours
-   * means the frequent path is not working, whatever the backstop is doing.
+   * The documented cadence is five minutes. A heartbeat older than fifteen
+   * minutes is stalled for this pilot; the daily backstop cannot establish
+   * healthy frequent recovery or dispatch.
    */
   /**
    * Whether a provider webhook has actually arrived, which is a different
@@ -83,8 +85,13 @@ export async function GET() {
   const webhookOverride = process.env.PAYSTACK_WEBHOOK_CONFIGURED === "true";
   let webhookProven = false;
   let webhookLastAt: string | null = null;
+  let webhookReachableLastAt: string | null = null;
+  const selectedPaymentMode = paymentMode();
   if (db === "up") {
-    const seen = await lastWebhookAt("paystack");
+    // Signature-valid unrelated events establish reachability, not commerce.
+    webhookReachableLastAt = (await lastWebhookAt("paystack"))?.toISOString() ?? null;
+    const seen = selectedPaymentMode === "test" || selectedPaymentMode === "live"
+      ? await lastWebhookAt(`paystack:${selectedPaymentMode}`) : null;
     if (seen) { webhookProven = true; webhookLastAt = seen.toISOString(); }
   }
   const webhookConfigured = webhookProven || webhookOverride;
@@ -121,7 +128,7 @@ export async function GET() {
     ? await notificationEvidence()
     : { proven: false, lastAt: null, paymentAlertLastAt: null, merchantAckLastAt: null, pushDeliveredLastAt: null };
 
-  const SWEEP_STALE_MINUTES = 120;
+  const SWEEP_STALE_MINUTES = 15;
   let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean; unreadable?: true } =
     { lastRanAt: null, minutesAgo: null, stalled: false };
   if (db === "up") {
@@ -157,6 +164,9 @@ export async function GET() {
    * deployment with no payment credential reported a clean bill of health.
    */
   const blocking: string[] = [
+    ...(db !== "up" ? ["Database unavailable — catalogue, durable orders and operational records cannot be verified."] : []),
+    ...((process.env.NODE_ENV === "production" || process.env.VERCEL_ENV) && !hasSupabase()
+      ? ["Hosted sign-in is not configured for this environment — configure its own Supabase public credentials."] : []),
     // Unsafe configuration outranks missing configuration: it can destroy data.
     ...env.hazards,
     ...(paymentMode() === "unset"
@@ -230,7 +240,7 @@ export async function GET() {
       ? ["No message channel is configured — a one-time code cannot be delivered to anyone, so any flow that needs one will fail"]
       : []),
     ...(paymentMode() === "test"
-      ? ["The selected payment key is a test key — checkout completes but no real money moves"]
+      ? ["The selected payment key is a test key — no real money moves; checkout and signed confirmation still require a successful rehearsal"]
       : []),
     // Advisory, not blocking: a deployment nobody has signed into yet is new,
     // not broken. It becomes the first thing to check the moment a real
@@ -268,6 +278,8 @@ export async function GET() {
     otpChannels,
     paystackWebhookProven: webhookProven,
     paystackWebhookLastAt: webhookLastAt,
+    paystackWebhookMode: webhookProven ? selectedPaymentMode : null,
+    paystackWebhookReachableLastAt: webhookReachableLastAt,
     paystackWebhookConfigurationOverride: webhookOverride,
     emailSignInProven,
     emailSignInLastAt,
@@ -336,6 +348,7 @@ export async function GET() {
   return NextResponse.json({
     ok: db === "up",
     service: "nowww-enterprise",
+    deployment: deploymentEvidence(process.env),
     version: process.env.npm_package_version || "0.1.0",
     db,
     integrations: flags,

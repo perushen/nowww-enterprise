@@ -10,14 +10,16 @@ import { hasPayments, paymentMode } from "@/lib/env";
 import { formatZar } from "@/lib/utils";
 import type { Place } from "@/lib/transport";
 import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
+import { readCart, writeCart } from "@/lib/commerce-cart";
 
 export type WhatsAppCheckout = {
+  cartVersion?: number;
   phase: "merchant" | "fulfillment" | "address" | "address-confirm" | "quoted" | "payment";
   items: ReviewItem[]; reviewHash: string; userId: string; touchedAt: number;
   candidate?: Place; quoteToken?: string; bookingId?: string;
 };
 type Thread = { userId: string | null; linkedAt: Date | null; flow?: unknown; flowAt?: Date | null } | null;
-const command = /^(basket|checkout|add\s*\d+|set\s*\d+|remove\s*\d+|merchant\s*\d+|collection|delivery|pay|payment status|paid)[\s!.?]*$/i;
+const command = /^(basket|clear basket|checkout|add\s*\d+|set\s*\d+|remove\s*\d+|merchant\s*\d+|collection|delivery|pay|payment status|paid)[\s!.?]*$/i;
 const edit = /^(add|set|remove)\s*(\d+)(?:\s+(?:to\s+)?(\d+))?[\s!.?]*$/i;
 const yes = /^(yes|confirm|confirm address|confirm order|yebo|ja|ok|okay)[\s!.?]*$/i;
 const cancel = /^(cancel|no|stop)[\s!.?]*$/i;
@@ -25,6 +27,7 @@ export function whatsappCommerceCommand(text: string) { return command.test(text
 
 /** Dependencies expose real boundaries: identity, signed quote and provider checkout stay server-side. */
 const defaults = {
+  cart: readCart, writeCart,
   selection: commerceSelection, quote: prepareQuote, sign: signQuote, verify: verifyQuote, confirm: confirmQuote,
   payment: whatsappPaymentLink, receipt: prepareWhatsAppReceipt, activate: activateWhatsAppReceipt,
   findPlace, nameOfPlace, configured: hasPayments, mode: paymentMode,
@@ -83,6 +86,13 @@ export async function whatsappCommerceTurn(input: { message: InboundMessage; thr
       await save(undefined);
       return reply("Your checkout draft expired. Ask Noah for a fresh selection.");
     }
+    let shared = await deps.cart(userId);
+    if (/^clear basket$/i.test(text)) {
+      if (checkout?.bookingId) return reply(`A confirmed order still exists. Review it in Orders: ${site}/orders. Clearing a basket cannot cancel or refund it.`);
+      await deps.writeCart(userId, shared.version, [], { reset: true });
+      await save(undefined);
+      return reply("Your shared basket is empty. Ask Noah for a new selection.");
+    }
     if (addressTurn) {
       if (/^collection$/i.test(text)) return await quoteNow(checkout!.items);
       if (checkout!.phase === "address-confirm" && yes.test(text) && checkout!.candidate) return await quoteNow(checkout!.items, checkout!.candidate);
@@ -92,11 +102,14 @@ export async function whatsappCommerceTurn(input: { message: InboundMessage; thr
       await save({ ...checkout!, phase: "address-confirm", candidate: place, quoteToken: undefined });
       return reply(`Deliver to ${place.address}? Reply CONFIRM ADDRESS to calculate the full total, send another address to change it, or CANCEL. Nothing is ordered yet.`);
     }
-    const review = recentReviews(flow?.reviews).at(-1);
+    const reviews = recentReviews(flow?.reviews);
+    const review = reviews.find(r => r.hash === shared.sourceHash) ?? reviews.at(-1) ?? (shared.items.length ? { hash: shared.sourceHash ?? "cart", items: shared.items, constraints: shared.constraints } : undefined);
     if (!review) return reply("Ask Noah what you need first — for example, bread and milk. Only available merchants with confirmed prices can take orders.");
-    const catalogue = await deps.selection(review.items.map(i => i.productId));
-    const products = review.items.map(i => catalogue.find(p => p.id === i.productId)).filter(p => p && !p.proposalOnly);
-    let items = checkout && checkout.reviewHash === review.hash && !checkout.bookingId ? checkout.items.map(i => ({ ...i })) : review.items.map(i => ({ ...i }));
+    const optionItems = [...new Map([...review.items, ...shared.items].map(i => [i.productId, i])).values()];
+    const catalogue = await deps.selection(optionItems.map(i => i.productId));
+    const products = optionItems.map(i => catalogue.find(p => p.id === i.productId)).filter(p => p && !p.proposalOnly);
+    let items = shared.items.length || shared.sourceHash ? optionItems.map(i => ({ productId: i.productId, quantity: shared.items.find(line => line.productId === i.productId)?.quantity ?? 0 })) : review.items.map(i => ({ ...i }));
+    if (checkout && checkout.cartVersion === shared.version && checkout.phase !== "merchant" && !/^basket$/i.test(text) && !edit.test(text)) items = checkout.items.map(i => ({ ...i }));
     if (checkout?.bookingId && !/^basket$/i.test(text)) return reply(`You already confirmed an order. Reply PAY or PAYMENT STATUS, or review it at ${site}/orders before starting another checkout.`);
     const change = edit.exec(text);
     if (change) {
@@ -106,19 +119,26 @@ export async function whatsappCommerceTurn(input: { message: InboundMessage; thr
       const existingItem = items.find(i => i.productId === product.id);
       if (existingItem) items = items.map(i => i.productId === product.id ? { ...i, quantity } : i);
       else items.push({ productId: product.id, quantity });
-      await save({ phase: "fulfillment", items, reviewHash: review.hash, userId, touchedAt: Date.now() });
+      shared = await deps.writeCart(userId, checkout?.cartVersion ?? shared.version, items.filter(i => i.quantity > 0), { constraints: review.constraints, sourceHash: review.hash });
+      await save({ phase: "fulfillment", items, cartVersion: shared.version, reviewHash: review.hash, userId, touchedAt: Date.now() });
     }
     if (/^basket$/i.test(text) || change) {
+      if (!change) await save({ phase: "fulfillment", items, cartVersion: shared.version, reviewHash: review.hash, userId, touchedAt: Date.now() });
       return reply(["Your basket (current catalogue prices):", ...products.map((p, i) => `${i + 1}. ${p!.name} — ${formatZar(p!.priceCents / 100)} each · qty ${items.find(item => item.productId === p!.id)?.quantity ?? 0} · ${p!.merchant}${p!.priceConfirmed ? "" : " (price not confirmed; cannot checkout)"}`), "Reply ADD 1, SET 1 TO 3, REMOVE 1, then CHECKOUT. Each merchant and product category has a separate checkout."].join("\n"));
     }
     const selected = items.filter(i => i.quantity > 0);
     if (!selected.length) return reply("Your basket is empty. Reply BASKET, then ADD an item number before CHECKOUT.");
+    if (!shared.items.length && !shared.sourceHash) {
+      shared = await deps.writeCart(userId, checkout?.cartVersion ?? shared.version, selected, { constraints: review.constraints, sourceHash: review.hash });
+      if (checkout) checkout = { ...checkout, cartVersion: shared.version };
+    }
+    if (checkout?.cartVersion !== undefined && checkout.cartVersion !== shared.version) throw new CommerceError("Your basket changed on another screen or channel. Reply BASKET to review the current items before continuing.");
     // Missing products must not silently disappear from a confirmed basket.
     if (selected.some(i => !products.some(p => p!.id === i.productId))) return reply("A selected item is no longer available. Ask Noah for a fresh selection.");
     const groups = [...new Set(selected.map(i => { const p = products.find(p => p!.id === i.productId)!; return `${p.vendorId}:${commerceType(p.category)}`; }))];
     const merchant = /^merchant\s*(\d+)[\s!.?]*$/i.exec(text);
     if (groups.length > 1 && !merchant) {
-      await save({ phase: "merchant", items, reviewHash: review.hash, userId, touchedAt: Date.now() });
+      await save({ phase: "merchant", items, cartVersion: shared.version, reviewHash: review.hash, userId, touchedAt: Date.now() });
       return reply(["Choose one merchant/category for this order:", ...groups.map((key, i) => { const p = products.find(p => `${p!.vendorId}:${commerceType(p!.category)}` === key)!; return `${i + 1}. ${p.merchant} · ${p.category}`; }), "Reply MERCHANT 1 (or another number). Other merchants need separate orders."].join("\n"));
     }
     if (merchant) {
@@ -129,18 +149,21 @@ export async function whatsappCommerceTurn(input: { message: InboundMessage; thr
     if (selected.length > 20 && !merchant) return reply("Checkout supports up to 20 products at a time. Use BASKET and REMOVE item numbers to reduce this order.");
     if (/^collection$/i.test(text)) return await quoteNow(items);
     if (/^delivery$/i.test(text)) {
-      await save({ phase: "address", items, reviewHash: review.hash, userId, touchedAt: Date.now() });
+      await save({ phase: "address", items, cartVersion: shared.version, reviewHash: review.hash, userId, touchedAt: Date.now() });
       return reply("Send your delivery address or a WhatsApp location pin. I'll ask you to confirm the address, then show the delivery fee and full total. Reply COLLECTION or CANCEL to change course.");
     }
-    await save({ phase: "fulfillment", items, reviewHash: review.hash, userId, touchedAt: Date.now() });
+    await save({ phase: "fulfillment", items, cartVersion: shared.version, reviewHash: review.hash, userId, touchedAt: Date.now() });
     return reply("Would you like COLLECTION or DELIVERY? Nothing is ordered until you review the full total and reply CONFIRM ORDER.");
 
     async function quoteNow(items: ReviewItem[], destination?: Place) {
-      const quote = await deps.quote(userId!, items.filter(i => i.quantity > 0), destination);
+      // Address turns use the current canonical version, while stale pending turns fail closed.
+      const current = await deps.cart(userId!);
+      if (checkout?.cartVersion !== undefined && checkout.cartVersion !== current.version) throw new CommerceError("Your basket changed on another screen or channel. Reply BASKET and review it again.");
+      const quote = await deps.quote(userId!, items.filter(i => i.quantity > 0), destination, current.version);
       if (quote.proposalOnly || quote.indicativePricing) throw new CommerceError("This merchant or its prices are not confirmed for orders yet. Nothing was ordered.");
       const token = deps.sign(quote);
       const reviewHash = checkout?.reviewHash ?? recentReviews(flow?.reviews).at(-1)?.hash ?? "";
-      await save({ phase: "quoted", items, reviewHash, userId: userId!, touchedAt: Date.now(), quoteToken: token });
+      await save({ phase: "quoted", items, cartVersion: current.version, reviewHash, userId: userId!, touchedAt: Date.now(), quoteToken: token });
       return reply(formatWhatsAppQuote(quote));
     }
     async function pay(state: WhatsAppCheckout) {

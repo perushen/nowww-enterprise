@@ -51,11 +51,13 @@ Object.assign(globalThis, {
 let sent: string[] = [];
 let reply = "";
 let fail = false;
+let lastConfig: Record<string, unknown> | undefined;
 
 Object.assign(globalThis, {
   vertexClient: {
     models: {
       generateContent: async ({ contents, config }: { contents: string; config?: { systemInstruction?: string } }) => {
+        lastConfig = config;
         sent.push([config?.systemInstruction ?? "", contents].join("\n"));
         if (fail) throw new Error("Permission denied on project nowww-pilot-test; grant roles/aiplatform.user");
         return { text: reply };
@@ -66,6 +68,40 @@ Object.assign(globalThis, {
 
 const { resetRateLimits } = await import("../lib/rate-limit");
 const order = await import("../app/api/agent/order/route");
+const { boundedNoahCall, noahProviderFailure, NOAH_MODEL_TIMEOUT_MS, NOAH_MODEL_MAX_OUTPUT_TOKENS } = await import("../lib/ai/noah");
+
+test("a stalled model call is bounded and aborted without waiting for its provider", async () => {
+  let signal: AbortSignal | undefined;
+  await assert.rejects(boundedNoahCall(s => { signal = s; return new Promise(() => {}); }, 5), { name: "NoahTimeoutError" });
+  assert.equal(signal?.aborted, true);
+});
+
+test("model errors are classified without provider text or credentials in logs", async () => {
+  assert.equal(noahProviderFailure(Object.assign(new Error("sk_live_PRIVATE_TOKEN +27820000001 customer@example.com"), { status: 403 })), "provider_auth");
+  assert.equal(noahProviderFailure({ status: 429, message: "private" }), "provider_rate_limit");
+  assert.equal(noahProviderFailure(new Error("sensitive provider details")), "provider_failure");
+  const logs: string[] = [];
+  const original = console.log;
+  console.log = line => { logs.push(String(line)); };
+  try {
+    await withReasoning(true, async () => {
+      fail = true;
+      await order.POST(req("find chips"));
+    });
+  } finally { console.log = original; }
+  assert.ok(logs.some(line => line.includes("noah_provider_failed")));
+  assert.ok(logs.every(line => !line.includes("nowww-pilot-test") && !line.includes("aiplatform") && !line.includes("Permission denied")));
+});
+
+test("model generation receives a finite output cap, abort signal and no automatic retries", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "Here is an option.", picks: [{ productId: "p_chips", quantity: 1 }], needsClarification: false });
+    await order.POST(req("find chips"));
+    assert.equal(lastConfig?.maxOutputTokens, NOAH_MODEL_MAX_OUTPUT_TOKENS);
+    assert.deepEqual(lastConfig?.httpOptions, { timeout: NOAH_MODEL_TIMEOUT_MS, retryOptions: { attempts: 1 } });
+    assert.ok(lastConfig?.abortSignal instanceof AbortSignal);
+  });
+});
 
 const req = (message: string) =>
   new Request("https://nowww.invalid/api/agent/order", {
@@ -86,6 +122,38 @@ function withReasoning(enabled: boolean, run: () => Promise<void>) {
     else process.env.NOWWW_ALLOW_EXTERNAL_AI = previous;
   });
 }
+
+test("model prose cannot approve an over-budget selection at catalogue prices", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "This is within your budget and ready to pay.",
+      picks: [{ productId: "p_burger", quantity: 2 }], needsClarification: false });
+    const payload = await (await order.POST(req("something hot under R30"))).json();
+    assert.deepEqual(payload.products, []);
+    assert.deepEqual(payload.picks, []);
+    assert.equal(payload.needsClarification, true);
+    assert.match(payload.reply, /matched items alone cost/);
+    assert.doesNotMatch(payload.reply, /ready to pay/);
+  });
+});
+
+test("a model cannot replace a specifically requested merchant", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "I found this at Missing Shop.",
+      picks: [{ productId: "p_burger", quantity: 1 }], needsClarification: false });
+    const payload = await (await order.POST(req("a burger from Missing Shop"))).json();
+    assert.deepEqual(payload.products, []);
+    assert.match(payload.reply, /haven't substituted another merchant/);
+  });
+});
+
+test("repeated model product ids cannot hide a second quantity from the budget check", async () => {
+  await withReasoning(true, async () => {
+    reply = JSON.stringify({ reply: "One burger.",
+      picks: [{ productId: "p_burger", quantity: 1 }, { productId: "p_burger", quantity: 20 }], needsClarification: false });
+    const payload = await (await order.POST(req("one burger under R30"))).json();
+    assert.deepEqual(payload.picks, [{ productId: "p_burger", quantity: 1 }]);
+  });
+});
 
 test("a product the model invents is discarded", async () => {
   await withReasoning(true, async () => {

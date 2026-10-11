@@ -11,9 +11,12 @@ type Line = { id: string; bookingId: string; unitCents: number; quantity: number
 const lines = new Map<string, Line>();
 let proposalOnly = false;
 let priceConfirmed = true;
-const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, priceConfirmed, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", services: ["GROCERY"], proposalOnly } });
+const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, priceConfirmed, stockRemaining: null, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", services: ["GROCERY"], proposalOnly } });
 Object.assign(globalThis, { prisma: {
-  product: { findMany: async () => available ? [product()] : [] },
+  $queryRaw: async () => [],
+  inventoryHold: { findUnique: async () => null },
+  vendor: { findUnique: async () => ({ id: "merchant", services: ["GROCERY"], proposalOnly, approvalStatus: "APPROVED" }) },
+  product: { findMany: async () => available ? [product()] : [], findUnique: async () => available ? product() : null },
   user: { findUnique: async ({where}: {where:{id:string}}) => where.id === "owner" ? {id:"owner",email:"owner@test.invalid",name:"Owner",phone:"1",role:"USER"} : null },
   booking: {
     findUnique: async ({where}: {where:{id:string}}) => saved.get(where.id) || null,
@@ -183,6 +186,45 @@ test("a pilot proposal, or a price its store never confirmed, never becomes an o
   } finally { proposalOnly=false; priceConfirmed=true; }
 });
 
+test("delivery quote rejects unverified pin before Mapbox and final legacy no-cart confirmation rechecks under lock", async () => {
+  const db = (globalThis as unknown as { prisma: Record<string, unknown> }).prisma;
+  const original = { vendor: db.vendor, driver: db.driver, user: db.user, query: db.$queryRaw, transaction: db.$transaction };
+  const originalFetch = globalThis.fetch, originalMapbox = process.env.NEXT_PUBLIC_MAPBOX_TOKEN, originalStripe = process.env.STRIPE_SECRET_KEY;
+  const pickup = { address: "Synthetic reviewed door", lat: -30.2, lng: 30.8 };
+  let verified = false, revokeAtCommit = false, requests = 0; const locks: string[] = [];
+  db.vendor = { findUnique: async () => ({ id: "merchant", userId: "merchant-owner", services: ["GROCERY"], pickupVerified: verified, approvalStatus: "APPROVED", proposalOnly: false, user: { address: pickup } }) };
+  db.user = { findUnique: async () => ({ address: pickup }) };
+  db.driver = { findMany: async () => [{ currentLat: pickup.lat, currentLng: pickup.lng, locationAccuracy: 10, locationUpdatedAt: new Date() }] };
+  db.$queryRaw = async (query: { strings: string[] }) => { locks.push(query.strings.join("?")); return []; };
+  db.$transaction = async (fn: (tx: typeof testDb) => Promise<unknown>) => {
+    if (revokeAtCommit) verified = false;
+    return (original.transaction as (value: typeof fn) => Promise<unknown>)(fn);
+  };
+  Object.assign(process.env, { STRIPE_SECRET_KEY: "sk_test_synthetic", NEXT_PUBLIC_MAPBOX_TOKEN: "pk.synthetic" });
+  globalThis.fetch = async () => { requests++; return Response.json({ routes: [{ distance: 2000, duration: 600, geometry: { type: "LineString", coordinates: [[30.8, -30.2], [30.81, -30.21]] } }] }); };
+  try {
+    const destination = { address: "Synthetic buyer door", lat: -30.21, lng: 30.81 };
+    await assert.rejects(commerce.prepareQuote("owner", [{ productId: "veg", quantity: 1 }], destination), /needs verification/);
+    assert.equal(requests, 0);
+    verified = true;
+    const quote = await commerce.prepareQuote("owner", [{ productId: "veg", quantity: 1 }], destination);
+    assert.equal(quote.inventoryTracked, false); assert.equal(quote.cartVersion, undefined);
+    revokeAtCommit = true;
+    await assert.rejects(commerce.confirmQuote(quote), /needs verification/);
+    assert.equal(saved.has(`noah_${quote.id}`), false);
+    assert.ok(locks.some(query => /Vendor.*FOR SHARE/.test(query)));
+    revokeAtCommit = false; verified = true;
+    assert.equal((await commerce.confirmQuote(quote)).id, `noah_${quote.id}`);
+    assert.ok(locks.some(query => /User.*FOR SHARE/.test(query)));
+  } finally {
+    db.vendor = original.vendor; db.driver = original.driver; db.user = original.user; db.$transaction = original.transaction;
+    if (original.query === undefined) delete db.$queryRaw; else db.$queryRaw = original.query;
+    globalThis.fetch = originalFetch;
+    if (originalMapbox === undefined) delete process.env.NEXT_PUBLIC_MAPBOX_TOKEN; else process.env.NEXT_PUBLIC_MAPBOX_TOKEN = originalMapbox;
+    if (originalStripe === undefined) delete process.env.STRIPE_SECRET_KEY; else process.env.STRIPE_SECRET_KEY = originalStripe;
+  }
+});
+
 test("a clean quote is refused if the store became a proposal or a price became unconfirmed since", async () => {
   price=220;available=true;
   try {
@@ -195,3 +237,4 @@ test("a clean quote is refused if the store became a proposal or a price became 
     assert.equal(saved.has("noah_"+clean.id),false);
   } finally { proposalOnly=false; priceConfirmed=true; }
 });
+

@@ -1,0 +1,59 @@
+{
+  "recorded_at": "2026-10-09T17:33:58Z",
+  "source_commit": "f84bc6ac06ee69f4f2cbadb95adfc7823e061466",
+  "source_tree": "4a366dc4d0fb9784c6b3d2235687f03afa90b79c",
+  "source_parent": "b37edea32144d0210211d510d8bc8ade39228c9f",
+  "tested_synthetic_pr_merge": "4e692f8e01577807ec099eaa27cbe3a7359265ac",
+  "base_commit": "a29c07e0329371ffe7b92a36780cc0a9fb4ba196",
+  "workflow_run": 37966704576,
+  "conclusion": "success",
+  "jobs": {
+    "web": {
+      "id": 113942751412,
+      "conclusion": "success",
+      "unit_tests": 1468,
+      "failed": 0,
+      "skipped": 0,
+      "typecheck": "passed",
+      "build": "passed",
+      "lint_errors": 0,
+      "lint_existing_warnings": 3
+    },
+    "database": {
+      "id": 113942751830,
+      "conclusion": "success",
+      "postgres_version": "16.15",
+      "integration_tests": 64,
+      "new_approval_history_tests": 8,
+      "failed": 0,
+      "skipped": 0,
+      "domain_checks": 107,
+      "rls_checks": 42,
+      "onboarding_checks": 32,
+      "lifecycle_checks": 22,
+      "rate_limit_checks": 14,
+      "fresh_migrations": 35,
+      "base_migrations": 33,
+      "upgrade_migrations": 35,
+      "schema_agreement": "passed"
+    },
+    "mobile": {
+      "id": 113942751876,
+      "conclusion": "success",
+      "typecheck": "passed",
+      "screen_probes_passed": 18,
+      "screen_probes_total": 18,
+      "environment": "Expo Web / Chromium"
+    }
+  },
+  "independent_review": {
+    "targeted_unit_tests_passed": 50,
+    "source_review": "passed within scope",
+    "actual_database_ci_logs": "independently retrieved and verified"
+  },
+  "evidence_boundary": "Synthetic fixtures and actual disposable PostgreSQL; no production deployment, hosted grants, real merchant/customer/driver, provider transaction or physical delivery.",
+  "release_verdict": "NO-GO \u2014 BLOCKERS REMAIN",
+  "trl6_verified": false,
+  "trl7_pilot_ready": false,
+  "trl7_demonstrated": false
+}

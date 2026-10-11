@@ -1,6 +1,6 @@
 "use client";
 import { safeCheckoutUrl } from "@/lib/checkout-url";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Loader2, ShieldCheck } from "lucide-react";
@@ -33,7 +33,6 @@ const money = (cents: number) => formatZar(cents / 100);
 function ReviewRequest() {
   const search = useSearchParams();
   const cart = useSession((s) => s.cart);
-  const clearCart = useSession((s) => s.clearCart);
   const location = useSession((s) => s.location);
   const setProfile = useSession((s) => s.setProfile);
 
@@ -52,6 +51,8 @@ function ReviewRequest() {
   const [signIn, setSignIn] = useState(false);
   const [previewNotice, setPreviewNotice] = useState<string | null>(null);
 
+  useEffect(() => { void useSession.getState().hydrateCart().catch(error => setError(error instanceof Error ? error.message : "Your shared basket could not load.")); }, []);
+
   const items = cart.map((line) => ({ productId: line.id, quantity: line.qty }));
   const ownSubtotal = cart.reduce((sum, line) => sum + line.price * line.qty, 0);
 
@@ -65,16 +66,18 @@ function ReviewRequest() {
   async function quote() {
     setBusy(true); setError(""); setSignIn(false);
     try {
+      const cartVersion = await useSession.getState().flushCart();
       const res = await apiFetch("/api/agent/quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items, fulfillment, destination: fulfillment === "delivery" ? destination : undefined }),
+        body: JSON.stringify({ items, cartVersion, fulfillment, destination: fulfillment === "delivery" ? destination : undefined }),
       });
       const data = await res.json();
       if (res.status === 401) { setSignIn(true); return; }
       if (!res.ok) throw new Error(data.error || "Could not price this basket");
       setReview({ quote: data.quote, token: data.token, signature });
     } catch (e) {
+      if (!useSession.getState().userId) setSignIn(true);
       setError(e instanceof Error ? e.message : "Could not price this basket");
     } finally { setBusy(false); }
   }
@@ -106,7 +109,7 @@ function ReviewRequest() {
         return;
       }
       if (typeof payment.url !== "string" || !payment.url) throw new Error("Payment could not be opened");
-      clearCart();
+      useSession.getState().clearConfirmedDraft();
       window.location.href = safeCheckoutUrl(payment.url, payment.provider);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not place this order");

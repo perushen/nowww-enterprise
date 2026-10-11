@@ -21,6 +21,7 @@ import { logError } from "@/lib/observability";
  */
 
  type SweepResult = {
+  inventoryReleased: number;
   offersExpired: number;
   wavesOpened: number;
   dispatchFailures: number;
@@ -476,6 +477,7 @@ async function purgeExpiredChats(take = 100) {
 export async function runRecoverySweep(): Promise<SweepResult> {
   const config = pilotConfig();
   const result: SweepResult = {
+    inventoryReleased: 0,
     offersExpired: 0, wavesOpened: 0, dispatchFailures: 0,
     merchantTimeouts: 0, refundsRetried: 0, refundsRecovered: 0,
     pushSent: 0, pushFailed: 0, pushAbandoned: 0,
@@ -502,6 +504,13 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     }
   } catch (e) {
     result.errors.push(`dispatch: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  try {
+    const { expireInventoryHolds } = await import("@/lib/inventory");
+    result.inventoryReleased = await expireInventoryHolds();
+  } catch (e) {
+    result.errors.push(`inventoryExpiry: ${e instanceof Error ? e.message : "failed"}`);
   }
 
   try {

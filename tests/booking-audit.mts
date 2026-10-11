@@ -56,6 +56,12 @@ Object.assign(globalThis, {
       create: async ({ data }: { data: Row }) => data,
       createMany: async ({ data }: { data: Row[] }) => ({ count: data.length }),
     },
+    $queryRaw: async () => [],
+    $transaction: async (work: (tx: unknown) => Promise<unknown>) => {
+      const before = structuredClone({ booking, events });
+      try { return await work((globalThis as unknown as { prisma: unknown }).prisma); }
+      catch (error) { booking = before.booking; events = before.events; throw error; }
+    },
   },
 });
 
@@ -111,13 +117,17 @@ test("preparation cannot be rewound once ready", async () => {
   assert.equal(booking.merchantStatus, "READY");
 });
 
-test("an audit failure never undoes the move it was recording", async () => {
+test("an audit failure rolls back the merchant move so a retry can record it", async () => {
   reset();
   failEventWrites = true;
   const res = await ack.POST(req("merchant", { bookingId: "order" }));
-  assert.equal(res.status, 200, "the merchant action still succeeds");
+  assert.equal(res.status, 409, "no acceptance without its durable audit");
+  assert.equal(booking.merchantStatus, "PENDING");
+  assert.deepEqual(events, []);
+  failEventWrites = false;
+  assert.equal((await ack.POST(req("merchant", { bookingId: "order" }))).status, 200);
   assert.equal(booking.merchantStatus, "PREPARING");
-  assert.deepEqual(events, [], "and the gap is left for reconciliation to report");
+  assert.deepEqual(names(), ["MERCHANT_PREPARING"]);
 });
 
 test("the trail carries no handover codes or payment secrets", async () => {

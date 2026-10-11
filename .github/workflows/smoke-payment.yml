@@ -91,19 +91,22 @@ jobs:
       # The script refuses a non-test key itself, which is the guard that
       # matters -- this workflow is not the only way it can be run.
       - name: Smoke the charge path
+        id: smoke
         run: npm run smoke:payment
 
       - name: Say what this proved
         if: always()
+        env:
+          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
         run: |
           {
             echo "### The charge path, against Paystack"
             echo ""
-            echo "A transaction was initialised with a test key and left unpaid."
-            echo "Nothing was charged, and nothing was written to the database."
-            echo ""
-            echo "The check worth watching is the amount: ZAR's subunit is cents,"
-            echo "so it sends 1234 and requires Paystack to hold 1234. If that ever"
-            echo "fails, the provider is holding R1 234,00 for something priced"
-            echo "R12,34, and no test in this repository would have caught it."
+            if [ "$SMOKE_OUTCOME" = "success" ]; then
+              echo "The smoke check successfully initialised an unpaid test transaction and verified ZAR integer cents."
+              echo "It completed no payment and wrote no booking. This is not signed-webhook, fulfilment or pilot-readiness proof."
+            else
+              echo "No payment-path proof was established: the smoke check failed or did not run."
+              echo "Inspect the failed step. A partial provider request may exist; this summary does not claim transaction creation or success."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

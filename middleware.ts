@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
+import { apiWriteOriginAllowed } from "@/lib/auth/api-write-origin";
 
 /**
  * Not yet renamed to proxy.ts, deliberately -- read this before you do it.
@@ -42,6 +43,18 @@ export async function middleware(request: NextRequest) {
         "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization",
         "Access-Control-Max-Age": "86400",
+      },
+    });
+  }
+
+  if (!apiWriteOriginAllowed(request)) {
+    return NextResponse.json({ error: "This request could not be verified. Refresh and try again." }, {
+      status: 403,
+      headers: {
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
       },
     });
   }
