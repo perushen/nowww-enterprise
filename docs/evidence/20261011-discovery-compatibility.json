@@ -1,0 +1,36 @@
+{
+  "date": "2026-10-11",
+  "priorSource": "2dce4ce1155575cdd750983ff12282769bcfb790",
+  "priorCI": {
+    "run": 38117387572,
+    "webTypecheck": "passed",
+    "lint": "passed with 3 existing warnings",
+    "tests": {
+      "total": 1602,
+      "pass": 1601,
+      "fail": 1,
+      "skipped": 0
+    },
+    "failure": "Legacy broad-discovery exact-query check rejected redundant AND:[{}]",
+    "database": "passed",
+    "mobile": "passed"
+  },
+  "change": "Only conjoin the pilot vendor IDs when scope is enabled; explicit all opt-out preserves the original broad query shape.",
+  "verification": {
+    "targeted": 65,
+    "passed": 65,
+    "failed": 0,
+    "skipped": 0,
+    "strictScopedTypecheckIncludingNextGlobal": "passed",
+    "scopedLint": "passed",
+    "fullCI": "pending for new candidate"
+  },
+  "defaultScope": [
+    "vendor_freshstop_umkomaas",
+    "vendor_foodlovers_proposal"
+  ],
+  "scopeDisabledDoesNotChange": "Merchant approval and product availability requirements",
+  "hostedReleasePerformed": false,
+  "paystackChanged": false,
+  "readiness": "NO-GO — access, actual catalogue and hosted lifecycle evidence outstanding"
+}

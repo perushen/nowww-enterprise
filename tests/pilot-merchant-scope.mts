@@ -97,4 +97,5 @@ test("explicit all opt-out restores broad discovery without changing approvals",
   assert.equal(data.merchants.length, 3);
   assert.equal(productQueries[0].where.vendor.approvalStatus, "APPROVED");
   assert.equal(vendorQueries[0].where.approvalStatus, "APPROVED");
+  assert.equal("AND" in vendorQueries[0].where, false, "Opt-out restores the original broad-discovery query without an empty filter");
 });

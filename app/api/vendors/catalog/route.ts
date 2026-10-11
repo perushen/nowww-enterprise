@@ -66,11 +66,12 @@ export async function GET(req: Request) {
 
     const service = (serviceRaw || null) as ServiceType | null;
     const maxTripKm = pilotConfig().maxTripKm;
+    const scope = pilotMerchantWhere();
 
     const rows = await prisma.vendor.findMany({
       where: {
         approvalStatus: "APPROVED",
-        AND: [pilotMerchantWhere()],
+        ...(scope.id ? { AND: [scope] } : {}),
         ...(merchantId ? { id: merchantId } : {}),
         ...(service ? { services: { has: service } } : {}),
         products: { some: { available: true } },
