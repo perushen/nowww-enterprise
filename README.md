@@ -142,6 +142,9 @@ $env:EXPO_PUBLIC_API_URL="http://YOUR_LAN_IP:3000"
 | `npm run db:seed` | Seed demo data |
 | `npm run db:patch` | SQL patch for payment columns |
 | `npm run smoke` | API smoke tests |
+| `npm run verify:onboarding:browser` | Phone/desktop onboarding correction and retry checks against a local app |
+| `npm run verify:storefront:browser` | Both pilot storefronts in light/dark at phone/desktop sizes with isolated catalogue fixtures |
+| `npm run verify:pilot:browser` | Merchant, General ride/delivery and rider journeys, including action failures and recovery, in both themes |
 | `npm run smoke:notify` | OTP + notification fanout E2E |
 | `npm test` | The isolated suite. No database, no secrets, no network |
 | `npm run verify:db` | The same domain against a **real** PostgreSQL database |
@@ -219,6 +222,26 @@ ALLOW_MOCK_DATA=true npm run verify:db
 
 Milestone board (live): http://localhost:3000/admin/milestones  
 Checklist: [docs/MILESTONES.md](./docs/MILESTONES.md)
+
+## Local verification while provider approval is pending
+
+`npm run ci` runs both typechecks, lint, the isolated unit suite and the production build. The unit runner applies the same test-only fixture settings as GitHub CI in its child process; these settings do not carry into the build or application. No payment approval or credentials are needed for these checks.
+
+With local PostgreSQL configured, run `npm run verify:all` for migrations, integration, onboarding, lifecycle, rate-limit and RLS checks. These create labelled fixtures on a local database and remove them afterwards. They exercise the application against PostgreSQL; they do not prove a real provider payment or delivery.
+
+After `npm run build`, start the local app with `npm start`. In another terminal:
+
+```bash
+npm run smoke                       # GET-only health, pages, catalogue and API checks
+npm run e2e                         # local API boundaries and public surfaces
+npm run verify:onboarding:browser    # actual onboarding UI with synthetic registration failures
+```
+
+The browser command uses `playwright-core` from the installed `mobile/` dependencies and Chromium. Set `SMOKE_CHROMIUM` or `CHROMIUM_EXECUTABLE_PATH` to an installed Chromium executable, or use Playwright's installed browser. It accepts only loopback servers (`SMOKE_BASE_URL`, default `http://127.0.0.1:3000`) and blocks external browser requests. Customer, merchant and General journeys run at phone and desktop sizes, including correction from review, retained fields, pending submission, duplicate-contact errors and retry. Registration is intercepted; no real accounts, documents or payments are created. Reports and screenshots are written to ignored `coverage/onboarding-browser/`.
+
+Against the same rebuilt server, run `npm run verify:storefront:browser` and `npm run verify:pilot:browser`. These also require the installed mobile dependencies and Chromium, accept loopback only, intercept every API call and block external requests. The storefront suite checks both pilot stores at 390px/1360px in light/dark, search and aisle intersections, sorting, pagination, illustration labels, text contrast, theme persistence and closed ordering for proposals. The pilot suite walks merchant editing/publishing/preparation, General ride and delivery handovers, rider route/tier review and failed checkout retry. It exercises lost updates, retained action errors and a deliberately slow superseded quote. Evidence goes to ignored `coverage/storefront-browser/` and `coverage/pilot-browser/`; providers, physical journeys and real payment are not certified. The dated four-day acceptance checklist is [the 16 October pilot build](docs/PILOT_BUILD_2026-10-16.md).
+
+Provider approval, current-mode signed payment/webhook evidence and an actual merchant/customer fulfilment demonstration remain separate pilot gates. Business-document submission alone does not establish approval.
 
 ## Deploy
 

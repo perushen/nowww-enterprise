@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { base, launchFixtures, fixtureContext, json, checkThemeLayout } from "./browser-fixtures.mjs";
+
+const fixtures = await launchFixtures("storefront-browser");
+const results = [];
+const products = [
+  { id: "onions", name: "Brown Onions 2kg", price: 34.99, aisle: "Fresh produce" },
+  { id: "milk", name: "Full Cream Milk 2L", price: 36.99, aisle: "Dairy & eggs" },
+  { id: "chicken", name: "Full Chicken", price: 149.99, aisle: "Fast food", servedHot: true },
+  ...Array.from({ length: 27 }, (_, i) => ({ id: `synthetic-${i}`, name: `Synthetic pantry item ${i + 1}`, price: 5 + i, aisle: "Pantry" })),
+].map(p => ({ ...p, category: "Grocery", priceConfirmed: false }));
+try {
+  for (const width of [390, 1360]) for (const theme of ["light", "dark"]) for (const merchant of [
+    { id: "vendor_foodlovers_proposal", businessName: "Food Lover’s Market", logoUrl: "/logos/foodlovers-tile.svg", logoOnDark: true },
+    { id: "vendor_freshstop_umkomaas", businessName: "FreshStop at Astron Umkomaas", logoUrl: "/logos/freshstop-tile.svg", logoOnDark: true },
+  ]) {
+    const { context, page, errors } = await fixtureContext(fixtures.browser, width, theme);
+    try {
+      await page.route("**/api/vendors/catalog?*", route => json(route, { merchants: [{ ...merchant, services: ["GROCERY"], proposalOnly: true, products, productCount: products.length }] }));
+      await page.goto(new URL(`/merchants/${merchant.id}`, base).href);
+      await page.getByRole("heading", { name: merchant.businessName, exact: true }).waitFor();
+      assert.equal(await page.locator(".sf-card").count(), 24);
+      assert.equal(await page.getByRole("button", { name: /Add .* to basket/ }).count(), 0, "Proposal stores must not accept orders");
+      await checkThemeLayout(page, theme);
+      await page.waitForFunction(() => [...document.querySelectorAll(".sf-identity img, .sf-card:first-child img")].every(img => img.complete && img.naturalWidth > 0));
+      await page.screenshot({ path: `${fixtures.output}/${merchant.id}-${width}-${theme}.png`, fullPage: true });
+      await page.getByRole("button", { name: "Show more products" }).click();
+      assert.equal(await page.locator(".sf-card").count(), 30);
+      const search = page.getByRole("searchbox");
+      await search.fill("onions");
+      assert.equal(await page.locator(".sf-card").count(), 1);
+      await page.getByRole("button", { name: /^Pantry/ }).click();
+      await page.getByRole("heading", { name: "Nothing matches just yet." }).waitFor();
+      await page.getByRole("button", { name: "Reset search and aisle" }).click();
+      assert.equal(await search.inputValue(), "");
+      await page.getByLabel("Sort products").selectOption("price-low");
+      assert.equal(await page.locator(".sf-card h3").first().textContent(), "Synthetic pantry item 1");
+      await page.getByRole("button", { name: `Switch to ${theme === "light" ? "dark" : "light"} mode` }).click();
+      const other = theme === "light" ? "dark" : "light";
+      await checkThemeLayout(page, other);
+      await page.reload();
+      await page.locator(".sf-card").first().waitFor();
+      await checkThemeLayout(page, other);
+      assert.deepEqual(errors, []);
+      results.push({ merchant: merchant.id, width, theme, passed: true });
+      console.log(`PASS ${merchant.id} ${width}px ${theme}: browsing, provenance, ordering disabled, theme persistence`);
+    } finally { await context.close(); }
+  }
+} finally { await fixtures.browser.close(); fixtures.report(results, 8); }
+assert.equal(results.length, 8);

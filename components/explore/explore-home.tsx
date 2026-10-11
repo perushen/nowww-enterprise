@@ -32,7 +32,6 @@ import {
   LoadState,
   OfficialHelp,
   PlaceLine,
-  PlacePrompt,
   scrollBehavior,
   useAddToBasket,
 } from "@/components/explore/explore-parts";
@@ -82,7 +81,7 @@ export function ExploreHome() {
   const problemCategory = problem ? categoryById(problem.categoryId) : null;
   const danger = q ? detectSafety(q) : null;
   const talking = noah.messages.length > 0 || noah.loading;
-  const ready = !data.needsPlace && !data.changing && !data.loading && !data.error;
+  const ready = !data.loading && !data.error;
 
   function ask(text: string, context = HOME_CONTEXT) {
     const value = text.trim();
@@ -167,9 +166,7 @@ export function ExploreHome() {
               </section>
             )}
 
-            {data.needsPlace || data.changing ? (
-              <PlacePrompt data={data} />
-            ) : !ready ? (
+            {!ready ? (
               <LoadState data={data} />
             ) : (
               <>
@@ -233,9 +230,7 @@ export function ExploreHome() {
                 <h2 id="near-title">{data.browseAll ? "Meet the businesses" : "Explore around you"}</h2>
                 {ready && <span>{merchants.filter((m) => !m.proposalOnly).length} listed · {merchants.filter((m) => m.proposalOnly).length} pilot proposals</span>}
               </div>
-              {data.needsPlace || data.changing ? (
-                <PlacePrompt data={data} />
-              ) : !ready ? (
+              {!ready ? (
                 <LoadState data={data} />
               ) : merchants.length ? (
                 <div className="merchant-objects">
@@ -255,9 +250,8 @@ export function ExploreHome() {
               ) : (
                 <div className="category-empty">
                   <h2>{data.located && data.place ? "No businesses listed around " + data.place.label + " yet." : "No stores are listed yet."}</h2>
-                  <p>Listings depend on your location. Delivery coverage is estimated and confirmed when you review a request. Try another address or browse all businesses.</p>
+                  <p>No businesses match this view yet. Delivery availability is checked when you review an order.</p>
                   <div className="category-empty-actions">
-                    <button type="button" className="action-secondary" onClick={() => data.setChanging(true)}>Change address</button>
                     {!data.browseAll && <button type="button" className="action-secondary" onClick={data.browseEverything}>Browse every store</button>}
                   </div>
                 </div>

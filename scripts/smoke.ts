@@ -1,5 +1,6 @@
 /**
- * Smoke test against a running server.
+ * Read-only smoke test against a running server. Does not create bookings or
+ * certify provider approval, payment delivery or operational pilot readiness.
  * Usage: npm run smoke  (defaults to http://localhost:3000)
  */
 import "dotenv/config";
@@ -37,7 +38,8 @@ async function main() {
       const res = await fetch(`${base}/api/health`);
       if (!res.ok) throw new Error(`status ${res.status}`);
       const data = await res.json();
-      if (!data.service) throw new Error("missing service field");
+      if (data.service !== "nowww-enterprise") throw new Error("unexpected service field");
+      if (data.db !== "up") throw new Error(`database is ${data.db || "unknown"}`);
       console.log(
         `  milestones ${data.milestones?.complete}/${data.milestones?.total} · db=${data.db}`,
       );
@@ -59,31 +61,18 @@ async function main() {
   );
 
   results.push(
-    await check("GET /admin", async () => {
-      const res = await fetch(`${base}/admin`);
+    await check("GET /auth/sign-in", async () => {
+      const res = await fetch(`${base}/auth/sign-in`);
       if (!res.ok) throw new Error(`status ${res.status}`);
     }),
   );
 
   results.push(
-    await check("POST /api/bookings", async () => {
-      const res = await fetch(`${base}/api/bookings`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "RIDE",
-          total: 99,
-          userName: "Smoke Test",
-          userEmail: `smoke+${Date.now()}@nowww.local`,
-          pickup: { address: "Umhlanga", lat: -29.725, lng: 31.065 },
-          dropoff: { address: "Airport", lat: -29.614, lng: 31.119 },
-          aiAgentLog: { source: "smoke" },
-        }),
-      });
+    await check("GET /api/vendors/catalog", async () => {
+      const res = await fetch(`${base}/api/vendors/catalog`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `status ${res.status}`);
-      if (!data.booking?.id) throw new Error("no booking id");
-      console.log(`  booking ${data.booking.id.slice(0, 12)}…`);
+      if (!Array.isArray(data.merchants)) throw new Error("no merchants array");
     }),
   );
 
@@ -138,6 +127,11 @@ async function main() {
   results.push(
     await check("GET /api/drivers/live", async () => {
       const res = await fetch(`${base}/api/drivers/live`);
+      // Tracking is available to an authenticated party to a booking.
+      if (res.status === 401 || res.status === 403) {
+        console.log("  tracking locked (booking-scoped auth) — ok");
+        return;
+      }
       if (!res.ok) throw new Error(`status ${res.status}`);
       const data = await res.json();
       if (!Array.isArray(data.drivers)) throw new Error("no drivers");

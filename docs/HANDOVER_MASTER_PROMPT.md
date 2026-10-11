@@ -63,7 +63,94 @@ claim; this codebase has removed one already.
 
 ---
 
-## Current state, measured
+## 12 October: combined storefront, merchant, General and ride build
+
+The owner requested the storefront update to ship, light/dark polish and a
+working pilot within four days. The dated acceptance checklist is
+[PILOT_BUILD_2026-10-16.md](PILOT_BUILD_2026-10-16.md); it uses PILOT.md's
+staffed first-merchant canary before expansion. Paystack approval remains pending.
+
+- The two storefront commits from PR #41 are integrated. Product provenance,
+  photo precedence, proposal ordering guards and indicative prices remain intact.
+  Empty image panels and badges follow the theme; mobile controls remain legible.
+- Explore loads its catalogue without the removed delivery-address card.
+- Merchant and General dashboards serialize polls, abort superseded reads after
+  an action and ignore unmounted/account-replaced responses. Individual endpoint
+  failures are visible without dropping successful panels. A 15-second timeout
+  and retry prevent a stuck read from stopping all future updates. Polling never
+  clears failed-action messages. Merchant identity, paid-order attention and
+  metrics are near the top; the product editor is locked during a save.
+- General code entry mirrors the existing server contract: six-digit pickup
+  verification, a recipient code for delivery completion, no recipient code
+  for ending a ride. Pending approval cannot enable online/accept controls.
+- A route edit cancels a slow ride quote; an old response cannot restore a
+  signed review or comparison fares. Confirmation locks the route. Account
+  changes reset the form, and failed checkout retries the same created request.
+  Server payment, auth, dispatch, pricing and handover rules are unchanged.
+
+Observed against the rebuilt local production application: both typechecks,
+lint, **1,419 unit tests**, production build; all PostgreSQL verification
+(44 integration tests, 107 domain, 22 lifecycle, 32 onboarding, 14 rate-limit,
+42 RLS checks); smoke **9/9** and platform API checks **45/45**. Browser evidence
+covers **6 onboarding**, **8 storefront**, and **16 merchant/General/rider
+theme/viewport journeys plus one delayed-poll regression**. The previous build
+failed the retained merchant error, retained General action error and stale
+quote regressions; the corrected build passed them.
+
+The new browser commands are `verify:storefront:browser` and
+`verify:pilot:browser`. CI runs all browser commands against the built application
+and uploads labelled synthetic evidence. The fixtures never contact providers
+or write real accounts/payments. Their reports distinguish a complete run from
+partial results and explicitly say live providers were not verified.
+
+The hosted read-only preflight still passes only **4/9**: configuration,
+Paystack webhook proof, live payment mode, recovery and push scheduling are
+blocked. Actual phone, inbox, storage, Mapbox, provider and physical handover
+UAT remain required. Do not call this TRL 7 or enable live payments from local
+test evidence. Cloud setup requirements now include staging Supabase/Mapbox
+public bindings and their required network access; the owner supplies bindings
+in environment settings, not chat.
+
+## 12 October: onboarding correction and local end-to-end verification
+
+The owner reports that business documents have been submitted to Paystack and
+approval is pending. No live payment credentials, controls or production
+merchant records were changed for this work.
+
+- Customer, merchant and General onboarding now allow **Back from review**.
+  Details and declarations survive correction; the previous submission error
+  clears; Back and Finish remain disabled while registration is pending.
+- The merchant introduction no longer names the wrong payment provider, and
+  the General document step explains when to upload without exposing demo-mode
+  implementation language.
+- `npm test` applies the GitHub CI fixture configuration in its child process,
+  so `npm run ci` works without extra shell exports. Test settings do not flow
+  into the build or application.
+- `npm run smoke` is GET-only, checks real database health and public catalogue
+  responses, and recognises protected tracking. It no longer tries retired
+  client-priced booking creation or expects an unconfigured admin page to open.
+- `npm run verify:onboarding:browser` exercises the actual built onboarding
+  screens at phone and desktop widths, with synthetic duplicate-contact and
+  unavailable-service responses. It failed on all six journeys before the UI
+  fix and passed all six afterwards, including correction, retained values,
+  pending navigation guards and retry. No real account or payment is created.
+  The web CI job runs it after the production build and retains labelled
+  synthetic screenshots and a report.
+
+Executed locally: `npm run ci` passed (both typechecks, lint, **1,410 unit tests**,
+zero failures/skips, production build); `npm run verify:all` passed (44 integration
+tests, 107 domain, 22 lifecycle, 32 onboarding, 14 rate-limit and 42 RLS checks).
+After restarting the rebuilt production server, smoke passed 9/9, platform API
+checks passed 45/45, all six onboarding browser journeys passed, and real page,
+self-hosted font and protected-API checks passed. The three smoke regression
+tests observed two failures before the smoke fix and passed all three after it.
+
+These are local and synthetic-provider results. Actual phone/inbox/storage UAT,
+current-mode signed provider payment, merchant participation and real
+collection/delivery remain operational pilot gates. No hosted deployment or
+Paystack approval was claimed.
+
+## Earlier measured baseline
 
 - **1062 tests pass** on 3 October, after PR #20 and the work below (1025 when
   this line was last written; 963 on `main` after #19 merged on 23 September),

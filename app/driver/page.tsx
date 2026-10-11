@@ -22,6 +22,7 @@ import { Money } from "@/components/ui/money";
 import { useSession, apiFetch } from "@/lib/store";
 import { ArrivalAlerts, useArrivalChime } from "@/components/portal/arrival-alerts";
 import { asPlace } from "@/lib/utils";
+import { DashboardSync, dashboardData, useDashboardSync } from "@/components/portal/dashboard-sync";
 
 /** A General's own status, in words: "ONLINE" on screen reads as a debug value. */
 const DRIVER_STATUS_LABEL: Record<string, string> = { ONLINE: "Online", OFFLINE: "Offline", BUSY: "On a job" };
@@ -107,28 +108,19 @@ function DriverDashboard() {
   const [gpsStatus,setGpsStatus]=useState("Location sharing is off.");
   const signedIn = Boolean(session.userId && session.role === "DRIVER");
 
-  const refresh = useCallback(async () => {
-    if (!signedIn) return;
-    setError(null);
-    try {
-      const [me, j, e, n] = await Promise.all([
-        apiFetch("/api/drivers/me"),
-        apiFetch("/api/drivers/jobs"),
-        apiFetch("/api/drivers/earnings"),
-        apiFetch("/api/notifications?take=8"),
+  const loadDashboard = useCallback(async (signal: AbortSignal) => {
+      const [me, j, e, n] = await Promise.allSettled([
+        dashboardData<{ driver: typeof driver; dispatch?: typeof dispatch }>("/api/drivers/me", signal, "Your availability could not be updated."),
+        dashboardData<{ jobs?: Job[] }>("/api/drivers/jobs", signal, "Nearby requests could not be updated."),
+        dashboardData<{ earnings: Earnings }>("/api/drivers/earnings", signal, "Earnings could not be updated."),
+        dashboardData<{ notifications?: Notif[] }>("/api/notifications?take=8", signal, "Job alerts could not be updated."),
       ]);
-      const meData = await me.json();
-      if (me.ok) { setDriver(meData.driver); setDispatch(meData.dispatch ?? null); }
-      else setError(meData.error || "Not onboarded");
-
-      const jData = await j.json();
-      if (j.ok) { setJobs(jData.jobs || []); setJobsLoaded(true); }
-
-      const eData = await e.json();
-      if (e.ok) setEarnings(eData.earnings);
-
-      const nData = await n.json();
-      if (n.ok) {
+      if (signal.aborted) return null;
+      if (me.status === "fulfilled") { setDriver(me.value.driver); setDispatch(me.value.dispatch ?? null); }
+      if (j.status === "fulfilled") { setJobs(j.value.jobs || []); setJobsLoaded(true); }
+      if (e.status === "fulfilled") setEarnings(e.value.earnings);
+      if (n.status === "fulfilled") {
+        const nData = n.value;
         const list: Notif[] = (nData.notifications || []).filter(
           (x: Notif) =>
             x.type === "JOB_REQUEST" ||
@@ -137,16 +129,10 @@ function DriverDashboard() {
         );
         setAlerts(list.slice(0, 6));
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed");
-    }
-  }, [signedIn]);
-
-  useEffect(() => {
-    const initial = setTimeout(() => void refresh(), 0);
-    const t = setInterval(() => void refresh(), 4000);
-    return () => { clearTimeout(initial); clearInterval(t); };
-  }, [refresh]);
+      const failed = [me, j, e, n].filter(r => r.status === "rejected");
+      return failed.length ? failed.map(r => r.reason instanceof Error ? r.reason.message : "Dashboard updates unavailable.").join(" ") : null;
+  }, []);
+  const { refresh, syncError, lastUpdated } = useDashboardSync(signedIn, loadDashboard);
 
   useEffect(() => {
     if (!signedIn) router.replace("/onboard/driver");
@@ -291,12 +277,13 @@ function DriverDashboard() {
   }
 
   const online = driver?.status === "ONLINE";
-  const notApproved = Boolean(driver && driver.approvalStatus !== "APPROVED");
+  const notApproved = !driver || driver.approvalStatus !== "APPROVED";
   const busyStatus = driver?.status === "BUSY";
 
   return (
     <PortalShell title="General" accent="#60a5fa" nav={nav}>
       <div className="space-y-8">
+        <DashboardSync error={syncError} lastUpdated={lastUpdated} onRetry={refresh} />
         {(online || busyStatus) && (
           <>
             <ArrivalAlerts what="new jobs" />
@@ -335,7 +322,7 @@ function DriverDashboard() {
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-sky-400" />
               </span>
               <span className="text-[11px] font-medium text-primary">
-                Live · Generals ecosystem
+                Rides and deliveries
               </span>
             </div>
             <h1 className="text-3xl font-bold tracking-tight">General</h1>
@@ -451,9 +438,7 @@ function DriverDashboard() {
               {(driver?.bookings || []).map((j) => {
                 const pickup = asPlace(j.pickup);
                 const dropoff = asPlace(j.dropoff);
-                const needsOtp = ["ARRIVED", "IN_PROGRESS", "ASSIGNED"].includes(
-                  j.status,
-                );
+                const needsOtp = j.status === "ASSIGNED" || (j.status === "ARRIVED" && j.type !== "RIDE");
                 return (
                   <li key={j.id} className="card-surface space-y-4 p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -493,6 +478,7 @@ function DriverDashboard() {
                         <input
                           className="input-field font-mono tracking-[0.3em]"
                           placeholder="6-digit code" aria-label="Handover code"
+                          inputMode="numeric" autoComplete="one-time-code" disabled={busy}
                           maxLength={6}
                           value={otpInputs[j.id] || ""}
                           onChange={(e) =>
@@ -509,7 +495,7 @@ function DriverDashboard() {
                       {j.status === "ASSIGNED" && (
                         <Button
                           size="sm"
-                          disabled={busy}
+                          disabled={busy || (otpInputs[j.id] || "").length !== 6}
                           onClick={() => void jobAction(j.id, "start")}
                         >
                           <Play className="h-4 w-4" />
@@ -534,7 +520,7 @@ function DriverDashboard() {
                             busy ||
                             (needsOtp &&
                               !j.otpVerified &&
-                              (otpInputs[j.id] || "").length < 4)
+                              (otpInputs[j.id] || "").length !== 6)
                           }
                           onClick={() =>
                             void jobAction(
@@ -585,7 +571,7 @@ function DriverDashboard() {
           </h2>
           {jobs.length === 0 ? (
             <div className="card-surface p-8 text-center text-sm text-muted">
-              {busy ? (
+              {!jobsLoaded ? (
                 <Loader2 className="mx-auto h-5 w-5 animate-spin" />
               ) : (
                 "No open jobs. Customers booking rides and deliveries appear here."
@@ -637,7 +623,7 @@ function DriverDashboard() {
                       )}
                       <Button
                         size="sm"
-                        disabled={busy || driver?.status === "OFFLINE" || j.claimable === false}
+                        disabled={busy || notApproved || driver?.status !== "ONLINE" || j.claimable === false}
                         onClick={() => void jobAction(j.id, "accept")}
                       >
                         Accept
