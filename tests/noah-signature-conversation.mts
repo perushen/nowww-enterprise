@@ -12,6 +12,7 @@ test("Sunday lunch asks one material question at a time without inventing a bask
   const side = signatureMealTurn("Eight people", [curry])!;
   assert.equal(side.questions.length, 1);
   assert.match(side.reply, /rice, bread, or bunny chow/);
+  assert.doesNotMatch(side.reply, /Rice it is|Bread it is|Bunny chow it is/, "An assumed side must not sound like a customer choice");
 });
 test("curry conversation retains servings, pantry, restrictions and exact choices", () => {
   const history = [curry, "For eight people, rice. I already have oil", "Curry pieces, ice cream"];

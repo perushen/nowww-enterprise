@@ -18,13 +18,14 @@ function count(text: string) {
 }
 
 /** Personality stays outside quantity, catalogue, dietary and payment decisions. */
-function signatureQuestionGreeting(request: MealRequest, firstTurn: boolean): string {
+function signatureQuestionGreeting(request: MealRequest, firstTurn: boolean, sideJustChosen: boolean): string {
   if (request.servingIssue) return "";
   if (request.constraints?.dietary && Object.keys(request.constraints?.dietary).length) return "Let's get the details right. ";
   if (request.recipe.id === "braai") return firstTurn
     ? "Let's sort the shopping before everyone appoints themselves braai master. "
-    : "Good choice. Let's sort the sides and the grand finale. ";
+    : "Thanks — ";
   if (firstTurn) return "A proper curry? Now we're talking. ";
+  if (!sideJustChosen) return "Thanks — ";
   if (request.options.accompaniment === "bunny") return "Bunny chow it is — the bowl is edible. Excellent planning. ";
   if (request.options.accompaniment === "bread") return "Bread it is. Gravy shouldn't go to waste. ";
   if (request.options.accompaniment === "rice") return "Rice it is — ideal for catching every last bit of gravy. ";
@@ -129,7 +130,7 @@ export function signatureMealTurn(message: string, history: string[]): Signature
   // replay preserves those so answered questions are never asked again.
   const limited = questions.slice(0, 1);
   return { request, questions: limited, needsClarification: limited.length > 0,
-    reply: limited.length ? `${signatureQuestionGreeting(request, request.servingsAssumed || SIGNATURE.test(message))}${limited.join(" ")}`
+    reply: limited.length ? `${signatureQuestionGreeting(request, request.servingsAssumed || SIGNATURE.test(message), sideChosen && /\b(rice|bread|bunny)\b/i.test(message))}${limited.join(" ")}`
       : `Lovely — I'll plan for ${request.people}, with the choices you've made. I'll include the ingredients, pack quantities and cooking steps, and flag anything missing before you review the basket.` };
 }
 
