@@ -333,6 +333,15 @@ const STOP = new Set(["fresh", "some", "any", "good", "nice", "large", "small", 
 
 const singular = (w: string) => w.replace(/ies$/, "y").replace(/oes$/, "o").replace(/(?<=[sxz]|ch|sh)es$/, "").replace(/(?<!s)s$/, "");
 
+const normaliseProductWords = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[–—-]/g, " ");
+/** Narrow brand aliases; never a fuzzy substitute for flavour, form or pack. */
+function shoppingIdentity(text: string) {
+  let result = normaliseProductWords(text);
+  result = result.replace(/\bcoke\b/g, /\b(zero|light|diet)\b/.test(result) ? "coca cola" : "coca cola original");
+  if (/\bhaagen\s+dazs\b/.test(result) && !/\bice\s+cream\b/.test(result)) result += " ice cream";
+  return result;
+}
+
 /**
  * Turn a list into plan lines.
  *
@@ -344,7 +353,7 @@ const singular = (w: string) => w.replace(/ies$/, "y").replace(/oes$/, "o").repl
 function listLines(items: ListItem[]): Line[] {
   return items.map((li) => {
     const label = li.item.charAt(0).toUpperCase() + li.item.slice(1);
-    const words = li.item.split(/\s+/).map((w) => w.replace(/[^a-z0-9&-]/g, "")).filter((w) => w.length > 1 && !STOP.has(w));
+    const words = shoppingIdentity(li.item).split(/\s+/).map((w) => w.replace(/[^a-z0-9&]/g, "")).filter((w) => w.length > 1 && !STOP.has(w));
     const key = words.map(singular).join(" ");
     const staple = STAPLES[key] ?? STAPLES[words.join(" ")];
     const produce = words.length === 1 && PRODUCE.has(singular(words[0]));
@@ -412,7 +421,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Which search term found it, most specific first; -1 for no match. */
 function matchRank(product: PlanProduct, line: Line, halaal: boolean): number {
-  const normalise = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[–—-]/g, " ");
+  const normalise = normaliseProductWords;
   const name = normalise(product.name);
   if (line.exclude?.some((word) => name.includes(normalise(word)))) return -1;
   if (line.requiredWords?.some(word => !new RegExp(`\\b${escape(word)}\\b`).test(name))) return -1;
