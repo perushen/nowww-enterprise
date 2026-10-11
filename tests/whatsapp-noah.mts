@@ -1,3 +1,4 @@
+import { halalEvidence } from "./helpers/catalogue-evidence";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -119,8 +120,8 @@ test("general knowledge arrives first and labelled, then what NOWWW has for it",
 test("a meal plan on WhatsApp lists each store with its own subtotal and link, and names what isn't listed", async () => {
   const { buildMealPlan, readMealRequest } = await import("../lib/meal-plans");
   const plan = buildMealPlan(readMealRequest("braai for 10 halal")!, [
-    { id: "b", name: "Halaal beef boerewors 1kg", priceCents: 13999, vendorId: "butcher", merchant: "Test Butchery", category: "GROCERY", proposalOnly: false, priceConfirmed: true },
-    { id: "r", name: "Bread rolls 6 pack", priceCents: 2499, vendorId: "grocer", merchant: "Test Grocer", category: "GROCERY", proposalOnly: false, priceConfirmed: true },
+    { id: "b", name: "Halaal beef boerewors 1kg", priceCents: 13999, vendorId: "butcher", merchant: "Test Butchery", category: "GROCERY", proposalOnly: false, priceConfirmed: true, servedHot: false, dietaryEvidence: halalEvidence },
+    { id: "r", name: "Bread rolls 6 pack", priceCents: 2499, vendorId: "grocer", merchant: "Test Grocer", category: "GROCERY", proposalOnly: false, priceConfirmed: true, servedHot: false, dietaryEvidence: halalEvidence },
   ]);
   const text = noahForWhatsApp({ reply: "A braai for 10, halaal.", plan }, SITE);
   assert.match(text, /Store 1 of 2: Test (Butchery|Grocer)/);
@@ -128,7 +129,7 @@ test("a meal plan on WhatsApp lists each store with its own subtotal and link, a
   assert.match(text, /• 3 × Bread rolls 6 pack/);
   assert.match(text, /Review and pay: https:\/\/nowww\.example\/merchants\/butcher/);
   assert.match(text, /Not on NOWWW near you yet: .*lamb chops/);
-  assert.match(text, /can't check halaal certificates/);
+  assert.match(text, /current product-specific halaal evidence has been reviewed/);
   assert.ok(text.includes(NOT_AN_ORDER));
 });
 
