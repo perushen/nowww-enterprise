@@ -143,6 +143,7 @@ $env:EXPO_PUBLIC_API_URL="http://YOUR_LAN_IP:3000"
 | `npm run db:patch` | SQL patch for payment columns |
 | `npm run smoke` | API smoke tests |
 | `npm run verify:onboarding:browser` | Phone/desktop onboarding correction and retry checks against a local app |
+| `npm run verify:storefront:browser` | Both pilot storefronts in light/dark at phone/desktop sizes with isolated catalogue fixtures |
 | `npm run smoke:notify` | OTP + notification fanout E2E |
 | `npm test` | The isolated suite. No database, no secrets, no network |
 | `npm run verify:db` | The same domain against a **real** PostgreSQL database |

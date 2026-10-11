@@ -45,6 +45,7 @@
     "verify:lifecycle": "npx tsx scripts/verify-lifecycle.mts",
     "verify:onboarding": "npx tsx scripts/verify-onboarding.mts",
     "verify:onboarding:browser": "node --import tsx scripts/verify-onboarding-browser.mjs",
+    "verify:storefront:browser": "node scripts/verify-storefront-browser.mjs",
     "verify:ratelimit": "npx tsx scripts/verify-rate-limit.mts"
   },
   "dependencies": {

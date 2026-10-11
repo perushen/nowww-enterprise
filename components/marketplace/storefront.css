@@ -5,3 +5,10 @@
 /* Keep provenance and price qualifications legible without competing with the product name. */
 .sf-illustration{font-size:10px}.sf-price small,.sf-product-aisle{font-size:11px}.sf-image-note{font-size:12px}.sf-aisles{mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent)}
 @media(max-width:760px){.sf-illustration{font-size:10px}.sf-image-note{font-size:11px}}
+/* Photography keeps its own colours; empty image panels and labels follow the theme. */
+.sf-art:has(.sf-image-pending){background:var(--intent)}
+.sf-image-pending,.sf-image-pending>span{color:var(--muted-strong)}
+.sf-illustration{background:var(--surface);color:var(--muted-strong);border:1px solid var(--border)}
+.sf-hot{background:var(--peach);color:var(--warning);border:1px solid color-mix(in srgb,var(--warning) 25%,var(--border))}
+.sf-aisles{padding-inline-end:23px}
+@media(max-width:760px){.sf-sort select{font-size:16px;max-width:180px}.sf-toolbar{flex-wrap:wrap}}
