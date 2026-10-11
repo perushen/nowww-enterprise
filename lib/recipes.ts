@@ -23,6 +23,8 @@ export type Ingredient = {
   search: string[];
   /** Words that rule a match out: "tomatoes" must not match "tomato sauce". */
   exclude?: string[];
+  /** Attributes whose explicit presence is required, rather than inferred. */
+  requiredWords?: string[];
   unit: Unit;
   /** How much per person, in `unit`. */
   perPerson?: number;
@@ -43,6 +45,11 @@ export type RecipeOptions = {
   protein: Protein;
   /** True when the customer named the protein, rather than the recipe choosing. */
   proteinNamed?: boolean;
+  accompaniment?: "rice" | "bread" | "bunny";
+  meatCut?: "curry_pieces" | "leg";
+  braaiMeats?: Array<"boerewors" | "mutton_chops" | "lamb_chops" | "chicken" | "steak">;
+  braaiSides?: Array<"pap" | "rolls" | "potato_salad" | "green_salad" | "chakalaka">;
+  dessertChoice?: "ice_cream" | "malva" | "none";
 };
 
 export type Recipe = {
@@ -64,6 +71,8 @@ export type Recipe = {
   proteins?: Protein[];
   prepMinutes: number;
   cookMinutes: number;
+  /** Option-sensitive estimates; no supplier/delivery-time promise. */
+  timing?: (o: RecipeOptions) => { prepMinutes: number; cookMinutes: number };
   ingredients: (o: RecipeOptions) => Ingredient[];
   steps: (people: number, o: RecipeOptions) => string[];
 };
@@ -103,18 +112,52 @@ const custard: Ingredient = { item: "Custard", search: ["custard"], exclude: ["p
 const iceCream: Ingredient = { item: "Ice cream", search: ["ice cream"], exclude: ["cone", "cones", "wafer"], unit: "litre", perPerson: 0.15 };
 
 function protein(o: RecipeOptions, perPerson: number): Ingredient {
+  if (o.meatCut === "leg" && (o.protein === "mutton" || o.protein === "lamb")) {
+    return { item: `${capital(o.protein)} leg for curry`, search: [`${o.protein} leg`, `leg of ${o.protein}`], exclude: [o.protein === "mutton" ? "lamb" : "mutton", "roast", "cooked", "ready", "pie", "mince", "chops"], unit: "kg", perPerson, meat: true };
+  }
   switch (o.protein) {
     case "chicken": return { item: "Chicken thighs", search: ["chicken thighs", "chicken thigh", "chicken portions", "chicken pieces", "chicken"], exclude: EXCLUDE_CHICKEN.concat(["breast", "fillet", "fillets", "whole"]), unit: "kg", perPerson, meat: true };
     case "beans": return { item: "Sugar beans", search: ["sugar beans", "dried beans", "beans"], exclude: ["baked", "green", "butter beans", "jelly", "chilli", "chakalaka", "coffee"], unit: "kg", perPerson: 0.1 };
     case "lamb": return { item: "Lamb, cubed on the bone", search: ["lamb curry", "lamb knuckles", "lamb neck", "lamb stewing", "lamb"], exclude: ["chop", "chops", "mince", "leg", "rack", "shank", "ribs"], unit: "kg", perPerson, meat: true };
     case "beef": return { item: "Beef, cubed", search: ["beef goulash", "beef cubes", "stewing beef", "beef shin", "chuck", "beef"], exclude: ["mince", "boerewors", "wors", "steak", "patties", "burger", "biltong", "stock", "sausage", "fillet", "rump", "sirloin", "russian", "polony", "frankfurter"], unit: "kg", perPerson, meat: true };
     case "mutton":
-    default: return { item: "Mutton, cubed on the bone", search: ["mutton curry", "mutton", "lamb curry", "lamb"], exclude: ["chop", "chops", "mince", "leg", "rack", "shank", "ribs", "knuckles"], unit: "kg", perPerson, meat: true };
+    default: return { item: "Mutton, cubed on the bone", search: ["mutton curry", "mutton"], exclude: ["lamb", "chop", "chops", "mince", "leg", "rack", "shank", "ribs", "knuckles", "cooked", "ready", "pie"], unit: "kg", perPerson, meat: true };
   }
 }
 
 const proteinWord = (o: RecipeOptions) => o.protein === "beans" ? "bean" : o.protein;
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function curryAccompaniment(o: RecipeOptions, defaultChoice: "rice" | "bunny" = "rice"): Ingredient {
+  const choice = o.accompaniment ?? defaultChoice;
+  if (choice === "rice") return rice();
+  return { item: choice === "bunny" ? "Unsliced white bread" : "Bread for the curry", search: choice === "bunny" ? ["unsliced white bread", "unsliced white", "bread loaf", "white bread"] : ["white bread", "brown bread", "bread loaf", "bread"], ...(choice === "bunny" ? { requiredWords: ["unsliced"] } : {}), exclude: ["roll", "rolls", "crumbs", "flour", "garlic", "banana", ...(choice === "bunny" ? ["brown", "wholewheat", "whole wheat"] : [])], unit: "each", perPerson: choice === "bunny" ? 0.25 : 0.125 };
+}
+
+function curryServingSteps(o: RecipeOptions, defaultChoice: "rice" | "bunny" = "rice"): string[] {
+  const choice = o.accompaniment ?? defaultChoice;
+  const finish = "Finish with garam masala and chopped dhania if using them; taste and adjust the salt.";
+  if (choice === "bunny") return [finish, "Cut each unsliced loaf into quarters, hollow out one quarter per person, fill with curry, and put the soft bread back on top. No rice is included."];
+  if (choice === "bread") return [finish, "Serve the curry with bread, allowing about two slices per person. I've allowed one loaf per eight people; check the actual loaf has enough slices. No rice is included."];
+  return ["Cook the rice while the curry simmers: rinse it, then boil in salted water following its pack instructions and drain.", `${finish} Serve over the rice.`];
+}
+
+const BRAAI_MEATS = {
+  boerewors: { item: "Boerewors", search: ["boerewors", "wors"], exclude: ["roll", "hot dog", "biltong"] },
+  mutton_chops: { item: "Mutton chops", search: ["mutton chops", "mutton chop"], exclude: ["lamb", "cooked", "ready"] },
+  lamb_chops: { item: "Lamb chops", search: ["lamb chops", "lamb chop"], exclude: ["mutton", "cooked", "ready"] },
+  chicken: { item: "Chicken pieces", search: ["chicken braai pack", "chicken pieces", "chicken drumsticks", "chicken"], exclude: EXCLUDE_CHICKEN.concat(["breast", "fillet", "fillets", "whole"]) },
+  steak: { item: "Beef steak", search: ["beef steak", "rump steak", "sirloin steak", "beef rump", "beef sirloin"], exclude: ["pork", "chicken", "pie", "cooked", "ready", "burger", "mince"] },
+};
+const BRAAI_SIDES: Record<NonNullable<RecipeOptions["braaiSides"]>[number], Ingredient[]> = {
+  rolls: [{ item: "Bread rolls", search: ["bread roll", "rolls"], exclude: ["sausage", "spring", "swiss"], unit: "each", perPerson: 1.5 }],
+  pap: [{ item: "Maize meal for pap", search: ["maize meal", "mielie meal", "mealie meal", "pap"], unit: "kg", perPerson: 0.1 }],
+  chakalaka: [{ item: "Chakalaka", search: ["chakalaka"], unit: "each", perPerson: 0.2 }],
+  potato_salad: [{ item: "Potatoes for potato salad", search: ["potatoes", "potato"], exclude: ["chips", "crisps", "sweet", "salad", "wedges", "frozen", "mash"], unit: "kg", perPerson: 0.15 }, { item: "Mayonnaise", search: ["mayonnaise", "mayo"], unit: "each", fixed: 1 }],
+  green_salad: [tomatoes(), { item: "Lettuce", search: ["lettuce"], unit: "each", perPerson: 0.2 }],
+};
+const defaultBraaiMeats: NonNullable<RecipeOptions["braaiMeats"]> = ["boerewors", "lamb_chops", "chicken"];
+const defaultBraaiSides: NonNullable<RecipeOptions["braaiSides"]> = ["rolls", "pap", "chakalaka", "potato_salad", "green_salad"];
 
 // ------------------------------------------------------------------ recipes
 
@@ -126,17 +169,10 @@ const BRAAI: Recipe = {
   course: "main",
   prepMinutes: 30,
   cookMinutes: 60,
-  ingredients: () => [
-    { item: "Boerewors", search: ["boerewors", "wors"], unit: "kg", perPerson: 0.15, meat: true },
-    { item: "Lamb chops", search: ["lamb chop", "chops"], unit: "kg", perPerson: 0.15, meat: true },
-    { item: "Chicken pieces", search: ["chicken braai pack", "chicken pieces", "chicken drumsticks", "chicken"], exclude: EXCLUDE_CHICKEN.concat(["breast", "fillet", "fillets", "whole"]), unit: "kg", perPerson: 0.2, meat: true },
-    { item: "Bread rolls", search: ["bread roll", "rolls"], exclude: ["sausage", "spring", "swiss"], unit: "each", perPerson: 1.5 },
-    { item: "Maize meal for pap", search: ["maize meal", "mielie meal", "mealie meal", "pap"], unit: "kg", perPerson: 0.1 },
-    { item: "Chakalaka", search: ["chakalaka"], unit: "each", perPerson: 0.2 },
-    { item: "Potatoes for potato salad", search: ["potatoes", "potato"], exclude: ["chips", "crisps", "sweet", "salad", "wedges", "frozen", "mash"], unit: "kg", perPerson: 0.15 },
-    { item: "Mayonnaise", search: ["mayonnaise", "mayo"], unit: "each", fixed: 1 },
-    { item: "Tomatoes", search: ["tomatoes", "tomato"], exclude: EXCLUDE_TINNED, unit: "kg", perPerson: 0.1 },
-    { item: "Lettuce", search: ["lettuce"], unit: "each", perPerson: 0.2 },
+  ingredients: (o) => [
+    ...[...new Set(o.braaiMeats ?? defaultBraaiMeats)].map((meat): Ingredient => ({ ...BRAAI_MEATS[meat], unit: "kg", perPerson: o.braaiMeats ? 0.4 / Math.max(1, new Set(o.braaiMeats).size) : meat === "chicken" ? 0.2 : 0.15, meat: true })),
+    ...[...new Set(o.braaiSides ?? defaultBraaiSides)].flatMap(side => BRAAI_SIDES[side]),
+    { ...salt, optional: false },
     { item: "Braai spice", search: ["braai salt", "braai spice", "braai seasoning"], unit: "each", fixed: 1 },
     { item: "Charcoal", search: ["charcoal", "briquettes", "braai wood", "firewood"], unit: "each", perPerson: 0.2 },
     { item: "Firelighters", search: ["firelighters", "firelighter"], unit: "each", fixed: 1 },
@@ -144,13 +180,18 @@ const BRAAI: Recipe = {
     { item: "Ice", search: ["ice bag", "bag of ice", "ice cubes", "ice"], exclude: ["ice cream", "iced", "lolly", "lollies"], unit: "each", perPerson: 0.2, optional: true },
     { item: "Paper plates", search: ["paper plates", "plates"], unit: "each", fixed: 1, optional: true },
   ],
-  steps: (n) => [
+  steps: (n, o) => [
     `Light the coals about 45 minutes before you want to cook, and wait for a layer of white ash. For ${n}, spread them so one side is hot and one side gentler.`,
-    "Make the pap while the fire settles: bring salted water to the boil, stir in the maize meal, cover and steam on low for about 30 minutes, stirring now and then.",
-    "Boil the potatoes for the salad until a knife slides in, cool them, then mix with mayonnaise and a little salt.",
-    "Season the meat with braai spice. Chicken goes on first, over the gentler side: 30–40 minutes, turned often, until the juices run clear.",
-    "Boerewors takes about 15 minutes over the hot side, turned often; lamb chops about 4 minutes a side.",
-    "Warm the chakalaka last, slice the tomatoes and lettuce, and serve with the rolls.",
+    ...((o.braaiSides ?? defaultBraaiSides).includes("pap") ? ["Make the pap while the fire settles: bring salted water to the boil, stir in the maize meal, cover and steam on low for about 30 minutes, stirring now and then."] : []),
+    ...((o.braaiSides ?? defaultBraaiSides).includes("potato_salad") ? ["Boil the potatoes for the salad until a knife slides in, cool them, then mix with mayonnaise and a little salt."] : []),
+    "Season your selected meat with braai spice. Keep raw meat separate from ready-to-eat food and use clean serving utensils.",
+    ...((o.braaiMeats ?? defaultBraaiMeats).includes("chicken") ? ["Chicken goes on first over gentler heat. Allow roughly 30–40 minutes, turn often and verify that it is cooked thoroughly with a food thermometer; clear juices alone are not proof."] : []),
+    ...((o.braaiMeats ?? defaultBraaiMeats).includes("boerewors") ? ["Cook boerewors over medium coals, turning often; allow roughly 15–20 minutes, depending on thickness, and cook it thoroughly."] : []),
+    ...((o.braaiMeats ?? defaultBraaiMeats).some(meat => meat === "lamb_chops" || meat === "mutton_chops") ? ["Grill the selected chops over the hotter side, turning them, and check doneness; thickness and the fire affect cooking time."] : []),
+    ...((o.braaiMeats ?? defaultBraaiMeats).includes("steak") ? ["Grill the steak over the hotter side to your preferred doneness, checking with a thermometer, then rest before serving."] : []),
+    ...((o.braaiSides ?? defaultBraaiSides).includes("chakalaka") ? ["Warm the chakalaka last."] : []),
+    ...((o.braaiSides ?? defaultBraaiSides).includes("green_salad") ? ["Wash and slice the tomatoes and lettuce for the salad."] : []),
+    ...((o.braaiSides ?? defaultBraaiSides).includes("rolls") ? ["Serve with the selected bread rolls."] : []),
   ],
 };
 
@@ -163,6 +204,7 @@ const BUNNY: Recipe = {
   proteins: ["mutton", "lamb", "chicken", "beans"],
   prepMinutes: 25,
   cookMinutes: 90,
+  timing: (o) => ({ prepMinutes: o.meatCut === "leg" ? 35 : 25, cookMinutes: o.protein === "chicken" ? 60 : o.protein === "beans" ? 65 : 110 }),
   ingredients: (o) => [
     o.protein === "chicken"
       ? { item: "Chicken thighs", search: ["chicken thighs", "chicken"], exclude: EXCLUDE_CHICKEN, unit: "kg", perPerson: 0.25, meat: true }
@@ -177,31 +219,36 @@ const BUNNY: Recipe = {
     gingerGarlic,
     curryLeaves,
     oil,
-    { item: "Unsliced white bread", search: ["unsliced white", "white bread", "bread loaf", "bread"], exclude: ["roll", "rolls", "crumbs", "flour", "brown", "whole wheat", "wholewheat", "garlic", "banana"], unit: "each", perPerson: 0.25 },
+    { ...salt, optional: false },
+    curryAccompaniment(o, "bunny"),
     dhania,
     carrots(0.08, true),
+    { item: "Vinegar for sambals", search: ["white vinegar", "brown vinegar", "vinegar"], exclude: ["chips", "crisps"], unit: "each", fixed: 1, optional: true },
+    { item: "Fresh chilli for sambals", search: ["fresh chilli", "green chilli", "chillies", "chilli"], exclude: ["sauce", "powder", "chips", "crisps"], unit: "each", fixed: 1, optional: true },
   ],
   steps: (n, o) => [
-    `For ${n}: heat the oil and fry the onions with the curry leaves until golden.`,
+    ...(o.meatCut === "leg" ? ["Ask the butcher to prepare the selected leg for curry, or trim and cut it into similar-sized pieces before cooking. Bone and edible yield affect portions."] : []),
+    `For ${n}: heat the oil and fry the onions, with curry leaves if using them, until golden.`,
     "Add the ginger and garlic for a minute, then the masala with a splash of water so it doesn't burn.",
     o.protein === "beans"
       ? "Add the soaked, parboiled beans and the grated tomatoes, and simmer until thick."
       : `Add the ${o.protein === "chicken" ? "chicken" : o.protein === "lamb" ? "lamb" : "mutton"}, brown it, then add the grated tomatoes. Cover and simmer ${o.protein === "chicken" ? "about 30 minutes" : "about 1½ hours, until tender"}.`,
     "Add the potatoes for the last 25 minutes, with enough water for a thick gravy.",
-    "Finish with garam masala and chopped dhania; grate the carrots with a little vinegar and chilli for sambals.",
-    "Cut each loaf into quarters, hollow them out, fill with curry, and put the soft bread (the 'virgin') back on top.",
+    "If making the optional carrot sambals, grate the carrots and season with a little vinegar and chilli.",
+    ...curryServingSteps(o, "bunny"),
   ],
 };
 
 const CURRY: Recipe = {
   id: "curry",
-  name: (o) => o.protein === "beans" ? "Bean curry" : `${capital(o.protein)} curry`,
+  name: (o) => `${o.protein === "beans" ? "Bean" : capital(o.protein)} curry${o.accompaniment === "bunny" ? " for bunny chow" : ""}`,
   match: /\b(?:chicken|mutton|lamb|beef|bean|beans)?\s*curry\b|\bcurries\b/,
   course: "main",
   defaultProtein: "chicken",
   proteins: ["chicken", "mutton", "lamb", "beef", "beans"],
   prepMinutes: 20,
   cookMinutes: 60,
+  timing: (o) => ({ prepMinutes: o.meatCut === "leg" ? 35 : 20, cookMinutes: o.protein === "chicken" ? 55 : o.protein === "beans" ? 65 : 100 }),
   ingredients: (o) => [
     protein(o, o.protein === "chicken" ? 0.22 : 0.25),
     potatoes(0.12),
@@ -212,11 +259,13 @@ const CURRY: Recipe = {
     garamMasala,
     curryLeaves,
     oil,
-    rice(),
+    { ...salt, optional: false },
+    curryAccompaniment(o),
     dhania,
   ],
   steps: (n, o) => [
-    `For ${n}: heat the oil in a heavy pot and fry the onions with the curry leaves until soft and golden.`,
+    ...(o.meatCut === "leg" ? ["Ask the butcher to prepare the selected leg for curry, or trim and cut it into similar-sized pieces before cooking. Bone and edible yield affect portions."] : []),
+    `For ${n}: heat the oil in a heavy pot and fry the onions, with curry leaves if using them, until soft and golden.`,
     "Stir in the ginger and garlic for a minute, then the masala with a splash of water, and cook it out for two minutes.",
     o.protein === "beans"
       ? "Add the soaked, parboiled beans and the grated tomatoes; simmer 30 minutes until the gravy thickens."
@@ -224,8 +273,7 @@ const CURRY: Recipe = {
     o.protein === "beans"
       ? "Add the potatoes and simmer another 20 minutes until tender."
       : `Cover and simmer ${o.protein === "chicken" ? "about 25 minutes" : "about 1¼ hours, until tender"}, adding the potatoes for the last 25 minutes.`,
-    "Cook the rice while the curry simmers: rinse it, then boil in salted water about 15 minutes and drain.",
-    "Finish with garam masala and chopped dhania, and serve over the rice.",
+    ...curryServingSteps(o),
   ],
 };
 
@@ -729,6 +777,14 @@ export const DESSERT_LINES: Ingredient[] = [
   iceCream,
   custard,
 ];
+
+/** A selected ready-made dessert is not permission to add two alternatives. */
+export function dessertIngredients(choice: RecipeOptions["dessertChoice"]): Ingredient[] {
+  if (choice === "none") return [];
+  if (choice === "ice_cream") return [iceCream];
+  if (choice === "malva") return [{ item: "Ready-made malva pudding", search: ["malva pudding", "malva"], exclude: ["mix", "flour", "custard", "ice cream"], unit: "kg", perPerson: 0.12 }];
+  return DESSERT_LINES;
+}
 
 /** The dish names, for "I can plan …" when a request names one Noah doesn't know. */
 export function recipeNames(): string[] {

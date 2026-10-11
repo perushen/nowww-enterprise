@@ -1,9 +1,13 @@
 import { commerceCatalogue } from "@/lib/agent-commerce";
 import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
 import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList } from "@/lib/meal-plans";
+import { productConstraintIssue } from "@/lib/product-evidence";
 import { recipeNames } from "@/lib/recipes";
 import { keywordMatches } from "@/lib/noah-search";
 import { parseRideIntent } from "@/lib/ride/intent";
+import { budgetIssue, fitsNoahBudget, MEAT_WORDS, noahConstraintsFromTurns, sameMerchant, withoutConstraintClauses } from "@/lib/noah-constraints";
+import { freshStopListClarification, resolvedShoppingMessage, signatureMealTurn, signaturePlanGreeting } from "@/lib/noah-signature";
+import { routedCatalogue } from "@/lib/noah-routing";
 
 /**
  * Noah's answer to one request, from the catalogue.
@@ -33,7 +37,7 @@ const LIVE_QUESTION = /\b(weather|forecast|rain|news|traffic|load ?shedding|exch
 /** Asked how to cook something: answered with the dishes Noah can plan, not "I couldn't find a product". */
 const RECIPE_QUESTION = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake))\b/i;
 
-export async function answerFromCatalogue(input: {
+async function catalogueAnswer(input: {
   message: string;
   /** The customer's own earlier messages, oldest first. */
   history: string[];
@@ -47,10 +51,15 @@ export async function answerFromCatalogue(input: {
 }) {
   const { message, history, area, channel = "web" } = input;
   const context = [...history, message].join(" ");
-  // \bR: a rand amount ("R350"), never the r that ends "for 10" or "after 6".
-  const budgetMatches = [...context.matchAll(/(?:\bbudget(?:\s+is)?\s*(?:R|ZAR)?|\bunder\s*(?:R|ZAR)?|\bR)\s*(\d+(?:\.\d{1,2})?)/gi)];
-  const budgetCents = budgetMatches.length ? Math.round(Number(budgetMatches.at(-1)![1]) * 100) : undefined;
+  const constraints = noahConstraintsFromTurns([...history, message]);
   const actions = [];
+  const signature = signatureMealTurn(message, history);
+  const medicineQuestion = freshStopListClarification(message, history);
+  if (signature?.needsClarification || medicineQuestion) return {
+    reply: medicineQuestion ?? signature!.reply,
+    products: [], actions: [], agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
+    model: "meal-choices", needsClarification: true, catalogueAvailable: false,
+  };
   // Without the model, the sentence is still split into places where it cleanly
   // can be, and anything still carrying a time is dropped rather than put in an
   // address box.
@@ -58,18 +67,30 @@ export async function answerFromCatalogue(input: {
   if (/ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", pickupQuery: placeQuery(rideGuess?.pickup), destinationQuery: placeQuery(rideGuess?.destination), createBooking: false });
   if (/parcel|courier|deliver a package/i.test(message)) actions.push({ type: "DELIVERY", title: "Plan a parcel delivery", notes: "Parcel pricing and dispatch need to be arranged separately.", createBooking: false });
   try {
-    const catalogue = await commerceCatalogue();
+    const sourceCatalogue = await commerceCatalogue();
+    const route = process.env.NOWWW_PILOT_MERCHANT_SCOPE === "all" ? { catalogue: sourceCatalogue, notes: [] }
+      : routedCatalogue(resolvedShoppingMessage(message, history), history, sourceCatalogue, signature ? "cook" : undefined);
+    const catalogue = route.catalogue;
 
     // A meal Noah knows how to plan -- "a braai for 10, halaal, with dessert",
     // "mutton bunnies for 4" -- is planned from the recipe and the catalogue,
     // not left to a model: the quantities, the halaal rule and every product
     // are then the same every time, and checked by tests.
     // "Actually make it for 10" changes the meal just asked about.
-    const meal = readMealRequest(message) ?? readMealFollowUp(message, history);
+    const meal = signature?.request ?? readMealRequest(message) ?? readMealFollowUp(message, history);
     if (meal) {
+      meal.constraints = constraints;
+      meal.options.halaal = meal.options.halaal || constraints.dietary?.halal === true;
       const plan = buildMealPlan(meal, catalogue);
+      plan.notes.push(...route.notes);
+      if (plan.constraintIssue) return {
+        reply: plan.constraintIssue,
+        ...(plan.method ? { knowledge: plan.method, knowledgeNote: KNOWLEDGE_NOTE } : {}),
+        products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
+        model: "meal-plan", needsClarification: true, catalogueAvailable: true,
+      };
       return {
-        reply: (meal.wantsMethod ? "Here's how to make it, and what you'll need. " : "") + planSummary(plan), plan,
+        reply: (signature ? signaturePlanGreeting(meal, plan.stores.length > 0 && !plan.missing.some(item => !item.optional)) : meal.wantsMethod ? "Here's how to make it, and what you'll need. " : "") + planSummary(plan), plan,
         ...(plan.method ? { knowledge: plan.method, knowledgeNote: KNOWLEDGE_NOTE } : {}),
         products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
         model: "meal-plan", needsClarification: false, catalogueAvailable: true,
@@ -79,9 +100,14 @@ export async function answerFromCatalogue(input: {
     // A shopping list -- "2L milk, a dozen eggs, bread and 1kg mince" -- is
     // matched line by line, so each thing asked for is either found or named
     // as missing, rather than the whole sentence scored against every product.
-    const list = readShoppingList(message);
+    const list = readShoppingList(withoutConstraintClauses(resolvedShoppingMessage(message, history)));
     if (list) {
-      const plan = buildListPlan(list, catalogue);
+      const plan = buildListPlan(list, catalogue, constraints);
+      plan.notes.push(...route.notes);
+      if (plan.constraintIssue) return {
+        reply: plan.constraintIssue, products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
+        model: "shopping-list", needsClarification: true, catalogueAvailable: true,
+      };
       if (plan.stores.length) {
         return {
           reply: planSummary(plan), plan,
@@ -148,17 +174,24 @@ export async function answerFromCatalogue(input: {
     const searched = actions.length ? message : context;
     // Whole words: "weather" contains "eat", and was answered with groceries.
     const food = /\b(dinner|meals?|food|groceries|grocery|eat|eating|vegetables?|braai|hungry|starving|lunch|breakfast)\b/i.test(searched);
-    let matches = keywordMatches(searched, catalogue);
+    const pool = constraints.merchant ? catalogue.filter(product =>
+      (constraints.merchant!.scope === "meat" && !MEAT_WORDS.test(product.name)) ||
+      sameMerchant(product.merchant, constraints.merchant!.name)) : catalogue;
+    let matches = keywordMatches(searched, pool);
     let alternative = false;
-    if (!matches.length && food) { matches = catalogue.filter(p => /groc|food/i.test(p.category)); alternative = true; }
+    if (!matches.length && food) { matches = pool.filter(p => /groc|food/i.test(p.category)); alternative = true; }
     const constrained = /allerg|gluten.free|vegan|vegetarian|halal|kosher|nut.free/i.test(context);
-    const products = constrained ? [] : matches.filter(p => !budgetCents || p.priceCents <= budgetCents).slice(0,6);
+    const products = constraints.invalidBudget ? [] : matches.filter(p => !productConstraintIssue(p, constraints) &&
+      (!constrained || Boolean(constraints.dietary)) &&
+      (!constraints.budget || fitsNoahBudget(p.priceCents, constraints.budget))).slice(0,6);
     let reply = products.length
       ? (alternative ? "I don’t have an exact match, but these grocery options are listed." : "I found these catalogue options.") + (channel === "whatsapp"
         ? " Open the link to choose quantities, pick delivery or collection, and see the total before you pay."
         : " Add items to your basket, adjust quantities, then review the total. This checkout is for delivery or collection; check collection arrangements with the merchant.")
-      : constrained ? "The catalogue doesn’t include verified dietary or allergen information. Please confirm your requirements with the merchant before choosing a product."
-      : matches.length && budgetCents ? "No matching product fits that budget. Try a different item or adjust your budget."
+      : constrained ? "I couldn’t find matching products with current evidence for these dietary requirements. I haven’t certified or substituted an alternative."
+      : constraints.invalidBudget ? budgetIssue(0, constraints)!
+      : matches.length && constraints.budget ? "No matching product fits that budget. Try a different item or adjust your budget."
+      : constraints.merchant ? `I couldn't find those items from ${constraints.merchant.name}. I haven't substituted another merchant.`
       : actions.length ? "I can help you plan that service through the option below. Product checkout here is for catalogue purchases."
       : GENERAL_QUESTION.test(message) ? "Right now I can only help with what’s listed on NOWWW, a ride or a delivery, so I can’t answer that one. Tell me what you need and I’ll find it."
       : "I couldn’t find a matching product. Try a product name, groceries, beauty or fashion. I can only offer products currently listed.";
@@ -170,3 +203,8 @@ export async function answerFromCatalogue(input: {
 }
 
 export type NoahAnswer = Awaited<ReturnType<typeof answerFromCatalogue>>;
+
+export async function answerFromCatalogue(input: Parameters<typeof catalogueAnswer>[0]) {
+  const answer = await catalogueAnswer(input);
+  return { ...answer, constraints: noahConstraintsFromTurns([...input.history, input.message]) };
+}

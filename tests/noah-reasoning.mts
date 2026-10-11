@@ -171,17 +171,18 @@ test("only the catalogue and the customer's own words are sent", async () => {
 
 test("a dietary request is refused rather than guessed", async () => {
   await withReasoning(true, async () => {
-    // The model is told to return no picks for these; this asserts the app
-    // carries that through instead of quietly showing near-misses.
+    // A hostile model ignores the requirement. The server must refuse its
+    // otherwise real product ID without any reviewed allergen evidence.
     reply = JSON.stringify({
       reply: "The catalogue has no verified allergen information. Please confirm with the merchant.",
-      picks: [],
-      needsClarification: true,
+      picks: [{ productId: "p_burger", quantity: 1 }],
+      needsClarification: false,
     });
     const payload = await (await order.POST(req("anything gluten-free?"))).json();
     assert.deepEqual(payload.products, []);
     assert.equal(payload.needsClarification, true);
-    assert.match(payload.reply, /confirm with the merchant/i);
+    assert.deepEqual(payload.picks, []);
+    assert.match(payload.reply, /dietary requirements/i);
   });
 });
 
@@ -503,3 +504,4 @@ test("without reasoning, a general or live question gets an honest limit rather 
     assert.ok(planned.plan.recipes[0].steps.length >= 4, "the method came back without its steps");
   });
 });
+

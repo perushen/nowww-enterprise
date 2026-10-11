@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useId, useState, type RefObject } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 import { NoahMark } from "@/components/site/noah-mark";
 import { NoahThread } from "@/components/agent/noah-thread";
 import type { useNoah } from "@/components/agent/use-noah";
-import { scrollBehavior } from "@/components/explore/explore-parts";
+import { useNoahScroll } from "@/components/agent/use-noah-scroll";
 
 /**
  * Noah, inside Explore.
@@ -25,11 +25,7 @@ export function ExploreNoah({
 }) {
   const [text, setText] = useState("");
   const inputId = useId();
-  const threadEnd = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    threadEnd.current?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
-  }, [noah.messages, noah.loading]);
+  const { scrollRef, onScroll, unread, latest } = useNoahScroll(noah.messages);
 
   return (
     <section className="explore-noah" ref={panelRef} aria-label="Conversation with Noah">
@@ -45,10 +41,11 @@ export function ExploreNoah({
           <X size={18} />
         </button>
       </div>
-      <div className="intent-thread" role="log" aria-live="polite">
+      <div className="intent-thread" style={{ maxHeight: "min(55dvh, 560px)", overflowY: "auto" }} ref={scrollRef} onScroll={onScroll} tabIndex={0} role="log" aria-live="polite" aria-label="Conversation with Noah">
         <NoahThread messages={noah.messages} loading={noah.loading} thinking={noah.thinking} error={noah.error} onRetry={noah.retry} />
-        <div ref={threadEnd} />
+
       </div>
+      {unread && <button type="button" className="action-secondary" onClick={latest}>Read Noah’s latest reply</button>}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -67,3 +64,4 @@ export function ExploreNoah({
     </section>
   );
 }
+

@@ -16,6 +16,15 @@ import type { NoahMessage } from "@/components/agent/use-noah";
 
 export { actionHref };
 
+/** Keep the first thought readable; the customer chooses when to read more. */
+function ReadableReply({ content, urgent = false }: { content: string; urgent?: boolean }) {
+  if (urgent || content.length <= 320) return <p className="whitespace-pre-wrap">{content}</p>;
+  const first = content.slice(0, 300);
+  const sentence = Math.max(first.lastIndexOf(". "), first.lastIndexOf("? "), first.lastIndexOf("\n"));
+  const boundary = sentence > 80 ? sentence + 1 : Math.max(80, first.lastIndexOf(" "));
+  return <><p className="whitespace-pre-wrap">{content.slice(0, boundary)}</p><details className="meal-plan-recipe"><summary>Read the rest</summary><p className="whitespace-pre-wrap">{content.slice(boundary).trim()}</p></details></>;
+}
+
 /**
  * Help, when someone asks for it.
  *
@@ -103,18 +112,23 @@ export function NoahThread({
   return (
     <>
       {messages.map((message, index) => (
-        <div className={"message message-" + message.role} key={index}>
+        <div className={"message message-" + message.role} key={index} data-noah-message>
           <span className="message-label">{message.role === "user" ? "YOU" : "NOAH"}</span>
           {/* Knowledge first, then what NOWWW has for it: a recipe, then its ingredients. */}
           {/* A meal plan shows its own method, step by step, so the same text is not shown twice. */}
           {message.knowledge && !message.plan?.recipes?.length && (
-            <div className="noah-knowledge">
+            <details className="noah-knowledge meal-plan-recipe">
+              <summary>Read Noah’s guide</summary>
               <p className="noah-knowledge-note">{message.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}</p>
               <p className="whitespace-pre-wrap">{message.knowledge}</p>
-            </div>
+            </details>
           )}
-          <p>{message.content}</p>
-          {message.plan && <MealPlanView plan={message.plan} />}
+          <ReadableReply content={message.content} urgent={message.role === "user" || !!message.safety} />
+          {message.plan && <>
+            {message.plan.stores.some(store => store.proposalOnly) && <p role="note" className="meal-plan-note">Pilot proposal — merchant participation and prices are not confirmed. Ordering is unavailable for proposal stores.</p>}
+            {message.plan.missing.some(item => !item.optional) && <p role="note" className="meal-plan-note">{message.plan.missing.filter(item => !item.optional).length} required items could not be matched. Review what’s missing before ordering.</p>}
+            <details className="meal-plan-recipe"><summary><ShoppingBag size={16} aria-hidden /> Review basket, quantities and recipe</summary><MealPlanView plan={message.plan} /></details>
+          </>}
           {message.safety && <SafetyPanel safety={message.safety} />}
           {!!message.actions?.length && (
             <div className="proposal-list">
@@ -151,3 +165,4 @@ export function NoahThread({
     </>
   );
 }
+
