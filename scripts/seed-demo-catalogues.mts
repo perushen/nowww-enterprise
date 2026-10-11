@@ -11,7 +11,13 @@ if (mode === "--dry-run") {
 } else {
   if (process.env.NOWWW_DEMO_CATALOGUE_CONFIRM !== "freshstop-and-foodlovers-proposals-only") throw Error("Explicit two-proposal catalogue confirmation is required.");
   try {
-    const results = await prisma.$transaction(tx => syncDemoCatalogues(tx, mode === "--apply" ? "apply" : "withdraw"), { isolationLevel: "Serializable", timeout: 180000 });
+    const results = await prisma.$transaction(async tx => {
+      const fresh = await tx.vendor.findUnique({ where: { id: "vendor_freshstop_umkomaas" }, select: { userId: true, proposalOnly: true, businessName: true } });
+      if (!fresh || fresh.userId !== "user_freshstop_umkomaas" || !fresh.proposalOnly || fresh.businessName !== "FreshStop at Astron Umkomaas") {
+        throw Error("Target does not contain the existing public FreshStop proposal. Nothing was changed.");
+      }
+      return syncDemoCatalogues(tx, mode === "--apply" ? "apply" : "withdraw");
+    }, { isolationLevel: "Serializable", timeout: 180000 });
     console.log(JSON.stringify({ mode, results, proposalOnly: true, pricesConfirmed: false, paymentOrOrderWrites: 0 }));
   } catch {
     // Database connection errors can contain credentials; never log raw errors.

@@ -3,7 +3,7 @@ import { DEMO_MERCHANT_RANGES, DEMO_RANGE_NOTICE, assertDemoCatalogueTarget } fr
 
 /** Caller owns the serializable transaction. Never touches orders or payments. */
 export async function syncDemoCatalogues(tx: Prisma.TransactionClient, mode: "apply" | "withdraw") {
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(17917201)`;
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(17917201)::text AS "catalogueLock"`;
   const output: Array<{ vendorId: string; created: number; updated: number; withdrawn: number }> = [];
   // Validate BOTH targets before making any write.
   const targets = [];
