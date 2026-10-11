@@ -1,0 +1,57 @@
+name: Update two proposal catalogues
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Preview, apply, or withdraw the illustrative range
+        required: true
+        type: choice
+        default: dry-run
+        options: [dry-run, apply, withdraw]
+      confirm:
+        description: For apply/withdraw, type freshstop-and-foodlovers-proposals-only
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: two-proposal-catalogue-sync
+  cancel-in-progress: false
+jobs:
+  catalogue:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      NODE_ENV: production
+      CATALOGUE_MODE: ${{ inputs.mode }}
+      NOWWW_DEMO_CATALOGUE_CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Validate range and purchase protection
+        env:
+          NODE_ENV: test
+          NOWWW_PILOT_MERCHANT_SCOPE: all
+        run: node --import tsx --test tests/demo-merchant-catalogues.mts tests/proposal-store.mts
+      - name: Sync only proposal products
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$CATALOGUE_MODE" in
+            dry-run) node --import tsx scripts/seed-demo-catalogues.mts --dry-run ;;
+            apply|withdraw)
+              if [ -z "${DATABASE_URL:-}" ]; then
+                echo "::error::The production DATABASE_URL secret is missing. No data was changed."
+                exit 1
+              fi
+              node --import tsx scripts/seed-demo-catalogues.mts "--$CATALOGUE_MODE"
+              ;;
+            *) exit 1 ;;
+          esac

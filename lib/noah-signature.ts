@@ -171,6 +171,5 @@ export function resolvedShoppingMessage(message: string, history: string[]): str
 
 /** Exact brand aliases, never a different flavour, medicine, or merchant. */
 function canonicalShoppingNames(message: string): string {
-  return message.replace(/\bcoke\b/gi, "Coca Cola soft drink")
-    .replace(/\bvanilla\s+h[aä]agen[ -]?dazs\b|\bh[aä]agen[ -]?dazs\s+vanilla\b/gi, "Haagen Dazs vanilla ice cream");
+  return message.replace(/\bvanilla\s+h[aä]agen[ -]?dazs\b|\bh[aä]agen[ -]?dazs\s+vanilla\b/gi, "Haagen Dazs vanilla ice cream");
 }
