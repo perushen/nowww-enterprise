@@ -1,6 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { useSession, type DeliveryPoint } from "@/lib/store";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSession } from "@/lib/store";
 import type { ExploreMerchant } from "@/lib/explore/match";
 
 // Keep an explicit browse-without-address choice across Explore routes and
@@ -42,14 +42,13 @@ const EMPTY_MERCHANTS: ExploreMerchant[] = [];
 export function useExploreData() {
   const hydrated = useSyncExternalStore(noSubscription, onClient, onServer);
   const place = useSession((s) => s.location);
-  const setProfile = useSession((s) => s.setProfile);
-  const browseAll = useSyncExternalStore(subscribeBrowse, browseSnapshot, onServer);
-  const [changing, setChanging] = useState(false);
+  const explicitBrowseAll = useSyncExternalStore(subscribeBrowse, browseSnapshot, onServer);
+  // Discovery never requires an address. Use a saved area only when one exists.
+  const browseAll = !place || explicitBrowseAll;
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const needsPlace = hydrated && !place && !browseAll;
   const located = Boolean(place) && !browseAll;
-  const url = !hydrated || needsPlace ? "" : "/api/vendors/catalog?take=60&shelf=full" +
+  const url = !hydrated ? "" : "/api/vendors/catalog?take=60&shelf=full" +
     (place && located ? "&lat=" + place.lat + "&lng=" + place.lng : "");
   const key = url + "#" + attempt;
 
@@ -78,7 +77,7 @@ export function useExploreData() {
     request.then((merchants) => {
       if (!controller.signal.aborted) setLoaded({ key: requestKey, merchants, error: "" });
     }).catch(() => {
-      if (!controller.signal.aborted) setLoaded({ key: requestKey, merchants: [], error: "We couldn’t load what’s near you. Please try again in a moment." });
+      if (!controller.signal.aborted) setLoaded({ key: requestKey, merchants: [], error: "We couldn’t load the listings. Please try again in a moment." });
     });
     return () => controller.abort();
   }, [url, attempt]);
@@ -100,19 +99,12 @@ export function useExploreData() {
   }, [url]);
 
   const current = loaded && loaded.key === key ? loaded : null;
-  const pick = useCallback((next: DeliveryPoint) => {
-    setBrowseAll(false);
-    setChanging(false);
-    setProfile({ location: next });
-  }, [setProfile]);
-
   return {
-    hydrated, place, browseAll, changing, needsPlace, located,
+    hydrated, place, browseAll, located,
     loading: !hydrated || (Boolean(url) && !current),
     merchants: current?.merchants ?? EMPTY_MERCHANTS,
     error: current?.error ?? "",
-    pick, setChanging,
-    browseEverything: () => { setBrowseAll(true); setChanging(false); },
+    browseEverything: () => setBrowseAll(true),
     nearMe: () => setBrowseAll(false),
     retry: () => { catalogueCache.delete(url); setAttempt((a) => a + 1); },
   };

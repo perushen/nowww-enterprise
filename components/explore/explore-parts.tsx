@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { MapPin, Phone, RefreshCw, Siren, Store } from "lucide-react";
 import { NoahMark } from "@/components/site/noah-mark";
-import { DeliveryLocation } from "@/components/marketplace/catalogue";
 import { safetyResponse, SAFETY_DISCLAIMER, type SafetyAction } from "@/lib/safety";
 import { useSession } from "@/lib/store";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
@@ -33,37 +32,25 @@ export function useAddToBasket() {
   return { add, announcement };
 }
 
-/** Where listings are for, with a way to change it. */
+/** Optional saved-area context; browsing never asks for a delivery address. */
 export function PlaceLine({ data }: { data: ExploreData }) {
   if (!data.hydrated) return null;
-  if (data.needsPlace || data.changing) return <p className="explore-place"><MapPin size={15} aria-hidden /><button type="button" onClick={() => document.getElementById("explore-location")?.scrollIntoView({ block: "center", behavior: scrollBehavior() })}>Set your location</button></p>;
   return data.browseAll ? (
     <p className="explore-place">
       <MapPin size={15} aria-hidden />
       <span>Browsing all listed businesses.</span>
-      <button type="button" onClick={data.nearMe}>Stores near me</button>
+      {data.place && <button type="button" onClick={data.nearMe}>Use saved area</button>}
     </p>
   ) : (
     <p className="explore-place">
       <MapPin size={15} aria-hidden />
       <span>Exploring near <strong>{data.place?.label}</strong></span>
-      <button type="button" onClick={() => data.setChanging(true)}>Change</button>
+      <button type="button" onClick={data.browseEverything}>Browse all businesses</button>
     </p>
   );
 }
 
-export function PlacePrompt({ data }: { data: ExploreData }) {
-  return (
-    <div id="explore-location"><DeliveryLocation
-      place={data.place}
-      onPick={data.pick}
-      onBrowseAll={data.changing ? undefined : data.browseEverything}
-      onCancel={data.changing ? () => data.setChanging(false) : undefined}
-    /></div>
-  );
-}
-
-export function LoadState({ data, label = "Finding what’s near you…" }: { data: ExploreData; label?: string }) {
+export function LoadState({ data, label = "Loading businesses…" }: { data: ExploreData; label?: string }) {
   if (data.error) {
     return (
       <div className="empty-panel" role="alert">
