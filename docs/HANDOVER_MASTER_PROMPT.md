@@ -63,7 +63,46 @@ claim; this codebase has removed one already.
 
 ---
 
-## Current state, measured
+## 12 October: onboarding correction and local end-to-end verification
+
+The owner reports that business documents have been submitted to Paystack and
+approval is pending. No live payment credentials, controls or production
+merchant records were changed for this work.
+
+- Customer, merchant and General onboarding now allow **Back from review**.
+  Details and declarations survive correction; the previous submission error
+  clears; Back and Finish remain disabled while registration is pending.
+- The merchant introduction no longer names the wrong payment provider, and
+  the General document step explains when to upload without exposing demo-mode
+  implementation language.
+- `npm test` applies the GitHub CI fixture configuration in its child process,
+  so `npm run ci` works without extra shell exports. Test settings do not flow
+  into the build or application.
+- `npm run smoke` is GET-only, checks real database health and public catalogue
+  responses, and recognises protected tracking. It no longer tries retired
+  client-priced booking creation or expects an unconfigured admin page to open.
+- `npm run verify:onboarding:browser` exercises the actual built onboarding
+  screens at phone and desktop widths, with synthetic duplicate-contact and
+  unavailable-service responses. It failed on all six journeys before the UI
+  fix and passed all six afterwards, including correction, retained values,
+  pending navigation guards and retry. No real account or payment is created.
+  The web CI job runs it after the production build and retains labelled
+  synthetic screenshots and a report.
+
+Executed locally: `npm run ci` passed (both typechecks, lint, **1,410 unit tests**,
+zero failures/skips, production build); `npm run verify:all` passed (44 integration
+tests, 107 domain, 22 lifecycle, 32 onboarding, 14 rate-limit and 42 RLS checks).
+After restarting the rebuilt production server, smoke passed 9/9, platform API
+checks passed 45/45, all six onboarding browser journeys passed, and real page,
+self-hosted font and protected-API checks passed. The three smoke regression
+tests observed two failures before the smoke fix and passed all three after it.
+
+These are local and synthetic-provider results. Actual phone/inbox/storage UAT,
+current-mode signed provider payment, merchant participation and real
+collection/delivery remain operational pilot gates. No hosted deployment or
+Paystack approval was claimed.
+
+## Earlier measured baseline
 
 - **1062 tests pass** on 3 October, after PR #20 and the work below (1025 when
   this line was last written; 963 on `main` after #19 merged on 23 September),

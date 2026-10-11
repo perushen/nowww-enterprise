@@ -142,6 +142,7 @@ $env:EXPO_PUBLIC_API_URL="http://YOUR_LAN_IP:3000"
 | `npm run db:seed` | Seed demo data |
 | `npm run db:patch` | SQL patch for payment columns |
 | `npm run smoke` | API smoke tests |
+| `npm run verify:onboarding:browser` | Phone/desktop onboarding correction and retry checks against a local app |
 | `npm run smoke:notify` | OTP + notification fanout E2E |
 | `npm test` | The isolated suite. No database, no secrets, no network |
 | `npm run verify:db` | The same domain against a **real** PostgreSQL database |
@@ -219,6 +220,24 @@ ALLOW_MOCK_DATA=true npm run verify:db
 
 Milestone board (live): http://localhost:3000/admin/milestones  
 Checklist: [docs/MILESTONES.md](./docs/MILESTONES.md)
+
+## Local verification while provider approval is pending
+
+`npm run ci` runs both typechecks, lint, the isolated unit suite and the production build. The unit runner applies the same test-only fixture settings as GitHub CI in its child process; these settings do not carry into the build or application. No payment approval or credentials are needed for these checks.
+
+With local PostgreSQL configured, run `npm run verify:all` for migrations, integration, onboarding, lifecycle, rate-limit and RLS checks. These create labelled fixtures on a local database and remove them afterwards. They exercise the application against PostgreSQL; they do not prove a real provider payment or delivery.
+
+After `npm run build`, start the local app with `npm start`. In another terminal:
+
+```bash
+npm run smoke                       # GET-only health, pages, catalogue and API checks
+npm run e2e                         # local API boundaries and public surfaces
+npm run verify:onboarding:browser    # actual onboarding UI with synthetic registration failures
+```
+
+The browser command uses `playwright-core` from the installed `mobile/` dependencies and Chromium. Set `SMOKE_CHROMIUM` or `CHROMIUM_EXECUTABLE_PATH` to an installed Chromium executable, or use Playwright's installed browser. It accepts only loopback servers (`SMOKE_BASE_URL`, default `http://127.0.0.1:3000`) and blocks external browser requests. Customer, merchant and General journeys run at phone and desktop sizes, including correction from review, retained fields, pending submission, duplicate-contact errors and retry. Registration is intercepted; no real accounts, documents or payments are created. Reports and screenshots are written to ignored `coverage/onboarding-browser/`.
+
+Provider approval, current-mode signed payment/webhook evidence and an actual merchant/customer fulfilment demonstration remain separate pilot gates. Business-document submission alone does not establish approval.
 
 ## Deploy
 

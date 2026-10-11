@@ -48,6 +48,39 @@ jobs:
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           NEXT_PUBLIC_MAPBOX_TOKEN: ${{ secrets.NEXT_PUBLIC_MAPBOX_TOKEN }}
 
+      - name: Install browser dependencies for onboarding checks
+        run: |
+          npm --prefix mobile ci
+          npm --prefix mobile exec -- playwright-core install --with-deps chromium
+
+      # Actual production components with controlled duplicate-contact and
+      # unavailable-service responses. No account or payment is created.
+      - name: Onboarding review, correction and retry in Chromium
+        run: |
+          set -euo pipefail
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/onboarding-web.log 2>&1 &
+          onboarding_server_pid=$!
+          trap 'kill "$onboarding_server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            curl -fsS --max-time 1 -o /dev/null http://127.0.0.1:3000/onboard/customer && break
+            sleep 1
+          done
+          curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3000/onboard/customer
+          npm run verify:onboarding:browser
+
+      - name: Onboarding server log on failure
+        if: failure()
+        run: |
+          if [ -f /tmp/onboarding-web.log ]; then tail -80 /tmp/onboarding-web.log; fi
+
+      - name: Retain synthetic onboarding browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onboarding-browser-evidence
+          path: coverage/onboarding-browser/
+          if-no-files-found: ignore
+
   database:
     name: Database migrations and transactional invariants
     runs-on: ubuntu-latest

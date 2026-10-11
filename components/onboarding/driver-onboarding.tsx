@@ -207,14 +207,14 @@ if(draft.color !== undefined) setColor(draft.color);}
           "Be your own boss. Earn on rides and multi-vertical deliveries - food, beauty, liquor and more. Peak bonuses and flexible hours, ops for SA.",
           "We use this for trip matching, support and payouts.",
           "Choose the product tier you want to serve (Go, Comfort, XL…).",
-          "Demo mode: confirm documents on hand. Production can upload to secure storage.",
+          "Have your identity, licence and vehicle documents ready. Upload them after creating your account.",
           "Check your details, then create your account. Nothing has been created yet, and an operator still has to approve you before jobs are offered.",
         ][step]
       }
       footer={
         <div className="flex gap-3">
-          {step > 0 && step < STEPS.length - 1 && (
-            <Button variant="outline" className="flex-1" onClick={() => setStep((s) => s - 1)}>
+          {step > 0 && (
+            <Button variant="outline" className="flex-1" disabled={loading} onClick={() => { setError(null); setStep((s) => s - 1); }}>
               Back
             </Button>
           )}

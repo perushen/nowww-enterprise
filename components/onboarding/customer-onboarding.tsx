@@ -177,8 +177,8 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
       }
       footer={
         <div className="flex gap-3">
-          {step > 0 && step < STEPS.length - 1 && (
-            <Button variant="outline" className="flex-1" onClick={() => setStep((s) => s - 1)}>
+          {step > 0 && (
+            <Button variant="outline" className="flex-1" disabled={loading} onClick={() => { setError(null); setStep((s) => s - 1); }}>
               Back
             </Button>
           )}

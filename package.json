@@ -39,11 +39,12 @@
     "mobile:build:preview": "npm --prefix mobile exec eas build -p all --profile preview",
     "test:security": "node --import tsx --test tests/security-regression.mts",
     "typecheck:mobile": "npm --prefix mobile exec -- tsc --noEmit --project mobile/tsconfig.json",
-    "test": "node --import tsx --test tests/*.mts",
+    "test": "node scripts/run-unit-tests.mjs",
     "test:integration": "node --import tsx --test --test-concurrency=1 tests/integration/*.mts",
     "verify:rls": "npx tsx scripts/verify-rls.mts",
     "verify:lifecycle": "npx tsx scripts/verify-lifecycle.mts",
     "verify:onboarding": "npx tsx scripts/verify-onboarding.mts",
+    "verify:onboarding:browser": "node --import tsx scripts/verify-onboarding-browser.mjs",
     "verify:ratelimit": "npx tsx scripts/verify-rate-limit.mts"
   },
   "dependencies": {
