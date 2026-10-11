@@ -1,5 +1,6 @@
 import { mealPantryIngredients, readMealFollowUp, readMealRequest, readShoppingList, type MealRequest } from "./meal-plans";
 import { noahConstraintsFromTurns } from "./noah-constraints";
+import { readIceCreamFlavour } from "./recipes";
 
 /** Bounded, replayable customer choices. No model may certify or commit a purchase. */
 export type SignatureTurn = {
@@ -87,7 +88,9 @@ export function signatureMealTurn(message: string, history: string[]): Signature
       if (/\bleg\b/.test(text) && !/\b(?:no|not|without)\s+(?:a\s+)?leg\b/.test(text)) { request.options.meatCut = "leg"; cutChosen = true; }
       else if (/\bcurry (?:pieces|cuts)\b|\bon.the.bone\b/.test(text)) { request.options.meatCut = "curry_pieces"; cutChosen = true; }
       if (/\bno dessert\b|\bwithout dessert\b|\bskip (?:dessert|pudding)\b/.test(text)) { request.options.dessertChoice = "none"; request.options.dessert = false; dessertChosen = true; }
-      else if (/\bice[ -]?cream\b/.test(text)) { request.options.dessertChoice = "ice_cream"; request.options.dessert = true; dessertChosen = true; }
+      else if (/\bice[ -]?cream\b/.test(text)) { request.options.dessertChoice = "ice_cream"; request.options.dessert = true; dessertChosen = true;
+        const flavour = readIceCreamFlavour(text); if (flavour) request.options.iceCreamFlavour = flavour;
+      }
       else if (/\bmalva\b/.test(text)) { request.options.dessertChoice = "malva"; request.options.dessert = true; dessertChosen = true; }
       else if (/\b(?:yes|with|add|and) (?:a )?dessert\b/.test(text)) { request.options.dessertChoice = "ice_cream"; request.options.dessert = true; dessertChosen = true; }
     }

@@ -18,7 +18,7 @@
  */
 
 import {
-  dessertIngredients, PRODUCE, RECIPES, STAPLES, timeInWords,
+  dessertIngredients, readIceCreamFlavour, PRODUCE, RECIPES, STAPLES, timeInWords,
   type Ingredient, type Protein, type Recipe, type RecipeOptions, type Unit,
 } from "@/lib/recipes";
 import { evidenceCovers, productConstraintIssue, type Evidence } from "@/lib/product-evidence";
@@ -199,7 +199,8 @@ export function readMealRequest(message: string): MealRequest | null {
     people: Number.isFinite(namedPeople(text)) ? namedPeople(text)! : 4,
     options: {
       halaal: /\bhal+a+l\b/.test(text),
-      dessert: /\b(dessert|pudding|something sweet|sweets)\b/.test(text),
+      dessert: /\b(dessert|pudding|something sweet|sweets|ice[ -]?cream)\b/.test(text),
+      ...(/\bice[ -]?cream\b/.test(text) ? { dessertChoice: "ice_cream" as const, iceCreamFlavour: readIceCreamFlavour(text) } : {}),
       protein: dishes[0].protein,
       proteinNamed: Boolean(named),
     },
@@ -706,7 +707,7 @@ function titleFor(request: MealRequest, addGenericDessert: boolean) {
     return i === 0 ? name : name.replace(/^A /, "a ").replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase());
   });
   const joined = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
-  const dessert = request.options.dessertChoice === "ice_cream" ? ", with ice cream" : request.options.dessertChoice === "malva" ? ", with ready-made malva" : ", with dessert";
+  const dessert = request.options.dessertChoice === "ice_cream" ? `, with ${request.options.iceCreamFlavour ? request.options.iceCreamFlavour + " " : ""}ice cream` : request.options.dessertChoice === "malva" ? ", with ready-made malva" : ", with dessert";
   return `${joined} for ${request.people}${request.options.halaal ? ", halaal" : ""}${addGenericDessert ? dessert : ""}`;
 }
 
@@ -725,7 +726,7 @@ export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): M
   const addGenericDessert = (options.dessertChoice ? options.dessertChoice !== "none" : options.dessert) && !dishes.some((d) => d.recipe.course === "dessert");
   const requiredLines = mergeLines([
     ...dishes.map((d) => d.recipe.ingredients(optionsFor(d, options))),
-    ...(addGenericDessert ? [dessertIngredients(options.dessertChoice)] : []),
+    ...(addGenericDessert ? [dessertIngredients(options.dessertChoice, options.iceCreamFlavour)] : []),
   ]);
   const pantryLines = requiredLines.filter(line => ownedLine(line, request.ownedIngredients ?? []));
   const lines = requiredLines.filter(line => !pantryLines.includes(line));

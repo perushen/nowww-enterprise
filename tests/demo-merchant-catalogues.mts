@@ -35,7 +35,39 @@ test("Sunday curry fills rice, bread and bunny options, for curry pieces and leg
     assert.ok(plan.recipes[0].steps.length >= 4);
     assert.ok(plan.stores.every(s => s.vendorId === "vendor_foodlovers_proposal" && s.proposalOnly));
     assert.ok(plan.stores.flatMap(s => s.items).every(i => i.indicative));
+    assert.ok(plan.stores.flatMap(s => s.items).some(i => /vanilla ice cream/i.test(i.name)));
+    assert.ok(!plan.stores.flatMap(s => s.items).some(i => /chocolate ice cream/i.test(i.name)));
   }
+});
+
+test("explicit dessert flavour is retained, can change, and is missing rather than substituted", () => {
+  const source = "Get me everything for a mutton curry";
+  const history = [source, "Eight people, rice, curry pieces, vanilla ice cream"];
+  const initial = signatureMealTurn(history[1], [source])!;
+  assert.equal(initial.request.options.iceCreamFlavour, "vanilla");
+  const changed = signatureMealTurn("Chocolate ice cream instead", history)!;
+  assert.equal(changed.request.options.iceCreamFlavour, "chocolate");
+  const missing = signatureMealTurn("Strawberry ice cream instead", history)!;
+  const plan = buildMealPlan(missing.request, routedCatalogue("mutton curry for eight", [], catalogue, "cook").catalogue);
+  assert.ok(plan.missing.some(i => i.item === "Strawberry ice cream"));
+  assert.ok(!plan.stores.flatMap(s => s.items).some(i => /ice cream/i.test(i.name)));
+  const direct = buildMealPlan(readMealRequest("mutton curry for 8 with vanilla ice cream")!, catalogue);
+  assert.ok(direct.stores.flatMap(s => s.items).some(i => /vanilla ice cream/i.test(i.name)));
+});
+
+test("unavailable flavours and brand wording never authorize a different flavour", () => {
+  const source = "Get me everything for a mutton curry";
+  for (const dessert of ["pistachio ice cream", "mint choc chip ice cream", "vanilla Haagen Dazs ice cream", "vanilla Häagen-Dazs ice cream", "ice cream strawberry", "ice cream in strawberry"]) {
+    const turn = signatureMealTurn(`Eight people, rice, curry pieces, ${dessert}`, [source])!;
+    const noVanilla = catalogue.filter(p => !/vanilla/i.test(p.name));
+    const plan = buildMealPlan(turn.request, noVanilla);
+    assert.ok(plan.missing.some(i => /ice cream/i.test(i.item)), dessert);
+    assert.ok(!plan.stores.flatMap(s => s.items).some(i => /ice cream/i.test(i.name)), dessert);
+  }
+  const branded = signatureMealTurn("Eight people, rice, curry pieces, vanilla Haagen Dazs ice cream", [source])!;
+  assert.equal(branded.request.options.iceCreamFlavour, "vanilla");
+  const generic = signatureMealTurn("Eight people, rice, curry pieces, some ice cream", [source])!;
+  assert.equal(generic.request.options.iceCreamFlavour, undefined);
 });
 
 test("braai basket includes food, sides, dessert and fire supplies from Food Lover's", () => {

@@ -50,6 +50,8 @@ export type RecipeOptions = {
   braaiMeats?: Array<"boerewors" | "mutton_chops" | "lamb_chops" | "chicken" | "steak">;
   braaiSides?: Array<"pap" | "rolls" | "potato_salad" | "green_salad" | "chakalaka">;
   dessertChoice?: "ice_cream" | "malva" | "none";
+  /** Explicit customer wording, including flavours the catalogue does not carry. */
+  iceCreamFlavour?: string;
 };
 
 export type Recipe = {
@@ -779,9 +781,24 @@ export const DESSERT_LINES: Ingredient[] = [
 ];
 
 /** A selected ready-made dessert is not permission to add two alternatives. */
-export function dessertIngredients(choice: RecipeOptions["dessertChoice"]): Ingredient[] {
+export function readIceCreamFlavour(text: string): RecipeOptions["iceCreamFlavour"] {
+  const normal = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\bhaagen[ -]?dazs\b/g, " ");
+  const generic = new Set(["some", "any", "an", "the", "and", "with", "plus", "add", "include", "get", "want", "me", "please", "dessert"]);
+  const found: string[] = [];
+  for (const match of normal.matchAll(/\bice[ -]?cream\b/g)) {
+    const before = normal.slice(0, match.index).match(/([a-z]+)(?:\s+(?:or|and)\s+([a-z]+))?\s*$/);
+    const suffix = normal.slice(match.index! + match[0].length);
+    const after = suffix.match(/^\s+in\s+([a-z]+)/) ?? suffix.match(/^\s+(vanilla|chocolate|strawberry|pistachio)\b/);
+    const words = after ? [after[1]] : before ? [before[1], before[2]].filter(Boolean) : [];
+    found.push(...words.filter(word => !generic.has(word)));
+  }
+  // An unavailable or ambiguous named flavour stays a constraint: never downgrade it to generic ice cream.
+  const unique = [...new Set(found)];
+  return unique.length ? unique.join(" or ") : undefined;
+}
+export function dessertIngredients(choice: RecipeOptions["dessertChoice"], flavour?: RecipeOptions["iceCreamFlavour"]): Ingredient[] {
   if (choice === "none") return [];
-  if (choice === "ice_cream") return [iceCream];
+  if (choice === "ice_cream") return [flavour ? { ...iceCream, item: `${flavour.charAt(0).toUpperCase() + flavour.slice(1)} ice cream`, requiredWords: [flavour] } : iceCream];
   if (choice === "malva") return [{ item: "Ready-made malva pudding", search: ["malva pudding", "malva"], exclude: ["mix", "flour", "custard", "ice cream"], unit: "kg", perPerson: 0.12 }];
   return DESSERT_LINES;
 }
