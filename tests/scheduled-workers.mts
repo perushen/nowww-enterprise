@@ -40,3 +40,38 @@ case "$target" in */recovery) printf '500' ;; *) printf '200' ;; esac
     assert.doesNotMatch(result.stdout + result.stderr, /fake-secret/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("notification-only selection cannot invoke commerce recovery or log upstream content", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nowww-worker-"));
+  try {
+    const calls = join(dir, "calls");
+    writeFileSync(join(dir, "curl"), `#!/usr/bin/env bash
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) output="$2"; shift 2 ;;
+    https://*) target="$1"; shift ;;
+    -H|--proto|--connect-timeout|--max-time|-w) shift 2 ;;
+    *) shift ;;
+  esac
+done
+printf '%s\\n' "$target" >> "$CALLS"
+printf '{"error":"fake-secret synthetic-person@example.invalid"}' > "$output"
+printf '200'
+`, { mode: 0o755 });
+    const result = spawnSync("bash", [script], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`,
+      APP_URL: "https://nowww.example", CRON_SECRET: "fake-secret", CALLS: calls, NOWWW_SCHEDULED_WORKERS: "push whatsapp" }, encoding: "utf8" });
+    assert.equal(result.status, 0);
+    assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), [
+      "https://nowww.example/api/cron/push", "https://nowww.example/api/cron/whatsapp",
+    ]);
+    assert.doesNotMatch(result.stdout + result.stderr, /fake-secret|synthetic-person/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("an unknown worker is refused before any selected worker executes", () => {
+  const result = spawnSync("bash", [script], { env: { ...process.env, APP_URL: "https://nowww.example",
+    CRON_SECRET: "fake-secret", NOWWW_SCHEDULED_WORKERS: "push typo" }, encoding: "utf8" });
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /no workers ran/);
+  assert.doesNotMatch(result.stdout, /push status/);
+});

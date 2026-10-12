@@ -10,16 +10,29 @@ case "$APP_URL" in
   *) echo "::error::NOWWW_APP_URL must use HTTPS."; exit 1 ;;
 esac
 APP_URL="${APP_URL%/}"
+# An operator may restore notification workers without running commerce
+# recovery, which can retry refunds/transfers. Validate the complete selection
+# before the first request; a typo must not cause a partially selected run.
+read -r -a workers <<< "${NOWWW_SCHEDULED_WORKERS:-recovery push whatsapp}"
+if [ "${#workers[@]}" -eq 0 ]; then
+  echo "::error::No scheduled workers selected; no workers ran."
+  exit 1
+fi
+for worker in "${workers[@]}"; do
+  case "$worker" in
+    recovery|push|whatsapp) ;;
+    *) echo "::error::Unknown scheduled worker; no workers ran."; exit 1 ;;
+  esac
+done
 status=0
-for worker in recovery push whatsapp; do
+for worker in "${workers[@]}"; do
   output=$(mktemp)
   code=$(curl --proto '=https' --connect-timeout 10 --max-time 190 \
     -sS -o "$output" -w '%{http_code}' \
     "$APP_URL/api/cron/$worker" -H "Authorization: Bearer $CRON_SECRET") || code="transport_error"
   echo "$worker status $code"
-  # All three endpoints return operational summaries/diagnostics, not chat data.
-  head -c 800 "$output" || true
-  echo
+  # Keep HTTP evidence without copying upstream error text, credentials or
+  # user data into a scheduler's logs. Diagnose failures in protected Ops.
   rm -f "$output"
   [ "$code" = "200" ] || status=1
 done

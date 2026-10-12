@@ -19,6 +19,46 @@ for failed/uncertain turns, service-window expiry and retention. GitHub's
 optional scheduler stays skipped until deliberately enabled with
 `NOWWW_GITHUB_SCHEDULER_ENABLED=true`; missing secrets fail enabled/manual runs.
 
+Manual GitHub **Scheduled workers** runs now default to `mode=check`: this only
+reports whether the existing app/cron bindings are present, validates an HTTPS
+origin, and reads public health without sending the cron credential. It does
+not invoke workers or prove the credential matches production. `mode=run`
+requires an explicit worker choice and defaults to notifications only;
+scheduled runs retain the existing opt-in and all-worker selection. A successful
+check with `cadence=STALLED_OR_UNVERIFIED` proves local bindings/access, not
+operational recovery. No new repository secrets are created by this check.
+
+Observe actual cadence after restoring the external scheduler:
+
+```bash
+SMOKE_BASE_URL=https://nowww.co.za node scripts/check-scheduler-heartbeats.mjs
+```
+
+This reads only `/api/health` for up to 11 minutes. It requires two successive
+heartbeat advances for both recovery and push, with recent timestamps; a single
+manual run or repeatedly cached health response cannot pass. Include WhatsApp
+with `NOWWW_SCHEDULED_WORKERS="recovery push whatsapp"`, or observe notifications
+alone with `NOWWW_SCHEDULED_WORKERS="push whatsapp"`. It sends no credential and
+does not invoke workers. `NOWWW_SCHEDULER_OBSERVE_SECONDS` changes the observation
+window (30–3600 seconds); short windows may end before cadence is proven.
+
+For an authorised scheduler runner, `scripts/run-scheduled-workers.sh` accepts
+the same worker selection, defaulting to all three. Set
+`NOWWW_SCHEDULED_WORKERS="push whatsapp"` when restoring notifications separately
+from commerce recovery. The latter expires offers and retries refunds/transfers;
+keep it under the existing commerce operator's control while payment approval
+is pending. The runner logs worker HTTP status only, keeping upstream error text
+and user data out of CI logs. A 207 partial recovery response fails the runner.
+
+**Observed 12 October 2026:** live recovery and push heartbeats were stale while
+WhatsApp recovery was fresh. GitHub's optional scheduler runs were skipped;
+repository secret/variable inspection was denied to the current integration
+(HTTP 403). No external-scheduler API binding or `CRON_SECRET` was available in
+this cloud environment. Restoring production cadence requires access to the
+existing external scheduler and the deployment's existing cron binding, not new
+payment credentials. Do not infer completion from these code changes: require
+the cadence observation above and successful provider run history.
+
 ## Local stack
 
 ```powershell
