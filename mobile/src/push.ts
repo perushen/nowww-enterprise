@@ -41,7 +41,9 @@ export type PushRegistration =
  * Every failure is reported honestly rather than swallowed: a driver who thinks
  * they are reachable and is not will miss work and blame the platform.
  */
-export async function registerForPush(audience: PushAudience): Promise<PushRegistration> {
+export async function registerForPush(audience: PushAudience, scope?: { signal: AbortSignal; current: () => boolean }): Promise<PushRegistration> {
+  const cancelled = (): PushRegistration => ({ ok: false, reason: "failed", detail: "Account changed before notifications were registered" });
+  if (scope && !scope.current()) return cancelled();
   if (!Device.isDevice) {
     return { ok: false, reason: "simulator", detail: "Push needs a physical device" };
   }
@@ -75,9 +77,11 @@ export async function registerForPush(audience: PushAudience): Promise<PushRegis
   }
 
   const existing = await Notifications.getPermissionsAsync();
+  if (scope && !scope.current()) return cancelled();
   let granted = existing.granted;
   if (!granted && existing.canAskAgain) {
     const asked = await Notifications.requestPermissionsAsync();
+    if (scope && !scope.current()) return cancelled();
     granted = asked.granted;
   }
   if (!granted) {
@@ -91,11 +95,13 @@ export async function registerForPush(audience: PushAudience): Promise<PushRegis
 
   try {
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    if (scope && !scope.current()) return cancelled();
     await driverApi.registerDevice({
       token,
       platform: Platform.OS === "ios" ? "IOS" : "ANDROID",
       audience,
-    });
+    }, scope?.signal);
+    if (scope && !scope.current()) return cancelled();
     registered = token;
     return { ok: true, token };
   } catch (e) {

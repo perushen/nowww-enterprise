@@ -63,7 +63,9 @@ test("the app names orders the same way, refreshes by itself, and starts only pa
 
   const app = read("../mobile/app/merchant.tsx");
   // It loaded on opening or a pull only, so a new paid order never appeared.
-  assert.match(app, /setInterval\(\(\) => void load\(\), POLL_MS\)/, "the app no longer refreshes while open");
+  assert.match(app, /useDashboardPoll\(load, resetAccount\)/, "the app no longer subscribes to focused updates");
+  assert.match(read("../mobile/src/use-dashboard-poll.ts"), /useFocusEffect[\s\S]*poll\.start\(\)/, "opening the app no longer starts polling");
+  assert.match(read("../mobile/src/dashboard-poll.ts"), /setTimeout\(\(\) => void refresh\(\), intervalMs\)/, "completed reads no longer schedule the next update");
   assert.match(app, /const sorted = \[\.\.\.waiting, \.\.\.orders\.filter/, "waiting orders are no longer first");
   assert.match(app, /\{merchantOrderLabel\(item\)\}/, "raw status codes are back");
   // "Start preparing" on an unpaid order only invited the server's refusal.

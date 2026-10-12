@@ -25,18 +25,24 @@ export type RideQuote = {
   totalCents: number;
   distanceKm: number;
   durationMin: number;
+  productId: string;
+  availableDrivers: number;
+  expiresAt: number;
+  options: Array<{ productId: string; totalCents: number }>;
 };
 
 export async function quoteRide(input: {
   pickup: { address: string; lat: number; lng: number };
   dropoff: { address: string; lat: number; lng: number };
   productId?: string;
-}): Promise<RideQuote> {
+}, signal?: AbortSignal): Promise<RideQuote> {
   const data = await request<{
     token: string;
-    quote: { totalCents: number; route: { distanceKm: number; durationMin: number } };
+    quote: { totalCents: number; productId: string; availableDrivers: number; expiresAt: number; route: { distanceKm: number; durationMin: number } };
+    options?: Array<{ productId: string; totalCents: number }>;
   }>("/api/transport/quote", {
     method: "POST",
+    signal,
     body: JSON.stringify({
       service: "RIDE",
       productId: input.productId ?? "go",
@@ -49,6 +55,10 @@ export async function quoteRide(input: {
     totalCents: data.quote.totalCents,
     distanceKm: data.quote.route.distanceKm,
     durationMin: data.quote.route.durationMin,
+    productId: data.quote.productId,
+    availableDrivers: data.quote.availableDrivers,
+    expiresAt: data.quote.expiresAt,
+    options: data.options ?? [],
   };
 }
 
@@ -379,12 +389,12 @@ export type MerchantVendor = {
   products?: MerchantProduct[];
 };
 
-export async function merchantDashboard() {
+export async function merchantDashboard(signal?: AbortSignal) {
   return request<{
     vendor: MerchantVendor;
     recentDemand: MerchantOrder[];
     metrics: { productCount: number; weekDemand: number; weekGmvPaid: number };
-  }>("/api/vendors/me");
+  }>("/api/vendors/me", { signal });
 }
 
 /** The owner confirms the prices they have checked; those products are shown again. */
@@ -401,8 +411,8 @@ export type MerchantPayouts = {
 };
 
 /** What NOWWW owes this store and has paid it, from the ledger. Read-only. */
-export async function merchantPayouts() {
-  return request<MerchantPayouts>("/api/vendors/payouts");
+export async function merchantPayouts(signal?: AbortSignal) {
+  return request<MerchantPayouts>("/api/vendors/payouts", { signal });
 }
 
 /** Move an order to preparing, or to ready. The server enforces the order. */
@@ -570,8 +580,8 @@ export type InboxNotification = {
   data?: unknown;
 };
 
-export async function notifications(take = 30) {
-  return request<{ notifications: InboxNotification[]; unreadCount: number }>(`/api/notifications?take=${take}`);
+export async function notifications(take = 30, signal?: AbortSignal) {
+  return request<{ notifications: InboxNotification[]; unreadCount: number }>(`/api/notifications?take=${take}`, { signal });
 }
 
 export async function markNotificationRead(id: string) {

@@ -30,6 +30,14 @@ export const REPORT_DISTANCE_M = 0;
 /** The fewest milliseconds between two reports, however often the OS delivers. */
 const MIN_REPORT_GAP_MS = 15_000;
 let lastReportAt = 0;
+let reporting = new AbortController();
+let trackingTransitions: Promise<void> = Promise.resolve();
+
+function trackingTransition<T>(operation: () => Promise<T>): Promise<T> {
+  const pending = trackingTransitions.then(operation);
+  trackingTransitions = pending.then(() => undefined, () => undefined);
+  return pending;
+}
 const MAX_ACCURACY_M = 200;
 
 /**
@@ -39,7 +47,8 @@ const MAX_ACCURACY_M = 200;
  */
 export async function reportPosition(coords: {
   latitude: number; longitude: number; accuracy?: number | null;
-}) {
+}, signal: AbortSignal = reporting.signal) {
+  if (signal.aborted) return false;
   const accuracy = coords.accuracy ?? MAX_ACCURACY_M;
   // The server rejects anything worse; sending it wastes the driver's data.
   if (!Number.isFinite(accuracy) || accuracy > MAX_ACCURACY_M) return false;
@@ -52,7 +61,7 @@ export async function reportPosition(coords: {
       currentLat: coords.latitude,
       currentLng: coords.longitude,
       accuracy: Math.max(0, Math.round(accuracy)),
-    });
+    }, signal);
     return true;
   } catch {
     return false;
@@ -157,30 +166,43 @@ export async function prepareTracking(disclose: () => Promise<boolean>): Promise
   return { ok: true, background };
 }
 
-export async function startTracking(background: boolean) {
-  const alreadyRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK).catch(() => false);
-  if (alreadyRunning || !background) return background && alreadyRunning;
-
-  await Location.startLocationUpdatesAsync(LOCATION_TASK, {
-    accuracy: Location.Accuracy.High,
-    timeInterval: REPORT_INTERVAL_MS,
-    distanceInterval: REPORT_DISTANCE_M,
-    pausesUpdatesAutomatically: false,
-    // Android requires a visible notification for background location. Saying
-    // plainly what is happening is both a platform requirement and the honest
-    // thing to show someone whose location is being shared.
-    foregroundService: {
-      notificationTitle: "NOWWW is online",
-      notificationBody: "Sharing your location so customers can track their order.",
-      notificationColor: colors.primary,
-    },
+export function startTracking(background: boolean, scope?: { current: () => boolean }) {
+  return trackingTransition(async () => {
+    if (scope && !scope.current()) return false;
+    const alreadyRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK).catch(() => false);
+    if (!background) return false;
+    if (scope && !scope.current()) return false;
+    // Only a current account's authorized start opens background reporting.
+    reporting = new AbortController();
+    if (alreadyRunning) return true;
+    try {
+      await Location.startLocationUpdatesAsync(LOCATION_TASK, {
+        accuracy: Location.Accuracy.High,
+        timeInterval: REPORT_INTERVAL_MS,
+        distanceInterval: REPORT_DISTANCE_M,
+        pausesUpdatesAutomatically: false,
+        foregroundService: {
+          notificationTitle: "NOWWW is online",
+          notificationBody: "Sharing your location so customers can track their order.",
+          notificationColor: colors.primary,
+        },
+      });
+      return true;
+    } catch (error) {
+      reporting.abort();
+      throw error;
+    }
   });
-  return true;
 }
 
-export async function stopTracking() {
-  const running = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK).catch(() => false);
-  if (running) await Location.stopLocationUpdatesAsync(LOCATION_TASK);
+export function stopTracking() {
+  // Queued OS callbacks stay gated until another authorized start; stopping
+  // waits for an older native start before checking whether a task exists.
+  reporting.abort(); lastReportAt = 0;
+  return trackingTransition(async () => {
+    const running = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK).catch(() => false);
+    if (running) await Location.stopLocationUpdatesAsync(LOCATION_TASK);
+  });
 }
 
 /**
@@ -191,12 +213,12 @@ export async function stopTracking() {
  * at 5 s: a General at the door should not wait on a slow GPS, and if no fix
  * comes the server's own answer says what to do.
  */
-export async function sendFreshFix() {
+export async function sendFreshFix(scope?: { signal: AbortSignal; current: () => boolean }) {
   const fix = await Promise.race([
     currentPosition().catch(() => null),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), 5_000)),
   ]);
-  if (fix) await reportPosition(fix);
+  if (fix && (!scope || scope.current())) await reportPosition(fix, scope?.signal);
 }
 
 /** One immediate fix, for going online or refreshing while the app is open. */

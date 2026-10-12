@@ -2,9 +2,10 @@ import { useCallback, useRef, useState } from "react";
 import {
   View, Text, Pressable, StyleSheet, ActivityIndicator, FlatList, RefreshControl,
 } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { ApiError } from "../src/request";
+import { useDashboardPoll } from "../src/use-dashboard-poll";
 import {
   acknowledgeOrder, confirmPrices, merchantDashboard, merchantPayouts, notifications, renewCode,
   type InboxNotification, type MerchantOrder, type MerchantPayouts, type MerchantVendor,
@@ -29,8 +30,6 @@ import { merchantOrderLabel, placedAgo, waitingForMerchant } from "../src/mercha
  * customer lives: the server stopped sending the drop-off and the route, and
  * nothing here reads them.
  */
-
-const POLL_MS = 10_000;
 
 const NEXT: Record<string, { action: "prepare" | "ready"; label: string } | undefined> = {
   PENDING: { action: "prepare", label: "Accept & prepare" },
@@ -69,112 +68,117 @@ export default function MerchantScreen() {
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** Who is signed in has no shop: signed out (401), or not a store (403). */
   const [noShop, setNoShop] = useState<"signed-out" | "not-a-store" | null>(null);
   const pushAsked = useRef(false);
 
-  const load = useCallback(async () => {
+  const resetAccount = useCallback(() => {
+    setShop(null); setOrders([]); setMetrics(null); setAlerts([]); setPayouts(null);
+    setSkipped(new Set()); setBusyId(null); setError(null); setNotice(null);
+    setSyncError(null); setNoShop(null); setLoading(true); setRefreshing(false);
+    pushAsked.current = false;
+  }, []);
+
+  const load = useCallback(async (signal: AbortSignal, current: () => boolean) => {
     try {
-      const data = await merchantDashboard();
-      setShop(data.vendor);
-      setOrders(data.recentDemand);
-      setMetrics(data.metrics);
-      setNoShop(null);
-      setError(null);
-      // Push is how a paid order reaches a store whose phone is in a pocket.
-      // Asked once, after the server has confirmed this is a store.
-      if (!pushAsked.current) {
-        pushAsked.current = true;
-        void registerForPush("merchant").catch(() => undefined);
+      const [shopResult, inboxResult, payoutResult] = await Promise.allSettled([
+        merchantDashboard(signal), notifications(12, signal), merchantPayouts(signal),
+      ]);
+      if (!current()) return;
+      const denied = [shopResult, inboxResult, payoutResult].find((r) =>
+        r.status === "rejected" && r.reason instanceof ApiError && (r.reason.status === 401 || r.reason.status === 403));
+      if (denied?.status === "rejected") {
+        const e = denied.reason as ApiError;
+        if (e.status === 401 || e.status === 403) {
+          // Auth/role failures always clear private orders, codes and payouts.
+          setShop(null); setOrders([]); setMetrics(null); setAlerts([]); setPayouts(null);
+          setError(null); setNotice(null); setSyncError(null); setSkipped(new Set());
+          setNoShop(e.status === 401 ? "signed-out" : "not-a-store");
+          setLoading(false);
+          return;
+        }
       }
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
-        // Nothing from a store stays on screen for somebody who is not it:
-        // its orders carry pickup codes. And somebody else's alerts are not
-        // shown under the heading "Your shop" -- a customer opening this
-        // used to see their own order updates listed as a store's.
-        setShop(null);
-        setOrders([]);
-        setMetrics(null);
-        setAlerts([]);
-        setPayouts(null);
-        setError(null);
-        setNoShop(e.status === 401 ? "signed-out" : "not-a-store");
-        setLoading(false);
-        return;
-      }
-      setError(e instanceof Error ? e.message : "Could not load your shop");
-    } finally {
+      const failures: string[] = [];
+      if (shopResult.status === "fulfilled") {
+        setShop(shopResult.value.vendor); setOrders(shopResult.value.recentDemand);
+        setMetrics(shopResult.value.metrics); setNoShop(null);
+        if (!pushAsked.current) {
+          pushAsked.current = true;
+          void registerForPush("merchant", { signal, current }).catch(() => undefined);
+        }
+      } else failures.push("Orders and catalogue could not update.");
+      if (inboxResult.status === "fulfilled") {
+        setAlerts(inboxResult.value.notifications.filter((n) => n.type === "ORDER_PLACED" || n.type === "ORDER_PAID" || !n.read).slice(0, 8));
+      } else failures.push("Order alerts could not update.");
+      if (payoutResult.status === "fulfilled") setPayouts(payoutResult.value);
+      else failures.push("Payouts could not update.");
+      // A poll changes read status only. A failed action remains visible.
+      setSyncError(failures.length ? `${failures.join(" ")} Some information may be out of date.` : null);
       setLoading(false);
-    }
-    // Alerts are secondary: a failure here never hides the orders.
-    try {
-      const inbox = await notifications(12);
-      setAlerts(inbox.notifications.filter((n) => n.type === "ORDER_PLACED" || n.type === "ORDER_PAID" || !n.read).slice(0, 8));
     } catch {
-      setAlerts([]);
+      if (current()) { setSyncError("Dashboard updates are unavailable. Check your connection and retry."); setLoading(false); }
     }
   }, []);
+  const sync = useDashboardPoll(load, resetAccount);
 
-  // Money moves slowly; the card is read on opening and on a pull, not every poll.
-  const loadPayouts = useCallback(async () => {
-    try {
-      setPayouts(await merchantPayouts());
-    } catch {
-      setPayouts(null);
-    }
-  }, []);
-
-  // While the screen is open, look again every few seconds, as the web
-  // portal does. It used to load only on opening or a pull, so a merchant
-  // watching this screen never saw a new paid order arrive.
-  useFocusEffect(useCallback(() => {
-    void load();
-    void loadPayouts();
-    const poll = setInterval(() => void load(), POLL_MS);
-    return () => clearInterval(poll);
-  }, [load, loadPayouts]));
+  async function refresh() {
+    if (busyId) return;
+    setRefreshing(true);
+    await sync.refresh();
+    setRefreshing(false);
+  }
 
   async function move(order: MerchantOrder, action: "prepare" | "ready") {
+    const actionVersion = sync.beginAction();
+    if (actionVersion === null) return;
     setBusyId(order.id);
     setError(null);
     try {
       await acknowledgeOrder(order.id, action);
-      await load();
+      if (!sync.isCurrent(actionVersion)) return;
     } catch (e) {
       // The server refuses a move that is out of sequence or unpaid, and its
       // reason is more useful than anything this screen could guess.
-      setError(e instanceof Error ? e.message : "That order could not be updated");
+      if (sync.isCurrent(actionVersion)) setError(e instanceof Error ? e.message : "That order could not be updated");
     } finally {
-      setBusyId(null);
+      if (sync.isCurrent(actionVersion)) setBusyId(null);
+      await sync.finishAction(actionVersion);
     }
   }
 
   async function newPickupCode(order: MerchantOrder) {
+    const actionVersion = sync.beginAction();
+    if (actionVersion === null) return;
     setBusyId(order.id);
     setError(null);
     try {
       await renewCode(order.id, "pickup");
-      await load();
+      if (!sync.isCurrent(actionVersion)) return;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not renew the pickup code");
+      if (sync.isCurrent(actionVersion)) setError(e instanceof Error ? e.message : "Could not renew the pickup code");
     } finally {
-      setBusyId(null);
+      if (sync.isCurrent(actionVersion)) setBusyId(null);
+      await sync.finishAction(actionVersion);
     }
   }
 
   async function message(order: MerchantOrder) {
+    const actionVersion = sync.beginAction();
+    if (actionVersion === null) return;
     setBusyId(order.id);
     setError(null);
     try {
       const { conversation } = await chatApi.open(order.id, "CUSTOMER_MERCHANT");
-      router.push({ pathname: "/chat", params: { id: conversation.id } });
+      if (sync.isCurrent(actionVersion)) router.push({ pathname: "/chat", params: { id: conversation.id } });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not open the conversation");
+      if (sync.isCurrent(actionVersion)) setError(e instanceof Error ? e.message : "Could not open the conversation");
     } finally {
-      setBusyId(null);
+      if (sync.isCurrent(actionVersion)) setBusyId(null);
+      await sync.finishAction(actionVersion);
     }
   }
 
@@ -182,18 +186,21 @@ export default function MerchantScreen() {
   const chosen = unconfirmed.filter((p) => !skipped.has(p.id));
 
   async function confirmChecked() {
+    const actionVersion = sync.beginAction();
+    if (actionVersion === null) return;
     setBusyId("prices");
     setError(null);
     setNotice(null);
     try {
       const { confirmed } = await confirmPrices(chosen.map((p) => p.id));
+      if (!sync.isCurrent(actionVersion)) return;
       setNotice(`${confirmed} ${confirmed === 1 ? "price" : "prices"} confirmed. Those products are shown to customers.`);
       setSkipped(new Set());
-      await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Prices could not be confirmed");
+      if (sync.isCurrent(actionVersion)) setError(e instanceof Error ? e.message : "Prices could not be confirmed");
     } finally {
-      setBusyId(null);
+      if (sync.isCurrent(actionVersion)) setBusyId(null);
+      await sync.finishAction(actionVersion);
     }
   }
 
@@ -238,10 +245,25 @@ export default function MerchantScreen() {
       contentContainerStyle={styles.content}
       data={sorted}
       keyExtractor={(o) => o.id}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void load(); void loadPayouts(); }} tintColor={colors.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} enabled={!busyId} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.header}>
           <Text style={styles.heading}>{shop?.businessName ?? "Your shop"}</Text>
+
+          {error ? (
+            <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
+              {error}
+            </Text>
+          ) : null}
+
+          {syncError ? (
+            <View style={styles.card} accessibilityRole="alert">
+              <Text style={styles.error}>{syncError}</Text>
+              <Pressable style={styles.secondary} onPress={() => void refresh()} disabled={Boolean(busyId) || refreshing} accessibilityRole="button">
+                <Text style={styles.secondaryLabel}>{refreshing ? "Updating…" : "Retry updates"}</Text>
+              </Pressable>
+            </View>
+          ) : null}
 
           {approved && waiting.length > 0 ? (
             <View style={[styles.card, styles.alertCard]} accessibilityRole="alert">
@@ -301,9 +323,9 @@ export default function MerchantScreen() {
                       if (next.has(p.id)) next.delete(p.id); else next.add(p.id);
                       return next;
                     })}
-                    disabled={busyId === "prices"}
+                    disabled={Boolean(busyId)}
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
+                    accessibilityState={{ checked: on, disabled: Boolean(busyId) }}
                   >
                     <Text style={on ? styles.tickOn : styles.tickOff}>{on ? "☑" : "☐"}</Text>
                     <Text style={[styles.body, styles.grow]}>{p.name}</Text>
@@ -356,16 +378,11 @@ export default function MerchantScreen() {
             </View>
           ) : null}
 
-          {error ? (
-            <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
-              {error}
-            </Text>
-          ) : null}
           <Text style={styles.cardTitle}>Orders</Text>
         </View>
       }
       ListEmptyComponent={
-        error ? null : (
+        error || syncError ? null : (
           <Text style={styles.muted}>
             No orders yet. They appear here as customers place them.
           </Text>
@@ -401,7 +418,7 @@ export default function MerchantScreen() {
                 <Text style={styles.body}>
                   Pickup code <Text style={styles.code}>{item.pickupCode}</Text>. Share it only with your assigned General at handover.
                 </Text>
-                <Pressable onPress={() => void newPickupCode(item)} disabled={Boolean(busyId)} accessibilityRole="button">
+                <Pressable style={{ minHeight: 44, justifyContent: "center" }} onPress={() => void newPickupCode(item)} disabled={Boolean(busyId)} accessibilityRole="button">
                   <Text style={styles.link}>Refresh pickup code</Text>
                 </Pressable>
               </View>

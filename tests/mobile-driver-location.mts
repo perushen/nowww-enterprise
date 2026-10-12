@@ -23,7 +23,7 @@ test("the location beat runs while on a job, not only while waiting for one", ()
 
 test("a fresh fix goes before start, arrive and complete", () => {
   const act = driver.slice(driver.indexOf("async function act("));
-  const fix = act.indexOf("sendFreshFix()");
+  const fix = act.indexOf("sendFreshFix(");
   const call = act.indexOf("driverApi.act(");
   assert.ok(fix > 0 && call > 0 && fix < call, "the fix must reach the server before the action it is checked for");
   assert.match(act.slice(0, call), /"start"[\s\S]*"arrive"[\s\S]*"complete"/);

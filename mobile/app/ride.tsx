@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -6,11 +6,23 @@ import {
   Pressable,
   StyleSheet,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { confirmRide, quoteRide, type RideQuote } from "../src/api";
 import * as Location from "expo-location";
+import { currentSession, supabase } from "../src/session";
+import { awaitWithSignal, requestSignal } from "../src/request-signal";
+
+// Display metadata mirrors lib/ride/products.ts. Fares come only from the API.
+const PRODUCTS = [
+  { id: "go", name: "nowww Go", capacity: 4 },
+  { id: "comfort", name: "nowww Comfort", capacity: 4 },
+  { id: "xl", name: "nowww XL", capacity: 6 },
+  { id: "black", name: "nowww Black", capacity: 4 },
+  { id: "moto", name: "nowww Moto", capacity: 1 },
+];
 
 /**
  * Bare place names resolve against the whole world -- "Main Beach" alone can
@@ -35,18 +47,89 @@ export default function RideScreen() {
   const [loading, setLoading] = useState(false);
   const [quote, setQuote] = useState<RideQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [product, setProduct] = useState("go");
+  const [options, setOptions] = useState<RideQuote["options"]>([]);
+  const [approved, setApproved] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [identityReady, setIdentityReady] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  // Native geocoding cannot be aborted. The same identity guard protects it
+  // and HTTP replies, including errors and finally blocks from older work.
+  const inFlight = useRef<{ kind: "location" | "quote" | "confirm"; controller: AbortController } | null>(null);
+  const account = useRef<string | null | undefined>(undefined);
+
+  const invalidate = useCallback(() => {
+    inFlight.current?.controller.abort();
+    inFlight.current = null;
+    setLoading(false); setLocating(false); setConfirming(false);
+    setQuote(null); setApproved(false);
+  }, []);
+
+  function start(kind: "location" | "quote" | "confirm") {
+    if (inFlight.current) return null;
+    const work = { kind, controller: new AbortController() };
+    inFlight.current = work;
+    return { signal: work.controller.signal, current: () => inFlight.current === work,
+      finish: () => { if (inFlight.current === work) { inFlight.current = null; setLoading(false); setLocating(false); setConfirming(false); } } };
+  }
+
+  useFocusEffect(useCallback(() => {
+    let cancelled = false;
+    let identityVersion = 0;
+    const changeAccount = (id: string | null) => {
+      if (cancelled) return;
+      if (account.current !== undefined && account.current !== id) {
+        invalidate(); setPickup(""); setDropoff(""); setHere(null); setOptions([]); setError(null);
+      }
+      account.current = id;
+      setIdentityReady(true);
+    };
+    const subscription = supabase?.auth.onAuthStateChange((_event, session) => {
+      identityVersion += 1;
+      changeAccount(session?.user.id ?? null);
+    });
+    const version = identityVersion;
+    const initialization = requestSignal();
+    void awaitWithSignal(currentSession(), initialization.signal).then(session => {
+      if (identityVersion === version) changeAccount(session?.user.id ?? null);
+    }).catch(() => { if (identityVersion === version) changeAccount(null); })
+      .finally(() => initialization.dispose());
+    return () => {
+      cancelled = true;
+      initialization.cancel(); initialization.dispose();
+      subscription?.data.subscription.unsubscribe();
+      invalidate(); setOptions([]); setIdentityReady(false);
+    };
+  }, [invalidate]));
+
+  useEffect(() => {
+    if (!quote) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [quote]);
   // Opened from Noah's ride suggestion, with the places Noah resolved -- never
   // the customer's whole sentence (lib/noah-links.ts). A new suggestion
   // replaces what was there, and an old fare no longer applies.
-  // Taken while rendering, as each suggestion arrives: the screen stays mounted.
   const params = useLocalSearchParams<{ pickup?: string; destination?: string }>();
   const suggested = `${params.pickup ?? ""}\n${params.destination ?? ""}`;
-  const [seen, setSeen] = useState("\n");
-  if (suggested !== seen) {
-    setSeen(suggested);
-    if (typeof params.pickup === "string" && params.pickup.trim()) setPickup(params.pickup.slice(0, 200));
-    if (typeof params.destination === "string" && params.destination.trim()) setDropoff(params.destination.slice(0, 200));
-    setQuote(null);
+  const seen = useRef("\n");
+  useEffect(() => {
+    if (suggested === seen.current || confirming) return;
+    const timer = setTimeout(() => {
+      if (inFlight.current?.kind === "confirm") return;
+      seen.current = suggested;
+      invalidate(); setOptions([]); setHere(null); setError(null);
+      if (typeof params.pickup === "string" && params.pickup.trim()) setPickup(params.pickup.slice(0, 200));
+      if (typeof params.destination === "string" && params.destination.trim()) setDropoff(params.destination.slice(0, 200));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [suggested, params.pickup, params.destination, confirming, invalidate]);
+
+  function editRoute(field: "pickup" | "dropoff", value: string) {
+    if (inFlight.current?.kind === "confirm") return;
+    invalidate(); setOptions([]); setError(null);
+    if (field === "pickup") { setPickup(value); setHere(null); }
+    else setDropoff(value);
   }
 
   /**
@@ -62,17 +145,21 @@ export default function RideScreen() {
 
   /** Fill the pickup from the phone's own position, as an address a driver can read. */
   async function locateMe() {
+    const work = start("location"); if (!work) return;
     setLocating(true);
     setError(null);
     setQuote(null);
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
+      if (!work.current()) return;
       if (!permission.granted) {
         throw new Error("Location permission is needed to use where you are as the pickup.");
       }
       const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      if (!work.current()) return;
       const { latitude, longitude } = fix.coords;
       const [found] = await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
+      if (!work.current()) return;
       const street = [found?.streetNumber, found?.street].filter(Boolean).join(" ") || found?.name;
       const parts = [street, found?.district, found?.city ?? found?.subregion].filter(
         (part, i, all): part is string => Boolean(part) && all.indexOf(part) === i,
@@ -81,56 +168,72 @@ export default function RideScreen() {
       const address = parts.join(", ").slice(0, 200);
       setHere({ address, lat: latitude, lng: longitude });
       setPickup(address);
+      setOptions([]); setApproved(false);
     } catch (e) {
+      if (!work.current()) return;
       setError(e instanceof Error ? e.message : "Could not find where you are");
     } finally {
-      setLocating(false);
+      work.finish();
     }
   }
 
   async function getQuote() {
+    const work = start("quote"); if (!work) return;
     setLoading(true);
     setError(null);
     setQuote(null);
+    setApproved(false);
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
+      if (!work.current()) return;
       if (!permission.granted) {
         throw new Error("Location permission is needed to work out the fare for this trip.");
       }
       const [from, to] = await Promise.all([coordsFor(pickup), coordsFor(dropoff)]);
-      setQuote(await quoteRide({ pickup: from, dropoff: to }));
+      if (!work.current()) return;
+      const priced = await quoteRide({ pickup: from, dropoff: to, productId: product }, work.signal);
+      if (!work.current()) return;
+      setQuote(priced); setOptions(priced.options); setNow(Date.now());
     } catch (e) {
+      if (!work.current()) return;
       // No fare is shown when none was issued. Showing an estimate here is how
       // this screen came to have a hardcoded R89 in the first place.
       setError(e instanceof Error ? e.message : "Could not price that trip");
     } finally {
-      setLoading(false);
+      work.finish();
     }
   }
 
   async function book() {
-    if (!quote) return;
+    if (!quote || !approved || quote.expiresAt <= Date.now() || !(quote.availableDrivers > 0)) return;
+    const work = start("confirm"); if (!work) return;
+    setConfirming(true);
     setLoading(true);
     setError(null);
     try {
       // The price travels in the token, so what is charged is what was shown.
       const { bookingId } = await confirmRide(quote.token);
+      if (!work.current()) return;
       setQuote(null);
       // Straight to payment. A booked ride that is never paid for is a ride
       // nobody is dispatched to, and leaving the customer on this screen with
       // an alert was how that happened.
       router.push({ pathname: "/checkout", params: { bookingId } });
     } catch (e) {
+      if (!work.current()) return;
       setError(e instanceof Error ? e.message : "Could not book that ride");
     } finally {
-      setLoading(false);
+      work.finish();
     }
   }
 
-  const ready = !loading && !locating && Boolean(pickup.trim()) && Boolean(dropoff.trim());
+  const ready = identityReady && !loading && !locating && Boolean(pickup.trim()) && Boolean(dropoff.trim());
+  const expired = Boolean(quote && quote.expiresAt <= now);
+  const canConfirm = Boolean(quote && !expired && quote.availableDrivers > 0);
+  const enabled = ready && (!canConfirm || approved);
 
   return (
-    <View style={styles.root}>
+    <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.sub}>Safe rides with smart matching.</Text>
       <View style={styles.labelRow}>
         <Text style={styles.label}>Pickup</Text>
@@ -151,7 +254,9 @@ export default function RideScreen() {
       <TextInput
         style={styles.input}
         value={pickup}
-        onChangeText={setPickup}
+        onChangeText={value => editRoute("pickup", value)}
+        editable={!confirming}
+        maxLength={200}
         placeholder="e.g. Umkomaas Main Beach"
         placeholderTextColor={colors.muted}
         accessibilityLabel="Pickup"
@@ -160,11 +265,25 @@ export default function RideScreen() {
       <TextInput
         style={styles.input}
         value={dropoff}
-        onChangeText={setDropoff}
+        onChangeText={value => editRoute("dropoff", value)}
+        editable={!confirming}
+        maxLength={200}
         placeholder="e.g. Scottburgh Mall"
         placeholderTextColor={colors.muted}
         accessibilityLabel="Dropoff"
       />
+      <Text style={styles.label}>Choose a ride</Text>
+      <View accessibilityLabel="Ride options" style={styles.products}>
+        {PRODUCTS.map(item => {
+          const fare = options.find(option => option.productId === item.id)?.totalCents;
+          return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: product === item.id, disabled: loading || locating }}
+            disabled={loading || locating} style={[styles.product, product === item.id && styles.selectedProduct]}
+            onPress={() => { if (product === item.id) return; invalidate(); setProduct(item.id); setError(null); }}>
+            <Text style={styles.productName}>{item.name}</Text>
+            <Text style={styles.fareDetail}>{item.capacity} {item.capacity === 1 ? "seat" : "seats"}{typeof fare === "number" ? ` · R ${(fare / 100).toFixed(2)}` : ""}</Text>
+          </Pressable>;
+        })}
+      </View>
       {error ? (
         <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
           {error}
@@ -180,33 +299,45 @@ export default function RideScreen() {
           <Text style={styles.fareDetail}>
             {quote.distanceKm.toFixed(1)} km · about {Math.round(quote.durationMin)} min
           </Text>
+          <Text style={styles.fareDetail}>{expired ? "This fare has expired. Get a new fare before confirming." : quote.availableDrivers > 0 ? `${quote.availableDrivers} ${quote.availableDrivers === 1 ? "General" : "Generals"} available for this ride.` : "No General is available for this ride. Refresh the fare or choose another ride."}</Text>
+          {canConfirm ? <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: approved, disabled: confirming }} disabled={confirming}
+            onPress={() => setApproved(value => !value)} style={styles.approval}>
+            <Text style={styles.approvalText}>{approved ? "☑" : "☐"} I have checked the pickup, destination and fare.</Text>
+          </Pressable> : null}
         </View>
       ) : null}
 
       <Pressable
-        style={[styles.btn, !ready && styles.btnDisabled]}
-        onPress={() => void (quote ? book() : getQuote())}
-        disabled={!ready}
+        style={[styles.btn, !enabled && styles.btnDisabled]}
+        onPress={() => void (canConfirm ? book() : getQuote())}
+        disabled={!enabled}
         accessibilityRole="button"
       >
         {loading ? (
           <ActivityIndicator color={colors.onPrimary} />
         ) : (
-          <Text style={styles.btnText}>{quote ? "Confirm ride" : "Get a fare"}</Text>
+          <Text style={styles.btnText}>{canConfirm ? "Confirm ride" : quote ? "Refresh fare" : "Get a fare"}</Text>
         )}
       </Pressable>
 
       {quote ? (
-        <Pressable onPress={() => setQuote(null)} accessibilityRole="button" style={styles.change}>
+        <Pressable disabled={loading || locating} onPress={() => { invalidate(); setOptions([]); setError(null); }} accessibilityRole="button" style={styles.change}>
           <Text style={styles.changeText}>Change the trip</Text>
         </Pressable>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg, padding: 16 },
+  root: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: 16, paddingBottom: 110 },
+  products: { gap: 8, marginBottom: 14 },
+  product: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 48 },
+  selectedProduct: { borderColor: colors.primary, backgroundColor: colors.intent },
+  productName: { color: colors.text, fontSize: 15, fontFamily: fonts.medium },
+  approval: { paddingVertical: 12, minHeight: 48, justifyContent: "center" },
+  approvalText: { color: colors.text, fontSize: 14, fontFamily: fonts.regular },
   error: { color: colors.danger, fontSize: 14, marginTop: 12, fontFamily: fonts.regular },
   fareDetail: { color: colors.muted, fontSize: 13, marginTop: 4, fontFamily: fonts.regular },
   change: { alignItems: "center", paddingVertical: 14, minHeight: 48, justifyContent: "center" },
