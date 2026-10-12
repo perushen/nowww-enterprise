@@ -34,9 +34,9 @@
     "mobile": "npm --prefix mobile start",
     "mobile:android": "npm --prefix mobile run android",
     "mobile:ios": "npm --prefix mobile run ios",
-    "mobile:build:android": "npm --prefix mobile exec eas build -p android --profile production",
-    "mobile:build:ios": "npm --prefix mobile exec eas build -p ios --profile production",
-    "mobile:build:preview": "npm --prefix mobile exec eas build -p all --profile preview",
+    "mobile:build:android": "npm --prefix mobile run build:prod:android",
+    "mobile:build:ios": "npm --prefix mobile run build:prod:ios",
+    "mobile:build:preview": "npm --prefix mobile run build:preview",
     "test:security": "node --import tsx --test tests/security-regression.mts",
     "typecheck:mobile": "npm --prefix mobile exec -- tsc --noEmit --project mobile/tsconfig.json",
     "test": "node scripts/run-unit-tests.mjs",
@@ -47,7 +47,12 @@
     "verify:onboarding:browser": "node --import tsx scripts/verify-onboarding-browser.mjs",
     "verify:storefront:browser": "node scripts/verify-storefront-browser.mjs",
     "verify:pilot:browser": "node scripts/verify-pilot-browser.mjs",
-    "verify:ratelimit": "npx tsx scripts/verify-rate-limit.mts"
+    "verify:ratelimit": "npx tsx scripts/verify-rate-limit.mts",
+    "merchant:preflight": "node --import tsx scripts/merchant-preflight.mts",
+    "verify:scheduler": "node scripts/check-scheduler-heartbeats.mjs",
+    "scheduler:check": "node scripts/check-scheduler-bindings.mjs",
+    "verify:native:ride:browser": "node mobile/scripts/verify-ride-browser.mjs",
+    "verify:native:dashboards": "node mobile/scripts/verify-dashboards.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.21.0",

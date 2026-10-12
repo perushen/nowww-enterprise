@@ -59,6 +59,14 @@ existing external scheduler and the deployment's existing cron binding, not new
 payment credentials. Do not infer completion from these code changes: require
 the cadence observation above and successful provider run history.
 
+The later read-only GitHub diagnostic succeeded
+([run 38207648492](https://github.com/perushen/nowww-enterprise/actions/runs/38207648492)),
+confirming the existing Actions bindings are present and public health is
+reachable. A full 11-minute public observation then recorded **zero recovery
+and push heartbeat advances**, with zero failed health reads. The deployed
+credential match remains unverified; no worker was invoked. Existing credentials
+need not be replaced to diagnose the external scheduling problem.
+
 ## Local stack
 
 ```powershell

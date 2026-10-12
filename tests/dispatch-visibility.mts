@@ -82,7 +82,7 @@ test("both driver apps report on the clock, not only when the driver moves", asy
   assert.match(web, /data-dispatch-reason=\{dispatch\.reason\}/, "the web page no longer shows what dispatch sees");
 
   const app = read("../mobile/app/driver.tsx");
-  assert.match(app, /const report = \(\) => \{\s*if \(AppState\.currentState !== "active"\) return;\s*void currentPosition\(\)\.then\(reportPosition\)/, "the app no longer reports while open");
+  assert.match(app, /const report = \(\) => \{\s*if \(AppState\.currentState !== "active"\) return;\s*const scope = sync\.capture\(\);\s*void currentPosition\(\)\.then\(\(fix\) => scope\.current\(\) \? reportPosition\(fix, scope\.signal\)/, "the app no longer reports a current account's location while open");
   assert.match(app, /setInterval\(report, REPORT_INTERVAL_MS\)/, "the app no longer reports on a timer while open");
   assert.match(app, /\{dispatch\.message\}/, "the app no longer shows what dispatch sees");
 

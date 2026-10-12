@@ -65,6 +65,33 @@ claim; this codebase has removed one already.
 
 ## 12 October: combined storefront, merchant, General and ride build
 
+### Subsequent non-payment swarm
+
+The current build adds native merchant/General cancellation and serial polling,
+bounded session/token initialization, independent action/update errors and
+account-scoped location/push followups. Native rider routes invalidate late
+quotes and GPS fixes, lock during confirmation, retain the same signed token
+on retry, and use the existing server-priced ride tiers with explicit review.
+Client fixes preserve the server auth, approval, dispatch, money and handover
+rules.
+
+Repeatable commands now include `verify:native:ride:browser`,
+`verify:native:dashboards`, `merchant:preflight`, `scheduler:check` and
+`verify:scheduler`. Read README for the native dashboard's explicitly synthetic
+loopback Metro bindings. CI exports Android bytecode and retains labelled
+native browser evidence. The merchant audit is GET-only and requires existing
+sessions; it never approves records, fetches identity documents or publishes
+inventory. See [MERCHANT_ACCEPTANCE.md](MERCHANT_ACCEPTANCE.md).
+
+The actual GitHub scheduler `mode=check` run **38207648492** succeeded, proving
+existing Actions bindings and public health access. It did not send a cron
+credential or invoke a worker; matching and regular cadence remain unproven.
+Both production pilot stores remain proposals. The cloud workspace has no
+authenticated Expo account/project binding; remote EAS configuration is unknown.
+Do not equate an Android export with an APK, or synthetic GPS/push checks with
+handset proof. See [MOBILE_BUILD.md](MOBILE_BUILD.md), [OPS.md](OPS.md) and the
+dated pilot checklist for the remaining access/participant gates.
+
 The owner requested the storefront update to ship, light/dark polish and a
 working pilot within four days. The dated acceptance checklist is
 [PILOT_BUILD_2026-10-16.md](PILOT_BUILD_2026-10-16.md); it uses PILOT.md's

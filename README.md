@@ -243,6 +243,10 @@ Against the same rebuilt server, run `npm run verify:storefront:browser` and `np
 
 Provider approval, current-mode signed payment/webhook evidence and an actual merchant/customer fulfilment demonstration remain separate pilot gates. Business-document submission alone does not establish approval.
 
+Native ride regressions run with `npm run verify:native:ride:browser`. For the merchant and General screens, start a fresh mobile bundler on port 8082 with `CI=1`, `EXPO_PUBLIC_API_URL=http://127.0.0.1:59999`, `EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:59998` and `EXPO_PUBLIC_SUPABASE_ANON_KEY=synthetic-dashboard-public-anon-key`, then run `npm run verify:native:dashboards`. These loopback bindings are synthetic fixtures; do not use them in a handset build. Both harnesses exercise the actual native screen components in light/dark with controlled responses and blocked external requests. Android compilation also runs in CI; an export does not establish a signed APK or handset GPS/push behaviour.
+
+`npm run merchant:preflight` audits the pilot catalogue and existing merchant/operator receipts using GET requests; see [merchant acceptance](docs/MERCHANT_ACCEPTANCE.md) for secure session bindings and physical checks. `npm run scheduler:check` checks existing scheduler bindings and public health without sending its credential or invoking a worker. `npm run verify:scheduler` observes genuine heartbeat advances; see [operations](docs/OPS.md). A recent receipt alone does not prove repeatable scheduling.
+
 ## Deploy
 
 **Vercel**
@@ -263,6 +267,5 @@ npm run db:seed
 
 ## Status
 
-All **code milestones complete**. `npm run build` passing.  
-Remaining steps are account credentials (Supabase / Stripe / Vercel / EAS / stores) — see `docs/MILESTONES.md`.
+The storefront and dashboard builds have repeatable local verification. Live readiness still requires verified recurring workers, real merchant/operator acceptance and handset/provider checks. Paystack approval remains pending. Follow the current [pilot acceptance checklist](docs/PILOT_BUILD_2026-10-16.md) and [Android build instructions](docs/MOBILE_BUILD.md); passing compilation or synthetic tests does not establish TRL 7.
 

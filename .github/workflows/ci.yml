@@ -53,6 +53,9 @@ jobs:
           npm --prefix mobile ci
           npm --prefix mobile exec -- playwright-core install --with-deps chromium
 
+      - name: Native ride quote, account and retry regressions in light and dark
+        run: npm run verify:native:ride:browser
+
       # Actual production components with controlled duplicate-contact and
       # unavailable-service responses. No account or payment is created.
       - name: Onboarding review, correction and retry in Chromium
@@ -97,6 +100,14 @@ jobs:
         with:
           name: pilot-browser-evidence
           path: coverage/pilot-browser/
+          if-no-files-found: ignore
+
+      - name: Retain synthetic native ride evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ride-browser-evidence
+          path: coverage/native-ride-browser/
           if-no-files-found: ignore
 
   database:
@@ -267,6 +278,12 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
+      - name: Compile Android with Metro and Hermes
+        run: npx expo export --platform android --output-dir /tmp/native-android-export --clear
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_API_URL: "http://127.0.0.1:59999"
       # Typecheck passed for months while the app could not start at all:
       # tsc reads types, and what was broken was a package resolution Metro
       # only discovers when it bundles. A bundle proves the app can start; the
@@ -276,7 +293,9 @@ jobs:
       - name: Bundle and open every screen
         run: |
           set -euo pipefail
-          npx expo start --web --port 8081 --clear > /tmp/metro.log 2>&1 &
+          node node_modules/expo/bin/cli start --web --port 8081 --clear > /tmp/metro.log 2>&1 &
+          smoke_server_pid=$!
+          trap 'kill "$smoke_server_pid" 2>/dev/null || true' EXIT
           # Metro serves the page before it can serve a bundle, so this waits
           # for the port and the smoke run does the real work.
           for i in $(seq 1 60); do
@@ -299,4 +318,29 @@ jobs:
       - name: Metro log on failure
         if: failure()
         run: tail -100 /tmp/metro.log || true
+      - name: Merchant and General dashboard regressions in light and dark
+        run: |
+          set -euo pipefail
+          node node_modules/expo/bin/cli start --web --port 8082 --clear > /tmp/dashboard-metro.log 2>&1 &
+          dashboard_server_pid=$!
+          trap 'kill "$dashboard_server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            curl -sf -o /dev/null http://127.0.0.1:8082/ && break
+            sleep 1
+          done
+          curl -sf -o /dev/null http://127.0.0.1:8082/
+          node scripts/verify-dashboards.mjs
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_API_URL: "http://127.0.0.1:59999"
+          EXPO_PUBLIC_SUPABASE_URL: "http://127.0.0.1:59998"
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: "synthetic-dashboard-public-anon-key"
+      - name: Retain synthetic native browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-browser-evidence
+          path: coverage/native-dashboards/
+          if-no-files-found: ignore
 

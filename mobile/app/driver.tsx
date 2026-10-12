@@ -7,11 +7,12 @@ import * as Notifications from "expo-notifications";
 import { router, useFocusEffect } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { ApiError, driverApi, type DispatchVisibility, type DriverProfile, type Job } from "../src/driver-api";
-import { currentSession, signIn, signOut } from "../src/session";
+import { signIn, signOut } from "../src/session";
 import { registerForPush, unregisterPush } from "../src/push";
 import {
   currentPosition, prepareTracking, reconsiderBackground, sendFreshFix, startTracking, stopTracking, reportPosition, REPORT_INTERVAL_MS,
 } from "../src/location";
+import { useDashboardPoll } from "../src/use-dashboard-poll";
 import { BackgroundLocationDisclosure } from "../src/BackgroundLocationDisclosure";
 
 /**
@@ -21,8 +22,6 @@ import { BackgroundLocationDisclosure } from "../src/BackgroundLocationDisclosur
  * action and reports what the server said. It never guesses that a claim
  * succeeded, and it never shows an offer as live once its own deadline passes.
  */
-
-const POLL_MS = 10_000;
 
 /** The server's cents, as rand. Never a share this screen worked out itself. */
 function rand(cents: number | undefined) {
@@ -47,6 +46,7 @@ export default function DriverScreen() {
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pushState, setPushState] = useState<string | null>(null);
   const [backgroundTracking, setBackgroundTracking] = useState(false);
@@ -58,6 +58,9 @@ export default function DriverScreen() {
   const [stale, setStale] = useState(false);
   const [, setTick] = useState(0);
   const pushToken = useRef<string | null>(null);
+  const accountId = useRef<string | null>(null);
+  const generalVerified = useRef(false);
+  const focus = useRef({ active: false, revision: 0 });
   // The disclosure is asked from inside the go-online flow, which waits on the
   // General's answer before the system prompt can appear.
   const [disclosing, setDisclosing] = useState(false);
@@ -67,70 +70,70 @@ export default function DriverScreen() {
   const online = driver?.status === "ONLINE" || driver?.status === "BUSY";
   const approved = driver?.approvalStatus === "APPROVED";
 
-  const load = useCallback(async () => {
+  const resetAccount = useCallback((present: boolean, accountChanged: boolean, id: string | null) => {
+    accountId.current = id; generalVerified.current = false;
+    setDriver(null); setDispatch(null); setJobs([]); setFeedReason(null); setEarnings(null);
+    setOtp({}); setError(null); setSyncError(null); setNotice(null); setNotGeneral(false);
+    setStale(false); setBusy(false); setRefreshing(false); setSignedIn(present);
+    setPassword(""); setPushState(null);
+    disclosureAnswer.current?.(false); disclosureAnswer.current = null; setDisclosing(false);
+    if (accountChanged) {
+      setBackgroundTracking(false);
+      return stopTracking().catch(() => {
+        setSyncError("Could not stop the previous account's location tracking. Restart the app before going online.");
+        throw new Error("Location tracking retirement failed");
+      });
+    }
+  }, []);
+
+  const load = useCallback(async (signal: AbortSignal, current: () => boolean) => {
     try {
-      const [me, feed] = await Promise.all([driverApi.me(), driverApi.jobs()]);
-      setDriver(me.driver);
-      setDispatch(me.dispatch ?? null);
-      setJobs(feed.jobs ?? []);
-      setFeedReason(feed.reason ?? null);
-      setNotGeneral(false);
-      setStale(false);
-      setError(null);
-    } catch (e) {
-      // Signed out, or signed in as somebody who is not a General: nothing
-      // the last General saw may stay on screen -- their job carries a
-      // customer's name and number -- and nothing here may claim an
-      // approval state for an account that has no driver profile at all.
-      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
-        setDriver(null);
-        setDispatch(null);
-        setJobs([]);
-        setFeedReason(null);
-        setEarnings(null);
-        if (e.status === 401) setSignedIn(false);
-        else setNotGeneral(true);
-        return;
+      const results = await Promise.allSettled([driverApi.me(signal), driverApi.jobs(signal), driverApi.earnings(signal)]);
+      if (!current()) return;
+      const [me, feed, money] = results;
+      const denied = results.find((r) => r.status === "rejected" && r.reason instanceof ApiError && (r.reason.status === 401 || r.reason.status === 403));
+      if (denied?.status === "rejected") {
+        const e = denied.reason as ApiError;
+        if (e.status === 401 || e.status === 403) {
+          // Never retain a previous General's customer, codes or earnings.
+          setDriver(null); setDispatch(null); setJobs([]); setFeedReason(null); setEarnings(null);
+          generalVerified.current = false;
+          setOtp({}); setError(null); setNotice(null); setSyncError(null); setStale(false);
+          if (e.status === 401) setSignedIn(false); else setNotGeneral(true);
+          return;
+        }
       }
-      if (e instanceof ApiError && e.status === 0) setStale(true);
-      setError(e instanceof Error ? e.message : "Could not load your account");
-    }
-  }, []);
-
-  // Earnings change when a trip completes, not every poll, so they are read on
-  // opening, on a pull and after a handover. A failure leaves the card out
-  // rather than blocking the jobs, which matter more.
-  const loadEarnings = useCallback(async () => {
-    try {
-      setEarnings((await driverApi.earnings()).earnings);
+      const failures: string[] = [];
+      if (me.status === "fulfilled") {
+        generalVerified.current = true;
+        setDriver(me.value.driver); setDispatch(me.value.dispatch ?? null);
+        setNotGeneral(false); setSignedIn(true);
+      } else failures.push("Your profile and dispatch status could not update.");
+      if (feed.status === "fulfilled") {
+        setJobs(feed.value.jobs ?? []); setFeedReason(feed.value.reason ?? null);
+      } else failures.push("Job offers could not update.");
+      if (money.status === "fulfilled") setEarnings(money.value.earnings);
+      else failures.push("Earnings could not update.");
+      setStale(me.status === "rejected" || feed.status === "rejected");
+      setSyncError(failures.length ? `${failures.join(" ")} Some information may be out of date.` : null);
     } catch {
-      setEarnings(null);
+      if (current()) { setStale(true); setSyncError("Dashboard updates are unavailable. Check your connection and retry."); }
     }
   }, []);
+  const sync = useDashboardPoll(load, resetAccount);
+  const refresh = sync.refresh;
 
-  // On every visit, not only the first: signing in or out happens on Your
-  // account while this screen stays mounted, and it used to keep showing
-  // whatever it decided when it first opened.
+  // A clock only while focused: the poll hook also stops on blur/unmount.
   useFocusEffect(useCallback(() => {
     let cancelled = false;
-    void (async () => {
-      const session = await currentSession();
-      if (cancelled) return;
-      setSignedIn(Boolean(session));
-      if (session) await Promise.all([load(), loadEarnings()]);
-    })();
-    return () => { cancelled = true; };
-  }, [load, loadEarnings]));
-
-  // Poll while signed in as a General. An offer countdown also needs a
-  // per-second redraw. Somebody else's account is not asked every 10 s for
-  // jobs it can never have; the next visit asks again.
-  useEffect(() => {
-    if (!signedIn || notGeneral) return;
-    const poll = setInterval(() => void load(), POLL_MS);
-    const clock = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => { clearInterval(poll); clearInterval(clock); };
-  }, [signedIn, notGeneral, load]);
+    focus.current = { active: true, revision: focus.current.revision + 1 };
+    const clock = setInterval(() => { if (!cancelled) setTick((t) => t + 1); }, 1000);
+    return () => {
+      cancelled = true; clearInterval(clock);
+      focus.current = { active: false, revision: focus.current.revision + 1 };
+      disclosureAnswer.current?.(false); disclosureAnswer.current = null;
+    };
+  }, []));
 
   // While the app is open and online, a fix on the clock. Without "Always"
   // location there is no background task at all, so the only report was the
@@ -144,59 +147,75 @@ export default function DriverScreen() {
     if (!signedIn || (driver?.status !== "ONLINE" && driver?.status !== "BUSY")) return;
     const report = () => {
       if (AppState.currentState !== "active") return;
-      void currentPosition().then(reportPosition).catch(() => undefined);
+      const scope = sync.capture();
+      void currentPosition().then((fix) => scope.current() ? reportPosition(fix, scope.signal) : false).catch(() => undefined);
     };
     // One straight away too: a General who reopens the app after a break is
     // still "online" but invisible to dispatch until a fix arrives, and the
     // screen says so. Waiting for the first beat left them unseen for 20 s.
     if (AppState.currentState === "active") {
-      void currentPosition().then(reportPosition).then(() => load()).catch(() => undefined);
+      const scope = sync.capture();
+      void currentPosition().then((fix) => scope.current() ? reportPosition(fix, scope.signal) : false).then(() => { if (scope.current()) return refresh(); }).catch(() => undefined);
     }
     const beat = setInterval(report, REPORT_INTERVAL_MS);
     return () => clearInterval(beat);
-  }, [signedIn, driver?.status, load]);
+  }, [signedIn, driver?.status, refresh, sync]);
 
   // A push about a new offer should refresh the list immediately.
   useEffect(() => {
-    const received = Notifications.addNotificationReceivedListener(() => void load());
-    const tapped = Notifications.addNotificationResponseReceivedListener(() => void load());
+    const received = Notifications.addNotificationReceivedListener(() => void refresh());
+    const tapped = Notifications.addNotificationResponseReceivedListener(() => void refresh());
     return () => { received.remove(); tapped.remove(); };
-  }, [load]);
+  }, [refresh]);
 
   async function handleSignIn() {
-    setBusy(true);
-    setError(null);
+    const opening = sync.capture();
+    const revision = focus.current.revision;
+    const stillFocused = () => focus.current.active && focus.current.revision === revision;
+    if (!opening.current() || busy) return;
+    setBusy(true); setError(null);
+    let scope = opening;
     try {
-      await signIn(email, password);
-      setSignedIn(true);
+      const session = await signIn(email, password);
+      if (!stillFocused()) return;
+      await sync.whenReady();
+      // Auth initialization retires the anonymous generation. Capture the
+      // signed-in screen only after its callback has cleared the old panels.
+      scope = sync.capture();
+      if (!stillFocused() || !scope.current() || accountId.current !== session.user.id || !generalVerified.current) return;
       setPassword("");
-      await Promise.all([load(), loadEarnings()]);
-      const push = await registerForPush("driver");
-      if (push.ok) {
-        pushToken.current = push.token;
-        setPushState(null);
-      } else {
-        setPushState(push.detail ?? "Push notifications are unavailable on this device");
-      }
+      await refresh();
+      if (!stillFocused() || !scope.current()) return;
+      const push = await registerForPush("driver", scope);
+      if (!stillFocused() || !scope.current()) return;
+      if (push.ok) { pushToken.current = push.token; setPushState(null); }
+      else setPushState(push.detail ?? "Push notifications are unavailable on this device");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Sign-in failed");
+      if (stillFocused() && scope.current()) setError(e instanceof Error ? e.message : "Sign-in failed");
     } finally {
-      setBusy(false);
+      if (stillFocused() && scope.current()) setBusy(false);
     }
   }
 
   async function handleSignOut() {
-    await stopTracking();
-    // Whoever registered this phone, and in whichever launch: a General who
-    // signed in on Your account never set pushToken here, and their offers
-    // kept arriving after they signed out.
-    await unregisterPush(pushToken.current ?? undefined);
-    await signOut();
-    setSignedIn(false);
-    setDriver(null);
-    setDispatch(null);
-    setJobs([]);
-    setEarnings(null);
+    const actionVersion = sync.beginAction();
+    if (actionVersion === null) return;
+    setBusy(true); setError(null);
+    try {
+      await stopTracking();
+      if (!sync.isCurrent(actionVersion)) return;
+      // Retire this phone's token whichever launch registered it.
+      await unregisterPush(pushToken.current ?? undefined);
+      if (!sync.isCurrent(actionVersion)) return;
+      await signOut();
+      if (!sync.isCurrent(actionVersion)) return;
+      setSignedIn(false); setDriver(null); setDispatch(null); setJobs([]); setEarnings(null); setOtp({});
+    } catch (e) {
+      if (sync.isCurrent(actionVersion)) setError(e instanceof Error ? e.message : "Could not sign out. Please retry.");
+    } finally {
+      if (sync.isCurrent(actionVersion)) setBusy(false);
+      await sync.finishAction(actionVersion);
+    }
   }
 
   function askBackground() {
@@ -213,18 +232,21 @@ export default function DriverScreen() {
   }
 
   async function toggleOnline(next: boolean) {
+    const actionVersion = sync.beginAction();
+    if (actionVersion === null) return;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       if (!next) {
         await stopTracking();
-        await driverApi.setAvailability({ status: "OFFLINE" });
-        await load();
+        if (!sync.isCurrent(actionVersion)) return;
+        await driverApi.setAvailability({ status: "OFFLINE" }, sync.capture().signal);
         return;
       }
 
       const readiness = await prepareTracking(askBackground);
+      if (!sync.isCurrent(actionVersion)) return;
       if (!readiness.ok) {
         setError(readiness.detail);
         return;
@@ -233,65 +255,79 @@ export default function DriverScreen() {
 
       // The server refuses ONLINE without a current fix, so send one with it.
       const coords = await currentPosition();
+      if (!sync.isCurrent(actionVersion)) return;
       const result = await driverApi.setAvailability({
         status: "ONLINE",
         currentLat: coords.latitude,
         currentLng: coords.longitude,
         accuracy: Math.max(0, Math.round(coords.accuracy ?? 0)),
-      });
+      }, sync.capture().signal);
+      if (!sync.isCurrent(actionVersion)) return;
       if (result.notice) setNotice(result.notice);
-      await startTracking(readiness.background);
+      await startTracking(readiness.background, sync.capture());
+      if (!sync.isCurrent(actionVersion)) return;
       if (!readiness.background) {
         setNotice("Background location is off. You can stay online while this app is open, but when the screen is off or you switch apps your location stops updating and jobs may stop reaching you.");
       }
-      await load();
+      if (!sync.isCurrent(actionVersion)) return;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not change your availability");
+      if (sync.isCurrent(actionVersion)) setError(e instanceof Error ? e.message : "Could not change your availability");
     } finally {
-      setBusy(false);
+      if (sync.isCurrent(actionVersion)) setBusy(false);
+      await sync.finishAction(actionVersion);
     }
   }
 
   // Not now is not for good: this explains and asks again, the same way.
   async function allowBackground() {
+    const actionVersion = sync.beginAction();
+    if (actionVersion === null) return;
     setBusy(true);
     setError(null);
     try {
       await reconsiderBackground();
+      if (!sync.isCurrent(actionVersion)) return;
       const readiness = await prepareTracking(askBackground);
+      if (!sync.isCurrent(actionVersion)) return;
       if (!readiness.ok) {
         setError(readiness.detail);
         return;
       }
       setBackgroundTracking(readiness.background);
       if (readiness.background) {
-        await startTracking(true);
+        await startTracking(true, sync.capture());
+        if (!sync.isCurrent(actionVersion)) return;
         setNotice(null);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not turn on background location");
+      if (sync.isCurrent(actionVersion)) setError(e instanceof Error ? e.message : "Could not turn on background location");
     } finally {
-      setBusy(false);
+      if (sync.isCurrent(actionVersion)) setBusy(false);
+      await sync.finishAction(actionVersion);
     }
   }
 
   async function act(job: Job, action: string) {
+    const actionVersion = sync.beginAction();
+    if (actionVersion === null) return;
     setBusy(true);
     setError(null);
     try {
       const code = otp[job.id]?.trim();
       // Before, not after: the server checks these against a fresh position.
-      if (action === "start" || action === "arrive" || action === "complete") await sendFreshFix();
+      if (action === "start" || action === "arrive" || action === "complete") await sendFreshFix(sync.capture());
+      if (!sync.isCurrent(actionVersion)) return;
       await driverApi.act(job.id, action, code || undefined);
+      if (!sync.isCurrent(actionVersion)) return;
       setOtp((o) => ({ ...o, [job.id]: "" }));
-      await load();
-      if (action === "complete") await loadEarnings();
     } catch (e) {
       const message = e instanceof Error ? e.message : "That action did not go through";
+      if (!sync.isCurrent(actionVersion)) return;
       setError(message);
       if (action === "accept") Alert.alert("Job not assigned", message);
     } finally {
-      setBusy(false);
+      if (sync.isCurrent(actionVersion)) setBusy(false);
+      await sync.finishAction(actionVersion);
     }
   }
 
@@ -313,6 +349,8 @@ export default function DriverScreen() {
           autoCapitalize="none"
           keyboardType="email-address"
           textContentType="emailAddress"
+          editable={!busy}
+          accessibilityLabel="Email"
         />
         <TextInput
           style={styles.input}
@@ -322,6 +360,8 @@ export default function DriverScreen() {
           placeholderTextColor={colors.muted}
           secureTextEntry
           textContentType="password"
+          editable={!busy}
+          accessibilityLabel="Password"
         />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} style={styles.primary} onPress={() => void handleSignIn()} disabled={busy}>
@@ -355,7 +395,8 @@ export default function DriverScreen() {
         <RefreshControl
           refreshing={refreshing}
           tintColor={colors.primary}
-          onRefresh={() => { setRefreshing(true); void Promise.all([load(), loadEarnings()]).finally(() => setRefreshing(false)); }}
+          enabled={!busy}
+          onRefresh={() => { if (busy) return; setRefreshing(true); void refresh().finally(() => setRefreshing(false)); }}
         />
       }
     >
@@ -366,7 +407,7 @@ export default function DriverScreen() {
             {driver?.vehicle || "Vehicle"} · {driver?.status?.toLowerCase() || "…"}
           </Text>
         </View>
-        <Pressable accessibilityRole="button" onPress={() => void handleSignOut()}>
+        <Pressable accessibilityRole="button" disabled={busy} style={{ minHeight: 44, justifyContent: "center" }} onPress={() => void handleSignOut()}>
           <Text style={styles.link}>Sign out</Text>
         </Pressable>
       </View>
@@ -430,7 +471,15 @@ export default function DriverScreen() {
       ) : null}
       {pushState ? <Text style={styles.warn}>{pushState}</Text> : null}
       {notice ? <Text style={styles.warn}>{notice}</Text> : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
+      {syncError ? (
+        <View style={styles.card} accessibilityRole="alert">
+          <Text style={styles.warn}>{syncError}</Text>
+          <Pressable style={styles.secondary} onPress={() => void refresh()} disabled={busy} accessibilityRole="button">
+            <Text style={styles.secondaryText}>Retry updates</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {active ? (
         <View style={styles.card}>
@@ -462,20 +511,23 @@ export default function DriverScreen() {
           ) : null}
           <Text style={styles.sub}>Pickup: {active.pickup?.address || "—"}</Text>
           <Text style={styles.sub}>Destination: {active.dropoff?.address || "—"}</Text>
-          {(active.status === "ASSIGNED" || active.status === "ARRIVED") && (
+          {(active.status === "ASSIGNED" || (active.status === "ARRIVED" && active.type !== "RIDE" && !active.otpVerified)) && (
             <TextInput
               style={styles.input}
               value={otp[active.id] ?? ""}
+              editable={!busy}
+              accessibilityLabel={active.status === "ASSIGNED" ? "Pickup code" : "Delivery code"}
               onChangeText={(v) => setOtp((o) => ({ ...o, [active.id]: v.replace(/\D/g, "").slice(0, 6) }))}
               placeholder={active.status === "ASSIGNED" ? "Pickup code" : "Delivery code"}
               placeholderTextColor={colors.muted}
               keyboardType="number-pad"
+              maxLength={6}
             />
           )}
           <View style={styles.actions}>
             {active.status === "ASSIGNED" && (
               <>
-                <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} style={styles.primary} onPress={() => void act(active, "start")} disabled={busy}>
+                <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || (otp[active.id] ?? "").length !== 6 }} style={styles.primary} onPress={() => void act(active, "start")} disabled={busy || (otp[active.id] ?? "").length !== 6}>
                   <Text style={styles.primaryText}>Confirm pickup</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} style={styles.secondary} onPress={() => void act(active, "cancel")} disabled={busy}>
@@ -489,8 +541,8 @@ export default function DriverScreen() {
               </Pressable>
             )}
             {active.status === "ARRIVED" && (
-              <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} style={styles.primary} onPress={() => void act(active, "complete")} disabled={busy}>
-                <Text style={styles.primaryText}>Complete handover</Text>
+              <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || (active.type !== "RIDE" && !active.otpVerified && (otp[active.id] ?? "").length !== 6) }} style={styles.primary} onPress={() => void act(active, "complete")} disabled={busy || (active.type !== "RIDE" && !active.otpVerified && (otp[active.id] ?? "").length !== 6)}>
+                <Text style={styles.primaryText}>{active.type === "RIDE" ? "End ride" : "Complete handover"}</Text>
               </Pressable>
             )}
           </View>
@@ -512,7 +564,7 @@ export default function DriverScreen() {
 
       <Text style={styles.h2}>Offers</Text>
       {feedReason ? <Text style={styles.sub}>{feedReason}</Text> : null}
-      {!feedReason && jobs.length === 0 ? (
+      {!feedReason && !stale && jobs.length === 0 ? (
         <Text style={styles.sub}>No jobs available right now.</Text>
       ) : null}
 
@@ -552,16 +604,16 @@ export default function DriverScreen() {
             ) : null}
             <View style={styles.actions}>
               {job.offer ? (
-                <Pressable style={styles.secondary} onPress={() => void act(job, "decline")} disabled={busy} accessibilityRole="button">
+                <Pressable style={styles.secondary} onPress={() => void act(job, "decline")} disabled={busy || lapsed} accessibilityRole="button">
                   <Text style={styles.secondaryText}>Decline</Text>
                 </Pressable>
               ) : null}
               <Pressable
-                style={[styles.primary, offeredElsewhere || busy || !online ? styles.disabled : null]}
+                style={[styles.primary, offeredElsewhere || lapsed || busy || !online || !approved || stale ? styles.disabled : null]}
                 onPress={() => void act(job, "accept")}
-                disabled={busy || offeredElsewhere || !online}
+                disabled={busy || offeredElsewhere || lapsed || !online || !approved || stale}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: busy || offeredElsewhere || !online }}
+                accessibilityState={{ disabled: busy || offeredElsewhere || lapsed || !online || !approved || stale }}
               >
                 <Text style={styles.primaryText}>Accept</Text>
               </Pressable>

@@ -70,7 +70,7 @@ export type DispatchVisibility = {
 };
 
 export const driverApi = {
-  me: () => request<{ driver: DriverProfile; onboarded: boolean; dispatch?: DispatchVisibility }>("/api/drivers/me"),
+  me: (signal?: AbortSignal) => request<{ driver: DriverProfile; onboarded: boolean; dispatch?: DispatchVisibility }>("/api/drivers/me", { signal }),
 
   setAvailability: (body: {
     status?: "ONLINE" | "OFFLINE";
@@ -78,12 +78,13 @@ export const driverApi = {
     currentLng?: number;
     accuracy?: number;
     rideProduct?: string;
-  }) => request<{ ok: true; notice?: string }>("/api/drivers/me", {
+  }, signal?: AbortSignal) => request<{ ok: true; notice?: string }>("/api/drivers/me", {
     method: "PATCH",
     body: JSON.stringify(body),
+    signal,
   }),
 
-  jobs: () => request<{ jobs: Job[]; reason?: string; offerTtlSeconds?: number }>("/api/drivers/jobs"),
+  jobs: (signal?: AbortSignal) => request<{ jobs: Job[]; reason?: string; offerTtlSeconds?: number }>("/api/drivers/jobs", { signal }),
 
   act: (bookingId: string, action: string, otp?: string) =>
     request<{ ok?: boolean; booking?: Job }>("/api/drivers/jobs", {
@@ -91,7 +92,7 @@ export const driverApi = {
       body: JSON.stringify({ bookingId, action, ...(otp ? { otp } : {}) }),
     }),
 
-  earnings: () => request<{
+  earnings: (signal?: AbortSignal) => request<{
     earnings: {
       today: { trips: number; gross: number; net: number };
       week: { trips: number; gross: number; net: number };
@@ -101,12 +102,13 @@ export const driverApi = {
     };
     /** `total` here is this General's own net for the trip, from the ledger. */
     recent: Array<{ id: string; type: string; total: number; createdAt: string | null }>;
-  }>("/api/drivers/earnings"),
+  }>("/api/drivers/earnings", { signal }),
 
-  registerDevice: (body: { token: string; platform: "IOS" | "ANDROID"; audience: string }) =>
+  registerDevice: (body: { token: string; platform: "IOS" | "ANDROID"; audience: string }, signal?: AbortSignal) =>
     request<{ device: { id: string } }>("/api/devices", {
       method: "POST",
       body: JSON.stringify(body),
+      signal,
     }),
 
   unregisterDevice: (token: string) =>

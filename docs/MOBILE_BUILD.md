@@ -1,6 +1,6 @@
 # Getting the app onto a real phone
 
-The app renders — `npm run smoke:screens` opens all sixteen screens in a
+The app renders — `npm run smoke:screens` opens all eighteen screens in a
 browser and they all come up. That is the floor. A browser does not run the
 secure store, the document picker, notifications, background location or
 maps, and those are exactly the parts that fail on hardware. Nothing below is
@@ -24,28 +24,84 @@ than after a ten-minute queue.
     cd mobile
     npm run preflight:build          # or: npm run preflight:build production
 
-It exits non-zero on anything that would fail the build, and prints warnings
-for things that are fine internally but not for a store submission.
+It exits non-zero on blocking configuration checks it can observe. EAS account
+access, signing credentials, remote variables and device behavior need separate
+verification; a passing local check does not establish them.
 
-The one blocking item today:
+Configuration must be checked both where the build is queued and in the EAS
+environment that supplies its variables. An unset variable in this cloud
+workspace does not establish that it is absent on EAS.
 
 ### EAS project id
 
-    npx eas login
-    npx eas init
+    npx eas-cli whoami
+    npx eas-cli project:info
 
-This writes a real project id in place of `replace-with-eas-project-id`.
-Without it a build is rejected *after* queueing, which costs a slot and ten
-minutes every time. An Expo account is free; this is the only thing in the
-mobile path that needs one.
+Reuse the existing owner and project before creating anything. The config reads
+`EAS_PROJECT_ID` and `EXPO_OWNER`; configure the real identifiers in the shell
+that queues the build. If no project exists, the owner can run `npx eas-cli login`
+and `npx eas-cli init`. Never invent a project identifier. A CI/cloud task can
+authenticate using `EXPO_TOKEN`, supplied securely in environment settings.
+
+### Sign-in and Android push
+
+The selected EAS environment needs `EXPO_PUBLIC_SUPABASE_URL` and
+`EXPO_PUBLIC_SUPABASE_ANON_KEY`. They are compiled into the app, so the URL and
+public anon key must belong to the intended API's Supabase project. Never use a
+Supabase service-role key in a mobile build. Supply values in the Expo project
+settings rather than in chat or a tracked file.
+
+After authentication and project linking, check the selected environment:
+
+    npx eas-cli env:exec preview "npm run preflight:build preview"
+
+`eas env:list` can print variable values, so do not paste its output into chat or
+build evidence. Secret EAS variables cannot be downloaded by `env:exec`; use a
+file-type EAS variable `GOOGLE_SERVICES_JSON` for the Firebase Android config.
+It must describe the actual Android application `co.za.nowww.app`. An APK
+without that file may install but does not prove Android push works. Push also
+needs the project's FCM delivery credentials in Expo's credential settings.
+
+### Observed cloud state on 12 October 2026
+
+The existing cloud workspace has no Expo login and no local `EXPO_TOKEN`,
+`EAS_PROJECT_ID`, mobile Supabase bindings or `GOOGLE_SERVICES_JSON` binding.
+`eas-cli whoami` and `eas-cli project:info` both exited with status 1 because an
+Expo account is required. The local preview preflight reported three blocking
+checks: project placeholder and both missing mobile sign-in variables. The
+canonical API answered with its database up. Remote EAS variables and signing
+credentials remain **unverified**, rather than confirmed absent.
+
+These observations do not authorize replacing an existing Expo project. Once
+the real account/project bindings are available, inspect its existing internal
+builds and credentials before queuing another build.
+
+Independent checks in the same workspace passed Android Metro/Hermes export
+(1,491 modules and 53 assets) and the root type check. Ten isolated preflight
+regressions passed, covering invalid project identifiers, database failure,
+profile selection, missing or mismatched Firebase files, rejecting public
+service-role credentials and truthful readiness output. Five of the initial
+six failed against the previous preflight before correction. The Android export
+produces JavaScript bytecode; it is **not a signed APK** or hardware evidence.
+
+Expo Doctor passed 19 of 21 checks; its schema and React Native Directory checks
+could not reach their required APIs through the cloud network policy. The
+offline SDK dependency check reported up-to-date packages with its explicit
+offline reliability warning. Those network-dependent checks remain unverified.
 
 ## The build
 
-    npm run build:preview            # internal, both platforms
+From the repository root, `npm run mobile:build:preview` runs the Android-only
+preview using the verified EAS CLI 24.12.1 from the mobile directory. The build
+and submission scripts resolve that pinned CLI without requiring a global
+installation; Expo authentication and project bindings are still required.
+
+    cd mobile
+    npx --yes --package=eas-cli@24.12.1 eas build --platform android --profile preview
 
 Android returns an `.apk` you can install directly — sideload it, no store, no
-review. That is the fast path and it is how the first device pass should
-happen.
+review. Queue Android explicitly so a missing Apple account does not hold up
+the device pass. Store submission is a separate action.
 
 iOS returns an `.ipa` that needs a device UDID registered on an Apple Developer
 account (paid, and enrolment can itself take a day or two). **If the Apple

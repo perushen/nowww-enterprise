@@ -86,6 +86,35 @@ or provider-mode controls through this build task.
 
 ## Current external dependencies
 
+The subsequent non-payment swarm added native merchant/General update recovery,
+account-scoped cancellation and tracking retirement, native signed-fare review,
+read-only merchant acceptance auditing, stricter EAS preflight and scheduler
+diagnostics. CI now compiles Android and exercises the native screens in both
+themes. These changes preserve the existing server payment, approval, pricing,
+dispatch and handover contracts.
+
+The manual GitHub scheduler diagnostic succeeded on 12 October
+([run 38207648492](https://github.com/perushen/nowww-enterprise/actions/runs/38207648492)).
+This establishes that the existing Actions bindings are present and public
+health is reachable. It sends no cron credential and invokes no worker; token
+matching and recurring cadence remain unverified. Recovery and push receipts
+were still stale during the separate public observation. The private repository's
+five-minute Actions scheduler remains opt-in; choose the existing external
+scheduler or explicitly assess Actions usage before enabling it.
+
+Both pilot stores still need real merchant agreement, named operator access,
+document inspection, confirmed stock/prices, real photo upload, shop-door pin
+verification and staffed acceptance. Run `npm run merchant:preflight` following
+[MERCHANT_ACCEPTANCE.md](MERCHANT_ACCEPTANCE.md); passing automated receipts
+still requires participant evidence.
+
+Android bytecode compilation succeeds, but this workspace has no authenticated
+Expo account/project binding. Existing remote EAS variables and credentials
+remain unknown. A signed APK, real-device sign-in/storage, foreground/background
+GPS, closed-app push and app links require actual Expo/Firebase access and a
+handset. The cloud setup draft records the required binding names securely;
+review and save it in environment settings, then publish it before reuse.
+
 The 12 October read-only check of `https://nowww.co.za` passed database reachability,
 locked admin access, an email sign-in receipt and configured payments (4/9).
 It failed configuration readiness, current-mode signed Paystack webhook proof,
@@ -101,12 +130,16 @@ provider UAT still need those configured services and participants.
 
 ## Repeatable local verification
 
-Observed locally on 12 October: `ci` passed both typechecks, lint, 1,419 unit
-tests and the production build. PostgreSQL verification passed 44 integration
+Observed locally on 12 October: `ci` passed both typechecks, lint, 1,465 unit
+tests and the production build. PostgreSQL verification passed 45 integration
 tests and 107 domain, 22 lifecycle, 32 onboarding, 14 rate-limit and 42 RLS checks.
 Browser verification passed 6 onboarding, 8 storefront and 16 pilot journeys
 plus the delayed-poll regression. Smoke passed 9/9 and platform API checks 45/45.
-These are local/synthetic-provider results, not the live operational gates.
+The native checks passed 26 ride and 20 dashboard cases in light/dark, all 18
+screen mounts and an Android Metro/Hermes export (1,491 modules, 53 assets).
+Seven actual-module location/HTTP races passed with synthetic SDK/session
+boundaries and a real loopback stalled response body. These are local and
+synthetic-provider results, not the live operational gates.
 
 ```bash
 npm run ci
