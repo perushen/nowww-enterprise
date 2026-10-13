@@ -26,7 +26,7 @@ intended API origin and actual embedded public auth bindings. It never includes
 the signing keystore, provider credentials or Firebase files. Artifacts expire
 after 14 days; retain the APK and checksum privately for the pilot.
 
-The workflow also installs the actual APK on an Android 36 emulator, cold starts
+The workflow also installs the actual APK on a compatible Android 35 emulator, cold starts
 it in light and dark, verifies visible Home content and the rendered background
 palette, and opens anonymous account, merchant, General and ride screens. It
 requires the actual sign-in form and signed-out dashboard guards, without signing

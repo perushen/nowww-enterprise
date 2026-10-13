@@ -78,7 +78,7 @@ jobs:
       - name: Install and launch the standalone APK in both themes
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
@@ -94,11 +94,12 @@ jobs:
           JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
           NOWWW_PILOT_ARTIFACT_DIR: ${{ runner.temp }}/nowww-pilot-artifact
           NOWWW_PILOT_REUSE_ARTIFACT: ${{ inputs.artifact_run_id != '' && 'true' || 'false' }}
+          NOWWW_PILOT_EMULATOR_API_LEVEL: "35"
       - name: Report only emulator prerequisites after a runtime failure
         if: failure()
         run: |
           image=false; avd=false
-          [ ! -d "$ANDROID_HOME/system-images/android-36/google_apis/x86_64" ] || image=true
+          [ ! -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64" ] || image=true
           [ ! -d "${ANDROID_AVD_HOME:-$HOME/.android/avd}/test.avd" ] || avd=true
           echo "::notice title=Android emulator prerequisites::systemImageInstalled=$image avdCreated=$avd"
       - name: Retain only APK, public checksums and redacted evidence

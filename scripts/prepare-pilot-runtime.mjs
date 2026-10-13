@@ -20,5 +20,6 @@ console.log(`::notice title=Android pilot checksum::sha256=${checksum} source=${
 execFileSync("git", ["fetch", "--no-tags", "origin", evidence.sourceCommit, "--depth=1"], { stdio: "ignore" });
 const source = execFileSync("git", ["show", `${evidence.sourceCommit}:mobile/scripts/verify-pilot-emulator.mjs`], { encoding: "utf8" });
 await mkdir("coverage/pilot-runtime-source", { recursive: true });
-await writeFile("coverage/pilot-runtime-source/verify-pilot-emulator.mjs", source);
+// Export diagnostic state without changing any of the archived assertions.
+await writeFile("coverage/pilot-runtime-source/verify-pilot-emulator.mjs", `${source}\nexport function runtimePhase() { return typeof stage === "undefined" ? "legacy" : stage; }\n`);
 console.log(`::notice title=Reused Android pilot::APK checksum verified; runtime assertions loaded from exact source ${evidence.sourceCommit}`);
