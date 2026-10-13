@@ -84,6 +84,7 @@ jobs:
           profile: pixel_2
           cores: 2
           ram-size: 2048M
+          disk-size: 2048M
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none > $RUNNER_TEMP/nowww-emulator-boot.log 2>&1
           emulator-boot-timeout: 300
           pre-emulator-launch-script: if "$ANDROID_HOME/emulator/emulator" -accel-check > "$RUNNER_TEMP/nowww-accel-check.txt" 2>&1; then echo "::notice title=Android emulator acceleration::usable=true"; else echo "::notice title=Android emulator acceleration::usable=false"; fi

@@ -121,4 +121,7 @@ await writeFile(path.join(output, "build-evidence.json"), JSON.stringify({
   embeddedBundleVerified: true, publicAuthBindingsVerified: true, upstreamAuthVerified: true,
   emulatorVerified: false, handsetVerified: false, firebasePushConfigured: false, realPaymentsVerified: false,
 }, null, 2));
+// The verified artifact is independent of this generated project. Remove its
+// private test keystore and large native objects before emulator provisioning.
+await rm(directory, { recursive: true, force: true });
 console.log(`Verified internal APK and evidence saved to ${output}. Hardware and Firebase push remain unverified.`);
