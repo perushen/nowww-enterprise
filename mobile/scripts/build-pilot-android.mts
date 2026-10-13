@@ -53,7 +53,7 @@ await cp(source, directory, {
 });
 await symlink(path.join(source, "node_modules"), path.join(directory, "node_modules"), "dir");
 await rename(path.join(directory, "app.config.ts"), path.join(directory, "app.production-config.ts"));
-await writeFile(path.join(directory, "app.config.ts"), `import production from "./app.production-config";
+await writeFile(path.join(directory, "app.config.ts"), `import production from "./app.production-config.ts";
 import type { ConfigContext } from "expo/config";
 export default (context: ConfigContext) => {
   const config = production(context);
