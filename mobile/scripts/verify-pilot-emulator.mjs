@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 const execute = promisify(execFile);
 const packageId = "co.za.nowww.app.pilot";
 const palettes = { light: [246, 247, 249], dark: [16, 20, 24] };
+let stage = "inputs";
 
 export function screenReady(xml, required) {
   const labels = [...xml.matchAll(/\b(?:text|content-desc)="([^"]*)"/g)].map(match => match[1]);
@@ -64,6 +65,7 @@ export async function main() {
   const { default: sharp } = await import("sharp");
   const observations = [];
   for (const scheme of ["light", "dark"]) {
+    stage = `home_${scheme}`;
     await command(["shell", "cmd", "uimode", "night", scheme === "dark" ? "yes" : "no"]);
     // Styles read the OS scheme at startup. Reopen from a stopped process.
     await command(["shell", "am", "force-stop", packageId]);
@@ -82,12 +84,23 @@ export async function main() {
       ["ride", ["Pickup", "Dropoff", "Choose a ride", "Get a fare"]],
     ];
     for (const [route, labels] of routes) {
+      stage = `${route}_${scheme}`;
       await command(["shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", `nowww-pilot://${route}`, packageId]);
       const xml = await waitFor(labels);
       assert.equal(xml.includes("This build has no Supabase keys"), false, "Public sign-in bindings must be available");
     }
+    // A deliberately nonexistent reference, with no session or fixture write:
+    // the native screen must demand authorization before looking up the order.
+    const trackingGuard = ["Sign in with the account that placed this order to follow it.", "Sign in"];
+    stage = `tracking_link_warm_${scheme}`;
+    await command(["shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "nowww-pilot://track/synthetic-emulator-reference", packageId]);
+    await waitFor(trackingGuard);
+    stage = `tracking_link_cold_${scheme}`;
+    await command(["shell", "am", "force-stop", packageId]);
+    await command(["shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "nowww-pilot://track/synthetic-emulator-reference", packageId]);
+    await waitFor(trackingGuard);
     assert.equal(nativeCrash(await command(["logcat", "-d", "-s", "AndroidRuntime:E", "ReactNativeJS:E"])), false, "Native runtime error");
-    observations.push({ scheme, palettePixels: matching, homeRendered: true, anonymousRoutes: routes.map(([route]) => route) });
+    observations.push({ scheme, palettePixels: matching, homeRendered: true, anonymousRoutes: routes.map(([route]) => route), trackingLinkGuards: ["warm", "cold"] });
   }
   await command(["shell", "rm", "-f", "/sdcard/nowww-anonymous-ui.xml"]);
   await command(["shell", "am", "force-stop", packageId]);
@@ -98,7 +111,7 @@ export async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(() => {
     // Do not emit raw adb/logcat output, credential bindings or screen contents.
-    console.error("::error title=Android pilot runtime::Installation or anonymous native runtime verification failed. No authenticated device journey was claimed.");
+    console.error(`::error title=Android pilot runtime::stage=${stage} failed. No authenticated device journey was claimed.`);
     process.exitCode = 1;
   });
 }

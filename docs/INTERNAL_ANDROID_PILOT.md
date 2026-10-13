@@ -36,6 +36,14 @@ that field false and retains the already verified APK for diagnosis. It never
 uploads raw logcat output or UI dumps. Emulator proof is separate from a signed-in
 journey or a physical handset; `handsetVerified` stays false.
 
+The native `+native-intent` hook adapts website `/track/<reference>` and
+`/chat/<reference>` links to the corresponding query-based native screens in
+both cold and warm launches. Existing native links/drafted route inputs survive;
+malformed or foreign links return Home. The tracking and chat screens still
+require the existing account's authorization. The internal profile remains
+unverified for HTTPS app links, and never supplies its certificate to the
+production association endpoint.
+
 Local build from the repository root, when the SDK and required hosts are available:
 
 ```sh

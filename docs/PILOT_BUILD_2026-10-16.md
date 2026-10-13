@@ -93,14 +93,14 @@ diagnostics. CI now compiles Android and exercises the native screens in both
 themes. These changes preserve the existing server payment, approval, pricing,
 dispatch and handover contracts.
 
-The manual GitHub scheduler diagnostic succeeded on 12 October
-([run 38207648492](https://github.com/perushen/nowww-enterprise/actions/runs/38207648492)).
-This establishes that the existing Actions bindings are present and public
-health is reachable. It sends no cron credential and invokes no worker; token
-matching and recurring cadence remain unverified. Recovery and push receipts
-were still stale during the separate public observation. The private repository's
-five-minute Actions scheduler remains opt-in; choose the existing external
-scheduler or explicitly assess Actions usage before enabling it.
+PR #44 is deployed as `8bfe6e1`. The source-authorized five-minute Actions
+scheduler selects operations plus push and retains its emergency opt-out.
+The production binding check succeeds, but actual worker run
+[38362262432](https://github.com/perushen/nowww-enterprise/actions/runs/38362262432)
+returned 401 / `token_mismatch` for both workers against the canonical origin.
+Align the existing secure cron bindings using [OPS.md](OPS.md), then require
+successful calls and two natural heartbeat advances. Recurring cadence is
+blocked; the operations heartbeat cannot replace financial recovery proof.
 
 Both pilot stores still need real merchant agreement, named operator access,
 document inspection, confirmed stock/prices, real photo upload, shop-door pin
@@ -108,12 +108,15 @@ verification and staffed acceptance. Run `npm run merchant:preflight` following
 [MERCHANT_ACCEPTANCE.md](MERCHANT_ACCEPTANCE.md); passing automated receipts
 still requires participant evidence.
 
-Android bytecode compilation succeeds, but this workspace has no authenticated
-Expo account/project binding. Existing remote EAS variables and credentials
-remain unknown. A signed APK, real-device sign-in/storage, foreground/background
-GPS, closed-app push and app links require actual Expo/Firebase access and a
-handset. The cloud setup draft records the required binding names securely;
-review and save it in environment settings, then publish it before reuse.
+Android bytecode compilation succeeds. The separate
+[internal APK workflow](INTERNAL_ANDROID_PILOT.md) builds without an Expo login
+using validated public auth settings and an internal package/certificate.
+Check its actual build/installation evidence; browser or bytecode export is not
+an APK. The actual [provider diagnostic](PROVIDER_ACCESS_CHECK.md) found all
+selected Expo/Firebase/Vercel/Supabase management bindings unavailable to its
+production job. Managed production signing, closed-app push, background GPS,
+real sign-in/storage and app links still need existing project access and a
+handset. Review/save the cloud configuration draft, then publish it before reuse.
 
 The 12 October read-only check of `https://nowww.co.za` passed database reachability,
 locked admin access, an email sign-in receipt and configured payments (4/9).
@@ -130,8 +133,8 @@ provider UAT still need those configured services and participants.
 
 ## Repeatable local verification
 
-Observed locally on 12 October: `ci` passed both typechecks, lint, 1,465 unit
-tests and the production build. PostgreSQL verification passed 45 integration
+Latest release PR #44: `ci` passed both typechecks, lint, 1,486 unit
+tests and the production build. PostgreSQL verification passed 46 integration
 tests and 107 domain, 22 lifecycle, 32 onboarding, 14 rate-limit and 42 RLS checks.
 Browser verification passed 6 onboarding, 8 storefront and 16 pilot journeys
 plus the delayed-poll regression. Smoke passed 9/9 and platform API checks 45/45.
