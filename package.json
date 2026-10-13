@@ -52,7 +52,8 @@
     "verify:scheduler": "node scripts/check-scheduler-heartbeats.mjs",
     "scheduler:check": "node scripts/check-scheduler-bindings.mjs",
     "verify:native:ride:browser": "node mobile/scripts/verify-ride-browser.mjs",
-    "verify:native:dashboards": "node mobile/scripts/verify-dashboards.mjs"
+    "verify:native:dashboards": "node mobile/scripts/verify-dashboards.mjs",
+    "mobile:pilot:android": "node --import tsx mobile/scripts/build-pilot-android.mts"
   },
   "dependencies": {
     "@google/genai": "^2.21.0",

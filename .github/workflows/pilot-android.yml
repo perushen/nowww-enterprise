@@ -1,0 +1,55 @@
+name: Internal Android pilot APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: internal-android-pilot
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install locked application dependencies
+        run: |
+          npm ci
+          npm --prefix mobile ci
+      - name: Install the official Android build components
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+      - name: Build and verify the internal standalone APK
+        run: node --import tsx mobile/scripts/build-pilot-android.mts
+        env:
+          NOWWW_PILOT_API_ORIGIN: https://nowww.co.za
+          NOWWW_PILOT_ARCHITECTURES: arm64-v8a
+          NOWWW_PILOT_ARTIFACT_DIR: ${{ runner.temp }}/nowww-pilot-artifact
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+      - name: Retain only APK, public checksums and redacted evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: nowww-pilot-android-arm64
+          path: ${{ runner.temp }}/nowww-pilot-artifact/
+          if-no-files-found: error
+          retention-days: 14
