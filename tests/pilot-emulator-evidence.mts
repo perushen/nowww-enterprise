@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { screenReady, palettePixels, nativeCrash } from "../mobile/scripts/verify-pilot-emulator.mjs";
+import { authReason } from "../scripts/report-scheduler-response.mjs";
+
+test("native launch evidence requires visible nodes rather than a process or hidden string", () => {
+  assert.equal(screenReady('<node text="Meet Noah"/><node content-desc="Explore"/>', ["Meet Noah", "Explore"]), true);
+  assert.equal(screenReady('<node content-desc="Home, tab, 1 of 5"/>', ["Home"]), true);
+  assert.equal(screenReady('<node text="Meet Noah"/>Explore', ["Meet Noah", "Explore"]), false);
+  assert.equal(screenReady('<node text="Explore"/>', ["Meet Noah", "Explore"]), false);
+});
+
+test("emulator evidence distinguishes the installed app's two background palettes", () => {
+  const image = Buffer.from([246, 247, 249, 16, 20, 24, 255, 255, 255]);
+  assert.equal(palettePixels(image, 3, "light"), 1);
+  assert.equal(palettePixels(image, 3, "dark"), 1);
+  assert.equal(palettePixels(Buffer.alloc(900, 255), 3, "dark"), 0);
+  assert.throws(() => palettePixels(image, 3, "unknown"));
+});
+
+test("native errors cannot count as successful launch evidence", () => {
+  for (const failure of ["FATAL EXCEPTION: main", "com.facebook.react.common.JavascriptException", "ReactNativeJS: TypeError: missing module"]) assert.equal(nativeCrash(failure), true);
+  assert.equal(nativeCrash("ActivityTaskManager: Displayed app/MainActivity"), false);
+});
+
+test("scheduler authentication evidence reveals only its fixed enum", () => {
+  for (const reason of ["no_secret_configured", "no_header", "not_bearer", "token_mismatch"]) {
+    assert.equal(authReason(JSON.stringify({ cronAuth: { reason, hint: "private", expected: { fingerprint: "private" } }, error: "private" })), reason);
+  }
+  for (const raw of ['{"cronAuth":{"reason":"private"}}', "private", "null", '{}']) assert.equal(authReason(raw), "unrecognized_response");
+});

@@ -31,6 +31,7 @@ concurrency:
 
 jobs:
   sweep:
+    environment: production
     # An explicit false remains an emergency opt-out. Missing variables no
     # longer silently skip the source-authorised non-payment scheduler.
     if: github.event_name == 'workflow_dispatch' || vars.NOWWW_GITHUB_SCHEDULER_ENABLED != 'false'

@@ -33,6 +33,9 @@ for worker in "${workers[@]}"; do
   echo "$worker status $code"
   if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
     echo "::notice title=Scheduled worker::$worker status $code"
+    if [ "$code" = "401" ]; then
+      node "$(dirname "$0")/report-scheduler-response.mjs" "$output"
+    fi
   fi
   # Keep HTTP evidence without copying upstream error text, credentials or
   # user data into a scheduler's logs. Diagnose failures in protected Ops.

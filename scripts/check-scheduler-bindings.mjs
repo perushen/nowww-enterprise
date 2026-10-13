@@ -8,6 +8,7 @@ export async function checkSchedulerBindings(env = process.env, fetchHealth = fe
     appUrlPresent: Boolean(env.APP_URL?.trim()),
     cronSecretPresent: Boolean(env.CRON_SECRET?.trim()),
     appOriginValid: false,
+    appOriginCanonical: false,
   };
   let origin;
   try {
@@ -15,6 +16,7 @@ export async function checkSchedulerBindings(env = process.env, fetchHealth = fe
     if (url.protocol === "https:" && !url.username && !url.password &&
       !url.search && !url.hash && url.pathname === "/") {
       bindings.appOriginValid = true;
+      bindings.appOriginCanonical = url.origin === "https://nowww.co.za";
       origin = url.origin;
     }
   } catch { /* Report booleans only, never malformed input. */ }
@@ -42,13 +44,14 @@ export async function checkSchedulerBindings(env = process.env, fetchHealth = fe
       }
     } catch { /* Upstream errors/bodies may contain private details. */ }
   }
-  const configured = Object.values(bindings).every(Boolean);
+  const configured = bindings.appUrlPresent && bindings.cronSecretPresent && bindings.appOriginValid;
   const publicHealthReadable = health.httpStatus === 200 && health.serviceValid && health.databaseUp;
   return {
     mode: "check", workersInvoked: false, bindings, health, configured, publicHealthReadable,
     // Presence is observable here; matching the deployed credential requires
     // an authorised worker run, which this check deliberately does not do.
     deployedCredentialMatch: "UNVERIFIED",
+    credentialBoundaryWhitespace: Boolean(env.CRON_SECRET && env.CRON_SECRET !== env.CRON_SECRET.trim()),
     scheduleEnabledBySource: env.NOWWW_GITHUB_SCHEDULER_ENABLED !== "false",
     cadence: health.operationsRecent && health.pushRecent ? "RECENT_RECEIPTS_CADENCE_UNVERIFIED" : "STALLED_OR_UNVERIFIED",
     fullPaymentRecovery: health.recoveryRecent ? "RECENT_RECEIPT_CADENCE_UNVERIFIED" : "STALLED_OR_UNVERIFIED",
@@ -60,7 +63,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   checkSchedulerBindings().then(result => {
     console.log(JSON.stringify(result));
     if (process.env.GITHUB_ACTIONS === "true") {
-      console.log(`::notice title=Scheduler bindings::configured=${result.configured} publicHealthReadable=${result.publicHealthReadable} scheduleEnabledBySource=${result.scheduleEnabledBySource} cadence=${result.cadence}`);
+      console.log(`::notice title=Scheduler bindings::configured=${result.configured} publicHealthReadable=${result.publicHealthReadable} canonicalOrigin=${result.bindings.appOriginCanonical} credentialBoundaryWhitespace=${result.credentialBoundaryWhitespace} scheduleEnabledBySource=${result.scheduleEnabledBySource} cadence=${result.cadence}`);
     }
     process.exitCode = result.ok ? 0 : 1;
   }).catch(() => {

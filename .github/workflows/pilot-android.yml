@@ -39,17 +39,35 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
       - name: Build and verify the internal standalone APK
+        id: build
         run: node --import tsx mobile/scripts/build-pilot-android.mts
         env:
           NOWWW_PILOT_API_ORIGIN: https://nowww.co.za
-          NOWWW_PILOT_ARCHITECTURES: arm64-v8a
+          NOWWW_PILOT_ARCHITECTURES: arm64-v8a,x86_64
           NOWWW_PILOT_ARTIFACT_DIR: ${{ runner.temp }}/nowww-pilot-artifact
           CI: "1"
           EXPO_NO_TELEMETRY: "1"
+      - name: Enable hardware acceleration for the Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch the standalone APK in both themes
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node mobile/scripts/verify-pilot-emulator.mjs
+        env:
+          NOWWW_PILOT_ARTIFACT_DIR: ${{ runner.temp }}/nowww-pilot-artifact
       - name: Retain only APK, public checksums and redacted evidence
+        if: always() && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: nowww-pilot-android-arm64
+          name: nowww-pilot-android
           path: ${{ runner.temp }}/nowww-pilot-artifact/
           if-no-files-found: error
           retention-days: 14

@@ -10,7 +10,7 @@ Production and store builds keep their existing package, account and signing.
 Run **Actions → Internal Android pilot APK** after the reviewed mobile bootstrap
 is deployed to `https://nowww.co.za`. The workflow installs both lockfiles,
 uses the official Android SDK and Gradle distribution with its published
-checksum, then builds ARM64 Android. It requires no Expo login or production
+checksum, then builds ARM64 and emulator-compatible x86-64 Android. It requires no Expo login or production
 signing credential. Existing Google/Firebase secrets are not downloaded.
 
 The builder fetches only public Supabase client configuration from
@@ -25,6 +25,16 @@ Verification checks APK signing, package identity, minimum SDK, embedded bundle,
 intended API origin and actual embedded public auth bindings. It never includes
 the signing keystore, provider credentials or Firebase files. Artifacts expire
 after 14 days; retain the APK and checksum privately for the pilot.
+
+The workflow also installs the actual APK on an Android 36 emulator, cold starts
+it in light and dark, verifies visible Home content and the rendered background
+palette, and opens anonymous account, merchant, General and ride screens. It
+requires the actual sign-in form and signed-out dashboard guards, without signing
+in, creating actors or placing orders. Successful evidence records
+`emulatorVerified: true` and anonymous Home screenshots. A runtime failure leaves
+that field false and retains the already verified APK for diagnosis. It never
+uploads raw logcat output or UI dumps. Emulator proof is separate from a signed-in
+journey or a physical handset; `handsetVerified` stays false.
 
 Local build from the repository root, when the SDK and required hosts are available:
 

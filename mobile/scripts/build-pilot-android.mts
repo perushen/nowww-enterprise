@@ -101,6 +101,6 @@ await writeFile(path.join(output, "build-evidence.json"), JSON.stringify({
   signed: true, signingPurpose: "unique internal test certificate; not production signing",
   certificateSha256: signature.match(/certificate SHA-256 digest: ([a-f0-9]+)/i)?.[1] ?? null,
   embeddedBundleVerified: true, publicAuthBindingsVerified: true, upstreamAuthVerified: true,
-  handsetVerified: false, firebasePushConfigured: false, realPaymentsVerified: false,
+  emulatorVerified: false, handsetVerified: false, firebasePushConfigured: false, realPaymentsVerified: false,
 }, null, 2));
 console.log(`Verified internal APK and evidence saved to ${output}. Hardware and Firebase push remain unverified.`);
