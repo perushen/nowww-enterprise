@@ -67,6 +67,17 @@ claim; this codebase has removed one already.
 
 ### Latest continuation checkpoint
 
+The [completion record](BUILD_COMPLETION_STATUS.md) is the authoritative next
+checkpoint. PR #45 adds native link adaptation, production association and actual
+APK tooling. Source `790f905` installed and launched on Android35 in
+[run 38374326601](https://github.com/perushen/nowww-enterprise/actions/runs/38374326601),
+with light/dark palettes, anonymous dashboard/rider guards and cold/warm tracking
+links verified. Application source matches the release. Required CI and 1,497
+unit tests passed. Emulator proof is separate from handset, signed-in storage/
+GPS/push, real providers and staffed acceptance. Disk capacity caused the initial
+emulator failure; freeing unused disposable-runner SDKs resolved it. Do not
+restart completed builds or retry mismatched cron credentials unchanged.
+
 PR #44 is merged as `8bfe6e1` and both Vercel deployment statuses succeeded.
 Its release passed 1,486 unit tests, web/mobile typechecks, lint, production
 build, 46 PostgreSQL integration checks and the existing domain/RLS suites.
@@ -86,9 +97,9 @@ exist. See [PROVIDER_ACCESS_CHECK.md](PROVIDER_ACCESS_CHECK.md).
 The internal Android builder validates the deployed public auth configuration
 and upstream auth service, preserves production signing, and builds a separate
 `co.za.nowww.app.pilot` APK. Its original copied-config import failure is fixed
-and local Expo prebuild passes. PR #45 adds actual emulator installation and
-light/dark runtime checks; inspect its Actions outcome and artifact before
-claiming a finished binary. See [INTERNAL_ANDROID_PILOT.md](INTERNAL_ANDROID_PILOT.md).
+and local Expo prebuild passes. PR #45's successful actual emulator check and
+artifact are linked in the completion record above. See
+[INTERNAL_ANDROID_PILOT.md](INTERNAL_ANDROID_PILOT.md).
 
 The fresh GET-only merchant audit still reports two stores and two proposals,
 with merchant/operator sessions unavailable. The hosted live preflight remains

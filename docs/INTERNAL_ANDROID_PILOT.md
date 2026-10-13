@@ -26,6 +26,22 @@ intended API origin and actual embedded public auth bindings. It never includes
 the signing keystore, provider credentials or Firebase files. Artifacts expire
 after 14 days; retain the APK and checksum privately for the pilot.
 
+The [completion record](BUILD_COMPLETION_STATUS.md) links the actual signed,
+installed and launched APK. Verify the extracted archive before installation:
+
+```sh
+sha256sum -c SHA256SUMS
+adb install nowww-pilot.apk
+```
+
+For an existing APK's runtime check, dispatch the workflow with `artifact_run_id`
+set to its original run ID. It downloads that repository's artifact using the
+scoped Actions token, checks its checksum and loads the original runtime
+assertions. It never resets the checkout or exports credentials. Actual device
+SDK is recorded; compiled targetSDK36 is preserved on compatible Android35.
+The disposable runner frees unused SDK space before provisioning. Bootstrap
+logs stay private; selected startup diagnostics are redacted.
+
 The workflow also installs the actual APK on a compatible Android 35 emulator, cold starts
 it in light and dark, verifies visible Home content and the rendered background
 palette, and opens anonymous account, merchant, General and ride screens. It

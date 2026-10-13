@@ -111,8 +111,9 @@ still requires participant evidence.
 Android bytecode compilation succeeds. The separate
 [internal APK workflow](INTERNAL_ANDROID_PILOT.md) builds without an Expo login
 using validated public auth settings and an internal package/certificate.
-Check its actual build/installation evidence; browser or bytecode export is not
-an APK. The actual [provider diagnostic](PROVIDER_ACCESS_CHECK.md) found all
+The [completion record](BUILD_COMPLETION_STATUS.md) now links a signed APK and
+successful Android35 emulator launch in both themes, including cold/warm native
+tracking guards. The actual [provider diagnostic](PROVIDER_ACCESS_CHECK.md) found all
 selected Expo/Firebase/Vercel/Supabase management bindings unavailable to its
 production job. Managed production signing, closed-app push, background GPS,
 real sign-in/storage and app links still need existing project access and a
