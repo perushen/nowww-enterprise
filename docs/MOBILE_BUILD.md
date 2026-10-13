@@ -91,6 +91,12 @@ offline reliability warning. Those network-dependent checks remain unverified.
 
 ## The build
 
+An internal installable APK can also be built without an Expo account using the
+[standalone pilot workflow](INTERNAL_ANDROID_PILOT.md). It uses a separate
+`co.za.nowww.app.pilot` package, scheme and internal certificate. Expo/Firebase
+access is still needed for the managed production build and native push setup;
+the internal APK must not be represented as production/store signing.
+
 From the repository root, `npm run mobile:build:preview` runs the Android-only
 preview using the verified EAS CLI 24.12.1 from the mobile directory. The build
 and submission scripts resolve that pinned CLI without requiring a global
@@ -151,8 +157,10 @@ app.
 
 - **`assetlinks.json` for Android App Links.** `autoVerify: true` means
   Android checks `https://nowww.co.za/.well-known/assetlinks.json` for the
-  app's signing fingerprint. That fingerprint does not exist until the first
-  EAS build has been signed, so the file cannot be written yet. Until it is,
+  app's production signing fingerprint. Retrieve the actual certificate from
+  the existing approved signing project or production build; it is unavailable
+  in this workspace. The internal pilot certificate is deliberately not used.
+  Until the production association is verified,
   links open in a browser. Not a blocker for the pilot; a blocker for a
   polished demo.
 - **iOS universal links** need the equivalent

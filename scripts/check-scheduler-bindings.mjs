@@ -2,7 +2,7 @@
 // Local binding presence and GET public health only. Never send CRON_SECRET.
 import { pathToFileURL } from "node:url";
 
-/** @param {{ APP_URL?: string, CRON_SECRET?: string }} env */
+/** @param {{ APP_URL?: string, CRON_SECRET?: string, NOWWW_GITHUB_SCHEDULER_ENABLED?: string }} env */
 export async function checkSchedulerBindings(env = process.env, fetchHealth = fetch) {
   const bindings = {
     appUrlPresent: Boolean(env.APP_URL?.trim()),
@@ -20,7 +20,7 @@ export async function checkSchedulerBindings(env = process.env, fetchHealth = fe
   } catch { /* Report booleans only, never malformed input. */ }
 
   const health = { httpStatus: null, serviceValid: false, databaseUp: false,
-    recoveryRecent: false, pushRecent: false, whatsappRecent: false };
+    operationsRecent: false, recoveryRecent: false, pushRecent: false, whatsappRecent: false };
   if (origin) {
     try {
       const response = await fetchHealth(new URL("/api/health", origin), {
@@ -36,6 +36,7 @@ export async function checkSchedulerBindings(env = process.env, fetchHealth = fe
           return Number.isFinite(at) && at <= Date.now() + 60_000 && Date.now() - at <= 15 * 60_000;
         };
         health.recoveryRecent = recent(body.pilot?.recoverySweep?.lastRanAt);
+        health.operationsRecent = recent(body.pilot?.operationsSweep?.lastRanAt);
         health.pushRecent = recent(body.push?.workerLastRanAt);
         health.whatsappRecent = recent(body.whatsapp?.queue?.workerLastRanAt);
       }
@@ -48,7 +49,9 @@ export async function checkSchedulerBindings(env = process.env, fetchHealth = fe
     // Presence is observable here; matching the deployed credential requires
     // an authorised worker run, which this check deliberately does not do.
     deployedCredentialMatch: "UNVERIFIED",
-    cadence: health.recoveryRecent && health.pushRecent ? "RECENT_RECEIPTS_CADENCE_UNVERIFIED" : "STALLED_OR_UNVERIFIED",
+    scheduleEnabledBySource: env.NOWWW_GITHUB_SCHEDULER_ENABLED !== "false",
+    cadence: health.operationsRecent && health.pushRecent ? "RECENT_RECEIPTS_CADENCE_UNVERIFIED" : "STALLED_OR_UNVERIFIED",
+    fullPaymentRecovery: health.recoveryRecent ? "RECENT_RECEIPT_CADENCE_UNVERIFIED" : "STALLED_OR_UNVERIFIED",
     ok: configured && publicHealthReadable,
   };
 }
@@ -56,6 +59,9 @@ export async function checkSchedulerBindings(env = process.env, fetchHealth = fe
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   checkSchedulerBindings().then(result => {
     console.log(JSON.stringify(result));
+    if (process.env.GITHUB_ACTIONS === "true") {
+      console.log(`::notice title=Scheduler bindings::configured=${result.configured} publicHealthReadable=${result.publicHealthReadable} scheduleEnabledBySource=${result.scheduleEnabledBySource} cadence=${result.cadence}`);
+    }
     process.exitCode = result.ok ? 0 : 1;
   }).catch(() => {
     console.error("Scheduler binding check failed; no workers ran and no credential was sent.");

@@ -3,6 +3,7 @@
 import { pathToFileURL } from "node:url";
 
 const paths = {
+  operations: health => health?.pilot?.operationsSweep?.lastRanAt,
   recovery: health => health?.pilot?.recoverySweep?.lastRanAt,
   push: health => health?.push?.workerLastRanAt,
   whatsapp: health => health?.whatsapp?.queue?.workerLastRanAt,
@@ -10,10 +11,10 @@ const paths = {
 
 export function createObservation(workers) {
   if (!workers.length || workers.some(worker => !Object.hasOwn(paths, worker))) {
-    throw new Error("Choose recovery, push and/or whatsapp workers");
+    throw new Error("Choose operations, recovery, push and/or whatsapp workers");
   }
   return Object.fromEntries([...new Set(workers)].map(worker => [worker, {
-    lastRanAt: null, advances: 0, recent: false,
+    lastRanAt: null, advances: 0, recent: false, workerHealthy: false,
   }]));
 }
 
@@ -28,13 +29,16 @@ export function observeHeartbeats(observation, health, now = Date.now()) {
     if (valid && Number.isFinite(previous) && time > previous) state.advances++;
     if (valid && (!Number.isFinite(previous) || time > previous)) state.lastRanAt = value;
     state.recent = valid && now - time <= 15 * 60_000 && (!Number.isFinite(previous) || time >= previous);
+    state.workerHealthy = worker === "operations"
+      ? health?.pilot?.operationsSweep?.errorCount === 0 && !health?.pilot?.operationsSweep?.unreadable
+      : worker === "push" ? !health?.push?.error : true;
   }
   return observation;
 }
 
 export function schedulerResult(observation, requiredAdvances = 2) {
   const checks = Object.entries(observation).map(([worker, state]) => ({
-    worker, ...state, ok: state.recent && state.advances >= requiredAdvances,
+    worker, ...state, ok: state.recent && state.workerHealthy && state.advances >= requiredAdvances,
   }));
   return { status: checks.every(check => check.ok) ? "CADENCE_OBSERVED" : "CADENCE_UNPROVEN", checks };
 }
@@ -49,7 +53,7 @@ export async function main() {
   if (!Number.isInteger(seconds) || seconds < 30 || seconds > 3600) {
     throw new Error("NOWWW_SCHEDULER_OBSERVE_SECONDS must be 30–3600 (default 660)");
   }
-  const workers = (process.env.NOWWW_SCHEDULED_WORKERS || "recovery push").trim().split(/\s+/);
+  const workers = (process.env.NOWWW_SCHEDULED_WORKERS || "operations push").trim().split(/\s+/);
   const observation = createObservation(workers);
   const url = new URL("/api/health", base);
   const deadline = Date.now() + seconds * 1000;
@@ -59,7 +63,9 @@ export async function main() {
     try {
       const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
       if (!response.ok) throw new Error("Health request failed");
-      observeHeartbeats(observation, await response.json());
+      const health = await response.json();
+      if (health.service !== "nowww-enterprise" || health.db !== "up") throw new Error("Unexpected health service");
+      observeHeartbeats(observation, health);
     } catch {
       readFailures++;
       for (const state of Object.values(observation)) state.recent = false;

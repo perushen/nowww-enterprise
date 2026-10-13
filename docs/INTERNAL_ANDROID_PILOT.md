@@ -1,0 +1,54 @@
+# Standalone internal Android pilot
+
+The pilot build has package `co.za.nowww.app.pilot` and app name **nowww Pilot**.
+It installs beside the production app and uses scheme `nowww-pilot`. Its unique internal test certificate
+does not replace production signing and is not registered for verified app
+links. Each fresh build creates a new test certificate; installing an update
+with a different certificate requires removing the previous pilot installation.
+Production and store builds keep their existing package, account and signing.
+
+Run **Actions → Internal Android pilot APK** after the reviewed mobile bootstrap
+is deployed to `https://nowww.co.za`. The workflow installs both lockfiles,
+uses the official Android SDK and Gradle distribution with its published
+checksum, then builds ARM64 Android. It requires no Expo login or production
+signing credential. Existing Google/Firebase secrets are not downloaded.
+
+The builder fetches only public Supabase client configuration from
+`/api/mobile/config`, rejects privileged/expired/mismatched credentials, and
+checks the authentication service accepts that public key. These values are
+compiled into the native bundle without printing them. The builder works in a
+temporary source copy, skips local environment files, disables dotenv loading,
+and changes only that copy's pilot package/name/app-link verification settings.
+
+The artifact contains `nowww-pilot.apk`, `SHA256SUMS` and `build-evidence.json`.
+Verification checks APK signing, package identity, minimum SDK, embedded bundle,
+intended API origin and actual embedded public auth bindings. It never includes
+the signing keystore, provider credentials or Firebase files. Artifacts expire
+after 14 days; retain the APK and checksum privately for the pilot.
+
+Local build from the repository root, when the SDK and required hosts are available:
+
+```sh
+npm run mobile:pilot:android
+```
+
+This requires Node 22, Java 17 and 21, Android SDK platform/build-tools 36,
+NDK 27.1.12297006 and CMake 3.22.1. In the prepared cloud workspace, initialize
+`/workspace/.nowww-cloud/env.sh` and `/workspace/.nowww-cloud/native-env.sh`.
+The cloud's initial native attempt reached compilation but failed because its
+proxy denied `repo.reactnative.dev`, the official artifact host reached by
+Maven Central's redirect. GitHub builds use their own permitted network; a
+saved cloud host requirement does not apply itself to the running instance.
+
+Install on a compatible 64-bit ARM Android handset after verifying SHA256SUMS.
+Allow the browser/file manager's installation prompt for this internal APK,
+open **nowww Pilot**, and use an existing authorized account. Test sign-in
+persistence, document/photo uploads, both themes, rider routing, merchant
+preparation and General handovers against the documented approved test scope.
+Do not create synthetic production actors or activate a merchant proposal.
+
+This internal profile deliberately has no Firebase application configuration.
+Closed-app native push remains unverified until the correct Expo/Firebase
+project access and handset evidence are available. Background GPS, deep links,
+and actual fulfilment also need device/participant evidence. Build success is
+not a physical journey, verified payment, production signing or TRL 7.

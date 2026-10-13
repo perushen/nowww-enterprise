@@ -54,3 +54,29 @@ test("unknown or empty worker selections are refused", () => {
   assert.throws(() => createObservation([]));
   assert.throws(() => createObservation(["payment"]));
 });
+
+test("operational cadence never stands in for full payment recovery", () => {
+  const observation = createObservation(["operations", "push", "recovery"]);
+  for (const minutes of [0, 5, 10]) {
+    const at = start + minutes * 60_000;
+    const sample = health(null, at);
+    observeHeartbeats(observation, { ...sample, pilot: { ...sample.pilot, operationsSweep: { lastRanAt: new Date(at).toISOString(), errorCount: 0 } } }, at);
+  }
+  const checks = schedulerResult(observation).checks;
+  assert.equal(checks.find((check: { worker: string }) => check.worker === "operations").ok, true);
+  assert.equal(checks.find((check: { worker: string }) => check.worker === "recovery").ok, false);
+  assert.equal(schedulerResult(observation).status, "CADENCE_UNPROVEN");
+});
+
+test("recurring partial or unreadable operational runs cannot pass worker health", () => {
+  for (const sweep of [{ errorCount: 1 }, { errorCount: null }, { errorCount: 0, unreadable: true }]) {
+    const observation = createObservation(["operations", "push"]);
+    for (const minutes of [0, 5, 10]) {
+      const at = start + minutes * 60000;
+      observeHeartbeats(observation, { ...health(null, at), pilot: { operationsSweep: { ...sweep, lastRanAt: new Date(at).toISOString() } } }, at);
+    }
+    assert.equal(observation.operations.advances, 2);
+    assert.equal(schedulerResult(observation).status, "CADENCE_UNPROVEN");
+    assert.equal(observation.operations.workerHealthy, false);
+  }
+});

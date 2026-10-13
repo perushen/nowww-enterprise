@@ -6,7 +6,7 @@ import { checkSchedulerBindings } from "../scripts/check-scheduler-bindings.mjs"
 const env = { APP_URL: "https://nowww.example/", CRON_SECRET: "synthetic-local-secret" };
 const body = () => ({ service: "nowww-enterprise", db: "up", pilot: { recoverySweep: {
   lastRanAt: new Date().toISOString(),
-} }, push: { workerLastRanAt: new Date().toISOString() }, privateData: "synthetic-person@example.invalid" });
+}, operationsSweep: { lastRanAt: new Date().toISOString() } }, push: { workerLastRanAt: new Date().toISOString() }, privateData: "synthetic-person@example.invalid" });
 
 test("binding check sends one credential-free GET to public health and never invokes a worker", async () => {
   const calls: string[] = [];
@@ -62,11 +62,18 @@ test("upstream error bodies and failed transports are not included in the report
   }
 });
 
-test("manual workflow defaults to check and requires explicit run, preserving schedule opt-in", () => {
+test("manual workflow defaults to check, source schedule excludes money recovery and permits explicit opt-out", () => {
   const source = readFileSync(new URL("../.github/workflows/recovery-sweep.yml", import.meta.url), "utf8");
   assert.match(source, /mode:[\s\S]*?default: check/);
   assert.match(source, /if: github.event_name == 'workflow_dispatch' && inputs.mode == 'check'/);
   assert.match(source, /if: github.event_name == 'schedule' \|\| inputs.mode == 'run'/);
-  assert.match(source, /vars.NOWWW_GITHUB_SCHEDULER_ENABLED == 'true'/);
-  assert.match(source, /NOWWW_SCHEDULED_WORKERS:.*github.event_name == 'schedule' && 'recovery push whatsapp' \|\| inputs.workers/);
+  assert.match(source, /vars.NOWWW_GITHUB_SCHEDULER_ENABLED != 'false'/);
+  assert.match(source, /NOWWW_SCHEDULED_WORKERS:.*github.event_name == 'schedule' && 'operations push' \|\| inputs.workers/);
+  assert.match(source, /timeout-minutes: 8/);
+});
+
+test("the emergency opt-out can be diagnosed without inspecting repository variable metadata", async () => {
+  const result = await checkSchedulerBindings({ ...env, NOWWW_GITHUB_SCHEDULER_ENABLED: "false" }, async () => Response.json(body()));
+  assert.equal(result.scheduleEnabledBySource, false);
+  assert.equal(result.workersInvoked, false);
 });

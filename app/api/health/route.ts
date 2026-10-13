@@ -147,6 +147,25 @@ export async function GET() {
     }
   }
 
+  // Non-payment maintenance has its own receipt; it never proves refunds or transfers ran.
+  let operationsSweep: {
+    lastRanAt: string | null; minutesAgo: number | null; stalled: boolean;
+    errorCount: number | null; paymentRecoveryDeferred: number | null; unreadable?: true;
+  } = { lastRanAt: null, minutesAgo: null, stalled: true, errorCount: null, paymentRecoveryDeferred: null };
+  if (db === "up") {
+    try {
+      const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "operations" } });
+      const detail = beat?.detail as { errors?: unknown[]; paymentRecoveryDeferred?: number } | null;
+      const minutesAgo = beat ? Math.floor((Date.now() - beat.ranAt.getTime()) / 60_000) : null;
+      operationsSweep = {
+        lastRanAt: beat?.ranAt.toISOString() ?? null, minutesAgo,
+        stalled: minutesAgo === null || minutesAgo < 0 || minutesAgo > 15,
+        errorCount: Array.isArray(detail?.errors) ? detail.errors.length : null,
+        paymentRecoveryDeferred: typeof detail?.paymentRecoveryDeferred === "number" ? detail.paymentRecoveryDeferred : null,
+      };
+    } catch { operationsSweep.unreadable = true; }
+  }
+
   /**
    * What stops a release.
    *
@@ -178,7 +197,9 @@ export async function GET() {
       : []),
     ...(cronConfigured && sweep.stalled
       ? [
-          sweep.lastRanAt
+          !operationsSweep.stalled && operationsSweep.errorCount === 0
+            ? "Financial recovery is stale — refunds and transfers remain unverified; non-payment offer maintenance runs separately"
+            : sweep.lastRanAt
             ? `The recovery sweep last ran ${sweep.minutesAgo} minutes ago — lapsed offers, stuck dispatch, failed refunds and unresolved transfers are not being recovered`
             : "The recovery sweep has never run — nothing is calling /api/cron/recovery, so lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered",
         ]
@@ -341,7 +362,8 @@ export async function GET() {
     integrations: flags,
     enterprise,
     // The limits actually in force, so they are visible rather than assumed.
-    pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured, recoverySweep: sweep },
+    pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured, recoverySweep: sweep,
+      operationsSweepConfigured: cronConfigured, operationsSweep },
     // Retention and closure are promises made to two identifiable people, so the
     // values in force are reported rather than assumed — and so is the sweep that
     // keeps them, because an unset CRON_SECRET reads as what it is: conversations
