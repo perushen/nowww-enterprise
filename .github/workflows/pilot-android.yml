@@ -2,12 +2,19 @@ name: Internal Android pilot APK
 
 on:
   workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "Optional existing run's verified pilot APK for runtime-only diagnosis; empty builds current source"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: internal-android-pilot
+  group: internal-android-pilot-${{ inputs.artifact_run_id && 'runtime' || 'build' }}
   cancel-in-progress: false
 
 jobs:
@@ -16,6 +23,17 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Reserve disk for the Android guest on this disposable runner
+        run: |
+          # This Node/Android job uses neither the preinstalled .NET SDK nor
+          # unrelated emulator images. Keep project files and build tools.
+          sudo rm -rf /usr/share/dotnet "$ANDROID_HOME/system-images"
+          available=$(df -B1 --output=avail "$RUNNER_TEMP" | tail -1 | tr -d ' ')
+          if [ "$available" -lt 10737418240 ]; then
+            echo "::error title=Android emulator storage::At least 10 GiB free is required for SDK provisioning and userdata."
+            exit 1
+          fi
+          echo "::notice title=Android emulator storage::At least 10 GiB free was verified before provisioning."
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -36,20 +54,72 @@ jobs:
           npm ci
           npm --prefix mobile ci
       - name: Install the official Android build components
+        if: inputs.artifact_run_id == ''
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
       - name: Build and verify the internal standalone APK
+        id: build
+        if: inputs.artifact_run_id == ''
         run: node --import tsx mobile/scripts/build-pilot-android.mts
         env:
           NOWWW_PILOT_API_ORIGIN: https://nowww.co.za
-          NOWWW_PILOT_ARCHITECTURES: arm64-v8a
+          NOWWW_PILOT_ARCHITECTURES: arm64-v8a,x86_64
           NOWWW_PILOT_ARTIFACT_DIR: ${{ runner.temp }}/nowww-pilot-artifact
           CI: "1"
           EXPO_NO_TELEMETRY: "1"
+      - name: Retrieve the selected existing APK without rebuilding or exporting credentials
+        id: existing
+        if: inputs.artifact_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: nowww-pilot-android
+          path: ${{ runner.temp }}/nowww-pilot-artifact
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify reused APK checksum and retain its exact runtime test source
+        if: inputs.artifact_run_id != ''
+        run: node scripts/prepare-pilot-runtime.mjs
+        env:
+          NOWWW_PILOT_ARTIFACT_DIR: ${{ runner.temp }}/nowww-pilot-artifact
+      - name: Enable hardware acceleration for the Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch the standalone APK in both themes
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          disk-size: 2048M
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none > $RUNNER_TEMP/nowww-emulator-boot.log 2>&1
+          emulator-boot-timeout: 300
+          pre-emulator-launch-script: if "$ANDROID_HOME/emulator/emulator" -accel-check > "$RUNNER_TEMP/nowww-accel-check.txt" 2>&1; then echo "::notice title=Android emulator acceleration::usable=true"; else echo "::notice title=Android emulator acceleration::usable=false"; fi
+          disable-animations: true
+          working-directory: ${{ github.workspace }}
+          script: node scripts/run-pilot-runtime.mjs
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
+          NOWWW_PILOT_ARTIFACT_DIR: ${{ runner.temp }}/nowww-pilot-artifact
+          NOWWW_PILOT_REUSE_ARTIFACT: ${{ inputs.artifact_run_id != '' && 'true' || 'false' }}
+          NOWWW_PILOT_EMULATOR_API_LEVEL: "35"
+      - name: Report only emulator prerequisites after a runtime failure
+        if: failure()
+        run: |
+          image=false; avd=false
+          [ ! -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64" ] || image=true
+          [ ! -d "${ANDROID_AVD_HOME:-$HOME/.android/avd}/test.avd" ] || avd=true
+          echo "::notice title=Android emulator prerequisites::systemImageInstalled=$image avdCreated=$avd"
+          node scripts/report-emulator-bootstrap.mjs
       - name: Retain only APK, public checksums and redacted evidence
+        if: always() && (steps.build.outcome == 'success' || steps.existing.outcome == 'success')
         uses: actions/upload-artifact@v4
         with:
-          name: nowww-pilot-android-arm64
+          name: nowww-pilot-android
           path: ${{ runner.temp }}/nowww-pilot-artifact/
           if-no-files-found: error
           retention-days: 14

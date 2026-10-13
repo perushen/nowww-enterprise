@@ -111,7 +111,11 @@ async function waitFor(read, message) {
 async function check(name, theme, run) {
   const result = { name, theme, passed: false };
   try { await run(); result.passed = true; console.log(`PASS ${theme} ${name}`); }
-  catch (error) { result.error = error.message.split("\n")[0].slice(0, 200); console.log(`FAIL ${theme} ${name}: ${result.error}`); }
+  catch (error) {
+    result.error = error.message.split("\n")[0].slice(0, 200);
+    console.log(`FAIL ${theme} ${name}: ${result.error}`);
+    if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=Native dashboard browser::${theme} ${name} failed`);
+  }
   results.push(result);
 }
 

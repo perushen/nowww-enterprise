@@ -7,6 +7,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mobilePublicConfig } from "../../lib/mobile-public-config";
 
+let stage = "inputs";
+function checkpoint(next: string) {
+  stage = next;
+  console.log(`::notice title=Android pilot build::stage=${stage}`);
+}
+process.on("uncaughtException", () => {
+  console.error(`::error title=Android pilot build::stage=${stage} failed; provider bindings and upstream responses were not logged`);
+  process.exit(1);
+});
+
 // This builds an isolated internal app, never the production package/signature.
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const origin = new URL(process.env.NOWWW_PILOT_API_ORIGIN || "https://nowww.co.za");
@@ -17,17 +27,20 @@ const output = path.resolve(process.env.NOWWW_PILOT_ARTIFACT_DIR || path.join(ro
 const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
 assert.ok(sdk, "Install the Android SDK first and bind ANDROID_HOME");
 
+checkpoint("public_bootstrap");
 const response = await fetch(new URL("/api/mobile/config", origin), { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000) });
 assert.ok(response.ok, "The reviewed mobile bootstrap must be deployed before building");
 const payload = await response.json();
 assert.ok(payload.configured && typeof payload.supabaseUrl === "string" && typeof payload.supabaseAnonKey === "string", "Public sign-in configuration is unavailable");
 const config = mobilePublicConfig({ url: payload.supabaseUrl, key: payload.supabaseAnonKey });
 assert.ok(config, "Bootstrap must contain an eligible anonymous public credential");
+checkpoint("upstream_auth");
 const settingsResponse = await fetch(new URL("/auth/v1/settings", config.supabaseUrl), {
   headers: { apikey: config.supabaseAnonKey }, redirect: "error", signal: AbortSignal.timeout(15000),
 });
 assert.ok(settingsResponse.ok, "The intended authentication service must accept its public client key");
 
+checkpoint("isolated_profile");
 const directory = await mkdtemp(path.join(tmpdir(), "nowww-pilot-android-"));
 const source = path.join(root, "mobile");
 const excluded = new Set(["node_modules", "android", "ios", ".expo", ".git", "dist", "coverage", "google-services.json"]);
@@ -40,7 +53,7 @@ await cp(source, directory, {
 });
 await symlink(path.join(source, "node_modules"), path.join(directory, "node_modules"), "dir");
 await rename(path.join(directory, "app.config.ts"), path.join(directory, "app.production-config.ts"));
-await writeFile(path.join(directory, "app.config.ts"), `import production from "./app.production-config";
+await writeFile(path.join(directory, "app.config.ts"), `import production from "./app.production-config.ts";
 import type { ConfigContext } from "expo/config";
 export default (context: ConfigContext) => {
   const config = production(context);
@@ -58,12 +71,14 @@ const environment = {
 function run(command: string, args: string[], cwd = directory, capture = false) {
   return execFileSync(command, args, { cwd, env: environment, encoding: "utf8", stdio: capture ? "pipe" : "inherit", maxBuffer: 8 * 1024 * 1024 });
 }
+checkpoint("expo_prebuild");
 run(process.execPath, [path.join(source, "node_modules", "expo", "bin", "cli"), "prebuild", "--platform", "android", "--no-install"]);
 const android = path.join(directory, "android");
 const wrapperPath = path.join(android, "gradle", "wrapper", "gradle-wrapper.properties");
 let wrapper = await readFile(wrapperPath, "utf8");
 const version = wrapper.match(/gradle-([0-9.]+)-bin\.zip/)?.[1];
 assert.ok(version, "Expected an official Gradle binary distribution");
+checkpoint("gradle_checksum");
 const checksumResponse = await fetch(`https://services.gradle.org/distributions/gradle-${version}-bin.zip.sha256`, { signal: AbortSignal.timeout(15000) });
 assert.ok(checksumResponse.ok, "Official Gradle checksum must be reachable");
 const checksum = (await checksumResponse.text()).trim();
@@ -74,10 +89,13 @@ await writeFile(wrapperPath, `${wrapper.trim()}\ndistributionSha256Sum=${checksu
 // A unique test certificate, not the publicly shared template key. The private
 // keystore stays in the temporary build directory and is never an artifact.
 const keystore = path.join(android, "app", "debug.keystore");
+checkpoint("internal_certificate");
 await rm(keystore, { force: true });
 run("keytool", ["-genkeypair", "-noprompt", "-keystore", keystore, "-alias", "androiddebugkey", "-keyalg", "RSA", "-keysize", "2048", "-validity", "365", "-storepass", "android", "-keypass", "android", "-dname", "CN=NOWWW Internal Pilot"], android, true);
 
+checkpoint("gradle_compile");
 run(path.join(android, "gradlew"), [":app:assembleRelease", `-PreactNativeArchitectures=${architectures}`, "--no-daemon", "--console=plain", "--max-workers=2"], android);
+checkpoint("apk_verification");
 const apk = path.join(android, "app", "build", "outputs", "apk", "release", "app-release.apk");
 const tools = path.join(sdk, "build-tools", "36.0.0");
 const signature = run(path.join(tools, "apksigner"), ["verify", "--verbose", "--print-certs", apk], android, true);
@@ -101,6 +119,9 @@ await writeFile(path.join(output, "build-evidence.json"), JSON.stringify({
   signed: true, signingPurpose: "unique internal test certificate; not production signing",
   certificateSha256: signature.match(/certificate SHA-256 digest: ([a-f0-9]+)/i)?.[1] ?? null,
   embeddedBundleVerified: true, publicAuthBindingsVerified: true, upstreamAuthVerified: true,
-  handsetVerified: false, firebasePushConfigured: false, realPaymentsVerified: false,
+  emulatorVerified: false, handsetVerified: false, firebasePushConfigured: false, realPaymentsVerified: false,
 }, null, 2));
+// The verified artifact is independent of this generated project. Remove its
+// private test keystore and large native objects before emulator provisioning.
+await rm(directory, { recursive: true, force: true });
 console.log(`Verified internal APK and evidence saved to ${output}. Hardware and Firebase push remain unverified.`);

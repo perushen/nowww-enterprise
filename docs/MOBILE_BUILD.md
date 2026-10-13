@@ -157,7 +157,10 @@ app.
 
 - **`assetlinks.json` for Android App Links.** `autoVerify: true` means
   Android checks `https://nowww.co.za/.well-known/assetlinks.json` for the
-  app's production signing fingerprint. Retrieve the actual certificate from
+  app's production signing fingerprint. The route is now implemented and returns
+  JSON/404 until `ANDROID_APP_LINKS_SHA256_FINGERPRINTS` is bound to complete,
+  actual SHA256 certificate fingerprints (comma-separated for rotation).
+  Retrieve the actual certificate from
   the existing approved signing project or production build; it is unavailable
   in this workspace. The internal pilot certificate is deliberately not used.
   Until the production association is verified,

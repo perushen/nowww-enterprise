@@ -10,7 +10,7 @@ Production and store builds keep their existing package, account and signing.
 Run **Actions → Internal Android pilot APK** after the reviewed mobile bootstrap
 is deployed to `https://nowww.co.za`. The workflow installs both lockfiles,
 uses the official Android SDK and Gradle distribution with its published
-checksum, then builds ARM64 Android. It requires no Expo login or production
+checksum, then builds ARM64 and emulator-compatible x86-64 Android. It requires no Expo login or production
 signing credential. Existing Google/Firebase secrets are not downloaded.
 
 The builder fetches only public Supabase client configuration from
@@ -25,6 +25,40 @@ Verification checks APK signing, package identity, minimum SDK, embedded bundle,
 intended API origin and actual embedded public auth bindings. It never includes
 the signing keystore, provider credentials or Firebase files. Artifacts expire
 after 14 days; retain the APK and checksum privately for the pilot.
+
+The [completion record](BUILD_COMPLETION_STATUS.md) links the actual signed,
+installed and launched APK. Verify the extracted archive before installation:
+
+```sh
+sha256sum -c SHA256SUMS
+adb install nowww-pilot.apk
+```
+
+For an existing APK's runtime check, dispatch the workflow with `artifact_run_id`
+set to its original run ID. It downloads that repository's artifact using the
+scoped Actions token, checks its checksum and loads the original runtime
+assertions. It never resets the checkout or exports credentials. Actual device
+SDK is recorded; compiled targetSDK36 is preserved on compatible Android35.
+The disposable runner frees unused SDK space before provisioning. Bootstrap
+logs stay private; selected startup diagnostics are redacted.
+
+The workflow also installs the actual APK on a compatible Android 35 emulator, cold starts
+it in light and dark, verifies visible Home content and the rendered background
+palette, and opens anonymous account, merchant, General and ride screens. It
+requires the actual sign-in form and signed-out dashboard guards, without signing
+in, creating actors or placing orders. Successful evidence records
+`emulatorVerified: true` and anonymous Home screenshots. A runtime failure leaves
+that field false and retains the already verified APK for diagnosis. It never
+uploads raw logcat output or UI dumps. Emulator proof is separate from a signed-in
+journey or a physical handset; `handsetVerified` stays false.
+
+The native `+native-intent` hook adapts website `/track/<reference>` and
+`/chat/<reference>` links to the corresponding query-based native screens in
+both cold and warm launches. Existing native links/drafted route inputs survive;
+malformed or foreign links return Home. The tracking and chat screens still
+require the existing account's authorization. The internal profile remains
+unverified for HTTPS app links, and never supplies its certificate to the
+production association endpoint.
 
 Local build from the repository root, when the SDK and required hosts are available:
 

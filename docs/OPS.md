@@ -68,6 +68,27 @@ existing external scheduler or the subsequently authorised bound GitHub runner,
 not new payment credentials. Do not infer completion from these code changes: require
 the cadence observation above and successful provider run history.
 
+**Latest deployed verification:** PR #44 is merged as `8bfe6e1`; its separate
+operations route and public health fields are live. Binding check
+[38361783585](https://github.com/perushen/nowww-enterprise/actions/runs/38361783585)
+confirmed the canonical origin, readable health and no boundary whitespace.
+The explicitly authorized production-environment run
+[38362262432](https://github.com/perushen/nowww-enterprise/actions/runs/38362262432)
+returned **401 / `token_mismatch` for both operations and push**. This is a
+confirmed credential mismatch, not a successful worker or recurring cadence.
+
+An operator with existing Vercel/GitHub settings access must bind Actions
+`NOWWW_CRON_SECRET` to the current production deployment's `CRON_SECRET`, and
+retain `NOWWW_APP_URL=https://nowww.co.za`. Use secure settings, never a Git file
+or chat. Prefer aligning the scheduler with the existing deployment secret;
+rotating the deployment secret would also require updating the existing WhatsApp
+scheduler. The present integration cannot read/write those secret settings, and
+the selected production Actions job has no Vercel management credential.
+After repair, run `mode=check`, then explicitly select `mode=run` and
+`workers="operations push"`. Require both HTTP 200 results and then at least two
+natural scheduled heartbeat advances with zero operations errors. Do not invoke
+financial recovery or duplicate WhatsApp as part of this repair.
+
 The later read-only GitHub diagnostic succeeded
 ([run 38207648492](https://github.com/perushen/nowww-enterprise/actions/runs/38207648492)),
 confirming the existing Actions bindings are present and public health is

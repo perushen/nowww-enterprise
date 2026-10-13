@@ -36,6 +36,15 @@ credentials must already be supplied through authorized environment settings.
 `BINDING_MISSING` means unavailable to this job, not absent from every service
 or secret store. `BOUND_CHECK_FAILED` requires scope/network/auth investigation.
 
+The actual production-environment diagnostic
+[38360695315](https://github.com/perushen/nowww-enterprise/actions/runs/38360695315)
+completed successfully on merged PR #44. **All eleven selected bindings were
+false**; Expo, Vercel and Supabase each reported `BINDING_MISSING`. No account was
+created and no credential was exported. The deployment's public Supabase client
+configuration is available independently; that does not grant provider management,
+Expo/Firebase or production signing access. Supply existing account/project
+bindings securely, then rerun this read-only diagnostic to verify actual scopes.
+
 The Expo query fields are drawn from the official `eas-cli` 24.12.1
 `AppQuery`, `UserQuery` and `EnvironmentVariablesQuery`, with value/email fields
 removed. Vercel's read endpoint is from official `@vercel/sdk` 1.28.43
