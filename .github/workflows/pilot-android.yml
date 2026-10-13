@@ -23,6 +23,17 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Reserve disk for the Android guest on this disposable runner
+        run: |
+          # This Node/Android job uses neither the preinstalled .NET SDK nor
+          # unrelated emulator images. Keep project files and build tools.
+          sudo rm -rf /usr/share/dotnet "$ANDROID_HOME/system-images"
+          available=$(df -B1 --output=avail "$RUNNER_TEMP" | tail -1 | tr -d ' ')
+          if [ "$available" -lt 10737418240 ]; then
+            echo "::error title=Android emulator storage::At least 10 GiB free is required for SDK provisioning and userdata."
+            exit 1
+          fi
+          echo "::notice title=Android emulator storage::At least 10 GiB free was verified before provisioning."
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
