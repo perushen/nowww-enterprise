@@ -84,7 +84,7 @@ jobs:
           profile: pixel_2
           cores: 2
           ram-size: 2048M
-          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none > $RUNNER_TEMP/nowww-emulator-boot.log 2>&1
           emulator-boot-timeout: 300
           pre-emulator-launch-script: if "$ANDROID_HOME/emulator/emulator" -accel-check > "$RUNNER_TEMP/nowww-accel-check.txt" 2>&1; then echo "::notice title=Android emulator acceleration::usable=true"; else echo "::notice title=Android emulator acceleration::usable=false"; fi
           disable-animations: true
@@ -102,6 +102,7 @@ jobs:
           [ ! -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64" ] || image=true
           [ ! -d "${ANDROID_AVD_HOME:-$HOME/.android/avd}/test.avd" ] || avd=true
           echo "::notice title=Android emulator prerequisites::systemImageInstalled=$image avdCreated=$avd"
+          node scripts/report-emulator-bootstrap.mjs
       - name: Retain only APK, public checksums and redacted evidence
         if: always() && (steps.build.outcome == 'success' || steps.existing.outcome == 'success')
         uses: actions/upload-artifact@v4
