@@ -15,7 +15,8 @@ for (const initial of [true, false]) {
 }
 
 test("existing native routes and drafts survive link adaptation without placing a booking", () => {
-  for (const path of ["/merchant", "nowww-pilot://merchant"]) assert.equal(redirectSystemPath({ path, initial: true }), "/merchant");
+  for (const path of ["/merchant", "nowww-pilot://merchant", "nowww-pilot:///merchant"]) assert.equal(redirectSystemPath({ path, initial: true }), "/merchant");
+  assert.equal(redirectSystemPath({ path: "nowww-pilot:///track/synthetic-booking", initial: true }), "/track?id=synthetic-booking");
   assert.equal(redirectSystemPath({ path: "/track?id=synthetic-booking", initial: true }), "/track?id=synthetic-booking");
   assert.equal(redirectSystemPath({ path: "nowww://ride?pickup=Town&destination=Airport", initial: false }), "/ride?pickup=Town&destination=Airport");
   assert.equal(redirectSystemPath({ path: "/auth/sign-in", initial: true }), "/account");

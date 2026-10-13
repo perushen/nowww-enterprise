@@ -6,7 +6,7 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
     const url = new URL(path, "https://nowww.co.za");
     let pathname = url.pathname;
     if (url.protocol === "nowww:" || url.protocol === "nowww-pilot:") {
-      pathname = `/${url.hostname}${url.pathname}`;
+      pathname = url.hostname ? `/${url.hostname}${url.pathname}` : url.pathname;
     } else if (url.protocol !== "https:" || !["nowww.co.za", "www.nowww.co.za"].includes(url.hostname)) {
       return "/";
     }
