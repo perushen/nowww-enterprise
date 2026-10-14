@@ -81,6 +81,20 @@ jobs:
         run: node scripts/prepare-pilot-runtime.mjs
         env:
           NOWWW_PILOT_ARTIFACT_DIR: ${{ runner.temp }}/nowww-pilot-artifact
+      - name: Reserve emulator disk after the verified APK is independent of build caches
+        run: |
+          # Compilation can consume the earlier reservation. No further Gradle,
+          # NDK or API36 build-tools step runs after the artifact is verified.
+          # Keep the APK, checksum, source, Java, adb and Android35 runtime SDK.
+          rm -rf "$HOME/.gradle/caches" "$HOME/.gradle/wrapper/dists" \
+            "$ANDROID_HOME/ndk" "$ANDROID_HOME/cmake" \
+            "$ANDROID_HOME/platforms/android-36" "$ANDROID_HOME/build-tools/36.0.0"
+          available=$(df -B1 --output=avail "$RUNNER_TEMP" | tail -1 | tr -d ' ')
+          if [ "$available" -lt 10737418240 ]; then
+            echo "::error title=Android emulator storage::At least 10 GiB free is required after APK verification and before emulator provisioning."
+            exit 1
+          fi
+          echo "::notice title=Android emulator storage::Post-APK reservation verified: at least 10 GiB free before provisioning."
       - name: Enable hardware acceleration for the Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
