@@ -5,6 +5,15 @@ vertical within four days, starting 12 October in South Africa. Paystack
 business documents have been submitted; approval is pending. This is a delivery
 target, not a statement that provider approval or TRL 7 has been obtained.
 
+14 October follow-up: [PR #46](https://github.com/perushen/nowww-enterprise/pull/46)
+adds reviewed web/native account-race and refreshed-fare fixes, actual EAS UUID
+binding and release dotenv preflight. Its replacement signed APK passed the
+original Android35 light/dark anonymous runtime and tracking guards; see the
+[current evidence and milestone table](BUILD_COMPLETION_STATUS.md). Merchant/
+operator acceptance remains overdue and General/device acceptance is due today.
+The target is unchanged; physical/provider gates remain outstanding. The PR44
+figures later in this roadmap are historical rather than the latest checkpoint.
+
 Use the canary and expansion gates in [PILOT.md](PILOT.md): one agreed,
 approved merchant and a staffed canary first. FreshStop Umkomaas is the intended
 first merchant, subject to agreement. Food Lover’s Market remains a proposal

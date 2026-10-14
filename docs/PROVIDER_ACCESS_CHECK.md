@@ -45,6 +45,35 @@ configuration is available independently; that does not grant provider managemen
 Expo/Firebase or production signing access. Supply existing account/project
 bindings securely, then rerun this read-only diagnostic to verify actual scopes.
 
+## Cloud bootstrap versus later device gates
+
+On 14 October the cloud draft still reported `has_saved_binding=false` for
+`EXPO_TOKEN`, `VERCEL_TOKEN` and `SUPABASE_ACCESS_TOKEN`; runtime management
+access was unavailable. Masked editor screenshots and a successful draft save
+do not establish active access. In the ChatGPT environment panel, open
+**Network secrets → Manage**, bind the existing account tokens to
+`api.expo.dev`, `api.vercel.com` and `api.supabase.com` respectively, then
+review/save the environment and **Publish**. Use these token pages while signed
+in; paste values only into secure settings, never chat:
+
+- Expo: https://expo.dev/settings/access-tokens
+- Vercel: https://vercel.com/account/tokens
+- Supabase: https://supabase.com/dashboard/account/tokens
+
+The supplied EAS UUID `153effdb-7222-468e-a3cb-2d5c18ab2bbc` is now retained in
+`mobile/app.json`. SDK57 does not require a guessed Expo owner when that existing
+UUID is linked. Derive owner and Vercel project/team IDs from authenticated
+metadata. Preserve the existing Supabase project `aqqpyfntmpjvonyfaimy` and
+Firebase project `no-c1a4a`; do not create replacement projects.
+
+If review bundles not-yet-known ownership, production certificate or device
+requirements with basic access, stage the bootstrap bindings separately. The
+draft tool adds requirements but cannot remove them; remove unavailable
+later-stage requirements in the review UI and retain them as readiness gates in
+the completion record. Do not enter dummy values to enable publication.
+Saving/publishing the draft still needs an actual read-only project check;
+neither step proves signing, push, device acceptance or snapshot restoration.
+
 The Expo query fields are drawn from the official `eas-cli` 24.12.1
 `AppQuery`, `UserQuery` and `EnvironmentVariablesQuery`, with value/email fields
 removed. Vercel's read endpoint is from official `@vercel/sdk` 1.28.43

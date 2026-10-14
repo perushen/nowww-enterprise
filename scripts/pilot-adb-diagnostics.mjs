@@ -61,7 +61,7 @@ export function observeAdbFailures(sdk) {
       if (remaining <= 0) return;
       const bytes = Buffer.isBuffer(chunk) ? chunk.subarray(0, remaining)
         : typeof chunk === "string" ? Buffer.from(chunk.slice(0, remaining), "utf8").subarray(0, remaining) : null;
-      if (bytes) { captured.push(bytes); capturedBytes += bytes.length; }
+      if (bytes) { captured.push(Buffer.from(bytes)); capturedBytes += bytes.length; }
     };
     const spawned = () => {
       if (!identify()) return;

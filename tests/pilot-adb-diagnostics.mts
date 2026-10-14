@@ -39,7 +39,9 @@ async function fixture(run: (sdk: string, adb: string) => Promise<void>, create 
     await run(sdk, adb);
   } finally { await rm(sdk, { recursive: true, force: true }); }
 }
-function options(mode: string) { return { env: { ...process.env, FAKE_ADB_MODE: mode }, timeout: 3000 }; }
+// These fixture executables use only this mode. Inheriting proxy/bootstrap
+// options would add Node startup warnings to the deliberately exact output.
+function options(mode: string) { return { env: { FAKE_ADB_MODE: mode }, timeout: 3000 }; }
 async function fail(adb: string, args: string[], mode: string) {
   let caught: Error & { stdout?: string; stderr?: string } | undefined;
   try { await execute(adb, args, options(mode)); } catch (error) { caught = error as typeof caught; }
@@ -97,7 +99,7 @@ test("diagnostics distinguish an external signal from a bounded execFile kill", 
   for (const mode of ["signal", "timeout"]) {
     const observer = observeAdbFailures(sdk);
     try {
-      await assert.rejects(execute(adb, ["shell", "uiautomator", "dump"], { ...options(mode), timeout: 100 }));
+      await assert.rejects(execute(adb, ["shell", "uiautomator", "dump"], { ...options(mode), timeout: mode === "timeout" ? 100 : 3000 }));
       assert.deepEqual(observer.failure(), { command: "ui_dump", reason: mode === "timeout" ? "command_timeout_or_killed" : "command_signalled", exitCode: null, signal: "SIGTERM" });
     } finally { observer.dispose(); }
   }

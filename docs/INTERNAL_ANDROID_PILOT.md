@@ -39,7 +39,13 @@ set to its original run ID. It downloads that repository's artifact using the
 scoped Actions token, checks its checksum and loads the original runtime
 assertions. It never resets the checkout or exports credentials. Actual device
 SDK is recorded; compiled targetSDK36 is preserved on compatible Android35.
-The disposable runner frees unused SDK space before provisioning. Bootstrap
+The disposable runner frees unused SDK space before installation, then removes
+Gradle caches and API36-only build components after APK verification and checks
+for at least 10 GiB free before provisioning the Android35 emulator. Reserving
+space only before compilation is insufficient: a later run had 4.8GB free but
+needed 7.4GB for userdata. That failure occurred before app launch; reuse the
+verified APK for runtime diagnosis rather than recompiling unchanged source.
+Bootstrap
 logs stay private; selected startup diagnostics are redacted.
 
 The workflow also installs the actual APK on a compatible Android 35 emulator, cold starts
