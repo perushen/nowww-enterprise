@@ -37,11 +37,22 @@ workspace does not establish that it is absent on EAS.
     npx eas-cli whoami
     npx eas-cli project:info
 
-Reuse the existing owner and project before creating anything. The config reads
-`EAS_PROJECT_ID` and `EXPO_OWNER`; configure the real identifiers in the shell
-that queues the build. If no project exists, the owner can run `npx eas-cli login`
-and `npx eas-cli init`. Never invent a project identifier. A CI/cloud task can
-authenticate using `EXPO_TOKEN`, supplied securely in environment settings.
+The owner supplied existing project `153effdb-7222-468e-a3cb-2d5c18ab2bbc`, now
+retained in `app.json` under `extra.eas.projectId`. Dynamic config preserves that
+binding and allows an explicit `EAS_PROJECT_ID` override. Reuse and verify this
+project before creating anything. EAS checks the UUID, remote slug and any
+configured owner before queueing; local config resolution does not prove access.
+SDK57 does not require `EXPO_OWNER` when a linked UUID is available. Keep it
+unset until the actual account/organisation is verified; a project name is not
+an owner name. A CI/cloud task authenticates through `EXPO_TOKEN`, supplied
+securely in environment settings.
+
+Preflight loads the same Expo dotenv context used by the selected bundle:
+release preview/production profiles default to production files, and resolved
+development clients use development files. Explicit shell/profile values take
+precedence, including explicit empty profile values. Auth checks and config
+resolution share that private context, so a server key hidden in a production
+dotenv file is rejected. Environment values are never printed in the report.
 
 ### Sign-in and Android push
 
@@ -61,6 +72,12 @@ file-type EAS variable `GOOGLE_SERVICES_JSON` for the Firebase Android config.
 It must describe the actual Android application `co.za.nowww.app`. An APK
 without that file may install but does not prove Android push works. Push also
 needs the project's FCM delivery credentials in Expo's credential settings.
+
+The owner-provided local file was validated against Firebase project `no-c1a4a`
+and this package. It stays Git ignored at `mobile/google-services.json`.
+Preflight identifies a valid local file separately from unverified EAS file
+delivery, FCM credentials and handset push. Supply the file to each selected
+remote EAS environment; an ignored local file is not automatically uploaded.
 
 ### Observed cloud state on 12 October 2026
 

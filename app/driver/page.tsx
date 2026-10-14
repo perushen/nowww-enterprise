@@ -87,6 +87,16 @@ export default function DriverPortalPage() {
 function DriverDashboard() {
   const session = useSession();
   const router = useRouter();
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const owner = session.userId;
+  const ownerRole = session.role;
+  // Geolocation can finish after navigation or sign-in changes this account.
+  // apiFetch reads the current session, so an old action must stop first.
+  const scopeCurrent = useCallback(() => {
+    const current = useSession.getState();
+    return active.current && current.userId === owner && current.role === ownerRole;
+  }, [owner, ownerRole]);
   const [driver, setDriver] = useState<{
     id: string;
     vehicle: string;
@@ -143,9 +153,10 @@ function DriverDashboard() {
     if(!signedIn || !driverStatus || !["ONLINE","BUSY"].includes(driverStatus))return;
     if(!navigator.geolocation)return;
     const send=(position:GeolocationPosition)=>{
+      if(!scopeCurrent())return;
       if(Date.now()-gpsLastSent.current<5000)return;
       gpsLastSent.current=Date.now();
-      void apiFetch("/api/drivers/me",{method:"PATCH",body:JSON.stringify({currentLat:position.coords.latitude,currentLng:position.coords.longitude,accuracy:position.coords.accuracy})}).then(res=>setGpsStatus(res.ok?"Sharing your current GPS location.":"GPS update rejected. Check location accuracy.")).catch(()=>setGpsStatus("Location update failed. Check connectivity."));
+      void apiFetch("/api/drivers/me",{method:"PATCH",body:JSON.stringify({currentLat:position.coords.latitude,currentLng:position.coords.longitude,accuracy:position.coords.accuracy})}).then(res=>{if(scopeCurrent())setGpsStatus(res.ok?"Sharing your current GPS location.":"GPS update rejected. Check location accuracy.");}).catch(()=>{if(scopeCurrent())setGpsStatus("Location update failed. Check connectivity.");});
     };
     const watch=()=>navigator.geolocation.watchPosition(send,()=>setGpsStatus("GPS unavailable. Allow location access and keep this page open."),{enableHighAccuracy:true,maximumAge:0,timeout:15000});
     let watcher=watch();
@@ -168,7 +179,7 @@ function DriverDashboard() {
     };
     document.addEventListener("visibilitychange",onVisible);
     return ()=>{navigator.geolocation.clearWatch(watcher);clearInterval(heartbeat);document.removeEventListener("visibilitychange",onVisible);};
-  },[signedIn,driverStatus]);
+  },[signedIn,driverStatus,scopeCurrent]);
 
   /**
    * Keep the screen on while online.
@@ -209,6 +220,7 @@ function DriverDashboard() {
     return ()=>clearInterval(t);
   },[anyOffer]);
   async function setStatus(status: "ONLINE" | "OFFLINE") {
+    if (!scopeCurrent()) return;
     setBusy(true);
     try {
       setError(null);
@@ -218,6 +230,7 @@ function DriverDashboard() {
         const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
         location = { currentLat: position.coords.latitude, currentLng: position.coords.longitude, accuracy: position.coords.accuracy };
       }
+      if (!scopeCurrent()) return;
       const response = await apiFetch("/api/drivers/me", { method: "PATCH", body: JSON.stringify({ status, ...location }) });
       // The server's refusals are written for the General ("awaiting NOWWW
       // approval", "finish your current job first"); "please try again" in
@@ -226,9 +239,9 @@ function DriverDashboard() {
         const data = await response.json().catch(() => null);
         throw new Error(typeof data?.error === "string" && data.error ? data.error : "Your availability could not be updated. Please try again.");
       }
-      await refresh();
-    } catch (err) { setError(err instanceof Error ? err.message : "Allow location access to go online."); } finally {
-      setBusy(false);
+      if (scopeCurrent()) await refresh();
+    } catch (err) { if (scopeCurrent()) setError(err instanceof Error ? err.message : "Allow location access to go online."); } finally {
+      if (scopeCurrent()) setBusy(false);
     }
   }
 
@@ -237,12 +250,14 @@ function DriverDashboard() {
     action: "accept" | "decline" | "start" | "arrive" | "complete" | "cancel",
     otp?: string,
   ) {
+    if (!scopeCurrent()) return;
     setBusy(true);
     setError(null);
     try {
       // Not before accept: the offer clock is running, and the feed already
       // required a fresh fix to show the job at all.
-      if (action === "start" || action === "arrive" || action === "complete") await sendFreshFix(gpsLastSent);
+      if (action === "start" || action === "arrive" || action === "complete") await sendFreshFix(gpsLastSent, scopeCurrent);
+      if (!scopeCurrent()) return;
       const res = await apiFetch("/api/drivers/jobs", {
         method: "POST",
         body: JSON.stringify({
@@ -252,6 +267,7 @@ function DriverDashboard() {
         }),
       });
       const data = await res.json();
+      if (!scopeCurrent()) return;
       if (!res.ok) throw new Error(data.error || "Action failed");
       if (action === "complete" || action === "start") {
         setOtpInputs((s) => {
@@ -262,9 +278,9 @@ function DriverDashboard() {
       }
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
+      if (scopeCurrent()) setError(e instanceof Error ? e.message : "Failed");
     } finally {
-      setBusy(false);
+      if (scopeCurrent()) setBusy(false);
     }
   }
 
@@ -646,13 +662,14 @@ function DriverDashboard() {
  * had been asleep on the drive had none, so "arrived" was refused at the door.
  * Best effort: if no fix comes, the server's own answer stands.
  */
-async function sendFreshFix(lastSent: { current: number }) {
-  if (Date.now() - lastSent.current < 10000 || !navigator.geolocation) return;
+async function sendFreshFix(lastSent: { current: number }, scopeCurrent: () => boolean) {
+  if (!scopeCurrent() || Date.now() - lastSent.current < 10000 || !navigator.geolocation) return;
   try {
     const position = await new Promise<GeolocationPosition>((resolve, reject) =>
       // Short: alongside the page's own watch this can stall in Chromium, and
       // a General at the door should not wait on it. A fix up to 10s old will do.
       navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 3000, maximumAge: 10000 }));
+    if (!scopeCurrent()) return;
     lastSent.current = Date.now();
     await apiFetch("/api/drivers/me", { method: "PATCH", body: JSON.stringify({ currentLat: position.coords.latitude, currentLng: position.coords.longitude, accuracy: position.coords.accuracy }) });
   } catch { /* the server says why if it still cannot act */ }

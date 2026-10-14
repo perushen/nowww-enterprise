@@ -162,15 +162,17 @@ const nowwwExpoConfig = ({ config, projectRoot }: ConfigContext): ExpoConfig => 
     typedRoutes: true,
   },
   extra: {
+    ...config.extra,
     apiUrl:
       process.env.EXPO_PUBLIC_API_URL ||
       process.env.API_URL ||
       "https://nowww.co.za",
     eas: {
-      projectId: process.env.EAS_PROJECT_ID || "replace-with-eas-project-id",
+      ...config.extra?.eas,
+      projectId: process.env.EAS_PROJECT_ID || config.extra?.eas?.projectId,
     },
   },
-  owner: process.env.EXPO_OWNER,
+  owner: process.env.EXPO_OWNER || config.owner,
   runtimeVersion: {
     policy: "appVersion",
   },

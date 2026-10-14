@@ -63,10 +63,11 @@ export async function quoteRide(input: {
 }
 
 /** Confirm exactly the quote that was shown. The price rides in the token. */
-export async function confirmRide(token: string) {
+export async function confirmRide(token: string, signal?: AbortSignal) {
   return request<{ bookingId: string; paymentStatus: string }>("/api/transport/confirm", {
     method: "POST",
     body: JSON.stringify({ token, confirmed: true }),
+    signal,
   });
 }
 
@@ -131,10 +132,10 @@ export async function cancelBooking(id: string) {
  * "pickup" is the store's code for the General collecting a ready delivery.
  * The server allows one a minute, and only while the order is paid and open.
  */
-export async function renewCode(bookingId: string, stage: "delivery" | "pickup") {
+export async function renewCode(bookingId: string, stage: "delivery" | "pickup", signal?: AbortSignal) {
   return request<{ ok: true; otpCode?: string; pickupCode?: string }>(
     `/api/bookings/${encodeURIComponent(bookingId)}/otp`,
-    { method: "POST", body: JSON.stringify({ action: "resend", stage }) },
+    { method: "POST", body: JSON.stringify({ action: "resend", stage }), signal },
   );
 }
 
@@ -277,24 +278,24 @@ export type DocumentChecklistItem = {
   originalName: string | null;
 };
 
-export async function documentChecklist() {
+export async function documentChecklist(signal?: AbortSignal) {
   return request<{
     checklist: DocumentChecklistItem[];
     outstanding: string[];
     accept: string[];
     maxBytes: number;
     bucket: string;
-  }>("/api/onboarding/documents");
+  }>("/api/onboarding/documents", { signal });
 }
 
 export async function documentTarget(input: {
   kind: string;
   contentType: string;
   sizeBytes: number;
-}) {
+}, signal?: AbortSignal) {
   return request<{ bucket: string; storagePath: string; maxBytes: number }>(
     "/api/onboarding/documents/target",
-    { method: "POST", body: JSON.stringify(input) },
+    { method: "POST", body: JSON.stringify(input), signal },
   );
 }
 
@@ -304,10 +305,11 @@ export async function reportDocument(input: {
   sizeBytes: number;
   storagePath: string;
   originalName: string;
-}) {
+}, signal?: AbortSignal) {
   return request<{ document: { id: string; kind: string } }>("/api/onboarding/documents", {
     method: "POST",
     body: JSON.stringify(input),
+    signal,
   });
 }
 
@@ -398,10 +400,11 @@ export async function merchantDashboard(signal?: AbortSignal) {
 }
 
 /** The owner confirms the prices they have checked; those products are shown again. */
-export async function confirmPrices(ids: string[]) {
+export async function confirmPrices(ids: string[], signal?: AbortSignal) {
   return request<{ confirmed: number }>("/api/vendors/products/confirm", {
     method: "POST",
     body: JSON.stringify({ ids }),
+    signal,
   });
 }
 
@@ -416,10 +419,11 @@ export async function merchantPayouts(signal?: AbortSignal) {
 }
 
 /** Move an order to preparing, or to ready. The server enforces the order. */
-export async function acknowledgeOrder(bookingId: string, action: "prepare" | "ready") {
+export async function acknowledgeOrder(bookingId: string, action: "prepare" | "ready", signal?: AbortSignal) {
   return request<{ ok: boolean }>("/api/vendors/orders/ack", {
     method: "POST",
     body: JSON.stringify({ bookingId, action }),
+    signal,
   });
 }
 

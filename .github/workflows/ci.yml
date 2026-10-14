@@ -20,7 +20,10 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install
-        run: npm ci
+        run: |
+          npm ci
+          # Native preflight uses the installed SDK's actual dotenv loader.
+          npm --prefix mobile ci
 
       - name: Generate Prisma client
         run: npx prisma generate

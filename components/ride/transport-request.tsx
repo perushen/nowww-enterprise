@@ -71,6 +71,9 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   const data=await request("/api/transport/quote",{service,productId:product,pickup:from,dropoff:to},controller.signal);
   if(controller.signal.aborted||quoteRequest.current!==controller)return;
   setReview({quote:data.quote,token:data.token});
+  // Payment retry belongs to the quote that created its request. A refreshed
+  // fare needs a new request before checkout can charge that reviewed fare.
+  setBookingId("");
   setOptions(Array.isArray(data.options)?data.options:null);
   setApproved(false);
  }catch(e){if(!controller.signal.aborted&&active.current)setError(e instanceof Error?e.message:"Quote unavailable");}finally{if(quoteRequest.current===controller){quoteRequest.current=null;if(active.current)setBusy(false);}}}

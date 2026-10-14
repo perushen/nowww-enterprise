@@ -84,6 +84,14 @@ or chat. Prefer aligning the scheduler with the existing deployment secret;
 rotating the deployment secret would also require updating the existing WhatsApp
 scheduler. The present integration cannot read/write those secret settings, and
 the selected production Actions job has no Vercel management credential.
+The settings paths are **Vercel → om3gaholdings-projects → nowww-enterprise →
+Settings → Environment Variables → CRON_SECRET (Production)** and
+**GitHub → perushen/nowww-enterprise → Settings → Environments → production →
+Environment secrets → NOWWW_CRON_SECRET**. The job uses the `production`
+environment; verify any inherited repository secret at **Settings → Secrets
+and variables → Actions** instead of creating competing values. Retain the
+existing intended deployment and secret owner. If the current value is
+non-exportable, account access alone does not authorize silently rotating it.
 After repair, run `mode=check`, then explicitly select `mode=run` and
 `workers="operations push"`. Require both HTTP 200 results and then at least two
 natural scheduled heartbeat advances with zero operations errors. Do not invoke

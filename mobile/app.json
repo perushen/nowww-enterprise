@@ -37,7 +37,10 @@
       "typedRoutes": true
     },
     "extra": {
-      "apiUrl": "http://localhost:3000"
+      "apiUrl": "http://localhost:3000",
+      "eas": {
+        "projectId": "153effdb-7222-468e-a3cb-2d5c18ab2bbc"
+      }
     }
   }
 }
