@@ -98,7 +98,45 @@ async function open(kind, theme, state = fixture()) {
   await visible(page, kind === "merchant" ? "Synthetic pilot shop" : "Synthetic test vehicle");
   const heading = page.getByText(kind === "merchant" ? "Synthetic pilot shop" : "General", { exact: true }).first();
   assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), theme === "dark" ? "rgb(237, 242, 245)" : "rgb(25, 33, 39)", "Native screen did not apply its theme text colour");
+  await observeDashboardPollTimers(page);
   return { page, context, state, errors };
+}
+
+async function observeDashboardPollTimers(page) {
+  await page.evaluate(() => {
+    const timers = new Set();
+    const originalSet = window.setTimeout.bind(window);
+    const originalClear = window.clearTimeout.bind(window);
+    window.__nativeDashboardPollTimers = timers;
+    window.setTimeout = (callback, delay, ...args) => {
+      // The actual dashboardPoll callback, not auth retries, request deadlines,
+      // GPS timeouts or the General's clock. Preserve the installed fake clock.
+      if (delay !== 10000 || typeof callback !== "function" || !/^\(\)\s*=>\s*void\s+refresh\(\)\s*$/.test(String(callback))) {
+        return originalSet(callback, delay, ...args);
+      }
+      const handle = originalSet(function (...values) {
+        timers.delete(handle);
+        callback.apply(this, values);
+      }, delay, ...args);
+      timers.add(handle);
+      return handle;
+    };
+    window.clearTimeout = (handle) => {
+      timers.delete(handle);
+      return originalClear(handle);
+    };
+  });
+}
+
+async function waitForDashboardPoll(page) {
+  // The action error renders before finishAction's refresh settles. Advancing
+  // time then can miss the next poll because its timer has not been scheduled.
+  // beginAction clears old timers, so this observes the post-action refresh.
+  try {
+    await page.waitForFunction(() => window.__nativeDashboardPollTimers.size > 0, undefined, { timeout: 6000 });
+  } catch {
+    throw new Error("The post-action dashboard refresh did not schedule its next poll");
+  }
 }
 
 async function visible(page, text) {
@@ -114,7 +152,7 @@ async function check(name, theme, run) {
   catch (error) {
     result.error = error.message.split("\n")[0].slice(0, 200);
     console.log(`FAIL ${theme} ${name}: ${result.error}`);
-    if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=Native dashboard browser::${theme} ${name} failed`);
+    if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=Native dashboard browser::${theme} ${name} failed: ${result.error}`);
   }
   results.push(result);
 }
@@ -127,6 +165,7 @@ try {
         await visible(page, "Payouts could not update.");
         await page.getByRole("button", { name: "Accept & prepare", exact: true }).first().click();
         await visible(page, "Synthetic action unavailable.");
+        await waitForDashboardPoll(page);
         const reads = state.profileReads; await page.clock.fastForward(11000);
         await waitFor(() => state.profileReads > reads, "Merchant poll did not resume");
         await visible(page, "Synthetic action unavailable.");
@@ -170,6 +209,7 @@ try {
         await page.getByRole("textbox", { name: "Pickup code", exact: true }).fill("123456");
         await page.getByRole("button", { name: "Confirm pickup", exact: true }).click();
         await visible(page, "Synthetic action unavailable.");
+        await waitForDashboardPoll(page);
         const reads = state.profileReads; await page.clock.fastForward(11000);
         await waitFor(() => state.profileReads > reads, "General poll did not resume");
         await visible(page, "Synthetic action unavailable.");

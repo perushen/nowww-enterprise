@@ -8,8 +8,22 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const script = fileURLToPath(new URL("../mobile/scripts/preflight-build.mjs", import.meta.url));
+type ConfigFixtureContext = {
+  config: Record<string, unknown>;
+  projectRoot: string;
+  staticConfigPath: string | null;
+  packageJsonPath: string | null;
+};
+type ResolvedConfigFixture = {
+  owner?: string;
+  extra?: {
+    inherited?: string;
+    eas: { projectId?: string; inherited?: string };
+  };
+};
 // The mobile package is CommonJS; use its actual default export through tsx.
-const nowwwExpoConfig = createRequire(import.meta.url)("../mobile/app.config.ts").default as typeof import("../mobile/app.config").default;
+// Keep the root web typecheck independent of the native SDK's type graph.
+const nowwwExpoConfig = createRequire(import.meta.url)("../mobile/app.config.ts").default as (context: ConfigFixtureContext) => ResolvedConfigFixture;
 const fixtureProjectId = "10000000-0000-4000-8000-000000000001";
 
 function preflight(options: { profile?: string; projectId?: string; db?: string; missingAuth?: boolean; build?: Record<string, unknown>; googleFile?: string; firebase?: unknown; anonKey?: string; dotenv?: Record<string, string>; dotenvFiles?: Record<string, Record<string, string>>; expectedChildAuth?: Record<string, string> } = {}) {

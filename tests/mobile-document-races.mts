@@ -3,7 +3,6 @@ import { build } from "esbuild";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import type { DocumentChecklistItem } from "../mobile/src/api";
 
 // Actual screen lifecycle/upload code; only React, device, auth and storage
 // boundaries are synthetic. No real document, account or provider is used.
@@ -40,7 +39,7 @@ function deferred<T>() {
   return { promise: new Promise<T>(done => { resolve = done; }), resolve: (value: T) => resolve(value) };
 }
 const settle = () => new Promise<void>(resolve => setImmediate(resolve));
-const item: DocumentChecklistItem = { id: "id", label: "Synthetic ID", required: true, uploaded: false, uploadedAt: null, originalName: null };
+const item = { id: "id", label: "Synthetic ID", required: true, uploaded: false, uploadedAt: null as string | null, originalName: null as string | null };
 const photo = { canceled: false, assets: [{ fileName: "synthetic-id.jpg", uri: "file:///synthetic-id.jpg", mimeType: "image/jpeg" }] };
 const bytes = new Uint8Array([1, 2, 3]).buffer;
 type Checklist = { checklist: Array<typeof item>; outstanding: string[]; maxBytes: number };
