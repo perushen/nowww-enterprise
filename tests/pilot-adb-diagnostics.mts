@@ -41,7 +41,7 @@ async function fixture(run: (sdk: string, adb: string) => Promise<void>, create 
 }
 // These fixture executables use only this mode. Inheriting proxy/bootstrap
 // options would add Node startup warnings to the deliberately exact output.
-function options(mode: string) { return { env: { FAKE_ADB_MODE: mode }, timeout: 3000 }; }
+function options(mode: string) { return { env: { NODE_ENV: "test" as const, FAKE_ADB_MODE: mode }, timeout: 3000 }; }
 async function fail(adb: string, args: string[], mode: string) {
   let caught: Error & { stdout?: string; stderr?: string } | undefined;
   try { await execute(adb, args, options(mode)); } catch (error) { caught = error as typeof caught; }
