@@ -14,6 +14,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { loadProjectEnv } from "@expo/env";
 
 const profile = process.argv[2] || "preview";
 const blocking = [];
@@ -50,6 +51,19 @@ try {
   blocking.push("eas.json is missing or is not valid JSON.");
 }
 const buildEnv = { ...process.env, ...profileEnv };
+const developmentClient = Boolean(buildProfile?.developmentClient);
+// Android release tasks invoke `export:embed --dev false`, which defaults to
+// production dotenv files even for an internal preview APK. Development clients
+// use development mode. SDK 57 preserves explicit shell/profile NODE_ENV values.
+// Pass the same private bundle context to auth checks and config resolution.
+buildEnv.NODE_ENV ||= developmentClient ? "development" : "production";
+try {
+  loadProjectEnv(process.cwd(), { systemEnv: buildEnv, mode: buildEnv.NODE_ENV, silent: true, force: true });
+} catch {
+  // Loader errors may contain environment-file contents or names. Keep those
+  // details private, and fail rather than checking a partially loaded context.
+  blocking.push("The Expo environment files could not be loaded. Check them privately; no values are printed here.");
+}
 
 function resolvedConfig() {
   try {
@@ -71,12 +85,12 @@ const config = resolvedConfig();
 if (config) {
   const projectId = config.extra?.eas?.projectId;
   if (!projectId || (typeof projectId === "string" && projectId.startsWith("replace-"))) {
-    // Still blocking rather than a warning: a build without it is rejected
-    // after queueing, and a build that got through would have no push at all.
+    // Resolve the existing project before queueing; never create a replacement
+    // project just because its binding is missing in this local context.
     blocking.push(
-      "EAS project id is still the placeholder. Run `eas init`, or set EAS_PROJECT_ID in the shell "
-        + "that runs `eas build`: it is read before upload, so an EAS environment variable alone does not reach it. "
-        + "Without it the build is rejected after queueing, not before.",
+      "The existing EAS project UUID is missing or still a placeholder. Persist its real identifier in "
+        + "app.json extra.eas.projectId, or set EAS_PROJECT_ID in the shell that queues the build. "
+        + "EAS resolves the linked project before queueing; a remote environment variable alone cannot establish that initial link.",
     );
   } else if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
     blocking.push("EAS project id must be the real Expo project UUID. Reuse the existing project's identifier; do not invent one.");
@@ -84,9 +98,8 @@ if (config) {
   if (!config.android?.package || !config.ios?.bundleIdentifier) {
     blocking.push("An Android package and an iOS bundle identifier are both required.");
   }
-  if (!config.owner) {
-    warnings.push("No `owner` set (EXPO_OWNER). Fine for a personal account; required for an organisation.");
-  }
+  // SDK 53+ can resolve an organisation's owner from the project UUID. An
+  // explicit owner must match remotely, so do not guess one for SDK 57.
   if (!config.updates?.url) {
     warnings.push("No update URL (EAS_UPDATE_URL). Over-the-air updates are off, so a fix needs a new build.");
   }
@@ -104,6 +117,8 @@ if (config) {
       const matchesApp = firebase.client?.some(client => client.client_info?.android_client_info?.package_name === config.android.package);
       if (!matchesApp || !firebase.project_info?.project_number) {
         blocking.push("The Firebase Android file does not describe this app's package and sender project. Download the correct file from Firebase; its values are not printed.");
+      } else {
+        warnings.push("The local Firebase Android file matches this package and sender. EAS upload/file-variable delivery and Expo FCM delivery credentials remain unverified. A Git-ignored local file must be supplied separately to the selected EAS environment; device push still needs a handset check.");
       }
     } catch {
       blocking.push("The configured Firebase Android file is not valid JSON.");
@@ -113,7 +128,6 @@ if (config) {
 
 /** The host the built app will actually talk to, per the profile being built. */
 const apiUrl = profileEnv.EXPO_PUBLIC_API_URL || config?.extra?.apiUrl;
-const developmentClient = Boolean(buildProfile?.developmentClient) || profile === "development";
 
 /**
  * Sign-in. Without both of these the app builds, installs and lets people
@@ -121,8 +135,9 @@ const developmentClient = Boolean(buildProfile?.developmentClient) || profile ==
  * only say the build was misconfigured. They are inlined at build time, so a
  * missing one cannot be fixed after the fact by anything but a new build.
  *
- * EAS environment variables live on EAS, not here, so this sees them only when
- * run through `eas env:exec`. Only presence is checked; values are not printed.
+ * This checks shell, profile and Expo dotenv values. Remote EAS variables are
+ * visible only when provided, for example through `eas env:exec`; secret file
+ * variables cannot be downloaded by that command. Values are never printed.
  */
 for (const name of ["EXPO_PUBLIC_SUPABASE_URL", "EXPO_PUBLIC_SUPABASE_ANON_KEY"]) {
   if (typeof buildEnv[name] === "string" && buildEnv[name].trim()) continue;

@@ -1,5 +1,39 @@
 # Build completion evidence
 
+## 14 October continuation
+
+The follow-up fixes refreshed web fare checkout using an older booking, deferred
+web General GPS/actions crossing account changes, missing cancellation on native
+merchant/General/ride mutations, and native document uploads/checklists crossing
+accounts. Storage uses the selecting account's authorization; retired work cannot
+report submission or replace another account's panels. Server payment, approval,
+dispatch, pricing and handover contracts remain unchanged.
+
+The owner's supplied EAS UUID is retained in app.json. Preflight now shares
+Expo's actual dotenv context with config resolution, uses production files for
+release profiles, rejects server keys there, and distinguishes a valid local
+Firebase file from unverified EAS delivery/FCM/handset push. SDK57 owner binding
+is optional when the existing project UUID is linked; remote ownership is still
+unverified. See [MOBILE_BUILD.md](MOBILE_BUILD.md).
+
+Integrated local CI passed both typechecks, lint, **1,541 unit tests** and the
+production web build. Focused checks include 19 build-preflight, 27 actual native
+helper and eight actual document-screen race/contract checks. The runtime/provider
+boundaries in those checks are simulated. Completed native browser reruns passed
+26 ride and 20 dashboard cases. Rebuilt web checks passed all 31 onboarding,
+storefront and pilot journeys plus smoke9/9. Release/native artifact completion
+is recorded after verification; the APK below belongs to the prior PR45 baseline
+and does not include these new native changes.
+
+Fresh 14 October production checks at the PR45 baseline found database/HTML/public
+mobile config reachable, readiness BLOCKED, payment test mode, stalled operations
+and push, two proposal stores and missing management bindings. The owner supplied
+a real Firebase Android configuration for project no-c1a4a/package co.za.nowww.app;
+it is retained locally and Git ignored. EAS upload, production signing, FCM,
+handset/participant acceptance and the existing cron mismatch remain gates.
+
+## PR45 baseline evidence
+
 Release: [PR #45](https://github.com/perushen/nowww-enterprise/pull/45), following
 deployed PR #44 (`8bfe6e1`). Canonical application: https://nowww.co.za.
 Paystack approval remains pending; its credentials, modes and financial

@@ -317,7 +317,7 @@ export default function DriverScreen() {
       // Before, not after: the server checks these against a fresh position.
       if (action === "start" || action === "arrive" || action === "complete") await sendFreshFix(sync.capture());
       if (!sync.isCurrent(actionVersion)) return;
-      await driverApi.act(job.id, action, code || undefined);
+      await driverApi.act(job.id, action, code || undefined, sync.capture().signal);
       if (!sync.isCurrent(actionVersion)) return;
       setOtp((o) => ({ ...o, [job.id]: "" }));
     } catch (e) {

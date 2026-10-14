@@ -1,11 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   View, Text, Pressable, StyleSheet, ActivityIndicator, ScrollView, RefreshControl, Alert,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { colors, fonts } from "../src/theme";
-import { supabase } from "../src/session";
+import { currentSession, supabase } from "../src/session";
+import { awaitWithSignal, requestSignal, throwIfCancelled } from "../src/request-signal";
 import {
   documentChecklist, documentTarget, reportDocument, type DocumentChecklistItem,
 } from "../src/api";
@@ -34,6 +35,8 @@ const MIME: Record<string, string> = {
   heic: "image/heic", heif: "image/heic", webp: "image/webp", pdf: "application/pdf",
 };
 
+type DocumentScope = { id: string | null; controller: AbortController };
+
 export default function DocumentsScreen() {
   const [items, setItems] = useState<DocumentChecklistItem[]>([]);
   const [outstanding, setOutstanding] = useState<string[]>([]);
@@ -41,44 +44,93 @@ export default function DocumentsScreen() {
   const [busyKind, setBusyKind] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const account = useRef<DocumentScope | null>(null);
+  const submission = useRef<DocumentScope | null>(null);
+  const readRevision = useRef(0);
+
+  const isCurrent = (scope: DocumentScope) =>
+    account.current === scope && !scope.controller.signal.aborted;
 
   const load = useCallback(async () => {
+    const scope = account.current;
+    if (!scope) return;
+    const revision = ++readRevision.current;
+    const current = () => account.current === scope && !scope.controller.signal.aborted && revision === readRevision.current;
     setError(null);
     try {
-      const data = await documentChecklist();
+      const data = await documentChecklist(scope.controller.signal);
+      if (!current()) return;
       setItems(data.checklist);
       setOutstanding(data.outstanding);
       setMaxBytes(data.maxBytes);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load your documents");
+      if (current()) setError(e instanceof Error ? e.message : "Could not load your documents");
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(useCallback(() => {
+    let cancelled = false;
+    let authRevision = 0;
+    const changeAccount = (id: string | null) => {
+      if (cancelled || account.current?.id === id) return;
+      account.current?.controller.abort();
+      account.current = { id, controller: new AbortController() };
+      submission.current = null;
+      readRevision.current++;
+      setItems([]); setOutstanding([]); setMaxBytes(10 * 1024 * 1024);
+      setBusyKind(null); setError(null); setLoading(true);
+      if (id) void load();
+      else { setLoading(false); setError("Sign in to upload your documents."); }
+    };
+    const subscription = supabase?.auth.onAuthStateChange((_event, session) => {
+      authRevision++;
+      changeAccount(session?.user.id ?? null);
+    });
+    const revision = authRevision;
+    const initialization = requestSignal();
+    void awaitWithSignal(currentSession(), initialization.signal).then(session => {
+      if (revision === authRevision) changeAccount(session?.user.id ?? null);
+    }).catch(() => { if (revision === authRevision) changeAccount(null); })
+      .finally(() => initialization.dispose());
+    return () => {
+      cancelled = true;
+      initialization.cancel(); initialization.dispose();
+      subscription?.data.subscription.unsubscribe();
+      account.current?.controller.abort();
+      account.current = null; submission.current = null;
+      readRevision.current++;
+    };
+  }, [load]));
 
   async function submit(item: DocumentChecklistItem) {
+    const scope = account.current;
+    if (!scope?.id || submission.current) return;
     if (!supabase) {
       setError("This build has no storage configured, so nothing can be uploaded.");
       return;
     }
+    submission.current = scope;
     setBusyKind(item.id);
     setError(null);
     try {
-      const picked = await ImagePicker.launchImageLibraryAsync({
+      const picked = await awaitWithSignal(ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         // Not edited: a cropped or filtered ID is a changed document, and an
         // operator has to see what the person actually holds.
         allowsEditing: false,
         quality: 0.8,
-      });
+      }), scope.controller.signal);
+      if (!isCurrent(scope)) return;
       if (picked.canceled) return;
 
       const asset = picked.assets[0];
       const extension = (asset.fileName?.split(".").pop() || asset.uri.split(".").pop() || "jpg").toLowerCase();
       const contentType = asset.mimeType || MIME[extension] || "image/jpeg";
-      const body = await (await fetch(asset.uri)).arrayBuffer();
+      const response = await awaitWithSignal(fetch(asset.uri, { signal: scope.controller.signal }), scope.controller.signal);
+      const body = await awaitWithSignal(response.arrayBuffer(), scope.controller.signal);
+      if (!isCurrent(scope)) return;
       const sizeBytes = body.byteLength;
 
       if (sizeBytes > maxBytes) {
@@ -86,7 +138,12 @@ export default function DocumentsScreen() {
       }
 
       // The server decides where it goes, from who is asking.
-      const target = await documentTarget({ kind: item.id, contentType, sizeBytes });
+      const session = await awaitWithSignal(currentSession(), scope.controller.signal);
+      if (!isCurrent(scope)) return;
+      if (!session || session.user.id !== scope.id) throw new Error("Your account changed. Choose the document again.");
+      const target = await documentTarget({ kind: item.id, contentType, sizeBytes }, scope.controller.signal);
+      if (!isCurrent(scope)) return;
+      throwIfCancelled(scope.controller.signal);
 
       /**
        * A plain authenticated upload, with the session this app already holds.
@@ -100,7 +157,14 @@ export default function DocumentsScreen() {
        */
       const { error: uploadError } = await supabase.storage
         .from(target.bucket)
-        .upload(target.storagePath, body, { contentType, upsert: false });
+        .upload(target.storagePath, body, {
+          contentType, upsert: false,
+          // Storage may acquire auth asynchronously. Pin the person who picked
+          // these bytes rather than borrowing a replacement account's session.
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+
+      if (!isCurrent(scope)) return;
 
       if (uploadError) throw new Error(uploadError.message);
 
@@ -112,14 +176,17 @@ export default function DocumentsScreen() {
         sizeBytes,
         storagePath: target.storagePath,
         originalName: asset.fileName || `${item.id}.${extension}`,
-      });
+      }, scope.controller.signal);
+
+      if (!isCurrent(scope)) return;
 
       await load();
-      Alert.alert("Submitted", `${item.label} has been sent for review.`);
+      if (isCurrent(scope)) Alert.alert("Submitted", `${item.label} has been sent for review.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That upload did not go through");
+      if (isCurrent(scope)) setError(e instanceof Error ? e.message : "That upload did not go through");
     } finally {
-      setBusyKind(null);
+      if (submission.current === scope) submission.current = null;
+      if (isCurrent(scope)) setBusyKind(null);
     }
   }
 

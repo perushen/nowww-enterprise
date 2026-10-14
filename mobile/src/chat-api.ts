@@ -74,10 +74,11 @@ export type SendResult = { message: ChatMessage; notice?: string };
 export const chatApi = {
   inbox: () => request<{ conversations: ChatSummary[] }>("/api/chat"),
 
-  open: (bookingId: string, kind: "CUSTOMER_DRIVER" | "CUSTOMER_MERCHANT") =>
+  open: (bookingId: string, kind: "CUSTOMER_DRIVER" | "CUSTOMER_MERCHANT", signal?: AbortSignal) =>
     request<{ conversation: { id: string; kind: string; status: string } }>("/api/chat", {
       method: "POST",
       body: JSON.stringify({ bookingId, kind }),
+      signal,
     }),
 
   thread: (id: string, before?: string | null) =>

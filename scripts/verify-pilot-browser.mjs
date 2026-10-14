@@ -78,6 +78,7 @@ async function driverFlow(width, theme, type) {
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: place.lat, longitude: place.lng, accuracy: 10 });
   let status = "OFFLINE", approved = false, failJobs = false, rejectAccept = true;
+  const statusUpdates = [];
   const job = { id: "synthetic-trip", type, status: "PENDING", paymentStatus: "PAID", total: 50, pickup: place, dropoff: destination, earnCents: 4000, tripKm: 5, dropoffArea: "Synthetic destination area", claimable: true };
   const jobs = [job];
   const bookings = [];
@@ -86,7 +87,7 @@ async function driverFlow(width, theme, type) {
     await page.route("**/api/drivers/me", route => {
       if (route.request().method() === "PATCH") {
         const body = route.request().postDataJSON();
-        if (body.status) { assert.ok(approved); status = body.status; }
+        if (body.status) { assert.ok(approved); statusUpdates.push({ owner: route.request().headers()["x-nowww-user-id"], status: body.status }); status = body.status; }
         return json(route, { ok: true });
       }
       return json(route, { driver: { id: "synthetic-driver", vehicle: "Synthetic vehicle", status, approvalStatus: approved ? "APPROVED" : "PENDING", bookings: bookings.map(j => ({ ...j })) }, dispatch: { visible: status === "ONLINE", reason: status === "BUSY" ? "on_job" : status === "ONLINE" ? "available" : "offline", message: "Synthetic dispatch status" } });
@@ -145,6 +146,38 @@ async function driverFlow(width, theme, type) {
     await page.getByText("Dashboard up to date. Checking for updates automatically.", { exact: true }).waitFor();
     await checkThemeLayout(page, theme);
     await screenshot(page, `${fixtures.output}/driver-${type.toLowerCase()}-${width}-${theme}.png`);
+    // A delayed device fix must not use the next signed-in account's identity.
+    await page.getByRole("button", { name: "Go offline", exact: true }).click();
+    await page.getByText("You are offline. Go online to receive ride and delivery requests.", { exact: true }).waitFor();
+    await page.evaluate(() => {
+      navigator.geolocation.getCurrentPosition = success => {
+        window.releaseSyntheticPosition = () => success({ coords: { latitude: -30.2, longitude: 30.8, accuracy: 10 } });
+      };
+    });
+    const previousUpdates = statusUpdates.length;
+    await page.getByRole("button", { name: "Go online", exact: true }).click();
+    await page.waitForFunction(() => typeof window.releaseSyntheticPosition === "function");
+    await page.getByRole("link", { name: "All portals", exact: true }).click();
+    await page.route("**/api/auth/config", route => json(route, { configured: true, emailEnabled: true, providers: [] }));
+    await page.route("**/api/auth/email", route => json(route, { destination: "/auth/complete" }));
+    await page.route("**/api/auth/sync", route => json(route, { user: { id: "synthetic-second-driver", role: "DRIVER", name: "Synthetic second General", email: "second@example.test", phone: "+27710000000" }, onboarded: true }));
+    await page.getByRole("link", { name: "Sign in", exact: true }).last().click();
+    await page.getByRole("button", { name: "Password", exact: true }).click();
+    await page.getByLabel("Email address", { exact: true }).fill("second@example.test");
+    await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL("**/driver");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("nowww-session-v2")).state.userId === "synthetic-second-driver");
+    await page.evaluate(async () => {
+      window.releaseSyntheticPosition();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      navigator.geolocation.getCurrentPosition = success => success({ coords: { latitude: -30.2, longitude: 30.8, accuracy: 10 } });
+    });
+    assert.equal(statusUpdates.length, previousUpdates, "The old account's delayed location does not change availability after sign-in");
+    await page.waitForFunction(() => ![...document.querySelectorAll("button")].find(b => b.textContent === "Go online")?.disabled);
+    await page.getByRole("button", { name: "Go online", exact: true }).click();
+    await page.getByText("Synthetic vehicle · Online", { exact: true }).waitFor();
+    assert.deepEqual(statusUpdates.slice(previousUpdates), [{ owner: "synthetic-second-driver", status: "ONLINE" }], "The new account can still change its own availability");
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 }
@@ -155,6 +188,8 @@ async function rideFlow(width, theme) {
     sessionStorage.setItem("nowww-route-RIDE", JSON.stringify({ from, to, product: "go", savedAt: Date.now() }));
   }, { from: place, to: destination });
   let slow = true, releaseQuote, quoteSettled, pendingConfirm, releaseConfirm, checkoutCalls = 0, confirmCalls = 0, product;
+  let refreshedFare = false;
+  const confirmedTokens = [], checkoutBookingIds = [];
   const quoteRelease = new Promise(resolve => { releaseQuote = resolve; });
   const quoteFinished = new Promise(resolve => { quoteSettled = resolve; });
   const confirmRelease = new Promise(resolve => { releaseConfirm = resolve; });
@@ -162,18 +197,20 @@ async function rideFlow(width, theme) {
     await page.route("**/api/transport/quote", async route => {
       const body = route.request().postDataJSON(); product = body.productId;
       if (slow) await quoteRelease;
-      const quote = { kind: "transport", id: "synthetic-quote", userId: "synthetic-browser-user", expiresAt: Date.now() + 600000, service: "RIDE", productId: body.productId, pickup: body.pickup, dropoff: body.dropoff, route: { distanceKm: 5, durationMin: 10, geometry: { type: "LineString", coordinates: [[place.lng, place.lat], [destination.lng, destination.lat]] } }, totalCents: 5000, testMode: true, availableDrivers: 1 };
-      try { await json(route, { quote, token: "synthetic-not-a-real-signed-token", options: [{ productId: "go", totalCents: 5000 }, { productId: "comfort", totalCents: 6500 }] }); }
+      const quote = { kind: "transport", id: refreshedFare ? "synthetic-refreshed-quote" : "synthetic-quote", userId: "synthetic-browser-user", expiresAt: Date.now() + 600000, service: "RIDE", productId: body.productId, pickup: body.pickup, dropoff: body.dropoff, route: { distanceKm: refreshedFare ? 6 : 5, durationMin: 10, geometry: { type: "LineString", coordinates: [[place.lng, place.lat], [destination.lng, destination.lat]] } }, totalCents: refreshedFare ? 7000 : 5000, testMode: true, availableDrivers: 1 };
+      try { await json(route, { quote, token: refreshedFare ? "synthetic-refreshed-token" : "synthetic-not-a-real-signed-token", options: [{ productId: "go", totalCents: 5000 }, { productId: "comfort", totalCents: refreshedFare ? 7000 : 6500 }] }); }
       finally { quoteSettled(); }
     });
     await page.route("**/api/transport/confirm", async route => {
       confirmCalls++;
       pendingConfirm = true;
       assert.equal(route.request().postDataJSON().confirmed, true);
+      const token = route.request().postDataJSON().token;
+      confirmedTokens.push(token);
       await confirmRelease;
-      await json(route, { bookingId: "synthetic-trip-request", paymentStatus: "UNPAID" });
+      await json(route, { bookingId: token === "synthetic-refreshed-token" ? "synthetic-refreshed-trip-request" : "synthetic-trip-request", paymentStatus: "UNPAID" });
     });
-    await page.route("**/api/checkout", route => { checkoutCalls++; return json(route, { error: "Synthetic checkout unavailable; no money was collected" }, 503); });
+    await page.route("**/api/checkout", route => { checkoutCalls++; checkoutBookingIds.push(route.request().postDataJSON().bookingId); return json(route, { error: "Synthetic checkout unavailable; no money was collected" }, 503); });
     await page.goto(new URL("/ride", base).href);
     await page.waitForFunction(() => document.querySelector('input[placeholder="Choose a pickup address"]')?.value === "Synthetic pickup location");
     await Promise.all([
@@ -208,6 +245,21 @@ async function rideFlow(width, theme) {
     await page.getByText("Synthetic checkout unavailable; no money was collected", { exact: true }).waitFor();
     assert.equal(checkoutCalls, 2, "Retry keeps the same request and retries checkout");
     assert.equal(confirmCalls, 1, "Retry does not create another request");
+    assert.deepEqual(checkoutBookingIds, ["synthetic-trip-request", "synthetic-trip-request"]);
+    // A new quote can have a changed road distance and fare. Its review must
+    // not retry payment against the booking created by the previous quote.
+    refreshedFare = true;
+    await page.getByRole("button", { name: "Refresh fare", exact: true }).click();
+    await page.getByRole("heading", { name: "Test fare R 70.00", exact: true }).waitFor();
+    assert.equal(await confirm.isDisabled(), true, "A refreshed fare needs fresh approval");
+    assert.equal(await page.getByRole("link", { name: "View your request and payment status" }).count(), 0);
+    await page.getByRole("checkbox", { name: /I approve this route and fare/ }).check();
+    await confirm.click();
+    await page.getByText("Synthetic checkout unavailable; no money was collected", { exact: true }).waitFor();
+    assert.equal(confirmCalls, 2, "The refreshed quote creates its own request");
+    assert.deepEqual(confirmedTokens, ["synthetic-not-a-real-signed-token", "synthetic-refreshed-token"]);
+    assert.deepEqual(checkoutBookingIds, ["synthetic-trip-request", "synthetic-trip-request", "synthetic-refreshed-trip-request"]);
+    assert.equal(await page.getByRole("link", { name: "View your request and payment status" }).getAttribute("href"), "/track/synthetic-refreshed-trip-request");
     await checkThemeLayout(page, theme);
     await screenshot(page, `${fixtures.output}/ride-${width}-${theme}.png`);
     assert.deepEqual(errors, []);

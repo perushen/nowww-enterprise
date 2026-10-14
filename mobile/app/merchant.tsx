@@ -138,7 +138,7 @@ export default function MerchantScreen() {
     setBusyId(order.id);
     setError(null);
     try {
-      await acknowledgeOrder(order.id, action);
+      await acknowledgeOrder(order.id, action, sync.capture().signal);
       if (!sync.isCurrent(actionVersion)) return;
     } catch (e) {
       // The server refuses a move that is out of sequence or unpaid, and its
@@ -156,7 +156,7 @@ export default function MerchantScreen() {
     setBusyId(order.id);
     setError(null);
     try {
-      await renewCode(order.id, "pickup");
+      await renewCode(order.id, "pickup", sync.capture().signal);
       if (!sync.isCurrent(actionVersion)) return;
     } catch (e) {
       if (sync.isCurrent(actionVersion)) setError(e instanceof Error ? e.message : "Could not renew the pickup code");
@@ -172,7 +172,7 @@ export default function MerchantScreen() {
     setBusyId(order.id);
     setError(null);
     try {
-      const { conversation } = await chatApi.open(order.id, "CUSTOMER_MERCHANT");
+      const { conversation } = await chatApi.open(order.id, "CUSTOMER_MERCHANT", sync.capture().signal);
       if (sync.isCurrent(actionVersion)) router.push({ pathname: "/chat", params: { id: conversation.id } });
     } catch (e) {
       if (sync.isCurrent(actionVersion)) setError(e instanceof Error ? e.message : "Could not open the conversation");
@@ -192,7 +192,7 @@ export default function MerchantScreen() {
     setError(null);
     setNotice(null);
     try {
-      const { confirmed } = await confirmPrices(chosen.map((p) => p.id));
+      const { confirmed } = await confirmPrices(chosen.map((p) => p.id), sync.capture().signal);
       if (!sync.isCurrent(actionVersion)) return;
       setNotice(`${confirmed} ${confirmed === 1 ? "price" : "prices"} confirmed. Those products are shown to customers.`);
       setSkipped(new Set());

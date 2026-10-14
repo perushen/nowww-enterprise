@@ -86,10 +86,11 @@ export const driverApi = {
 
   jobs: (signal?: AbortSignal) => request<{ jobs: Job[]; reason?: string; offerTtlSeconds?: number }>("/api/drivers/jobs", { signal }),
 
-  act: (bookingId: string, action: string, otp?: string) =>
+  act: (bookingId: string, action: string, otp?: string, signal?: AbortSignal) =>
     request<{ ok?: boolean; booking?: Job }>("/api/drivers/jobs", {
       method: "POST",
       body: JSON.stringify({ bookingId, action, ...(otp ? { otp } : {}) }),
+      signal,
     }),
 
   earnings: (signal?: AbortSignal) => request<{

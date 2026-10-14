@@ -212,7 +212,7 @@ export default function RideScreen() {
     setError(null);
     try {
       // The price travels in the token, so what is charged is what was shown.
-      const { bookingId } = await confirmRide(quote.token);
+      const { bookingId } = await confirmRide(quote.token, work.signal);
       if (!work.current()) return;
       setQuote(null);
       // Straight to payment. A booked ride that is never paid for is a ride
