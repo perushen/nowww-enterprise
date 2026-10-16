@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { productDetail, storefrontBrowseOrder, storefrontImage, storefrontSelection } from "../lib/storefront-design";
 
@@ -76,4 +77,26 @@ test("similar wording and a confirmation sentence inside useful text are retaine
   const detail = "Price and stock await merchant confirmation. Pack contains six eggs.";
   assert.equal(productDetail(detail), detail);
   assert.equal(productDetail("Price and stock confirmed by the merchant."), "Price and stock confirmed by the merchant.");
+});
+
+test("opening shelves stay complete and stable when new images are added", () => {
+  const shelves = JSON.parse(readFileSync(new URL("../scripts/fixtures/storefront-opening-products.json", import.meta.url), "utf8")) as Record<string, {name: string; price: number}[]>;
+  for (const [merchantId, shelf] of Object.entries(shelves)) {
+    const catalogue = [{name: "Additional product", price: 1}, ...[...shelf].reverse()];
+    const ordered = storefrontBrowseOrder(catalogue, merchantId, true);
+    assert.deepEqual(ordered.slice(0,24).map(p => p.name), shelf.map(p => p.name));
+    for (const product of ordered.slice(0,24)) {
+      assert.ok(storefrontImage(product, true)?.src, product.name);
+      assert.equal(storefrontImage(product, false), null);
+    }
+  }
+});
+
+test("meal and pantry images map to their exact products", () => {
+  for (const [name, file] of [["1/4 Chicken","quarter-chicken"],["2-Piece Tuesday","two-piece-chicken-chips"],["5 Chicken Strips & Chips","chicken-strips-chips"],["5 Chicken Strips & Spicy Rice","chicken-strips-rice"],["Adhesive Plasters 20 pack","adhesive-plasters"],["Aluminium Foil 10m","aluminium-foil"],["Amasi 2L","amasi"],["Antiseptic Liquid 100ml","antiseptic-liquid"],["Apple Juice 1L","apple-juice"],["Apples 1kg","apples"],["Avocados 2 pack","avocados"],["Baked Beans 410g","baked-beans"],["Bananas 1kg","bananas"],["Bath Soap 100g","bath-soap"],["Beef Biltong 100g","beef-biltong"],["Beef Burger","beef-burger"],["Beef Pie","beef-pie"],["Beef Snack Burger","beef-snack-burger"],["100% Orange Juice 2L","orange-juice"],["Almond Milk 1L","almond-milk"],["Apricot Chutney 470g","apricot-chutney"],["Apricot Jam 450g","apricot-jam"],["Aubergines 500g","aubergines"],["Avocados 4 pack","avocados"],["BBQ Sauce 500ml","bbq-sauce"],["Baby Marrows 500g","baby-marrows"],["Baby Spinach 200g","baby-spinach"],["Basmati Rice 1kg","basmati-rice"],["Basmati Rice 2kg","basmati-rice"]]) {
+    assert.deepEqual(storefrontImage({name, price: 10}, true), {src: `/images/storefront/${file}.webp`, illustration: true});
+  }
+  for (const name of ["5 Chicken Strips", "2-Piece Chicken", "Beef Burger Combo", "Almond Milk Chocolate 1L", "Raw Chicken Quarter", "constructor", "__proto__"]) {
+    assert.equal(storefrontImage({name, price:10}, true), null, name);
+  }
 });
