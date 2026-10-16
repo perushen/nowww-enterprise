@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { beforeEach, after } from "node:test";
 import { PILOT_MERCHANT_IDS, pilotMerchantScopeEnabled, pilotMerchantVisible } from "../lib/pilot-merchant-scope";
+import { storefrontArea, storefrontBrandName } from "../lib/storefront-identity";
 
 const previousScope = process.env.NOWWW_PILOT_MERCHANT_SCOPE;
 Object.assign(process.env, { NODE_ENV: "test" });
@@ -54,6 +55,34 @@ test("public browse and direct storefront hide outsiders while retaining both pr
   assert.equal(outside.merchants.length, 0);
   const allowed = await (await catalog.GET(new Request(`https://nowww.co.za/api/vendors/catalog?merchant=${PILOT_MERCHANT_IDS[1]}`))).json();
   assert.equal(allowed.merchants[0].id, PILOT_MERCHANT_IDS[1]);
+});
+test("brand catalogues remain area independent even with the legacy pilot pickup saved", async () => {
+  const fresh = merchants[0];
+  const previous = fresh.user.address;
+  try {
+    fresh.user.address = { lat: -30.2, lng: 30.8 };
+    for (const area of ["lat=-30.2&lng=30.8", "lat=-33.9&lng=18.4", "lat=-26.2&lng=28.1"]) {
+      const data = await (await catalog.GET(new Request(`https://nowww.co.za/api/vendors/catalog?${area}`))).json();
+      assert.equal(data.located, true);
+      assert.deepEqual(data.merchants.map((m: { businessName: string }) => m.businessName), ["FreshStop", "Food Lover's Market"]);
+      for (const merchant of data.merchants) {
+        assert.equal(merchant.branchSelectionRequired, true);
+        assert.equal(merchant.city, null);
+        assert.equal(merchant.distanceKm, null);
+        assert.equal(merchant.deliversToYou, null);
+      }
+    }
+    assert.equal((await commerce.commerceCatalogue())[0].merchant, "FreshStop");
+    const direct = await (await catalog.GET(new Request(`https://nowww.co.za/api/vendors/catalog?merchant=${fresh.id}`))).json();
+    assert.equal(direct.merchants[0].businessName, "FreshStop");
+    assert.equal(direct.merchants[0].id, fresh.id, "Existing shared links retain their stable identity");
+  } finally { fresh.user.address = previous; }
+});
+test("brand presentation never rewrites an operational branch or an unrelated merchant", () => {
+  assert.equal(storefrontBrandName(PILOT_MERCHANT_IDS[0], false), null);
+  assert.equal(storefrontBrandName("other", true), null);
+  assert.equal(storefrontArea(" Durban ", null), "Durban");
+  assert.equal(storefrontArea("Durban", { label: " Cape Town " }), "Cape Town");
 });
 test("shared Noah and WhatsApp product discovery and explicit product selection exclude outsiders", async () => {
   assert.deepEqual((await commerce.commerceCatalogue()).map(product => product.vendorId), [...PILOT_MERCHANT_IDS]);

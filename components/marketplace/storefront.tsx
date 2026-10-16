@@ -9,6 +9,7 @@ import { aisleOf, presentAisles } from "@/lib/aisles";
 import { PILOT_PROPOSAL_NO_ORDERS, PILOT_PROPOSAL_STOREFRONT, PILOT_PROPOSAL_TAG } from "@/lib/pilot-proposal";
 import { CartSummary } from "@/components/marketplace/catalogue";
 import { MerchantLogo } from "@/components/marketplace/merchant-logo";
+import { storefrontArea, storefrontBrandName } from "@/lib/storefront-identity";
 import { filterStorefrontProducts } from "@/lib/storefront-search";
 import { productDetail, storefrontImage, storefrontSelection, storefrontBrowseOrder, type StorefrontSort } from "@/lib/storefront-design";
 import "./storefront.css";
@@ -34,6 +35,14 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
   const [fulfillment, setFulfillment] = useState<"delivery" | "collection">("delivery");
   const [added, setAdded] = useState("");
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
+  const [areaOpen, setAreaOpen] = useState(false);
+  const [areaDraft, setAreaDraft] = useState("");
+  const city = useSession((s) => s.city);
+  const location = useSession((s) => s.location);
+  const setProfile = useSession((s) => s.setProfile);
+  const area = storefrontArea(city, location);
+  const brandName = merchant ? storefrontBrandName(merchant.id, merchant.proposalOnly) : null;
+  const displayName = brandName ?? merchant?.businessName ?? "";
   const searchRef = useRef<HTMLInputElement>(null);
   const addToCart = useSession((s) => s.addToCart);
 
@@ -61,7 +70,7 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
   function clearSearch(all = false) { setQuery(""); setLimit(PAGE_SIZE); if (all) setSelectedAisle("All"); searchRef.current?.focus(); }
   function add(product: Product) {
     if (!merchant || merchant.proposalOnly) { setAdded(PILOT_PROPOSAL_NO_ORDERS); return; }
-    const result = addToCart({ id: product.id, name: product.name, price: product.price, vendor: merchant.businessName, vendorId: merchant.id, category: product.category });
+    const result = addToCart({ id: product.id, name: product.name, price: product.price, vendor: displayName, vendorId: merchant.id, category: product.category });
     setAdded(result.ok ? `${product.name} added to your basket` : result.message);
   }
   if (loading || (!error && merchant?.id !== merchantId)) return <AppShell><main id="main-content" className="container-app"><div className="empty-panel" role="status"><RefreshCw className="animate-spin" size={24} /><h2>Opening the store…</h2></div></main></AppShell>;
@@ -69,9 +78,16 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
 
   return <AppShell><main id="main-content" className="container-app storefront-design">
     <header className="sf-header">
-      <div className="sf-identity"><MerchantLogo name={merchant.businessName} logoUrl={merchant.logoUrl} onDark={merchant.logoOnDark} size="lg" /><div><h1>{merchant.businessName}</h1><p className="sf-meta"><MapPin size={13} aria-hidden />{merchant.city || "Location to be confirmed"}<span aria-hidden>·</span>{merchant.productCount} items</p></div></div>
+      <div className="sf-identity"><MerchantLogo name={displayName} logoUrl={merchant.logoUrl} onDark={merchant.logoOnDark} size="lg" /><div><h1>{displayName}</h1><p className="sf-meta"><MapPin size={13} aria-hidden />{brandName ? (area ? `Shopping for ${area}` : "Choose your shopping area") : merchant.city || "Location to be confirmed"}<span aria-hidden>·</span>{merchant.productCount} items</p></div></div>
+      {brandName && <div className="sf-area">
+        <button type="button" className="action-secondary sf-area-toggle" aria-expanded={areaOpen} aria-controls="storefront-area-form" onClick={() => { setAreaDraft(area); setAreaOpen(!areaOpen); }}><MapPin size={15} aria-hidden />{area ? "Change shopping area" : "Set your location"}</button>
+        {areaOpen && <form id="storefront-area-form" className="sf-area-form" onSubmit={(event) => { event.preventDefault(); const next = areaDraft.trim(); if (!next) return; setProfile({ city: next, location: null }); setAreaOpen(false); }}>
+          <label htmlFor="storefront-area">City or area</label><div><input id="storefront-area" className="input-field" value={areaDraft} onChange={(event) => setAreaDraft(event.target.value)} maxLength={120} required placeholder="Enter your city or area" /><button className="action-primary" type="submit">Save area</button></div>
+        </form>}
+        <p role="status">{area ? `Shopping for ${area}. ` : "Browse from any area. "}Your local branch, prices and availability need confirmation.</p>
+      </div>}
       {merchant.proposalOnly && <details className="sf-notice"><summary><span><strong>{PILOT_PROPOSAL_TAG}</strong><span>Prices and availability need merchant confirmation.</span></span><ChevronDown size={17} aria-hidden /></summary><p>{PILOT_PROPOSAL_STOREFRONT}</p></details>}
-      <label className="sf-search"><Search size={19} aria-hidden /><span className="sr-only">Search {merchant.businessName}</span><input ref={searchRef} type="search" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE_SIZE); }} placeholder="Search this store" />{query && <button type="button" aria-label="Clear search" onClick={() => clearSearch()}><X size={18} aria-hidden /></button>}</label>
+      <label className="sf-search"><Search size={19} aria-hidden /><span className="sr-only">Search {displayName}</span><input ref={searchRef} type="search" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE_SIZE); }} placeholder="Search this store" />{query && <button type="button" aria-label="Clear search" onClick={() => clearSearch()}><X size={18} aria-hidden /></button>}</label>
       {!merchant.proposalOnly && <div><div className="fulfilment-toggle" role="group" aria-label="How would you like your order"><button type="button" aria-pressed={fulfillment === "delivery"} onClick={() => setFulfillment("delivery")}>Delivery</button><button type="button" aria-pressed={fulfillment === "collection"} onClick={() => setFulfillment("collection")}>Collection</button></div><p className="storefront-fee">{fulfillment === "delivery" ? "Delivery fee and arrival time are calculated from your address at review." : "Collect from the merchant. Confirm their hours before you travel."}</p></div>}
     </header>
     {!!aisles.length && <nav className="sf-aisles" aria-label="Shop by aisle">{["All", ...aisles].map((aisle) => { const Icon = aisleIcons[aisle] ?? Package; const count = aisle === "All" ? searched.length : searched.filter((p) => aisleOf(p.aisle) === aisle).length; return <button type="button" key={aisle} aria-pressed={selectedAisle === aisle} onClick={() => { setSelectedAisle(aisle); setLimit(PAGE_SIZE); }}><Icon size={18} aria-hidden /><span>{aisle}</span><small>{count}</small></button>; })}</nav>}
