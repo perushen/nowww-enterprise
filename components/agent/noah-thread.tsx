@@ -1,4 +1,5 @@
 "use client";
+import { NoahMemoryControls } from "./noah-memory-controls";
 import { NoahMemorySuggestion } from "./noah-memory-suggestion";
 import { useState } from "react";
 import Link from "next/link";
@@ -10,6 +11,8 @@ import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
 import { actionHref } from "@/lib/noah-links";
 import type { SafetyResponse } from "@/lib/safety";
 import type { NoahMessage } from "@/components/agent/use-noah";
+import { NoahResearchCards, NoahTaskSummary } from "./noah-response-cards";
+import styles from "./noah-conversation.module.css";
 
 /**
  * The conversation itself, rendered the same way wherever Noah appears.
@@ -102,16 +105,18 @@ export function NoahThread({
   loading,
   thinking,
   error,
+  notice = "",
   onRetry,
 }: {
   messages: NoahMessage[];
   loading: boolean;
   thinking: string;
   error: string;
+  notice?: string;
   onRetry: () => void;
 }) {
   return (
-    <>
+    <div className={styles.thread}>
       {messages.map((message, index) => (
         <div className={"message message-" + message.role} key={index} data-noah-message>
           <span className="message-label">{message.role === "user" ? "YOU" : "NOAH"}</span>
@@ -125,6 +130,8 @@ export function NoahThread({
             </details>
           )}
           <ReadableReply content={message.content} urgent={message.role === "user" || !!message.safety} />
+          {message.research && <NoahResearchCards research={message.research} />}
+          {message.taskState && <NoahTaskSummary task={message.taskState} />}
           {message.plan && <>
             {message.plan.stores.some(store => store.proposalOnly) && <p role="note" className="meal-plan-note">Pilot — merchant participation and prices are not confirmed. Ordering is unavailable for pilot stores.</p>}
             {message.plan.missing.some(item => !item.optional) && <p role="note" className="meal-plan-note">{message.plan.missing.filter(item => !item.optional).length} required items could not be matched. Review what’s missing before ordering.</p>}
@@ -150,6 +157,7 @@ export function NoahThread({
           )}
         </div>
       ))}
+      {messages.some(message => message.role === "agent" && /\b(?:optional memory|saved preference|memory controls)\b/i.test(message.content)) && <NoahMemoryControls />}
       <CommerceBasket products={messages.flatMap((m) => m.products || [])} />
       {loading && (
         <div className="noah-thinking" role="status" aria-live="polite">
@@ -164,7 +172,8 @@ export function NoahThread({
           <Link href="/explore">Browse instead</Link>
         </div>
       )}
-    </>
+      {notice && <div className={styles.notice} role="status"><p>{notice}</p><button type="button" onClick={onRetry} disabled={loading}><RotateCcw size={15} aria-hidden />Retry this message</button></div>}
+    </div>
   );
 }
 

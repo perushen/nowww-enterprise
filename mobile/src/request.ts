@@ -14,7 +14,7 @@ import { awaitWithSignal, requestSignal, throwIfCancelled } from "./request-sign
  */
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public readonly code?: string) {
     super(message);
     this.name = "ApiError";
   }
@@ -111,7 +111,8 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
         payload && typeof payload === "object" && "error" in payload
           ? String((payload as { error: unknown }).error)
           : `Request failed (${res.status})`;
-      throw new ApiError(res.status, message);
+      const code = payload && typeof payload === "object" && "code" in payload && typeof payload.code === "string" ? payload.code : undefined;
+      throw new ApiError(res.status, message, code);
     }
     return payload as T;
   } finally {

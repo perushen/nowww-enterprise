@@ -18,6 +18,7 @@ const require = createRequire(resolve(mobile, "package.json"));
 const output = resolve(mobile, "../coverage/native-ride-browser");
 const shared = `
 const f = window.fixture;
+export class ApiError extends Error { constructor(status, message, code) { super(message); this.status = status; this.code = code; } }
 export default { expoConfig: { extra: { apiUrl: "http://127.0.0.1:59999" } } };
 export const router = { push: (value) => f.navigation.push(value) };
 export function useLocalSearchParams() { return {}; }
@@ -26,6 +27,7 @@ export async function currentSession() {
   if (window.holdSession) await new Promise(resolve => { f.releaseSession = resolve; });
   return { user: { id: f.account } };
 }
+export async function accessToken() { return "synthetic-" + f.account; }
 export const supabase = { auth: { onAuthStateChange(callback) {
   f.accountListeners.push(callback);
   return { data: { subscription: { unsubscribe() { f.accountListeners = f.accountListeners.filter(x => x !== callback); } } } };
@@ -88,7 +90,7 @@ const result = await build({
         resolveDir: dirname(args.path), loader: "tsx",
       }));
     }
-    build.onResolve({ filter: /^(expo-router|expo-location|expo-constants)$|^\.\.\/src\/session$|^\.\/request$/ }, args => ({ path: args.path, namespace: "synthetic" }));
+    build.onResolve({ filter: /^(expo-router|expo-location|expo-constants)$|^(?:\.\.\/src|\.)\/session$|^\.\/request$/ }, args => ({ path: args.path, namespace: "synthetic" }));
     build.onLoad({ filter: /.*/, namespace: "synthetic" }, () => ({ contents: `import React from "react";\n${shared}`, resolveDir: mobile, loader: "js" }));
   } }],
 });

@@ -5,8 +5,11 @@ import { useRotatingSuggestion } from "@/components/agent/use-rotating-suggestio
 import { useNoah } from "@/components/agent/use-noah";
 import { useNoahScroll } from "@/components/agent/use-noah-scroll";
 import { NoahThread } from "@/components/agent/noah-thread";
+import { NoahSendControl } from "@/components/agent/noah-composer-controls";
+import { useNoahComposer } from "@/components/agent/use-noah-composer";
+import styles from "@/components/agent/noah-conversation.module.css";
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowRight, ArrowUpRight, ShoppingBag, Car, Package, Heart, MapPin, Crosshair, CornerDownLeft, Check, Store, Route, Plus, ChevronDown } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
 import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
@@ -32,12 +35,23 @@ const serverKey = () => "";
 
 export function IntentHome() {
   const [intent, setIntent] = useState("");
+  const inputRef = useNoahComposer(intent);
   const [composerFocused, setComposerFocused] = useState(false);
   const [location, setLocation] = useState("");
   const [locationOpen, setLocationOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locateNote, setLocateNote] = useState("");
   const [saved, setSaved] = useState(false);
+  const locationGeneration = useRef(0);
+  useEffect(() => {
+    const unsubscribe = useSession.subscribe((next, previous) => {
+      if (next.userId === previous.userId) return;
+      locationGeneration.current++;
+      setIntent(""); setLocation(""); setLocationOpen(false); setLocating(false); setLocateNote(""); setSaved(false);
+    });
+    const retire = () => { locationGeneration.current++; };
+    return () => { retire(); unsubscribe(); };
+  }, []);
   const setProfile = useSession((s) => s.setProfile);
   const city = useSession((s) => s.city);
   const noah = useNoah({ city: city || undefined });
@@ -48,27 +62,32 @@ export function IntentHome() {
   const workspace = useRef<HTMLDivElement>(null);
   const { scrollRef, onScroll, unread, latest } = useNoahScroll(noah.messages);
 
+  // Reveal the rendered conversation once. Further replies and expanding cards
+  // stay inside it and never move the page away from the reader.
+  useLayoutEffect(() => {
+    if (!working) return;
+    const mobile = matchMedia("(max-width: 767px)").matches;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    workspace.current?.scrollIntoView({ block: mobile ? "start" : "nearest", behavior: reduce ? "instant" : "smooth" });
+  }, [working]);
+
   function start(value: string) {
     const text = value.trim();
-    if (!text) return;
+    if (!text || noah.loading) return;
     setIntent("");
     void noah.send(text);
-    // The page stays where it is. The panel the person typed into becomes the
-    // conversation; it is only brought fully into view if it had scrolled away.
-    const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    workspace.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "instant" : "smooth" });
   }
 
   return <AppShell><main id="main-content" className="home-content container-app">
     <div className="home-utility"><span className="eyebrow"><span className="tiny-mark" /> {moment ? moment.greeting.toUpperCase() : "YOUR EVERYDAY, REIMAGINED"}</span><button className="location-button" onClick={() => setLocationOpen(!locationOpen)} aria-expanded={locationOpen} aria-controls="home-location-panel"><MapPin size={16} aria-hidden />{saved ? location : city || "Set your location"}<ChevronDown size={15} aria-hidden /></button></div>
-    {locationOpen && <form id="home-location-panel" className="location-sheet surface-panel" onSubmit={(e) => { e.preventDefault(); if (location.trim()) { setProfile({ city: location.trim() }); setSaved(true); setLocationOpen(false); } }}><label htmlFor="home-location">Where should we look?</label><div className="flex gap-2"><input className="input-field" id="home-location" value={location} onChange={(e) => setLocation(e.target.value)} required placeholder="Enter a city or area" /><button className="action-primary">Save</button></div><button type="button" className="location-chip mt-3" disabled={locating} onClick={() => { setLocating(true); setLocateNote(""); void locateDevice().then(found => { setLocation(found.area || found.address); setProfile({ location: { lat: found.lat, lng: found.lng, label: found.area || found.address } }); setLocateNote(found.area ? "" : "We could not name your area, so the full address is shown. Edit it if you prefer."); }).catch(e => setLocateNote(e instanceof LocateError ? e.message : locateMessage("unavailable"))).finally(() => setLocating(false)); }}><Crosshair size={13} aria-hidden />{locating ? "Locating…" : "Use my location"}</button>{locateNote && <p role="status" className="text-sm text-muted">{locateNote}</p>}<p className="text-sm text-muted">We use this to show the stores that can deliver to you.</p></form>}
+    {locationOpen && <form id="home-location-panel" className="location-sheet surface-panel" onSubmit={(e) => { e.preventDefault(); if (location.trim()) { setProfile({ city: location.trim() }); setSaved(true); setLocationOpen(false); } }}><label htmlFor="home-location">Where should we look?</label><div className="flex gap-2"><input className="input-field" id="home-location" value={location} onChange={(e) => setLocation(e.target.value)} required placeholder="Enter a city or area" /><button className="action-primary">Save</button></div><button type="button" className="location-chip mt-3" disabled={locating} onClick={() => { const request = ++locationGeneration.current; const owner = useSession.getState().userId; const current = () => request === locationGeneration.current && owner === useSession.getState().userId; setLocating(true); setLocateNote(""); void locateDevice().then(found => { if (!current()) return; setLocation(found.area || found.address); setProfile({ location: { lat: found.lat, lng: found.lng, label: found.area || found.address } }); setLocateNote(found.area ? "" : "We could not name your area, so the full address is shown. Edit it if you prefer."); }).catch(e => { if (current()) setLocateNote(e instanceof LocateError ? e.message : locateMessage("unavailable")); }).finally(() => { if (current()) setLocating(false); }); }}><Crosshair size={13} aria-hidden />{locating ? "Locating…" : "Use my location"}</button>{locateNote && <p role="status" className="text-sm text-muted">{locateNote}</p>}<p className="text-sm text-muted">We use this to show the stores that can deliver to you.</p></form>}
 
     <section className={"home-heading fade-up" + (working ? " is-working" : "")}><h1>What do you need<br /><span>done?</span></h1><p>Anything. Anytime. Anywhere. <br />You bring the need. Noah brings the solution.</p></section>
 
     <ActiveOrder />
 
     <section className={"intent-layout fade-up-delay" + (working ? " is-working" : "")} aria-label="Plan with Noah">
-      <div className={"intent-panel" + (working ? " is-working" : "")} ref={workspace}>
+      <div className={"intent-panel" + (working ? " is-working " + styles.homeWorkspace : "")} ref={workspace}>
         <div className="intent-panel-top">
           <div className="agent-identity"><span className="noah-symbol"><NoahMark size={24} strokeWidth={1.5} /></span><div><strong>{working ? "Noah" : "Meet Noah"}</strong><span>{working ? "Working on it with you" : "Your personal planning assistant"}</span></div></div>
           {working
@@ -77,17 +96,17 @@ export function IntentHome() {
         </div>
 
         {working && (
-          <div className="intent-thread" style={{ maxHeight: "min(55dvh, 560px)", overflowY: "auto" }} ref={scrollRef} onScroll={onScroll} tabIndex={0} role="log" aria-live="polite" aria-label="Conversation with Noah">
-            <NoahThread messages={noah.messages} loading={noah.loading} thinking={noah.thinking} error={noah.error} onRetry={noah.retry} />
+          <div className="intent-thread" style={{ maxHeight: "min(55dvh, 560px)", overflowY: "auto" }} ref={scrollRef} onScroll={onScroll} tabIndex={0} role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversation with Noah">
+            <NoahThread messages={noah.messages} loading={noah.loading} thinking={noah.thinking} error={noah.error} notice={noah.notice} onRetry={noah.retry} />
 
           </div>
         )}
 
-        {unread && <button type="button" className="action-secondary" onClick={latest}>Read Noah’s latest reply</button>}
-        <form onSubmit={(e) => { e.preventDefault(); start(intent); }} className="intent-composer">
+        {unread && <button type="button" className={styles.latest} onClick={latest}>Read Noah’s latest reply</button>}
+        <form onSubmit={(e) => { e.preventDefault(); start(intent); }} className={"intent-composer " + styles.composer}>
           <label htmlFor="home-intent" className="sr-only">{working ? "Reply to Noah" : "Tell Noah what you need"}</label>
-          <textarea id="home-intent" rows={working ? 1 : 2} placeholder={working ? "Add a detail or ask something else" : suggestion} onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)} value={intent} onChange={(e) => setIntent(e.target.value)} maxLength={2000} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); start(intent); } }} />
-          <div className="composer-actions"><span><Check size={15} /> Nothing is ordered until you approve it</span><button aria-label={working ? "Send" : "Start planning with Noah"} className="send-button" disabled={!intent.trim() || noah.loading}><ArrowUpRight size={22} /></button></div>
+          <textarea ref={inputRef} id="home-intent" rows={working ? 1 : 2} placeholder={working ? "Add a detail or ask something else" : suggestion} onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)} value={intent} onChange={(e) => setIntent(e.target.value)} maxLength={2000} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); start(intent); } }} />
+          <div className="composer-actions"><span><Check size={15} /> Nothing is ordered until you approve it</span><NoahSendControl loading={noah.loading} disabled={!intent.trim()} onStop={noah.stop} label={working ? "Send message" : "Start planning with Noah"} /></div>
         </form>
         {!working && <div className="intent-caption"><span><Check size={14} /> Review before taking action</span><span className="keyboard-hint"><CornerDownLeft size={12} /> to start</span></div>}
       </div>

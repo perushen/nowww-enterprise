@@ -1,0 +1,185 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "osKeyboardVerified": false,
+  "startedAt": "2026-10-16T05:08:22.974Z",
+  "finishedAt": "2026-10-16T05:08:42.541Z",
+  "sourceManifest": {
+    "components/agent/agent-order.tsx": "a83871d507cc2fd9c42e2d474c300250193f72342bda0477f945c575d2c6bec1",
+    "components/home/intent-home.tsx": "3c14af2633335ca3f25cc49fe544afa9735baa7e53f7b5cbad9a6607c95751b9",
+    "components/agent/use-noah.ts": "09c4a06f748de46dd164e058527aa0d4937ad8f7a810aea833093513aa4624a6",
+    "lib/noah/privacy.ts": "1dbae14efbefcff0977a6b1c6885dbb5c0bfa3cacff70b5ace9049e367a77165",
+    "lib/noah-context.ts": "e3bdf066a056ed2ad4f6404187728361d0cc83f6ebf33d67357ce83492c2edca",
+    "components/agent/use-noah-scroll.ts": "05b3c1a8de9c213ed3b43c304cef192c65c9f0b4c1e5c183596c0a0328fc4cdc",
+    "components/agent/use-noah-composer.ts": "4517da3c6e4ffe8e4cd92fc639b4f8095a93b3d38d8af23391e2058d93c6f95b",
+    "components/agent/noah-thread.tsx": "52ff68d0ee51d471135c306b2a14986ffd5e0f60d1d9dc5e9e65197ce464c4e7",
+    "components/agent/noah-memory-controls.tsx": "a8472f7ee98647549e223bb023f3e175c23060e7146f979aee9e4007aed94dd9",
+    "components/agent/noah-customer-profile.tsx": "e1021a309d40e102a3972996fa80939d7de46035e97ee8840073121816105dfb",
+    "components/agent/noah-response-cards.tsx": "39f74ac63ff7c3a1eed7e4b496c66cf130db1ab43b4ddfa3f5b6544bfc3e1c44",
+    "components/agent/noah-composer-controls.tsx": "c34ff50ed04976149e82a68cb50d18d71b56614786a9c62573a832939796e251",
+    "components/agent/noah-conversation.module.css": "a388bf35da9d7adbfa8ab36b73be58a0cc9e0d2f2127a56de36923aaea3b35d4",
+    "components/agent/commerce-basket.tsx": "0c7223a2e3bc4572164cc662121cfe79379e9a94d7ebead29384c3f87cda21c6",
+    "scripts/verify-noah-conversation-browser.mjs": "ca9462826a27b58e3c288417ce697a3259e2540994561cb275ea92116edbf589"
+  },
+  "expectedChecks": 14,
+  "complete": true,
+  "results": [
+    {
+      "test": "research, sources, keyboard details, scroll preservation, viewport",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "research, sources, keyboard details, scroll preservation, viewport",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "research, sources, keyboard details, scroll preservation, viewport",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "research, sources, keyboard details, scroll preservation, viewport",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "home conversation parity, theme, pending draft preservation and stop",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "home conversation parity, theme, pending draft preservation and stop",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "home conversation parity, theme, pending draft preservation and stop",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "home conversation parity, theme, pending draft preservation and stop",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "pending send preserves draft, stop, safe retry, late reply ignored",
+      "passed": true
+    },
+    {
+      "test": "connection failure recovery without duplicate user turn",
+      "passed": true
+    },
+    {
+      "test": "PAN and credential redaction before display, history and transport; structured numeric SKU identifiers retained",
+      "passed": true
+    },
+    {
+      "test": "Memory reply exposes existing consent/edit/delete controls without a chat-authorized write",
+      "passed": true
+    },
+    {
+      "test": "Offline safety uses the raw request before redaction and makes no conversation/model request",
+      "passed": true
+    },
+    {
+      "test": "Long conversation sends only the latest24 bounded user turns under the64KiB request cap",
+      "passed": true
+    }
+  ],
+  "runtime": {
+    "serverMode": "next start (production)",
+    "baseURL": "http://127.0.0.1:3023",
+    "commit": "c512b1d92d4e8c88c6d878f9f68b1a08836ef44e",
+    "buildId": "4eWsQj7kL5IzRNGtvCWU9",
+    "sourceManifestMatched": true
+  },
+  "screenshots": [
+    {
+      "file": "01-research-1280-dark.png",
+      "sha256": "1266a4962b5360e4c80331195b1f5e2661fd4d22c4b557a1e3ddd37133e84579"
+    },
+    {
+      "file": "01-research-1280-light.png",
+      "sha256": "ba55901b58a59bb09630c280c38dd5c409bf6b8a010ee104d27bd9e08a74b388"
+    },
+    {
+      "file": "01-research-390-dark.png",
+      "sha256": "aab4ec92610709c4ada10c00d3085892e163c42c6a53e1c02e8d93e071317cad"
+    },
+    {
+      "file": "01-research-390-light.png",
+      "sha256": "e004ffcf235dffb2b403c52b8aa03d2309cc8189784e123a898f34631549c173"
+    },
+    {
+      "file": "01a-sources-1280-dark.png",
+      "sha256": "f977ba1cfdfa66b1657484553e5894572dd1f72e08edea2315382cad3d3fade2"
+    },
+    {
+      "file": "01a-sources-1280-light.png",
+      "sha256": "6948e81efacb474244c772eda57229a0af802fe96d5233000f1196d6b33ade0b"
+    },
+    {
+      "file": "01a-sources-390-dark.png",
+      "sha256": "6387aa785821bf65d79119652de60220d1d5bdde63769b13ff7f8aaf02af95b9"
+    },
+    {
+      "file": "01a-sources-390-light.png",
+      "sha256": "64459ad34edb40b9a58ad1614fe65344b5f7c16d00fb7885f4f4a8c6d0c70260"
+    },
+    {
+      "file": "02-short-viewport-1280-dark.png",
+      "sha256": "c79dbca3b381cf1f54de11e07418f1a8a907be8187da1c49286a0453ccae80aa"
+    },
+    {
+      "file": "02-short-viewport-1280-light.png",
+      "sha256": "6151d47ba5ac7f28166baa3779c2ac63c081dfed2ac3489416d924010dd7f5b6"
+    },
+    {
+      "file": "02-short-viewport-390-dark.png",
+      "sha256": "b38abd3864948c7ba736e6ea3f9d18f3f93442cd4cc230cce9e185d0f1ebdf00"
+    },
+    {
+      "file": "02-short-viewport-390-light.png",
+      "sha256": "c805c30795fb1278152df205a4319db0042b6c2fbee0eff8161ec7f1186efda6"
+    },
+    {
+      "file": "03-home-1280-dark.png",
+      "sha256": "a17d8b8e6d9b6e9eb41fb1eed9a2c95a50133847492b6965b07159c720ca6fa0"
+    },
+    {
+      "file": "03-home-1280-light.png",
+      "sha256": "dc521991332a4aeaa9bc010ef982ea558cab52985068f4314df483575ac69eab"
+    },
+    {
+      "file": "03-home-390-dark.png",
+      "sha256": "a2205910d5e5c2d7452807e6b0a25a5920ea6b8f60efecabbd3abf0edceee2bd"
+    },
+    {
+      "file": "03-home-390-light.png",
+      "sha256": "9c3d550fe1dda12c0397d5890986c11400ba9c1eff2ace7c2d7cb9598c24de73"
+    },
+    {
+      "file": "03a-home-short-390-dark.png",
+      "sha256": "5df426cb80171bc1793ddccc8d19dc1ebf1453c95be741d88354af8277047ab0"
+    },
+    {
+      "file": "03a-home-short-390-light.png",
+      "sha256": "e3fb038c0bb32933727d5081dee73fd1c6bd34ac724550471218269789594d04"
+    },
+    {
+      "file": "04-recovered-390-dark.png",
+      "sha256": "eac63766ce2cdc12cddbe5a6902d6748c9f057a7aab603d28d7ad83a09eca5e5"
+    }
+  ]
+}

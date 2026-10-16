@@ -212,6 +212,20 @@ export async function confirmQuote(quote: CommerceQuote) {
       skipDuplicates: true,
     });
     return booking;
+  }).catch(async (error: unknown) => {
+    // Prisma can emulate an upsert with SELECT then INSERT (notably with an
+    // empty update). PostgreSQL then rejects a concurrent loser with P2002.
+    // The winner committed both the booking and immutable lines atomically;
+    // recover that exact order instead of misreporting a failed confirmation.
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      const winner = await prisma.booking.findUnique({ where: { id } });
+      if (winner) {
+        if (winner.userId !== quote.userId) throw new CommerceError("Order unavailable");
+        if (["CANCELLED", "COMPLETED"].includes(winner.status)) throw new CommerceError("Order is closed");
+        return winner;
+      }
+    }
+    throw error;
   });
 
   await recordBookingEvent({

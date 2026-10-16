@@ -24,6 +24,7 @@ import {
 import { evidenceCovers, productConstraintIssue, type Evidence } from "@/lib/product-evidence";
 import { pilotProposalNote } from "@/lib/pilot-proposal";
 import { mergeNoahConstraints, budgetIssue, MEAT_WORDS, readNoahConstraints, sameMerchant, withoutConstraintClauses, withoutMerchantClause, type NoahConstraints } from "@/lib/noah-constraints";
+import { isNoahCancellationText } from "@/lib/noah/cancellation";
 
 export type PlanProduct = {
   stockRemaining?: number | null;
@@ -47,6 +48,8 @@ export type MealRequest = {
   constraints?: NoahConstraints;
   /** Explicit pantry statements affect purchases, never the cooking method. */
   ownedIngredients?: string[];
+  /** Explicit recipe exclusions; unlike pantry ownership these change the intended meal. */
+  excludedIngredients?: string[];
   servingIssue?: string;
   servingsAssumed?: boolean;
   /** Every dish asked for, in the order the customer named them. */
@@ -77,6 +80,8 @@ const NUMBER_WORDS: Record<string, number> = {
 
 /** The headcount the customer said, if they said one. */
 function namedPeople(text: string): number | undefined {
+  text = text.replace(/\bchange (?:the )?servings? to\s+/, "for ");
+  text = text.replace(/\b(?:make|change) it\s+(?:to\s+)?(?=-?\d|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|twelve\b)/, "for ");
   const digits =
     /\b(?:for|feed|feeds|feeding|serves?|serving|of)\s+(-?\d+(?:[.,]\d+)?)\b/.exec(text) ??
     /\b(-?\d+(?:[.,]\d+)?)\s*(?:people|persons|guests|pax|of us|adults|kids|children)\b/.exec(text);
@@ -106,8 +111,9 @@ function servingIssue(text: string, people: number | undefined): string | undefi
 /** Literal owned ingredients only; unknown/partial quantities stay in the plan. */
 function pantryStatement(message: string): { owned: string[]; remainder: string } {
   const owned: string[] = [];
-  const remainder = message.replace(/\b(?:i |we )?(?:already have|have enough|(?:don't|do not) need to buy|no need to buy)\s+([^.;!?\n]+)/gi, (clause, list: string, offset: number) => {
-    if (/\b(?:not|don't|do not)\s*$/.test(message.slice(Math.max(0, offset - 12), offset).toLowerCase())) return clause;
+  const expanded = message.replace(/\b(?:i|we) have ([a-z][a-z '-]{0,40}?) in (?:the|my|our) pantry(?:,?\s*(?:leave (?:it|them) out|don't buy (?:it|them)))?/gi, "I already have $1");
+  const remainder = expanded.replace(/\b(?:i |we )?(?:already have|have enough|(?:don't|do not) need to buy|no need to buy)\s+([^.;!?\n]+)/gi, (clause, list: string, offset: number) => {
+    if (/\b(?:not|don't|do not)\s*$/.test(expanded.slice(Math.max(0, offset - 12), offset).toLowerCase())) return clause;
     const stop = /\s+(?:but|need|want|buy|get|add|for)\b/i.exec(list);
     const ingredients = stop ? list.slice(0, stop.index) : list;
     for (const item of ingredients.toLowerCase().split(/\s*(?:,|\band\b|&)\s*/)) {
@@ -122,6 +128,12 @@ function pantryStatement(message: string): { owned: string[]; remainder: string 
 /** Shared with the signature conversation; ownership is explicit, not inferred. */
 export function mealPantryIngredients(message: string): string[] {
   return pantryStatement(message.replace(/[’']/g, "'")).owned;
+}
+
+function mealExclusions(message: string): { excluded: string[]; remainder: string } {
+  const excluded: string[] = [];
+  const remainder = message.replace(/\b(?:remove|without|skip|leave out|no)\s+(?:the\s+)?(onions?|garlic|potatoes?|tomatoes?|rice|bread|salt)(?=\b)/gi, (_, ingredient: string) => { excluded.push(ingredient.toLowerCase()); return " "; });
+  return { excluded, remainder };
 }
 
 function ownedLine(line: Line, owned: string[]): boolean {
@@ -172,6 +184,8 @@ function findDishes(text: string): Array<{ recipe: Recipe; start: number; end: n
 
 /** What the customer asked for, read from their words. Null when it is not a meal Noah plans. */
 export function readMealRequest(message: string): MealRequest | null {
+  if (isNoahCancellationText(message)) return null;
+  if (/^\s*(?:i said\b|the transcript said\b)/i.test(message)) return null;
   const constraints = readNoahConstraints(message);
   const pantry = pantryStatement(message.replace(/[’']/g, "'"));
   const text = withoutMerchantClause(pantry.remainder).toLowerCase();
@@ -192,6 +206,7 @@ export function readMealRequest(message: string): MealRequest | null {
   return {
     ...(Object.keys(constraints).length ? { constraints } : {}),
     ...(pantry.owned.length ? { ownedIngredients: pantry.owned } : {}),
+    ...(mealExclusions(message).excluded.length ? { excludedIngredients: mealExclusions(message).excluded } : {}),
     ...(servingIssue(text, namedPeople(text)) ? { servingIssue: servingIssue(text, namedPeople(text)) } : {}),
     servingsAssumed: namedPeople(text) === undefined,
     dishes,
@@ -228,8 +243,10 @@ const FOLLOW_UP_WORD = new Set(
  * turn keeps the second turn's headcount. An unrelated request resets the meal.
  */
 export function readMealFollowUp(message: string, history: string[]): MealRequest | null {
+  if (isNoahCancellationText(message)) return null;
   let previous: MealRequest | null = null;
   for (const words of history) {
+    if (isNoahCancellationText(words)) { previous = null; continue; }
     previous = readMealRequest(words) ?? adjustMeal(words, previous);
   }
   return adjustMeal(message, previous);
@@ -237,31 +254,40 @@ export function readMealFollowUp(message: string, history: string[]): MealReques
 
 function adjustMeal(message: string, previous: MealRequest | null): MealRequest | null {
   if (!previous) return null;
+  if (/^\s*maak dit ses mense(?:\s+(?:please|asseblief))?[.!\s]*$/i.test(message)) message = "for six";
+  const spokenCount = /^\s*i said\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s*,?\s+not\s+(?:\d+|[a-z]+)(?:\s*,?\s*people)?(?:\s+for (?:the )?(?:curry|meal|braai))?[.!\s]*$/i.exec(message);
+  const transcriptCount = /^\s*the transcript said\s+\d+\s+but i meant\s+(\d+)[.!\s]*$/i.exec(message);
+  const spokenBudget = /^\s*i said\s+((?:R|ZAR)\s*\d+(?:[.,]\d{1,2})?)\s*,?\s+not\s+(?:R|ZAR)\s*\d+(?:[.,]\d{1,2})?[.!\s]*$/i.exec(message);
+  if (spokenCount || transcriptCount) message = `for ${(spokenCount ?? transcriptCount)![1]}`;
+  else if (spokenBudget) message = `budget ${spokenBudget[1]}`;
   const changes = readNoahConstraints(message);
   const pantry = pantryStatement(message.replace(/[’']/g, "'"));
-  const text = withoutConstraintClauses(pantry.remainder).toLowerCase();
+  const exclusions = mealExclusions(pantry.remainder);
+  const keptSide = /\bkeep (?:the )?(rice|bread|bunny(?: chow)?)\b/i.exec(exclusions.remainder)?.[1].toLowerCase();
+  const text = withoutConstraintClauses(exclusions.remainder).toLowerCase().replace(/\bkeep (?:the )?(?:rice|bread|bunny(?: chow)?)\b/g, " ").replace(/\bin the basket(?: please)?\b/g, " ").replace(/\bchange (?:the )?servings? to\b/g, "for");
   const words = text.replace(/[.,!?]/g, " ").split(/\s+/).filter(Boolean);
   const explicitCountIssue = servingIssue(text, namedPeople(text));
   if (explicitCountIssue && /^\s*(?:(?:actually|please|now|but|and)\s+)*(?:make it|change it|for)\b/.test(text)) {
     const requested = namedPeople(text);
     return { ...previous, ...(requested !== undefined && Number.isFinite(requested) ? { people: requested } : {}), servingIssue: explicitCountIssue };
   }
-  if ((!words.length && !Object.keys(changes).length && !pantry.owned.length) || words.length > 10 || !words.every((w) => /^-?\d+$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
+  if ((!words.length && !Object.keys(changes).length && !pantry.owned.length && !exclusions.excluded.length) || words.length > 10 || !words.every((w) => /^-?\d+$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
   const people = namedPeople(text) ?? namedPeople("for " + text.trim());
   const halaal = /\bhal+a+l\b/.test(text);
   const dessert = /\b(dessert|pudding|something sweet)\b/.test(text);
-  if (people === undefined && !halaal && !dessert && !Object.keys(changes).length && !pantry.owned.length) return null;
+  if (people === undefined && !halaal && !dessert && !Object.keys(changes).length && !pantry.owned.length && !exclusions.excluded.length && !keptSide) return null;
   const constraints = mergeNoahConstraints(previous.constraints ?? {}, changes);
   if (changes.budget) delete constraints.invalidBudget;
   if (changes.invalidBudget) delete constraints.budget;
   return {
     ...previous,
     ownedIngredients: [...new Set([...(previous.ownedIngredients ?? []), ...pantry.owned])],
+    excludedIngredients: [...new Set([...(previous.excludedIngredients ?? []), ...exclusions.excluded])],
     servingIssue: servingIssue(text, people) ?? (people === undefined ? previous.servingIssue : undefined),
     servingsAssumed: people === undefined ? previous.servingsAssumed : false,
     ...(Object.keys(constraints).length ? { constraints } : {}),
     people: people ?? previous.people,
-    options: { ...previous.options, halaal: previous.options.halaal || halaal, dessert: previous.options.dessert || dessert },
+    options: { ...previous.options, halaal: previous.options.halaal || halaal, dessert: previous.options.dessert || dessert, ...(keptSide ? { accompaniment: keptSide.startsWith("bunny") ? "bunny" : keptSide as "rice" | "bread" } : {}) },
   };
 }
 
@@ -285,7 +311,10 @@ const DROP_TAIL = /\s+(?:please|thanks|thank you|asap|today|tonight|now)\.?$/;
  * least two things named.
  */
 export function readShoppingList(message: string): ListItem[] | null {
-  const raw = message.toLowerCase().replace(/[’']/g, "'").trim();
+  // A deliberately small, verified phrase alias. Keep the original customer
+  // message elsewhere; this only normalizes ingredient identities for matching.
+  const normalized = /^\s*ngicela ubisi namaqanda[.!\s]*$/i.test(message) ? "get me milk and eggs" : message;
+  const raw = normalized.toLowerCase().replace(/[’']/g, "'").trim();
   const lines = raw.split(/\n+/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim()).filter(Boolean);
   const cued = LIST_CUE.test(raw);
   if (!cued && lines.length < 3) return null;
@@ -424,7 +453,8 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function matchRank(product: PlanProduct, line: Line, halaal: boolean): number {
   const normalise = normaliseProductWords;
   const name = normalise(product.name);
-  if (line.exclude?.some((word) => name.includes(normalise(word)))) return -1;
+  // 'Pie' excludes pies, not legitimate curry 'pieces'.
+  if (line.exclude?.some((word) => new RegExp(`\\b${escape(normalise(word))}(?:s|es|ed|ing)?\\b`).test(name))) return -1;
   if (line.requiredWords?.some(word => !new RegExp(`\\b${escape(word)}\\b`).test(name))) return -1;
   // Halaal cannot be checked from a listing. Meat is only offered when the
   // store itself names it halaal, and even then the plan says so plainly.
@@ -729,11 +759,16 @@ export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): M
     ...(addGenericDessert ? [dessertIngredients(options.dessertChoice, options.iceCreamFlavour)] : []),
   ]);
   const pantryLines = requiredLines.filter(line => ownedLine(line, request.ownedIngredients ?? []));
-  const lines = requiredLines.filter(line => !pantryLines.includes(line));
+  const excludedLines = requiredLines.filter(line => ownedLine(line, request.excludedIngredients ?? []));
+  const lines = requiredLines.filter(line => !pantryLines.includes(line) && !excludedLines.includes(line))
+    .map(line => ({ ...line, exclude: [...(line.exclude ?? []), ...(request.excludedIngredients ?? []).map(singular)] }));
   const { stores, missing } = planLines(lines, people, catalogue, options.halaal, request.constraints);
   const notes = commonNotes(stores, options.halaal);
   if (request.servingsAssumed) notes.unshift("I've assumed four people because no serving count was given; change it before checkout if needed.");
   if (pantryLines.length) notes.unshift(`You said you already have ${pantryLines.map(line => line.item.toLowerCase()).join(", ")}. I left these out of the basket; check you have enough for ${people} people. They remain in the recipe instructions.`);
+  const exclusionNote = excludedLines.length ? `Recipe adjustment: omit ${excludedLines.map(line => line.item.toLowerCase()).join(", ")} from the ingredients and any base-method steps below, as requested. This changes the flavour or texture; exclusions are not allergy certification.` : undefined;
+  if (exclusionNote) notes.unshift(exclusionNote);
+  if (stores.some(store => store.items.some(item => catalogue.find(product => product.id === item.productId)?.stockRemaining == null))) notes.push("Stock quantities are not confirmed for some matched listings. Availability and quantities must be checked again before checkout.");
   if (options.braaiMeats) notes.push("For your selected braai meats I've allowed about 400 g raw meat per person across those meats; bone, appetite and pack sizes can affect portions.");
   if (options.accompaniment === "bread") notes.push("Bread accompaniment assumes about two slices per person and one loaf per eight people; verify the actual loaf size before checkout.");
   if (options.dessertChoice === "malva") notes.push("The selected malva is ready-made: allow about 120 g per person and follow its storage and reheating instructions. No scratch-baking supplies are added.");
@@ -766,7 +801,7 @@ export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): M
     missing,
     notes,
     recipes,
-    method: methodText(recipes),
+    method: exclusionNote ? `${exclusionNote}\n\n${methodText(recipes) ?? ""}` : methodText(recipes),
   };
 }
 

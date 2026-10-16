@@ -1,4 +1,8 @@
-import { publicFetch, request } from "./request";
+import { ApiError, publicFetch, request } from "./request";
+import { accessToken } from "./session";
+import { awaitWithSignal, requestSignal, throwIfCancelled } from "./request-signal";
+import { NOAH_HISTORY_LIMIT } from "../../lib/noah-context";
+import { redactNoahPrompt } from "../../lib/noah/privacy";
 import { detectSafety, safetyResponse, type SafetyResponse } from "./safety-check";
 
 export { API_BASE } from "./api-base";
@@ -446,6 +450,28 @@ export async function acknowledgeOrder(bookingId: string, action: "prepare" | "r
  * and it travels in a token, so nothing between the proposal and the
  * confirmation can change what is charged -- including Noah.
  */
+/** Read-only transport fields rendered here. Server-owned state is never sent as authority. */
+export type NoahTaskState = {
+  version: 1;
+  status: "waiting_input" | "researching" | "preparing" | "awaiting_review" | "submitting" | "confirmed" | "partially_completed" | "failed" | "cancelled";
+  summary: string;
+  unresolvedInputs: Array<{ key: string; prompt: string }>;
+  draftActions: Array<{ id: string; kind: "cart" | "ride" | "parcel" | "handoff"; title: string; reviewRequired: true; status: "needs_review" | "blocked" }>;
+};
+export type NoahResearchSource = { title: string; url: string; retrievedAt: string; asOf: string | null; uncertainty: string[] };
+export type NoahResearchCard = {
+  id: string; kind: "branch" | "public_research"; title: string; branch?: string; area?: string; text: string;
+  openingHours?: { status: "open" | "closed" | "unknown"; reason: string; timeZone: "Africa/Johannesburg"; hours?: Array<{ open: string; close: string }>; uncertainty: string[] };
+  orderEligibility: { status: "requires_review" | "unavailable" | "unknown"; reason: string };
+  sourceUrl: string | null; retrievedAt: string | null; asOf: string | null; uncertainty: string[];
+  nextAction: { label: string; url?: string };
+};
+export type NoahResearchResult = {
+  status: "needs_location" | "complete" | "partial" | "unavailable" | "cancelled";
+  kind: "open_now" | "weather" | "local" | "current"; reply: string; question?: string;
+  cards: NoahResearchCard[]; sources: NoahResearchSource[]; providerState: string; checked: boolean;
+};
+
 export type NoahPick = { productId: string; quantity: number };
 
 export type NoahProduct = {
@@ -460,6 +486,8 @@ export type NoahProduct = {
 };
 
 export type NoahProposal = {
+  taskState?: NoahTaskState;
+  research?: NoahResearchResult;
   reply: string;
   /**
    * Products Noah found, priced in cents from the store's own rows. This was
@@ -521,26 +549,55 @@ export type NoahPlan = {
 /**
  * `history` is what the customer said earlier in this conversation, oldest
  * first, so "and for 8 people" means something. Only their own words are sent;
- * the server keeps the last six and ignores anything else (app/api/agent/order).
+ * the shared bounded history contract also applies on the server.
  */
-export async function askNoah(message: string, history: string[] = []): Promise<NoahProposal> {
+export async function askNoah(message: string, history: string[] = [], signal?: AbortSignal): Promise<NoahProposal> {
+  message = redactNoahPrompt(message);
+  history = history.map(redactNoahPrompt);
+  throwIfCancelled(signal);
   const danger = detectSafety(message);
   if (danger) {
     const safety = safetyResponse(danger);
     return { reply: safety.reply, products: [], mode: "safety", safety };
   }
-  const res = await publicFetch("/api/agent/order", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, history: history.map((content) => ({ role: "user", content })) }),
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error || "Noah could not answer that");
-  return data as NoahProposal;
+  const deadline = requestSignal(signal);
+  try {
+    const token = await awaitWithSignal(accessToken(), deadline.signal);
+    throwIfCancelled(deadline.signal);
+    const res = await publicFetch("/api/agent/order", {
+      signal: deadline.signal,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ message, history: history.slice(-NOAH_HISTORY_LIMIT).map((content) => ({ role: "user", content: content.slice(0, 2000) })) }),
+    });
+    const data = await res.json().catch(() => null);
+    throwIfCancelled(deadline.signal);
+    if (!res.ok) throw new Error(data?.error || "Noah could not answer that");
+    return privateNoahProposal(data as NoahProposal);
+  } catch (error) {
+    throwIfCancelled(signal);
+    if (deadline.signal.aborted) throw new Error("Noah's response timed out. Try again when your connection is ready.");
+    throw error;
+  } finally { deadline.dispose(); }
+}
+
+/** Redact conversational fields; catalogue IDs, picks and signed quote tokens stay intact. */
+function privateNoahProposal(proposal: NoahProposal): NoahProposal {
+  const r = redactNoahPrompt;
+  return { ...proposal, reply: r(proposal.reply), knowledge: proposal.knowledge ? r(proposal.knowledge) : undefined,
+    taskState: proposal.taskState ? { ...proposal.taskState, summary: r(proposal.taskState.summary), unresolvedInputs: proposal.taskState.unresolvedInputs.map(item => ({ ...item, prompt: r(item.prompt) })), draftActions: proposal.taskState.draftActions.map(action => ({ ...action, title: r(action.title) })) } : undefined,
+    research: proposal.research ? { ...proposal.research, reply: r(proposal.research.reply), question: proposal.research.question ? r(proposal.research.question) : undefined, cards: proposal.research.cards.map(card => ({ ...card, title: r(card.title), text: r(card.text), branch: card.branch ? r(card.branch) : undefined, area: card.area ? r(card.area) : undefined, uncertainty: card.uncertainty.map(r), orderEligibility: { ...card.orderEligibility, reason: r(card.orderEligibility.reason) } })), sources: proposal.research.sources.map(source => ({ ...source, title: r(source.title), uncertainty: source.uncertainty.map(r) })) } : undefined,
+    plan: proposal.plan ? { ...proposal.plan, title: r(proposal.plan.title), notes: proposal.plan.notes.map(r), missing: proposal.plan.missing.map(item => ({ ...item, item: r(item.item), need: r(item.need), reason: r(item.reason) })), recipes: proposal.plan.recipes?.map(recipe => ({ ...recipe, title: r(recipe.title), steps: recipe.steps.map(r) })) } : undefined,
+    actions: proposal.actions?.map(action => ({ ...action, title: r(action.title), notes: action.notes ? r(action.notes) : undefined, pickupQuery: action.pickupQuery ? r(action.pickupQuery) : undefined, destinationQuery: action.destinationQuery ? r(action.destinationQuery) : undefined })),
+  };
 }
 
 export type BasketQuote = {
   token: string;
+  id?: string;
+  expiresAt?: number;
+  fulfillment?: "collection" | "delivery";
+  deliveryCents?: number;
   totalCents: number;
   merchant: string;
   items: Array<{ name: string; quantity: number; unitCents: number }>;
@@ -557,20 +614,35 @@ export async function quoteBasket(input: {
   items: NoahPick[];
   fulfillment: "delivery" | "collection";
   destination?: { address: string; lat: number; lng: number };
-}) {
+}, signal?: AbortSignal) {
   const data = await request<{
     token: string;
     quote: Omit<BasketQuote, "token">;
-  }>("/api/agent/quote", { method: "POST", body: JSON.stringify(input) });
+  }>("/api/agent/quote", { method: "POST", body: JSON.stringify(input), signal });
   return { token: data.token, ...data.quote } as BasketQuote;
 }
 
 /** Confirm exactly the basket that was priced. */
-export async function confirmBasket(token: string) {
+export async function confirmBasket(token: string, signal?: AbortSignal) {
   return request<{ bookingId: string; paymentStatus: string }>("/api/agent/confirm", {
     method: "POST",
+    signal,
     body: JSON.stringify({ token, confirmed: true }),
   });
+}
+
+/** A read of the exact original request. A 404 is not proof an in-flight write failed. */
+export async function readBasketConfirmation(quoteId: string, signal?: AbortSignal) {
+  if (!/^[a-z0-9-]{1,100}$/i.test(quoteId)) throw new Error("The original order reference is unavailable. Check your orders.");
+  const id = `noah_${quoteId}`;
+  try {
+    const data = await request<{ booking: { id: string; status: string; paymentStatus?: string } }>(`/api/bookings/${encodeURIComponent(id)}`, { signal });
+    if (data?.booking?.id !== id || !["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "COMPLETED", "CANCELLED"].includes(data.booking.status)) throw new Error("The original order status could not be verified.");
+    return data.booking;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 /** One of the signed-in person's own notifications (/api/notifications). */

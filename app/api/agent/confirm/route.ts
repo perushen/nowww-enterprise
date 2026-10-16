@@ -34,11 +34,14 @@ const _post = async (req: Request, _context: unknown, requestId: string) => {
     // As in /api/agent/quote: the customer sees only what was written for them.
     // "Catalogue changed. Review the updated prices before ordering." is a fact
     // they can act on; a Prisma connection error names our infrastructure. The
-    // 409 is kept for both so no shipped client sees a status it has not seen.
+    // Explicit precondition rejection permits a fresh review. Unknown outcomes
+    // must be distinguished so a lost acknowledgement cannot start a new order.
     if (error instanceof ValidationError) return jsonError(error.message, 400);
-    if (error instanceof CommerceError) return jsonError(error.message, 409);
+    if (error instanceof CommerceError) return jsonError(error.message, 409, { code: "confirmation_rejected" });
     logEvent("error", "agent_confirm_failed", { requestId, route: "/api/agent/confirm", reason: getErrorReason(error) });
-    return jsonError("We could not place that order. Nothing has been charged. Try again in a moment.", 409);
+    // A lost commit acknowledgement is not proof the transaction rolled back.
+    // Retain the original signed quote and look up its deterministic booking ID.
+    return jsonError("We could not verify the original order. Check your orders before starting another basket. Payment is not confirmed here.", 503, { code: "confirmation_unknown" });
   }
 }
 

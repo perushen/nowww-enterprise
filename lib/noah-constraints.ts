@@ -15,6 +15,7 @@ const UNSUPPORTED_DIETARY = /\bkosher\b/i;
 // A named store is literal evidence from the customer, not a fuzzy match to a
 // similarly named merchant. Stop before headcounts, budgets, sides or method.
 const MERCHANT = /\bfrom\s+([^,;.!?\n]+?)(?=\s+(?:for\s+(?:\d|one|two|three|four|five|six|seven|eight|nine|ten|twelve|collection|delivery|pickup)|under\b|below\b|with\b|and\b|medium\b|rice\b|please\b|only\b|today\b|tonight\b)|[,;.!?\n]|$)/i;
+const MERCHANT_SWITCH = /\b(?:use(?=\s+(?:FreshStop|Food\s*Lover|Checkers|Pick\s*n\s*Pay|Shoprite|Spar|Woolworths)\b)|switch (?:the (?:store|merchant) )?to|change (?:the )?(?:store|merchant) to)\s+([^,;.!?\n]+?)(?=\s+(?:instead|please|for|under|below|with|and)\b|[,;.!?\n]|$)/i;
 export const MEAT_WORDS = /\b(meat|mutton|lamb|beef|chicken|pork|bacon|boerewors|chops|steak|mince|sausages?|dro[eë]wors|biltong|gelatin|gelatine|fish|salmon|tuna|prawns?)\b/i;
 
 function randCents(value: string): number | null {
@@ -29,6 +30,9 @@ function randCents(value: string): number | null {
 }
 
 export function readNoahConstraints(message: string): NoahConstraints {
+  // A transcription correction names the positive amount first; the rejected
+  // amount is never a later spending instruction.
+  message = message.replace(/\b(i said\s+(?:R|ZAR)\s*[\d., ]+)\s*,?\s+not\s+(?:R|ZAR)\s*[\d., ]+/gi, "$1");
   const result: NoahConstraints = {};
   const dietary: NonNullable<NoahConstraints["dietary"]> = {};
   if (/\bhal+a+l\b/i.test(message)) dietary.halal = true;
@@ -61,7 +65,7 @@ export function readNoahConstraints(message: string): NoahConstraints {
   } else if (/\b(?:under|below|less than|at most|up to|no more than|budget(?: is| of)?|maximum(?: of)?)\s*(?:R(?=\s|\d|\b)|(?:ZAR|USD|EUR|GBP)(?=\s|\d|\b)|[$€£])/i.test(message)) {
     result.invalidBudget = true;
   }
-  const named = MERCHANT.exec(message);
+  const named = MERCHANT_SWITCH.exec(message) ?? MERCHANT.exec(message);
   if (named) {
     const name = named[1].trim().replace(/\s+/g, " ");
     const before = message.slice(Math.max(0, named.index - 45), named.index);
@@ -75,7 +79,7 @@ export function readNoahConstraints(message: string): NoahConstraints {
 
 /** A merchant named Braai must not become a second braai recipe. */
 export function withoutMerchantClause(message: string): string {
-  return message.replace(MERCHANT, " ");
+  return message.replace(MERCHANT_SWITCH, " ").replace(MERCHANT, " ");
 }
 
 export function withoutConstraintClauses(message: string): string {

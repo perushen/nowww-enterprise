@@ -1,6 +1,8 @@
 /** Both text channels carry the same bounded, user-only conversation context. */
 export const NOAH_MESSAGE_LIMIT = 2000;
-export const NOAH_HISTORY_LIMIT = 6;
+// Multi-step recipes and corrections need more context than the model's six-turn
+// prompt. Keep a separate bounded user-only history for deterministic planning.
+export const NOAH_HISTORY_LIMIT = 24;
 
 export function noahHistory(value: unknown): string[] {
   if (!Array.isArray(value)) return [];

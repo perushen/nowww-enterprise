@@ -32,5 +32,12 @@ test("the basket's pay button names the amount it is about to charge", async () 
   assert.match(basket, /`Place order and pay \$\{money\(review\.quote\.totalCents\)\}`/);
   assert.doesNotMatch(basket, /Confirm & continue to payment/);
   // Still gated on the explicit "I have reviewed" tick.
-  assert.match(basket, /disabled=\{!confirmed \|\| busy\} onClick=\{\(\)=>void checkout\(\)\}/);
+  const payButton = basket.match(/<button[^>]*disabled=\{([^}]+)\} onClick=\{\(\)=>void checkout\(\)\}/);
+  assert.ok(payButton, "The pay action must keep an explicit disabled guard");
+  assert.match(payButton[1], /!confirmed/, "Review consent is still required");
+  assert.match(payButton[1], /\bbusy\b/, "A pending submission cannot be repeated");
+  assert.match(payButton[1], /\buncertainConfirmation\b/, "An ambiguous submission must be recovered through Orders");
+  // Actual mounted-browser checks in verify-noah-account-browser.mjs also
+  // exercise consent, the displayed amount, expiry and late account responses.
+  assert.match(basket, /owner === useSession\.getState\(\)\.userId/, "A late response must remain scoped to its account");
 });
