@@ -2,7 +2,7 @@ import { getVertexClient, vertexConfigured, VERTEX_MODEL } from "@/lib/ai/vertex
 import type { GenerateContentResponse } from "@google/genai";
 import { evaluateBranchOrderEligibility, resolveOpeningHours, type BranchHoursEvidence, type BranchOrderEvidence, type BranchOrderEligibility, type OpeningHoursStatus } from "./opening-hours";
 
-export type NoahResearchKind = "open_now" | "weather" | "local" | "current";
+export type NoahResearchKind = "open_now" | "weather" | "local" | "current" | "web";
 export type NoahResearchSource = { title: string; url: string; retrievedAt: string; asOf: string | null; uncertainty: string[] };
 export type NoahResearchBranch = BranchOrderEvidence & { id: string; name: string; area?: string; url?: string; hours?: BranchHoursEvidence | null };
 export type NoahResearchCard = {
@@ -31,6 +31,9 @@ export type NoahResearchResult = {
   providerState: NoahResearchProviderState;
   /** A check is recorded only after a grounding response with supported sources. */
   checked: boolean;
+  /** Provider-owned Google Search presentation. Render only in an isolated,
+   * script-free sandbox; never insert into the application's DOM. */
+  searchSuggestionsHtml?: string;
 };
 export type NoahResearchInput = { language?: "en" | "af" | "zu"; query: string; kind: NoahResearchKind; area?: string | null; branches?: NoahResearchBranch[]; signal?: AbortSignal };
 export type NoahResearchDependencies = {
@@ -40,25 +43,28 @@ export type NoahResearchDependencies = {
   ground?: (query: string, signal: AbortSignal) => Promise<GenerateContentResponse>;
   timeoutMs?: number;
 };
-export const NOAH_RESEARCH_LIMITS = { queryChars: 280, areaChars: 80, cards: 6, sources: 6, contextChars: 3600, timeoutMs: 6000, providerCalls: 1, retries: 0, outputTokens: 1200 } as const;
+export const NOAH_RESEARCH_LIMITS = { queryChars: 280, areaChars: 80, cards: 6, sources: 6, contextChars: 3600, suggestionHtmlChars: 65536, timeoutMs: 12000, providerCalls: 1, retries: 0, outputTokens: 1200 } as const;
 
-/** No model-access setting implies authorization to incur Google Search charges.
- * All three explicit gates default off. DISPLAY_APPROVED records a deployment
- * review against Google's Search grounding display/attribution requirements.
- * Official display docs were inaccessible in this workspace (proxy HTTP 403),
- * so that external compliance review remains unresolved. Safe source links alone
- * are not evidence of compliance. Provider-rendered HTML is never returned here.
+/** Research uses the existing, operator-authorized Vertex integration. An
+ * explicit research opt-out always wins. Legacy approval flags are retained as
+ * explicit operator kill switches, rather than inventing additional approvals
+ * when unset. Google Search can carry provider charges; no separate provider or
+ * credentials are introduced. Configuration is not evidence of a sourced result.
  */
 export function noahResearchProviderState(): NoahResearchProviderState {
-  if (process.env.NOAH_PUBLIC_RESEARCH_ENABLED !== "true") return "disabled";
-  if (process.env.NOAH_PUBLIC_RESEARCH_BUDGET_APPROVED !== "true") return "budget_not_approved";
-  if (process.env.NOAH_PUBLIC_RESEARCH_DISPLAY_APPROVED !== "true") return "display_not_approved";
+  if (process.env.NOWWW_ALLOW_EXTERNAL_AI !== "true" || process.env.NOAH_PUBLIC_RESEARCH_ENABLED === "false") return "disabled";
+  if (process.env.NOAH_PUBLIC_RESEARCH_BUDGET_APPROVED === "false") return "budget_not_approved";
+  if (process.env.NOAH_PUBLIC_RESEARCH_DISPLAY_APPROVED === "false") return "display_not_approved";
   // SDK-compatible target retained from the app; deployed search access is unverified until a sourced response. Never substitute a model/provider.
   if (VERTEX_MODEL !== "gemini-2.5-flash") return "unsupported_model";
   return vertexConfigured() ? "ready" : "not_configured";
 }
 export function matchesNoahResearchRequest(message: string): NoahResearchKind | null {
   const text = message.slice(0, 2000);
+  // An explicit public-web request must not fall through to catalogue matching
+  // or a model's stale description of its browsing abilities. App catalogue,
+  // order and conversation searches remain in their own authorized workflows.
+  if (/\b(?:search\s+(?:the\s+)?(?:web|internet|net)|(?:look|search)\s+(?:it\s+)?up\s+online|(?:look|search)\s+online\s+(?:for|about)|(?:find|look)\s+(?:it\s+)?(?:on\s+)?(?:the\s+)?(?:web|internet)|google\s+(?!pay\b)(?:for\s+)?|soek\s+(?:op\s+)?(?:die\s+)?(?:web|internet)|sesha\s+(?:ku|kwi)[ -]?(?:webhu|inthanethi))\b/i.test(text)) return "web";
   if (/\b(?:open\s+(?:right\s+)?(?:now|today|tonight)|opening\s*(?:hours|times)|closed|oop\s+nou|(?:ivuliwe|okuvuliwe|ezivuliwe|evuliwe))\b|\b(?:what(?:[’']?s| is)?|which|any)\s+(?:shops?\s+|stores?\s+|branches?\s+|places?\s+)?(?:are\s+|is\s+)?open\b|\b(?:is|are)\s+.{1,80}\s+open\b|\bwhere\s+can\s+i\s+shop\s+(?:right\s+)?(?:now|today|tonight)\b|\b(?:wat|watter)\s+.{0,60}\boop\b/i.test(text)) return "open_now";
   if (/\b(weather|forecast|rain(?:ing)?|temperature|weer|isimo sezulu)\b/i.test(message)) return "weather";
   if (/\b(?:latest|current|today'?s)\s+(?:news|traffic|exchange rate|fuel price|petrol price)\b/i.test(message)) return "current";
@@ -114,16 +120,22 @@ function listingUrl(raw?: string) {
 /** Refuse private identifiers rather than sending them to a public-search provider. */
 function publicQuery(input: NoahResearchInput, area: string) {
   const text = `${input.query} ${area}`;
-  if (injection.test(text) || /[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\d ()-]{8,}\d)|\b\d{1,5}\s+[\w -]+\s+(?:street|road|avenue|drive|lane)\b|\b(?:token|password|secret|booking.?id|order.?id)\s*[:=]/i.test(text)) return null;
-  // Send only the kind, coarse chosen area and already-public branch names.
-  // Free-form conversation/history/account identifiers never become search context.
+  if (injection.test(text) || /[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\d ()-]{8,}\d)|\b\d{1,5}\s+[\w -]+\s+(?:street|road|avenue|drive|lane)\b|\b(?:token|password|secret|booking.?id|order.?id)\s*[:=]|\b(?:my|our)\s+(?:account|booking|order|payment|password|reservation)\b|[-+]?\d{1,2}\.\d{3,}\s*[,;]\s*[-+]?\d{1,3}\.\d{3,}/i.test(text)) return null;
+  // Explicit web research keeps the actual public question. Only this turn is
+  // sent: never history, account data, location pins, or private tool results.
+  if (input.kind === "web") {
+    const topic = clean(input.query, NOAH_RESEARCH_LIMITS.queryChars)
+      .replace(/^(?:please\s+)?(?:search\s+(?:the\s+)?(?:web|internet|net)|(?:look|search)\s+(?:it\s+)?up\s+online|(?:look|search)\s+online|google)\s*(?:for|about|:)?\s*/i, "");
+    return topic || null;
+  }
+  // The subject matters for current news/rates too. The privacy checks above
+  // apply before this single public turn can leave the server.
+  if (input.kind === "current") return clean(input.query, NOAH_RESEARCH_LIMITS.queryChars) || null;
+  // Local requests send only the kind, coarse chosen area and already-public
+  // branch names. Conversation/history/account identifiers are not context.
   const topic = input.kind === "open_now" ? "official branch opening hours"
     : input.kind === "weather" ? "official weather forecast"
-    : input.kind === "local" ? "public local information"
-    : /traffic/i.test(input.query) ? "current public traffic conditions"
-    : /(?:fuel|petrol)/i.test(input.query) ? "current public fuel prices"
-    : /exchange rate/i.test(input.query) ? "current public exchange rates"
-    : "latest public news";
+    : "public local information";
   const names = input.kind === "open_now" ? (input.branches ?? []).slice(0, 2).map(branch => clean(branch.name, 60)).join("; ") : "";
   if (injection.test(names)) return null;
   return clean(`${topic}${area ? ` in ${area}` : ""}${names ? `; branches: ${names}` : ""}`, NOAH_RESEARCH_LIMITS.queryChars);
@@ -138,14 +150,16 @@ async function googleGround(query: string, signal: AbortSignal): Promise<Generat
       abortSignal: signal,
       httpOptions: { timeout: NOAH_RESEARCH_LIMITS.timeoutMs, retryOptions: { attempts: 1 } },
       maxOutputTokens: NOAH_RESEARCH_LIMITS.outputTokens,
+      thinkingConfig: { thinkingBudget: 0 },
       temperature: 0,
       candidateCount: 1,
     },
   });
 }
 
-/** Structured metadata only; raw retrieved HTML/model instructions are never returned or executed. */
-export function groundedResearchCards(response: GenerateContentResponse, now: Date): { cards: NoahResearchCard[]; sources: NoahResearchSource[] } {
+/** Only source-supported text is evidence. The separate provider-owned search
+ * presentation is retained for sandboxed display, never treated as a tool. */
+export function groundedResearchCards(response: GenerateContentResponse, now: Date): { cards: NoahResearchCard[]; sources: NoahResearchSource[]; searchSuggestionsHtml?: string } {
   const metadata = response.candidates?.[0]?.groundingMetadata;
   const chunks = metadata?.groundingChunks ?? [];
   const sources: NoahResearchSource[] = [], cards: NoahResearchCard[] = [];
@@ -160,13 +174,14 @@ export function groundedResearchCards(response: GenerateContentResponse, now: Da
     const web = chunks[index].web!, url = publicUrl(web.uri)!;
     const title = clean(web.title ?? "Public source", 140);
     if (injection.test(title)) continue;
-    const uncertainty = ["Public search evidence may be incomplete or outdated; source publication time is unverified.", "This does not verify NOWWW ordering eligibility or stock."];
+    const uncertainty = ["Public search evidence may be incomplete or outdated; source publication time is unverified."];
     if (!sources.some(source => source.url === url)) sources.push({ title, url, retrievedAt: now.toISOString(), asOf: null, uncertainty });
     cards.push({ id: `research-${cards.length + 1}`, kind: "public_research", title, text, sourceUrl: url, retrievedAt: now.toISOString(), asOf: null, uncertainty, orderEligibility: { status: "unknown", reason: "A public source cannot establish NOWWW ordering eligibility." }, nextAction: { label: "View source", url } });
     remaining -= text.length;
     if (cards.length >= NOAH_RESEARCH_LIMITS.cards || sources.length >= NOAH_RESEARCH_LIMITS.sources) break;
   }
-  return { cards, sources };
+  const presentation = metadata?.searchEntryPoint?.renderedContent;
+  return { cards, sources, ...(cards.length && typeof presentation === "string" && presentation.length > 0 && presentation.length <= NOAH_RESEARCH_LIMITS.suggestionHtmlChars ? { searchSuggestionsHtml: presentation } : {}) };
 }
 function branchCard(branch: NoahResearchBranch, now: Date, language: "en" | "af" | "zu"): NoahResearchCard {
   const openingHours = resolveOpeningHours(branch.hours, now);
@@ -187,7 +202,7 @@ export async function researchNoah(input: NoahResearchInput, dependencies: NoahR
   const branchSources: NoahResearchSource[] = cards.flatMap(card => card.sourceUrl && card.retrievedAt ? [{ title: card.title, url: card.sourceUrl, retrievedAt: card.retrievedAt, asOf: card.asOf, uncertainty: card.uncertainty }] : []);
   const known = cards.filter(card => card.openingHours?.status !== "unknown").length;
   const query = publicQuery(input, area);
-  let publicResults = { cards: [] as NoahResearchCard[], sources: [] as NoahResearchSource[] };
+  let publicResults: ReturnType<typeof groundedResearchCards> = { cards: [], sources: [] };
   if (providerState === "ready" && query) {
     const controller = new AbortController();
     const aborted = () => controller.abort();
@@ -208,7 +223,7 @@ export async function researchNoah(input: NoahResearchInput, dependencies: NoahR
   const sources = [...branchSources, ...publicResults.sources].filter((source, index, items) => items.findIndex(item => item.url === source.url) === index).slice(0, NOAH_RESEARCH_LIMITS.sources);
   const checked = publicResults.sources.length > 0 || known > 0;
   const limitation = providerState === "failed" ? "Public search is temporarily unavailable."
-    : providerState === "no_sources" ? "Public search did not return usable sourced evidence."
+    : providerState === "no_sources" ? !query ? "Give me a public topic to search, without contact details, precise addresses, account references or credentials." : "Public search did not return usable sourced evidence."
     : providerState === "budget_not_approved" ? "Public search has not been authorized for this deployment."
     : providerState === "display_not_approved" ? "Public search is awaiting review of its source-attribution display requirements."
     : providerState === "not_configured" ? "Public search is not configured for this deployment."
@@ -217,7 +232,7 @@ export async function researchNoah(input: NoahResearchInput, dependencies: NoahR
   const englishReply = input.kind === "open_now"
     ? `${known ? "The branch cards show the published hours I can verify." : cards.length ? "These listings have unverified opening hours, so I can't tell which are open now." : "I don't have verified branch hours for that area yet."}${limitation ? ` ${limitation}` : ""} ${publicResults.cards.length ? "Public sources are shown separately; confirm current hours with the branch." : "Tell me a specific branch and I can help you find its official contact or listing."} Opening hours do not confirm NOWWW ordering availability.`
     : publicResults.cards.length ? "Here is the sourced public information. Check the source time and uncertainty before relying on changing details." : `${limitation || "I don't have verified current information for that question."} ${input.kind === "weather" ? "Use an official forecast for that area; I can still help plan for rain or heat." : "I can help narrow the question or explain the general background."}`;
-  return { ...base, providerState, status: publicResults.cards.length || known ? limitation ? "partial" : "complete" : cards.length ? "partial" : "unavailable", cards: allCards, sources, checked, reply: language === "en" ? englishReply : input.kind === "open_now"
+  return { ...base, providerState, ...(publicResults.searchSuggestionsHtml ? { searchSuggestionsHtml: publicResults.searchSuggestionsHtml } : {}), status: publicResults.cards.length || known ? limitation ? "partial" : "complete" : cards.length ? "partial" : "unavailable", cards: allCards, sources, checked, reply: language === "en" ? englishReply : input.kind === "open_now"
     ? `${known ? copy.known : cards.length ? copy.unknown : copy.noHours} ${copy.limitation[providerState] ?? ""} ${publicResults.cards.length ? copy.publicHours : copy.branch} ${copy.ordering}`.replace(/\s+/g, " ").trim()
     : publicResults.cards.length ? copy.sourced : `${copy.limitation[providerState] ?? copy.noCurrent} ${input.kind === "weather" ? copy.forecast : copy.background}` };
 }

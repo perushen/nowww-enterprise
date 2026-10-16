@@ -1,0 +1,302 @@
+{
+  "scope": "actual native components in RN-web; actual shared server research/task-state DTO generators; real browser platform recovery storage; synthetic auth, HTTP, router and icon adapters; native SecureStore/device/process persistence unverified; no handset/provider validation",
+  "toolchain": {
+    "node": "v22.23.3",
+    "expo": "57.0.24",
+    "reactNative": "0.86.3",
+    "react": "19.2.3"
+  },
+  "sourceHashes": {
+    "mobile/metro.config.js": "3cc15fbfff1e6c304f2c030d2c251d9c5c80908dfd919b328096b8be104e3af4",
+    "mobile/app/noah.tsx": "11f889ac0dc6bb8cb2bb851c3bf81ca4b1b0bfe640902766a2e32fe0a89f6b4d",
+    "mobile/app/index.tsx": "389b5601e3795710c0db8038b82ea1392db00608dde10e6b09b212deae2b303e",
+    "mobile/src/useNoah.ts": "c4ccf33cab07236b32e3db6bbf34a204200f4e38cb9234b2c38c81046145c3ec",
+    "mobile/src/NoahAnswer.tsx": "1c1432e85d450bca4248627a9806d29b70645c0da38d6ea7df358d2074fac907",
+    "mobile/src/api.ts": "88721951536613e5298d162c43f95209b5f36a9cb382009f05a98871b3b3041c",
+    "mobile/src/request.ts": "537b87c17d6952e8e9f1389cf2d7fd7c23be51159bcb7539cc6fab2ee4843ce5",
+    "mobile/src/noah-recovery.ts": "2244459d9d15f1d5f56eb2831514a4d36844960bdb854864d9778c83d29d318b",
+    "mobile/scripts/verify-noah-browser.mjs": "f2f4226f54116306c54992b1d877e9c3150b3e3da86e54ee14a8e9bbc56e30c4",
+    "lib/noah/research.ts": "13ae118e77cfb79feb224c5a42a6d9b58198920d430f06b053842c2a7aa1879f",
+    "lib/noah/opening-hours.ts": "0a79e0d9a044aecd9f19b6badc35645c7a6934ef90650bbdfb3b1303e4307549",
+    "lib/noah/task-state.ts": "962c18c7bf3e7858f6528963012e33c778ee71d3d91fbf22e2deffea20821e52",
+    "lib/noah/privacy.ts": "1dbae14efbefcff0977a6b1c6885dbb5c0bfa3cacff70b5ace9049e367a77165",
+    "lib/noah-context.ts": "9b181e540f4b26a464522871d037fb64592c5f736c6a191775dff8b58f07a350"
+  },
+  "requestErrorContracts": {
+    "typed409": "passed",
+    "untyped409": "passed",
+    "transport": "real loopback HTTP; actual request.ts parser; synthetic auth"
+  },
+  "results": [
+    {
+      "theme": "light",
+      "name": "a mismatched confirmation reference preserves recovery without checkout navigation",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "failed recovery cleanup keeps the marker until authoritative recovery clears it",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "recovery persistence failure blocks confirmation before any write and permits explicit retry",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "unmount and remount restore the exact unresolved request and preserve a 404 lock",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "a new document restores the unresolved lock before another basket can be priced",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "a different account cannot see an old marker and its owner recovers it on return",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "failed recovery storage reads keep actions disabled until an explicit successful check",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "typed expired-quote rejection enables a fresh explicit review without retry",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "untyped 409 confirmation stays ambiguous without another quote or write",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "shared task history retains earlier instructions beyond six turns",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "chat and task-summary privacy redaction preserves structured product IDs",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "read-only original-request recovery keeps 404 and mismatched results locked",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "account changes retire a late original-request recovery",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "focus loss retires a late original-request recovery",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "connection loss keeps the user turn recoverable without duplicates",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "home draft clears before another account can send it",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "published hours retain sources and never imply NOWWW eligibility",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "research uncertainty, task summary and signed itemized review",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "Unicode dialogue stays within the real HTTP request body limit",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "structured recipe context and editable basket quantities",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "follow-up history and account-bound authentication",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "stop retires a slow answer and retry preserves one user turn",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "account change clears composer and retires late answer",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "focus loss retires a late signed quote",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "account change during confirmation prevents checkout navigation",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "uncertain confirmation directs recovery without retrying",
+      "passed": true
+    },
+    {
+      "theme": "light",
+      "name": "long replies preserve reading position and offer a latest-message jump",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "a mismatched confirmation reference preserves recovery without checkout navigation",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "failed recovery cleanup keeps the marker until authoritative recovery clears it",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "recovery persistence failure blocks confirmation before any write and permits explicit retry",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "unmount and remount restore the exact unresolved request and preserve a 404 lock",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "a new document restores the unresolved lock before another basket can be priced",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "a different account cannot see an old marker and its owner recovers it on return",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "failed recovery storage reads keep actions disabled until an explicit successful check",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "typed expired-quote rejection enables a fresh explicit review without retry",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "untyped 409 confirmation stays ambiguous without another quote or write",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "shared task history retains earlier instructions beyond six turns",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "chat and task-summary privacy redaction preserves structured product IDs",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "read-only original-request recovery keeps 404 and mismatched results locked",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "account changes retire a late original-request recovery",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "focus loss retires a late original-request recovery",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "connection loss keeps the user turn recoverable without duplicates",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "home draft clears before another account can send it",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "published hours retain sources and never imply NOWWW eligibility",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "research uncertainty, task summary and signed itemized review",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "Unicode dialogue stays within the real HTTP request body limit",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "structured recipe context and editable basket quantities",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "follow-up history and account-bound authentication",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "stop retires a slow answer and retry preserves one user turn",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "account change clears composer and retires late answer",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "focus loss retires a late signed quote",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "account change during confirmation prevents checkout navigation",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "uncertain confirmation directs recovery without retrying",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "name": "long replies preserve reading position and offer a latest-message jump",
+      "passed": true
+    }
+  ]
+}

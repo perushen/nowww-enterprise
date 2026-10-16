@@ -112,7 +112,8 @@ test("Noah answers a person in danger before any request, so it works offline", 
   assert.match(hook.slice(check, request), /safetyResponse\(danger\)[\s\S]*return;/, "a safety message still goes on to the network");
   assert.ok(check < hook.indexOf("const value = redactNoahPrompt(rawValue)"), "local safety must inspect raw words before privacy redaction");
   assert.match(hook, /const message = redactNoahPrompt\(rawMessage\)/, "only the privacy-safe version of that request may leave the browser");
-  assert.match(hook.slice(request, request + 400), /body: JSON\.stringify\(\{\s*message,/, "the outgoing request must use the redacted message");
+  assert.match(hook.slice(0, request), /const requestBody = \{\s*message,/, "the bounded body must contain the redacted message");
+  assert.match(hook.slice(request, request + 400), /body: JSON\.stringify\(requestBody\)/, "the outgoing request must use that privacy-safe bounded body");
 
   // And the server still checks too, for the app and anything else that calls it.
   const route = readFileSync(new URL("../app/api/agent/order/route.ts", import.meta.url), "utf8");

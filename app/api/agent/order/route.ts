@@ -6,7 +6,7 @@ import { detectSafety, safetyResponse } from "@/lib/safety";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { loadCustomerProfile, mayPersonalise } from "@/lib/noah-customer-profile-store";
 import { emptyCustomerProfile, suggestProfileLearning } from "@/lib/noah-customer-profile";
-import { webNoahHistory } from "@/lib/noah-context";
+import { noahDialogue, webNoahHistory } from "@/lib/noah-context";
 import { NoahRequestError, readNoahRequest } from "@/lib/noah/request";
 import { noahOrderRead } from "@/lib/noah/order-read";
 export const runtime = "nodejs";
@@ -66,7 +66,7 @@ export async function POST(req: Request) {
   }
   const preferenceSuggestion = suggestProfileLearning(message, profile);
   if (preferenceSuggestion && /^(remember|i usually|we usually|my usual|my household|we are a household)/i.test(message) && !/\b(get|buy|order|find|plan|curry|braai)\b/i.test(message)) { const result = jsonOk({ reply: "That can help me make future suggestions more useful. Shall I remember it?", products: [], actions: [], agent: "Noah", preferenceSuggestion, needsClarification: true }); result.headers.set("Cache-Control", "no-store"); return result; }
-  const result = jsonOk({ ...await answerFromCatalogue({ message, history, area, profile,signal:req.signal,...(actor?{actor:{userId:actor.userId,role:actor.role}}:{}) }), ...(preferenceSuggestion ? { preferenceSuggestion } : {}) });
+  const result = jsonOk({ ...await answerFromCatalogue({ message, history, conversation:noahDialogue(body.conversation), area, profile,signal:req.signal,...(actor?{actor:{userId:actor.userId,role:actor.role}}:{}) }), ...(preferenceSuggestion ? { preferenceSuggestion } : {}) });
   result.headers.set("Cache-Control", "no-store");
   return result;
 }

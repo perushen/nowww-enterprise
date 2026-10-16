@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { safeNoahProposalText } from "../lib/ai/noah";
 import { noahReviewProse } from "../lib/noah/review-prose";
 
 const base = { validProducts: 0, rideActions: 0, parcelActions: 0 };
 function compose(model: { reply: string; knowledge?: string }, input: Parameters<typeof noahReviewProse>[0]) {
   const policy = noahReviewProse(input);
-  return { reply: policy.reply ?? model.reply, ...(policy.allowKnowledge && model.knowledge ? { knowledge: model.knowledge } : {}) };
+  const reply = safeNoahProposalText(model.reply) ? model.reply : "These are suggestions to review; no action has been submitted.";
+  return { reply: policy.reply ?? reply, ...(policy.allowKnowledge && model.knowledge && safeNoahProposalText(model.knowledge) ? { knowledge: model.knowledge } : {}) };
 }
 
 test("unseen transaction-success synonyms cannot appear in action or handoff responses", () => {
@@ -30,7 +32,7 @@ test("product recommendations get server review prose rather than model product 
   assert.equal(rendered.knowledge, undefined);
 });
 
-test("unknown and outcome-only knowledge never become an alternate authority channel", () => {
+test("provider outcome claims are rejected even when an ordinary conversation allows natural prose", () => {
   for (const message of ["hello", "okay then", "Your taxi is arranged", "A General has accepted your request"]) {
     const rendered = compose({ reply: "A General accepted", knowledge: "Your taxi is arranged" }, { ...base, message });
     assert.equal(rendered.knowledge, undefined);

@@ -70,6 +70,32 @@ try {
   {
     const { context, page, errors } = await openFixture();
     try {
+      let release, started, calls = 0;
+      const pending = new Promise(resolve => started = resolve);
+      await page.route("**/api/agent/order", async route => {
+        if (++calls === 2) { started(); await new Promise(resolve => release = resolve); }
+        return json(route, { reply: "Synthetic ingredient matches prepared.", products: [product], actions: [], basketIntent: "add", basketItems: [{ productId: product.id, quantity: 2 }] }).catch(() => {});
+      });
+      await page.getByLabel("Message Noah", { exact: true }).fill("Add rice to my basket");
+      await page.getByRole("button", { name: "Send message", exact: true }).click();
+      await page.getByRole("region", { name: "Recipe basket review", exact: true }).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.fixture.session().cart.map(line => [line.id, line.qty])), [[product.id, 2]]);
+      await page.getByLabel("Message Noah", { exact: true }).fill("Add more rice to my basket");
+      await page.getByRole("button", { name: "Send message", exact: true }).click();
+      await pending;
+      await switchAccount(page);
+      assert.deepEqual(await page.evaluate(() => window.fixture.session().cart), []);
+      release();
+      await page.waitForFunction(() => document.querySelectorAll("[data-noah-message]").length === 0);
+      assert.deepEqual(await page.evaluate(() => window.fixture.session().cart), [], "An old account's late answer must not stage ingredients for its replacement");
+      assert.equal(await page.getByRole("region", { name: "Recipe basket review", exact: true }).count(), 0);
+      assert.deepEqual(errors, []);
+      results.push({ test: "Canonical recipe basket clears on account switch and an old account's pending answer cannot stage more ingredients", passed: true });
+    } finally { await context.close(); }
+  }
+  {
+    const { context, page, errors } = await openFixture();
+    try {
       let release, started;
       const requested = new Promise(resolve => started = resolve);
       await page.route("**/api/agent/order", async route => { started(); await new Promise(resolve => release = resolve); await json(route, { reply: "Synthetic previous-account reply", products: [], actions: [] }).catch(() => {}); });
@@ -306,7 +332,7 @@ try {
   }
 } finally {
   await fixtures.browser.close();
-  writeFileSync(`${fixtures.output}/report.json`, JSON.stringify({ synthetic: true, liveProvidersVerified: false, actualComponents: ["AgentOrder", "IntentHome", "useNoah", "CommerceBasket", "useSession"], mockedBoundaries: ["Next shell/navigation", "device geolocation", "optional profile, active-order and Control Room widgets"], startedAt, finishedAt: new Date().toISOString(), sourceManifest, expectedChecks: 13, complete: results.length === 13, results }, null, 2));
+  writeFileSync(`${fixtures.output}/report.json`, JSON.stringify({ synthetic: true, liveProvidersVerified: false, actualComponents: ["AgentOrder", "IntentHome", "useNoah", "CommerceBasket", "useSession"], mockedBoundaries: ["Next shell/navigation", "device geolocation", "optional profile, active-order and Control Room widgets"], startedAt, finishedAt: new Date().toISOString(), sourceManifest, expectedChecks: 14, complete: results.length === 14, results }, null, 2));
 }
-assert.equal(results.length, 13);
+assert.equal(results.length, 14);
 console.log(`PASS ${results.length} mounted Noah account-isolation browser groups; evidence ${fixtures.output}`);

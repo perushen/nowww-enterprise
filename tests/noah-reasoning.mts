@@ -478,7 +478,9 @@ test("a knowledge-only answer, with nothing to pick, is still an answer", async 
 });
 
 test("weather uses the server research path and explains its specific unavailable provider", async () => {
-  await withReasoning(true, async () => {
+  const researchEnabled = process.env.NOAH_PUBLIC_RESEARCH_ENABLED;
+  process.env.NOAH_PUBLIC_RESEARCH_ENABLED = "false";
+  try { await withReasoning(true, async () => {
     reply = JSON.stringify({ reply: "I can help you get home dry with a ride.", liveInfoRequested: true, picks: [], needsClarification: false });
     const payload = await (await order.POST(req("will it rain in Durban tomorrow?"))).json();
     assert.equal(payload.model, "grounded-research");
@@ -487,7 +489,10 @@ test("weather uses the server research path and explains its specific unavailabl
     assert.match(payload.reply, /Public search is not enabled/);
     assert.match(payload.reply, /official forecast/);
     assert.deepEqual(sent, [], "fresh facts must use the research adapter, not an ungrounded model answer");
-  });
+  }); } finally {
+    if (researchEnabled === undefined) delete process.env.NOAH_PUBLIC_RESEARCH_ENABLED;
+    else process.env.NOAH_PUBLIC_RESEARCH_ENABLED = researchEnabled;
+  }
 });
 
 test("a knowledge answer is bounded, so one reply cannot become a page", async () => {
