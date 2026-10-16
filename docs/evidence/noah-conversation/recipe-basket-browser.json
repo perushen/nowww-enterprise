@@ -1,0 +1,70 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "actualBoundaries": [
+    "Next page",
+    "React conversation hook",
+    "persisted app basket"
+  ],
+  "mockedBoundaries": [
+    "AI response",
+    "auth/profile",
+    "notifications"
+  ],
+  "startedAt": "2026-10-16T18:02:37.221Z",
+  "finishedAt": "2026-10-16T18:02:43.856Z",
+  "sourceManifest": {
+    "components/agent/use-noah.ts": "15f52de638e357aee98d83c6bb809cf288feb42630e0c430b6233179c9e35594",
+    "components/agent/noah-recipe-card.tsx": "dcf3ae44808ba6410eaeca6b2f34615f51f025a4d1e78718894363146e37ab76",
+    "components/agent/noah-thread.tsx": "c2c39d4e0643489494184bbb981ea234d18c4328f85948131f94bd87233a1a7a",
+    "components/agent/noah-response-cards.tsx": "f8b7274b527b02afb4535699dddcd6bd4f80f7819cffb5d8b0f0cfad3e626596",
+    "components/agent/noah-conversation.module.css": "bdb604eb0e45b0702f84169fe5d962f0a11bd9227b42a4ed3587921f6f6df4bb",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "lib/noah-context.ts": "9b181e540f4b26a464522871d037fb64592c5f736c6a191775dff8b58f07a350",
+    "scripts/verify-noah-recipe-basket-browser.mjs": "75387c3df499fe842da1e11300628e5f26b86c84e4173264b04d968bbc57e392"
+  },
+  "expectedChecks": 8,
+  "complete": true,
+  "results": [
+    {
+      "test": "conversation → recipe for six → explicit add → canonical editable cart, no duplicate on rerender or transaction write",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "conversation → recipe for six → explicit add → canonical editable cart, no duplicate on rerender or transaction write",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "conversation → recipe for six → explicit add → canonical editable cart, no duplicate on rerender or transaction write",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "conversation → recipe for six → explicit add → canonical editable cart, no duplicate on rerender or transaction write",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "Atomic basket staging boundary: merchant",
+      "passed": true
+    },
+    {
+      "test": "Atomic basket staging boundary: proposal",
+      "passed": true
+    },
+    {
+      "test": "Atomic basket staging boundary: network_retry",
+      "passed": true
+    },
+    {
+      "test": "Provider Search suggestions visible in script-free isolated frame; public research has no irrelevant ordering notice",
+      "passed": true
+    }
+  ]
+}

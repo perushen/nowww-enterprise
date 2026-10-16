@@ -10,6 +10,8 @@
 type Suggestion = { type: string; pickupQuery?: string; destinationQuery?: string };
 
 export function actionHref(action: Suggestion) {
+  const handoffs: Record<string, string> = { OPEN_ORDERS: "/orders", OPEN_SUPPORT: "/support", OPEN_MESSAGES: "/chat", OPEN_PROFILE: "/profile", OPEN_REWARDS: "/rewards", OPEN_DRIVER: "/driver", OPEN_MERCHANT: "/merchant", OPEN_OPERATIONS: "/admin/operations" };
+  if (handoffs[action.type]) return handoffs[action.type];
   const base = action.type === "RIDE" ? "/ride" : action.type === "DELIVERY" ? "/delivery" : "/explore";
   if (base === "/explore") return base;
   const params = new URLSearchParams();

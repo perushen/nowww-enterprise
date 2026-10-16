@@ -1,10 +1,11 @@
+import { useState } from "react";
 import { View, Text, Pressable, StyleSheet, ActivityIndicator, Linking } from "react-native";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { colors, fonts } from "./theme";
 import { MealPlanView } from "./MealPlanView";
 import { PILOT_PROPOSAL_NO_ORDERS, PILOT_PROPOSAL_TAG } from "./pilot-proposal";
-import type { NoahAction, NoahProduct, NoahProposal } from "./api";
+import { API_BASE, type NoahAction, type NoahProduct, type NoahProposal } from "./api";
 import type { Noah } from "./useNoah";
 
 /** Evidence and quote times are explicit South African local time. */
@@ -28,6 +29,8 @@ function noahTime(value: string | number | null | undefined) {
  * rather than sent somewhere that cannot do it.
  */
 function openAction(action: NoahAction) {
+  const pages = { OPEN_ORDERS: "/orders", OPEN_SUPPORT: "/support", OPEN_MESSAGES: "/messages", OPEN_PROFILE: "/account", OPEN_REWARDS: "/rewards", OPEN_DRIVER: "/driver", OPEN_MERCHANT: "/merchant" } as const;
+  if (action.type in pages) { router.push(pages[action.type as keyof typeof pages]); return; }
   if (action.type === "RIDE") {
     const params: Record<string, string> = {};
     if (action.pickupQuery) params.pickup = action.pickupQuery;
@@ -53,7 +56,17 @@ const UNCONFIRMED_PRICE =
 
 export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahProposal; turn: number; noah: Noah; latest: boolean }) {
   const quote = noah.quote?.turn === turn ? noah.quote.quote : null;
-  const actions = (proposal.actions ?? []).filter((a) => ["RIDE", "GROCERY", "SHOPPING"].includes(a.type));
+  const [draftPicks, setDraftPicks] = useState(() => proposal.picks ?? []);
+  const changeQuantity = (productId: string, delta: number) => setDraftPicks(items => items.map(item => item.productId === productId ? { ...item, quantity: Math.max(0, Math.min(20, item.quantity + delta)) } : item));
+  const selectedPicks = draftPicks.filter(item => item.quantity > 0);
+  // This client has no isolated provider-presentation renderer. Keep sourced
+  // research in the web flow, where Google's supplied suggestions are displayed.
+  if (proposal.research?.searchSuggestionsHtml) return <View style={styles.summary}>
+    <Text style={styles.actionTitle}>Continue your web search</Text>
+    <Text style={styles.result}>Open Noah on the web to run this search with its full sources and Google Search suggestions.</Text>
+    <Pressable accessibilityRole="link" style={styles.source} onPress={() => void Linking.openURL(`${API_BASE}/agent`)}><Text style={styles.pickButtonText}>Open Noah on the web</Text></Pressable>
+  </View>;
+  const actions = (proposal.actions ?? []).filter((a) => ["RIDE", "GROCERY", "SHOPPING", "OPEN_ORDERS", "OPEN_SUPPORT", "OPEN_MESSAGES", "OPEN_PROFILE", "OPEN_REWARDS", "OPEN_DRIVER", "OPEN_MERCHANT"].includes(a.type));
   // Noah's picks are offered as a basket only when every one of them can be
   // ordered. A pick that is not among the listed products is left to the
   // server to judge, as it always is at quote and confirm.
@@ -65,7 +78,7 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
   return (
     <View>
       {/* A plan shows its own method, step by step, so it is not shown twice. */}
-      {proposal.knowledge && !proposal.plan?.recipes?.length ? (
+      {proposal.knowledge && !proposal.plan?.recipes?.length && !proposal.recipe ? (
         <View style={styles.knowledge}>
           <Text style={styles.knowledgeNote}>{proposal.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}</Text>
           <Text style={styles.result}>{proposal.knowledge}</Text>
@@ -73,7 +86,20 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
       ) : null}
       <Text style={styles.result}>{proposal.reply}</Text>
 
-      {latest && proposal.taskState ? (
+      {proposal.recipe ? (
+        <View style={styles.summary}>
+          <Text style={styles.actionTitle}>{proposal.recipe.title}</Text>
+          <Text style={styles.actionNotes}>Serves {proposal.recipe.servings} · Cooking guidance</Text>
+          {proposal.recipe.ingredients.map((ingredient, index) => (
+            <Text key={`ingredient-${index}`} style={styles.result}>{ingredient.amount === null ? "" : `${ingredient.amount} `}{ingredient.unit ? `${ingredient.unit} ` : ""}{ingredient.name}</Text>
+          ))}
+          {proposal.recipe.steps.map((step, index) => <Text key={`step-${index}`} style={styles.result}>{index + 1}. {step}</Text>)}
+          {proposal.recipe.missingIngredients.length ? <Text style={styles.actionNotes}>Not matched to the catalogue: {proposal.recipe.missingIngredients.join(", ")}. Check your pantry or source these separately.</Text> : null}
+          <Text style={styles.actionNotes}>Ingredient amounts are recipe guidance. Basket quantities are whole catalogue packs; review sizes, availability and prices before checkout.</Text>
+        </View>
+      ) : null}
+
+      {latest && proposal.taskState && (proposal.taskState.unresolvedInputs.length > 0 || proposal.taskState.draftActions.length > 0 || ["failed", "cancelled", "confirmed", "partially_completed"].includes(proposal.taskState.status)) ? (
         <View style={styles.summary} accessibilityLiveRegion="polite">
           <Text style={styles.cardLabel}>{({ waiting_input: "Needs your input", researching: "Research", preparing: "Preparing", awaiting_review: "Review needed", submitting: "Submitting", confirmed: "Confirmed", partially_completed: "Partly complete", failed: "Needs attention", cancelled: "Draft cancelled" })[proposal.taskState.status]}</Text>
           <Text style={styles.result}>{proposal.taskState.summary}</Text>
@@ -88,7 +114,7 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
           {card.openingHours ? <Text style={styles.hours}>Hours: {card.openingHours.status === "unknown" ? "unknown" : card.openingHours.status === "open" ? "open now" : "closed now"} · South Africa time</Text> : null}
           {card.openingHours?.hours?.length ? <Text style={styles.actionNotes}>{card.openingHours.hours.map(hours => `${hours.open}–${hours.close}`).join(", ")}</Text> : null}
           <Text style={styles.result}>{card.text}</Text>
-          <Text style={styles.actionNotes}>NOWWW ordering: {card.orderEligibility.status === "requires_review" ? "fresh quote and review required" : card.orderEligibility.status === "unavailable" ? "unavailable" : "needs validation"}. {card.orderEligibility.reason}</Text>
+          {card.kind === "branch" ? <Text style={styles.actionNotes}>NOWWW ordering: {card.orderEligibility.status === "requires_review" ? "fresh quote and review required" : card.orderEligibility.status === "unavailable" ? "unavailable" : "needs validation"}. {card.orderEligibility.reason}</Text> : null}
           <Text style={styles.actionNotes}>Retrieved: {card.retrievedAt ? noahTime(card.retrievedAt) : "not retrieved"}. Source updated: {card.asOf ? noahTime(card.asOf) : "unknown"}.</Text>
           {[...new Set([...(card.openingHours?.uncertainty ?? []), ...card.uncertainty])].map(note => <Text key={note} style={styles.actionNotes}>{note}</Text>)}
           {card.sourceUrl && /^https:\/\//i.test(card.sourceUrl) ? <Pressable accessibilityRole="link" accessibilityLabel={`Source for ${card.title}`} style={styles.source} onPress={() => void Linking.openURL(card.sourceUrl!)}><Text style={styles.pickButtonText}>View source</Text></Pressable> : null}
@@ -208,9 +234,23 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
           </Pressable>
         </>
       ) : proposal.picks?.length && picksOrderable ? (
-        <Pressable style={styles.cta} onPress={() => void noah.price(turn, proposal.picks)} disabled={noah.loading} accessibilityRole="button">
-          {noah.loading && latest ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.ctaText}>Price this basket</Text>}
-        </Pressable>
+        <View style={styles.summary}>
+          <Text style={styles.actionTitle}>Your basket draft</Text>
+          {draftPicks.map(item => (
+            <View key={item.productId} style={styles.pick}>
+              <Text style={styles.pickName}>{byId.get(item.productId)?.name ?? "Catalogue item"}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <Pressable style={styles.source} accessibilityRole="button" accessibilityLabel={`Decrease ${byId.get(item.productId)?.name ?? "item"}`} disabled={noah.loading || item.quantity === 0} onPress={() => changeQuantity(item.productId, -1)}><Text style={styles.pickButtonText}>−</Text></Pressable>
+                <Text style={styles.result}>{item.quantity}</Text>
+                <Pressable style={styles.source} accessibilityRole="button" accessibilityLabel={`Increase ${byId.get(item.productId)?.name ?? "item"}`} disabled={noah.loading || item.quantity === 20} onPress={() => changeQuantity(item.productId, 1)}><Text style={styles.pickButtonText}>+</Text></Pressable>
+              </View>
+            </View>
+          ))}
+          <Text style={styles.actionNotes}>Adjust whole packs, then review a fresh quote. No order or payment has been submitted.</Text>
+          <Pressable style={styles.cta} onPress={() => void noah.price(turn, selectedPicks)} disabled={noah.loading || !selectedPicks.length} accessibilityRole="button">
+            {noah.loading && latest ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.ctaText}>Price this basket</Text>}
+          </Pressable>
+        </View>
       ) : proposal.picks?.length ? (
         // Noah found the items, but at least one cannot be ordered: say why
         // rather than leave the basket without a button and no reason.
@@ -218,7 +258,7 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
           {proposal.picks.some((pick) => byId.get(pick.productId)?.proposalOnly) ? PILOT_PROPOSAL_NO_ORDERS : UNCONFIRMED_PRICE}
         </Text>
       ) : proposal.needsClarification && !actions.length ? (
-        <Text style={[styles.cardLabel, styles.quoteLabel]}>Tell Noah a bit more and he will put a basket together.</Text>
+        <Text style={[styles.cardLabel, styles.quoteLabel]}>Tell Noah a little more to continue.</Text>
       ) : null}
       {/* Beside the button that caused it, out of sight otherwise on a long plan. */}
       {latest && (noah.error || noah.requiresOrderCheck) ? (

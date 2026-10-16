@@ -25,6 +25,9 @@ export async function fixtureContext(browser, width, theme, role = "") {
   context.setDefaultTimeout(10_000);
   context.setDefaultNavigationTimeout(15_000);
   await context.addInitScript(({ theme, role }) => {
+    // App fixtures belong to the top document; provider attribution frames
+    // deliberately have an opaque sandbox origin and cannot access storage.
+    if (window !== window.top) return;
     if (!localStorage.getItem("nowww-theme")) localStorage.setItem("nowww-theme", theme);
     if (role) localStorage.setItem("nowww-session-v2", JSON.stringify({ state: {
       userId: "synthetic-browser-" + role.toLowerCase(), name: "Synthetic pilot participant", email: "pilot@example.test", role, onboarded: true, cart: [],

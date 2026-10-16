@@ -30,7 +30,7 @@ export async function readNoahRequest(req: Request): Promise<Record<string, unkn
   catch { throw new NoahRequestError("Send valid JSON.", 400); }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new NoahRequestError("Send a JSON object.", 400);
   // Task, research adapters, role and action authorization are server-owned.
-  const allowed = new Set(["message", "history", "location", "area"]);
+  const allowed = new Set(["message", "history", "conversation", "location", "area"]);
   if (Object.keys(parsed).some(key => !allowed.has(key))) throw new NoahRequestError("This conversation contains an unsupported field.", 400);
   return parsed as Record<string, unknown>;
 }

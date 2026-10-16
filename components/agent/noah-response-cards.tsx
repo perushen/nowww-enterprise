@@ -37,7 +37,7 @@ function Freshness({ retrievedAt, asOf }: { retrievedAt?: string | null; asOf?: 
 export function NoahTaskSummary({ task }: { task: NoahTaskState }) {
   const status = STATUS[task.status];
   if (!status || typeof task.summary !== "string") return null;
-  if (task.intent === "answer" && !task.unresolvedInputs.length && !task.draftActions.length) return null;
+  if (!task.unresolvedInputs.length && !task.draftActions.length && !task.results?.length && !["failed", "cancelled", "partially_completed", "confirmed"].includes(task.status)) return null;
   return <details className={styles.taskSummary}>
     <summary><span className={styles.status}>{status}</span><span>{task.summary}</span></summary>
     {task.location?.area && <p className={styles.location}><MapPin size={14} aria-hidden />{task.location.area}</p>}
@@ -58,7 +58,7 @@ export function NoahResearchCards({ research }: { research: NoahResearchResult }
         {card.area && <p className={styles.location}><MapPin size={14} aria-hidden />{card.area}</p>}
         <p>{card.text}</p>
         {!!card.openingHours?.hours?.length && <p>Published schedule for {card.openingHours.localDate}: {card.openingHours.hours.map(hours => `${hours.open}–${hours.close}${hours.close <= hours.open ? " (next day)" : ""}`).join(", ")} SAST</p>}
-        <p className={styles.eligibility}>{card.orderEligibility.reason}</p>
+        {card.kind !== "public_research" && <p className={styles.eligibility}>{card.orderEligibility.reason}</p>}
         <details><summary>Sources, timing and limitations</summary>
           {card.openingHours && <p>{HOURS_REASON[card.openingHours.reason] ?? "Current published hours could not be verified."}</p>}
           <Freshness retrievedAt={card.retrievedAt} asOf={card.asOf} />
@@ -72,5 +72,12 @@ export function NoahResearchCards({ research }: { research: NoahResearchResult }
       const href = safeLink(source.url);
       return <li key={i}>{href ? <a href={href} target="_blank" rel="noopener noreferrer">{source.title}<ExternalLink size={13} aria-hidden /><span className="sr-only"> (opens in a new tab)</span></a> : source.title}<Freshness retrievedAt={source.retrievedAt} asOf={source.asOf} /></li>;
     })}</ol></details>}
+    {research.searchSuggestionsHtml && <iframe
+      title="Google Search suggestions"
+      className={styles.searchAttribution}
+      sandbox="allow-popups allow-popups-to-escape-sandbox"
+      referrerPolicy="no-referrer"
+      srcDoc={'<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https: data:; style-src \'unsafe-inline\'; font-src https:; base-uri \'none\'; form-action \'none\'"></head><body>' + research.searchSuggestionsHtml + "</body></html>"}
+    />}
   </div>;
 }

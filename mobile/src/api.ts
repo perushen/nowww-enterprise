@@ -1,7 +1,7 @@
 import { ApiError, publicFetch, request } from "./request";
 import { accessToken } from "./session";
 import { awaitWithSignal, requestSignal, throwIfCancelled } from "./request-signal";
-import { NOAH_HISTORY_LIMIT } from "../../lib/noah-context";
+import { noahDialogue, type NoahDialogueTurn, NOAH_HISTORY_LIMIT } from "../../lib/noah-context";
 import { redactNoahPrompt } from "../../lib/noah/privacy";
 import { detectSafety, safetyResponse, type SafetyResponse } from "./safety-check";
 
@@ -468,7 +468,8 @@ export type NoahResearchCard = {
 };
 export type NoahResearchResult = {
   status: "needs_location" | "complete" | "partial" | "unavailable" | "cancelled";
-  kind: "open_now" | "weather" | "local" | "current"; reply: string; question?: string;
+  kind: "open_now" | "weather" | "local" | "current" | "web";
+  searchSuggestionsHtml?: string; reply: string; question?: string;
   cards: NoahResearchCard[]; sources: NoahResearchSource[]; providerState: string; checked: boolean;
 };
 
@@ -485,7 +486,13 @@ export type NoahProduct = {
   priceConfirmed?: boolean;
 };
 
+export type NoahRecipe = {
+  title: string; servings: number;
+  ingredients: Array<{ name: string; amount: number | null; unit: string }>;
+  steps: string[]; missingIngredients: string[];
+};
 export type NoahProposal = {
+  recipe?: NoahRecipe;
   taskState?: NoahTaskState;
   research?: NoahResearchResult;
   reply: string;
@@ -551,7 +558,7 @@ export type NoahPlan = {
  * first, so "and for 8 people" means something. Only their own words are sent;
  * the shared bounded history contract also applies on the server.
  */
-export async function askNoah(message: string, history: string[] = [], signal?: AbortSignal): Promise<NoahProposal> {
+export async function askNoah(message: string, history: string[] = [], signal?: AbortSignal, conversation: NoahDialogueTurn[] = []): Promise<NoahProposal> {
   message = redactNoahPrompt(message);
   history = history.map(redactNoahPrompt);
   throwIfCancelled(signal);
@@ -564,11 +571,17 @@ export async function askNoah(message: string, history: string[] = [], signal?: 
   try {
     const token = await awaitWithSignal(accessToken(), deadline.signal);
     throwIfCancelled(deadline.signal);
+    const payload = { message, conversation: noahDialogue(conversation), history: history.slice(-NOAH_HISTORY_LIMIT).map((content) => ({ role: "user", content: content.slice(0, 2000) })) };
+    const encoder = new TextEncoder();
+    const oversized = () => encoder.encode(JSON.stringify(payload)).byteLength > 60_000;
+    while (payload.conversation.length > 2 && oversized()) payload.conversation.shift();
+    while (payload.history.length && oversized()) payload.history.shift();
+    while (payload.conversation.length && oversized()) payload.conversation.shift();
     const res = await publicFetch("/api/agent/order", {
       signal: deadline.signal,
       method: "POST",
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ message, history: history.slice(-NOAH_HISTORY_LIMIT).map((content) => ({ role: "user", content: content.slice(0, 2000) })) }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json().catch(() => null);
     throwIfCancelled(deadline.signal);
@@ -584,7 +597,9 @@ export async function askNoah(message: string, history: string[] = [], signal?: 
 /** Redact conversational fields; catalogue IDs, picks and signed quote tokens stay intact. */
 function privateNoahProposal(proposal: NoahProposal): NoahProposal {
   const r = redactNoahPrompt;
-  return { ...proposal, reply: r(proposal.reply), knowledge: proposal.knowledge ? r(proposal.knowledge) : undefined,
+  return { ...proposal,
+    recipe: proposal.recipe ? { ...proposal.recipe, title: r(proposal.recipe.title), ingredients: proposal.recipe.ingredients.map(item => ({ ...item, name: r(item.name), unit: r(item.unit) })), steps: proposal.recipe.steps.map(r), missingIngredients: proposal.recipe.missingIngredients.map(r) } : undefined,
+    reply: r(proposal.reply), knowledge: proposal.knowledge ? r(proposal.knowledge) : undefined,
     taskState: proposal.taskState ? { ...proposal.taskState, summary: r(proposal.taskState.summary), unresolvedInputs: proposal.taskState.unresolvedInputs.map(item => ({ ...item, prompt: r(item.prompt) })), draftActions: proposal.taskState.draftActions.map(action => ({ ...action, title: r(action.title) })) } : undefined,
     research: proposal.research ? { ...proposal.research, reply: r(proposal.research.reply), question: proposal.research.question ? r(proposal.research.question) : undefined, cards: proposal.research.cards.map(card => ({ ...card, title: r(card.title), text: r(card.text), branch: card.branch ? r(card.branch) : undefined, area: card.area ? r(card.area) : undefined, uncertainty: card.uncertainty.map(r), orderEligibility: { ...card.orderEligibility, reason: r(card.orderEligibility.reason) } })), sources: proposal.research.sources.map(source => ({ ...source, title: r(source.title), uncertainty: source.uncertainty.map(r) })) } : undefined,
     plan: proposal.plan ? { ...proposal.plan, title: r(proposal.plan.title), notes: proposal.plan.notes.map(r), missing: proposal.plan.missing.map(item => ({ ...item, item: r(item.item), need: r(item.need), reason: r(item.reason) })), recipes: proposal.plan.recipes?.map(recipe => ({ ...recipe, title: r(recipe.title), steps: recipe.steps.map(r) })) } : undefined,
