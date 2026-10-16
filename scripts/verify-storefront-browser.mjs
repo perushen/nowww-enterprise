@@ -11,8 +11,8 @@ const products = [
 ].map(p => ({ ...p, category: "Grocery", priceConfirmed: false }));
 try {
   for (const width of [390, 1360]) for (const theme of ["light", "dark"]) for (const merchant of [
-    { id: "vendor_foodlovers_proposal", businessName: "Food Lover’s Market", logoUrl: "/logos/foodlovers-tile.svg", logoOnDark: true },
-    { id: "vendor_freshstop_umkomaas", businessName: "FreshStop at Astron Umkomaas", logoUrl: "/logos/freshstop-tile.svg", logoOnDark: true },
+    { id: "vendor_foodlovers_proposal", businessName: "Food Lover's Market", logoUrl: "/logos/foodlovers-tile.svg", logoOnDark: true },
+    { id: "vendor_freshstop_umkomaas", businessName: "FreshStop", logoUrl: "/logos/freshstop-tile.svg", logoOnDark: true },
   ]) {
     const { context, page, errors } = await fixtureContext(fixtures.browser, width, theme);
     try {
@@ -20,6 +20,13 @@ try {
       await page.goto(new URL(`/merchants/${merchant.id}`, base).href);
       await page.getByRole("heading", { name: merchant.businessName, exact: true }).waitFor();
       assert.equal(await page.locator(".sf-card").count(), 24);
+      await page.getByRole("button", { name: /Set your location|Change shopping area/ }).click();
+      await page.getByLabel("City or area").fill("Cape Town");
+      await page.getByRole("button", { name: "Save area" }).click();
+      await page.getByRole("status").filter({ hasText: "Shopping for Cape Town" }).waitFor();
+      await page.reload();
+      await page.getByRole("status").filter({ hasText: "Shopping for Cape Town" }).waitFor();
+      assert.equal(await page.getByText(/at Astron Umkomaas/).count(), 0);
       assert.equal(await page.getByRole("button", { name: /Add .* to basket/ }).count(), 0, "Proposal stores must not accept orders");
       await checkThemeLayout(page, theme);
       await page.waitForFunction(() => [...document.querySelectorAll(".sf-identity img, .sf-card:first-child img")].every(img => img.complete && img.naturalWidth > 0));

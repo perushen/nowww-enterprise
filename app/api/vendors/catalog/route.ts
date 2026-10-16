@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { storefrontBrandName } from "@/lib/storefront-identity";
 import { merchantArtwork } from "@/lib/merchant-artwork";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { isServiceType, type ServiceType } from "@/lib/service-types";
@@ -95,13 +96,15 @@ export async function GET(req: Request) {
 
     const merchants = rows.filter((v) => pilotMerchantVisible(v.id) && (!merchantId || v.id === merchantId)).map((v) => {
       const artwork = merchantArtwork(v.id);
+      const brandName = storefrontBrandName(v.id, v.proposalOnly);
       const address = v.user.address && typeof v.user.address === "object" ? (v.user.address as Pickup) : {};
-      const pickup = pickupOf(v.user.address);
+      // A brand catalogue must never inherit the original pilot branch’s distance.
+      const pickup = brandName ? null : pickupOf(v.user.address);
       const estimatedRoadKm = shopper && pickup ? estimateRoadKm(shopper, pickup) : null;
       const distanceKm = estimatedRoadKm !== null ? Math.round(estimatedRoadKm * 10) / 10 : null;
       return {
         id: v.id,
-        businessName: v.businessName,
+        businessName: brandName ?? v.businessName,
         services: v.services,
         // A shopper must be able to see that this business has not agreed to
         // supply anything before they look at its prices, not after.
@@ -111,7 +114,8 @@ export async function GET(req: Request) {
         logoOnDark: v.logoUrl ? v.logoOnDark : artwork?.logoOnDark ?? false,
         productCount: v._count.products,
         products: v.products.map(product => ({ ...product, imageUrl: product.imageUrl || artwork?.placeholderUrl || null })),
-        city: typeof address.city === "string" ? address.city : null,
+        city: !brandName && typeof address.city === "string" ? address.city : null,
+        branchSelectionRequired: Boolean(brandName),
         distanceKm,
         // Retained for existing clients; this means estimated coverage only.
         deliversToYou: estimatedRoadKm !== null ? estimatedRoadKm <= maxTripKm : null,
