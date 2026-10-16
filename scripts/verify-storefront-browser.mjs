@@ -11,7 +11,7 @@ const products = [
 ].map(p => ({ ...p, category: "Grocery", priceConfirmed: false }));
 try {
   for (const width of [390, 1360]) for (const theme of ["light", "dark"]) for (const merchant of [
-    { id: "vendor_foodlovers_proposal", businessName: "Food Lover’s Market", logoUrl: "/logos/foodlovers-tile.svg", logoOnDark: true },
+    { id: "vendor_foodlovers_proposal", businessName: "Food Lover's Market", logoUrl: "/logos/foodlovers-tile.svg", logoOnDark: true },
     { id: "vendor_freshstop_umkomaas", businessName: "FreshStop", logoUrl: "/logos/freshstop-tile.svg", logoOnDark: true },
   ]) {
     const { context, page, errors } = await fixtureContext(fixtures.browser, width, theme);
