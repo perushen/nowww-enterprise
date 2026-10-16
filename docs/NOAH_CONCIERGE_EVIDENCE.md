@@ -1,6 +1,6 @@
 # Noah concierge review bundle
 
-[Draft PR #50](https://github.com/perushen/nowww-enterprise/pull/50) contains application commit **`c512b1d92d4e8c88c6d878f9f68b1a08836ef44e`**, based on main `e23c6f0ef97fe3572916d4be5d4c857da5e3122b`. Subsequent commits attach evidence and documentation only. The separate enterprise worktree remains preserved at `e855dd6d`; none of its unfinished rides/deliveries changes were merged.
+[Draft PR #50](https://github.com/perushen/nowww-enterprise/pull/50) contains application commit **`c512b1d92d4e8c88c6d878f9f68b1a08836ef44e`**, based on main `e23c6f0ef97fe3572916d4be5d4c857da5e3122b`. Subsequent evidence and test-harness commits leave application files unchanged. The separate enterprise worktree remains preserved at `e855dd6d`; none of its unfinished rides/deliveries changes were merged.
 
 Noah now routes fresh-information requests through an explicit research capability, asks for a missing area, keeps unknown branch hours separate from ordering eligibility, and preserves recipe edits and constraints. Server-written transaction prose, the existing authorized order tools, signed quote review, persistent recovery references and account boundaries prevent model text or an ambiguous timeout from authorizing another order.
 
@@ -19,6 +19,12 @@ Noah now routes fresh-information requests through an explicit research capabili
 | Android production export | Installed Expo 57 compiled 1,485 modules to a 4,220,200-byte Hermes bundle | [Export command, hashes and limits](evidence/noah/android-export.json) |
 
 These counts are separate checks with overlapping coverage; they must not be added into a single accuracy claim. Controlled evaluation p95 was 9.04 ms against its declared 100 ms target. Real-provider latency and cost remain unmeasured. The Android export is JavaScript/assets, not a signed APK or handset run.
+
+## Broader workflow follow-up
+
+GitHub exposed a compatibility gap in the existing native ride browser fixture: the shared API now imports `ApiError` and a session token accessor, which the older fixture did not export/intercept. Commit `093a3c6` aligns that existing synthetic boundary; application code and all assertions remain unchanged. The rerun passes **26/26** native ride checks. Deliberately removing the initialization deadline still causes exactly the two intended failures, with the other 24 cases passing. Existing onboarding **6/6**, storefront **8/8** and pilot **17/17** checks also pass against the frozen production build. See [separate regression evidence](evidence/noah/legacy-regression.json).
+
+The branch preview was automatically deployed by the existing Vercel integration. Direct hosted access from this workspace is blocked by the network proxy (CONNECT HTTP 403), so deployment status is not being claimed as hosted UI acceptance. The captured previews and actual local Next/PostgreSQL journeys remain the reviewed evidence.
 
 ## Preview
 

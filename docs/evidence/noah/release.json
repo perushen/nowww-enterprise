@@ -20,14 +20,19 @@
   },
   "sourceFilesUnchangedDuringCi": 979,
   "reports": {
+    "legacy-pilot.json": "5c9c494f7ac9c68614b32a3726cd8014947550d61dd94ff1ccf5e5f2c05890b5",
     "native-browser.json": "56fed4e740ef5a4e6dc30994e407eacfe76c094045658e7fd59aedf6ddd450c1",
     "android-export.json": "ade37a25e64267ac17760e20078b5ee8d3e0e22c12ecc3d364c3fcad4e7f6d54",
     "web-conversation.json": "3e981a33ec4bf5cab8c10396894ed68f6f30cf31e535496926004923578f6bb2",
+    "legacy-storefront.json": "5007cbf57510faed53624a79d79855f13093df608da1534831f4e9fc216c5a6e",
     "candidate-evaluation.json": "e9ef29a124deb0511ad388a6538b1356a99e82338ba24ac6cd3332d2dd533cb7",
     "web-account-recovery.json": "784e3782968b6440a4e11ac1c3b9ac05a124fcd9dd71b6be46b657d5972a5ae4",
     "web-real-data-path.json": "edf06e63843e09af829d6d6c0e59a42db7acac29319317be353aeec701cb1128",
+    "legacy-onboarding.json": "dbc7319864ae80a4b871623082a04b989d00422963b0b93d69f1d5d99178e92e",
     "database.json": "998ae9b932d12ad88e1c3929d2f9310bf824455036e97ccc0874d76b6d8414db",
-    "source.json": "b17e676bf7de93bba16a50eb7cf8a0eb7c800f83ab2ceec1fe63d0c313c795ed"
+    "legacy-regression.json": "c750b9e21e37004c317cf4ea46fa7696adb9daa946512959a5a7ae0d7c72ecda",
+    "source.json": "b17e676bf7de93bba16a50eb7cf8a0eb7c800f83ab2ceec1fe63d0c313c795ed",
+    "legacy-native-ride.json": "1776ee33abcb03d01da5b894f3d04d5b4ac7515168a907f987464e91d7c96483"
   },
   "previews": {
     "mobile-light.png": "64459ad34edb40b9a58ad1614fe65344b5f7c16d00fb7885f4f4a8c6d0c70260",
@@ -56,5 +61,11 @@
       "The push scheduler has no recent heartbeat \u2014 call /api/cron/push and verify scheduled runs, even when the queue is empty"
     ],
     "mutationsPerformed": false
+  },
+  "followUp": {
+    "applicationFilesChanged": false,
+    "legacyHarnessCommit": "093a3c6",
+    "legacyRegressionReport": "legacy-regression.json",
+    "previewDirectVerification": "network proxy CONNECT 403; no bypass attempted"
   }
 }

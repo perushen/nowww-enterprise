@@ -1,6 +1,6 @@
 # Noah concierge capabilities
 
-This describes the isolated concierge candidate relative to base `e23c6f0ef97fe3572916d4be5d4c857da5e3122b`. Application code is frozen at `c512b1d92d4e8c88c6d878f9f68b1a08836ef44e`; full CI passed 1,687 tests, both typechecks, lint and production build. See the [release evidence](NOAH_CONCIERGE_EVIDENCE.md) and [979-file source manifest](evidence/noah/source.json). Later changes attach documentation and preview evidence only. The separate unfinished enterprise worktree is outside this scope.
+This describes the isolated concierge candidate relative to base `e23c6f0ef97fe3572916d4be5d4c857da5e3122b`. Application code is frozen at `c512b1d92d4e8c88c6d878f9f68b1a08836ef44e`; full CI passed 1,687 tests, both typechecks, lint and production build. See the [release evidence](NOAH_CONCIERGE_EVIDENCE.md) and [979-file source manifest](evidence/noah/source.json). Later evidence and test-harness commits leave application files unchanged. The separate unfinished enterprise worktree is outside this scope.
 
 | Capability | Implemented behavior | Evidence and remaining gates |
 | --- | --- | --- |
