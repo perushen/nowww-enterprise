@@ -86,12 +86,14 @@ test("a database failure never names our infrastructure to the caller", async ()
   assert.match(error, /could not price that basket/i);
 });
 
-test("nor on confirm, where the reply must also say nothing was charged", async () => {
+test("confirm errors hide infrastructure and preserve an unknown transaction outcome", async () => {
   const res = await confirm.POST(post("/api/agent/confirm", { token, confirmed: true }));
-  const { error } = (await res.json()) as { error: string };
-  assert.equal(res.status, 409, "the status a shipped client already sees is kept");
+  const { error, code } = (await res.json()) as { error: string; code: string };
+  assert.equal(res.status, 503);
+  assert.equal(code, "confirmation_unknown");
   assert.ok(!leaks(error), `leaked internals: ${JSON.stringify(error)}`);
-  assert.match(error, /nothing has been charged/i);
+  assert.match(error, /check your orders/i);
+  assert.doesNotMatch(error, /nothing has been charged|no order.*created/i);
 });
 
 test("a message written for the customer still reaches them", async () => {
@@ -113,7 +115,9 @@ test("an expired quote is told so, rather than told to try again later", async (
   } as never);
   const res = await confirm.POST(post("/api/agent/confirm", { token: expired, confirmed: true }));
   assert.equal(res.status, 409);
-  assert.match(((await res.json()) as { error: string }).error, /Quote expired/);
+  const result = await res.json();
+  assert.match(result.error, /Quote expired/);
+  assert.equal(result.code, "confirmation_rejected", "only an explicit rejection may permit a fresh review");
 });
 
 test("both routes refuse a field they do not read", async () => {

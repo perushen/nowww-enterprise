@@ -7,16 +7,18 @@ import { resolveIdentity } from "@/lib/auth/identity";
 import { loadCustomerProfile, mayPersonalise } from "@/lib/noah-customer-profile-store";
 import { emptyCustomerProfile, suggestProfileLearning } from "@/lib/noah-customer-profile";
 import { webNoahHistory } from "@/lib/noah-context";
+import { NoahRequestError, readNoahRequest } from "@/lib/noah/request";
+import { noahOrderRead } from "@/lib/noah/order-read";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   // Anonymous and it reads the catalogue on every call. When reasoning is
   // enabled each call is also billed by the provider, so it is counted against
   // the tighter allowance in that case.
-  const limited = enforce(req, noahAvailable() ? "externalAi" : "publicRead");
+  const limited = enforce(req, noahAvailable() || process.env.NOAH_PUBLIC_RESEARCH_ENABLED === "true" ? "externalAi" : "publicRead");
   if (limited) return limited;
   let body;
-  try { body = await req.json(); } catch { return jsonError("Invalid JSON", 400); }
+  try { body = await readNoahRequest(req); } catch (error) { return jsonError(error instanceof NoahRequestError ? error.message : "Invalid JSON", error instanceof NoahRequestError ? error.status : 400); }
   if (!body || typeof body.message !== "string" || !body.message.trim() || body.message.length > 2000) return jsonError("Enter a request of up to 2,000 characters.", 400);
   const message = body.message.trim();
 
@@ -46,15 +48,25 @@ export async function POST(req: Request) {
   const history = webNoahHistory(body.history);
   // The town the customer is shopping in, so "the airport" can be resolved to a
   // real one. An area, never coordinates.
-  const areaRaw = typeof body.location?.city === "string" ? body.location.city
+  const location = body.location && typeof body.location === "object" ? body.location as Record<string, unknown> : undefined;
+  const areaRaw = typeof location?.city === "string" ? location.city
     : typeof body.area === "string" ? body.area
     : "";
   const area = areaRaw.trim().slice(0, 80) || undefined;
   let profile = emptyCustomerProfile();
-  try { const actor = await resolveIdentity(req); if (mayPersonalise(actor)) profile = await loadCustomerProfile(actor); } catch { /* Optional memory must never take down shopping. */ }
+  let actor:Awaited<ReturnType<typeof resolveIdentity>>=null;
+  try { actor = await resolveIdentity(req); if (mayPersonalise(actor)) profile = await loadCustomerProfile(actor); } catch { /* Optional memory must never take down shopping. */ }
+  // Deterministic, read-only tool calls keep private order state out of model
+  // context. The actual resolver identity supplies resource/role authorization.
+  const orderReply = await noahOrderRead(message, actor);
+  if (orderReply !== null) {
+    const result = jsonOk({ reply: orderReply, products: [], actions: [], agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "authorized-order-read", needsClarification: !actor, catalogueAvailable: false });
+    result.headers.set("Cache-Control", "no-store");
+    return result;
+  }
   const preferenceSuggestion = suggestProfileLearning(message, profile);
   if (preferenceSuggestion && /^(remember|i usually|we usually|my usual|my household|we are a household)/i.test(message) && !/\b(get|buy|order|find|plan|curry|braai)\b/i.test(message)) { const result = jsonOk({ reply: "That can help me make future suggestions more useful. Shall I remember it?", products: [], actions: [], agent: "Noah", preferenceSuggestion, needsClarification: true }); result.headers.set("Cache-Control", "no-store"); return result; }
-  const result = jsonOk({ ...await answerFromCatalogue({ message, history, area, profile }), ...(preferenceSuggestion ? { preferenceSuggestion } : {}) });
+  const result = jsonOk({ ...await answerFromCatalogue({ message, history, area, profile,signal:req.signal,...(actor?{actor:{userId:actor.userId,role:actor.role}}:{}) }), ...(preferenceSuggestion ? { preferenceSuggestion } : {}) });
   result.headers.set("Cache-Control", "no-store");
   return result;
 }

@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { redactNoahPrompt, coarseNoahArea } from "../lib/noah/privacy";
+import { readNoahRequest, NOAH_REQUEST_BYTES, NoahRequestError } from "../lib/noah/request";
+
+Object.assign(process.env, { NODE_ENV: "test", NOWWW_ALLOW_EXTERNAL_AI: "false", NOAH_PUBLIC_RESEARCH_ENABLED: "false", NOWWW_PILOT_MERCHANT_SCOPE: "pilot" });
+delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+let reads = 0;
+const branch = (id: string, address: unknown, proposalOnly = true) => ({ id, businessName: "Synthetic pilot branch", proposalOnly, approvalStatus: "APPROVED", user: { address }, products: [{ priceConfirmed: false }] });
+Object.assign(globalThis, { prisma: { vendor: { findMany: async (args: { select: Record<string, unknown>; where: { approvalStatus: string } }) => {
+  reads++;
+  assert.equal(args.where.approvalStatus, "APPROVED");
+  assert.deepEqual(args.select.user, { select: { address: true } });
+  assert.ok(!("phone" in args.select) && !("email" in args.select));
+  return [branch("vendor_freshstop_proposal", { city: "Umkomaas", address: "Synthetic pickup, Umkomaas" }), branch("other-town", { city: "Durban" }), branch("unknown-place", {})];
+} } } });
+const { POST } = await import("../app/api/agent/order/route");
+const { answerFromCatalogue } = await import("../lib/noah-answer");
+const request = (body: unknown) => new Request("https://nowww.invalid/api/agent/order", { method: "POST", body: JSON.stringify(body) });
+
+test("open-now HTTP endpoint uses persisted branch address, exposes unknown hours and never implies ordering", async () => {
+  const before = reads;
+  const response = await POST(request({ message: "What's open now in Umkomaas?" }));
+  assert.equal(response.status, 200);
+  const answer = await response.json();
+  assert.equal(reads, before + 1);
+  assert.equal(answer.research.cards.length, 1);
+  assert.equal(answer.research.cards[0].openingHours.status, "unknown");
+  assert.equal(answer.research.cards[0].sourceUrl, null);
+  assert.equal(answer.research.cards[0].nextAction.url, "/merchants/vendor_freshstop_proposal");
+  assert.equal(answer.research.checked, false);
+  assert.equal(answer.bookingId, null);
+  assert.deepEqual(answer.actions, []);
+  assert.match(answer.reply, /unverified opening hours/);
+  assert.match(answer.reply, /do not confirm NOWWW ordering/);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("missing location asks one question, and the next town reply follows the same research path", async () => {
+  const before = reads;
+  const missing = await (await POST(request({ message: "What's open now?" }))).json();
+  assert.equal(missing.research.status, "needs_location");
+  assert.equal(reads, before);
+  const resumed = await answerFromCatalogue({ message: "Umkomaas", history: ["What's open now?"] });
+  assert.equal(resumed.research?.kind, "open_now");
+  assert.equal(resumed.research?.cards.length, 1);
+  assert.equal(resumed.research?.cards[0].area, "Umkomaas");
+  assert.equal(resumed.bookingId, null);
+});
+
+test("coarse location rejects addresses, coordinates and credentials", () => {
+  for (const area of ["12 Main Street", "-30.2, 30.7", "password abcdef", "x@example.invalid", "Umkomaas\nDurban"]) assert.equal(coarseNoahArea(area), undefined, area);
+  assert.equal(coarseNoahArea("Cape Town"), "Cape Town");
+});
+
+test("chat redaction removes spaced, adjacent and labelled payment data while typed SKU values remain outside prose", () => {
+  for (const secret of ["card number is 4242 4242 4242 4242", "SKU4111111111111111", '"token":"abcdefghi"', "cvv=123", "password is synthetic-secret", "Bearer synthetic-key", "a@example.invalid", "+27821234567"]) {
+    const redacted = redactNoahPrompt(secret);
+    assert.notEqual(redacted, secret);
+    assert.doesNotMatch(redacted, /4242|4111111111111111|abcdefghi|synthetic-secret|synthetic-key|example.invalid|27821234567/);
+  }
+  assert.equal(redactNoahPrompt("six people, budget R600, product 12345"), "six people, budget R600, product 12345");
+});
+
+test("HTTP request rejects task, role and provider adapters instead of trusting client authority", async () => {
+  for (const extra of [{ role: "ADMIN" }, { taskState: { status: "confirmed" } }, { researchDependencies: { providerState: "ready" } }, { confirmed: true }]) {
+    assert.equal((await POST(request({ message: "Hello", ...extra }))).status, 400);
+  }
+});
+
+test("byte bound applies to declared and chunked bodies before JSON parsing", async () => {
+  await assert.rejects(readNoahRequest(new Request("https://nowww.invalid", { method: "POST", headers: { "content-length": String(NOAH_REQUEST_BYTES + 1) }, body: "{}" })), (error: unknown) => error instanceof NoahRequestError && error.status === 413);
+  const streamed = new Request("https://nowww.invalid", { method: "POST", body: JSON.stringify({ message: "Hello", history: ["x".repeat(NOAH_REQUEST_BYTES)] }) });
+  await assert.rejects(readNoahRequest(streamed), (error: unknown) => error instanceof NoahRequestError && error.status === 413);
+  assert.equal((await POST(request([]))).status, 400);
+});

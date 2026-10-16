@@ -244,14 +244,18 @@ test("Noah covers a whole errand, not only the shopping", async () => {
     reply = JSON.stringify({
       reply: "Dinner sorted, and I have suggested a ride.",
       picks: [{ productId: "p_burger", quantity: 2 }],
-      services: [{ type: "RIDE", title: "Ride to King Shaka Airport", notes: "Confirm pickup and time." }],
+      services: [{ type: "RIDE", title: "Ride to King Shaka Airport", notes: "Confirm pickup and time.", destinationQuery: "King Shaka International Airport, Durban" }],
       needsClarification: false,
     });
     const payload = await (await order.POST(req("dinner for two and a lift to the airport at six"))).json();
     assert.equal(payload.products.length, 1);
     assert.equal(payload.actions.length, 1);
     assert.equal(payload.actions[0].type, "RIDE");
-    assert.match(payload.actions[0].title, /King Shaka/);
+    assert.equal(payload.actions[0].title, "Plan your ride", "the server owns the action label");
+    assert.equal(payload.actions[0].destinationQuery, "King Shaka International Airport, Durban");
+    assert.equal(payload.actions[0].createBooking, false);
+    assert.equal(payload.capabilities.find((capability: Row) => capability.id === "ride_quote").availability, "unavailable", "a planning form cannot bypass authentication or availability gates");
+    assert.equal(payload.bookingId, null);
   });
 });
 
@@ -270,6 +274,9 @@ test("a service Noah invents is discarded", async () => {
     });
     const payload = await (await order.POST(req("get me to cape town"))).json();
     assert.deepEqual(payload.actions.map((a: Row) => a.type), ["RIDE"]);
+    assert.doesNotMatch(payload.reply, /I have booked/);
+    assert.equal(payload.actions[0].createBooking, false);
+    assert.equal(payload.bookingId, null);
   });
 });
 
@@ -424,13 +431,14 @@ test("without the model, a ride sentence still never lands in an address box", a
 
 // ---- directive §6 and §7: what Noah knows, apart from what NOWWW has ------
 
-test("Noah is told who he is, that he has no web, and what he must never joke about or claim", async () => {
+test("Noah uses server research capabilities and retains persona, safety and fulfilment limits", async () => {
   await withReasoning(true, async () => {
     reply = JSON.stringify({ reply: "Here you go.", picks: [], needsClarification: true });
-    await order.POST(req("hello"));
+    await order.POST(req("why do toasted spices smell stronger"));
     const system = sent[0];
-    assert.match(system, /NO web access and NO live information/);
-    assert.match(system, /Never claim to have searched, browsed, looked up or\s+checked anything/);
+    assert.match(system, /CAPABILITY-AWARE INFORMATION/);
+    assert.match(system, /Changing facts[\s\S]*require sourced[\s\S]*RESEARCH_FACTS/);
+    assert.match(system, /Never claim to have searched, browsed, looked up or checked anything/);
     assert.match(system, /never pretend to be human/i);
     assert.match(system, /Never make a joke[\s\S]*emergency[\s\S]*payment problem[\s\S]*grief[\s\S]*delayed order/);
     assert.match(system, /never say "done", "ordered" or "booked"/);
@@ -469,12 +477,16 @@ test("a knowledge-only answer, with nothing to pick, is still an answer", async 
   });
 });
 
-test("asking for the weather is answered with the server's own words about having no live information", async () => {
+test("weather uses the server research path and explains its specific unavailable provider", async () => {
   await withReasoning(true, async () => {
     reply = JSON.stringify({ reply: "I can help you get home dry with a ride.", liveInfoRequested: true, picks: [], needsClarification: false });
     const payload = await (await order.POST(req("will it rain in Durban tomorrow?"))).json();
-    assert.match(payload.reply, /^I can’t check live information like the weather/);
-    assert.match(payload.reply, /get home dry/);
+    assert.equal(payload.model, "grounded-research");
+    assert.equal(payload.research.checked, false);
+    assert.equal(payload.research.providerState, "disabled");
+    assert.match(payload.reply, /Public search is not enabled/);
+    assert.match(payload.reply, /official forecast/);
+    assert.deepEqual(sent, [], "fresh facts must use the research adapter, not an ungrounded model answer");
   });
 });
 
@@ -489,7 +501,9 @@ test("a knowledge answer is bounded, so one reply cannot become a page", async (
 test("without reasoning, a general or live question gets an honest limit rather than 'no matching product'", async () => {
   await withReasoning(false, async () => {
     const weather = await (await order.POST(req("what's the weather tomorrow"))).json();
-    assert.match(weather.reply, /can’t check live information/);
+    assert.match(weather.reply, /Which town or suburb/);
+    assert.equal(weather.research.status, "needs_location");
+    assert.equal(weather.research.checked, false);
     // A recipe Noah doesn't have: say which dishes it can plan, not "no matching product".
     const recipe = await (await order.POST(req("how do I make beef wellington"))).json();
     assert.match(recipe.reply, /I don't have that recipe yet/);
@@ -497,11 +511,28 @@ test("without reasoning, a general or live question gets an honest limit rather 
     assert.doesNotMatch(recipe.reply, /matching product/);
     assert.deepEqual(recipe.products, [], "a recipe question was answered with whatever beef is on the shelf");
     const general = await (await order.POST(req("who painted the mona lisa"))).json();
-    assert.match(general.reply, /can’t answer that one/);
+    assert.match(general.reply, /general reasoning service is unavailable/);
+    assert.doesNotMatch(general.reply, /matching product/);
     // A dish in the library is planned without any model: method and basket.
     const planned = await (await order.POST(req("how do I make bobotie"))).json();
     assert.equal(planned.model, "meal-plan");
     assert.ok(planned.plan.recipes[0].steps.length >= 4, "the method came back without its steps");
+  });
+});
+
+test("actual HTTP answers use server review prose for unseen transaction-success synonyms", async () => {
+  await withReasoning(true, async () => {
+    for (const claim of ["Your taxi is arranged.", "A General has accepted your request.", "Your transfer sailed through."]) {
+      reply=JSON.stringify({reply:claim,knowledge:claim,picks:[{productId:"p_chips",quantity:1}],services:[{type:"RIDE",title:claim,destinationQuery:"Durban"}],needsClarification:false});
+      const payload=await(await order.POST(req("Chips and a ride to Durban please"))).json();
+      assert.ok(payload.products.length>0);
+      assert.equal(payload.actions[0].type,"RIDE");
+      assert.equal(payload.actions[0].createBooking,false);
+      assert.match(payload.reply,/review|confirm/i);
+      assert.ok(!JSON.stringify(payload).includes(claim),"neither reply, knowledge nor action title may repeat an unverified outcome");
+      assert.equal(payload.knowledge,undefined);
+      assert.equal(payload.bookingId,null);
+    }
   });
 });
 

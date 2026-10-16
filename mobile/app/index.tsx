@@ -17,6 +17,7 @@ import { colors, fonts, material } from "../src/theme";
 import { momentFor } from "../src/context";
 import { NoahMark, Tile } from "../src/chrome";
 import { useNoah } from "../src/useNoah";
+import { redactNoahPrompt } from "../../lib/noah/privacy";
 import { NoahAnswer, answerStyles } from "../src/NoahAnswer";
 
 /**
@@ -37,8 +38,13 @@ import { NoahAnswer, answerStyles } from "../src/NoahAnswer";
  * confirmation can change what is charged, Noah included.
  */
 export default function HomeScreen() {
-  const [prompt, setPrompt] = useState("");
-  const noah = useNoah({ onPlaced: () => setPrompt("") });
+  const [promptDraft, setPromptDraft] = useState({ accountRevision: 0, text: "" });
+  const noah = useNoah({ onPlaced: () => setPromptDraft({ accountRevision: noah.accountRevision, text: "" }) });
+  // Key the visible value before effects run, so an account switch cannot show
+  // the previous person's unsent request for even one committed frame.
+  const prompt = promptDraft.accountRevision === noah.accountRevision ? promptDraft.text : "";
+  function setPrompt(text: string) { setPromptDraft({ accountRevision: noah.accountRevision, text }); }
+  if (promptDraft.accountRevision !== noah.accountRevision) setPromptDraft({ accountRevision: noah.accountRevision, text: "" });
   const loading = noah.loading;
   const error = noah.error;
   // The home card holds one request and its answer; the Noah tab holds the conversation.
@@ -67,6 +73,7 @@ export default function HomeScreen() {
   }
 
   async function run(text: string) {
+    setPrompt(redactNoahPrompt(text));
     await noah.send(text, { fresh: true });
   }
 
@@ -145,6 +152,8 @@ export default function HomeScreen() {
             <Text style={answerStyles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
               {error}
             </Text>
+            {noah.recoveryBlocked ? <Pressable onPress={noah.retryRecovery} style={{ minHeight: 44, justifyContent: "center" }} accessibilityRole="button"><Text style={{ color: colors.primary, fontFamily: fonts.medium }}>Retry recovery check</Text></Pressable> : null}
+            {noah.requiresOrderCheck && noah.canCheckOriginal ? <Pressable onPress={() => void noah.checkOriginal()} style={{ minHeight: 44, justifyContent: "center" }} accessibilityRole="button" disabled={noah.loading}><Text style={{ color: colors.primary, fontFamily: fonts.medium }}>Check original request</Text></Pressable> : null}
           </View>
         ) : null}
 

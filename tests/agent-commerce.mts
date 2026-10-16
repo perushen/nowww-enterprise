@@ -195,3 +195,49 @@ test("a clean quote is refused if the store became a proposal or a price became 
     assert.equal(saved.has("noah_"+clean.id),false);
   } finally { proposalOnly=false; priceConfirmed=true; }
 });
+
+test("a lost commit acknowledgement stays unknown and the exact quote recovers one original order", async () => {
+  price=220; available=true;
+  const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
+  const originalTransaction=testDb.$transaction as (fn: (tx: typeof testDb) => Promise<unknown>) => Promise<unknown>;
+  const previousKey=process.env.STRIPE_SECRET_KEY;
+  const previousProvider=process.env.NOWWW_PAYMENT_PROVIDER;
+  process.env.STRIPE_SECRET_KEY="sk_test_synthetic_fixture";
+  process.env.NOWWW_PAYMENT_PROVIDER="stripe";
+  testDb.$transaction=async (fn: (tx: typeof testDb) => Promise<unknown>) => {
+    await originalTransaction(fn);
+    // Database commit succeeds; transport loses only its acknowledgement.
+    throw new Error("Commit acknowledgement lost");
+  };
+  const before=writes;
+  try {
+    const response=await confirmRoute.POST(request({token:commerce.signQuote(q),confirmed:true},"owner"));
+    const body=await response.json();
+    assert.equal(response.status,503);
+    assert.equal(body.code,"confirmation_unknown");
+    assert.doesNotMatch(body.error,/nothing.*charged|no order.*created/i);
+    assert.ok(saved.has("noah_"+q.id));
+  } finally {
+    testDb.$transaction=originalTransaction;
+    if(previousKey===undefined)delete process.env.STRIPE_SECRET_KEY;else process.env.STRIPE_SECRET_KEY=previousKey;
+    if(previousProvider===undefined)delete process.env.NOWWW_PAYMENT_PROVIDER;else process.env.NOWWW_PAYMENT_PROVIDER=previousProvider;
+  }
+  const recovered=await commerce.confirmQuote(q);
+  assert.equal(recovered.id,"noah_"+q.id);
+  assert.equal(writes,before+1);
+  assert.equal([...lines.values()].filter(item=>item.bookingId===recovered.id).length,1);
+});
+
+test("a unique-conflict recovery never returns another customer's booking or hides unrelated failures", async () => {
+  const q=await commerce.prepareQuote("owner",[{productId:"veg",quantity:1}]);
+  const originalTransaction=testDb.$transaction;
+  testDb.$transaction=async () => {
+    saved.set("noah_"+q.id,{id:"noah_"+q.id,userId:"other",status:"PENDING"});
+    throw Object.assign(new Error("Unique conflict"),{code:"P2002"});
+  };
+  try { await assert.rejects(commerce.confirmQuote(q),/Order unavailable/); }
+  finally { testDb.$transaction=originalTransaction; saved.delete("noah_"+q.id); }
+  testDb.$transaction=async () => { throw Object.assign(new Error("Unrelated conflict"),{code:"P2002"}); };
+  try { await assert.rejects(commerce.confirmQuote(q),/Unrelated conflict/); }
+  finally { testDb.$transaction=originalTransaction; }
+});

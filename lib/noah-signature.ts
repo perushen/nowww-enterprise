@@ -62,7 +62,7 @@ export function signatureMealTurn(message: string, history: string[]): Signature
       request = null; signature = false;
     } else if (request) {
       const adjusted = readMealFollowUp(words, turns.slice(0, i));
-      if (adjusted) request = { ...(request as MealRequest), constraints: adjusted.constraints, ownedIngredients: adjusted.ownedIngredients,
+      if (adjusted) request = { ...(request as MealRequest), constraints: adjusted.constraints, ownedIngredients: adjusted.ownedIngredients, excludedIngredients: adjusted.excludedIngredients,
         people: adjusted.people, servingsAssumed: adjusted.servingsAssumed, servingIssue: adjusted.servingIssue };
       // Unrelated service intents cannot inherit a meal's pending questions.
       if (/\b(?:ride|taxi|parcel|courier|weather)\b/.test(text)) { request = null; signature = false; }
@@ -118,22 +118,25 @@ export function signatureMealTurn(message: string, history: string[]): Signature
   request.constraints = noahConstraintsFromTurns(turns);
   request.options.halaal = request.constraints?.dietary?.halal === true;
   request.wantsMethod = true;
+  // A supplied serving count, side and spending limit are enough for a
+  // reversible draft. Cut and dessert preferences can be edited after review.
+  const completeMealGoal = !request.servingsAssumed && sideChosen && Boolean(request.constraints.budget);
   const questions: string[] = [];
   if (request.servingIssue) questions.push(request.servingIssue);
   else if (request.servingsAssumed) questions.push("How many people are we feeding?");
   if (request.recipe.id === "curry") {
     if (!sideChosen) questions.push("Would you like rice, bread, or bunny chow?");
-    if (!questions.length && !cutChosen && ["mutton", "lamb"].includes(request.options.protein)) questions.push("Curry pieces on the bone, or a leg cut into cubes?");
+    if (!completeMealGoal && !questions.length && !cutChosen && ["mutton", "lamb"].includes(request.options.protein)) questions.push("Curry pieces on the bone, or a leg cut into cubes?");
   } else {
     if (!meatsChosen) questions.push("Which meats would you enjoy — boerewors, chops, chicken or steak? A classic mix is fine too.");
     if (!questions.length && !sidesChosen) questions.push("Which sides: pap and chakalaka, rolls, potato salad or green salad?");
   }
-  if (questions.length < 2 && !dessertChosen && !request.servingsAssumed) questions.push("Shall we finish with ice cream or malva pudding, or skip dessert?");
+  if (!completeMealGoal && questions.length < 2 && !dessertChosen && !request.servingsAssumed) questions.push("Shall we finish with ice cream or malva pudding, or skip dessert?");
   // One meaningful question at a time. Customers may volunteer several choices;
   // replay preserves those so answered questions are never asked again.
   const limited = questions.slice(0, 1);
   return { request, questions: limited, needsClarification: limited.length > 0,
-    reply: limited.length ? `${signatureQuestionGreeting(request, request.servingsAssumed || SIGNATURE.test(message), sideChosen && /\b(rice|bread|bunny)\b/i.test(message))}${limited.join(" ")}`
+    reply: limited.length ? `${signatureQuestionGreeting(request, request.servingsAssumed || SIGNATURE.test(message), sideChosen && /\b(rice|bread|bunny)\b/i.test(message))}${request.constraints.budget ? `I'll keep your ${request.constraints.budget.inclusive ? "maximum" : "under"} R${(request.constraints.budget.maximumCents / 100).toFixed(2)} budget in view; the ingredients and fees still need checking. ` : ""}${limited.join(" ")}`
       : `Lovely — I'll plan for ${request.people}, with the choices you've made. I'll include the ingredients, pack quantities and cooking steps, and flag anything missing before you review the basket.` };
 }
 

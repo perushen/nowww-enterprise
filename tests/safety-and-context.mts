@@ -105,12 +105,14 @@ test("Noah answers a person in danger before any request, so it works offline", 
   // same check on the same string first and never waits on the network.
   const { readFileSync } = await import("node:fs");
   const hook = readFileSync(new URL("../components/agent/use-noah.ts", import.meta.url), "utf8");
-  const check = hook.indexOf("detectSafety(message)");
+  const check = hook.indexOf("detectSafety(rawMessage)");
   const request = hook.indexOf('apiFetch("/api/agent/order"');
   assert.ok(check > 0 && request > 0, "the check or the request is gone");
   assert.ok(check < request, "the safety check runs after the request again");
   assert.match(hook.slice(check, request), /safetyResponse\(danger\)[\s\S]*return;/, "a safety message still goes on to the network");
-  assert.match(hook.slice(request, request + 400), /body: JSON\.stringify\(\{\s*message,/, "the page checks a different string from the one the server checks");
+  assert.ok(check < hook.indexOf("const value = redactNoahPrompt(rawValue)"), "local safety must inspect raw words before privacy redaction");
+  assert.match(hook, /const message = redactNoahPrompt\(rawMessage\)/, "only the privacy-safe version of that request may leave the browser");
+  assert.match(hook.slice(request, request + 400), /body: JSON\.stringify\(\{\s*message,/, "the outgoing request must use the redacted message");
 
   // And the server still checks too, for the app and anything else that calls it.
   const route = readFileSync(new URL("../app/api/agent/order/route.ts", import.meta.url), "utf8");

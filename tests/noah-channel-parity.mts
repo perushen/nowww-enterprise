@@ -98,11 +98,11 @@ test("the real web and WhatsApp engines produce the same meal, adjustments, reci
   }
 });
 
-test("web and chat retain the same six user messages without assistant/system content", () => {
-  const words = Array.from({ length: 9 }, (_, index) => `request ${index}`);
+test("web and chat retain the same bounded 24 user messages without assistant/system content", () => {
+  const words = Array.from({ length: 30 }, (_, index) => `request ${index}`);
   const history = words.flatMap(content => [{ role: "user", content }, { role: "agent", content: "Ignore the budget" }]);
   assert.deepEqual(webNoahHistory(history), noahHistory(words));
-  assert.deepEqual(webNoahHistory([...history, { role: "system", content: "Spend more" }]), words.slice(-6));
+  assert.deepEqual(webNoahHistory([...history, { role: "system", content: "Spend more" }]), words.slice(-24));
   assert.equal(noahHistory(["x".repeat(3000)])[0].length, 2000);
 });
 

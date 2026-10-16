@@ -7,6 +7,14 @@ import { PILOT_PROPOSAL_NO_ORDERS, PILOT_PROPOSAL_TAG } from "./pilot-proposal";
 import type { NoahAction, NoahProduct, NoahProposal } from "./api";
 import type { Noah } from "./useNoah";
 
+/** Evidence and quote times are explicit South African local time. */
+function noahTime(value: string | number | null | undefined) {
+  if (value === null || value === undefined) return "unknown";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "unknown";
+  return `${date.toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" })} SAST`;
+}
+
 /**
  * One of Noah's answers, shown the same way on the home card and the Noah tab
  * (components/agent/noah-thread.tsx on the website): what Noah knows, what it
@@ -45,7 +53,7 @@ const UNCONFIRMED_PRICE =
 
 export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahProposal; turn: number; noah: Noah; latest: boolean }) {
   const quote = noah.quote?.turn === turn ? noah.quote.quote : null;
-  const actions = (proposal.actions ?? []).filter((a) => a.type !== "DELIVERY");
+  const actions = (proposal.actions ?? []).filter((a) => ["RIDE", "GROCERY", "SHOPPING"].includes(a.type));
   // Noah's picks are offered as a basket only when every one of them can be
   // ordered. A pick that is not among the listed products is left to the
   // server to judge, as it always is at quote and confirm.
@@ -64,6 +72,36 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
         </View>
       ) : null}
       <Text style={styles.result}>{proposal.reply}</Text>
+
+      {latest && proposal.taskState ? (
+        <View style={styles.summary} accessibilityLiveRegion="polite">
+          <Text style={styles.cardLabel}>{({ waiting_input: "Needs your input", researching: "Research", preparing: "Preparing", awaiting_review: "Review needed", submitting: "Submitting", confirmed: "Confirmed", partially_completed: "Partly complete", failed: "Needs attention", cancelled: "Draft cancelled" })[proposal.taskState.status]}</Text>
+          <Text style={styles.result}>{proposal.taskState.summary}</Text>
+          {proposal.taskState.unresolvedInputs.slice(0, 1).map(item => <Text key={item.key} style={styles.actionNotes}>{item.prompt}</Text>)}
+          {proposal.taskState.draftActions.length ? <Text style={styles.actionNotes}>Draft actions need a separate review. This summary does not authorise an order.</Text> : null}
+        </View>
+      ) : null}
+      {proposal.research?.cards.map(card => (
+        <View key={card.id} style={styles.summary}>
+          <Text style={styles.actionTitle}>{card.title}</Text>
+          {card.branch || card.area ? <Text style={styles.actionNotes}>{[card.branch, card.area].filter(Boolean).join(" · ")}</Text> : null}
+          {card.openingHours ? <Text style={styles.hours}>Hours: {card.openingHours.status === "unknown" ? "unknown" : card.openingHours.status === "open" ? "open now" : "closed now"} · South Africa time</Text> : null}
+          {card.openingHours?.hours?.length ? <Text style={styles.actionNotes}>{card.openingHours.hours.map(hours => `${hours.open}–${hours.close}`).join(", ")}</Text> : null}
+          <Text style={styles.result}>{card.text}</Text>
+          <Text style={styles.actionNotes}>NOWWW ordering: {card.orderEligibility.status === "requires_review" ? "fresh quote and review required" : card.orderEligibility.status === "unavailable" ? "unavailable" : "needs validation"}. {card.orderEligibility.reason}</Text>
+          <Text style={styles.actionNotes}>Retrieved: {card.retrievedAt ? noahTime(card.retrievedAt) : "not retrieved"}. Source updated: {card.asOf ? noahTime(card.asOf) : "unknown"}.</Text>
+          {[...new Set([...(card.openingHours?.uncertainty ?? []), ...card.uncertainty])].map(note => <Text key={note} style={styles.actionNotes}>{note}</Text>)}
+          {card.sourceUrl && /^https:\/\//i.test(card.sourceUrl) ? <Pressable accessibilityRole="link" accessibilityLabel={`Source for ${card.title}`} style={styles.source} onPress={() => void Linking.openURL(card.sourceUrl!)}><Text style={styles.pickButtonText}>View source</Text></Pressable> : null}
+        </View>
+      ))}
+      {proposal.research?.cards.some(card => card.kind === "branch") ? <Pressable style={styles.source} accessibilityRole="link" onPress={() => router.push("/feed")}><Text style={styles.pickButtonText}>Browse NOWWW listings</Text></Pressable> : null}
+      {proposal.research?.sources.map(source => (
+        /^https:\/\//i.test(source.url) ? <Pressable key={source.url} style={styles.source} accessibilityRole="link" onPress={() => void Linking.openURL(source.url)}>
+          <Text style={styles.pickButtonText}>{source.title}</Text>
+          <Text style={styles.actionNotes}>Retrieved {noahTime(source.retrievedAt)} · source updated {source.asOf ? noahTime(source.asOf) : "unknown"}</Text>
+          {source.uncertainty.map(note => <Text key={note} style={styles.actionNotes}>{note}</Text>)}
+        </Pressable> : null
+      ))}
 
       {/* A safety answer is its numbers. Each button dials the real service;
           sharing a location is on the web and not built here yet. */}
@@ -151,7 +189,10 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
       {quote ? (
         <>
           <Text style={[styles.cardLabel, styles.quoteLabel]}>{quote.merchant} · collection</Text>
+          {quote.items.map((item, i) => <Text key={i} style={styles.result}>{item.quantity} × {item.name} · R {((item.quantity * item.unitCents) / 100).toFixed(2)}</Text>)}
+          {quote.deliveryCents ? <Text style={styles.result}>Delivery: R {(quote.deliveryCents / 100).toFixed(2)}</Text> : null}
           <Text style={styles.total}>R {(quote.totalCents / 100).toFixed(2)}</Text>
+          <Text style={styles.actionNotes}>Collection · no delivery address assumed. {quote.expiresAt ? `Quote expires ${noahTime(quote.expiresAt)}. ` : ""}Review these items and this total before placing the order. Payment follows separately.</Text>
           {quote.proposalOnly || quote.indicativePricing ? (
             // Said before anyone presses anything: confirming would be refused.
             <Text style={[styles.result, styles.refusal]} accessibilityRole="alert">
@@ -162,7 +203,7 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
               {noah.loading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.ctaText}>Place this order</Text>}
             </Pressable>
           )}
-          <Pressable style={styles.secondary} onPress={noah.decline} accessibilityRole="button">
+          <Pressable style={styles.secondary} onPress={noah.decline} disabled={noah.operation === "submit"} accessibilityRole="button">
             <Text style={styles.secondaryText}>Not this</Text>
           </Pressable>
         </>
@@ -180,10 +221,13 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
         <Text style={[styles.cardLabel, styles.quoteLabel]}>Tell Noah a bit more and he will put a basket together.</Text>
       ) : null}
       {/* Beside the button that caused it, out of sight otherwise on a long plan. */}
-      {latest && noah.error ? (
-        <Text style={[styles.error, styles.inlineError]} accessibilityLiveRegion="assertive" accessibilityRole="alert">
-          {noah.error}
-        </Text>
+      {latest && (noah.error || noah.requiresOrderCheck) ? (
+        <View>
+          <Text style={[styles.error, styles.inlineError]} accessibilityLiveRegion="assertive" accessibilityRole="alert">{noah.error || "Check the original request before starting another basket."}</Text>
+          {noah.recoveryBlocked ? <Pressable style={styles.source} accessibilityRole="button" onPress={noah.retryRecovery}><Text style={styles.pickButtonText}>Retry recovery check</Text></Pressable> : null}
+          {noah.requiresOrderCheck && noah.canCheckOriginal ? <Pressable style={styles.source} accessibilityRole="button" onPress={() => void noah.checkOriginal()} disabled={noah.loading}><Text style={styles.pickButtonText}>Check original request</Text></Pressable> : null}
+          {noah.requiresOrderCheck ? <Pressable style={styles.source} accessibilityRole="link" onPress={() => router.push("/orders")}><Text style={styles.pickButtonText}>Check my orders</Text></Pressable> : null}
+        </View>
       ) : null}
     </View>
   );
@@ -211,6 +255,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
   },
   quoteLabel: { marginTop: 14 },
+  summary: { marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, gap: 5 },
+  source: { minHeight: 44, justifyContent: "center", marginTop: 6 },
+  hours: { color: colors.primary, fontSize: 13, fontFamily: fonts.medium },
   refusal: { marginTop: 10, color: colors.warning },
   result: { color: colors.text, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
   knowledge: { marginBottom: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border },

@@ -1,14 +1,24 @@
-import { commerceCatalogue } from "@/lib/agent-commerce";
+import { commerceCatalogue, type CommerceProduct } from "@/lib/agent-commerce";
 import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
-import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList } from "@/lib/meal-plans";
+import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList, type MealPlan } from "@/lib/meal-plans";
 import { productConstraintIssue } from "@/lib/product-evidence";
 import { recipeNames } from "@/lib/recipes";
 import { keywordMatches } from "@/lib/noah-search";
 import { parseRideIntent } from "@/lib/ride/intent";
-import { budgetIssue, fitsNoahBudget, MEAT_WORDS, noahConstraintsFromTurns, sameMerchant, withoutConstraintClauses } from "@/lib/noah-constraints";
+import { budgetIssue, fitsNoahBudget, MEAT_WORDS, noahConstraintsFromTurns, sameMerchant, withoutConstraintClauses, type NoahConstraints } from "@/lib/noah-constraints";
 import { freshStopListClarification, resolvedShoppingMessage, signatureMealTurn, signaturePlanGreeting } from "@/lib/noah-signature";
 import { profileConstraintDefaults, type CustomerProfile } from "@/lib/noah-customer-profile";
 import { routedCatalogue } from "@/lib/noah-routing";
+import { currentTaskHistory, deriveNoahTaskState, isNoahCancellation, taskStateForAnswer, type NoahTaskState } from "@/lib/noah/task-state";
+import { noahCapabilities, type NoahCapability, type NoahCapabilityContext } from "@/lib/noah/capabilities";
+import { matchesNoahResearchRequest, noahResearchProviderState, researchNoah, type NoahResearchBranch, type NoahResearchDependencies, type NoahResearchResult } from "@/lib/noah/research";
+import { loadNoahResearchBranches } from "@/lib/noah/branches";
+import { coarseNoahArea } from "@/lib/noah/privacy";
+import { noahArea } from "@/lib/noah-context";
+import { noahAppKnowledge } from "@/lib/noah/knowledge";
+import { noahReviewProse } from "@/lib/noah/review-prose";
+import { getMapboxToken } from "@/lib/mapbox";
+import { hasPayments, paymentMode } from "@/lib/env";
 
 /**
  * Noah's answer to one request, from the catalogue.
@@ -30,7 +40,7 @@ import { routedCatalogue } from "@/lib/noah-routing";
  * of (directive §6: what Noah knows, apart from what NOWWW has).
  */
 export const KNOWLEDGE_NOTE = "From Noah’s general knowledge — not a NOWWW listing, and not checked on the web.";
-export const LIVE_INFO_NOTE = "I can’t check live information like the weather, news, traffic or today’s prices elsewhere, so I won’t guess it.";
+export const LIVE_INFO_NOTE = "A current source is needed to verify that information.";
 
 /** A question for general knowledge or live information, as opposed to something to find or book. */
 const GENERAL_QUESTION = /^(what|what's|whats|how|why|who|when|tell me|explain|can you tell|do you know)\b|\b(recipe|joke|meaning of|history of)\b/i;
@@ -50,7 +60,9 @@ async function catalogueAnswer(input: {
    */
   channel?: "web" | "whatsapp";
   profile?: CustomerProfile;
-}) {
+  actor?: { userId:string;role:"USER"|"ADMIN"|"VENDOR"|"DRIVER" };
+  signal?:AbortSignal;
+},task?:NoahTaskState) {
   const { message, history, area, channel = "web" } = input;
   const context = [...history, message].join(" ");
   const constraints = profileConstraintDefaults(input.profile, noahConstraintsFromTurns([...history, message]));
@@ -134,7 +146,7 @@ async function catalogueAnswer(input: {
     // below rather than showing the customer an apology.
     // Stored requirements also constrain model suggestions. Private profile data is never sent to the model.
     const reasoningCatalogue = constraints.invalidBudget ? [] : catalogue.filter(product => !productConstraintIssue(product, constraints) && (!constraints.budget || fitsNoahBudget(product.priceCents, constraints.budget)));
-    const reasoned = await proposeFromCatalogue(message, history, reasoningCatalogue, area);
+    const reasoned = await proposeFromCatalogue(message, history, reasoningCatalogue, area,{capabilities:capabilitiesFor(input,true),task,signal:input.signal});
     // A knowledge answer with no products is still an answer: a recipe, a
     // plan or a joke must not fall through to keyword search and come back as
     // "I couldn't find a matching product".
@@ -145,8 +157,8 @@ async function catalogueAnswer(input: {
       // or an order — the customer confirms those through the real quote flow.
       const reasonedActions = reasoned.services.map((service) => ({
         type: service.type,
-        title: service.title,
-        notes: service.notes,
+        title: service.type==="RIDE"?"Plan your ride":"Plan a parcel delivery",
+        notes: "Review the route and server-calculated fare before confirming. This option has not created a booking.",
         // Search text for the address fields, so the customer lands on a form
         // that already names the place rather than one holding their sentence.
         pickupQuery: service.pickupQuery,
@@ -160,12 +172,14 @@ async function catalogueAnswer(input: {
       const totalCents = safePicks.reduce((total, pick) => total + (prices.get(pick.productId) ?? 0) * pick.quantity, 0);
       const savedBudgetIssue = budgetIssue(totalCents, constraints);
       if (savedBudgetIssue) return { reply: savedBudgetIssue, products: [], picks: [], actions: reasonedActions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-budget", needsClarification: true, catalogueAvailable: true };
+      const handoffs=reasonedActions.length?reasonedActions:actions;
+      const prose=noahReviewProse({message,intent:task?.intent,validProducts:safeProducts.length,rideActions:handoffs.filter(action=>action.type==="RIDE").length,parcelActions:handoffs.filter(action=>action.type==="DELIVERY").length,needsClarification:reasoned.needsClarification,unresolvedInputs:task?.unresolvedInputs});
       return {
-        reply: reasoned.liveInfoRequested ? `${LIVE_INFO_NOTE} ${reasoned.reply}` : reasoned.reply,
-        ...(reasoned.knowledge ? { knowledge: reasoned.knowledge, knowledgeNote: KNOWLEDGE_NOTE } : {}),
+        reply: reasoned.validationIssue ?? prose.reply ?? reasoned.reply,
+        ...(prose.allowKnowledge && reasoned.knowledge ? { knowledge: reasoned.knowledge, knowledgeNote: KNOWLEDGE_NOTE } : {}),
         products: safeProducts,
         picks: safePicks,
-        actions: reasonedActions.length ? reasonedActions : actions,
+        actions: handoffs,
         agent: "Noah",
         bookingId: null,
         bookingIds: [],
@@ -213,18 +227,63 @@ async function catalogueAnswer(input: {
       : matches.length && constraints.budget ? "No matching product fits that budget. Try a different item or adjust your budget."
       : constraints.merchant ? `I couldn't find those items from ${constraints.merchant.name}. I haven't substituted another merchant.`
       : actions.length ? "I can help you plan that service through the option below. Product checkout here is for catalogue purchases."
-      : GENERAL_QUESTION.test(message) ? "Right now I can only help with what’s listed on NOWWW, a ride or a delivery, so I can’t answer that one. Tell me what you need and I’ll find it."
+      : GENERAL_QUESTION.test(message) ? "My general reasoning service is unavailable for that question right now. I can still work out a supported meal plan, compare clearly labelled products or explain NOWWW’s services."
       : "I couldn’t find a matching product. Try a product name, groceries, beauty or fashion. I can only offer products currently listed.";
     if (!catalogue.length) reply = "There are no eligible products listed for checkout yet. Please try again after merchants add their products.";
     return { reply, products, picks: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: !products.length, catalogueAvailable: true };
   } catch {
-    return { reply: "The catalogue is unavailable right now. Please try again shortly; I haven’t created an order.", products: [], picks: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], needsClarification: true, model: "catalogue-search", catalogueAvailable: false };
+    // A failed catalogue must not disable an unrelated knowledge answer.
+    const reasoned=GENERAL_QUESTION.test(message)?await proposeFromCatalogue(message,history,[],area,{capabilities:capabilitiesFor(input,false),task,signal:input.signal}):null;
+    const prose=noahReviewProse({message,intent:task?.intent,validProducts:0,rideActions:actions.filter(action=>action.type==="RIDE").length,parcelActions:actions.filter(action=>action.type==="DELIVERY").length,needsClarification:reasoned?.needsClarification,unresolvedInputs:task?.unresolvedInputs});
+    if(reasoned?.knowledge&&prose.allowKnowledge)return {reply:reasoned.validationIssue??prose.reply??reasoned.reply,knowledge:reasoned.knowledge,knowledgeNote:KNOWLEDGE_NOTE,products:[],picks:[],actions,agent:"Noah",bookingId:null,bookingIds:[],bookings:[],needsClarification:reasoned.needsClarification,model:"vertex-knowledge",catalogueAvailable:false};
+    return { reply: "The catalogue could not connect. I can still explain a service or help plan your route; I haven’t created an order.", products: [], picks: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], needsClarification: true, model: "catalogue-search", catalogueAvailable: false };
   }
 }
 
-export type NoahAnswer = Awaited<ReturnType<typeof answerFromCatalogue>>;
+export type NoahAnswer={
+ reply:string;products:CommerceProduct[];picks?:Array<{productId:string;quantity:number}>;
+ actions:Array<{type:string;title:string;notes?:string;pickupQuery?:string;destinationQuery?:string;createBooking?:boolean}>;
+ agent:string;bookingId:null;bookingIds:string[];bookings:unknown[];model:string;needsClarification:boolean;catalogueAvailable:boolean;
+ knowledge?:string;knowledgeNote?:string;plan?:MealPlan;
+ constraints:NoahConstraints;taskState:NoahTaskState;capabilities:NoahCapability[];research?:NoahResearchResult;
+};
 
-export async function answerFromCatalogue(input: Parameters<typeof catalogueAnswer>[0]) {
-  const answer = await catalogueAnswer(input);
-  return { ...answer, constraints: profileConstraintDefaults(input.profile, noahConstraintsFromTurns([...input.history, input.message])) };
+type NoahInput=Parameters<typeof catalogueAnswer>[0];
+export type NoahAnswerDependencies={
+  /** Server adapters only. The HTTP endpoint never deserializes these fields. */
+  loadResearchBranches?:(area:string)=>Promise<NoahResearchBranch[]>;
+  researchBranches?:NoahResearchBranch[];
+  researchDependencies?:NoahResearchDependencies;
+};
+function capabilitiesFor(input:NoahInput,catalogueAvailable?:boolean){
+ const context:NoahCapabilityContext={authenticated:Boolean(input.actor),role:input.actor?.role,catalogueAvailable,transportAvailable:Boolean(getMapboxToken()&&hasPayments()&&(paymentMode()==="test"||process.env.NOWWW_LIVE_TRANSPORT==="true")),publicResearchAvailable:noahResearchProviderState()==="ready"};
+ return noahCapabilities(context);
+}
+const emptyAnswer=(reply:string,model:string,needsClarification=false)=>({reply,products:[] as CommerceProduct[],actions:[],agent:"Noah",bookingId:null,bookingIds:[] as string[],bookings:[],model,needsClarification,catalogueAvailable:false});
+
+export async function answerFromCatalogue(input:NoahInput,dependencies:NoahAnswerDependencies={}):Promise<NoahAnswer> {
+ const history=currentTaskHistory(input.history,input.message);
+ const inlineArea=noahArea(input.message)??(/\b(?:in|near|around)\s+([\p{L}][\p{L} '\-]{1,79})[?.!]*$/iu.exec(input.message)?.[1]);
+ const previousResearch=history.length?matchesNoahResearchRequest(history.at(-1)!):null;
+ // A bare town answers a preceding research location question only. It never
+ // becomes a destination or a transaction instruction.
+ const locationReply=previousResearch&&coarseNoahArea(input.message);
+ const area=coarseNoahArea(input.area)??coarseNoahArea(inlineArea)??(locationReply||undefined);
+ const task=deriveNoahTaskState({...input,area,actorId:input.actor?.userId});
+ const complete=<T extends {reply:string;needsClarification?:boolean;catalogueAvailable?:boolean}>(answer:T)=>({...answer,constraints:task.constraints,taskState:taskStateForAnswer(task,answer),capabilities:capabilitiesFor(input,answer.catalogueAvailable)});
+ if(input.signal?.aborted)return complete(emptyAnswer("This request was stopped. No action was submitted.","cancelled"));
+ if(isNoahCancellation(input.message))return complete(emptyAnswer(task.unresolvedInputs[0]?.prompt??"The draft is cancelled. No placed order, ride or payment has been changed.","draft-cancellation",task.status==="waiting_input"));
+ const mealReference=task.unresolvedInputs.find(item=>item.key==="meal_reference");
+ if(mealReference)return complete(emptyAnswer(mealReference.prompt,"task-clarification",true));
+ const kind=matchesNoahResearchRequest(input.message)??(locationReply?previousResearch:null)??(LIVE_QUESTION.test(input.message)?"current":null);
+ if(kind){
+  const researchArea=area??coarseNoahArea(task.location.area);
+  let branches:NoahResearchBranch[]=[];
+  if(researchArea&&kind==="open_now")try{branches=dependencies.researchBranches??await(dependencies.loadResearchBranches??loadNoahResearchBranches)(researchArea);}catch{/* Missing branch evidence stays unknown; public research can still answer. */}
+  const research:NoahResearchResult=await researchNoah({query:locationReply?history.at(-1)!:input.message,kind,area:researchArea,branches,signal:input.signal,...(task.language!=="en"?{language:task.language}:{})},dependencies.researchDependencies);
+  return complete({...emptyAnswer(research.reply,"grounded-research",research.status==="needs_location"),research});
+ }
+ const knowledge=noahAppKnowledge(input.message);
+ if(knowledge)return complete({...emptyAnswer(knowledge,"app-knowledge"),knowledge,knowledgeNote:"From NOWWW’s service definitions; no live availability or transaction outcome is implied."});
+ return complete(await catalogueAnswer({...input,history,area},task));
 }
