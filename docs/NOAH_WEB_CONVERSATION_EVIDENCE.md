@@ -14,6 +14,10 @@ This focused change preserves the NOWWW logo, fonts, palette, storefronts and No
 8. **Memory controls — controlled browser assertion.** A relevant memory reply exposes the existing consent/edit/delete panel. Asking to remember or forget something, and opening the controls, performs no memory write.
 9. **Private text — controlled browser assertion.** The original request is checked locally for safety before redaction. Only the latest 24 bounded user turns are transmitted as history, with an additional UTF-8 byte budget under the server’s 64 KiB request cap. User chat, history, retry snapshots and outgoing prompts use the shared redactor. Payment numbers and credentials are removed before displaying the user message. Numeric product identifiers remain unchanged in structured product-to-quote data.
 
+## Final production-build verification
+
+Production `next start` on source commit `c512b1d92d4e8c88c6d878f9f68b1a08836ef44e` (build `4eWsQj7kL5IzRNGtvCWU9`): **14/14 application-route browser groups** and **13/13 mounted-component isolation/recovery groups** passed. Reports include run timestamps, source hashes and production runtime provenance. The application-route report lists exact current-run screenshot hashes; older development/intermediate captures are not release evidence.
+
 ## Reproducible checks
 
 ```sh

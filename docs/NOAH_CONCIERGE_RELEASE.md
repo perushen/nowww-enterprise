@@ -1,6 +1,6 @@
 # Noah concierge release procedure
 
-Status: candidate preparation only. **Final commit, complete source/dependency manifest, integrated CI/evaluation/browser counts and release decision are pending the release owner.** No merge, deployment, publication, live model call, official WhatsApp send or payment activation is authorized by this document.
+Status: review candidate, [draft PR #50](https://github.com/perushen/nowww-enterprise/pull/50). Application commit `c512b1d92d4e8c88c6d878f9f68b1a08836ef44e` passed full CI, bounded evaluation, local database and browser checks. See [release evidence and previews](NOAH_CONCIERGE_EVIDENCE.md). Production release remains gated by hosted operational acceptance and the founder's applicable approval. No merge, deployment, publication, live model call, official WhatsApp send or payment activation is authorized by this document.
 
 ## Evidence boundary
 
@@ -8,7 +8,7 @@ The immutable base is `e23c6f0ef97fe3572916d4be5d4c857da5e3122b`. Its fresh `npm
 
 A new local-only database, `nowww_noah_20261016` on loopback port 5433, received all 33 main migrations with zero unfinished migrations. The existing database was not connected to or reset. Migration evidence is `/workspace/.nowww-cloud/noah-concierge/noah-isolated-db-result.json` and `noah-isolated-db-migrate.log`. A subsequent real PostgreSQL run passed three checks, including twelve concurrent confirmations of one signed quote producing one booking and one immutable 5,998-cent snapshot, still UNPAID, and retry after a price change preserving the original snapshot. See `/workspace/.nowww-cloud/noah-concierge/noah-real-database.log`. This verifies that local database scenario; it does not exercise provider charges, paid-state concurrency, webhooks, refunds or settlement.
 
-Candidate acceptance must link the frozen source manifest to final `npm run ci`, the unchanged independent evaluation corpus, security/ownership and serial PostgreSQL integration results, web conversation/account reports and refreshed native component reports. See [evaluation and external acceptance](NOAH_CONCIERGE_EVALUATION.md) and [capability limits](NOAH_CONCIERGE_CAPABILITIES.md). Durable owner-scoped recovery markers for both web and native are currently being integrated; their final implementation and matching restart/remount tests remain pending. An RN-web result is a component/browser result; real devices, real identities and providers need their own evidence.
+The attached [release manifest](evidence/noah/release.json) links the frozen source to final `npm run ci`, the unchanged independent corpus, local PostgreSQL checks, web conversation/account/data-path reports and native component/export reports. See [evaluation and external acceptance](NOAH_CONCIERGE_EVALUATION.md) and [capability limits](NOAH_CONCIERGE_CAPABILITIES.md). Durable owner-scoped recovery markers are implemented and tested across browser reload/remount; native SecureStore hardware execution still requires physical-device acceptance. An RN-web result is a component/browser result; real devices, real identities and providers need their own evidence.
 
 ## Secure configuration names
 

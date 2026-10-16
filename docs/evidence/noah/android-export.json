@@ -1,0 +1,57 @@
+{
+  "verifiedAt": "2026-10-16T04:58:18.300Z",
+  "cwd": "/workspace/nowww-noah-concierge/mobile",
+  "command": "CI=1 EXPO_OFFLINE=1 EXPO_NO_DOTENV=1 EXPO_NO_TELEMETRY=1 EXPO_PUBLIC_API_URL=http://127.0.0.1:59999 EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:59998 EXPO_PUBLIC_SUPABASE_ANON_KEY=synthetic-native-export-anon-key node node_modules/expo/bin/cli export --platform android --max-workers 2 --clear --output-dir /workspace/.nowww-cloud/noah-concierge/native-export",
+  "toolchain": {
+    "node": "v22.23.3",
+    "expo": "57.0.24",
+    "reactNative": "0.86.3",
+    "react": "19.2.3"
+  },
+  "exitCode": 0,
+  "platform": "android",
+  "kind": "production Hermes JavaScript export and assets",
+  "bundle": {
+    "path": "/workspace/.nowww-cloud/noah-concierge/native-export/_expo/static/js/android/entry-d444b51c089794fc36f533b3dffc6d70.hbc",
+    "bytes": 4220200,
+    "sha256": "4f5a2b50faae7f20d26d81d1bac989228c711a16e50359d7b8d0b3ff789472ad"
+  },
+  "sourceHashes": {
+    "mobile/metro.config.js": "3cc15fbfff1e6c304f2c030d2c251d9c5c80908dfd919b328096b8be104e3af4",
+    "mobile/app/noah.tsx": "11f889ac0dc6bb8cb2bb851c3bf81ca4b1b0bfe640902766a2e32fe0a89f6b4d",
+    "mobile/app/index.tsx": "389b5601e3795710c0db8038b82ea1392db00608dde10e6b09b212deae2b303e",
+    "mobile/src/useNoah.ts": "a66facd745d73c6abdb92938fb8af2dc4c40ab8674d69c44be2717c4ea5eb608",
+    "mobile/src/NoahAnswer.tsx": "42c2d5bf4c2f7bd6bcaa6eee8bdcf5fe0360faefe7a15c9a793f86170cb39b10",
+    "mobile/src/api.ts": "19dd4e69f8ee4b06ab611842c9a3ac34172b5e52f32822eda456434a40aeef9f",
+    "mobile/src/request.ts": "537b87c17d6952e8e9f1389cf2d7fd7c23be51159bcb7539cc6fab2ee4843ce5",
+    "mobile/src/noah-recovery.ts": "2244459d9d15f1d5f56eb2831514a4d36844960bdb854864d9778c83d29d318b",
+    "mobile/scripts/verify-noah-browser.mjs": "e19d33580a150d7a2eb6729942c3b925bb7d5bad7e5716982c5219eaf7619614",
+    "lib/noah/research.ts": "29d6fb8f06235e56b4e97e4a9d7a9484ac65f31c46ca953a019f1c62c11bb442",
+    "lib/noah/opening-hours.ts": "0a79e0d9a044aecd9f19b6badc35645c7a6934ef90650bbdfb3b1303e4307549",
+    "lib/noah/task-state.ts": "962c18c7bf3e7858f6528963012e33c778ee71d3d91fbf22e2deffea20821e52",
+    "lib/noah/privacy.ts": "1dbae14efbefcff0977a6b1c6885dbb5c0bfa3cacff70b5ace9049e367a77165",
+    "lib/noah-context.ts": "e3bdf066a056ed2ad4f6404187728361d0cc83f6ebf33d67357ce83492c2edca"
+  },
+  "sourceDrift": [],
+  "browser": {
+    "passed": 50,
+    "total": 50,
+    "requestErrorContracts": {
+      "typed409": "passed",
+      "untyped409": "passed",
+      "transport": "real loopback HTTP; actual request.ts parser; synthetic auth"
+    }
+  },
+  "sharedHelperReview": {
+    "files": [
+      "lib/noah/privacy.ts",
+      "lib/noah-context.ts"
+    ],
+    "runtimeImports": [],
+    "providerRuntimeIntroduced": false
+  },
+  "limitations": [
+    "No signed APK, EAS build, emulator, handset or native keystore execution.",
+    "Browser persistence checks use actual localStorage across remount and new document; device persistence remains unverified."
+  ]
+}
