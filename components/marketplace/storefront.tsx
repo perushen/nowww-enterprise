@@ -18,6 +18,7 @@ type Product = { id: string; name: string; price: number; category: string; aisl
 type Merchant = { id: string; businessName: string; city?: string; services: string[]; products: Product[]; productCount: number; proposalOnly?: boolean; featured?: boolean; logoUrl?: string | null; logoOnDark?: boolean };
 const aisleIcons: Record<string, LucideIcon> = { All: Grid2X2, "Fast food": Hamburger, "Ready meals": CookingPot, Bakery: Croissant, "Fresh produce": Carrot, Butchery: Beef, Deli: Beef, "Dairy & eggs": Milk, Beverages: Wine, Snacks: ShoppingBasket, "Sweets & chocolate": Candy, "Chilled treats": Snowflake, Frozen: Snowflake, Pantry: Package, Groceries: ShoppingBasket, Household: Sparkles, "Personal care": Sparkles, "Health & beauty": Sparkles };
 const PAGE_SIZE = 24;
+const coverImages: Record<string, string> = { vendor_freshstop_umkomaas: "freshstop-cover", vendor_foodlovers_proposal: "foodlovers-cover" };
 
 export function Storefront({ merchantId }: { merchantId: string }) {
   return <MerchantStorefront key={merchantId} merchantId={merchantId} />;
@@ -34,6 +35,7 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [fulfillment, setFulfillment] = useState<"delivery" | "collection">("delivery");
   const [added, setAdded] = useState("");
+  const [coverFailed, setCoverFailed] = useState(false);
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
   const [areaOpen, setAreaOpen] = useState(false);
   const [areaDraft, setAreaDraft] = useState("");
@@ -43,6 +45,7 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
   const area = storefrontArea(city, location);
   const brandName = merchant ? storefrontBrandName(merchant.id, merchant.proposalOnly) : null;
   const displayName = brandName ?? merchant?.businessName ?? "";
+  const cover = brandName && !coverFailed ? coverImages[merchantId] : null;
   const searchRef = useRef<HTMLInputElement>(null);
   const addToCart = useSession((s) => s.addToCart);
 
@@ -78,7 +81,13 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
 
   return <AppShell><main id="main-content" className="container-app storefront-design">
     <header className="sf-header">
+      <div className={"sf-profile" + (cover ? " sf-profile--with-cover" : "")}>
+        {cover && <div className="sf-cover" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element -- responsive static art direction without an image proxy */}
+          <img src={`/images/storefront/${cover}.webp`} srcSet={`/images/storefront/${cover}-small.webp 960w, /images/storefront/${cover}.webp 1920w`} sizes="(max-width: 760px) 100vw, 1200px" width={1920} height={768} alt="" fetchPriority="high" decoding="async" onError={() => setCoverFailed(true)} />
+        </div>}
       <div className="sf-identity"><MerchantLogo name={displayName} logoUrl={merchant.logoUrl} onDark={merchant.logoOnDark} size="lg" /><div><h1>{displayName}</h1><p className="sf-meta"><MapPin size={13} aria-hidden />{brandName ? (area ? `Shopping for ${area}` : "Choose your shopping area") : merchant.city || "Location to be confirmed"}<span aria-hidden>·</span>{merchant.productCount} items</p></div></div>
+      </div>
       {brandName && <div className="sf-area">
         <button type="button" className="action-secondary sf-area-toggle" aria-expanded={areaOpen} aria-controls="storefront-area-form" onClick={() => { setAreaDraft(area); setAreaOpen(!areaOpen); }}><MapPin size={15} aria-hidden />{area ? "Change shopping area" : "Set your location"}</button>
         {areaOpen && <form id="storefront-area-form" className="sf-area-form" onSubmit={(event) => { event.preventDefault(); const next = areaDraft.trim(); if (!next) return; setProfile({ city: next, location: null }); setAreaOpen(false); }}>
@@ -92,7 +101,7 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
     </header>
     {!!aisles.length && <nav className="sf-aisles" aria-label="Shop by aisle">{["All", ...aisles].map((aisle) => { const Icon = aisleIcons[aisle] ?? Package; const count = aisle === "All" ? searched.length : searched.filter((p) => aisleOf(p.aisle) === aisle).length; return <button type="button" key={aisle} aria-pressed={selectedAisle === aisle} onClick={() => { setSelectedAisle(aisle); setLimit(PAGE_SIZE); }}><Icon size={18} aria-hidden /><span>{aisle}</span><small>{count}</small></button>; })}</nav>}
     <div className="sf-toolbar"><div><h2>{selectedAisle === "All" ? "Shop the store" : selectedAisle}</h2><p>{visible.length} {visible.length === 1 ? "item" : "items"}{query.trim() ? ` matching “${query.trim()}”` : " to browse"}</p></div><label className="sf-sort"><span className="sr-only">Sort products</span><select value={sort} onChange={(e) => { setSort(e.target.value as StorefrontSort); setLimit(PAGE_SIZE); }}><option value="store">Browse order</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name: A to Z</option></select><ChevronDown size={15} aria-hidden /></label></div>
-    {hasIllustrations && <p className="sf-image-note">Images marked “Illustration” show the product type, not merchant photography.</p>}
+    {hasIllustrations && <p className="sf-image-note">{cover ? "Cover imagery and images marked ‘Illustration’ are illustrative, not merchant photography." : "Images marked ‘Illustration’ show the product type, not merchant photography."}</p>}
     <div className={"catalogue-layout" + (merchant.proposalOnly ? " is-single" : "")}><div>
       {!visible.length ? <div className="empty-panel"><Search size={32} /><h2>{query || selectedAisle !== "All" ? "Nothing matches just yet." : "No products listed yet."}</h2>{query || selectedAisle !== "All" ? <button className="action-secondary" onClick={() => clearSearch(true)}>Reset search and aisle</button> : <Link className="action-secondary" href="/explore">Browse other merchants <ArrowUpRight size={16} /></Link>}</div> : <><div className="sf-grid">{shown.map((product) => { const image = failedImages.has(product.id) ? null : storefrontImage(product, merchant.proposalOnly); const Icon = aisleIcons[aisleOf(product.aisle)] ?? Package; const detail = productDetail(product.description); return <article className="sf-card" key={product.id}><div className="sf-art">
         {/* eslint-disable-next-line @next/next/no-img-element -- retain merchant control of external photography */}

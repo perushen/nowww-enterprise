@@ -20,6 +20,13 @@ try {
       await page.goto(new URL(`/merchants/${merchant.id}`, base).href);
       await page.getByRole("heading", { name: merchant.businessName, exact: true }).waitFor();
       assert.equal(await page.locator(".sf-card").count(), 24);
+      await page.waitForFunction(() => { const img = document.querySelector('.sf-cover img'); return img?.complete && img.naturalWidth > 0; });
+      const cover = await page.locator('.sf-cover img').getAttribute('src');
+      assert.match(cover, merchant.id.includes('freshstop') ? /freshstop-cover/ : /foodlovers-cover/);
+      assert.equal(await page.locator('.sf-cover img').getAttribute('alt'), '', 'Decorative covers do not duplicate the store identity');
+      const header = await page.locator('.sf-profile').evaluate(el => { const cover = el.querySelector('.sf-cover').getBoundingClientRect(); const title = el.querySelector('h1').getBoundingClientRect(); return { coverHeight: cover.height, titleTop: title.top, coverBottom: cover.bottom }; });
+      assert.ok(header.coverHeight >= 140 && header.coverHeight <= 280);
+      assert.ok(header.titleTop >= header.coverBottom - 40, 'Store name remains in the calm lower fade area');
       await page.getByRole("button", { name: /Set your location|Change shopping area/ }).click();
       await page.getByLabel("City or area").fill("Cape Town");
       await page.getByRole("button", { name: "Save area" }).click();
