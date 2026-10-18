@@ -11,7 +11,7 @@ type Line = { id: string; bookingId: string; unitCents: number; quantity: number
 const lines = new Map<string, Line>();
 let proposalOnly = false;
 let priceConfirmed = true;
-const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, priceConfirmed, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", services: ["GROCERY"], proposalOnly } });
+const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, priceConfirmed, stockRemaining: null, variantLabel: null, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", approvalStatus: "APPROVED", services: ["GROCERY"], proposalOnly } });
 Object.assign(globalThis, { prisma: {
   product: { findMany: async () => available ? [product()] : [] },
   user: { findUnique: async ({where}: {where:{id:string}}) => where.id === "owner" ? {id:"owner",email:"owner@test.invalid",name:"Owner",phone:"1",role:"USER"} : null },
@@ -31,7 +31,7 @@ Object.assign(globalThis, { prisma: {
 // are not asserting them, so they get inert stubs: without them the resilient
 // catch in the production code would fill the output with misleading errors.
 Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).prisma, {
-  bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
+  bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null, upsert: async ({create}: {create:Record<string,unknown>}) => create },
   ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
 });
 let failLineWrite = false;

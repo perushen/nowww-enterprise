@@ -9,6 +9,9 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const bundle = await build({
   stdin: { contents: 'export * from "./lib/operations-recovery.ts"; export * from "./app/api/cron/operations/route.ts";', resolveDir: root },
   bundle: true, write: false, platform: "node", format: "iife", globalName: "operationsService", logLevel: "silent",
+  // Notifications use Next's after hook; load its actual package with Node so
+  // compiled package internals keep their __dirname rather than being inlined.
+  external: ["next/server"],
   define: { "process.env.CRON_SECRET": '"synthetic-operations-cron"', "process.env.DATABASE_URL": '"postgresql://localhost/isolated-fingerprint-only"' },
   plugins: [{ name: "operations-io-and-financial-boundary", setup(builder) {
     builder.onResolve({ filter: /paystack|stripe|ledger|rewards|payouts|\/recovery$|auth\/admin/ }, args => {
@@ -36,6 +39,7 @@ function fixture() {
   // No cancellation, booking updates, refunds, transfers or reward tables exist
   // at this boundary: an accidental extra write cannot silently pass.
   state.prisma = {
+    inventoryReservation: { findMany: async () => [] },
     booking: { count: async () => {
       if (state.countFails) throw new Error("private@example.invalid synthetic-secret");
       return state.rows.filter(row => row.dispatchOpenedAt && Date.now() - row.dispatchOpenedAt.getTime() > 600000).length;

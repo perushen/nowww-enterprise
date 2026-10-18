@@ -38,14 +38,18 @@ const db: Row = {
   updateMany:async({where,data}:Args)=>{if(!attempt||!matches(attempt,where))return {count:0};Object.assign(attempt,data);return {count:1};},
  },
  paymentEvent:{updateMany:async({where,data}:Args)=>{const found=events.filter(e=>matches(e,where));found.forEach(e=>Object.assign(e,data));return {count:found.length};},upsert:async({where,create,update}:Args)=>{const old=events.find(e=>e.providerEventId===where.providerEventId);if(old)Object.assign(old,update);else events.push(create);return old||create;}},
- bookingEvent:{create:async()=>({})},
- ledgerEntry:{findMany:async()=>[],createMany:async({data}:Args)=>{const rows=data as unknown as Row[];ledger.push(...rows);return {count:rows.length};}},
+ bookingEvent:{create:async()=>({}),findFirst:async()=>null},
+ ledgerEntry:{findMany:async()=>[],findUnique:async({where}:Args)=>ledger.find(row=>row.reference===where.reference)??null,createMany:async({data}:Args)=>{const rows=(data as unknown as Row[]).filter(row=>!ledger.some(existing=>existing.reference===row.reference));ledger.push(...rows);return {count:rows.length};}},
+ inventoryReservation:{findMany:async()=>[],updateMany:async()=>({count:0})},
+ partialAdjustment:{findFirst:async()=>null,findMany:async()=>[]},
+ rewardEntry:{findMany:async()=>[],updateMany:async()=>({count:0})},
  user:{findUnique:async()=>({id:"customer",email:"buyer@example.invalid",name:"Buyer",phone:"+27821111111",role:"USER"})},
  vendor:{findUnique:async()=>null},
- notification:{create:async()=>({id:"notice"})},
+ notification:{create:async()=>({id:"notice"}),upsert:async({create}:Args)=>create},
  pushDevice:{findMany:async()=>[]},
  driver:{findMany:async()=>[]},
 };
+db.$queryRaw=async()=>[];
 db.$transaction=async(fn: (db:Row)=>unknown)=>fn(db);
 Object.assign(globalThis,{prisma:db});
 globalThis.fetch=(async(input: string|URL|Request,init?:RequestInit)=>{

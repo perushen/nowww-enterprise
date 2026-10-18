@@ -149,6 +149,9 @@ try {
       // Matching lib/transport.ts, which is what really creates a ride.
       fulfillment: "delivery",
       dispatchReady: true,
+      // Match the test-only transport quote contract. This local fabricated
+      // journey is not an approved live-service-area or physical-trip claim.
+      aiAgentLog: { source: "synthetic-lifecycle-verification-only", testMode: true, productId: "go" },
       pickup: { address: "Braamfontein", lat: -26.1929, lng: 28.0305 },
       dropoff: { address: "Rosebank", lat: -26.1467, lng: 28.0436 },
     },

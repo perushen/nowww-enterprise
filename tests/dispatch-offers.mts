@@ -3,7 +3,7 @@ import test from "node:test";
 
 // Isolated: no database. Proves that a wave of offers has a deadline, that a
 // live wave makes the job exclusive to the drivers holding an offer, that a
-// lapsed wave reopens the job, and that dispatch eventually gives up and
+// lapsed wave cannot authorize a delayed acceptance, and that dispatch eventually gives up and
 // refunds instead of pretending a driver is coming.
 Object.assign(process.env, {
   NODE_ENV: "test",
@@ -47,9 +47,12 @@ reset();
 
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key, value]) => {
+    if (key === "OR") return (value as Row[]).some(branch => matches(row, branch));
+    if (value instanceof Date) return (row[key] as Date)?.getTime() === value.getTime();
     if (value && typeof value === "object" && !(value instanceof Date)) {
       const op = value as Row;
       if ("gt" in op) return (row[key] as Date) > (op.gt as Date);
+      if ("gte" in op) return (row[key] as Date) >= (op.gte as Date);
       if ("lte" in op) return (row[key] as Date) <= (op.lte as Date);
       if ("not" in op) return row[key] !== op.not;
       if ("in" in op) return (op.in as unknown[]).includes(row[key]);
@@ -141,7 +144,7 @@ test("while a wave is live the job belongs to the offered drivers", async () => 
   assert.equal(await dispatch.mayClaim("order", "outside"), false);
 });
 
-test("a lapsed wave reopens the job to anyone eligible", async () => {
+test("a lapsed wave requires a fresh offer before delayed acceptance", async () => {
   reset();
   await dispatch.openWave("order");
   assert.equal(await dispatch.mayClaim("order", "outside"), false);
@@ -149,8 +152,9 @@ test("a lapsed wave reopens the job to anyone eligible", async () => {
   const expired = await dispatch.expireLapsedOffers(new Date(Date.now() + 60_000));
   assert.equal(expired, 3);
   assert.equal(live().length, 0);
-  // A failed wave must not become a dead end.
-  assert.equal(await dispatch.mayClaim("order", "outside"), true);
+  // Recovery must issue another timed offer, never silently revive one.
+  assert.equal(await dispatch.mayClaim("order", "outside"), false);
+  assert.equal(await dispatch.mayClaim("order", "near"), false);
 });
 
 test("a second wave is not opened while the first is still live", async () => {

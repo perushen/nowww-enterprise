@@ -185,7 +185,7 @@ async function driverFlow(width, theme, type) {
 async function rideFlow(width, theme) {
   const { context, page, errors } = await fixtureContext(fixtures.browser, width, theme, "USER");
   await context.addInitScript(({ from, to }) => {
-    sessionStorage.setItem("nowww-route-RIDE", JSON.stringify({ from, to, product: "go", savedAt: Date.now() }));
+    sessionStorage.setItem("nowww-route-RIDE:synthetic-browser-user", JSON.stringify({ from, to, product: "go", savedAt: Date.now() }));
   }, { from: place, to: destination });
   let slow = true, releaseQuote, quoteSettled, pendingConfirm, releaseConfirm, checkoutCalls = 0, confirmCalls = 0, product;
   let refreshedFare = false;
@@ -208,7 +208,7 @@ async function rideFlow(width, theme) {
       const token = route.request().postDataJSON().token;
       confirmedTokens.push(token);
       await confirmRelease;
-      await json(route, { bookingId: token === "synthetic-refreshed-token" ? "synthetic-refreshed-trip-request" : "synthetic-trip-request", paymentStatus: "UNPAID" });
+      await json(route, { bookingId: token === "synthetic-refreshed-token" ? "trip_synthetic-refreshed-quote" : "trip_synthetic-quote", paymentStatus: "UNPAID" });
     });
     await page.route("**/api/checkout", route => { checkoutCalls++; checkoutBookingIds.push(route.request().postDataJSON().bookingId); return json(route, { error: "Synthetic checkout unavailable; no money was collected" }, 503); });
     await page.goto(new URL("/ride", base).href);
@@ -240,12 +240,12 @@ async function rideFlow(width, theme) {
     assert.equal(await page.getByRole("combobox", { name: "Destination", exact: true }).isDisabled(), true, "Route cannot change while creating the approved request");
     releaseConfirm();
     await page.getByText("Synthetic checkout unavailable; no money was collected", { exact: true }).waitFor();
-    assert.equal(await page.getByRole("link", { name: "View your request and payment status" }).getAttribute("href"), "/track/synthetic-trip-request");
+    assert.equal(await page.getByRole("link", { name: "View your request and payment status" }).getAttribute("href"), "/track/trip_synthetic-quote");
     await page.getByRole("button", { name: "Retry payment", exact: true }).click();
     await page.getByText("Synthetic checkout unavailable; no money was collected", { exact: true }).waitFor();
     assert.equal(checkoutCalls, 2, "Retry keeps the same request and retries checkout");
     assert.equal(confirmCalls, 1, "Retry does not create another request");
-    assert.deepEqual(checkoutBookingIds, ["synthetic-trip-request", "synthetic-trip-request"]);
+    assert.deepEqual(checkoutBookingIds, ["trip_synthetic-quote", "trip_synthetic-quote"]);
     // A new quote can have a changed road distance and fare. Its review must
     // not retry payment against the booking created by the previous quote.
     refreshedFare = true;
@@ -258,8 +258,8 @@ async function rideFlow(width, theme) {
     await page.getByText("Synthetic checkout unavailable; no money was collected", { exact: true }).waitFor();
     assert.equal(confirmCalls, 2, "The refreshed quote creates its own request");
     assert.deepEqual(confirmedTokens, ["synthetic-not-a-real-signed-token", "synthetic-refreshed-token"]);
-    assert.deepEqual(checkoutBookingIds, ["synthetic-trip-request", "synthetic-trip-request", "synthetic-refreshed-trip-request"]);
-    assert.equal(await page.getByRole("link", { name: "View your request and payment status" }).getAttribute("href"), "/track/synthetic-refreshed-trip-request");
+    assert.deepEqual(checkoutBookingIds, ["trip_synthetic-quote", "trip_synthetic-quote", "trip_synthetic-refreshed-quote"]);
+    assert.equal(await page.getByRole("link", { name: "View your request and payment status" }).getAttribute("href"), "/track/trip_synthetic-refreshed-quote");
     await checkThemeLayout(page, theme);
     await screenshot(page, `${fixtures.output}/ride-${width}-${theme}.png`);
     assert.deepEqual(errors, []);

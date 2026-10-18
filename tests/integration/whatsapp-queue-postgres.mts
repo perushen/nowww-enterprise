@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 
-const database = new URL(process.env.DATABASE_URL ?? "postgresql://localhost/missing");
-assert.equal(process.env.NOWWW_INTEGRATION_TEST, "1", "Dedicated database opt-in required");
-assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(database.hostname), "Only a local disposable database is allowed");
-assert.equal(database.pathname, "/nowww_ci", "Integration database must be named nowww_ci");
+import { assertIntegrationDatabaseTarget } from "../helpers/database-target";
+assertIntegrationDatabaseTarget();
 Object.assign(process.env, {
   WHATSAPP_PHONE_NUMBER_ID: "100200300", WHATSAPP_ACCESS_TOKEN: "ci-token",
   NOWWW_CONTROL_ROOM_ENABLED: "false", NEXT_PUBLIC_APP_URL: "https://nowww.example",

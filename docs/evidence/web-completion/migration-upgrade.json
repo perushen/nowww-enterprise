@@ -1,0 +1,25 @@
+{
+  "db": "nowww_web_upgrade_20261018_65f82d4c7c73",
+  "base": "d83a013ee21f0e2354f6c9cba1acfd394172a3a3",
+  "source": "f7bb1e30fd392234587fa4fba99890c5339c67b1",
+  "phase": "complete",
+  "base_count": "33",
+  "current_count": "36",
+  "created": "1",
+  "removed": "1",
+  "tmp_removed": "1",
+  "exit": "0",
+  "runAt": "2026-10-18T13:46:01.497562+00:00",
+  "environment": "New unique disposable loopback PostgreSQL17 only",
+  "procedure": "CI base-archive config migration deploy, current migration deploy/status/diff; no client generation",
+  "providerAccess": false,
+  "logSha256": "44ad9f7f8ce1167c3d3260bbfcf517b51f63b4bba9d6383beff79a359b94990c",
+  "schemaSha256": "7d0e6c9460b21ad8b0fc8b1a159a52643f4916e88282283c7e112d71f8229c36",
+  "addedMigrationsSha256": {
+    "prisma/migrations/20261014_inventory_reservations/migration.sql": "a27e7d3ac8beea603801a6adb1d274439745689295411dd7b240c477e88d7466",
+    "prisma/migrations/20261014_partial_adjustments/migration.sql": "dee43148c036076d4b08b68d8dff7593b8fdf29df090331a24c821acba9148b4",
+    "prisma/migrations/20261014_substitution_offers/migration.sql": "8b2c03e9f78a892743dc00769314aa756e05fa629c95e6aef90d37005127b066"
+  },
+  "retainedDatabasesTouched": false,
+  "baseClientGenerated": false
+}

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateKeyPairSync } from "node:crypto";
+import { runInNewContext } from "node:vm";
 
 // Isolated: no database, no push service. Proves that a notification is only
 // "delivered" when a device actually accepted it, that a dead device is retired
@@ -23,19 +24,22 @@ type Row = Record<string, unknown>;
 let devices: Row[];
 let deliveries: Row[];
 let notifications: Row[];
+let offers: Row[];
 let responses: Array<{ status: number; body?: unknown }>;
 let beforeClaim: (() => void) | undefined;
+let duringOfferRead: (() => void) | undefined;
 let duringSend: (() => void) | undefined;
 let requests: Array<{ url: string; headers: Record<string, string>; body?: string }>;
 
 function reset() {
-  beforeClaim = undefined; duringSend = undefined;
+  beforeClaim = undefined; duringSend = undefined; duringOfferRead = undefined;
   devices = [
     { id: "web1", userId: "customer", platform: "WEB", token: "https://fcm.googleapis.com/endpoint-1", enabled: true, revokedAt: null, failureCount: 0 },
     { id: "phone1", userId: "customer", platform: "ANDROID", token: "ExponentPushToken[abc123]", enabled: true, revokedAt: null, failureCount: 0 },
   ];
   deliveries = [];
   notifications = [{ id: "n1", userId: "customer", title: "General assigned", body: "On the way", type: "DRIVER_ASSIGNED", data: { href: "/orders" } }];
+  offers = [];
   responses = [];
   requests = [];
 }
@@ -60,6 +64,14 @@ function matches(row: Row, where: Row): boolean {
 
 Object.assign(globalThis, {
   prisma: {
+    dispatchOffer: {
+      findFirst: async ({ where }: { where: Row }) => {
+        duringOfferRead?.(); duringOfferRead = undefined;
+        return offers.find(offer => matches(offer, where) &&
+          (offer.driver as Row).userId === (where.driver as Row).userId &&
+          matches(offer.booking as Row, where.booking as Row)) ?? null;
+      },
+    },
     pushDevice: {
       findUnique: async ({ where }: { where: Row }) => structuredClone(devices.find(d => matches(d, where)) ?? null),
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
@@ -128,6 +140,17 @@ Object.assign(globalThis, {
 const queue = await import("../lib/push/queue");
 const transports = await import("../lib/push/transports");
 const vapid = await import("../lib/push/vapid");
+const pushWorker = await import("../app/push-worker.js/route");
+
+function jobOffer(expiresAt = new Date(Date.now() + 45_000)) {
+  notifications[0].type = "JOB_OFFER";
+  notifications[0].data = { bookingId: "job1", expiresAt: expiresAt.toISOString() };
+  offers = [{
+    id: "offer1", bookingId: "job1", status: "OFFERED", expiresAt,
+    driver: { userId: "customer" },
+    booking: { status: "PENDING", paymentStatus: "PAID", dispatchReady: true, driverId: null, fulfillment: "delivery" },
+  }];
+}
 
 test("a notification is queued to every live device, on the right channel", async () => {
   reset();
@@ -483,4 +506,111 @@ test("provider outages never disable an otherwise live device", async () => {
   await queue.flushDeliveries();
   assert.equal(devices[0].enabled, true);
   assert.equal(devices[0].failureCount, 21);
+});
+
+test("expired job offers are abandoned before either transport is called", async () => {
+  reset(); jobOffer(new Date(Date.now() - 60_000));
+  await queue.queueNotificationDelivery("n1", "customer");
+  const result = await queue.flushDeliveries();
+  assert.equal(requests.length, 0);
+  assert.equal(result.abandoned, 2);
+  assert.ok(deliveries.every(d => d.status === "ABANDONED" && d.nextAttemptAt === null));
+  assert.ok(devices.every(d => d.enabled && d.failureCount === 0), "An expired job is not a failed device");
+});
+
+test("an offer without a usable deadline cannot become a fresh alert", async () => {
+  for (const expiresAt of [undefined, "not-a-date"]) {
+    reset(); notifications[0].type = "JOB_OFFER"; notifications[0].data = { expiresAt };
+    await queue.queueNotificationDelivery("n1", "customer");
+    assert.equal((await queue.flushDeliveries()).abandoned, 2);
+    assert.equal(requests.length, 0);
+  }
+});
+
+test("rejected and superseded offers and changed bookings are not pushed", async () => {
+  for (const change of [
+    () => { offers[0].status = "REJECTED"; },
+    () => { offers[0].status = "SUPERSEDED"; },
+    () => { (offers[0].booking as Row).status = "CANCELLED"; },
+    () => { (offers[0].booking as Row).driverId = "another-driver"; },
+    () => { (offers[0].driver as Row).userId = "another-account"; },
+    () => { offers[0].expiresAt = new Date(Date.now() + 120_000); },
+  ]) {
+    reset(); jobOffer(); await queue.queueNotificationDelivery("n1", "customer");
+    beforeClaim = change;
+    assert.equal((await queue.flushDeliveries()).abandoned, 2);
+    assert.equal(requests.length, 0);
+  }
+});
+
+test("live offer transports expire within the remaining source deadline", async () => {
+  reset(); jobOffer(new Date(Date.now() + 30_000));
+  await queue.queueNotificationDelivery("n1", "customer");
+  responses = [{ status: 201 }, { status: 200, body: { data: { status: "ok" } } }];
+  assert.equal((await queue.flushDeliveries()).sent, 2);
+  const web = requests.find(r => !r.body)!;
+  const expo = JSON.parse(requests.find(r => r.body)!.body!)[0];
+  assert.ok(Number(web.headers.TTL) > 0 && Number(web.headers.TTL) <= 30);
+  assert.ok(expo.ttl > 0 && expo.ttl <= 30);
+  assert.equal(expo.channelId, "offers");
+  assert.deepEqual(expo.data, { type: "NOTIFICATION_UPDATE", href: "/notifications" });
+});
+
+test("a retry after the original offer expires never renews its lifetime", async () => {
+  reset(); const deadline = new Date(Date.now() + 45_000); jobOffer(deadline);
+  await queue.queueNotificationDelivery("n1", "customer");
+  responses = [{ status: 503 }, { status: 503 }];
+  assert.equal((await queue.flushDeliveries()).failed, 2);
+  deliveries.forEach(d => { d.nextAttemptAt = new Date(0); });
+  const realNow = Date.now;
+  Date.now = () => deadline.getTime() + 1;
+  try {
+    assert.equal((await queue.flushDeliveries()).abandoned, 2);
+    assert.equal(requests.length, 2, "Only the original live attempts reached a transport");
+  } finally { Date.now = realNow; }
+});
+
+test("offer abandonment cannot overwrite a successor worker's lease", async () => {
+  reset(); jobOffer();
+  await queue.queueNotificationDelivery("n1", "customer");
+  deliveries = deliveries.filter(d => d.channel === "WEB_PUSH");
+  const successorLease = new Date(Date.now() + 120_000);
+  duringOfferRead = () => { offers = []; deliveries[0].nextAttemptAt = successorLease; };
+  assert.equal((await queue.flushDeliveries()).abandoned, 0);
+  assert.equal(deliveries[0].status, "PENDING");
+  assert.equal(deliveries[0].nextAttemptAt, successorLease);
+  assert.equal(requests.length, 0);
+});
+
+test("expired transports refuse to contact a push provider", async () => {
+  reset(); const expiresAt = new Date(Date.now() - 1);
+  assert.equal((await transports.sendWebPush(devices[0].token as string, expiresAt)).retryable, false);
+  assert.equal((await transports.sendExpoPush(devices[1].token as string, { title: "ignored", body: "ignored", type: "JOB_OFFER", expiresAt })).retryable, false);
+  assert.equal(requests.length, 0);
+});
+
+test("browser lock screens keep notification titles and details private", async () => {
+  const listeners: Record<string, (event: { waitUntil: (work: Promise<void>) => void }) => void> = {};
+  let shown: { title: string; body: string } | undefined;
+  const source = await pushWorker.GET().text();
+  runInNewContext(source, {
+    self: {
+      addEventListener: (kind: string, listener: typeof listeners[string]) => { listeners[kind] = listener; },
+      registration: { showNotification: async (title: string, data: { body: string }) => { shown = { title, body: data.body }; } },
+    },
+    fetch: async () => new Response(JSON.stringify({ notifications: [{ title: "Alice — support reference PRIVATE", body: "OTP 123456", data: { href: "/support" } }] })),
+  });
+  let work: Promise<void> | undefined;
+  listeners.push({ waitUntil: pending => { work = pending; } });
+  await work;
+  assert.deepEqual(shown, { title: "nowww", body: "Open nowww to review your update." });
+});
+
+
+test("an offer without an authoritative booking is abandoned rather than bypassing preflight", async () => {
+  reset(); jobOffer();
+  notifications[0].data = { expiresAt: new Date(Date.now() + 45_000).toISOString() };
+  await queue.queueNotificationDelivery("n1", "customer");
+  assert.equal((await queue.flushDeliveries()).abandoned, 2);
+  assert.equal(requests.length, 0);
 });

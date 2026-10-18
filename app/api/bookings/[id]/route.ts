@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { areaOf, assignedJobForDriver } from "@/lib/driver-view";
-import { merchantOverdue, pilotConfig } from "@/lib/pilot-config";
+import { dispatchExhausted, merchantOverdue, pilotConfig } from "@/lib/pilot-config";
+import { projectParcel } from "@/lib/parcel";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export async function GET(req: Request, { params }: Params) {
         driver: {
           select: {
             id: true, userId: true, vehicle: true, status: true, rideProduct: true,
+            vehicleMake: true, vehicleModel: true, vehicleColour: true, plate: true,
             currentLat: true, currentLng: true, locationUpdatedAt: true,
             user: { select: { name: true } },
           },
@@ -58,13 +60,34 @@ export async function GET(req: Request, { params }: Params) {
     // the live whereabouts of a person who has gone home: any past order used
     // to keep showing where they are now, indefinitely.
     const onTrip = ACTIVE_TRIP.includes(booking.status);
+    const log = booking.aiAgentLog && typeof booking.aiAgentLog === "object" && !Array.isArray(booking.aiAgentLog)
+      ? booking.aiAgentLog as Record<string, unknown> : {};
+    const snapshot = log.vehicleIdentity && typeof log.vehicleIdentity === "object" && !Array.isArray(log.vehicleIdentity)
+      ? log.vehicleIdentity as Record<string, unknown> : null;
+    const vehicleField = (key: "vehicle" | "vehicleMake" | "vehicleModel" | "vehicleColour" | "plate") =>
+      snapshot ? (typeof snapshot[key] === "string" ? snapshot[key] as string : null) : booking.driver?.[key] ?? null;
+    const dispatchable = booking.paymentStatus === "PAID" && booking.status === "PENDING" && booking.dispatchReady && booking.fulfillment !== "collection";
+    const exhausted = dispatchable && dispatchExhausted(booking.dispatchOpenedAt, Date.now(), pilotConfig());
+    const dispatch = {
+      openedAt: booking.dispatchOpenedAt?.toISOString() ?? null,
+      waitingSeconds: booking.dispatchOpenedAt ? Math.max(0, Math.floor((Date.now()-booking.dispatchOpenedAt.getTime())/1000)) : null,
+      maxSeconds: pilotConfig().dispatchMaxSeconds,
+      exhausted,
+      searching: dispatchable && !exhausted,
+    };
     const scoped = {
       ...booking,
+      aiAgentLog:isAdmin?booking.aiAgentLog:{...Object.fromEntries(["source","productId","fare","route","totalCents","goodsCents","transportCents","approvedAt","testMode","handoverCodes"].filter(key=>log[key]!==undefined).map(key=>[key,log[key]])),parcel:projectParcel(log.parcel,"owner")},
+      parcel:projectParcel(log.parcel,isAdmin?"operator":"owner"),
       vendor: booking.vendor ? { businessName: booking.vendor.businessName } : null,
       storeAddress: typeof storePlace?.address === "string" ? storePlace.address : null,
       driver: booking.driver && {
         id: booking.driver.id,
-        vehicle: booking.driver.vehicle,
+        vehicle: vehicleField("vehicle"),
+        vehicleMake: vehicleField("vehicleMake"),
+        vehicleModel: vehicleField("vehicleModel"),
+        vehicleColour: vehicleField("vehicleColour"),
+        plate: vehicleField("plate"),
         rideProduct: booking.driver.rideProduct,
         user: booking.driver.user,
         ...(onTrip ? {
@@ -97,6 +120,8 @@ export async function GET(req: Request, { params }: Params) {
         dropoff: area(job.dropoff),
         driver: scoped.driver,
         aiAgentLog: null,
+        parcel:null,
+        handover:undefined,
       };
     };
 
@@ -113,7 +138,7 @@ export async function GET(req: Request, { params }: Params) {
       ? { stripeSessionId: undefined, stripePaymentIntentId: undefined, ozowTransactionId: undefined, ozowReference: undefined }
       : {};
     return jsonOk({
-      booking: canSeeOtp ? {...scoped,...ownerOnly,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {}),merchantOverdue:overdue} : forDriver(),
+      booking: canSeeOtp ? {...scoped,...ownerOnly,...(isOwner && booking.vendorId ? {pickupCode:undefined} : {}),merchantOverdue:overdue,dispatch} : forDriver(),
     });
   } catch (err) {
     return jsonError(getErrorMessage(err), 500);

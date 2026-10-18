@@ -73,7 +73,7 @@ const _get = async (req: Request) => {
     );
 
     const conversations = live.map((row, index) => {
-      const other = row.conversation.participants.find((p) => p.userId !== identity.userId && !p.leftAt);
+      const other = row.conversation.participants.find((p) => p.userId !== identity.userId && !p.leftAt && actorOnBooking(row.conversation.booking as unknown as ChatBooking, p.userId, row.conversation.kind));
       // Dropped rather than shown when it predates this person joining, so a
       // preview cannot say what the thread itself would not.
       const newest = row.conversation.messages[0];

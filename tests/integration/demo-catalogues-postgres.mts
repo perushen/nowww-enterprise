@@ -3,10 +3,8 @@ import { after, test } from "node:test";
 import { syncDemoCatalogues } from "../../scripts/sync-demo-catalogues";
 import { DEMO_MERCHANT_RANGES } from "../../scripts/demo-merchant-catalogues";
 
-const database = new URL(process.env.DATABASE_URL ?? "postgresql://localhost/missing");
-assert.equal(process.env.NOWWW_INTEGRATION_TEST, "1", "Dedicated database opt-in required");
-assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(database.hostname), "Only a local disposable database is allowed");
-assert.equal(database.pathname, "/nowww_ci", "Integration database must be named nowww_ci");
+import { assertIntegrationDatabaseTarget } from "../helpers/database-target";
+assertIntegrationDatabaseTarget();
 const { prisma } = await import("../../lib/prisma");
 after(() => prisma.$disconnect());
 const rollback = new Error("intentional fixture rollback");

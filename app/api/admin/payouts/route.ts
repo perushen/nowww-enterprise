@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { jsonCreated, jsonError, jsonOk } from "@/lib/api";
 import { observed } from "@/lib/observed-route";
 import { prisma } from "@/lib/prisma";
@@ -6,7 +7,7 @@ import { getAdminSession, requireAdminApi } from "@/lib/auth/admin";
 import { enforceShared } from "@/lib/rate-limit-store";
 import { paymentProvider, paystackMode, transfersConfigured } from "@/lib/env";
 import {
-  PayoutError, beginTransferPayout, owedToDriver, owedToMerchant,
+  PayoutError, assertTransferOwnership, beginTransferPayout, owedToDriver, owedToMerchant,
   payoutRecipientFor, recordPayout, recordTransferCode, settleTransferPayout,
 } from "@/lib/payouts";
 import {
@@ -209,7 +210,7 @@ async function _post(req: Request) {
   if (!party) return jsonError("That account no longer exists.", 404);
 
   const where = actor === "MERCHANT" ? { vendorId: id } : { driverId: id };
-  const readBalance = () => (actor === "MERCHANT" ? owedToMerchant(id) : owedToDriver(id));
+  const readBalance = (tx?: Prisma.TransactionClient) => (actor === "MERCHANT" ? owedToMerchant(id, tx) : owedToDriver(id, tx));
   const notReady = (balance: Awaited<ReturnType<typeof readBalance>>) =>
     jsonError(
       `Only ${(balance.readyCents / 100).toFixed(2)} is ready to pay. Money still in progress or already moving cannot be sent.`,
@@ -235,12 +236,12 @@ async function _post(req: Request) {
    * first one's payout (RECORDED or PENDING) and is refused if it no longer fits.
    */
   const payoutLock = `payout:${actor === "MERCHANT" ? "vendor" : "driver"}:${id}`;
-  const underLock = async <T>(write: () => Promise<T>) => {
+  const underLock = async <T>(write: (tx: Prisma.TransactionClient) => Promise<T>) => {
     try {
-      return await withAdvisoryLock(payoutLock, async () => {
-        const fresh = await readBalance();
+      return await withAdvisoryLock(payoutLock, async tx => {
+        const fresh = await readBalance(tx);
         if ((amountCents as number) > fresh.readyCents) return { ok: false as const, refused: notReady(fresh) };
-        return { ok: true as const, written: await write() };
+        return { ok: true as const, written: await write(tx) };
       });
     } catch (err) {
       if (!(err instanceof AdvisoryLockBusy)) throw err;
@@ -260,10 +261,10 @@ async function _post(req: Request) {
     const reference = typeof body.reference === "string" ? body.reference.trim() : "";
     if (!reference) return jsonError("A manual payout needs the bank reference it was made under.", 400);
     try {
-      const outcome = await underLock(() => recordPayout({
+      const outcome = await underLock(tx => recordPayout({
         recipient: actor, ...where, amountCents: amountCents as number,
         reference, recordedById: operator, note: note || undefined,
-      }));
+      }, tx));
       if (!outcome.ok) return outcome.refused;
       return jsonCreated({ payout: outcome.written, rail: "MANUAL" });
     } catch (err) {
@@ -287,10 +288,10 @@ async function _post(req: Request) {
   // the next request reads is right without holding a lock across a network call.
   let pending;
   try {
-    const outcome = await underLock(() => beginTransferPayout({
+    const outcome = await underLock(tx => beginTransferPayout({
       recipient: actor, ...where, amountCents: amountCents as number,
       recipientCode: account.recipientCode, recordedById: operator, note: note || undefined,
-    }));
+    }, tx));
     if (!outcome.ok) return outcome.refused;
     pending = outcome.written;
   } catch (err) {
@@ -305,6 +306,7 @@ async function _post(req: Request) {
       reference: pending.reference,
       reason: actor === "MERCHANT" ? "nowww merchant payout" : "nowww General payout",
     });
+    await assertTransferOwnership(pending.reference, { reference: outcome.reference, amountCents: outcome.amountCents, currency: outcome.currency, transferCode: outcome.transferCode, providerStatus: outcome.status });
     const status = payoutStatusFor(outcome.status);
     // Kept whatever the status, so a transfer waiting for a pin can still be
     // found in the provider's dashboard and finished from here.
@@ -314,6 +316,7 @@ async function _post(req: Request) {
         reference: pending.reference, status,
         transferCode: outcome.transferCode,
         note: status === "REVERSED" ? `Provider reported ${outcome.status}` : null,
+        verified: { reference: outcome.reference, amountCents: outcome.amountCents, currency: outcome.currency, transferCode: outcome.transferCode, providerStatus: outcome.status },
       });
     }
     return jsonCreated({
@@ -343,6 +346,12 @@ async function _post(req: Request) {
 
     if (verdict.outcome === "sent") {
       // It went. The row stays, and the provider's own answer settles it.
+      try {
+        await assertTransferOwnership(pending.reference, { reference: verdict.transfer.reference, amountCents: verdict.transfer.amountCents, currency: verdict.transfer.currency, transferCode: verdict.transfer.transferCode, providerStatus: verdict.transfer.status });
+      } catch (mismatch) {
+        if (!(mismatch instanceof PayoutError)) throw mismatch;
+        return jsonError("The provider response does not match this payout. It remains held for operator review.", 502);
+      }
       const status = payoutStatusFor(verdict.transfer.status);
       if (verdict.transfer.transferCode) {
         await recordTransferCode(pending.reference, verdict.transfer.transferCode);
@@ -352,6 +361,7 @@ async function _post(req: Request) {
           reference: pending.reference, status,
           transferCode: verdict.transfer.transferCode,
           note: status === "REVERSED" ? `Provider reported ${verdict.transfer.status}` : null,
+          verified: { reference: verdict.transfer.reference, amountCents: verdict.transfer.amountCents, currency: verdict.transfer.currency, transferCode: verdict.transfer.transferCode, providerStatus: verdict.transfer.status },
         });
       }
       return jsonCreated({

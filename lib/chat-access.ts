@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { actorOnBooking, presenceBucket, isTyping, type ChatBooking } from "@/lib/chat";
-import type { ActorType, ConversationKind } from "@prisma/client";
+import type { ActorType, ConversationKind, Prisma } from "@prisma/client";
 
 /**
  * Loading a thread, and deciding whether this person may see it.
@@ -68,8 +68,8 @@ export const CHAT_BOOKING_SELECT = BOOKING_SELECT;
  * currently party to the booking behind it — a driver released from the job an
  * instant ago included.
  */
-export async function loadThread(conversationId: string, userId: string): Promise<ThreadView | null> {
-  const conversation = await prisma.conversation.findUnique({
+export async function loadThread(conversationId: string, userId: string, db: Prisma.TransactionClient = prisma): Promise<ThreadView | null> {
+  const conversation = await db.conversation.findUnique({
     where: { id: conversationId },
     include: {
       participants: true,
@@ -87,7 +87,7 @@ export async function loadThread(conversationId: string, userId: string): Promis
   // it must not become an unattributed read either.
   if (!mine || mine.leftAt) return null;
 
-  const other = conversation.participants.find((p) => p.userId !== userId && !p.leftAt) ?? null;
+  const other = conversation.participants.find((p) => p.userId !== userId && !p.leftAt && actorOnBooking(booking, p.userId, conversation.kind)) ?? null;
 
   return {
     conversation: {

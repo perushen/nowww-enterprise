@@ -18,6 +18,8 @@ const booking: Row = { id: "b1", userId: "customer", status: "ASSIGNED", driverI
 const specific: Record<string, Row> = {
   user: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === "customer" ? { id: "customer", email: "c@test.invalid", name: "C", phone: "+27820000000", role: "USER", supabaseId: null } : null) },
   booking: { findUnique: async () => ({ ...booking }), updateMany: async () => ({ count: 1 }) },
+  pushDevice: { findMany: async () => [] },
+  inventoryReservation: { findMany: async () => [] },
   driver: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === "drv" ? { userId: "general" } : null), update: async () => ({}) },
   notification: {
     create: async ({ data }: { data: Row }) => { notified.push(data); return { id: "n" + notified.length, ...data }; },

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 
 /**
  * Isolated: no database, no push service. What this suite is for is the two
@@ -74,6 +76,7 @@ function id(prefix: string) {
 
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key, value]) => {
+    if (key === "OR") return (value as Row[]).some(clause => matches(row, clause));
     if (value === undefined) return true;
     if (value && typeof value === "object" && !(value instanceof Date)) {
       const op = value as Row;
@@ -113,6 +116,15 @@ const sortByCreated = (rows: Row[], desc = false) => {
 
 Object.assign(globalThis, {
   prisma: {
+    $queryRaw: async () => [],
+    $transaction: async <T,>(work: (tx: Prisma.TransactionClient) => Promise<T>) => {
+      const snapshot = structuredClone({ conversations, participants, messages, notifications, events });
+      try { return await work((globalThis as unknown as { prisma: Prisma.TransactionClient }).prisma); }
+      catch (error) {
+        ({ conversations, participants, messages, notifications, events } = snapshot);
+        throw error;
+      }
+    },
     user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
     booking: {
       findUnique: async ({ where }: { where: Row }) =>
@@ -193,6 +205,7 @@ Object.assign(globalThis, {
       },
     },
     message: {
+      findUnique: async ({ where }: { where: Row }) => messages.find(m => matches(m, where)) ?? null,
       create: async ({ data }: { data: Row }) => {
         const row: Row = { id: id("msg"), redacted: false, kind: "TEXT", senderId: null, createdAt: new Date(), ...data };
         messages.push(row);
@@ -228,6 +241,11 @@ Object.assign(globalThis, {
     },
     bookingEvent: { create: async ({ data }: { data: Row }) => { events.push(data); return data; } },
     notification: {
+      upsert: async ({ where, create }: { where: Row; create: Row }) => {
+        const existing = notifications.find(n => matches(n, where));
+        if (existing) return existing;
+        notifications.push(create); return create;
+      },
       create: async ({ data }: { data: Row }) => { notifications.push(data); return data; },
       createMany: async ({ data }: { data: Row[] }) => { notifications.push(...data); return { count: data.length }; },
     },
@@ -295,6 +313,61 @@ async function read(actor: string, conversationId: string, query = "") {
     params(conversationId),
   );
   return { res, data: await res.json() };
+}
+
+test("an ambiguous send retry returns the original message and one notice", async () => {
+  reset(); const { id } = await openThread();
+  const payload = { body: "Please call 0821112222", clientMessageId: randomUUID() };
+  const first = await send("customer", id, payload);
+  const retry = await send("customer", id, payload);
+  assert.equal(first.res.status, 201); assert.equal(retry.res.status, 200);
+  assert.deepEqual(retry.data, first.data);
+  assert.equal(messages.filter(m => m.kind === "TEXT").length, 1);
+  assert.equal(notifications.filter(n => n.type === "CHAT_MESSAGE").length, 1);
+  assert.equal(events.filter(e => e.event === "CHAT_REDACTED").length, 1);
+});
+
+test("a retry key cannot be reused with a different body or message kind", async () => {
+  reset(); const { id } = await openThread(); const clientMessageId = randomUUID();
+  await send("customer", id, { body: "Hello", clientMessageId });
+  assert.equal((await send("customer", id, { body: "Different", clientMessageId })).res.status, 409);
+  assert.equal((await send("customer", id, { cannedId: "thanks", clientMessageId })).res.status, 409);
+  assert.equal(messages.filter(m => m.kind !== "SYSTEM").length, 1);
+});
+
+test("legacy sends remain valid and invalid retry keys are refused", async () => {
+  reset(); const { id } = await openThread();
+  const first = await send("customer", id, { body: "Hello" });
+  const second = await send("customer", id, { body: "Hello" });
+  assert.equal(first.res.status, 201); assert.equal(second.res.status, 201);
+  assert.notEqual(first.data.message.id, second.data.message.id);
+  assert.equal((await send("customer", id, { body: "Hello", clientMessageId: 123 })).res.status, 400);
+});
+
+test("a revoked sender cannot use an existing send key as a receipt or read capability", async () => {
+  reset(); const { id } = await openThread(); const payload = { body: "Outside", clientMessageId: randomUUID() };
+  assert.equal((await send("driverUser", id, payload)).res.status, 201);
+  booking = newBooking({ driverId: null, driver: null, status: "PENDING" });
+  assert.equal((await send("driverUser", id, payload)).res.status, 404);
+  assert.equal((await read("driverUser", id)).res.status, 404);
+  assert.equal((await send("stranger", id, payload)).res.status, 404);
+});
+
+test("a returning sender's old retry key cannot bypass their new history floor", async () => {
+  reset(); const { id } = await openThread(); const payload = { body: "Outside", clientMessageId: randomUUID() };
+  await send("driverUser", id, payload);
+  const prior = messages.find(m => m.body === "Outside")!;
+  participants.find(p => p.userId === "driverUser")!.joinedAt = new Date((prior.createdAt as Date).getTime() + 1);
+  assert.equal((await send("driverUser", id, payload)).res.status, 404);
+});
+
+// Production clears the assignment before invoking its post-commit chat hook.
+// Restore the fixture afterwards so each test can choose its next assignment.
+async function releasedDriverHook() {
+  const previous = booking;
+  booking = newBooking({ driverId: null, driver: null, status: "PENDING" });
+  await lifecycle.driverLeftChat("order");
+  booking = previous;
 }
 
 // ---------------------------------------------------------------- who may talk
@@ -413,7 +486,7 @@ test("a replacement General sees the thread from the moment they joined, not bef
   const { id: conversationId } = await openThread();
   await send("customer", conversationId, { body: "Ring the bell twice please" });
 
-  await lifecycle.driverLeftChat("order");
+  await releasedDriverHook();
   booking = newBooking({ driverId: "driver2", driver: { userId: "driverTwoUser", user: { name: "Ayanda Khumalo" } } });
   await lifecycle.openDriverChat("order");
 
@@ -430,6 +503,40 @@ test("a replacement General sees the thread from the moment they joined, not bef
     true,
     "the customer is told why the name changed",
   );
+});
+
+test("a returning General cannot read messages from their absence or retain old presence", async () => {
+  reset();
+  const { id: conversationId } = await openThread();
+  const first = participants.find(p => p.userId === "driverUser")!;
+  first.lastReadAt = new Date(); first.lastSeenAt = new Date();
+  first.typingUntil = new Date(Date.now() + 60_000);
+  await releasedDriverHook();
+  booking = newBooking({ driverId: "driver2", driver: { userId: "driverTwoUser", user: { name: "Ayanda Khumalo" } } });
+  await lifecycle.openDriverChat("order");
+  await send("customer", conversationId, { body: "PRIVATE MESSAGE FOR REPLACEMENT" });
+  await releasedDriverHook();
+  // Put the last message exactly on the return boundary, to prove the new floor
+  // excludes even same-millisecond history rather than relying on elapsed time.
+  const privateMessage = messages.find(m => m.body === "PRIVATE MESSAGE FOR REPLACEMENT")!;
+  const boundary = new Date(Date.now());
+  privateMessage.createdAt = boundary;
+  conversations[0].lastMessageAt = boundary;
+  booking = newBooking();
+  await lifecycle.openDriverChat("order");
+  const returning = await read("driverUser", conversationId);
+  assert.equal(returning.res.status, 200);
+  assert.equal(returning.data.messages.some((m: Row) => m.body === "PRIVATE MESSAGE FOR REPLACEMENT"), false);
+  assert.ok((first.joinedAt as Date) > boundary);
+  assert.equal(first.lastReadAt, null);
+  assert.equal(first.typingUntil, null);
+  const customer = await read("customer", conversationId);
+  assert.equal(customer.data.messages.some((m: Row) => m.body === "PRIVATE MESSAGE FOR REPLACEMENT"), true, "The customer keeps their own history");
+  // The return itself must not manufacture presence; the GET above is the
+  // explicit presence update, so check a second return before another read.
+  await releasedDriverHook();
+  await lifecycle.openDriverChat("order");
+  assert.equal(first.lastSeenAt, null);
 });
 
 test("a late joiner's history starts strictly after the thread's last message", () => {
@@ -864,4 +971,90 @@ test("an operator reading a private thread leaves a mark", async () => {
 test("a thread that does not exist is a 404 for an operator too", async () => {
   reset();
   assert.equal((await adminRead.GET(req("operator"), params("missing"))).status, 404);
+});
+
+
+test("pagination refuses a cursor from another conversation or before the viewer's history floor", async () => {
+  reset();
+  const { id: conversationId } = await openThread();
+  await send("customer", conversationId, { body: "Current thread" });
+  const unrelated = { id: "foreign-private-cursor", conversationId: "other-private-thread", createdAt: new Date() };
+  messages.push(unrelated);
+  assert.equal((await read("customer", conversationId, "?before=foreign-private-cursor")).res.status, 404);
+  const hidden = { id: "hidden-before-join", conversationId, createdAt: new Date(0) };
+  messages.push(hidden);
+  assert.equal((await read("driverUser", conversationId, "?before=hidden-before-join")).res.status, 404);
+  assert.equal((await read("customer", conversationId, "?before=nonexistent-cursor")).res.status, 404);
+});
+
+test("opening from a stale booking snapshot never restores the departed driver", async () => {
+  reset();
+  const { id: conversationId } = await openThread();
+  const stale = structuredClone(booking);
+  booking = newBooking({ driverId: "driver2", driver: { userId: "driverTwoUser", user: { name: "Ayanda Khumalo" } } });
+  const { ensureConversation } = await import("../lib/chat");
+  await ensureConversation(stale as never, "CUSTOMER_DRIVER");
+  assert.equal(participants.find(p => p.userId === "driverUser")!.leftAt instanceof Date, true);
+  assert.equal((await read("driverUser", conversationId)).res.status, 404);
+  assert.equal((await read("driverTwoUser", conversationId)).res.status, 200);
+});
+
+test("a released driver is not projected as the customer's active counterpart before sync", async () => {
+  reset();
+  const { id: conversationId } = await openThread();
+  booking = newBooking({ driverId: null, driver: null, status: "PENDING" });
+  assert.equal((await read("customer", conversationId)).data.counterpart, null);
+  const response = await (await inbox.GET(req("customer"))).json();
+  assert.equal(response.conversations[0].counterpart, null);
+});
+
+
+test("a delayed release hook cannot revoke a newly assigned General", async () => {
+  reset();
+  const { id: conversationId } = await openThread();
+  await releasedDriverHook();
+  booking = newBooking({ driverId: "driver2", driver: { userId: "driverTwoUser", user: { name: "Ayanda Khumalo" } } });
+  await lifecycle.openDriverChat("order");
+  await lifecycle.driverLeftChat("order");
+  assert.equal(participants.find(p => p.userId === "driverTwoUser")!.leftAt, null);
+  assert.equal((await read("driverTwoUser", conversationId)).res.status, 200);
+  assert.equal((await send("driverTwoUser", conversationId, { body: "Current assignment message" })).res.status, 201);
+});
+
+
+test("a replacement General cannot quote hidden history into their own support case", async () => {
+  reset();
+  const { id: conversationId } = await openThread();
+  const privateMessage = (await send("customer", conversationId, { body: "PRIVATE BEFORE REPLACEMENT" })).data.message;
+  await releasedDriverHook();
+  booking = newBooking({ driverId: "driver2", driver: { userId: "driverTwoUser", user: { name: "Ayanda Khumalo" } } });
+  await lifecycle.openDriverChat("order");
+  const response = await report.POST(req("driverTwoUser", { reason: "Please investigate this conversation", messageId: privateMessage.id }), params(conversationId));
+  assert.equal(response.status, 201);
+  assert.equal(JSON.stringify(cases).includes("PRIVATE BEFORE REPLACEMENT"), false);
+});
+
+test("customer sees honest chat availability after assignment or payment eligibility is lost", async () => {
+  reset();
+  const { id: conversationId } = await openThread();
+  booking = newBooking({ driverId: null, driver: null, status: "PENDING" });
+  const unassigned = (await read("customer", conversationId)).data;
+  assert.equal(unassigned.conversation.canPost, false);
+  assert.match(unassigned.conversation.reason, /General is assigned/);
+  booking = newBooking({ paymentStatus: "REFUNDED" });
+  assert.equal((await read("customer", conversationId)).data.conversation.canPost, false);
+});
+
+
+test("chat writes reject oversized bodies before parsing and refuse server-owned fields", async () => {
+  reset();
+  const { id: conversationId } = await openThread();
+  assert.equal((await send("customer", conversationId, { body: "x".repeat(20_000) })).res.status, 413);
+  assert.equal((await send("customer", conversationId, { body: "Hello", senderId: "driverUser" })).res.status, 400);
+  const oversizedPatch = await thread.PATCH(req("customer", { action: "x".repeat(20_000) }, "PATCH"), params(conversationId));
+  assert.equal(oversizedPatch.status, 413);
+  const oversizedReport = await report.POST(req("customer", { reason: "x".repeat(20_000) }), params(conversationId));
+  assert.equal(oversizedReport.status, 413);
+  const invalidActor = await thread.PATCH(req("customer", { action: "read", actorType: "OPERATOR" }, "PATCH"), params(conversationId));
+  assert.equal(invalidActor.status, 400);
 });

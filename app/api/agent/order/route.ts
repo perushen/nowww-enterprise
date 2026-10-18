@@ -9,6 +9,7 @@ import { emptyCustomerProfile, suggestProfileLearning } from "@/lib/noah-custome
 import { noahDialogue, webNoahHistory } from "@/lib/noah-context";
 import { NoahRequestError, readNoahRequest } from "@/lib/noah/request";
 import { noahOrderRead } from "@/lib/noah/order-read";
+import { NoahActionError, prepareSupportAction, supportRequest } from "@/lib/noah/support-action";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
@@ -56,6 +57,15 @@ export async function POST(req: Request) {
   let profile = emptyCustomerProfile();
   let actor:Awaited<ReturnType<typeof resolveIdentity>>=null;
   try { actor = await resolveIdentity(req); if (mayPersonalise(actor)) profile = await loadCustomerProfile(actor); } catch { /* Optional memory must never take down shopping. */ }
+  const supportArgs = supportRequest(message);
+  if (supportArgs) {
+    try {
+      const supportDraft = await prepareSupportAction(supportArgs, actor);
+      return jsonOk({ reply: "I’ve prepared your support report. Edit anything below, then review and confirm to submit it. It has not been sent.", supportDraft, products: [], actions: [], agent: "Noah", model: "authorized-support-draft", bookingId: null }, { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      return jsonOk({ reply: error instanceof NoahActionError ? error.message : "I could not prepare that support report. Nothing was sent. Open Support or try again later.", products: [], actions: [], agent: "Noah", model: "authorized-support-draft", bookingId: null, needsClarification: true }, { headers: { "Cache-Control": "no-store" } });
+    }
+  }
   // Deterministic, read-only tool calls keep private order state out of model
   // context. The actual resolver identity supplies resource/role authorization.
   const orderReply = await noahOrderRead(message, actor);

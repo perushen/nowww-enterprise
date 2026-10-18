@@ -4,7 +4,6 @@ import { hasStripe } from "@/lib/env";
 import { pilotConfig, dispatchExhausted, merchantOverdue, chatConfig } from "@/lib/pilot-config";
 import { expireLapsedOffers, openWave } from "@/lib/dispatch-offers";
 import { recordBookingEvent } from "@/lib/booking-events";
-import { postFullRefundReversal } from "@/lib/ledger";
 import { notifyCustomer, createNotification, notifyOperators } from "@/lib/notifications";
 import { flushDeliveries } from "@/lib/push/queue";
 import { logError } from "@/lib/observability";
@@ -214,10 +213,17 @@ export async function requestRefund(
   }
 
   try {
-    const refund = await getStripe().refunds.create(
-      { payment_intent: paymentIntentId },
-      { idempotencyKey: `recovery:${bookingId}` },
-    );
+    const { assertNoPendingPartialRefunds } = await import("@/lib/payments");
+    await assertNoPendingPartialRefunds(bookingId);
+    const remembered = (booking?.aiAgentLog as { refund?: { id?: unknown } } | null)?.refund;
+    const refund = typeof remembered?.id === "string" && remembered.id
+      ? await getStripe().refunds.retrieve(remembered.id)
+      : await getStripe().refunds.create(
+          { payment_intent: paymentIntentId },
+          { idempotencyKey: `recovery:${bookingId}` },
+        );
+    const { rememberStripeRefund } = await import("@/lib/payments");
+    await rememberStripeRefund({ bookingId, paymentIntentId, refund });
     if (refund.status !== "succeeded") {
       await failed({
         actorType: "PROVIDER", actorId: refund.id,
@@ -225,19 +231,8 @@ export async function requestRefund(
       });
       return false;
     }
-    await prisma.booking.updateMany({
-      where: { id: bookingId, paymentStatus: "PAID" },
-      data: { paymentStatus: "REFUNDED" },
-    });
-    try {
-      await postFullRefundReversal(bookingId, `Refund after ${reason}`);
-    } catch (e) {
-      logError("[recovery.refund.ledger]", e);
-    }
-    await recordBookingEvent({
-      bookingId, event: "REFUND_SUCCEEDED", actorType: "PROVIDER", actorId: refund.id,
-      previousState: "PAID", nextState: "REFUNDED",
-    });
+    const { confirmStripeFullRefund } = await import("@/lib/payments");
+    await confirmStripeFullRefund({ bookingId, paymentIntentId, refundId: refund.id, amountCents: refund.amount });
     return true;
   } catch (e) {
     await failed({
@@ -339,6 +334,7 @@ async function reconcileStuckTransfers(take = 20) {
         status,
         transferCode: outcome.transferCode || null,
         note: status === "REVERSED" ? `Provider reported ${outcome.status} on reconciliation` : null,
+        verified: { reference: outcome.reference, amountCents: outcome.amountCents, currency: outcome.currency, transferCode: outcome.transferCode, providerStatus: outcome.status },
       });
       settled += moved.count;
     } catch {
@@ -351,7 +347,7 @@ async function reconcileStuckTransfers(take = 20) {
 }
 
 /** Paid orders a merchant has not started preparing inside its window. */
-async function flagMerchantTimeouts(take = 50) {
+export async function flagMerchantTimeouts(take = 50) {
   const config = pilotConfig();
   const overdue = await prisma.booking.findMany({
     where: {
@@ -511,9 +507,18 @@ export async function runRecoverySweep(): Promise<SweepResult> {
   }
 
   try {
+    const { retryStuckPartialRefunds } = await import("@/lib/partial-refunds");
+    const partials = await retryStuckPartialRefunds();
+    result.refundsRetried += partials.retried;
+    result.refundsRecovered += partials.recovered;
+  } catch (e) {
+    result.errors.push(`partial refunds: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  try {
     const refunds = await retryStuckRefunds();
-    result.refundsRetried = refunds.retried;
-    result.refundsRecovered = refunds.recovered;
+    result.refundsRetried += refunds.retried;
+    result.refundsRecovered += refunds.recovered;
   } catch (e) {
     result.errors.push(`refunds: ${e instanceof Error ? e.message : "failed"}`);
   }

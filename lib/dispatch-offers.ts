@@ -4,7 +4,8 @@ import { freshLocation, nearPickup } from "@/lib/dispatch";
 import { haversineKm } from "@/lib/ride/geo";
 import { pilotConfig, waveRadiusKm } from "@/lib/pilot-config";
 import { recordBookingEvent } from "@/lib/booking-events";
-import { createNotifications } from "@/lib/notifications";
+import { withinTransportServiceArea } from "@/lib/service-area";
+import { createNotifications, scheduleNotificationDelivery } from "@/lib/notifications";
 
 /**
  * Offers, with deadlines.
@@ -34,14 +35,15 @@ export async function liveOffers(bookingId: string, now = new Date(), db: Pick<P
 /**
  * Whether this driver may claim this booking.
  *
- * While a wave is live the job belongs to the drivers who were offered it. Once
- * every offer has lapsed the job is open again, which is what makes a failed
- * wave recoverable rather than a dead end.
+ * A driver needs a current offer once timed dispatch has begun. Expired or
+ * declined offers do not turn into an open invitation; recovery opens a fresh
+ * wave. The legacy pull feed stays available only for jobs never offered.
  */
 export async function mayClaim(bookingId: string, driverId: string, now = new Date(), db: Pick<Prisma.TransactionClient, "dispatchOffer"> = prisma) {
   const live = await liveOffers(bookingId, now, db);
-  if (!live.length) return true;
-  return live.some((offer) => offer.driverId === driverId);
+  if (live.length) return live.some((offer) => offer.driverId === driverId);
+  const previous = await db.dispatchOffer.findMany({ where: { bookingId }, select: { id: true }, take: 1 });
+  return previous.length === 0;
 }
 
 /** Drivers eligible for this booking at this wave's radius. */
@@ -49,15 +51,32 @@ export async function mayClaim(bookingId: string, driverId: string, now = new Da
   id: string;
   type: string;
   pickup: unknown;
+  dropoff: unknown;
   aiAgentLog: unknown;
+  dispatchOpenedAt: Date | null;
 }, wave: number, config = pilotConfig()) {
   const point = booking.pickup as { lat?: number; lng?: number } | null;
   if (typeof point?.lat !== "number" || typeof point.lng !== "number") return [];
   if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return [];
 
-  const meta = booking.aiAgentLog as { productId?: string } | null;
+  const meta = booking.aiAgentLog as { productId?: string; testMode?: boolean } | null;
+  const transport = booking.type === "RIDE" || booking.type === "DELIVERY";
+  if (transport && (!withinTransportServiceArea(booking.pickup, meta?.testMode === true) || !withinTransportServiceArea(booking.dropoff, meta?.testMode === true))) return [];
   const radius = waveRadiusKm(wave, config);
   const freshSince = new Date(Date.now() - config.locationFreshnessSeconds * 1000);
+  // A wider wave must reach people who have not already declined or let this
+  // dispatch attempt lapse. Otherwise the same nearest cap gets every wave,
+  // even when somebody further away is willing to take the job. A release
+  // starts a new dispatch window, so an old refusal does not last forever.
+  const answered = await prisma.dispatchOffer.findMany({
+    where: {
+      bookingId: booking.id,
+      ...(booking.dispatchOpenedAt ? { offeredAt: { gte: booking.dispatchOpenedAt } } : {}),
+      OR: [{ status: { in: ["REJECTED", "EXPIRED"] } }, { status: "OFFERED", expiresAt: { lte: new Date() } }],
+    },
+    select: { driverId: true },
+  });
+  const excluded = new Set(answered.map((offer) => offer.driverId));
 
   const drivers = await prisma.driver.findMany({
     where: {
@@ -75,7 +94,7 @@ export async function mayClaim(bookingId: string, driverId: string, now = new Da
 
   const pickup = { lat: point.lat, lng: point.lng };
   return drivers
-    .filter((d) => freshLocation(d, Date.now(), config) && nearPickup(d, pickup, radius, config))
+    .filter((d) => !excluded.has(d.id) && freshLocation(d, Date.now(), config) && nearPickup(d, pickup, radius, config) && (!transport || withinTransportServiceArea({ lat: d.currentLat, lng: d.currentLng }, meta?.testMode === true)))
     // Nearest first. Deliberately simple and explainable, not a learned ranking.
     .sort((a, b) =>
       haversineKm(pickup, { lat: a.currentLat!, lng: a.currentLng! }) -
@@ -94,7 +113,7 @@ export async function openWave(bookingId: string, config = pilotConfig()) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
     select: {
-      id: true, type: true, pickup: true, aiAgentLog: true, status: true,
+      id: true, type: true, pickup: true, dropoff: true, aiAgentLog: true, status: true,
       paymentStatus: true, dispatchReady: true, driverId: true, fulfillment: true,
       dispatchWave: true, dispatchOpenedAt: true, total: true,
     },
@@ -112,50 +131,44 @@ export async function openWave(bookingId: string, config = pilotConfig()) {
 
   const wave = booking.dispatchWave + 1;
   const candidates = await offerCandidates(booking, wave, config);
-  const expiresAt = new Date(Date.now() + config.offerTtlSeconds * 1000);
+  const openedAt = new Date();
+  const expiresAt = new Date(openedAt.getTime() + config.offerTtlSeconds * 1000);
   // The booking row serializes wave creation against claims, cancellation and
   // other sweep workers. Offers and progress must commit together.
   const opened = await prisma.$transaction(async (tx) => {
     const advanced = await tx.booking.updateMany({
       where: {
-        id: booking.id, dispatchWave: booking.dispatchWave,
+        id: booking.id, dispatchWave: booking.dispatchWave, dispatchOpenedAt: booking.dispatchOpenedAt,
         status: "PENDING", paymentStatus: "PAID", dispatchReady: true,
         driverId: null, fulfillment: "delivery",
       },
       data: {
         dispatchWave: wave,
-        ...(booking.dispatchOpenedAt ? {} : { dispatchOpenedAt: new Date() }),
+        ...(booking.dispatchOpenedAt ? {} : { dispatchOpenedAt: openedAt }),
       },
     });
     if (!advanced.count) return false;
     if (candidates.length) await tx.dispatchOffer.createMany({
       data: candidates.map((driver) => ({
-        bookingId: booking.id, driverId: driver.id, wave, expiresAt,
+        bookingId: booking.id, driverId: driver.id, wave, expiresAt, offeredAt: openedAt,
       })),
       skipDuplicates: true,
     });
+    await createNotifications(candidates.map((d) => d.userId), {
+      title: "New job offer",
+      body: `${booking.type} · you have ${config.offerTtlSeconds} seconds to accept.`,
+      type: "JOB_OFFER",
+      data: { bookingId: booking.id, href: "/driver", audience: "GENERAL", expiresAt: expiresAt.toISOString() },
+    }, tx);
+    await recordBookingEvent({
+      bookingId: booking.id, event: "DISPATCH_OPENED", actorType: "SYSTEM",
+      metadata: { wave, offered: candidates.length, radiusKm: waveRadiusKm(wave, config), expiresAt: expiresAt.toISOString() },
+    }, tx);
     return true;
   });
   if (!opened) return { offered: 0, wave: booking.dispatchWave, reason: "dispatch state changed" };
   if (!candidates.length) return { offered: 0, wave, reason: "no eligible driver in range" };
-
-  await createNotifications(candidates.map((d) => d.userId), {
-    title: "New job offer",
-    body: `${booking.type} · you have ${config.offerTtlSeconds} seconds to accept.`,
-    type: "JOB_OFFER",
-    data: { bookingId: booking.id, href: "/driver", audience: "GENERAL", expiresAt: expiresAt.toISOString() },
-  });
-
-  await recordBookingEvent({
-    bookingId: booking.id,
-    event: "DISPATCH_OPENED",
-    actorType: "SYSTEM",
-    metadata: {
-      wave, offered: candidates.length,
-      radiusKm: waveRadiusKm(wave, config),
-      expiresAt: expiresAt.toISOString(),
-    },
-  });
+  scheduleNotificationDelivery();
 
   return { offered: candidates.length, wave, reason: "offered" };
 }
@@ -175,12 +188,12 @@ export async function expireLapsedOffers(now = new Date()) {
  * The winner's offer is accepted; everyone else's is superseded rather than
  * left dangling, so a driver's app can tell them the job is gone.
  */
-export async function settleOffersOnClaim(bookingId: string, driverId: string, now = new Date()) {
-  await prisma.dispatchOffer.updateMany({
+export async function settleOffersOnClaim(bookingId: string, driverId: string, now = new Date(), db: Pick<Prisma.TransactionClient, "dispatchOffer"> = prisma) {
+  await db.dispatchOffer.updateMany({
     where: { bookingId, driverId, status: "OFFERED" },
     data: { status: "ACCEPTED", respondedAt: now },
   });
-  const superseded = await prisma.dispatchOffer.updateMany({
+  const superseded = await db.dispatchOffer.updateMany({
     where: { bookingId, status: "OFFERED", driverId: { not: driverId } },
     data: { status: "SUPERSEDED", respondedAt: now },
   });

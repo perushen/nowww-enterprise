@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { expireLapsedOffers, openWave } from "@/lib/dispatch-offers";
 import { dispatchExhausted, pilotConfig } from "@/lib/pilot-config";
+import { expireInventoryReservations } from "@/lib/inventory";
 
 type OperationsResult = {
   offersExpired: number;
   wavesOpened: number;
   paymentRecoveryDeferred: number;
-  errors: Array<"expire_offers" | "dispatch_deferred" | "dispatch_read" | "dispatch_wave" | "heartbeat">;
+  errors: Array<"expire_offers" | "inventory_expiry" | "dispatch_deferred" | "dispatch_read" | "dispatch_wave" | "heartbeat">;
 };
 
 /** Offer maintenance only. Financial recovery retains its separate worker. */
@@ -19,6 +20,7 @@ export async function runOperationsRecovery(): Promise<OperationsResult> {
   try {
     result.offersExpired = await expireLapsedOffers();
   } catch { failed("expire_offers"); }
+  try { await expireInventoryReservations(); } catch { failed("inventory_expiry"); }
 
   const queue = { status: "PENDING" as const, paymentStatus: "PAID" as const,
     dispatchReady: true, driverId: null, fulfillment: "delivery" };

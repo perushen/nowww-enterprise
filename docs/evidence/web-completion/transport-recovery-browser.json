@@ -1,0 +1,32 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "sourceManifest": {
+    "components/ride/transport-request.tsx": "2441ab70b5adf4a18e13a25202c7333b08b225f5d58bdc2ff1d4994e727f2f95",
+    "lib/ride/confirmation-recovery.ts": "34935f0cdff461aae74c84e2d2a9f1be0ed9635a4a1fe11608295941cfcf3d06",
+    "app/api/transport/confirm/route.ts": "dc615dfa6f9940a4b899f106f0778efbccb879079358e958ff09538e7353f207",
+    "scripts/verify-transport-recovery-browser.mjs": "b986d65f6482b772950f073e3fab5b46de92ad7d9222274e749fbfc787bbd350"
+  },
+  "expectedChecks": 2,
+  "complete": true,
+  "results": [
+    {
+      "test": "ambiguous transport confirmation survives reload, blocks duplicate creation and recovers by exact authenticated GET",
+      "theme": "light",
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "reads": 2,
+      "checkouts": 0
+    },
+    {
+      "test": "ambiguous transport confirmation survives reload, blocks duplicate creation and recovers by exact authenticated GET",
+      "theme": "dark",
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "reads": 2,
+      "checkouts": 0
+    }
+  ]
+}

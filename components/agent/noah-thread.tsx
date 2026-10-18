@@ -13,6 +13,7 @@ import type { SafetyResponse } from "@/lib/safety";
 import type { NoahMessage } from "@/components/agent/use-noah";
 import { NoahResearchCards, NoahTaskSummary } from "./noah-response-cards";
 import { NoahBasketReview, NoahRecipeCard } from "./noah-recipe-card";
+import { NoahSupportAction, NoahSupportRecovery } from "./noah-support-action";
 import styles from "./noah-conversation.module.css";
 
 /**
@@ -133,6 +134,7 @@ export function NoahThread({
             </details>
           )}
           <ReadableReply content={message.content} urgent={message.role === "user" || !!message.safety} />
+          {message.supportDraft && <NoahSupportAction draft={message.supportDraft} />}
           {message.recipe && <NoahRecipeCard recipe={message.recipe} onRequest={onRequest} disabled={loading} />}
           {message.research && <NoahResearchCards research={message.research} />}
           {message.taskState && <NoahTaskSummary task={message.taskState} />}
@@ -162,6 +164,7 @@ export function NoahThread({
         </div>
       ))}
       {messages.some(message => message.role === "agent" && /\b(?:optional memory|saved preference|memory controls)\b/i.test(message.content)) && <NoahMemoryControls />}
+      <NoahSupportRecovery />
       <NoahBasketReview messages={messages} />
       {!messages.some(message => message.basketUpdate) && <CommerceBasket products={messages.flatMap((m) => m.products || [])} />}
       {loading && (

@@ -28,6 +28,8 @@ let booking: Row = { ...paid };
 const specific: Record<string, Row> = {
   user: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === "customer" ? { id: "customer", email: "c@test.invalid", name: "C", phone: "+27820000000", role: "USER", supabaseId: null } : null) },
   booking: { findUnique: async () => ({ ...booking }), updateMany: async () => ({ count: 1 }) },
+  pushDevice: { findMany: async () => [] },
+  inventoryReservation: { findMany: async () => [] },
   driver: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === "drv" ? { userId: "general" } : null), update: async () => ({}) },
   // No verified Paystack payment on file: requestPaystackRefund throws, as it
   // would for any reason the provider cannot be asked.

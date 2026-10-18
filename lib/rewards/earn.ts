@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MISSIONS, TIERS, TIER_WINDOW_DAYS, rewardsConfig, tierFor, REWARD_RULES_VERSION } from "@/lib/rewards/config";
 import { grantReward } from "@/lib/rewards/ledger";
@@ -32,16 +33,16 @@ const rand = (cents: number) => `R${(cents / 100).toFixed(2)}`;
  * Counted, not totalled: a tier that moves faster when you spend more per order is
  * a tier that rewards spending more per order.
  */
- async function completedOrderCount(userId: string, now = new Date()) {
+ async function completedOrderCount(userId: string, now = new Date(), db: Prisma.TransactionClient = prisma) {
   const since = new Date(now.getTime() - TIER_WINDOW_DAYS * 86_400_000);
-  return prisma.booking.count({
+  return db.booking.count({
     where: { userId, status: "COMPLETED", paymentStatus: "PAID", createdAt: { gte: since } },
   });
 }
 
 /** The tier, with the window it was measured over stated alongside it. */
-export async function tierSnapshot(userId: string, now = new Date()) {
-  const orders = await completedOrderCount(userId, now);
+export async function tierSnapshot(userId: string, now = new Date(), db: Prisma.TransactionClient = prisma) {
+  const orders = await completedOrderCount(userId, now, db);
   const tier = tierFor(orders);
   const next = TIERS.find((candidate) => candidate.minOrders > orders) ?? null;
   return {
@@ -83,12 +84,12 @@ export async function badgesFor(userId: string) {
 }
 
 /** Which of the missions this person has now finished. */
-async function missionsEarned(userId: string) {
+async function missionsEarned(userId: string, db: Prisma.TransactionClient = prisma) {
   const [any, collection, rides, services] = await Promise.all([
-    prisma.booking.count({ where: { userId, status: "COMPLETED", paymentStatus: "PAID" } }),
-    prisma.booking.count({ where: { userId, status: "COMPLETED", paymentStatus: "PAID", fulfillment: "collection" } }),
-    prisma.booking.count({ where: { userId, status: "COMPLETED", paymentStatus: "PAID", type: "RIDE" } }),
-    prisma.booking.findMany({
+    db.booking.count({ where: { userId, status: "COMPLETED", paymentStatus: "PAID" } }),
+    db.booking.count({ where: { userId, status: "COMPLETED", paymentStatus: "PAID", fulfillment: "collection" } }),
+    db.booking.count({ where: { userId, status: "COMPLETED", paymentStatus: "PAID", type: "RIDE" } }),
+    db.booking.findMany({
       where: { userId, status: "COMPLETED", paymentStatus: "PAID" },
       select: { type: true },
       distinct: ["type"],
@@ -128,11 +129,11 @@ export async function missionSnapshot(userId: string) {
 /**
  * Grant everything this completed order earned.
  *
- * Failures here never undo a completion: the handover happened, and a reward
- * system is not allowed to be the reason an order does not close. Anything that
- * failed is picked up the next time this runs, because every grant is idempotent.
+ * The optional transaction keeps earned credit with completion accounting.
+ * Every grant remains idempotent by its cause and obeys the existing policy gates.
  */
-export async function earnOnCompletion(bookingId: string): Promise<EarnResult> {
+export async function earnOnCompletion(bookingId: string, tx?: Prisma.TransactionClient): Promise<EarnResult> {
+  const db = tx ?? prisma;
   const empty: EarnResult = {
     cashbackCents: 0, missionCents: 0, welcomeCents: 0,
     missionsCompleted: [], referralQualified: false,
@@ -140,7 +141,7 @@ export async function earnOnCompletion(bookingId: string): Promise<EarnResult> {
   const config = rewardsConfig();
   if (!config.enabled) return empty;
 
-  const booking = await prisma.booking.findUnique({
+  const booking = await db.booking.findUnique({
     where: { id: bookingId },
     select: {
       id: true, userId: true, status: true, paymentStatus: true, type: true,
@@ -158,7 +159,7 @@ export async function earnOnCompletion(bookingId: string): Promise<EarnResult> {
 
   const result: EarnResult = { ...empty, missionsCompleted: [] };
   const totalCents = booking.totalCents ?? Math.round(booking.total * 100);
-  const snapshot = await tierSnapshot(booking.userId);
+  const snapshot = await tierSnapshot(booking.userId, new Date(), db);
 
   // Cashback, capped per order so one large order is not a windfall, and stated in
   // rand in the reason because "0.5% of 24300" is not something anyone can check.
@@ -176,12 +177,12 @@ export async function earnOnCompletion(bookingId: string): Promise<EarnResult> {
       vendorId: booking.vendorId,
       ruleId: REWARD_RULES_VERSION,
       detail: { tier: snapshot.tier, rate: config.cashbackRate, multiplier: snapshot.cashbackMultiplier },
-    });
+    }, tx);
     if (granted) result.cashbackCents = amount;
   }
 
   if (config.welcomeCents > 0) {
-    const previous = await prisma.booking.count({
+    const previous = await db.booking.count({
       where: {
         userId: booking.userId, status: "COMPLETED", paymentStatus: "PAID",
         id: { not: booking.id }, createdAt: { lt: new Date() },
@@ -196,13 +197,13 @@ export async function earnOnCompletion(bookingId: string): Promise<EarnResult> {
         // One per account, ever — not one per order that happens to look like a first.
         reference: `welcome:${booking.userId}`,
         bookingId: booking.id,
-      });
+      }, tx);
       if (granted) result.welcomeCents = config.welcomeCents;
     }
   }
 
   if (config.missionCents > 0) {
-    for (const row of await missionsEarned(booking.userId)) {
+    for (const row of await missionsEarned(booking.userId, db)) {
       if (!row.complete) continue;
       const granted = await grantReward({
         userId: booking.userId,
@@ -212,7 +213,7 @@ export async function earnOnCompletion(bookingId: string): Promise<EarnResult> {
         reference: `mission:${row.mission.id}:${booking.userId}`,
         bookingId: booking.id,
         detail: { missionId: row.mission.id, terms: row.mission.terms },
-      });
+      }, tx);
       if (granted) {
         result.missionCents += config.missionCents;
         result.missionsCompleted.push(row.mission.id);
@@ -221,7 +222,7 @@ export async function earnOnCompletion(bookingId: string): Promise<EarnResult> {
   }
 
   // A referral only starts its hold once the friend has actually received an order.
-  const referral = await qualifyReferral(booking.userId, booking.id);
+  const referral = await qualifyReferral(booking.userId, booking.id, new Date(), tx);
   result.referralQualified = Boolean(referral && !referral.held);
 
   return result;

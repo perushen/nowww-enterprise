@@ -9,7 +9,7 @@ import { GLIDE_MS, cameraFor, ease, interpolate, sameSpot, stillness, type LngLa
 
 type Point = { lat?: number; lng?: number; address?: string };
 /** `live` false means there is no General to follow (the request has ended, or is collected in store), so nothing is polled. */
-type Props = { bookingId?: string | null; pickup?: Point; dropoff?: Point; routeCoords?: [number, number][]; className?: string; height?: number | string; compact?: boolean; live?: boolean };
+type Props = { bookingId?: string | null; pickup?: Point; dropoff?: Point; routeCoords?: [number, number][]; className?: string; height?: number | string; compact?: boolean; live?: boolean; onPin?:(point:{lat:number;lng:number})=>void };
 
 const PICKUP = "#53876b", DROPOFF = "#6482ad", DRIVER = "#ad8246";
 
@@ -28,7 +28,7 @@ const valid = (lat: unknown, lng: unknown): boolean =>
  * `duration: 0`, so the view teleported instead of travelling, which reads as a
  * glitch rather than a movement.
  */
-export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "", height = 320, compact = false, live: following = true }: Props) {
+export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "", height = 320, compact = false, live: following = true,onPin }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const { resolved } = useTheme();
   /** Only what polling has learned. What the panel shows is derived below. */
@@ -47,6 +47,12 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
   const token = getMapboxToken();
   const pickupLat = pickup?.lat, pickupLng = pickup?.lng, dropoffLat = dropoff?.lat, dropoffLng = dropoff?.lng;
   const route = JSON.stringify(routeCoords || []);
+  useEffect(()=>{
+    const current=map.current;if(!ready||!current||!onPin)return;
+    const select=(event:mapboxgl.MapMouseEvent)=>{if(valid(event.lngLat.lat,event.lngLat.lng))onPin({lat:event.lngLat.lat,lng:event.lngLat.lng});};
+    current.on("click",select);current.getCanvas().style.cursor="crosshair";
+    return()=>{current.off("click",select);current.getCanvas().style.cursor="";};
+  },[ready,onPin]);
 
   /** Built once. Theme, addresses and the route are all applied to it later. */
   useEffect(() => {
@@ -218,7 +224,7 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
         : live || "Waiting for the first location update.";
 
   if (!token?.startsWith("pk.")) return <div className={`card-surface flex flex-col items-center justify-center gap-3 p-6 text-center ${className}`} style={{ height }}><p className="font-medium">Map unavailable</p><p className="max-w-sm text-sm text-muted">You can still review written addresses and order updates. No live location is being shown.</p></div>;
-  return <div className={`overflow-hidden rounded-2xl border border-border bg-surface ${className}`}><div ref={container} style={{ height: mapFailed ? 0 : height, width: "100%" }} aria-label="Route and last reported location map" /><div className="px-4 py-3" role="status">{mapFailed && <><p className="font-medium">Map unavailable</p><p className="text-sm text-muted">Continue using the address fields and written updates.</p><p className="text-sm">Pickup: {pickup?.address || "Choose a pickup address"}</p><p className="text-sm">Destination: {dropoff?.address || "Choose a destination"}</p></>}<p className="text-xs text-muted">{caption}</p></div></div>;
+  return <div className={`overflow-hidden rounded-2xl border border-border bg-surface ${className}`}><div ref={container} style={{ height: mapFailed ? 0 : height, width: "100%" }} aria-label="Route and last reported location map" /><div className="px-4 py-3" role="status">{mapFailed && <><p className="font-medium">Map unavailable</p><p className="text-sm text-muted">Continue using the address fields and written updates.</p><p className="text-sm">Pickup: {pickup?.address || "Choose a pickup address"}</p><p className="text-sm">Destination: {dropoff?.address || "Choose a destination"}</p></>}<p className="text-xs text-muted">{caption}</p>{onPin&&!mapFailed&&<button type="button" className="text-link mt-2 text-sm" disabled={!ready} onClick={()=>{const center=map.current?.getCenter();if(center&&valid(center.lat,center.lng))onPin({lat:center.lat,lng:center.lng});}}>Use the centre of the map as the selected pin</button>}</div></div>;
 }
 
 /** Add the route, or update the one already drawn. */

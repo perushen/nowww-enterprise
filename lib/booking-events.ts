@@ -24,6 +24,17 @@ import { logError } from "@/lib/observability";
   | "PAYMENT_FAILED"
   | "MERCHANT_PREPARING"
   | "MERCHANT_READY"
+  | "SUBSTITUTION_OFFERED"
+  | "SUBSTITUTION_ACCEPTED"
+  | "SUBSTITUTION_DECLINED"
+  | "SUBSTITUTION_EXPIRED"
+  | "PARTIAL_FULFILMENT_PROPOSED"
+  | "PARTIAL_FULFILMENT_APPROVED"
+  | "PARTIAL_FULFILMENT_DECLINED"
+  | "PARTIAL_REFUND_REQUESTED"
+  | "PARTIAL_REFUND_PROVIDER_CONFIRMED"
+  | "PARTIAL_REFUND_CONFIRMED"
+  | "PARTIAL_REFUND_FAILED"
   | "DISPATCH_OPENED"
   | "DRIVER_ASSIGNED"
   | "DRIVER_RELEASED"
@@ -50,11 +61,14 @@ import { logError } from "@/lib/observability";
   | "CREDIT_APPLIED"
   | "CREDIT_RELEASED"
   | "REFUND_REQUESTED"
+  | "REFUND_PROVIDER_CONFIRMED"
   | "REFUND_SUCCEEDED"
   | "REFUND_FAILED";
 
  type BookingEventInput = {
   bookingId: string;
+  /** Stable business cause for retry-safe history within a transaction. */
+  idempotencyKey?: string;
   event: BookingEventName;
   actorType: ActorType;
   actorId?: string | null;
@@ -67,25 +81,29 @@ import { logError } from "@/lib/observability";
 /**
  * Record what happened.
  *
- * A failure to write history must never undo the thing that actually happened,
- * so this logs and continues. Reconciliation reports bookings that reached a
- * paid or completed state with no events, which is how a silent audit failure
- * becomes visible rather than invisible.
+ * With a transaction client this is required history: a failed write rolls the
+ * business change back. Standalone callers retain their best-effort behavior.
  */
-export async function recordBookingEvent(input: BookingEventInput) {
+export async function recordBookingEvent(input: BookingEventInput, tx?: Prisma.TransactionClient) {
   try {
-    return await prisma.bookingEvent.create({
-      data: {
-        bookingId: input.bookingId,
-        event: input.event,
-        actorType: input.actorType,
-        actorId: input.actorId ?? null,
-        previousState: input.previousState ?? null,
-        nextState: input.nextState ?? null,
-        metadata: input.metadata,
-      },
-    });
+    const data = {
+      bookingId: input.bookingId,
+      event: input.event,
+      actorType: input.actorType,
+      actorId: input.actorId ?? null,
+      previousState: input.previousState ?? null,
+      nextState: input.nextState ?? null,
+      metadata: input.metadata,
+    };
+    const db = tx ?? prisma;
+    if (input.idempotencyKey) {
+      const id = `booking-event:${input.bookingId}:${input.idempotencyKey}`;
+      return await db.bookingEvent.upsert({ where: { id }, create: { id, ...data }, update: {} });
+    }
+    return await db.bookingEvent.create({ data });
   } catch (e) {
+    // Required history belongs to the business transaction: failure rolls it back.
+    if (tx) throw e;
     logError("[bookingEvent]", e, input.event, input.bookingId);
     return null;
   }

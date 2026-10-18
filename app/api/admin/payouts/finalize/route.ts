@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession, requireAdminApi } from "@/lib/auth/admin";
 import { enforceShared } from "@/lib/rate-limit-store";
 import { transfersConfigured } from "@/lib/env";
-import { settleTransferPayout } from "@/lib/payouts";
+import { assertTransferOwnership, settleTransferPayout } from "@/lib/payouts";
 import { TransfersUnavailable, finalizeTransfer, payoutStatusFor, resendTransferOtp } from "@/lib/paystack-transfers";
 
 export const runtime = "nodejs";
@@ -77,6 +77,8 @@ async function _post(req: Request) {
 
   try {
     const outcome = await finalizeTransfer(payout.transferCode, otp);
+    const verified = { reference: outcome.reference, amountCents: outcome.amountCents, currency: outcome.currency, transferCode: outcome.transferCode, providerStatus: outcome.status };
+    await assertTransferOwnership(payout.reference, verified);
     const status = payoutStatusFor(outcome.status);
     if (status !== "PENDING") {
       await settleTransferPayout({
@@ -84,6 +86,7 @@ async function _post(req: Request) {
         status,
         transferCode: outcome.transferCode || payout.transferCode,
         note: status === "REVERSED" ? `Provider reported ${outcome.status}` : null,
+        verified,
       });
     }
     return jsonOk({ status, providerStatus: outcome.status });

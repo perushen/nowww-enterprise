@@ -79,11 +79,21 @@ export async function PATCH(req: Request) {
   // account to review and takes it offline rather than silently keeping approval.
   const vehicleChanged=typeof body.vehicle==="string"&&body.vehicle.slice(0,100)!==driver.vehicle;
   const categoryChanged=Boolean(body.rideProduct)&&body.rideProduct!==driver.rideProduct;
+  const configurationChanged=vehicleChanged||categoryChanged;
   const reReview=(vehicleChanged||categoryChanged)&&driver.approvalStatus==="APPROVED";
   const location=body.currentLat!==undefined||body.currentLng!==undefined;
   if(location && (typeof body.currentLat!=="number"||typeof body.currentLng!=="number"||!Number.isFinite(body.currentLat)||!Number.isFinite(body.currentLng)||Math.abs(body.currentLat)>90||Math.abs(body.currentLng)>180||typeof body.accuracy!=="number"||!Number.isFinite(body.accuracy)||body.accuracy<0||body.accuracy>200))throw new Error("GPS coordinates with accuracy within 200 metres are required");
   if(body.status==="ONLINE"&&!location)throw new Error("A current GPS fix is required to go online");
-  const result=await prisma.driver.updateMany({where:{id:driver.id,...(body.status?{status:{not:"BUSY"}}:{})},data:{...(body.status?{status:body.status}:{}),...(location?{currentLat:body.currentLat,currentLng:body.currentLng,locationUpdatedAt:new Date(),locationAccuracy:body.accuracy}:{}),...(typeof body.vehicle==="string"?{vehicle:body.vehicle.slice(0,100)}:{}),...(body.rideProduct?{rideProduct:body.rideProduct}:{}),...(reReview?{approvalStatus:"SUBMITTED" as const,approvalNote:"Vehicle or category changed after approval. Re-review required.",approvalUpdatedAt:new Date(),approvedById:null,status:"OFFLINE" as const}:{})}});
+  const write=(db:Pick<typeof prisma,"driver">)=>db.driver.updateMany({where:{id:driver.id,...(body.status?{status:{not:"BUSY"}}:{}),...(body.status==="ONLINE"?{approvalStatus:"APPROVED" as const}:{})},data:{...(body.status?{status:body.status}:{}),...(location?{currentLat:body.currentLat,currentLng:body.currentLng,locationUpdatedAt:new Date(),locationAccuracy:body.accuracy}:{}),...(typeof body.vehicle==="string"?{vehicle:body.vehicle.slice(0,100)}:{}),...(body.rideProduct?{rideProduct:body.rideProduct}:{}),...(reReview?{approvalStatus:"SUBMITTED" as const,approvalNote:"Vehicle or category changed after approval. Re-review required.",approvalUpdatedAt:new Date(),approvedById:null,status:"OFFLINE" as const}:{})}});
+  const result=configurationChanged?await prisma.$transaction(async tx=>{
+    // Claiming and changing the car serialize on the same driver row. Read
+    // assignments after acquiring it; BUSY alone can be out of sync.
+    const locked=await tx.driver.updateMany({where:{id:driver.id,status:driver.status,vehicle:driver.vehicle,rideProduct:driver.rideProduct,approvalStatus:driver.approvalStatus},data:{status:driver.status}});
+    if(!locked.count)throw new Error("Driver details changed. Refresh before continuing.");
+    const active=await tx.booking.count({where:{driverId:driver.id,status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}});
+    if(active||driver.status==="BUSY")throw new Error("Finish or release your current job before changing vehicle details or category");
+    return write(tx);
+  }):await write(prisma);
   if(!result.count)throw new Error("Driver status changed. Refresh before continuing.");
   return NextResponse.json({ok:true,...(reReview?{approvalStatus:"SUBMITTED",notice:"Your vehicle details changed, so your account is back in review and is now offline."}:{})});
  }catch(e){return NextResponse.json({error:getErrorMessage(e,"That update could not be saved. Refresh and try again.")},{status:400});}

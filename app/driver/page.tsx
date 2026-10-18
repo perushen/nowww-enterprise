@@ -15,14 +15,14 @@ import {
 } from "lucide-react";
 import { PortalShell } from "@/components/portals/portal-shell";
 import { Button, buttonClassName } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { statusLabel } from "@/components/ui/status-badge";
 import { typeLabel } from "@/components/admin/labels";
-import { ChatOpenButton } from "@/components/chat/chat-open-button";
+import { SAFETY_NOTICE } from "@/lib/safety-notice";
 import { Money } from "@/components/ui/money";
 import { useSession, apiFetch } from "@/lib/store";
 import { ArrivalAlerts, useArrivalChime } from "@/components/portal/arrival-alerts";
 import { asPlace } from "@/lib/utils";
-import { DashboardSync, dashboardData, useDashboardSync } from "@/components/portal/dashboard-sync";
+import { DashboardSync, useDashboardSync } from "@/components/portal/dashboard-sync";
 
 /** A General's own status, in words: "ONLINE" on screen reads as a debug value. */
 const DRIVER_STATUS_LABEL: Record<string, string> = { ONLINE: "Online", OFFLINE: "Offline", BUSY: "On a job" };
@@ -50,10 +50,15 @@ type Job = {
   offer?: { expiresAt: string; wave: number } | null;
   /** False while the job is offered to someone else. */
   claimable?: boolean;
+  claimReason?: "offered"|"reserved"|"open"|"awaiting_offer";
+  pickupKm?:number;
   /** Open jobs: the store's name, the drop-off area only, and the distance. */
   store?: string | null;
   dropoffArea?: string;
   tripKm?: number | null;
+  vehicleIdentity?: { vehicle?: string | null; vehicleMake?: string | null; vehicleModel?: string | null; vehicleColour?: string | null; plate?: string | null } | null;
+  handover?: { pickup: { valid: boolean; expiresAt: string | null }; delivery: { valid: boolean; expiresAt: string | null } };
+
 };
 
 type Earnings = {
@@ -61,7 +66,23 @@ type Earnings = {
   week: { trips: number; gross: number; net: number };
   allTime: { trips: number; gross: number; net: number };
   keepRate: number;
+  checkedAt?: string;
+  cohort?: string;
 };
+
+type Payouts = {
+  checkedAt?: string;
+  balance: { owedCents: number; unsettledCents: number; inFlightCents: number; readyCents: number; paidCents: number; currency: string };
+  recent: Array<{ amountCents: number; currency: string; status: string; paidAt: string; reference: string }>;
+};
+
+class GeneralAccessDenied extends Error {}
+async function driverData<T>(path: string, signal: AbortSignal, fallback: string): Promise<T> {
+  const response = await apiFetch(path, { signal }); const data = await response.json();
+  if (response.status === 401 || response.status === 403) throw new GeneralAccessDenied("Sign in again with your General account.");
+  if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : fallback);
+  return data as T;
+}
 
 type Notif = {
   id: string;
@@ -87,8 +108,9 @@ export default function DriverPortalPage() {
 function DriverDashboard() {
   const session = useSession();
   const router = useRouter();
+  const actionRequest = useRef<AbortController | null>(null);
   const active = useRef(true);
-  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  useEffect(() => { active.current = true; return () => { active.current = false; actionRequest.current?.abort(); }; }, []);
   const owner = session.userId;
   const ownerRole = session.role;
   // Geolocation can finish after navigation or sign-in changes this account.
@@ -107,6 +129,11 @@ function DriverDashboard() {
   } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobsLoaded, setJobsLoaded] = useState(false);
+  const [payouts, setPayouts] = useState<Payouts | null>(null);
+  const [payoutError, setPayoutError] = useState<string | null>(null);
+  const [incidentJob, setIncidentJob] = useState<string | null>(null);
+  const [incidentDetail, setIncidentDetail] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [alerts, setAlerts] = useState<Notif[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -119,16 +146,24 @@ function DriverDashboard() {
   const signedIn = Boolean(session.userId && session.role === "DRIVER");
 
   const loadDashboard = useCallback(async (signal: AbortSignal) => {
-      const [me, j, e, n] = await Promise.allSettled([
-        dashboardData<{ driver: typeof driver; dispatch?: typeof dispatch }>("/api/drivers/me", signal, "Your availability could not be updated."),
-        dashboardData<{ jobs?: Job[] }>("/api/drivers/jobs", signal, "Nearby requests could not be updated."),
-        dashboardData<{ earnings: Earnings }>("/api/drivers/earnings", signal, "Earnings could not be updated."),
-        dashboardData<{ notifications?: Notif[] }>("/api/notifications?take=8", signal, "Job alerts could not be updated."),
+      const [me, j, e, n, p] = await Promise.allSettled([
+        driverData<{ driver: typeof driver; dispatch?: typeof dispatch }>("/api/drivers/me", signal, "Your availability could not be updated."),
+        driverData<{ jobs?: Job[] }>("/api/drivers/jobs", signal, "Nearby requests could not be updated."),
+        driverData<{ earnings: Earnings }>("/api/drivers/earnings", signal, "Earnings could not be updated."),
+        driverData<{ notifications?: Notif[] }>("/api/notifications?take=8", signal, "Job alerts could not be updated."),
+        driverData<Payouts>("/api/drivers/payouts", signal, "Your payout balance could not be updated."),
       ]);
       if (signal.aborted) return null;
+      if ([me, j, e, n, p].some(result => result.status === "rejected" && result.reason instanceof GeneralAccessDenied)) {
+        setDriver(null); setJobs([]); setEarnings(null); setPayouts(null); setAlerts([]); setDispatch(null);
+        setOtpInputs({}); setIncidentJob(null); setIncidentDetail(""); setNotice(null);
+        return "Sign in again with your General account. Previous job and payout details have been cleared.";
+      }
       if (me.status === "fulfilled") { setDriver(me.value.driver); setDispatch(me.value.dispatch ?? null); }
       if (j.status === "fulfilled") { setJobs(j.value.jobs || []); setJobsLoaded(true); }
       if (e.status === "fulfilled") setEarnings(e.value.earnings);
+      if (p.status === "fulfilled") { setPayouts(p.value); setPayoutError(null); }
+      else setPayoutError("Payout balances could not be refreshed. Contact support or retry updates.");
       if (n.status === "fulfilled") {
         const nData = n.value;
         const list: Notif[] = (nData.notifications || []).filter(
@@ -213,25 +248,52 @@ function DriverDashboard() {
 
   // The offer countdown ticks only while an offer is on screen.
   const [now,setNow]=useState(()=>Date.now());
-  const anyOffer=jobs.some(j=>j.offer);
+  const anyOffer=jobs.some(j=>j.offer) || Boolean(driver?.bookings?.some(j=>j.handover));
   useEffect(()=>{
     if(!anyOffer)return;
     const t=setInterval(()=>setNow(Date.now()),1000);
     return ()=>clearInterval(t);
   },[anyOffer]);
-  async function setStatus(status: "ONLINE" | "OFFLINE") {
-    if (!scopeCurrent()) return;
-    setBusy(true);
+  function beginAction() {
+    if (!scopeCurrent() || actionRequest.current) return null;
+    const controller = new AbortController(); actionRequest.current = controller;
+    setBusy(true); setError(null); setNotice(null);
+    const deadline = setTimeout(() => {
+      if (actionRequest.current !== controller) return;
+      controller.abort(); actionRequest.current = null;
+      if (scopeCurrent()) { setBusy(false); setError("The response took too long. Refresh the job before trying again."); }
+    }, 15000);
+    return { signal: controller.signal, current: () => actionRequest.current === controller && !controller.signal.aborted && scopeCurrent(),
+      finish: () => { clearTimeout(deadline); if (actionRequest.current === controller) { actionRequest.current = null; if (scopeCurrent()) setBusy(false); } } };
+  }
+
+  async function helpWithJob(job: Job, kind: "chat" | "incident") {
+    const work = beginAction(); if (!work) return;
     try {
-      setError(null);
+      const res = await apiFetch(kind === "chat" ? "/api/chat" : "/api/support", {
+        method: "POST", signal: work.signal, body: JSON.stringify(kind === "chat"
+          ? { bookingId: job.id, kind: "CUSTOMER_DRIVER" }
+          : { bookingId: job.id, category: "SAFETY", subject: "Incident on current job", body: incidentDetail.trim() }),
+      });
+      const data = await res.json(); if (!work.current()) return;
+      if (!res.ok) throw new Error(data.error || "This action is unavailable. Contact support.");
+      if (kind === "chat") router.push(`/chat/${data.conversation.id}`);
+      else { setIncidentJob(null); setIncidentDetail(""); setNotice(`Incident reported as ${data.case.reference}. ${SAFETY_NOTICE}`); }
+    } catch (e) { if (work.current()) setError(e instanceof Error ? e.message : "This action could not be completed."); }
+    finally { work.finish(); }
+  }
+
+  async function setStatus(status: "ONLINE" | "OFFLINE") {
+    const work = beginAction(); if (!work) return;
+    try {
       let location = {};
       if (status === "ONLINE") {
         if (!navigator.geolocation) throw new Error("Location is unavailable on this device.");
         const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
         location = { currentLat: position.coords.latitude, currentLng: position.coords.longitude, accuracy: position.coords.accuracy };
       }
-      if (!scopeCurrent()) return;
-      const response = await apiFetch("/api/drivers/me", { method: "PATCH", body: JSON.stringify({ status, ...location }) });
+      if (!work.current()) return;
+      const response = await apiFetch("/api/drivers/me", { method: "PATCH", body: JSON.stringify({ status, ...location }), signal: work.signal });
       // The server's refusals are written for the General ("awaiting NOWWW
       // approval", "finish your current job first"); "please try again" in
       // their place only invited pressing it again.
@@ -239,10 +301,8 @@ function DriverDashboard() {
         const data = await response.json().catch(() => null);
         throw new Error(typeof data?.error === "string" && data.error ? data.error : "Your availability could not be updated. Please try again.");
       }
-      if (scopeCurrent()) await refresh();
-    } catch (err) { if (scopeCurrent()) setError(err instanceof Error ? err.message : "Allow location access to go online."); } finally {
-      if (scopeCurrent()) setBusy(false);
-    }
+      if (work.current()) await refresh();
+    } catch (err) { if (work.current()) setError(err instanceof Error ? err.message : "Allow location access to go online."); } finally { work.finish(); }
   }
 
   async function jobAction(
@@ -250,16 +310,14 @@ function DriverDashboard() {
     action: "accept" | "decline" | "start" | "arrive" | "complete" | "cancel",
     otp?: string,
   ) {
-    if (!scopeCurrent()) return;
-    setBusy(true);
-    setError(null);
+    const work = beginAction(); if (!work) return;
     try {
       // Not before accept: the offer clock is running, and the feed already
       // required a fresh fix to show the job at all.
       if (action === "start" || action === "arrive" || action === "complete") await sendFreshFix(gpsLastSent, scopeCurrent);
-      if (!scopeCurrent()) return;
+      if (!work.current()) return;
       const res = await apiFetch("/api/drivers/jobs", {
-        method: "POST",
+        method: "POST", signal: work.signal,
         body: JSON.stringify({
           bookingId,
           action,
@@ -267,7 +325,7 @@ function DriverDashboard() {
         }),
       });
       const data = await res.json();
-      if (!scopeCurrent()) return;
+      if (!work.current()) return;
       if (!res.ok) throw new Error(data.error || "Action failed");
       if (action === "complete" || action === "start") {
         setOtpInputs((s) => {
@@ -278,10 +336,8 @@ function DriverDashboard() {
       }
       await refresh();
     } catch (e) {
-      if (scopeCurrent()) setError(e instanceof Error ? e.message : "Failed");
-    } finally {
-      if (scopeCurrent()) setBusy(false);
-    }
+      if (work.current()) setError(e instanceof Error ? e.message : "Failed");
+    } finally { work.finish(); }
   }
 
   if (!signedIn) {
@@ -388,6 +444,7 @@ function DriverDashboard() {
           </section>
         )}
 
+        {notice && <p role="status" className="card-surface p-4 text-sm">{notice}</p>}
         {/* Earnings summary */}
         {earnings && (
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -427,6 +484,27 @@ function DriverDashboard() {
           </div>
         )}
 
+        {earnings?.cohort && <p className="text-xs text-muted">Trip earnings: {earnings.cohort}.{earnings.checkedAt ? ` Checked at ${new Date(earnings.checkedAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })}.` : ""}</p>}
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Your payouts</h2>
+          {payoutError && <p role="alert" className="text-sm text-warning">{payoutError}</p>}
+          {payouts ? <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                ["Accrued · unsettled", payouts.balance.unsettledCents],
+                ["Available for payout", payouts.balance.readyCents],
+                ["Transfer awaiting outcome", payouts.balance.inFlightCents],
+                ["Paid out · recorded", payouts.balance.paidCents],
+              ].map(([label, cents]) => <div key={label} className="card-surface p-4"><p className="text-xs text-muted">{label}</p><Money amount={Number(cents) / 100} /></div>)}
+            </div>
+            <p className="text-sm text-muted">Accrued funds come from orders still in progress. Available funds can be paid once settlement requirements are met. Transfers awaiting an outcome remain separate from paid records. Your bank controls when a paid transfer appears.</p>
+            {payouts.checkedAt && <p className="text-xs text-muted">Payout balance checked at {new Date(payouts.checkedAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })}.</p>}
+            <p className="text-sm text-muted">Scheduled payout date: not confirmed in these records. Contact support for the next payout run.</p>
+            {payouts.balance.readyCents < 0 && <p className="text-sm text-warning">Your available balance needs reconciliation. Contact support before requesting a payout.</p>}
+            {payouts.recent.length > 0 && <ul className="space-y-2">{payouts.recent.map(p => <li key={p.reference} className="card-surface p-3 text-sm">{formatPayoutStatus(p.status)} · <Money amount={p.amountCents / 100} /> · Ref {p.reference}</li>)}</ul>}
+          </> : !payoutError ? <p className="text-sm text-muted" role="status">Loading your payout balance…</p> : null}
+        </section>
+
         {error && (
           <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-danger" role="alert">
             {error}
@@ -455,16 +533,21 @@ function DriverDashboard() {
                 const pickup = asPlace(j.pickup);
                 const dropoff = asPlace(j.dropoff);
                 const needsOtp = j.status === "ASSIGNED" || (j.status === "ARRIVED" && j.type !== "RIDE");
+                const timing = j.status === "ASSIGNED" ? j.handover?.pickup : j.handover?.delivery;
+                const codeExpired = Boolean(timing && (!timing.valid || timing.expiresAt && Date.parse(timing.expiresAt) <= now));
+                const target = j.status === "ASSIGNED" ? pickup : dropoff;
+                const navigation = target && Number.isFinite(target.lat) && Number.isFinite(target.lng)
+                  ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${target.lat},${target.lng}`)}&travelmode=driving` : null;
                 return (
                   <li key={j.id} className="card-surface space-y-4 p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-semibold">{typeLabel(j.type)}</p>
-                          <StatusBadge status={j.status} />
+                          <span className="status-badge" style={{ color: "var(--text)" }}>{statusLabel(j.status)}</span>
                         </div>
                         <p className="mt-1 text-sm text-muted">
-                          {j.user?.name} · {j.user?.phone}
+                          {j.user?.name}{j.user?.phone ? ` · ${j.user.phone}` : ""}
                         </p>
                       </div>
                       <div className="text-right">
@@ -483,7 +566,10 @@ function DriverDashboard() {
                       </p>
                       {/* A closed gate is the commonest reason a delivery fails.
                           Quick replies mean this can be answered without typing. */}
-                      <ChatOpenButton bookingId={j.id} kind="CUSTOMER_DRIVER" label="Message customer" />
+                      {pickup?.instructions && <p className="text-muted">Pickup directions: {pickup.instructions}</p>}
+                      {dropoff?.instructions && <p className="text-muted">Destination directions: {dropoff.instructions}</p>}
+                      {j.vehicleIdentity && <p className="text-muted">Vehicle assigned: {[j.vehicleIdentity.vehicleMake, j.vehicleIdentity.vehicleModel, j.vehicleIdentity.vehicleColour].filter(Boolean).join(" ") || j.vehicleIdentity.vehicle}{j.vehicleIdentity.plate ? ` · Registration ${j.vehicleIdentity.plate}` : ""}</p>}
+                      <Button variant="outline" size="sm" disabled={busy} onClick={() => void helpWithJob(j, "chat")}>Message customer</Button>
                     </div>
 
                     {needsOtp && (
@@ -491,6 +577,7 @@ function DriverDashboard() {
                         <p className="mb-2 text-xs text-muted">
                           {j.status==="ASSIGNED"?(j.type==="RIDE"?"Enter the passenger pickup code":"Enter the sender or merchant pickup code"):"Enter the recipient delivery code"}
                         </p>
+                        {codeExpired ? <p role="status" className="mb-2 text-sm text-warning">The code has expired or needs renewal. Ask the customer or merchant to refresh it before verification.</p> : timing?.expiresAt ? <p className="mb-2 text-xs text-muted">Code expires at {new Date(timing.expiresAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })}.</p> : null}
                         <input
                           className="input-field font-mono tracking-[0.3em]"
                           placeholder="6-digit code" aria-label="Handover code"
@@ -511,7 +598,7 @@ function DriverDashboard() {
                       {j.status === "ASSIGNED" && (
                         <Button
                           size="sm"
-                          disabled={busy || (otpInputs[j.id] || "").length !== 6}
+                          disabled={busy || codeExpired || (otpInputs[j.id] || "").length !== 6}
                           onClick={() => void jobAction(j.id, "start")}
                         >
                           <Play className="h-4 w-4" />
@@ -534,6 +621,7 @@ function DriverDashboard() {
                           size="sm"
                           disabled={
                             busy ||
+                            (needsOtp && codeExpired) ||
                             (needsOtp &&
                               !j.otpVerified &&
                               (otpInputs[j.id] || "").length !== 6)
@@ -564,14 +652,22 @@ function DriverDashboard() {
                           Release job
                         </Button>
                       ) : (
-                        <Link href="/support" className={buttonClassName({ size: "sm", variant: "outline" })}>
+                        <Link href={`/support?bookingId=${encodeURIComponent(j.id)}`} className={buttonClassName({ size: "sm", variant: "outline" })}>
                           Problem? Contact support
                         </Link>
                       )}
+                      {navigation && <a href={navigation} target="_blank" rel="noopener noreferrer" className={buttonClassName({ size: "sm", variant: "outline" })}>{j.status === "ASSIGNED" ? "Navigate to pickup" : "Navigate to destination"}</a>}
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => { setIncidentJob(incidentJob === j.id ? null : j.id); setIncidentDetail(""); }}>Report incident</Button>
+                      <Link href={`/support?bookingId=${encodeURIComponent(j.id)}&category=SAFETY`} className={buttonClassName({ size: "sm", variant: "ghost" })}>Safety support</Link>
                       <Link href={`/track/${j.id}`} className={buttonClassName({ size: "sm", variant: "ghost" })}>
                         Map
                       </Link>
                     </div>
+                    {incidentJob === j.id && <div className="space-y-3">
+                      <p className="text-sm text-muted">{SAFETY_NOTICE}</p>
+                      <label className="block text-sm">Describe the incident<textarea className="input-field mt-2" value={incidentDetail} onChange={e => setIncidentDetail(e.target.value)} disabled={busy} maxLength={4000} rows={3} /></label>
+                      <Button size="sm" disabled={busy || incidentDetail.trim().length < 10} onClick={() => void helpWithJob(j, "incident")}>Send incident report</Button>
+                    </div>}
                   </li>
                 );
               })}
@@ -611,7 +707,7 @@ function DriverDashboard() {
                       </p>
                       <p className="text-sm text-muted">
                         {pickup?.address || "Pickup"} → {j.dropoffArea || "Nearby"}
-                        {typeof j.tripKm === "number" ? ` · ${j.tripKm} km` : ""}
+                        {typeof j.tripKm === "number" ? ` · ${j.tripKm} km trip` : ""}{typeof j.pickupKm === "number" ? ` · ${j.pickupKm} km to pickup` : ""}
                       </p>
                       <p className="text-xs text-muted">
                         {j.paymentStatus === "PAID" ? (
@@ -629,7 +725,7 @@ function DriverDashboard() {
                         const left = Math.max(0, Math.ceil((new Date(j.offer.expiresAt).getTime() - now) / 1000));
                         return <p className="mt-1 text-xs font-semibold text-warning" role="timer">Offered to you · {left > 0 ? `${left}s to accept` : "expiring"}</p>;
                       })()}
-                      {j.claimable === false && <p className="mt-1 text-xs text-muted">Offered to another General first. It comes to you if they pass.</p>}
+                      {j.claimable === false && <p className="mt-1 text-xs text-muted">{j.claimReason==="awaiting_offer"?"Offer closed. Waiting for dispatch to issue a fresh offer.":"Offered to another General first. A new offer will appear if it becomes available."}</p>}
                     </div>
                     <div className="flex gap-2">
                       {j.offer && (
@@ -639,7 +735,7 @@ function DriverDashboard() {
                       )}
                       <Button
                         size="sm"
-                        disabled={busy || notApproved || driver?.status !== "ONLINE" || j.claimable === false}
+                        disabled={busy || notApproved || driver?.status !== "ONLINE" || j.claimable === false || Boolean(j.offer && Date.parse(j.offer.expiresAt) <= now)}
                         onClick={() => void jobAction(j.id, "accept")}
                       >
                         Accept
@@ -673,4 +769,8 @@ async function sendFreshFix(lastSent: { current: number }, scopeCurrent: () => b
     lastSent.current = Date.now();
     await apiFetch("/api/drivers/me", { method: "PATCH", body: JSON.stringify({ currentLat: position.coords.latitude, currentLng: position.coords.longitude, accuracy: position.coords.accuracy }) });
   } catch { /* the server says why if it still cannot act */ }
+}
+
+function formatPayoutStatus(status: string) {
+  return status === "RECORDED" ? "Paid out · recorded" : status === "PENDING" ? "Transfer awaiting outcome" : status === "REVERSED" ? "Payout reversed" : status === "FAILED" ? "Transfer failed" : "Payout status needs review";
 }

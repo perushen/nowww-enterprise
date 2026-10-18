@@ -1,0 +1,80 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "expectedChecks": 12,
+  "complete": true,
+  "results": [
+    {
+      "test": "ambiguous send retry uses one message identity",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "text and quick reply preserve newer drafts",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "reconnect retains pages and changed privacy window clears cache",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "ambiguous send retry uses one message identity",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "text and quick reply preserve newer drafts",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "reconnect retains pages and changed privacy window clears cache",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "ambiguous send retry uses one message identity",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "text and quick reply preserve newer drafts",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "reconnect retains pages and changed privacy window clears cache",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "ambiguous send retry uses one message identity",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "text and quick reply preserve newer drafts",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "reconnect retains pages and changed privacy window clears cache",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    }
+  ]
+}

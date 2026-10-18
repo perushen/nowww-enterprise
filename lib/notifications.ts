@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { flushDeliveries, queueNotificationDelivery } from "@/lib/push/queue";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { nearPickup } from "@/lib/dispatch";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
@@ -13,6 +13,8 @@ import { logError } from "@/lib/observability";
   body: string;
   type: string;
   data?: Prisma.InputJsonValue;
+  /** Stable cause, when retrying must repair the same inbox/outbox rows. */
+  idempotencyKey?: string;
 };
 
 /** The delegates this module writes through, in a transaction or without one. */
@@ -66,26 +68,42 @@ function sendSoon(queued: number) {
   }
 }
 
-export async function createNotification(input: NotifyInput) {
+function notificationId(cause: string, userId: string) {
+  return `notify_${createHash("sha256").update(`${cause}:${userId}`).digest("hex")}`;
+}
+
+/** Call only after the business transaction committed; cron is the fallback. */
+export function scheduleNotificationDelivery() {
+  sendSoon(1);
+}
+
+export async function createNotification(input: NotifyInput, tx?: Prisma.TransactionClient) {
   try {
     // Persist inbox and outbox together: a failed enqueue must not silently
     // leave a notification with no delivery work for the recovery worker.
     let queued = 0;
-    const notification = await withTransaction(async (tx) => {
-      const notification = await tx.notification.create({
-        data: {
-          userId: input.userId, title: input.title, body: input.body,
-          type: input.type, data: input.data ?? undefined,
-        },
-      });
-      queued = await queueNotificationDelivery(notification.id, input.userId, tx);
+    const write = async (db: NotificationTx) => {
+      const data = {
+        userId: input.userId, title: input.title, body: input.body,
+        type: input.type, data: input.data ?? undefined,
+      };
+      const notification = input.idempotencyKey
+        ? await db.notification.upsert({
+            where: { id: notificationId(input.idempotencyKey, input.userId) },
+            create: { id: notificationId(input.idempotencyKey, input.userId), ...data },
+            update: {},
+          })
+        : await db.notification.create({ data });
+      queued = await queueNotificationDelivery(notification.id, input.userId, db);
       return notification;
-    });
-    sendSoon(queued);
+    };
+    const notification = tx ? await write(tx) : await withTransaction(write);
+    if (!tx) sendSoon(queued);
     return notification;
   } catch (e) {
     // Name and code only: Prisma puts the values it tried to write in the
     // message, and those are this person's notification text (POPIA).
+    if (tx) throw e;
     console.error("[notify]", input.type, e instanceof Error ? e.name : typeof e, String((e as { code?: unknown })?.code ?? ""));
     return null;
   }
@@ -94,23 +112,26 @@ export async function createNotification(input: NotifyInput) {
 export async function createNotifications(
   userIds: string[],
   payload: Omit<NotifyInput, "userId">,
+  tx?: Prisma.TransactionClient,
 ) {
   const unique = [...new Set(userIds.filter(Boolean))];
   if (!unique.length) return [];
   const rows = unique.map((userId) => ({
-    id: randomUUID(), userId, title: payload.title, body: payload.body,
+    id: payload.idempotencyKey ? notificationId(payload.idempotencyKey, userId) : randomUUID(), userId, title: payload.title, body: payload.body,
     type: payload.type, data: payload.data ?? undefined,
   }));
   try {
     let queued = 0;
-    await withTransaction(async (tx) => {
-      await tx.notification.createMany({ data: rows });
-      // Exact IDs avoid picking up a concurrent event for the same recipients.
-      for (const row of rows) queued += await queueNotificationDelivery(row.id, row.userId, tx);
-    });
-    sendSoon(queued);
+    const write = async (db: NotificationTx) => {
+      await db.notification.createMany({ data: rows, skipDuplicates: Boolean(payload.idempotencyKey) });
+      // Re-queueing is idempotent on (notificationId, deviceId).
+      for (const row of rows) queued += await queueNotificationDelivery(row.id, row.userId, db);
+    };
+    if (tx) await write(tx); else await withTransaction(write);
+    if (!tx) sendSoon(queued);
     return unique;
   } catch (e) {
+    if (tx) throw e;
     console.error("[notify many]", payload.type, e instanceof Error ? e.name : typeof e, String((e as { code?: unknown })?.code ?? ""));
     return [];
   }
@@ -122,13 +143,14 @@ export async function notifyOnlineDrivers(opts: {
   type: ServiceType | string;
   total: number;
   pickupLabel?: string;
-}) {
-  const booking=await prisma.booking.findUnique({where:{id:opts.bookingId}});
+  idempotencyKey?: string;
+}, tx?: Prisma.TransactionClient) {
+  const booking=await (tx ?? prisma).booking.findUnique({where:{id:opts.bookingId}});
   if(!booking || booking.status!=="PENDING" || booking.paymentStatus!=="PAID" || !booking.dispatchReady || booking.driverId || booking.fulfillment!=="delivery")return [];
   const point=booking.pickup as {lat?:number;lng?:number}|null;
   if(typeof point?.lat!=="number"||typeof point.lng!=="number"||!Number.isFinite(point.lat)||!Number.isFinite(point.lng))return [];
   const meta=booking.aiAgentLog as {productId?:string;transportCents?:number}|null;
-  const drivers = (await prisma.driver.findMany({
+  const drivers = (await (tx ?? prisma).driver.findMany({
     where:{approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:{gte:new Date(Date.now()-90000)},bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},...(booking.type==="RIDE"?{rideProduct:meta?.productId||"go"}:{})},
     select:{userId:true,currentLat:true,currentLng:true,locationUpdatedAt:true,locationAccuracy:true},
   })).filter(d=>nearPickup(d,{lat:point.lat!,lng:point.lng!}));
@@ -136,6 +158,7 @@ export async function notifyOnlineDrivers(opts: {
   return createNotifications(
     drivers.map((d) => d.userId),
     {
+      idempotencyKey: opts.idempotencyKey,
       title: "New job available",
       body: `${booking.type}${pickup}. Open General app to review the route and accept.`,
       type: "JOB_REQUEST",
@@ -146,6 +169,7 @@ export async function notifyOnlineDrivers(opts: {
         audience: "GENERAL",
       },
     },
+    tx,
   );
 }
 
@@ -161,13 +185,14 @@ export async function notifyMerchantsForOrder(opts: {
   type: ServiceType | string;
   total: number;
   merchantName?: string;
-}) {
-  const booking = await prisma.booking.findUnique({
+  idempotencyKey?: string;
+}, tx?: Prisma.TransactionClient) {
+  const booking = await (tx ?? prisma).booking.findUnique({
     where: { id: opts.bookingId },
     select: { vendorId: true },
   });
   if (!booking?.vendorId) return [];
-  const vendor = await prisma.vendor.findUnique({
+  const vendor = await (tx ?? prisma).vendor.findUnique({
     where: { id: booking.vendorId },
     select: { userId: true },
   });
@@ -176,6 +201,7 @@ export async function notifyMerchantsForOrder(opts: {
   return createNotifications(
     [vendor.userId],
     {
+      idempotencyKey: opts.idempotencyKey,
       title: "New marketplace order",
       body: `${opts.type} · R ${opts.total.toFixed(0)}. Open merchant portal to prepare.`,
       type: "ORDER_PLACED",
@@ -186,6 +212,7 @@ export async function notifyMerchantsForOrder(opts: {
         audience: "MERCHANT",
       },
     },
+    tx,
   );
 }
 
@@ -196,8 +223,10 @@ export async function notifyCustomer(opts: {
   type: string;
   bookingId?: string;
   href?: string;
-}) {
+  idempotencyKey?: string;
+}, tx?: Prisma.TransactionClient) {
   return createNotification({
+    idempotencyKey: opts.idempotencyKey,
     userId: opts.userId,
     title: opts.title,
     body: opts.body,
@@ -207,7 +236,7 @@ export async function notifyCustomer(opts: {
       href: opts.href || (opts.bookingId ? `/track/${opts.bookingId}` : "/orders"),
       audience: "CUSTOMER",
     },
-  });
+  }, tx);
 }
 
 /** Notify a specific General (e.g. after accept) */
@@ -217,7 +246,7 @@ export async function notifyCustomer(opts: {
   body: string;
   type: string;
   bookingId?: string;
-}) {
+}, tx?: Prisma.TransactionClient) {
   return createNotification({
     userId: opts.userId,
     title: opts.title,
@@ -228,7 +257,7 @@ export async function notifyCustomer(opts: {
       href: "/driver",
       audience: "GENERAL",
     },
-  });
+  }, tx);
 }
 
 const COMMERCE_TYPES = [
@@ -276,7 +305,7 @@ export async function notifyBookingLifecycle(opts: {
   cancelledBy?: "customer" | "operator";
   /** The cancelled order had been paid, so the customer is owed a refund and should hear about it. */
   refund?: boolean;
-}) {
+}, tx?: Prisma.TransactionClient) {
   const name = opts.driverName || "Your General";
   const map: Record<
     typeof opts.event,
@@ -293,8 +322,10 @@ export async function notifyBookingLifecycle(opts: {
       type: "TRIP_STARTED",
     },
     ARRIVED: {
-      title: "Outside - share your OTP",
-      body: opts.otpCode
+      title: opts.bookingType === "RIDE" ? "At your destination" : "Outside - share your code",
+      body: opts.bookingType === "RIDE"
+        ? `${name} is at your destination. Your ride is ready to finish.`
+        : opts.otpCode
         ? `${name} has arrived. Give them code ${opts.otpCode} only when you meet.`
         : `${name} is outside. Open tracking to confirm handover.`,
       type: "DRIVER_ARRIVED",
@@ -309,7 +340,7 @@ export async function notifyBookingLifecycle(opts: {
       // A refund is requested, not received: the customer's bank decides when
       // it shows, so this never says the money is back.
       body: opts.refund
-        ? "This booking was cancelled. We've requested a refund to your payment method; your bank decides when it shows on your statement."
+        ? "This booking was cancelled. We will arrange your refund. Open your booking for its current refund status."
         : "This booking was cancelled. Book again anytime.",
       type: "BOOKING_CANCELLED",
     },
@@ -322,12 +353,12 @@ export async function notifyBookingLifecycle(opts: {
     body: payload.body,
     type: payload.type,
     bookingId: opts.bookingId,
-  });
+  }, tx);
 
   // Keep stores in the loop on commerce lifecycle
   if (opts.bookingType && COMMERCE_TYPES.includes(opts.bookingType)) {
-    const merchantId=(await prisma.booking.findUnique({where:{id:opts.bookingId}}))?.vendorId;
-    const vendors = merchantId ? await prisma.vendor.findMany({
+    const merchantId=(await (tx ?? prisma).booking.findUnique({where:{id:opts.bookingId}}))?.vendorId;
+    const vendors = merchantId ? await (tx ?? prisma).vendor.findMany({
       where: { id: merchantId },
       select: { userId: true },
       take: 1,
@@ -344,6 +375,7 @@ export async function notifyBookingLifecycle(opts: {
             audience: "MERCHANT",
           },
         },
+        tx,
       );
     }
   }
@@ -354,10 +386,10 @@ export async function notifyBookingLifecycle(opts: {
       await notifyDriverUser({
         userId: opts.driverUserId,
         title: "Job accepted",
-        body: "Navigate to pickup. Mark arrived, then collect OTP to complete.",
+        body: "Navigate to pickup. Confirm pickup with the customer's code, then follow the route.",
         type: "JOB_ACCEPTED",
         bookingId: opts.bookingId,
-      });
+      }, tx);
     } else if (opts.event === "CANCELLED") {
       await notifyDriverUser({
         userId: opts.driverUserId,
@@ -367,7 +399,7 @@ export async function notifyBookingLifecycle(opts: {
           : "The customer cancelled this booking. You are free for new jobs.",
         type: "JOB_CANCELLED",
         bookingId: opts.bookingId,
-      });
+      }, tx);
     } else if (opts.event === "COMPLETED") {
       await notifyDriverUser({
         userId: opts.driverUserId,
@@ -375,13 +407,14 @@ export async function notifyBookingLifecycle(opts: {
         body: "Earnings updated. Stay online for the next request.",
         type: "JOB_COMPLETED",
         bookingId: opts.bookingId,
-      });
+      }, tx);
     }
   }
 }
 
 /**
- * After Stripe / demo payment settles — alert all three ecosystems.
+ * Queue payment receipts and eligible job/merchant notices, through the supplied
+ * business transaction when present. Nothing is sent before its commit.
  * Generals get a "paid job" bump; merchants get prepare-now; customer gets receipt.
  */
 export async function notifyPaymentReceived(opts: {
@@ -391,17 +424,18 @@ export async function notifyPaymentReceived(opts: {
   total: number;
   provider?: string | null;
   commerce?: unknown;
-}) {
+}, tx?: Prisma.TransactionClient) {
   const commerce = opts.commerce as { source?: string; vendorId?: string; fulfillment?: string } | null;
   if (commerce?.source === "noah-commerce") {
-    const vendor = commerce.vendorId ? await prisma.vendor.findUnique({ where: { id: commerce.vendorId }, select: { userId: true } }) : null;
-    await notifyCustomer({ userId: opts.userId, title: "Order paid", body: "Payment received. Follow your order here as the store prepares it.", type: "PAYMENT_RECEIVED", bookingId: opts.bookingId, href: `/track/${opts.bookingId}` });
-    if (vendor) await createNotification({ userId: vendor.userId, title: "Paid order", body: "A customer has paid. Open your merchant portal to prepare their items.", type: "ORDER_PAID", data: { bookingId: opts.bookingId, href: "/merchant" } });
+    const booking = await (tx ?? prisma).booking.findUnique({ where: { id: opts.bookingId }, select: { vendorId: true } });
+    const vendor = booking?.vendorId ? await (tx ?? prisma).vendor.findUnique({ where: { id: booking.vendorId }, select: { userId: true } }) : null;
+    await notifyCustomer({ idempotencyKey: `payment:${opts.bookingId}:customer`, userId: opts.userId, title: "Order paid", body: "Payment received. Follow your order here as the store prepares it.", type: "PAYMENT_RECEIVED", bookingId: opts.bookingId, href: `/track/${opts.bookingId}` }, tx);
+    if (vendor) await createNotification({ idempotencyKey: `payment:${opts.bookingId}:merchant`, userId: vendor.userId, title: "Paid order", body: "A customer has paid. Open your merchant portal to prepare their items.", type: "ORDER_PAID", data: { bookingId: opts.bookingId, href: "/merchant" } }, tx);
     return;
   }
   if(commerce?.source==="transport"){
-    await notifyCustomer({userId:opts.userId,bookingId:opts.bookingId,title:"Payment confirmed",body:"Your transport request is available to nearby Generals. Follow assignment in Orders.",type:"PAYMENT_RECEIVED"});
-    await notifyOnlineDrivers({bookingId:opts.bookingId,type:opts.type,total:opts.total});
+    await notifyCustomer({idempotencyKey:`payment:${opts.bookingId}:customer`,userId:opts.userId,bookingId:opts.bookingId,title:"Payment confirmed",body:"Your transport request is available to nearby Generals. Follow assignment in Orders.",type:"PAYMENT_RECEIVED"},tx);
+    await notifyOnlineDrivers({bookingId:opts.bookingId,type:opts.type,total:opts.total,idempotencyKey:`payment:${opts.bookingId}:drivers`},tx);
     return;
   }
   const providerLabel =
@@ -412,12 +446,13 @@ export async function notifyPaymentReceived(opts: {
         : "payment";
 
   await notifyCustomer({
+    idempotencyKey: `payment:${opts.bookingId}:customer`,
     userId: opts.userId,
     title: "Payment confirmed",
     body: `R ${opts.total.toFixed(0)} received via ${providerLabel}. Tracking is live.`,
     type: "PAYMENT_RECEIVED",
     bookingId: opts.bookingId,
-  });
+  }, tx);
 
   const isTripLike = TRIP_TYPES.includes(opts.type);
   const isCommerce = COMMERCE_TYPES.includes(opts.type);
@@ -430,7 +465,8 @@ export async function notifyPaymentReceived(opts: {
       bookingId: opts.bookingId,
       type: opts.type,
       total: opts.total,
-    });
+      idempotencyKey: `payment:${opts.bookingId}:drivers`,
+    }, tx);
   }
 
   // Merchant fan-out is scoped to the booking owner for the same reason.
@@ -439,7 +475,8 @@ export async function notifyPaymentReceived(opts: {
       bookingId: opts.bookingId,
       type: opts.type,
       total: opts.total,
-    });
+      idempotencyKey: `payment:${opts.bookingId}:merchant`,
+    }, tx);
   }
 }
 
@@ -448,13 +485,13 @@ export async function notifyPaymentReceived(opts: {
  * (lib/auth/admin.ts), whose account role may well be USER; locally it is the
  * ADMIN role. Both are asked for, so the message reaches whoever runs the desk.
  */
-export async function notifyOperators(payload: Omit<NotifyInput, "userId">) {
-  const { adminEmails } = await import("@/lib/auth/admin");
+export async function notifyOperators(payload: Omit<NotifyInput, "userId">, tx?: Prisma.TransactionClient) {
+  const { adminEmails } = await import("@/lib/auth/operator-addresses");
   const emails = adminEmails();
-  const operators = await prisma.user.findMany({
+  const operators = await (tx ?? prisma).user.findMany({
     where: { OR: [{ role: "ADMIN" }, ...(emails.length ? [{ email: { in: emails } }] : [])] },
     select: { id: true },
     take: 50,
   });
-  return createNotifications(operators.map((o) => o.id), payload);
+  return createNotifications(operators.map((o) => o.id), payload, tx);
 }

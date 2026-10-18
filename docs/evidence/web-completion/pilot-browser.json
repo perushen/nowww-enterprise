@@ -1,0 +1,110 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "expectedChecks": 17,
+  "complete": true,
+  "results": [
+    {
+      "flow": "merchant",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "flow": "driver-ride",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "flow": "driver-delivery",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "flow": "ride",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "flow": "merchant",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "flow": "driver-ride",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "flow": "driver-delivery",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "flow": "ride",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "flow": "merchant",
+      "width": 1360,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "flow": "driver-ride",
+      "width": 1360,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "flow": "driver-delivery",
+      "width": 1360,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "flow": "ride",
+      "width": 1360,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "flow": "merchant",
+      "width": 1360,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "flow": "driver-ride",
+      "width": 1360,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "flow": "driver-delivery",
+      "width": 1360,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "flow": "ride",
+      "width": 1360,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "flow": "dashboard-poll-race",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    }
+  ]
+}

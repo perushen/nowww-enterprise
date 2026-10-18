@@ -44,11 +44,11 @@ const read = async (user: string) => (await (await route.GET(
 test("the assigned General gets the handover and the map, not payment or the customer's account", async () => {
   const seen = await read("general");
   assert.equal(seen.dropoff.address, "12 Seaview Road, Umkomaas");
-  assert.deepEqual(seen.user, { name: "Thandi Customer", phone: "+27821112222" });
+  assert.deepEqual(seen.user, { name: "Thandi Customer", phone: null });
   assert.ok(seen.aiAgentLog.route, "the map lost its route");
   assert.equal(seen.earnCents, 3200);
   const text = JSON.stringify(seen);
-  for (const secret of ["cs_secret", "pi_secret", "oz_ref", "908172", "736251", "thandi@example.test", "Milk", "\"customer\""]) {
+  for (const secret of ["+27821112222","cs_secret", "pi_secret", "oz_ref", "908172", "736251", "thandi@example.test", "Milk", "\"customer\""]) {
     assert.equal(text.includes(secret), false, `the General was sent ${secret}`);
   }
 });
@@ -65,4 +65,10 @@ test("a customer is given the store's address line, never the owner's profile re
   assert.deepEqual(seen.vendor, { businessName: "FreshStop" });
   const text = JSON.stringify(seen);
   for (const secret of ["profileCompletedAt", "declarations"]) assert.equal(text.includes(secret), false, secret);
+});
+
+test("customer tracking omits internal checkout metadata and preserves the assigned vehicle snapshot",async()=>{
+ const original=booking.aiAgentLog;
+ booking.aiAgentLog={...original as Row,stripeCheckoutClaim:{sessionId:"cs_secret",privateClaim:"internal-only"},vehicleIdentity:{vehicle:"Original accepted car",vehicleMake:"Toyota",vehicleModel:"Corolla",vehicleColour:"White",plate:"SYNTHETIC 1"}};
+ try{const seen=await read("customer");assert.equal(seen.driver.vehicle,"Original accepted car");assert.equal(seen.driver.plate,"SYNTHETIC 1");assert.equal(JSON.stringify(seen).includes("internal-only"),false);assert.equal(JSON.stringify(seen).includes("cs_secret"),false);}finally{booking.aiAgentLog=original;}
 });

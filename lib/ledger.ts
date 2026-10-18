@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { LedgerAccount, LedgerEntryType } from "@prisma/client";
+import type { LedgerAccount, LedgerEntryType, Prisma } from "@prisma/client";
 import { logError } from "@/lib/observability";
 
 /**
@@ -52,8 +52,8 @@ type EntryInput = {
 };
 
 /** Split a booking into the amounts the ledger needs. */
-export async function resolveBookingMoney(bookingId: string): Promise<BookingMoney | null> {
-  const booking = await prisma.booking.findUnique({
+export async function resolveBookingMoney(bookingId: string, db: Prisma.TransactionClient = prisma): Promise<BookingMoney | null> {
+  const booking = await db.booking.findUnique({
     where: { id: bookingId },
     select: {
       id: true, total: true, totalCents: true, currency: true, vendorId: true,
@@ -108,10 +108,10 @@ export function withDriverEarnings<T extends { total: number; totalCents?: numbe
 }
 
 /** Write entries, ignoring any that were already posted. */
-async function post(bookingId: string, currency: string, entries: EntryInput[]) {
+async function post(bookingId: string, currency: string, entries: EntryInput[], db: Prisma.TransactionClient = prisma) {
   const usable = entries.filter((e) => e.amountCents !== 0);
   if (!usable.length) return 0;
-  const result = await prisma.ledgerEntry.createMany({
+  const result = await db.ledgerEntry.createMany({
     data: usable.map((e) => ({
       bookingId,
       currency,
@@ -139,8 +139,8 @@ async function post(bookingId: string, currency: string, entries: EntryInput[]) 
  * owed the full goods value either way — a discount the platform chose to give is
  * not a discount the merchant agreed to.
  */
-export async function postSettlement(bookingId: string) {
-  const money = await resolveBookingMoney(bookingId);
+export async function postSettlement(bookingId: string, db: Prisma.TransactionClient = prisma) {
+  const money = await resolveBookingMoney(bookingId, db);
   if (!money || money.totalCents <= 0) return 0;
 
   return post(money.bookingId, money.currency, [
@@ -173,7 +173,22 @@ export async function postSettlement(bookingId: string) {
       reference: `${money.bookingId}:transport-hold`,
       detail: "Transport fee held until the trip completes",
     },
-  ]);
+  ], db);
+}
+
+/** A cancelled checkout received money, but no service or credit was spent. */
+export async function postCancelledSettlement(bookingId: string, chargedCents: number, db: Prisma.TransactionClient = prisma) {
+  const money = await resolveBookingMoney(bookingId, db);
+  if (!money || !Number.isSafeInteger(chargedCents) || chargedCents <= 0 || chargedCents > money.totalCents) throw new Error("Invalid cancelled payment amount");
+  const existing = await db.ledgerEntry.findUnique({ where: { reference: `${bookingId}:charge` } });
+  if (existing) {
+    if (existing.amountCents !== chargedCents) throw new Error("Recorded charge requires reconciliation");
+    return 0;
+  }
+  return post(bookingId, money.currency, [
+    { entryType: "CHARGE", account: "CUSTOMER", amountCents: chargedCents, reference: `${bookingId}:charge`, detail: "Payment received after cancellation" },
+    { entryType: "ADJUSTMENT", account: "PLATFORM", amountCents: -chargedCents, reference: `${bookingId}:cancelled-payment-hold`, detail: "Cancelled payment held solely for return to the customer" },
+  ], db);
 }
 
 /**
@@ -183,8 +198,8 @@ export async function postSettlement(bookingId: string) {
  * A collection order has no driver: the whole transport component, if any,
  * becomes platform revenue.
  */
-export async function postCompletion(bookingId: string, driverId?: string | null) {
-  const money = await resolveBookingMoney(bookingId);
+export async function postCompletion(bookingId: string, driverId?: string | null, db: Prisma.TransactionClient = prisma) {
+  const money = await resolveBookingMoney(bookingId, db);
   if (!money || money.transportCents <= 0) return 0;
 
   const rate = driverKeepRate();
@@ -214,18 +229,19 @@ export async function postCompletion(bookingId: string, driverId?: string | null
       reference: `${money.bookingId}:platform-fee`,
       detail: driverId ? "Platform share of the transport fee" : "Transport fee retained, no driver was dispatched",
     },
-  ]);
+  ], db);
 }
 
 /**
  * A full refund reverses exactly what was posted, so the booking nets to zero.
  *
  * Reversing the real entries rather than posting an invented refund line keeps
- * the merchant, driver and platform positions correct. Partial refunds are not
- * handled here: they stay in the operator queue, because how to split a partial
- * refund is a policy decision no one has made.
+ * the merchant, driver and platform positions correct. Approved goods-only
+ * partial refunds remain posted; the later full refund reverses each original
+ * allocation's remaining balance rather than returning the same goods twice.
  */
-export async function postFullRefundReversal(bookingId: string, detail?: string) {
+export async function postFullRefundReversal(bookingId: string, detail?: string, tx?: Prisma.TransactionClient) {
+  const db = tx ?? prisma;
   /**
    * Rewards follow the money, and they follow it from here.
    *
@@ -238,29 +254,51 @@ export async function postFullRefundReversal(bookingId: string, detail?: string)
    */
   try {
     const rewards = await import("@/lib/rewards/ledger");
-    await rewards.refundRedeemedCredit(bookingId);
-    await rewards.clawbackEarnedCredit(bookingId);
+    await rewards.refundRedeemedCredit(bookingId, new Date(), tx);
+    await rewards.clawbackEarnedCredit(bookingId, tx);
   } catch (e) {
+    if (tx) throw e;
     logError("[ledger.refund.rewards]", e, bookingId);
   }
 
-  const existing = await prisma.ledgerEntry.findMany({
+  const existing = await db.ledgerEntry.findMany({
     where: { bookingId, reference: { not: { endsWith: ":reversal" } } },
     select: { entryType: true, account: true, amountCents: true, reference: true, vendorId: true, driverId: true, currency: true },
   });
   if (!existing.length) return 0;
 
-  const reversed = await post(bookingId, existing[0].currency, existing.map((entry) => ({
+  const partialCustomer = existing.filter(entry => entry.reference.includes(":partial:") && entry.account === "CUSTOMER").reduce((sum, entry) => sum + entry.amountCents, 0);
+  const partialMerchant = existing.filter(entry => entry.reference.includes(":partial:") && entry.account === "MERCHANT").reduce((sum, entry) => sum + entry.amountCents, 0);
+  const originals = existing.filter(entry => !entry.reference.includes(":partial:"));
+
+  const reversed = await post(bookingId, existing[0].currency, originals.map((entry) => ({
     entryType: entry.entryType === "CHARGE" ? ("REFUND" as const) : ("ADJUSTMENT" as const),
     account: entry.account,
-    amountCents: -entry.amountCents,
+    amountCents: -(entry.amountCents + (entry.entryType === "CHARGE" ? partialCustomer : entry.entryType === "MERCHANDISE" ? partialMerchant : 0)),
     reference: `${entry.reference}:reversal`,
     vendorId: entry.vendorId,
     driverId: entry.driverId,
     detail: detail || `Reversal of ${entry.reference}`,
-  })));
+  })), db);
 
   return reversed;
+}
+
+/** A verified omission returns goods value and reduces only the merchant liability. */
+export async function postGoodsPartialRefund(input: { bookingId: string; adjustmentId: string; vendorId: string; amountCents: number; currency: string }, tx: Prisma.TransactionClient) {
+  if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) throw new Error("Invalid goods refund amount");
+  const charge = await tx.ledgerEntry.findUnique({ where: { reference: `${input.bookingId}:charge` } });
+  const merchandise = await tx.ledgerEntry.findUnique({ where: { reference: `${input.bookingId}:merchandise` } });
+  if (!charge || !merchandise || merchandise.vendorId !== input.vendorId || charge.currency !== input.currency || merchandise.currency !== input.currency) throw new Error("Goods refund has no owned settlement accounting");
+  const prior = await tx.ledgerEntry.findMany({ where: { bookingId: input.bookingId, account: "CUSTOMER", reference: { contains: ":partial:" } } });
+  const ownReference = `${input.bookingId}:partial:${input.adjustmentId}:customer`;
+  if (prior.some(entry => entry.reference === ownReference)) return 0;
+  const refunded = -prior.reduce((sum, entry) => sum + entry.amountCents, 0);
+  if (refunded + input.amountCents >= charge.amountCents || refunded + input.amountCents > -merchandise.amountCents) throw new Error("Goods refund exceeds the remaining original allocation");
+  return post(input.bookingId, input.currency, [
+    { account: "CUSTOMER", entryType: "REFUND", amountCents: -input.amountCents, reference: ownReference, detail: "Customer-approved goods omission; delivery fee unchanged" },
+    { account: "MERCHANT", entryType: "ADJUSTMENT", amountCents: input.amountCents, vendorId: input.vendorId, reference: `${input.bookingId}:partial:${input.adjustmentId}:merchant`, detail: "Goods liability reduced by the confirmed omission" },
+  ], tx);
 }
 
 /** Zero means the booking's money is fully accounted for. */

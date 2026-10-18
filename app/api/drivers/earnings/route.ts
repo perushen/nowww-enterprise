@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   const rows = await prisma.booking.findMany({
     where: { driverId: driver.id, status: "COMPLETED", paymentStatus: "PAID" },
     orderBy: { createdAt: "desc" },
-    take: 10000,
+    take: 20,
     select: {
       id: true, type: true, lifecycleUpdatedAt: true,
       pickup: true, dropoff: true, paymentStatus: true,
@@ -54,34 +54,37 @@ export async function GET(req: Request) {
     perBooking.set(entry.bookingId, acc);
   }
 
-  const totals = (since: number) => {
-    const selected = rows.filter((b) => b.lifecycleUpdatedAt.getTime() >= since);
-    const sums = selected.reduce(
-      (acc, b) => {
-        const money = perBooking.get(b.id);
-        return {
-          gross: acc.gross + (money?.grossCents ?? 0),
-          net: acc.net + (money?.netCents ?? 0),
-        };
-      },
-      { gross: 0, net: 0 },
-    );
-    return { trips: selected.length, gross: sums.gross / 100, net: sums.net / 100 };
+  const now=new Date();
+  // History is paged for the screen. Metrics are independent database
+  // aggregates over the entire cohort and completion window, never this page.
+  const totals=async(since:number)=>{
+    const cohort={driverId:driver.id,status:"COMPLETED" as const,paymentStatus:"PAID" as const,lifecycleUpdatedAt:{gte:new Date(since),lte:now}};
+    const [trips,gross,net]=await Promise.all([
+      prisma.booking.count({where:cohort}),
+      prisma.ledgerEntry.aggregate({where:{booking:cohort,reference:{contains:":transport-release"}},_sum:{amountCents:true}}),
+      prisma.ledgerEntry.aggregate({where:{booking:cohort,driverId:driver.id},_sum:{amountCents:true}}),
+    ]);
+    return {trips,gross:(gross._sum.amountCents??0)/100,net:-(net._sum.amountCents??0)/100};
   };
 
   // Midnight in South Africa, not on the server: Vercel runs in UTC, so "today"
   // reset at 02:00 local time. SAST is UTC+2 all year, with no daylight saving.
   const SAST_MS = 2 * 3600000;
-  const today = new Date(Math.floor((Date.now() + SAST_MS) / 86400000) * 86400000 - SAST_MS);
+  const today = new Date(Math.floor((now.getTime() + SAST_MS) / 86400000) * 86400000 - SAST_MS);
+  const weekStart=now.getTime()-7*86400000;
+  const [todayTotals,weekTotals,allTotals]=await Promise.all([totals(today.getTime()),totals(weekStart),totals(0)]);
 
   return jsonOk({
     earnings: {
-      today: totals(today.getTime()),
-      week: totals(Date.now() - 7 * 86400000),
-      allTime: totals(0),
+      today: todayTotals,
+      week: weekTotals,
+      allTime: allTotals,
       keepRate: driverKeepRate(),
       currency: "ZAR",
       source: "ledger",
+      cohort:"Completed trips with confirmed payment",
+      checkedAt:now.toISOString(),
+      weekWindow:{from:new Date(weekStart).toISOString(),to:now.toISOString()},
     },
     recent: rows.slice(0, 20).map((b) => ({
       id: b.id,

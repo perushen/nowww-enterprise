@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
-import { getErrorMessage, jsonCreated, jsonError } from "@/lib/api";
+import { jsonCreated, jsonError } from "@/lib/api";
 import { enforce } from "@/lib/rate-limit";
 import { recordBookingEvent } from "@/lib/booking-events";
-import { notifyCustomer } from "@/lib/notifications";
+import { notifyCustomer, scheduleNotificationDelivery } from "@/lib/notifications";
 import { SAFETY_NOTICE, openCase } from "@/lib/support";
+import { ChatRequestError, readChatRequest } from "@/lib/chat-request";
 import { loadThread } from "@/lib/chat-access";
 import type { SupportCategory } from "@prisma/client";
 
@@ -34,20 +35,13 @@ export async function POST(req: Request, { params }: Params) {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Unauthorized", 401);
 
-  let body: { reason?: unknown; category?: unknown; messageId?: unknown };
-  try {
-    body = await req.json();
-  } catch {
-    return jsonError("Invalid JSON", 400);
-  }
-  // null and [] are valid JSON: req.json() returns them and the catch
-  // above never runs, so a property access on one is an uncaught TypeError.
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return jsonError("Send a JSON object.", 400);
-  }
-
   const limited = enforce(req, "support", identity.userId, "You have reported this already. An operator will look at it.");
   if (limited) return limited;
+  let body: { reason?: unknown; category?: unknown; messageId?: unknown };
+  try { body = await readChatRequest(req, ["reason", "category", "messageId"]); }
+  catch (error) {
+    return jsonError(error instanceof ChatRequestError ? error.message : "Invalid JSON", error instanceof ChatRequestError ? error.status : 400);
+  }
 
   const category = (String(body.category || "OTHER").toUpperCase() as SupportCategory);
   const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 2000) : "";
@@ -57,62 +51,71 @@ export async function POST(req: Request, { params }: Params) {
   if (reason.length < 10) return jsonError("Tell an operator what happened so they can act on it", 400);
 
   try {
-    const thread = await loadThread(id, identity.userId);
-    if (!thread) return jsonError("Conversation not found", 404);
+    const response = await prisma.$transaction(async db => {
+      const reference = await db.conversation.findUnique({ where: { id }, select: { bookingId: true } });
+      if (!reference) return jsonError("Conversation not found", 404);
+      await db.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${reference.bookingId} FOR UPDATE`;
+      await db.$queryRaw`SELECT "id" FROM "Conversation" WHERE "id" = ${id} FOR UPDATE`;
+      const thread = await loadThread(id, identity.userId, db);
+      if (!thread) return jsonError("Conversation not found", 404);
 
-    // Quoted into the case, because an operator cannot judge a report without
-    // the message it is about — and cannot be asked to read the whole thread
-    // looking for it.
-    let quoted: string | null = null;
-    if (messageId) {
-      const message = await prisma.message.findFirst({
-        where: { id: messageId, conversationId: id },
-        select: { body: true, senderType: true, createdAt: true },
-      });
-      if (message) {
-        quoted = `Reported message (${message.senderType.toLowerCase()}, ${message.createdAt.toISOString()}): ${message.body}`;
+      // Quoted into the case, because an operator cannot judge a report without
+      // the message it is about — and cannot be asked to read the whole thread
+      // looking for it.
+      let quoted: string | null = null;
+      if (messageId) {
+        const message = await db.message.findFirst({
+          where: { id: messageId, conversationId: id, createdAt: { gte: thread.me.joinedAt } },
+          select: { body: true, senderType: true, createdAt: true },
+        });
+        if (message) {
+          quoted = `Reported message (${message.senderType.toLowerCase()}, ${message.createdAt.toISOString()}): ${message.body}`;
+        }
       }
-    }
 
-    const created = await openCase({
-      raisedById: identity.userId,
-      raisedAs: thread.actorType,
-      category,
-      subject: `Chat report — ${thread.conversation.kind.toLowerCase().replace(/_/g, " ")}`,
-      body: [reason, quoted, `Conversation: ${id}`].filter(Boolean).join("\n\n"),
-      bookingId: thread.conversation.bookingId,
-    });
+      const created = await openCase({
+        raisedById: identity.userId,
+        raisedAs: thread.actorType,
+        category,
+        subject: `Chat report — ${thread.conversation.kind.toLowerCase().replace(/_/g, " ")}`,
+        body: [reason, quoted, `Conversation: ${id}`].filter(Boolean).join("\n\n"),
+        bookingId: thread.conversation.bookingId,
+      }, db);
 
-    await prisma.conversation.update({
-      where: { id },
-      data: { flaggedAt: thread.conversation.flaggedAt ?? new Date() },
-    });
+      await db.conversation.update({
+        where: { id },
+        data: { flaggedAt: thread.conversation.flaggedAt ?? new Date() },
+      });
 
-    await recordBookingEvent({
-      bookingId: thread.conversation.bookingId,
-      event: "CHAT_REPORTED",
-      actorType: thread.actorType,
-      actorId: identity.userId,
-      // The reference, not the words. An operational export is not a transcript.
-      metadata: { kind: thread.conversation.kind, reference: created.reference, category, messageId: messageId || null },
-    });
+      await recordBookingEvent({
+        bookingId: thread.conversation.bookingId,
+        event: "CHAT_REPORTED",
+        actorType: thread.actorType,
+        actorId: identity.userId,
+        // The reference, not the words. An operational export is not a transcript.
+        metadata: { kind: thread.conversation.kind, reference: created.reference, category, messageId: messageId || null },
+      }, db);
 
-    await notifyCustomer({
-      userId: identity.userId,
-      title: `Report received — ${created.reference}`,
-      body:
-        category === "SAFETY"
-          ? "Your safety report has been escalated to a NOWWW operator."
-          : "An operator will review this chat and follow up in support.",
-      type: "CHAT_REPORTED",
-      href: "/support",
-    });
+      await notifyCustomer({
+        userId: identity.userId,
+        title: `Report received — ${created.reference}`,
+        body:
+          category === "SAFETY"
+            ? "Your safety report has been escalated to a NOWWW operator."
+            : "An operator will review this chat and follow up in support.",
+        type: "CHAT_REPORTED",
+        href: "/support",
+      }, db);
 
-    return jsonCreated({
-      case: created,
-      ...(category === "SAFETY" ? { safetyNotice: SAFETY_NOTICE } : {}),
+      return jsonCreated({
+        case: created,
+        ...(category === "SAFETY" ? { safetyNotice: SAFETY_NOTICE } : {}),
+      });
     });
+    if (response.status === 201) scheduleNotificationDelivery();
+    return response;
   } catch (err) {
-    return jsonError(getErrorMessage(err, "Could not send that report"), 500);
+    console.error("[chat.report]", err instanceof Error ? err.name : typeof err);
+    return jsonError("Could not send that report", 500);
   }
 }

@@ -1,0 +1,99 @@
+{
+  "recordedAt": "2026-10-18T13:57:06.152327+00:00",
+  "sourceBase": "f7bb1e30fd392234587fa4fba99890c5339c67b1",
+  "buildId": "Y79dt_JPq8REX11VZmevq",
+  "applicationManifestVerified": true,
+  "applicationFiles": 540,
+  "unit": {
+    "pass": 1803,
+    "fail": 0,
+    "skip": 0
+  },
+  "postgresIntegration": {
+    "pass": 114,
+    "fail": 0,
+    "skip": 0
+  },
+  "legacyDatabaseAssertions": 217,
+  "backupRestoreChecks": 4,
+  "mainUpgradeMigrations": [
+    33,
+    36
+  ],
+  "browserReports": {
+    "chat-recovery-browser.json": {
+      "passed": 12,
+      "failed": 0,
+      "sha256": "2c04e2fe2e68f9ee35d48ac08a7f331d1c1fc3f2fd234a710ce9904315c9e470"
+    },
+    "native-ride-browser.json": {
+      "passed": 26,
+      "failed": 0,
+      "sha256": "1776ee33abcb03d01da5b894f3d04d5b4ac7515168a907f987464e91d7c96483"
+    },
+    "noah-account-browser.json": {
+      "passed": 14,
+      "failed": 0,
+      "sha256": "d11b00000f964c2cc0b5e8c3a3f1bae7c1c94ebeaac147578e1c90a9ff37c342"
+    },
+    "noah-conversation-browser.json": {
+      "passed": 14,
+      "failed": 0,
+      "sha256": "02e9475b209a0abf9aa7d0c5c84a338af8aa978f0ab09cc02f4a3626b823a7aa"
+    },
+    "noah-data-path-browser.json": {
+      "passed": 2,
+      "failed": 0,
+      "sha256": "efa85889058eadbb012b2d72971b33998b4a34893272c382e28e5aeafd567aac"
+    },
+    "noah-recipe-basket-browser.json": {
+      "passed": 8,
+      "failed": 0,
+      "sha256": "50bc8557d205aa150e0af8f38f71e778f76e210ad7988521a8671e681cafdacf"
+    },
+    "noah-support-browser.json": {
+      "passed": 9,
+      "failed": 0,
+      "sha256": "17cfe667a5347c0e7f44af00460796b5a0c035255f812a4bf62411d107973695"
+    },
+    "onboarding-browser.json": {
+      "passed": 6,
+      "failed": 0,
+      "sha256": "dbc7319864ae80a4b871623082a04b989d00422963b0b93d69f1d5d99178e92e"
+    },
+    "pilot-browser.json": {
+      "passed": 17,
+      "failed": 0,
+      "sha256": "5c9c494f7ac9c68614b32a3726cd8014947550d61dd94ff1ccf5e5f2c05890b5"
+    },
+    "storefront-browser.json": {
+      "passed": 8,
+      "failed": 0,
+      "sha256": "5007cbf57510faed53624a79d79855f13093df608da1534831f4e9fc216c5a6e"
+    },
+    "transport-recovery-browser.json": {
+      "passed": 2,
+      "failed": 0,
+      "sha256": "9066fd19873aadeeff138c923035714a636e2c3c53426b1790a687df320220bb"
+    },
+    "web-completion-browser.json": {
+      "passed": 10,
+      "failed": 0,
+      "sha256": "7821d0b3d341764b531c98bb1bd9c2b04adab024e6022dcd16e363424c5c67ae"
+    }
+  },
+  "logHashes": {
+    "unit-final.log": "01614a9a12f62766b3698a073f54c7af56aee6581795a4f89574c2284cddbb90",
+    "integration-resume-final.log": "038d3f2559fddf5d71ad00dfb4f22516416f53b796de3bf4a87157de5622e658",
+    "build-preview.log": "55c9020fde780d2e0678bc70ca92f3825434e3278aecfddc90b8bbaaa7e89f6c",
+    "typecheck-preview.log": "150e634926aa9a7df3e3188187d354228355ed3529f957a46ee41b6825d481cf",
+    "mobile-types-final.log": "3cd7ec9ded17954baac7135e0b313b4078179d2577e6a6dab858b187b1c61f68",
+    "lint-preview.log": "f9f1435c50b0c7d0cbd10677c374e12fc1490b638f55f56909b960c81b528964",
+    "pilot-browser-contract-final.log": "196db9f114f203eaaefb85964eff993e5288b3c0ceb82a33fbfd9d63b1c4d2c1",
+    "native-ride-browser.log": "003d396ee021aeb4bd901f854592f5c31d267fa82b8d01eca69fbcd1d5db9740",
+    "required-db-checks-resume.log": "4391b11c8bcf2064509d089d49645f14a61c77f7d7db0148b62ff19ac4c6d1f4"
+  },
+  "hostedCandidateVerified": false,
+  "deviceOrPaymentProvidersVerified": false,
+  "productionPublished": false
+}

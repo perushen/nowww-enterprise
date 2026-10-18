@@ -9,6 +9,7 @@ import type { NoahTaskState } from "@/lib/noah/task-state";
 import type { NoahResearchResult } from "@/lib/noah/research";
 import { coarseNoahArea, redactNoahPrompt } from "@/lib/noah/privacy";
 import { NOAH_MESSAGE_LIMIT, noahDialogue, webNoahHistory } from "@/lib/noah-context";
+import type { NoahSupportDraft } from "@/lib/noah/support-action-contract";
 
 /**
  * One conversation with Noah, usable anywhere.
@@ -31,6 +32,7 @@ export type NoahMessage = {
   role: "user" | "agent";
   preferenceSuggestion?: ProfileLearningCandidate;
   content: string;
+  supportDraft?: NoahSupportDraft;
   actions?: NoahAction[];
   products?: CommerceProduct[];
   safety?: SafetyResponse;
@@ -190,6 +192,7 @@ export function useNoah({ city }: { city?: string } = {}) {
             content: data.reply || "Tell me a little more about what you need.",
             actions,
             products: Array.isArray(data.products) ? data.products : [],
+            ...(data.supportDraft?.kind === "support" && typeof data.supportDraft.token === "string" && typeof data.supportDraft.operationId === "string" ? { supportDraft: data.supportDraft as NoahSupportDraft } : {}),
             ...(recipe ? { recipe } : {}),
             ...(basketUpdate ? { basketUpdate } : {}),
             ...(data.preferenceSuggestion && typeof data.preferenceSuggestion.prompt === "string" && data.preferenceSuggestion.prompt.length <= 250 && readProfileOperation({ op: "update", answers: { [data.preferenceSuggestion.questionId]: data.preferenceSuggestion.value } }) ? { preferenceSuggestion: data.preferenceSuggestion as ProfileLearningCandidate } : {}),

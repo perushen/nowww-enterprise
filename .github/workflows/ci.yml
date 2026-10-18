@@ -61,7 +61,7 @@ jobs:
 
       # Actual production components with controlled duplicate-contact and
       # unavailable-service responses. No account or payment is created.
-      - name: Onboarding review, correction and retry in Chromium
+      - name: Web role journeys, Noah and recovery in Chromium
         run: |
           set -euo pipefail
           node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/onboarding-web.log 2>&1 &
@@ -75,6 +75,13 @@ jobs:
           npm run verify:onboarding:browser
           npm run verify:storefront:browser
           npm run verify:pilot:browser
+          node scripts/verify-chat-recovery-browser.mjs
+          node scripts/verify-noah-support-browser.mjs
+          node scripts/verify-transport-recovery-browser.mjs
+          node scripts/verify-web-completion-browser.mjs
+          node scripts/verify-noah-conversation-browser.mjs
+          node scripts/verify-noah-recipe-basket-browser.mjs
+          node scripts/verify-noah-account-browser.mjs
 
       - name: Onboarding server log on failure
         if: failure()
@@ -112,6 +119,21 @@ jobs:
           name: native-ride-browser-evidence
           path: coverage/native-ride-browser/
           if-no-files-found: ignore
+
+      - name: Retain web operations and recovery browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-operations-browser-evidence
+          path: |
+            coverage/chat-recovery-browser/
+            coverage/noah-support-browser/
+            coverage/transport-recovery-browser/
+            coverage/web-completion-browser/
+            coverage/noah-conversation-browser/
+            coverage/noah-recipe-basket-browser/
+            coverage/noah-account-browser/
+          if-no-files-found: error
 
   database:
     name: Database migrations and transactional invariants
