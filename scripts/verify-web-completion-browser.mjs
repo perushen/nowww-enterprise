@@ -57,7 +57,13 @@ async function collectionFlow(width, theme) {
     const readinessContrast = await assertBadgeContrast(customer.page.getByText("Ready for collection", { exact: true }));
     await checkThemeLayout(customer.page, theme);
     await screenshot(customer.page, `${fixtures.output}/collection-customer-${width}-${theme}.png`);
-    await merchant.page.route("**/api/vendors/me", route => json(route, { vendor: { id: "synthetic-store", businessName: "Synthetic collection merchant", services: ["GROCERY"], approvalStatus: "APPROVED", products: [] }, recentDemand: [{ ...state }], metrics: { productCount: 0, weekDemand: 1, weekGmvPaid: 90 } }));
+    await merchant.page.route("**/api/vendors/me", async route => {
+      // The collection acknowledgement can arrive before the dashboard read.
+      // Keep this boundary slow enough to expose assertions that mistake the
+      // success notice for an already-rendered authoritative order refresh.
+      if (state.status === "COMPLETED") await new Promise(resolve => setTimeout(resolve, 800));
+      return json(route, { vendor: { id: "synthetic-store", businessName: "Synthetic collection merchant", services: ["GROCERY"], approvalStatus: "APPROVED", products: [] }, recentDemand: [{ ...state }], metrics: { productCount: 0, weekDemand: 1, weekGmvPaid: 90 } });
+    });
     await merchant.page.route("**/api/vendors/payouts", route => json(route, { balance: { owedCents: 0, unsettledCents: 9000, inFlightCents: 0, readyCents: 0, paidCents: 0, currency: "ZAR" }, recent: [] }));
     await merchant.page.route("**/api/vendors/orders/collect", route => {
       const body = route.request().postDataJSON(); attempts.push(body);
@@ -79,6 +85,7 @@ async function collectionFlow(width, theme) {
     await screenshot(merchant.page, `${fixtures.output}/collection-merchant-${width}-${theme}.png`);
     await input.fill(collectionCode); await finish.click();
     await merchant.page.getByText("Collection verified. The customer receipt is ready.", { exact: true }).waitFor();
+    await input.waitFor({ state: "detached" });
     assert.equal(await merchant.page.getByLabel("Customer’s six-digit handover code", { exact: true }).count(), 0);
     await customer.page.getByText("Collected", { exact: true }).waitFor();
     const verifiedContrast = await assertBadgeContrast(customer.page.getByText("OTP verified", { exact: true }));
@@ -152,6 +159,6 @@ try {
   assert.equal(results.length, 10);
   console.log(JSON.stringify({ checks: results.length, passed: true, synthetic: true, liveProvidersVerified: false, evidence: fixtures.output }));
 } finally {
-  writeFileSync(`${fixtures.output}/report.json`, JSON.stringify({ synthetic: true, liveProvidersVerified: false, sourceManifest, expectedChecks: 10, complete: results.length === 10, results }, null, 2));
+  writeFileSync(`${fixtures.output}/report.json`, JSON.stringify({ synthetic: true, liveProvidersVerified: false, delayedCompletedDashboardReadMs: 800, delayedRefreshPurpose: "Verify form retirement after the authoritative dashboard read, independently of the earlier collection acknowledgement notice", sourceManifest, expectedChecks: 10, complete: results.length === 10, results }, null, 2));
   await fixtures.browser.close();
 }

@@ -72,16 +72,35 @@ jobs:
             sleep 1
           done
           curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3000/onboard/customer
+          # Keep actionable failures in GitHub's annotations as well as its
+          # storage-backed logs/artifacts. Some cloud clients cannot reach the
+          # signed artifact storage host. All suites below use synthetic data.
+          run_browser() {
+            local script="$1"
+            local logfile="/tmp/$(basename "$script").log"
+            if node "$script" > "$logfile" 2>&1; then
+              cat "$logfile"
+            else
+              cat "$logfile"
+              python3 - "$logfile" "$script" <<'PY'
+          import pathlib, sys
+          detail = pathlib.Path(sys.argv[1]).read_text(errors="replace")[-6000:]
+          detail = detail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title={sys.argv[2]}::{detail}")
+          PY
+              return 1
+            fi
+          }
           npm run verify:onboarding:browser
           npm run verify:storefront:browser
           npm run verify:pilot:browser
-          node scripts/verify-chat-recovery-browser.mjs
-          node scripts/verify-noah-support-browser.mjs
-          node scripts/verify-transport-recovery-browser.mjs
-          node scripts/verify-web-completion-browser.mjs
-          node scripts/verify-noah-conversation-browser.mjs
-          node scripts/verify-noah-recipe-basket-browser.mjs
-          node scripts/verify-noah-account-browser.mjs
+          run_browser scripts/verify-chat-recovery-browser.mjs
+          run_browser scripts/verify-noah-support-browser.mjs
+          run_browser scripts/verify-transport-recovery-browser.mjs
+          run_browser scripts/verify-web-completion-browser.mjs
+          run_browser scripts/verify-noah-conversation-browser.mjs
+          run_browser scripts/verify-noah-recipe-basket-browser.mjs
+          run_browser scripts/verify-noah-account-browser.mjs
 
       - name: Onboarding server log on failure
         if: failure()

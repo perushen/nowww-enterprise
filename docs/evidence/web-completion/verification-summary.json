@@ -79,7 +79,7 @@
     "web-completion-browser.json": {
       "passed": 10,
       "failed": 0,
-      "sha256": "7821d0b3d341764b531c98bb1bd9c2b04adab024e6022dcd16e363424c5c67ae"
+      "sha256": "2602d0d58f3cbb2778a523c178b86301f9e806c6de9d728bfa53f421ada86da9"
     }
   },
   "logHashes": {
@@ -95,5 +95,14 @@
   },
   "hostedCandidateVerified": false,
   "deviceOrPaymentProvidersVerified": false,
-  "productionPublished": false
+  "productionPublished": false,
+  "browserFixtureFollowup": {
+    "recordedAt": "2026-10-18T14:14:51.306523+00:00",
+    "applicationSourceChanged": false,
+    "roleGroups": 10,
+    "delayedDashboardReadMs": 800,
+    "initialRemoteRun": 39133866456,
+    "initialRemoteConclusion": "failure",
+    "finalRemoteStatus": "See PR52 current-head checks; not inferred from local results"
+  }
 }
