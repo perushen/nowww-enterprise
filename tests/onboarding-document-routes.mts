@@ -28,6 +28,7 @@ const OTHER_SB = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 let users: Row[];
 let documents: Row[];
 let stored: Set<string>;
+let lockedDriver: string | null = null;
 
 function reset() {
   users = [
@@ -43,6 +44,21 @@ function reset() {
 
 Object.assign(globalThis, {
   prisma: {
+    $transaction: async (work: (tx: unknown) => Promise<unknown>) => {
+      const snapshot = documents.map((document) => ({ ...document }));
+      lockedDriver = null;
+      try { return await work((globalThis as unknown as { prisma: unknown }).prisma); }
+      catch (error) { documents = snapshot; throw error; }
+      finally { lockedDriver = null; }
+    },
+    driver: {
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        assert.equal(data.userId, where.userId, "the driver-row lock must be a no-op");
+        const driver = users.find((user) => user.id === where.userId && user.role === "DRIVER");
+        lockedDriver = driver ? String(driver.id) : null;
+        return { count: driver ? 1 : 0 };
+      },
+    },
     user: {
       findUnique: async ({ where }: { where: Row }) =>
         users.find((u) => u.id === where.id || u.email === where.email) ?? null,
@@ -57,6 +73,9 @@ Object.assign(globalThis, {
       findUnique: async ({ where }: { where: Row }) =>
         documents.find((d) => d.storagePath === where.storagePath) ?? null,
       create: async ({ data }: { data: Row }) => {
+        if (users.some((user) => user.id === data.userId && user.role === "DRIVER")) {
+          assert.equal(lockedDriver, data.userId, "recording a driver document requires the shared eligibility lock");
+        }
         const row = { id: `doc${documents.length + 1}`, uploadedAt: new Date(), reviewedAt: null, ...data };
         documents.push(row);
 

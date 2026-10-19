@@ -1,0 +1,55 @@
+{
+  "recordedAt": "2026-10-18T23:55:54.714016+00:00",
+  "buildId": "pIFemBNL3uFXluItQ0Lrc",
+  "scope": "100 controlled web groups; 26 native component groups; two actual UI-Next-Prisma discovery groups. Later operations account-boundary correction is verified separately. No hosted/provider/device proof.",
+  "reports": {
+    "onboarding": {
+      "passed": 6,
+      "sha256": "dbc7319864ae80a4b871623082a04b989d00422963b0b93d69f1d5d99178e92e"
+    },
+    "storefront": {
+      "passed": 8,
+      "sha256": "5007cbf57510faed53624a79d79855f13093df608da1534831f4e9fc216c5a6e"
+    },
+    "pilot": {
+      "passed": 17,
+      "sha256": "5c9c494f7ac9c68614b32a3726cd8014947550d61dd94ff1ccf5e5f2c05890b5"
+    },
+    "chat-recovery": {
+      "passed": 12,
+      "sha256": "2c04e2fe2e68f9ee35d48ac08a7f331d1c1fc3f2fd234a710ce9904315c9e470"
+    },
+    "noah-support": {
+      "passed": 9,
+      "sha256": "17cfe667a5347c0e7f44af00460796b5a0c035255f812a4bf62411d107973695"
+    },
+    "transport-recovery": {
+      "passed": 2,
+      "sha256": "9066fd19873aadeeff138c923035714a636e2c3c53426b1790a687df320220bb"
+    },
+    "web-completion": {
+      "passed": 10,
+      "sha256": "2602d0d58f3cbb2778a523c178b86301f9e806c6de9d728bfa53f421ada86da9"
+    },
+    "noah-conversation": {
+      "passed": 14,
+      "sha256": "6ddea32f2a23a2e71f43a0e32073db4b190bf0df79830b58b0dc610dffdef5cd"
+    },
+    "noah-recipe-basket": {
+      "passed": 8,
+      "sha256": "3d1fff04298cbeafe630cfd622d68dc35fbcd6503bcc7b0cedbb4fce266122bc"
+    },
+    "noah-account": {
+      "passed": 14,
+      "sha256": "281032161a69f63fcfb5c91bc23cd069291c054e95bca2788f663776bc94efc4"
+    },
+    "native-ride": {
+      "passed": 26,
+      "sha256": "1776ee33abcb03d01da5b894f3d04d5b4ac7515168a907f987464e91d7c96483"
+    },
+    "noah-data-path": {
+      "passed": 2,
+      "sha256": "1bc5fdb090f74ebc211bff4153bd385dc7707286e135d6586c8f6e994b99902f"
+    }
+  }
+}

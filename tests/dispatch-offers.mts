@@ -38,7 +38,7 @@ function reset() {
     { id: "mid", userId: "u-mid", currentLat: pickup.lat + km * 5, currentLng: pickup.lng },
     { id: "edge", userId: "u-edge", currentLat: pickup.lat + km * 14, currentLng: pickup.lng },
     { id: "outside", userId: "u-outside", currentLat: pickup.lat + km * 40, currentLng: pickup.lng },
-  ].map((d) => ({ ...d, locationUpdatedAt: new Date(), locationAccuracy: 10 }));
+  ].map((d) => ({ ...d, locationUpdatedAt: new Date(), locationAccuracy: 10, user: { documents: [] } }));
   offers = [];
   notifications = [];
   events = [];

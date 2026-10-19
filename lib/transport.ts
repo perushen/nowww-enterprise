@@ -14,6 +14,7 @@ import { optionalString, ValidationError } from "@/lib/validate";
 import { assertTransportServiceArea, withinTransportServiceArea } from "@/lib/service-area";
 import { validateParcelDetails, type ParcelDetails } from "@/lib/parcel";
 import { redactContactDetails } from "@/lib/chat";
+import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
 export type Place = { address: string; lat: number; lng: number; instructions?: string };
 export type RoadRoute = { distanceKm: number; durationMin: number; geometry: { type: "LineString"; coordinates: [number,number][] } };
 export type TransportQuote = { kind: "transport"; id: string; userId: string; expiresAt: number; service: "RIDE" | "DELIVERY"; productId: string; pickup: Place; dropoff: Place; route: RoadRoute; totalCents: number; testMode: boolean; availableDrivers: number; fare?: ReturnType<typeof fareForDistance>; parcel?:ParcelDetails };
@@ -49,8 +50,8 @@ export function transportFare(route: RoadRoute, productId: string, service: "RID
   return fareForDistance(route.distanceKm, productId, service).totalCents;
 }
 export async function nearbyDrivers(pickup: Place, productId?: string, testMode?:boolean) {
-  const drivers=await prisma.driver.findMany({where:{approvalStatus:"APPROVED",status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-pilotConfig().locationFreshnessSeconds*1000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true}});
-  return drivers.filter(d=>freshLocation(d) && nearPickup(d,pickup) && (testMode===undefined||withinTransportServiceArea({lat:d.currentLat,lng:d.currentLng},testMode)));
+  const drivers=await prisma.driver.findMany({where:{approvalStatus:"APPROVED",status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-pilotConfig().locationFreshnessSeconds*1000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true,user:{select:{documents:{select:expiryDocumentSelect}}}}});
+  return drivers.filter(d=>evaluateDriverDocumentExpiry(d.user.documents).canReceiveNewJobs && freshLocation(d) && nearPickup(d,pickup) && (testMode===undefined||withinTransportServiceArea({lat:d.currentLat,lng:d.currentLng},testMode))).map(d=>({id:d.id,currentLat:d.currentLat,currentLng:d.currentLng,locationUpdatedAt:d.locationUpdatedAt,locationAccuracy:d.locationAccuracy}));
 }
 export async function prepareTransport(userId:string, body:{pickup?:unknown;dropoff?:unknown;service?:unknown;productId?:unknown;pickupInstructions?:unknown;dropoffInstructions?:unknown;parcel?:unknown}):Promise<TransportQuote> {
   if (!validPlace(body.pickup)||!validPlace(body.dropoff)) throw new ValidationError("Choose pickup and destination from the address suggestions.");

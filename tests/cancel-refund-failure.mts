@@ -30,7 +30,8 @@ const specific: Record<string, Row> = {
   booking: { findUnique: async () => ({ ...booking }), updateMany: async () => ({ count: 1 }) },
   pushDevice: { findMany: async () => [] },
   inventoryReservation: { findMany: async () => [] },
-  driver: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === "drv" ? { userId: "general" } : null), update: async () => ({}) },
+  driver: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === "drv" ? { userId: "general" } : null), update: async () => ({ userId: "general", approvalStatus: "APPROVED" }) },
+  onboardingDocument: { findMany: async () => [] },
   // No verified Paystack payment on file: requestPaystackRefund throws, as it
   // would for any reason the provider cannot be asked.
   paystackAttempt: { findUnique: async () => null },

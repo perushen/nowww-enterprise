@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { ServiceType } from "@/lib/service-types";
 import { logError } from "@/lib/observability";
+import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
 
  type NotifyInput = {
   userId: string;
@@ -152,8 +153,8 @@ export async function notifyOnlineDrivers(opts: {
   const meta=booking.aiAgentLog as {productId?:string;transportCents?:number}|null;
   const drivers = (await (tx ?? prisma).driver.findMany({
     where:{approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:{gte:new Date(Date.now()-90000)},bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},...(booking.type==="RIDE"?{rideProduct:meta?.productId||"go"}:{})},
-    select:{userId:true,currentLat:true,currentLng:true,locationUpdatedAt:true,locationAccuracy:true},
-  })).filter(d=>nearPickup(d,{lat:point.lat!,lng:point.lng!}));
+    select:{userId:true,currentLat:true,currentLng:true,locationUpdatedAt:true,locationAccuracy:true,user:{select:{documents:{select:expiryDocumentSelect}}}},
+  })).filter(d=>evaluateDriverDocumentExpiry(d.user.documents).canReceiveNewJobs&&nearPickup(d,{lat:point.lat!,lng:point.lng!}));
   const pickup = opts.pickupLabel ? ` · ${opts.pickupLabel}` : "";
   return createNotifications(
     drivers.map((d) => d.userId),

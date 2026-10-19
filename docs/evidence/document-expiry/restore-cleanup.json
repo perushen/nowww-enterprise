@@ -1,0 +1,9 @@
+{
+  "runAt": "2026-10-18T23:54:06.816Z",
+  "environment": "Dedicated loopback PostgreSQL drill, separate from candidate18",
+  "sourceDatabaseRemoved": true,
+  "restoredDatabaseRemaining": 0,
+  "source": "nowww_web_20261019",
+  "target": "nowww_web_restore_20261019",
+  "providerAccess": false
+}

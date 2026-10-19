@@ -3,6 +3,7 @@ import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { requireAdminApi } from "@/lib/auth/admin";
 import { pilotConfig, dispatchExhausted, merchantOverdue } from "@/lib/pilot-config";
 import { freshLocation } from "@/lib/dispatch";
+import { readDriverDocumentExpiryOperations } from "@/lib/driver-document-expiry-alerts";
 import { systemHealth } from "../_lib/system-health";
 
 export const runtime = "nodejs";
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
     const pendingBefore = new Date(now - PAYMENT_PENDING_AFTER_SECONDS * 1000);
     const [
       activeRows, awaitingMerchantRows, awaitingDispatchRows, drivers, recentEvents, openOffers,
-      preparingRows, readyToCollectRows, paymentPendingRows, paymentPendingCount, unconfirmedPickupStores, health,
+      preparingRows, readyToCollectRows, paymentPendingRows, paymentPendingCount, unconfirmedPickupStores, health, documentExpiry,
     ] =
       await Promise.all([
         prisma.booking.findMany({
@@ -164,6 +165,7 @@ export async function GET(req: Request) {
           where: { approvalStatus: "APPROVED", proposalOnly: false, pickupVerified: false },
         }),
         systemHealth(now),
+        readDriverDocumentExpiryOperations(new Date(now)),
       ]);
 
     const liveOfferCounts = new Map<string, number>();
@@ -288,6 +290,7 @@ export async function GET(req: Request) {
         unconfirmedPickupStores,
       },
       health,
+      documentExpiry,
       recentEvents,
       config,
       checkedAt: new Date().toISOString(),

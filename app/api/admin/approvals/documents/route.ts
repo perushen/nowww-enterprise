@@ -1,4 +1,4 @@
-import { jsonError, jsonOk } from "@/lib/api";
+import { jsonError, jsonOk, getErrorMessage } from "@/lib/api";
 import { observed } from "@/lib/observed-route";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi, getAdminSession } from "@/lib/auth/admin";
@@ -7,6 +7,9 @@ import { enforceShared } from "@/lib/rate-limit-store";
 import { CUSTOMER_ID_CHECKLIST, DRIVER_DOC_CHECKLIST, MERCHANT_DOC_CHECKLIST } from "@/lib/onboarding";
 import { UPLOAD_NOTICE } from "@/lib/onboarding-uploads";
 import { SIGNED_URL_SECONDS, StorageError, storageForCaller } from "@/lib/storage/onboarding-bucket";
+
+import { parseExpiryDate, isExpiringDriverDocumentKind } from "@/lib/document-expiry-contract";
+import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -78,8 +81,8 @@ async function _get(req: Request) {
     where: { userId: applicant.userId, ...(kind ? { kind } : {}) },
     orderBy: { uploadedAt: "desc" },
     select: {
-      id: true, kind: true, storagePath: true, contentType: true,
-      sizeBytes: true, originalName: true, uploadedAt: true, reviewedAt: true,
+      ...expiryDocumentSelect, storagePath: true, contentType: true,
+      sizeBytes: true, originalName: true, reviewedAt: true,
     },
   });
 
@@ -109,6 +112,11 @@ async function _get(req: Request) {
         url: link,
         expiresInSeconds: link ? SIGNED_URL_SECONDS : null,
         previouslyIssuedAt: row.reviewedAt,
+        declaredExpiryDate: row.declaredExpiryDate,
+        verifiedExpiryDate: row.verifiedExpiryDate,
+        expiryDecision: row.expiryDecision,
+        expiryReviewedAt: row.expiryReviewedAt,
+        expiryReviewVersion: row.expiryReviewVersion,
       };
     }),
   );
@@ -152,4 +160,83 @@ async function _get(req: Request) {
   });
 }
 
+class ReviewConflict extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+/** Explicit review is independent of issuing a private document URL. */
+async function _post(req: Request) {
+  const denied = await requireAdminApi(req);
+  if (denied) return denied;
+  const session = await getAdminSession(req);
+  const limited = await enforceShared(req, "documents", session.email || "operator");
+  if (limited) return limited;
+  const by = await operatorRef(req, session.email);
+  if (!by) return jsonError("Sign in with an identifiable operator account to review a document.", 403);
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return jsonError("Send a JSON object.", 400);
+    body = parsed as Record<string, unknown>;
+  } catch { return jsonError("Invalid JSON", 400); }
+  if (body.actor !== "DRIVER") return jsonError("Expiry reviews apply to DRIVER applications.", 400);
+  const id = typeof body.id === "string" ? body.id.trim() : "";
+  const documentId = typeof body.documentId === "string" ? body.documentId.trim() : "";
+  const decision = body.decision;
+  const expectedVersion = body.expectedVersion;
+  const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  if (!id || !documentId || (decision !== "VERIFIED" && decision !== "REJECTED") ||
+      !Number.isSafeInteger(expectedVersion) || (expectedVersion as number) < 0) {
+    return jsonError("Provide the driver, document, review decision and current review version.", 400);
+  }
+  if (reason.length < 10 || reason.length > 1000) return jsonError("Explain this review in 10 to 1000 characters.", 400);
+  let date: string | null;
+  try { date = parseExpiryDate(body.expiryDate); }
+  catch (error) { return jsonError(getErrorMessage(error, "Invalid expiry date."), 400); }
+  if (decision === "VERIFIED" && !date) return jsonError("Enter the expiry date printed on the document before verifying it.", 400);
+  if (decision === "REJECTED" && date) return jsonError("A rejected review cannot verify an expiry date.", 400);
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      // Upload recording, approval and dispatch acceptance take this same row
+      // lock. No new eligibility decision can interleave with this review.
+      const driver = await tx.driver.findUnique({ where: { id }, select: { userId: true } });
+      if (!driver) throw new ReviewConflict("That application no longer exists.", 404);
+      const locked = await tx.driver.updateMany({ where: { id, userId: driver.userId }, data: { userId: driver.userId } });
+      if (locked.count !== 1) throw new ReviewConflict("That application no longer exists.", 404);
+      const document = await tx.onboardingDocument.findUnique({ where: { id: documentId }, select: { ...expiryDocumentSelect, userId: true } });
+      if (!document || document.userId !== driver.userId) throw new ReviewConflict("That document does not belong to this application.", 404);
+      if (!isExpiringDriverDocumentKind(document.kind)) throw new ReviewConflict("This document does not accept an expiry review.", 400);
+      if (document.expiryReviewVersion !== expectedVersion) throw new ReviewConflict("This document has a newer review. Refresh before deciding again.", 409);
+      const previous = await tx.onboardingDocument.findFirst({
+        where: { userId: driver.userId, expiryReviewedAt: { not: null } },
+        orderBy: { expiryReviewedAt: "desc" }, select: { expiryReviewedAt: true },
+      });
+      // Millisecond-monotonic across this driver's documents, even when two
+      // reviews arrive in the same clock tick, so replacements have one order.
+      const at = new Date(Math.max(Date.now(), (previous?.expiryReviewedAt?.getTime() ?? 0) + 1));
+      const nextDate = date ? new Date(`${date}T00:00:00.000Z`) : null;
+      const version = document.expiryReviewVersion + 1;
+      const changed = await tx.onboardingDocument.updateMany({
+        where: { id: documentId, userId: driver.userId, expiryReviewVersion: expectedVersion as number },
+        data: { verifiedExpiryDate: nextDate, expiryDecision: decision, expiryReviewedAt: at, expiryReviewedById: by, expiryReviewVersion: version },
+      });
+      if (changed.count !== 1) throw new ReviewConflict("This document has a newer review. Refresh before deciding again.", 409);
+      await tx.documentExpiryReview.create({ data: {
+        documentId, actorId: by, decision, previousDate: document.verifiedExpiryDate,
+        nextDate, reason, version, at,
+      } });
+      const rows = await tx.onboardingDocument.findMany({ where: { userId: driver.userId }, select: expiryDocumentSelect });
+      return { reviewed: true, documentId, expiryDecision: decision, verifiedExpiryDate: nextDate,
+        expiryReviewedAt: at, expiryReviewVersion: version, documentExpiry: evaluateDriverDocumentExpiry(rows, at) };
+    });
+    return jsonOk(result);
+  } catch (error) {
+    if (error instanceof ReviewConflict) return jsonError(error.message, error.status);
+    throw error;
+  }
+}
+
+export const POST = observed("/api/admin/approvals/documents", _post);
 export const GET = observed("/api/admin/approvals/documents", _get);

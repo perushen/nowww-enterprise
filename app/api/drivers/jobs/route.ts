@@ -15,12 +15,15 @@ import { pilotConfig } from "@/lib/pilot-config";
 import { enforce } from "@/lib/rate-limit";
 import { logError } from "@/lib/observability";
 import { assertTransportServiceArea } from "@/lib/service-area";
+import { assertDriverDocumentEligibility, DriverDocumentExpiryError, readDriverDocumentExpiry } from "@/lib/driver-document-expiry";
 export const runtime="nodejs";
 export async function GET(req:Request){
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);if(!requireRole(actor,["DRIVER"]))return jsonError("Drivers only",403);
  const driver=await prisma.driver.findUnique({where:{userId:actor.userId}});
  if(!driver)return jsonOk({jobs:[],reason:"Complete General onboarding first."});
  if(driver.approvalStatus!=="APPROVED")return jsonOk({jobs:[],reason:driver.approvalStatus==="SUSPENDED"?"Your account is suspended. Contact NOWWW support.":"Your account is awaiting NOWWW approval. You cannot receive jobs yet."});
+ const documentExpiry=await readDriverDocumentExpiry(actor.userId);
+ if(!documentExpiry.canReceiveNewJobs)return jsonOk({jobs:[],reason:documentExpiry.reason});
  if(driver.status!=="ONLINE"||!fresh(driver))return jsonOk({jobs:[],reason:"Go online with a fresh GPS location to receive jobs."});
  const config=pilotConfig();
  // A job nobody has accepted is advertised to every eligible General in range,
@@ -66,6 +69,7 @@ export async function POST(req:Request){
     const updated=await prisma.$transaction(async tx=>{
       const locked=await tx.driver.updateMany({where:{id:driver.id,approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:driver.locationUpdatedAt,currentLat:driver.currentLat,currentLng:driver.currentLng,locationAccuracy:driver.locationAccuracy,rideProduct:driver.rideProduct,bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}}},data:{status:"BUSY"}});
       if(!locked.count)throw new ValidationError("You already have an active job, or are offline");
+      await assertDriverDocumentEligibility(actor.userId,tx);
       const claimed=await tx.booking.updateMany({where:{id:booking.id,status:"PENDING",paymentStatus:"PAID",driverId:null,dispatchReady:true,fulfillment:"delivery"},data:{status:"ASSIGNED",driverId:driver.id,lifecycleUpdatedAt:new Date()}});
       if(!claimed.count)throw new ValidationError("Another General accepted this job, or it is no longer available");
       // Recheck under the booking row lock: a sweep may have opened a wave
@@ -101,7 +105,9 @@ export async function POST(req:Request){
     await prisma.$transaction(async tx=>{
       const changed=await tx.booking.updateMany({where:{id:booking.id,status:"ASSIGNED",driverId:driver.id},data:{status:"PENDING",driverId:null,lifecycleUpdatedAt:new Date(),dispatchOpenedAt:new Date()}});
       if(!changed.count)throw new ValidationError("Job status changed");
-      await tx.driver.update({where:{id:driver.id},data:{status:"ONLINE"}});
+      const heldDriver=await tx.driver.update({where:{id:driver.id},data:{status:"BUSY"},select:{approvalStatus:true}});
+      const eligibility=await readDriverDocumentExpiry(actor.userId,tx);
+      await tx.driver.update({where:{id:driver.id},data:{status:heldDriver.approvalStatus==="APPROVED"&&eligibility.canReceiveNewJobs?"ONLINE":"OFFLINE"}});
       await recordBookingEvent({bookingId:booking.id,event:"DRIVER_RELEASED",actorType:"DRIVER",actorId:driver.id,previousState:"ASSIGNED",nextState:"PENDING"},tx);
       await notifyCustomer({userId:booking.userId,bookingId:booking.id,title:"Finding another General",body:"Your previous General released the job. Your paid request is available for reassignment.",type:"DISPATCH_REQUEUED"},tx);
     });
@@ -143,7 +149,13 @@ export async function POST(req:Request){
       const held=await tx.booking.findUniqueOrThrow({where:{id:booking.id}});
       if(!handoverCodeValidity(held,action==="start"?"pickup":"delivery").valid)throw new ValidationError("The handover code has expired or needs renewal. Ask the customer or merchant to refresh it.");
     }
-    if(action==="complete")await tx.driver.update({where:{id:driver.id},data:{status:"ONLINE"}});
+    if(action==="complete"){
+      // Finishing remains available after expiry; only the next assignment is
+      // blocked. Serialize the final availability against operator review.
+      const heldDriver=await tx.driver.update({where:{id:driver.id},data:{status:"BUSY"},select:{approvalStatus:true}});
+      const eligibility=await readDriverDocumentExpiry(actor.userId,tx);
+      await tx.driver.update({where:{id:driver.id},data:{status:heldDriver.approvalStatus==="APPROVED"&&eligibility.canReceiveNewJobs?"ONLINE":"OFFLINE"}});
+    }
     if(action==="start")await recordBookingEvent({bookingId:booking.id,event:booking.type==="RIDE"?"TRIP_STARTED":"PICKUP_VERIFIED",actorType:"DRIVER",actorId:driver.id,previousState:expected,nextState:status},tx);
     if(action==="arrive")await recordBookingEvent({bookingId:booking.id,event:"DRIVER_ARRIVED",actorType:"DRIVER",actorId:driver.id,previousState:expected,nextState:status},tx);
     if(action==="complete"){
@@ -168,6 +180,7 @@ export async function POST(req:Request){
   }
   return jsonOk({booking:assignedJobForDriver(updated),action});
  }catch(e){
+   if(e instanceof DriverDocumentExpiryError)return jsonError(e.message,e.status);
    if(e instanceof ValidationError)return jsonError(e.message,409);
    // Database diagnostics can quote the code in a CAS predicate. Names and
    // error codes suffice here; never log or return those raw diagnostics.

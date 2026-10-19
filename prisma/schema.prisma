@@ -828,9 +828,8 @@ enum PayoutStatus {
 ///
 /// The file itself lives in private object storage. This table exists so the
 /// approval queue can list what was supplied without enumerating a bucket, and
-/// so that an operator having LOOKED at something is recordable -- which is the
-/// step that turns "declared" into "seen", and the only honest basis for the
-/// word verified ever appearing anywhere.
+/// so signed URL issuance and explicit expiry reviews remain separate facts.
+/// A URL being issued never verifies the document or its expiry date.
 model OnboardingDocument {
   id           String    @id @default(cuid())
   userId       String
@@ -847,12 +846,37 @@ model OnboardingDocument {
   /// to build a path.
   originalName String?
   uploadedAt   DateTime  @default(now())
-  /// Set when an operator has actually opened it. Null means nobody has looked.
+  /// Set when a signed read URL is issued. This is not expiry verification.
   reviewedAt   DateTime?
   reviewedById String?
+  /// Applicant-declared printed date; never operator verification.
+  declaredExpiryDate DateTime? @db.Date
+  verifiedExpiryDate DateTime? @db.Date
+  expiryDecision String?
+  expiryReviewedAt DateTime?
+  expiryReviewedById String?
+  expiryReviewVersion Int @default(0)
+  expiryReviews DocumentExpiryReview[]
 
   @@index([userId, kind])
   @@index([reviewedAt])
+}
+
+/// Append-only review history. Account deletion cascades through its private document.
+model DocumentExpiryReview {
+  id String @id @default(cuid())
+  documentId String
+  document OnboardingDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  actorId String
+  decision String
+  previousDate DateTime? @db.Date
+  nextDate DateTime? @db.Date
+  reason String
+  version Int
+  at DateTime @default(now())
+
+  @@unique([documentId, version])
+  @@index([at])
 }
 
 enum LedgerEntryType {

@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApplicationDocuments, type Uploads } from "@/components/admin/application-documents";
 import { ConfirmPickup, GoLivePanel } from "@/components/admin/go-live-panel";
-import { apiFetch } from "@/lib/store";
+import type { DriverDocumentExpirySummary } from "@/lib/document-expiry-contract";
+import { useSession, apiFetch } from "@/lib/store";
 import { typeLabel } from "@/components/admin/labels";
 
 type Approval = "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
@@ -40,6 +42,7 @@ type Declarations = {
 
 type Driver = {
   id: string;
+  documentExpiry?: DriverDocumentExpirySummary;
   vehicle: string;
   rideProduct: string;
   status: string;
@@ -119,6 +122,18 @@ function Badge({ status }: { status: Approval }) {
 }
 
 export default function AdminApprovalsPage() {
+  return <Suspense fallback={<p className="p-4 text-sm text-muted" role="status">Loading approvals…</p>}><ScopedApprovals /></Suspense>;
+}
+function ScopedApprovals() {
+  const targetDriver = useSearchParams().get("driverId");
+  const owner = useSession(s => s.userId);
+  const role = useSession(s => s.role);
+  return <OwnedApprovals key={`${owner}:${role}:${targetDriver ?? "all"}`} owner={owner} role={role} targetDriver={targetDriver} />;
+}
+function OwnedApprovals({ owner, role, targetDriver }: { owner: string | null; role: string; targetDriver: string | null }) {
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const current = useCallback(() => active.current && useSession.getState().userId === owner && useSession.getState().role === role, [owner, role]);
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   /** Sent with the queue so this screen cannot render ticks without saying what they are. */
@@ -139,26 +154,30 @@ export default function AdminApprovalsPage() {
   const [access, setAccess] = useState<{ ready: boolean; reason: string | null; sql: string | null } | null>(null);
 
   const apply = useCallback(async () => {
-    const res = await apiFetch("/api/admin/approvals", { cache: "no-store" });
+    if (!current()) return;
+    const query = targetDriver ? `?driverId=${encodeURIComponent(targetDriver)}` : "";
+    const res = await apiFetch(`/api/admin/approvals${query}`, { cache: "no-store" });
     const data = await res.json();
+    if (!current()) return;
     if (!res.ok) throw new Error(data.error || "Could not load the approval queue");
     setMerchants(data.merchants ?? []);
     setDrivers(data.drivers ?? []);
     setPending(data.pending ?? { merchants: 0, drivers: 0 });
     if (typeof data.declarationNotice === "string") setNotice(data.declarationNotice);
-  }, []);
+  }, [current, targetDriver]);
 
   const load = useCallback(async () => {
+    if (!current()) return;
     setLoading(true);
     setError(null);
     try {
       await apply();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load the approval queue");
+      if (current()) setError(e instanceof Error ? e.message : "Could not load the approval queue");
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [apply]);
+  }, [apply, current]);
 
   useEffect(() => {
     let cancelled = false;
@@ -167,7 +186,7 @@ export default function AdminApprovalsPage() {
         const res = await apiFetch("/api/admin/document-access", { cache: "no-store" });
         if (!res.ok) return; // Not being able to ask is not worth a banner of its own.
         const body = await res.json();
-        if (!cancelled && body && body.ready === false) setAccess(body);
+        if (!cancelled && current() && body && body.ready === false) setAccess(body);
       } catch {
         /* the queue still works; this is a warning, not a dependency */
       }
@@ -175,7 +194,7 @@ export default function AdminApprovalsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [current]);
 
   // The first load runs without a synchronous setState: loading already starts
   // true, and the refresh button reuses load().
@@ -195,6 +214,12 @@ export default function AdminApprovalsPage() {
     };
   }, [apply]);
 
+  useEffect(() => {
+    if (loading) return;
+    if (!targetDriver) return;
+    document.getElementById(`driver-${targetDriver}`)?.scrollIntoView({ block: "start" });
+  }, [loading, drivers, targetDriver]);
+
   /**
    * An approval blocked on missing documents comes back as a 409 naming them.
    * Kept per applicant so a blocked approval on one card does not put a warning
@@ -203,6 +228,7 @@ export default function AdminApprovalsPage() {
   const [blocked, setBlocked] = useState<Record<string, { message: string; canOverride: boolean }>>({});
 
   async function act(actor: "MERCHANT" | "DRIVER", id: string, action: string, override = false) {
+    if (!current()) return;
     setBusy(id + action);
     setError(null);
     try {
@@ -212,6 +238,7 @@ export default function AdminApprovalsPage() {
         body: JSON.stringify({ actor, id, action, note: notes[id] || "", ...(override ? { override: true } : {}) }),
       });
       const data = await res.json();
+      if (!current()) return;
       if (res.status === 409 && Array.isArray(data.missingRequired)) {
         // Not a failure to report at the top of the page: it is this applicant's
         // state, and the operator can act on it right here.
@@ -226,9 +253,9 @@ export default function AdminApprovalsPage() {
       });
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The change was not applied");
+      if (current()) setError(e instanceof Error ? e.message : "The change was not applied");
     } finally {
-      setBusy(null);
+      if (current()) setBusy(null);
     }
   }
 
@@ -402,7 +429,7 @@ export default function AdminApprovalsPage() {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {drivers.map((d) => (
-                  <article key={d.id} className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-6">
+                  <article key={d.id} id={`driver-${d.id}`} className="scroll-mt-20 rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-6">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="text-lg font-semibold">{d.user.name}</h3>
                       <Badge status={d.approvalStatus} />
@@ -436,7 +463,12 @@ export default function AdminApprovalsPage() {
                     </p>
                     {d.approvalNote && <p className="mt-2 text-sm text-muted">Note: {d.approvalNote}</p>}
                     <Declared declarations={d.declarations} notice={notice} />
-                    <ApplicationDocuments actor="DRIVER" id={d.id} uploads={d.uploads} />
+                    <div className="mt-3 rounded-xl border border-foreground/10 p-3 text-xs">
+                      <p className="font-semibold">Document expiry: {d.documentExpiry?.state === "CURRENT" ? "current" : d.documentExpiry?.state === "EXPIRED" ? "expired" : d.documentExpiry?.state === "REJECTED" ? "review rejected" : d.documentExpiry?.state === "PENDING" ? "awaiting review" : d.documentExpiry?.state === "MISSING" ? "required documents missing" : "validity unknown"}</p>
+                      <p className="mt-1 text-muted">{d.documentExpiry?.reason || "Refresh the queue to check expiry status. No current validity has been confirmed."}</p>
+                      {d.documentExpiry?.nextExpiryDate && <p className="mt-1 text-muted">Next verified expiry: {d.documentExpiry.nextExpiryDate}</p>}
+                    </div>
+                    <ApplicationDocuments actor="DRIVER" id={d.id} uploads={d.uploads} onReviewed={() => void load()} />
                     <Actions actor="DRIVER" id={d.id} status={d.approvalStatus} />
                   </article>
                 ))}

@@ -6,6 +6,7 @@ import { pilotConfig, waveRadiusKm } from "@/lib/pilot-config";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { withinTransportServiceArea } from "@/lib/service-area";
 import { createNotifications, scheduleNotificationDelivery } from "@/lib/notifications";
+import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
 
 /**
  * Offers, with deadlines.
@@ -89,18 +90,23 @@ export async function mayClaim(bookingId: string, driverId: string, now = new Da
     select: {
       id: true, userId: true, currentLat: true, currentLng: true,
       locationUpdatedAt: true, locationAccuracy: true,
+      user: { select: { documents: { select: expiryDocumentSelect } } },
     },
   });
 
   const pickup = { lat: point.lat, lng: point.lng };
   return drivers
-    .filter((d) => !excluded.has(d.id) && freshLocation(d, Date.now(), config) && nearPickup(d, pickup, radius, config) && (!transport || withinTransportServiceArea({ lat: d.currentLat, lng: d.currentLng }, meta?.testMode === true)))
+    .filter((d) => evaluateDriverDocumentExpiry(d.user.documents).canReceiveNewJobs && !excluded.has(d.id) && freshLocation(d, Date.now(), config) && nearPickup(d, pickup, radius, config) && (!transport || withinTransportServiceArea({ lat: d.currentLat, lng: d.currentLng }, meta?.testMode === true)))
     // Nearest first. Deliberately simple and explainable, not a learned ranking.
     .sort((a, b) =>
       haversineKm(pickup, { lat: a.currentLat!, lng: a.currentLng! }) -
       haversineKm(pickup, { lat: b.currentLat!, lng: b.currentLng! }),
     )
-    .slice(0, config.offersPerWave);
+    .slice(0, config.offersPerWave)
+    .map((driver) => ({
+      id: driver.id, userId: driver.userId, currentLat: driver.currentLat, currentLng: driver.currentLng,
+      locationUpdatedAt: driver.locationUpdatedAt, locationAccuracy: driver.locationAccuracy,
+    }));
 }
 
 /**

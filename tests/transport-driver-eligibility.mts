@@ -5,7 +5,7 @@ delete process.env.NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON;
 delete process.env.NOWWW_TRANSPORT_SERVICE_AREA_APPROVED;
 const pickup={address:"Synthetic store entrance",lat:-30.2,lng:30.8};
 let reads=0;
-Object.assign(globalThis,{prisma:{driver:{findMany:async()=>{reads++;return [{id:"approved-online-driver",currentLat:pickup.lat,currentLng:pickup.lng,locationAccuracy:10,locationUpdatedAt:new Date()}];}}}});
+Object.assign(globalThis,{prisma:{driver:{findMany:async()=>{reads++;return [{id:"approved-online-driver",currentLat:pickup.lat,currentLng:pickup.lng,locationAccuracy:10,locationUpdatedAt:new Date(),user:{documents:[]}}];}}}});
 const {nearbyDrivers,prepareTransport}=await import("../lib/transport");
 test("transport coverage gates do not silently disable the existing merchant delivery driver check",async()=>{
  assert.equal((await nearbyDrivers(pickup)).length,1,"Commerce caller does not opt into transport service area policy");

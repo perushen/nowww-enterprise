@@ -90,7 +90,7 @@ async function driverFlow(width, theme, type) {
         if (body.status) { assert.ok(approved); statusUpdates.push({ owner: route.request().headers()["x-nowww-user-id"], status: body.status }); status = body.status; }
         return json(route, { ok: true });
       }
-      return json(route, { driver: { id: "synthetic-driver", vehicle: "Synthetic vehicle", status, approvalStatus: approved ? "APPROVED" : "PENDING", bookings: bookings.map(j => ({ ...j })) }, dispatch: { visible: status === "ONLINE", reason: status === "BUSY" ? "on_job" : status === "ONLINE" ? "available" : "offline", message: "Synthetic dispatch status" } });
+      return json(route, { documentExpiry: { state: "MISSING", canReceiveNewJobs: true, reason: "Synthetic legacy expiry dates are unknown; strict review is not enabled.", documents: [], nextExpiryDate: null, verificationRequired: false }, driver: { id: "synthetic-driver", vehicle: "Synthetic vehicle", status, approvalStatus: approved ? "APPROVED" : "PENDING", bookings: bookings.map(j => ({ ...j })) }, dispatch: { visible: status === "ONLINE", reason: status === "BUSY" ? "on_job" : status === "ONLINE" ? "available" : "offline", message: "Synthetic dispatch status" } });
     });
     await page.route("**/api/drivers/earnings", route => json(route, { earnings }));
     await page.route("**/api/drivers/jobs", route => {

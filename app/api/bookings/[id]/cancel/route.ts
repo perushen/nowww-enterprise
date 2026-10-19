@@ -9,6 +9,7 @@ import { logError } from "@/lib/observability";
 import { getAdminSession } from "@/lib/auth/admin";
 import { notifyBookingLifecycle, scheduleNotificationDelivery } from "@/lib/notifications";
 import { releaseInventoryReservations } from "@/lib/inventory";
+import { readDriverDocumentExpiry } from "@/lib/driver-document-expiry";
 export const runtime="nodejs";
 
 /** What a customer is told when their order is past the point of cancelling here. */
@@ -75,10 +76,17 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
    const changed=await tx.booking.updateMany({where:{id,userId:booking.userId,status:booking.status,driverId:booking.driverId,paymentStatus:booking.paymentStatus,merchantStatus:booking.merchantStatus},data:{status:"CANCELLED",dispatchReady:false,lifecycleUpdatedAt:new Date()}});
    if(!changed.count)throw new Error("Order status changed. Refresh before cancelling.");
    await releaseInventoryReservations(id,tx,true);
-   if(booking.driverId)await tx.driver.update({where:{id:booking.driverId},data:{status:"ONLINE"}});
+   let driverUserId:string|undefined;
+   if(booking.driverId){
+    // Cancelling must still finish when documents expire mid-job. Only the
+    // driver's next availability changes, under the operator review row lock.
+    const heldDriver=await tx.driver.update({where:{id:booking.driverId},data:{status:"BUSY"},select:{userId:true,approvalStatus:true}});
+    driverUserId=heldDriver.userId;
+    const eligibility=await readDriverDocumentExpiry(heldDriver.userId,tx);
+    await tx.driver.update({where:{id:booking.driverId},data:{status:heldDriver.approvalStatus==="APPROVED"&&eligibility.canReceiveNewJobs?"ONLINE":"OFFLINE"}});
+   }
    await recordBookingEvent({bookingId:id,event:"CANCELLED",actorType,actorId:actor.userId,previousState:booking.status,nextState:"CANCELLED",metadata:{hadDriver:Boolean(booking.driverId),paymentStatus:booking.paymentStatus,...(reason?{reason}:{})}},tx);
    if(booking.paymentStatus==="PAID")await recordBookingEvent({bookingId:id,event:"REFUND_REQUESTED",actorType,actorId:actor.userId,previousState:"PAID",metadata:{reason:"cancellation"}},tx);
-   const driverUserId=booking.driverId?(await tx.driver.findUnique({where:{id:booking.driverId},select:{userId:true}}))?.userId:undefined;
    await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId,cancelledBy:operator?"operator":"customer",refund:booking.paymentStatus==="PAID"},tx);
   });
   scheduleNotificationDelivery();

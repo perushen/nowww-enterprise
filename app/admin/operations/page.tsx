@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { apiFetch } from "@/lib/store";
+import { apiFetch, useSession } from "@/lib/store";
 import { SystemHealthStrip, type SystemHealth } from "@/components/admin/system-health-strip";
 import { ageInWords, shortId, typeLabel } from "@/components/admin/labels";
 import { CancelOrder } from "@/components/admin/cancel-order";
@@ -75,6 +75,11 @@ type Report = {
     staleGpsOnActiveTrips: number; merchantsOverdue: number;
     dispatchExhausted: number; awaitingDispatch: number; activeTrips: number;
     preparing: number; readyToCollect: number; paymentPending: number; unconfirmedPickupStores: number;
+  };
+  documentExpiry?: {
+    checkedAt: string; totalApproved: number; totalAttention: number; limit: number; truncated: boolean; reminderDays: number;
+    counts: { current: number; expiring: number; expired: number; rejected: number; unknown: number };
+    items: Array<{ id: string; name: string | null; status: string; expiryStatus: string; canReceiveNewJobs: boolean; nextExpiryDate: string | null; pendingReplacement: boolean; missingKinds: string[]; pendingKinds: string[]; nextAction: string; href: string }>;
   };
   health: SystemHealth;
   recentEvents: Array<{
@@ -151,28 +156,64 @@ const paymentWords: Record<string, string> = {
 };
 
 export default function AdminOperationsPage() {
+  const owner = useSession(s => s.userId);
+  const role = useSession(s => s.role);
+  if (!owner) return <p className="text-sm text-danger" role="alert">Sign in with your administrator account to view live operations.</p>;
+  return <OwnedOperations key={`${owner}:${role}`} owner={owner} role={role} />;
+}
+
+function OwnedOperations({ owner, role }: { owner: string; role: string }) {
+  const active = useRef(true);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; request.current?.abort(); };
+  }, []);
+  // The server also authorizes allowlisted operators with legacy USER profiles.
+  // A local role identifies the scope to retire; it never grants API access.
+  const current = useCallback(() => active.current && useSession.getState().userId === owner && useSession.getState().role === role, [owner, role]);
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchReport = useCallback(async () => {
-    const res = await apiFetch("/api/admin/operations", { cache: "no-store" });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Could not load live operations");
-    setReport(data);
-    setError(null);
-  }, []);
+  const fetchReport = useCallback(async (replace = false) => {
+    if (!current()) return;
+    if (request.current) {
+      if (!replace) return;
+      request.current.abort();
+    }
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const res = await apiFetch("/api/admin/operations", { cache: "no-store", signal: controller.signal });
+      if (!current() || controller.signal.aborted || request.current !== controller) return;
+      if (res.status === 401 || res.status === 403) {
+        setReport(null);
+        throw new Error("Your administrator access could not be verified. Sign in again to view live operations.");
+      }
+      const data = await res.json();
+      if (!current() || controller.signal.aborted || request.current !== controller) return;
+      if (!res.ok) throw new Error(data.error || "Could not load live operations");
+      setReport(data);
+      setError(null);
+    } catch (e) {
+      if (!current() || controller.signal.aborted) return;
+      throw e;
+    } finally {
+      if (request.current === controller) request.current = null;
+    }
+  }, [current]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      await fetchReport();
+      await fetchReport(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load live operations");
+      if (current()) setError(e instanceof Error ? e.message : "Could not load live operations");
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [fetchReport]);
+  }, [fetchReport, current]);
 
   // First load without a synchronous setState; loading already starts true.
   useEffect(() => {
@@ -181,20 +222,21 @@ export default function AdminOperationsPage() {
       try {
         await fetchReport();
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Could not load live operations");
+        if (!cancelled && current()) setError(e instanceof Error ? e.message : "Could not load live operations");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && current()) setLoading(false);
       }
     })();
     // A supervised pilot is watched, not polled by hand.
     const timer = setInterval(() => {
-      void fetchReport().catch(() => undefined);
+      void fetchReport().catch(e => { if (current()) setError(e instanceof Error ? e.message : "Could not update live operations"); });
     }, REFRESH_MS);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      request.current?.abort();
     };
-  }, [fetchReport]);
+  }, [fetchReport, current]);
 
   return (
     <div className="space-y-6">
@@ -212,7 +254,7 @@ export default function AdminOperationsPage() {
         </Button>
       </div>
 
-      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+      {error && <div className="text-sm text-danger" role="alert"><p>{error}</p>{report && <p className="mt-1 text-xs text-muted">Showing the last received information. Refresh to retry; the details below may be out of date.</p>}</div>}
 
       {loading && !report ? (
         <div className="flex justify-center py-12">
@@ -250,6 +292,42 @@ export default function AdminOperationsPage() {
               {report.fleet.staleGps} General{report.fleet.staleGps === 1 ? " is" : "s are"} online with stale
               GPS. Dispatch cannot offer them anything, and they probably do not know.
             </p>
+          )}
+
+          {report.documentExpiry && (
+            <section id="document-expiry" className="scroll-mt-20 space-y-3">
+              <h2 className="text-lg font-semibold">General document expiry</h2>
+              <p className="text-sm text-muted">
+                All {report.documentExpiry.totalApproved} approved Generals, including those offline. Checked {new Date(report.documentExpiry.checkedAt).toLocaleString("en-ZA")}.
+                {" "}Upcoming means within {report.documentExpiry.reminderDays} days. Dates are valid through the printed date in South Africa.
+              </p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                <Stat label="Current" value={report.documentExpiry.counts.current} />
+                <Stat label="Expiring soon" value={report.documentExpiry.counts.expiring} />
+                <Stat label="Expired" value={report.documentExpiry.counts.expired} alarm />
+                <Stat label="Rejected" value={report.documentExpiry.counts.rejected} alarm />
+                <Stat label="Unknown / needs review" value={report.documentExpiry.counts.unknown} />
+              </div>
+              {report.documentExpiry.items.length === 0 ? (
+                <p className="card-surface p-6 text-center text-muted">No approved General has a document-expiry action pending.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {report.documentExpiry.items.map(driver => (
+                    <li key={driver.id} className={`rounded-xl border p-4 text-sm ${!driver.canReceiveNewJobs ? "border-danger/40 bg-danger/[0.05]" : "border-foreground/10 bg-foreground/[0.03]"}`}>
+                      <p className="font-medium">{driver.name || "General"} · {driver.status.toLowerCase()} · {driver.expiryStatus === "unknown" ? "Expiry not verified" : driver.expiryStatus === "expiring" ? "Expiring soon" : driver.expiryStatus}</p>
+                      <p className="mt-1 text-muted">{driver.nextAction}</p>
+                      {driver.nextExpiryDate && <p className="mt-1 text-muted">Next required expiry: {driver.nextExpiryDate}</p>}
+                      {driver.missingKinds.length > 0 && <p className="mt-1 text-muted">Missing: {driver.missingKinds.join(", ")}</p>}
+                      {driver.pendingKinds.length > 0 && <p className="mt-1 text-muted">Awaiting expiry review: {driver.pendingKinds.join(", ")}</p>}
+                      {driver.pendingReplacement && <p className="mt-1 text-warning">A replacement upload is awaiting review; the recorded decision still applies.</p>}
+                      <p className={`mt-1 ${driver.canReceiveNewJobs ? "text-muted" : "text-danger"}`}>{driver.canReceiveNewJobs ? "Document expiry does not currently block new jobs. Other eligibility checks still apply." : "New jobs blocked by document expiry requirements. Current trips retain their lifecycle controls."}</p>
+                      <Link className="mt-2 inline-block font-medium text-primary underline underline-offset-4" href={driver.href}>Review documents</Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {report.documentExpiry.truncated && <p className="text-xs text-muted">Showing the first {report.documentExpiry.items.length} of {report.documentExpiry.totalAttention} requiring attention, ordered by General ID. Totals cover the entire approved cohort. Review all applications from <Link href="/admin/approvals" className="underline">Approvals</Link>.</p>}
+            </section>
           )}
 
           <section id="fleet" className="scroll-mt-20 space-y-3">

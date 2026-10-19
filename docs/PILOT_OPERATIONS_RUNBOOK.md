@@ -1,6 +1,6 @@
 # NOWWW supervised web pilot operations
 
-18 October 2026 · candidate branch `codex/web-operations-completion` · source base `f7bb1e30fd392234587fa4fba99890c5339c67b1`; recorded main checkpoint `d83a013ee21f0e2354f6c9cba1acfd394172a3a3`. The candidate has local controlled evidence, not a completed hosted operational demonstration. Read [capabilities and gates](CAPABILITY_MATRIX.md), [acceptance results](ACCEPTANCE_RESULTS.md) and [release/rollback](RELEASE_AND_ROLLBACK.md) before a pilot.
+Updated 18 October 2026 · candidate branch `codex/web-operations-completion` · current document-expiry source base `08a5e8f660ceb4c960915299dd600f5c36eeeedd`. Earlier web-integration evidence is preserved as history. The candidate has local controlled evidence and has not been published or operationally demonstrated. Read [capabilities and gates](CAPABILITY_MATRIX.md), [acceptance results](ACCEPTANCE_RESULTS.md) and [release/rollback](RELEASE_AND_ROLLBACK.md) before a pilot.
 
 ## Before opening a session
 
@@ -10,7 +10,7 @@ The pilot owner must confirm the participating stores, actual stock/prices, pick
 
 Parcel quoting needs the approved `NOWWW_PARCEL_ENABLED`, `NOWWW_PARCEL_SUPPORTED_SIZES`, `NOWWW_PARCEL_POLICY_VERSION` and `NOWWW_PARCEL_SERVICE_POLICY` settings. Keep `NOWWW_PARTIAL_FULFILMENT_ENABLED` off until that policy is approved. Do not invent parcel limits, cancellation charges or merchant agreements.
 
-Driver document expiry is a known missing feature: the current document schema stores upload/review details but no expiry date. An operator must inspect actual documents before every supervised session and exclude anyone whose eligibility cannot be established. This temporary operational check does not satisfy automated expiry enforcement; resolve that feature before claiming unrestricted operation.
+The current expiry continuation is based on `08a5e8f660ceb4c960915299dd600f5c36eeeedd`, adds the 37th expiry migration and 38th onboarding-table privacy migration and remains unpublished. The server now records declared/verified expiry dates and checks canonical decisions on admission to new work. This is an operator review of documents, not an official licensing-register verification. Before each supervised session, establish the actual participant's eligibility and agreed service-specific document policy; do not use a compatibility flag to imply compliance.
 
 Paystack business approval/details remain pending. Do not activate live money movement or replace the selected provider. Controlled fixture evidence may support development demonstrations only when visibly labelled; it is not payment acceptance. Never enter secret values into chat, screenshots, support cases or source files.
 
@@ -30,9 +30,24 @@ Protected settings access is currently outstanding. If unavailable, leave this g
 
 From the approved deployment, sign in and open **Admin → Live operations** (`/admin/operations`), **Approvals** (`/admin/approvals`), **Support** (`/admin/support`), and the payment/payout desks (`/admin/payments`, `/admin/payouts`). Confirm access uses a real authorized operator account, not a local demo bypass.
 
-Check report/heartbeat freshness, unassigned requests, driver GPS age/accuracy, merchant delays, pending checkouts, notification failures and open refund/support cases. Operations lists are bounded; use the relevant case/history view when investigating an older job. Never treat a stale map marker as a current position.
+Before opening the candidate, verify that its server-side `DATABASE_URL` identity is the `OnboardingDocument` table owner or a dedicated BYPASSRLS role. Migration 38 intentionally denies direct PUBLIC/anon/authenticated table access through RLS and revoked grants; do not add a browser policy or restore broad grants to make an unprivileged runtime work. Verify hosted access with actual authorized role accounts and private storage.
+
+Check report/heartbeat freshness, unassigned requests, driver GPS age/accuracy, merchant delays, pending checkouts, notification failures and open refund/support cases. Operations lists are bounded; use the relevant case/history view when investigating an older job. Never treat a stale map marker as a current position. Live operations scopes data to the signed-in owner/role, clears old data on revoked-session responses and displays stale-refresh warnings. On an account change, wait for a fresh authorized report; do not continue an intervention using an old account's screen. Configured `ADMIN_EMAILS` operators may legitimately have a legacy USER profile; the server decides access, not the display role alone.
 
 Stop taking new pilot requests when staffing, approved coverage, payment verification or worker health cannot support the advertised journey. Record the issue and affected references. Do not fix business state with direct database edits or force a paid/completed/payout label from a screenshot.
+
+## Document-expiry review and reminders
+
+1. General opens `/driver/documents`, uploads the correct document and its printed date, and checks the status. The required engineering defaults are **license and registration**. PDP can be recorded and reviewed, but service-specific PDP admission rules still require an approved policy; do not assume the platform enforces a legal rule that has not been configured.
+2. Authorized operator opens **Live operations → General document expiry**. Counts include every approved General, including offline drivers, from a consistent snapshot. The attention list shows at most 100 and explicitly reports truncation. Full-cohort scanning is suitable for the current pilot; monitor its latency as the cohort grows. Click **Review documents** to open the targeted `driverId` review, including records beyond the first approvals page.
+3. Open the scoped private document, inspect it, record **Verified** with the printed expiry date or **Rejected**, and give a specific review reason. The current review version must match. A conflict means another decision won: refresh and inspect that decision before retrying. Do not overwrite it by guessing a version. Decision and audit persist together; failure is not successful review.
+4. A printed expiry date is valid through that calendar date in `Africa/Johannesburg`. A later pending upload does not erase an adverse review or expired declaration. Review the replacement explicitly. `CURRENT`, `EXPIRED`, `REJECTED`, `PENDING` and `MISSING` remain distinct facts.
+5. `NOWWW_DRIVER_DOCUMENT_EXPIRY_REQUIRED` defaults false for legacy compatibility. Missing/pending dates remain visibly **unverified**, while known expired/rejected required documents always block new work. Before enabling the strict flag, review the existing approved cohort, approve the admission policy and rehearse the impact in staging. Enabling it without review can block legacy Generals; leaving it false does not prove their documents current.
+6. If a document becomes ineligible during an active job, preserve the authorized trip/handover lifecycle and escalate actual safety concerns through the staffed procedure. The system allows completion and then retains offline status; it does not strand an active customer or automatically assign more work.
+
+The operations worker queues generic in-app/push-outbox reminders. `NOWWW_DRIVER_DOCUMENT_EXPIRY_REMINDER_DAYS` defaults **7**, accepts integer **0–90**, and falls back to seven for invalid values. This is an engineering reminder window, not a legal renewal deadline. Messages deduplicate by canonical document ID, review version and expiring/expired/rejected milestone, so repeated daily sweeps do not create daily duplicates. A current reviewed renewal supersedes old adverse documents.
+
+Each successful batch examines at most **50** approved Generals and advances a durable keyset cursor; later batches reach the rest, including offline drivers. Cursor and notification/outbox work commit together. On failure the batch rolls back, returns `document_expiry` in worker errors and retries rather than silently skipping people. `alertsEnsured` counts ensured durable milestones, including existing idempotent rows; it is not a delivered-push count. No provider is invoked by reminder creation. A working scheduler and separate push worker are still required; verify cadence rather than assuming a reminder reached a device. Investigate failed batches and backlog before relying on reminders.
 
 ## Customer and General ride rehearsal
 

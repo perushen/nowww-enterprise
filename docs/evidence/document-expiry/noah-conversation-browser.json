@@ -1,0 +1,100 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "osKeyboardVerified": false,
+  "startedAt": "2026-10-18T23:53:48.753Z",
+  "finishedAt": "2026-10-18T23:54:18.874Z",
+  "sourceManifest": {
+    "components/agent/agent-order.tsx": "f84787a0f9d77598b046706ec15eac9fffe5a506fff54e5841b9b93ba663dd70",
+    "components/home/intent-home.tsx": "52158ac4840ce69d3966dceec5c5c6e240847f3cb5118095cda70ec78d97b4c3",
+    "components/agent/use-noah.ts": "8b6f9718be4fb9774684c6e0a2263b15ed1ae359f43d0c3a0629b62f25e5317a",
+    "lib/noah/privacy.ts": "1dbae14efbefcff0977a6b1c6885dbb5c0bfa3cacff70b5ace9049e367a77165",
+    "lib/noah-context.ts": "9b181e540f4b26a464522871d037fb64592c5f736c6a191775dff8b58f07a350",
+    "components/agent/use-noah-scroll.ts": "05b3c1a8de9c213ed3b43c304cef192c65c9f0b4c1e5c183596c0a0328fc4cdc",
+    "components/agent/use-noah-composer.ts": "4517da3c6e4ffe8e4cd92fc639b4f8095a93b3d38d8af23391e2058d93c6f95b",
+    "components/agent/noah-thread.tsx": "eb4668f5b1456310ad025d7f00c0d3fc553b16c4b174005c10313c5151e01234",
+    "components/agent/noah-memory-controls.tsx": "a8472f7ee98647549e223bb023f3e175c23060e7146f979aee9e4007aed94dd9",
+    "components/agent/noah-customer-profile.tsx": "e1021a309d40e102a3972996fa80939d7de46035e97ee8840073121816105dfb",
+    "components/agent/noah-response-cards.tsx": "f8b7274b527b02afb4535699dddcd6bd4f80f7819cffb5d8b0f0cfad3e626596",
+    "components/agent/noah-composer-controls.tsx": "c34ff50ed04976149e82a68cb50d18d71b56614786a9c62573a832939796e251",
+    "components/agent/noah-conversation.module.css": "bdb604eb0e45b0702f84169fe5d962f0a11bd9227b42a4ed3587921f6f6df4bb",
+    "components/agent/commerce-basket.tsx": "0c7223a2e3bc4572164cc662121cfe79379e9a94d7ebead29384c3f87cda21c6",
+    "scripts/verify-noah-conversation-browser.mjs": "ca9462826a27b58e3c288417ce697a3259e2540994561cb275ea92116edbf589"
+  },
+  "expectedChecks": 14,
+  "complete": true,
+  "results": [
+    {
+      "test": "research, sources, keyboard details, scroll preservation, viewport",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "research, sources, keyboard details, scroll preservation, viewport",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "research, sources, keyboard details, scroll preservation, viewport",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "research, sources, keyboard details, scroll preservation, viewport",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "home conversation parity, theme, pending draft preservation and stop",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "home conversation parity, theme, pending draft preservation and stop",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "home conversation parity, theme, pending draft preservation and stop",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "home conversation parity, theme, pending draft preservation and stop",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "pending send preserves draft, stop, safe retry, late reply ignored",
+      "passed": true
+    },
+    {
+      "test": "connection failure recovery without duplicate user turn",
+      "passed": true
+    },
+    {
+      "test": "PAN and credential redaction before display, history and transport; structured numeric SKU identifiers retained",
+      "passed": true
+    },
+    {
+      "test": "Memory reply exposes existing consent/edit/delete controls without a chat-authorized write",
+      "passed": true
+    },
+    {
+      "test": "Offline safety uses the raw request before redaction and makes no conversation/model request",
+      "passed": true
+    },
+    {
+      "test": "Long conversation sends only the latest24 bounded user turns under the64KiB request cap",
+      "passed": true
+    }
+  ]
+}

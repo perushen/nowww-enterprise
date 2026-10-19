@@ -1,0 +1,186 @@
+{
+  "runAt": "2026-10-18T23:54:03.696Z",
+  "environment": "Disposable loopback PostgreSQL only",
+  "base": "08a5e8f660ceb4c960915299dd600f5c36eeeedd",
+  "sourceSchemaMigrations": 36,
+  "candidateSchemaMigrations": 38,
+  "target": "nowww_web_upgrade_20261018_05713db94bc64da39b0311ba61a40ad7",
+  "targetRemoved": true,
+  "providerAccess": false,
+  "results": [
+    {
+      "name": "Isolated baseline applies exactly 36 unchanged migrations",
+      "passed": true,
+      "detail": {
+        "base": "08a5e8f660ceb4c960915299dd600f5c36eeeedd",
+        "migrationCount": 36
+      }
+    },
+    {
+      "name": "Upgrade applies exactly the new expiry and document privacy migrations and agrees with current schema",
+      "passed": true,
+      "detail": {
+        "migrations": 38,
+        "checksums": [
+          {
+            "migration_name": "0_init",
+            "checksum": "247123cd4788d0e811973ba00b3ff81105178e8d928e325ad8ff30c9f4d94518"
+          },
+          {
+            "migration_name": "20260906_transport_lifecycle",
+            "checksum": "3bd210382ab77d53890b30e31a9f43c74e2dfc0f83f29117722fc884390e113c"
+          },
+          {
+            "migration_name": "20260908_actor_approval",
+            "checksum": "9cd29e4412f912ee059fc61af35f5351b70fa50a88a92c15e3d71c47eff1f7f1"
+          },
+          {
+            "migration_name": "20260908_baseline_repair",
+            "checksum": "681594183bb126b798575b3b61e49670c80266c3777cac2bc73b951b834146ac"
+          },
+          {
+            "migration_name": "20260908_booking_events",
+            "checksum": "386f84342734f6044591e768bd484c991b77ded85bb897a0ab052e8fb7f41502"
+          },
+          {
+            "migration_name": "20260908_order_lines_ledger",
+            "checksum": "bbabe6b45b86dfdb07985f983ff87fe84b5f3b26f7e75f63bb8d35d765ff1830"
+          },
+          {
+            "migration_name": "20260908_payment_events",
+            "checksum": "ef51a39873171c3af751b8a202c012dcdec978e47b906f5c5e6b4ec66f95c601"
+          },
+          {
+            "migration_name": "20260909_dispatch_offers",
+            "checksum": "17f31cc99bde047d9f7eaa8dffd5206b85e4461303a8c6b90e5102e57e0a26b2"
+          },
+          {
+            "migration_name": "20260909_push_devices",
+            "checksum": "df91d849429f14a2357bfa3447a2f32463ef2881b27c4af9cfe170d4c1216a6c"
+          },
+          {
+            "migration_name": "20260909_support_cases",
+            "checksum": "df128bec15add2bc7724bcb6d5bc08b1ea420b42055f4c2a965f4fa270a8ac0d"
+          },
+          {
+            "migration_name": "20260910_pickup_verified",
+            "checksum": "9d36c0ae050636a18c820e84db2775d3f72ec9a8469314b303c5b6354c0d078c"
+          },
+          {
+            "migration_name": "20260910_product_aisle",
+            "checksum": "e8e73017084544a8863d3cf099ba24a4b40b8d8f1aa5ef4a5df146ead1f7d911"
+          },
+          {
+            "migration_name": "20260910_product_media",
+            "checksum": "a1a71e3b4e0d9839939098f46987c50562220e7c57ee388c585c1d60010756d5"
+          },
+          {
+            "migration_name": "20260910_proposal_stores",
+            "checksum": "9af6b7f84931a3132a423bcbe15fbf7ac3708ba459bea900b4a345b7d01e20ee"
+          },
+          {
+            "migration_name": "20260910_vendor_featured",
+            "checksum": "89fc16de6108d061765ee1acec752cfa38e7fc9e11a8a31f30d7a0df91069d9b"
+          },
+          {
+            "migration_name": "20260913_paystack_attempts",
+            "checksum": "57802473d8d9708730ed79429d49bee64ed0c4b161ff71dc3f461847ddc7bee3"
+          },
+          {
+            "migration_name": "20260913_vendor_logo",
+            "checksum": "4496e853b2136c52669210d6b0c18a68dadd461837aa3221f2d08af4a3c94dd1"
+          },
+          {
+            "migration_name": "20260920_chat",
+            "checksum": "c843ae6fd5ace56b8b247ad31b25967b37a1f25ea00d2ab1c63ab7407460fabb"
+          },
+          {
+            "migration_name": "20260920_chat_reports",
+            "checksum": "5d6634c4db6111b387554a44fe9d6b014fff5288d6aa0f43294f3737b08be9e1"
+          },
+          {
+            "migration_name": "20260920_push_delivery_unique",
+            "checksum": "7e1c1db5bb7579f96d77235c188cd79c6cc9e6a8c2e764a5290cd40f2842e593"
+          },
+          {
+            "migration_name": "20260920_reward_ledger",
+            "checksum": "55590cfdd1d9ef67fd3db3682d226e51376a97c9b7be8a086251c209261019fc"
+          },
+          {
+            "migration_name": "20260920_unify_chat_and_rewards",
+            "checksum": "c522f9e65ec0ed708e68c9c76c5587b4ee9f657c336be8ca9286e7a7a7037322"
+          },
+          {
+            "migration_name": "20260921_driver_vehicle_identity",
+            "checksum": "35df6d7346e64e6b4d0cb283008022f2498abbc75eb673c9dce8a6af7d812c05"
+          },
+          {
+            "migration_name": "20260921_onboarding_documents",
+            "checksum": "e1d42a495c02c3a23ca77f695ae2397667ecc57a6d16144aff478703b1983be4"
+          },
+          {
+            "migration_name": "20260921_payouts",
+            "checksum": "2c96f183c892520cd1e1913a0b609629921972aac90cf59d38efcc7e2e448d3c"
+          },
+          {
+            "migration_name": "20260921_rate_limit_counter",
+            "checksum": "a542fa0a3f0bb4af8d51c8240671225b182c61962bdb2ae898ad514da19c364c"
+          },
+          {
+            "migration_name": "20260922_payout_in_flight_key",
+            "checksum": "8876f37f29703716d7737db5b724c8fa1e151c5d66e2ed7bdcbc6e090e85b75c"
+          },
+          {
+            "migration_name": "20260922_payout_recipients",
+            "checksum": "900fa78f8815135d955cc953618396c98b7ce88deab148d63c5fd56b541b88b3"
+          },
+          {
+            "migration_name": "20260923_ops_heartbeat",
+            "checksum": "7a2dbe61a69faba769855d2a1380bfcf9041e0a4d0a1978f87411663a7289dde"
+          },
+          {
+            "migration_name": "20260924_whatsapp_thread",
+            "checksum": "3c85f54a9661c50e373045cb93dd02b75ce34aa4d6bd40be1fb1fbdbcad8576c"
+          },
+          {
+            "migration_name": "20260925_control_room",
+            "checksum": "44eecc921d197bda8bd52dc26bf558a0efba3d3365d34669c130a9fb09a68747"
+          },
+          {
+            "migration_name": "20260926_whatsapp_link",
+            "checksum": "01671e2573bf435d975e62e70e1c18b0b7d1808f093e5b5e2f60435f0b06dd08"
+          },
+          {
+            "migration_name": "20261005_whatsapp_inbox",
+            "checksum": "d8a46ec8a932510b0e5a1108812c1ea8385d4b69db0e3938cbf312a0ecb3890b"
+          },
+          {
+            "migration_name": "20261014_inventory_reservations",
+            "checksum": "a27e7d3ac8beea603801a6adb1d274439745689295411dd7b240c477e88d7466"
+          },
+          {
+            "migration_name": "20261014_partial_adjustments",
+            "checksum": "dee43148c036076d4b08b68d8dff7593b8fdf29df090331a24c821acba9148b4"
+          },
+          {
+            "migration_name": "20261014_substitution_offers",
+            "checksum": "8b2c03e9f78a892743dc00769314aa756e05fa629c95e6aef90d37005127b066"
+          },
+          {
+            "migration_name": "20261018_driver_document_expiry",
+            "checksum": "e72a86ac84769e5c7d0571e0267ffcfc7f01f1edf20496f8104e45e6918ac9e7"
+          },
+          {
+            "migration_name": "20261018_onboarding_document_privacy",
+            "checksum": "5b9e592dc10bcaad869f7061ebcfb851626aa1794c7f07227c7e4e490c5bb4f5"
+          }
+        ],
+        "schemaDiffExitCode": 0
+      }
+    },
+    {
+      "name": "Existing uploaded documents survive as unverified without fabricated review history",
+      "passed": true
+    }
+  ]
+}

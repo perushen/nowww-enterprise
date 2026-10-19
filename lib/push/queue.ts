@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendExpoPush, sendWebPush, isExpoToken, webPushConfigured } from "@/lib/push/transports";
+import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
+import { freshLocation } from "@/lib/dispatch";
 
 /**
  * Durable push delivery.
@@ -133,6 +135,18 @@ export async function flushDeliveries(take = 50) {
     }
 
     let expiresAt: Date | undefined;
+    if(delivery.notification.type==="JOB_OFFER"||delivery.notification.type==="JOB_REQUEST"){
+      const driver=await prisma.driver.findUnique({
+        where:{userId:delivery.notification.userId},
+        select:{approvalStatus:true,status:true,currentLat:true,currentLng:true,locationUpdatedAt:true,locationAccuracy:true,
+          bookings:{where:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}},select:{id:true},take:1},
+          user:{select:{documents:{select:expiryDocumentSelect}}}},
+      });
+      if(!driver||driver.approvalStatus!=="APPROVED"||driver.status!=="ONLINE"||driver.bookings.length||!freshLocation(driver)||!evaluateDriverDocumentExpiry(driver.user.documents).canReceiveNewJobs){
+        await abandon("Driver is no longer eligible for new jobs");
+        return;
+      }
+    }
     if (delivery.notification.type === "JOB_OFFER") {
       const data = delivery.notification.data && typeof delivery.notification.data === "object"
         ? delivery.notification.data as Record<string, unknown> : {};

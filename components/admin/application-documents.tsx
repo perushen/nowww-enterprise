@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { apiFetch } from "@/lib/store";
+import { isExpiringDriverDocumentKind } from "@/lib/document-expiry-contract";
+import { useSession, apiFetch } from "@/lib/store";
 
 /**
  * The documents behind one application, opened on demand.
@@ -46,6 +47,12 @@ type Document = {
   url: string | null;
   expiresInSeconds: number | null;
   previouslyIssuedAt: string | null;
+  declaredExpiryDate?: string | null;
+  verifiedExpiryDate?: string | null;
+  expiryDecision?: "VERIFIED" | "REJECTED" | null;
+  expiryReviewedAt?: string | null;
+  expiryReviewVersion?: number;
+
 };
 
 function sizeOf(bytes: number) {
@@ -54,15 +61,24 @@ function sizeOf(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function ApplicationDocuments({
+type Props = { actor: "DRIVER" | "MERCHANT"; id: string; uploads: Uploads | null | undefined; onReviewed?: () => void };
+export function ApplicationDocuments(props: Props) {
+  const owner = useSession(s => s.userId);
+  const role = useSession(s => s.role);
+  return <OwnedApplicationDocuments key={`${owner}:${role}:${props.actor}:${props.id}`} {...props} owner={owner} role={role} />;
+}
+function OwnedApplicationDocuments({
   actor,
   id,
-  uploads,
-}: {
-  actor: "DRIVER" | "MERCHANT";
-  id: string;
-  uploads: Uploads | null | undefined;
-}) {
+  uploads, onReviewed, owner, role,
+}: Props & { owner: string | null; role: string }) {
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const current = useCallback(() => active.current && useSession.getState().userId === owner && useSession.getState().role === role, [owner, role]);
+  const [review, setReview] = useState<Record<string, { expiryDate: string; reason: string }>>({});
+  const [reviewBusy, setReviewBusy] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState<Record<string, string>>({});
+  const [reviewNotice, setReviewNotice] = useState<string | null>(null);
   const [documents, setDocuments] = useState<Document[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [remedy, setRemedy] = useState<string | null>(null);
@@ -73,6 +89,7 @@ export function ApplicationDocuments({
   const nothingYet = summary.requiredUploaded === 0 && !summary.items.some((i) => i.uploaded);
 
   async function open() {
+    if (!current()) return;
     setLoading(true);
     setError(null);
     try {
@@ -80,15 +97,46 @@ export function ApplicationDocuments({
         cache: "no-store",
       });
       const data = await res.json();
+      if (!current()) return;
       if (!res.ok) throw new Error(data.error || "The documents could not be opened");
       setDocuments(data.documents ?? []);
       setNotice(typeof data.notice === "string" ? data.notice : null);
       setRemedy(typeof data.remedy === "string" ? data.remedy : null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The documents could not be opened");
+      if (current()) setError(e instanceof Error ? e.message : "The documents could not be opened");
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
+  }
+
+  async function decide(doc: Document, decision: "VERIFIED" | "REJECTED") {
+    if (!current() || reviewBusy || loading || actor !== "DRIVER") return;
+    const draft = review[doc.id];
+    if (!draft || draft.reason.trim().length < 10) {
+      setReviewError(errors => ({ ...errors, [doc.id]: "Give a review reason of at least 10 characters." })); return;
+    }
+    if (decision === "VERIFIED" && !draft.expiryDate) {
+      setReviewError(errors => ({ ...errors, [doc.id]: "Enter the expiry date you checked on the document." })); return;
+    }
+    setReviewBusy(doc.id); setReviewNotice(null);
+    setReviewError(errors => ({ ...errors, [doc.id]: "" }));
+    try {
+      const res = await apiFetch("/api/admin/approvals/documents", { method: "POST", body: JSON.stringify({ actor, id,
+        documentId: doc.id, decision, ...(decision === "VERIFIED" ? { expiryDate: draft.expiryDate } : {}),
+        expectedVersion: doc.expiryReviewVersion, reason: draft.reason.trim() }) });
+      const body = await res.json();
+      if (!current()) return;
+      if (res.status === 409) {
+        setReview({});
+        await open();
+        if (current()) setError("This document changed during review. Fresh details have been loaded. Open the file and review it again.");
+        return;
+      }
+      if (!res.ok) throw new Error(body.error || "The expiry review could not be saved.");
+      setReview({}); await open();
+      if (current()) { setReviewNotice("Expiry review saved. Document validity and application approval are separate decisions."); onReviewed?.(); }
+    } catch (e) { if (current()) setReviewError(errors => ({ ...errors, [doc.id]: e instanceof Error ? e.message : "The expiry review could not be saved." })); }
+    finally { if (current()) setReviewBusy(null); }
   }
 
   return (
@@ -101,7 +149,7 @@ export function ApplicationDocuments({
             {summary.requiredTotal === 1 ? "" : "s"} sent.
           </p>
         </div>
-        <Button variant="outline" size="sm" disabled={loading || nothingYet} onClick={() => void open()}>
+        <Button variant="outline" size="sm" disabled={loading || reviewBusy !== null || nothingYet} onClick={() => void open()}>
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
           {documents ? "Refresh links" : "Open"}
         </Button>
@@ -144,30 +192,45 @@ export function ApplicationDocuments({
         <div className="mt-3 space-y-2 border-t border-foreground/10 pt-3">
           {notice && <p className="text-[11px] text-warning">{notice}</p>}
           {documents.length === 0 && <p className="text-xs text-muted">Nothing has been uploaded.</p>}
+          {reviewNotice && <p role="status" className="text-xs text-primary">{reviewNotice}</p>}
           {documents.map((doc) => (
-            <div key={doc.id} className="flex items-start justify-between gap-3 text-xs">
-              <span>
-                <span className="font-medium">{doc.label}</span>
-                <span className="text-muted">
-                  {" · "}
-                  {sizeOf(doc.sizeBytes)} · {new Date(doc.uploadedAt).toLocaleString("en-ZA")}
+            <div key={doc.id} className="rounded-lg border border-foreground/10 p-3 text-xs">
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0 break-words">
+                  <span className="font-medium">{doc.label}</span>
+                  <span className="text-muted"> · {sizeOf(doc.sizeBytes)} · {new Date(doc.uploadedAt).toLocaleString("en-ZA")}</span>
+                  {doc.originalName && <span className="block text-muted">{doc.originalName}</span>}
                 </span>
-                {doc.originalName && <span className="block text-muted">{doc.originalName}</span>}
-              </span>
-              {doc.url ? (
-                <a
-                  href={doc.url}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="inline-flex shrink-0 items-center gap-1 text-primary underline"
-                >
-                  View <ExternalLink className="h-3 w-3" />
-                  <span className="sr-only">
-                    {doc.label}, link expires in {doc.expiresInSeconds} seconds
-                  </span>
-                </a>
-              ) : (
-                <span className="shrink-0 text-danger">Refused</span>
+                {doc.url ? (
+                  <a href={doc.url} target="_blank" rel="noreferrer noopener" className="inline-flex shrink-0 items-center gap-1 text-primary underline">
+                    View <ExternalLink className="h-3 w-3" />
+                    <span className="sr-only">{doc.label}, link expires in {doc.expiresInSeconds} seconds</span>
+                  </a>
+                ) : <span className="shrink-0 text-danger">Refused</span>}
+              </div>
+              {actor === "DRIVER" && isExpiringDriverDocumentKind(doc.kind) && (
+                <div className="mt-3 space-y-2 border-t border-foreground/10 pt-3">
+                  <p>Applicant-entered expiry: <strong>{doc.declaredExpiryDate?.slice(0, 10) || "not supplied"}</strong></p>
+                  <p>Review: <strong>{doc.expiryDecision === "VERIFIED" ? `expiry checked: ${doc.verifiedExpiryDate?.slice(0, 10) || "unknown"}` : doc.expiryDecision === "REJECTED" ? "rejected" : "awaiting operator review"}</strong></p>
+                  {doc.expiryReviewedAt && <p className="text-muted">Reviewed {new Date(doc.expiryReviewedAt).toLocaleString("en-ZA")}</p>}
+                  <p className="text-muted">Open the private file and check its printed date before recording your decision. Requesting a link does not verify a document. Dates are valid through the printed date in South Africa; this is an operator review, not a check against an external register.</p>
+                  <label className="block font-medium" htmlFor={`review-date-${doc.id}`}>Expiry date checked on {doc.label}</label>
+                  <input id={`review-date-${doc.id}`} type="date" value={review[doc.id]?.expiryDate ?? ""} disabled={loading || reviewBusy !== null || !doc.url}
+                    onChange={e => setReview(drafts => ({ ...drafts, [doc.id]: { reason: drafts[doc.id]?.reason ?? "", expiryDate: e.target.value } }))}
+                    className="w-full rounded-lg border border-foreground/15 bg-background px-3 py-2 text-sm text-foreground focus:border-primary" />
+                  <label className="block font-medium" htmlFor={`review-reason-${doc.id}`}>Review reason for {doc.label}</label>
+                  <textarea id={`review-reason-${doc.id}`} rows={2} minLength={10} value={review[doc.id]?.reason ?? ""} disabled={loading || reviewBusy !== null || !doc.url}
+                    onChange={e => setReview(drafts => ({ ...drafts, [doc.id]: { expiryDate: drafts[doc.id]?.expiryDate ?? "", reason: e.target.value } }))}
+                    className="w-full rounded-lg border border-foreground/15 bg-background px-3 py-2 text-sm text-foreground focus:border-primary" />
+                  <p className="text-muted">At least 10 characters. Record the check performed or why this copy cannot be accepted.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" disabled={loading || reviewBusy !== null || !doc.url || doc.expiryReviewVersion === undefined} onClick={() => void decide(doc, "VERIFIED")}>
+                      {reviewBusy === doc.id && <Loader2 className="h-3 w-3 animate-spin" />} Verify expiry
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={loading || reviewBusy !== null || !doc.url || doc.expiryReviewVersion === undefined} onClick={() => void decide(doc, "REJECTED")}>Reject expiry review</Button>
+                  </div>
+                  {reviewError[doc.id] && <p className="text-danger" role="alert">{reviewError[doc.id]}</p>}
+                </div>
               )}
             </div>
           ))}

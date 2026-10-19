@@ -31,7 +31,7 @@ function matches(row: Row, where: Row | undefined): boolean {
       if ("in" in op) return (op.in as unknown[]).includes(row[key]);
       if ("notIn" in op) return !(op.notIn as unknown[]).includes(row[key]);
       if ("lt" in op) return (row[key] as Date) < (op.lt as Date);
-      if ("gt" in op) return (row[key] as Date) > (op.gt as Date);
+      if ("gt" in op) return typeof row[key] === "string" ? String(row[key]) > String(op.gt) : (row[key] as Date) > (op.gt as Date);
       if ("startsWith" in op) return String(row[key] ?? "").startsWith(String(op.startsWith));
       return true;
     }
@@ -72,14 +72,14 @@ function reset() {
   ];
   drivers = [
     { id: "g-fresh", status: "ONLINE", approvalStatus: "APPROVED", vehicle: "Polo", plate: "ND1", rideProduct: "go",
-      currentLat: at.lat, currentLng: at.lng, locationUpdatedAt: ago(10), locationAccuracy: 12, user: { name: "Sipho" } },
+      currentLat: at.lat, currentLng: at.lng, locationUpdatedAt: ago(10), locationAccuracy: 12, user: { name: "Sipho", documents: [] } },
     // 45s old: fresh under the 90s default, stale under the 30s this suite sets.
     { id: "g-stale", status: "BUSY", approvalStatus: "APPROVED", vehicle: "Corolla", plate: null, rideProduct: "go",
-      currentLat: at.lat, currentLng: at.lng, locationUpdatedAt: ago(45), locationAccuracy: 12, user: { name: "Lwazi" } },
+      currentLat: at.lat, currentLng: at.lng, locationUpdatedAt: ago(45), locationAccuracy: 12, user: { name: "Lwazi", documents: [] } },
     { id: "g-unapproved", status: "ONLINE", approvalStatus: "SUBMITTED", vehicle: "Bakkie", plate: null, rideProduct: "go",
-      currentLat: at.lat, currentLng: at.lng, locationUpdatedAt: ago(5), locationAccuracy: 5, user: { name: "Applicant" } },
+      currentLat: at.lat, currentLng: at.lng, locationUpdatedAt: ago(5), locationAccuracy: 5, user: { name: "Applicant", documents: [] } },
     { id: "g-offline", status: "OFFLINE", approvalStatus: "APPROVED", vehicle: "Kia", plate: null, rideProduct: "go",
-      currentLat: null, currentLng: null, locationUpdatedAt: null, locationAccuracy: null, user: { name: "Off" } },
+      currentLat: null, currentLng: null, locationUpdatedAt: null, locationAccuracy: null, user: { name: "Off", documents: [] } },
   ];
   vendors = [
     { id: "v-live-unverified", approvalStatus: "APPROVED", proposalOnly: false, pickupVerified: false },
@@ -95,6 +95,9 @@ const byOrder = (rows: Row[], orderBy?: Row) => {
   if (!orderBy) return rows;
   const [[key, dir]] = Object.entries(orderBy);
   return [...rows].sort((a, b) => {
+    if (typeof a[key] === "string" && typeof b[key] === "string") {
+      return dir === "asc" ? String(a[key]).localeCompare(String(b[key])) : String(b[key]).localeCompare(String(a[key]));
+    }
     const x = (a[key] as Date | null)?.getTime?.() ?? 0;
     const y = (b[key] as Date | null)?.getTime?.() ?? 0;
     return dir === "asc" ? x - y : y - x;
@@ -103,13 +106,17 @@ const byOrder = (rows: Row[], orderBy?: Row) => {
 
 Object.assign(globalThis, {
   prisma: {
+    $transaction: async (work: (tx: unknown) => Promise<unknown>, options: { isolationLevel: string }) => {
+      assert.equal(options.isolationLevel, "RepeatableRead");
+      return work((globalThis as unknown as { prisma: unknown }).prisma);
+    },
     booking: {
       findMany: async ({ where, orderBy, take }: { where?: Row; orderBy?: Row; take?: number }) =>
         byOrder(bookings.filter((b) => matches(b, where)), orderBy).slice(0, take ?? 1000),
       count: async ({ where }: { where?: Row }) => bookings.filter((b) => matches(b, where)).length,
     },
     driver: {
-      findMany: async ({ where }: { where?: Row }) => drivers.filter((d) => matches(d, where)),
+      findMany: async ({ where, orderBy, take }: { where?: Row; orderBy?: Row; take?: number }) => byOrder(drivers.filter((d) => matches(d, where)), orderBy).slice(0, take ?? 1000),
     },
     vendor: { count: async ({ where }: { where?: Row }) => vendors.filter((v) => matches(v, where)).length },
     bookingEvent: { findMany: async () => [] },
@@ -215,4 +222,20 @@ test("nothing on the summary carries a customer's phone or address beyond the ex
   const r = await report();
   const summary = JSON.stringify({ p: r.preparing, c: r.readyToCollect, u: r.paymentPending, f: r.fleet });
   assert.doesNotMatch(summary, /\+27|phone|Home/);
+});
+
+ test("expiry counts include offline approved drivers and keep missing expiry data explicit", async () => {
+  reset();
+  const r = await report();
+  assert.equal(r.documentExpiry.totalApproved, 3);
+  assert.equal(r.documentExpiry.totalAttention, 3);
+  assert.deepEqual(r.documentExpiry.counts, { current: 0, expiring: 0, expired: 0, rejected: 0, unknown: 3 });
+  assert.deepEqual(r.documentExpiry.items.map((d: Row) => d.id), ["g-fresh", "g-offline", "g-stale"]);
+  const off = r.documentExpiry.items.find((d: Row) => d.id === "g-offline");
+  assert.equal(off.status, "OFFLINE");
+  assert.deepEqual(off.missingKinds, ["license", "registration"]);
+  assert.equal(off.canReceiveNewJobs, true, "Legacy expiry gate stays explicitly unverified, rather than inventing a review");
+  assert.equal(off.href, "/admin/approvals?driverId=g-offline#driver-g-offline");
+  assert.doesNotMatch(JSON.stringify(r.documentExpiry), /storagePath|reviewedBy|phone|email/);
+  assert.equal(r.documentExpiry.truncated, false);
 });

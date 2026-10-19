@@ -44,10 +44,10 @@ function reset() {
       // applicant ticked two boxes and uploaded four files. The queue reports
       // both, and only the uploads decide whether an approval goes through.
       documents: [
-        { kind: "id", uploadedAt: new Date() },
-        { kind: "license", uploadedAt: new Date() },
-        { kind: "registration", uploadedAt: new Date() },
-        { kind: "photo", uploadedAt: new Date() },
+        { id: "synthetic-id", kind: "id", uploadedAt: new Date() },
+        { id: "synthetic-license", kind: "license", uploadedAt: new Date() },
+        { id: "synthetic-registration", kind: "registration", uploadedAt: new Date() },
+        { id: "synthetic-photo", kind: "photo", uploadedAt: new Date() },
       ],
     },
   };
@@ -78,6 +78,7 @@ Object.assign(globalThis, {
     user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
     driver: {
       findUnique: async () => structuredClone(driverRow),
+      findUniqueOrThrow: async () => structuredClone(driverRow),
       // Returns the row: the approval queue reads it, and the dispatch tests
       // below assert on the recorded `where` rather than on emptiness.
       findMany: async ({ where }: { where: Row }) => { driverQueryWhere = where; return [structuredClone(driverRow)]; },
@@ -105,6 +106,10 @@ Object.assign(globalThis, {
       create: async ({ data }: { data: Row }) => { notifications.push(data); return data; },
       createMany: async ({ data }: { data: Row[] }) => { notifications.push(...data); return { count: data.length }; },
     },
+    // Expiry eligibility reads the same private upload records after the driver
+    // lock. Notification writes now share that transaction; no device is live.
+    onboardingDocument: { findMany: async ({where}: {where: Row}) => where.userId === driverRow.userId ? ((driverRow.user as Row)?.documents ?? []) : [] },
+    pushDevice: { findMany: async () => [] },
   },
 });
 

@@ -22,6 +22,7 @@ import { Money } from "@/components/ui/money";
 import { useSession, apiFetch } from "@/lib/store";
 import { ArrivalAlerts, useArrivalChime } from "@/components/portal/arrival-alerts";
 import { asPlace } from "@/lib/utils";
+import type { DriverDocumentExpirySummary } from "@/lib/document-expiry-contract";
 import { DashboardSync, useDashboardSync } from "@/components/portal/dashboard-sync";
 
 /** A General's own status, in words: "ONLINE" on screen reads as a debug value. */
@@ -127,6 +128,7 @@ function DriverDashboard() {
     approvalNote?: string | null;
     bookings?: Job[];
   } | null>(null);
+  const [documentExpiry, setDocumentExpiry] = useState<DriverDocumentExpirySummary | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobsLoaded, setJobsLoaded] = useState(false);
   const [payouts, setPayouts] = useState<Payouts | null>(null);
@@ -147,7 +149,7 @@ function DriverDashboard() {
 
   const loadDashboard = useCallback(async (signal: AbortSignal) => {
       const [me, j, e, n, p] = await Promise.allSettled([
-        driverData<{ driver: typeof driver; dispatch?: typeof dispatch }>("/api/drivers/me", signal, "Your availability could not be updated."),
+        driverData<{ driver: typeof driver; dispatch?: typeof dispatch; documentExpiry?: DriverDocumentExpirySummary }>("/api/drivers/me", signal, "Your availability could not be updated."),
         driverData<{ jobs?: Job[] }>("/api/drivers/jobs", signal, "Nearby requests could not be updated."),
         driverData<{ earnings: Earnings }>("/api/drivers/earnings", signal, "Earnings could not be updated."),
         driverData<{ notifications?: Notif[] }>("/api/notifications?take=8", signal, "Job alerts could not be updated."),
@@ -155,11 +157,12 @@ function DriverDashboard() {
       ]);
       if (signal.aborted) return null;
       if ([me, j, e, n, p].some(result => result.status === "rejected" && result.reason instanceof GeneralAccessDenied)) {
-        setDriver(null); setJobs([]); setEarnings(null); setPayouts(null); setAlerts([]); setDispatch(null);
+        setDriver(null); setDocumentExpiry(null); setJobs([]); setEarnings(null); setPayouts(null); setAlerts([]); setDispatch(null);
         setOtpInputs({}); setIncidentJob(null); setIncidentDetail(""); setNotice(null);
         return "Sign in again with your General account. Previous job and payout details have been cleared.";
       }
-      if (me.status === "fulfilled") { setDriver(me.value.driver); setDispatch(me.value.dispatch ?? null); }
+      if (me.status === "fulfilled") { setDriver(me.value.driver); setDocumentExpiry(me.value.documentExpiry ?? null); setDispatch(me.value.dispatch ?? null); }
+      else setDocumentExpiry(null);
       if (j.status === "fulfilled") { setJobs(j.value.jobs || []); setJobsLoaded(true); }
       if (e.status === "fulfilled") setEarnings(e.value.earnings);
       if (p.status === "fulfilled") { setPayouts(p.value); setPayoutError(null); }
@@ -284,6 +287,9 @@ function DriverDashboard() {
   }
 
   async function setStatus(status: "ONLINE" | "OFFLINE") {
+    if (status === "ONLINE" && documentExpiry?.canReceiveNewJobs !== true) {
+      setError(documentExpiry?.reason || "Document validity could not be confirmed. Refresh your dashboard or contact support."); return;
+    }
     const work = beginAction(); if (!work) return;
     try {
       let location = {};
@@ -299,6 +305,7 @@ function DriverDashboard() {
       // their place only invited pressing it again.
       if (!response.ok) {
         const data = await response.json().catch(() => null);
+        if (work.current() && data?.documentExpiry) setDocumentExpiry(data.documentExpiry);
         throw new Error(typeof data?.error === "string" && data.error ? data.error : "Your availability could not be updated. Please try again.");
       }
       if (work.current()) await refresh();
@@ -351,6 +358,8 @@ function DriverDashboard() {
   const online = driver?.status === "ONLINE";
   const notApproved = !driver || driver.approvalStatus !== "APPROVED";
   const busyStatus = driver?.status === "BUSY";
+  const expiry = documentExpiry;
+  const documentsBlocked = expiry?.canReceiveNewJobs !== true;
 
   return (
     <PortalShell title="General" accent="#60a5fa" nav={nav}>
@@ -371,6 +380,14 @@ function DriverDashboard() {
                 : "Application submitted — awaiting NOWWW approval. You cannot go online or receive jobs yet."}
             {driver.approvalNote ? " Operator note: " + driver.approvalNote : ""}
           </p>
+        )}
+        {driver && (
+          <div id="document-expiry-status" className="card-surface p-4 text-sm" role="status">
+            <p className="font-medium">Documents: {expiry?.state === "CURRENT" ? "current" : expiry?.state === "EXPIRED" ? "expired" : expiry?.state === "REJECTED" ? "review rejected" : expiry?.state === "PENDING" ? "awaiting review" : expiry?.state === "MISSING" ? "required documents missing" : "validity unknown"}</p>
+            <p className="mt-1 text-muted">{expiry?.reason || "Document validity could not be confirmed. Refresh your dashboard or contact support before receiving new jobs."}</p>
+            {expiry?.nextExpiryDate && <p className="mt-1 text-muted">Next verified expiry: {expiry.nextExpiryDate}. Valid through this date in South Africa.</p>}
+            <Link href="/driver/documents" className="mt-2 inline-block text-primary underline">Review or replace your documents</Link>
+          </div>
         )}
         <p className="text-sm text-muted" role="status">{gpsStatus} Keep this page open during your trip; background browser tracking is not guaranteed.</p>
         {/* Dispatch's own answer, so "Online" can never quietly mean invisible. */}
@@ -409,8 +426,8 @@ function DriverDashboard() {
             {/* Not offered until approved: pressing it asked for the phone's
                 location, then failed. The reason is the status line above. */}
             <Button
-              disabled={busy || busyStatus || notApproved}
-              aria-describedby={notApproved ? "approval-status" : undefined}
+              disabled={busy || busyStatus || notApproved || documentsBlocked}
+              aria-describedby={notApproved ? "approval-status" : documentsBlocked ? "document-expiry-status" : undefined}
               onClick={() => void setStatus("ONLINE")}
               className={online ? "" : "opacity-90"}
             >

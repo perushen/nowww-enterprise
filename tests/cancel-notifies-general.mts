@@ -20,7 +20,8 @@ const specific: Record<string, Row> = {
   booking: { findUnique: async () => ({ ...booking }), updateMany: async () => ({ count: 1 }) },
   pushDevice: { findMany: async () => [] },
   inventoryReservation: { findMany: async () => [] },
-  driver: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === "drv" ? { userId: "general" } : null), update: async () => ({}) },
+  driver: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === "drv" ? { userId: "general" } : null), update: async () => ({ userId: "general", approvalStatus: "APPROVED" }) },
+  onboardingDocument: { findMany: async () => [] },
   notification: {
     create: async ({ data }: { data: Row }) => { notified.push(data); return { id: "n" + notified.length, ...data }; },
     createMany: async ({ data }: { data: Row[] }) => { notified.push(...data); return { count: data.length }; },

@@ -30,6 +30,7 @@ let beforeClaim: (() => void) | undefined;
 let duringOfferRead: (() => void) | undefined;
 let duringSend: (() => void) | undefined;
 let requests: Array<{ url: string; headers: Record<string, string>; body?: string }>;
+let driver: Row;
 
 function reset() {
   beforeClaim = undefined; duringSend = undefined; duringOfferRead = undefined;
@@ -42,6 +43,10 @@ function reset() {
   offers = [];
   responses = [];
   requests = [];
+  driver = {
+    approvalStatus: "APPROVED", status: "ONLINE", currentLat: -30.2, currentLng: 30.8,
+    locationUpdatedAt: new Date(), locationAccuracy: 10, bookings: [], user: { documents: [] },
+  };
 }
 reset();
 
@@ -64,6 +69,7 @@ function matches(row: Row, where: Row): boolean {
 
 Object.assign(globalThis, {
   prisma: {
+    driver: { findUnique: async () => structuredClone(driver) },
     dispatchOffer: {
       findFirst: async ({ where }: { where: Row }) => {
         duringOfferRead?.(); duringOfferRead = undefined;
@@ -516,6 +522,23 @@ test("expired job offers are abandoned before either transport is called", async
   assert.equal(result.abandoned, 2);
   assert.ok(deliveries.every(d => d.status === "ABANDONED" && d.nextAttemptAt === null));
   assert.ok(devices.every(d => d.enabled && d.failureCount === 0), "An expired job is not a failed device");
+});
+
+test("a queued offer or job request cannot alert a driver whose document was rejected or expired", async () => {
+  for (const type of ["JOB_OFFER", "JOB_REQUEST"]) {
+    for (const expiryDecision of ["VERIFIED", "REJECTED"]) {
+      reset(); jobOffer(); notifications[0].type = type;
+      await queue.queueNotificationDelivery("n1", "customer");
+      // Review changed after the durable alert was queued but before sending.
+      (driver.user as Row).documents = [{ id: "old-license", kind: "license", uploadedAt: new Date("2020-01-01"),
+        declaredExpiryDate: "2021-01-01", verifiedExpiryDate: "2021-01-01", expiryDecision, expiryReviewedAt: new Date() }];
+      const summary = await queue.flushDeliveries();
+      assert.equal(summary.abandoned, 2);
+      assert.equal(requests.length, 0);
+      assert.ok(deliveries.every(row => row.status === "ABANDONED" && /no longer eligible/.test(String(row.lastError))));
+      assert.ok(devices.every(device => device.enabled && device.failureCount === 0));
+    }
+  }
 });
 
 test("an offer without a usable deadline cannot become a fresh alert", async () => {

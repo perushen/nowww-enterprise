@@ -101,6 +101,8 @@ jobs:
           run_browser scripts/verify-noah-conversation-browser.mjs
           run_browser scripts/verify-noah-recipe-basket-browser.mjs
           run_browser scripts/verify-noah-account-browser.mjs
+          run_browser scripts/verify-document-expiry-browser.mjs
+          run_browser scripts/verify-operations-account-browser.mjs
 
       - name: Onboarding server log on failure
         if: failure()
@@ -152,6 +154,8 @@ jobs:
             coverage/noah-conversation-browser/
             coverage/noah-recipe-basket-browser/
             coverage/noah-account-browser/
+            coverage/document-expiry-browser/
+            coverage/operations-account-browser/
           if-no-files-found: error
 
   database:

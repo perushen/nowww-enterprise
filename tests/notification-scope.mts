@@ -14,7 +14,7 @@ const drivers: Row[] = [
   { userId: "far", currentLat: -26.2, currentLng: 28.05, locationUpdatedAt: new Date(), locationAccuracy: 10 },
   { userId: "stale", currentLat: pickup.lat, currentLng: pickup.lng, locationUpdatedAt: new Date(Date.now() - 100000), locationAccuracy: 10 },
   { userId: "inaccurate", currentLat: pickup.lat, currentLng: pickup.lng, locationUpdatedAt: new Date(), locationAccuracy: 900 },
-];
+].map(driver => ({ ...driver, user: { documents: [] } }));
 let booking: Row;
 function reset(overrides: Row = {}) {
   booking = {

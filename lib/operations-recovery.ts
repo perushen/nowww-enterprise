@@ -2,18 +2,20 @@ import { prisma } from "@/lib/prisma";
 import { expireLapsedOffers, openWave } from "@/lib/dispatch-offers";
 import { dispatchExhausted, pilotConfig } from "@/lib/pilot-config";
 import { expireInventoryReservations } from "@/lib/inventory";
+import { queueDriverDocumentExpiryAlerts } from "@/lib/driver-document-expiry-alerts";
 
 type OperationsResult = {
   offersExpired: number;
   wavesOpened: number;
   paymentRecoveryDeferred: number;
-  errors: Array<"expire_offers" | "inventory_expiry" | "dispatch_deferred" | "dispatch_read" | "dispatch_wave" | "heartbeat">;
+  documentExpiry: Awaited<ReturnType<typeof queueDriverDocumentExpiryAlerts>> | null;
+  errors: Array<"document_expiry" | "expire_offers" | "inventory_expiry" | "dispatch_deferred" | "dispatch_read" | "dispatch_wave" | "heartbeat">;
 };
 
 /** Offer maintenance only. Financial recovery retains its separate worker. */
 export async function runOperationsRecovery(): Promise<OperationsResult> {
   const config = pilotConfig();
-  const result: OperationsResult = { offersExpired: 0, wavesOpened: 0, paymentRecoveryDeferred: 0, errors: [] };
+  const result: OperationsResult = { offersExpired: 0, wavesOpened: 0, paymentRecoveryDeferred: 0, documentExpiry: null, errors: [] };
   const failed = (step: OperationsResult["errors"][number]) => {
     if (!result.errors.includes(step)) result.errors.push(step);
   };
@@ -53,6 +55,8 @@ export async function runOperationsRecovery(): Promise<OperationsResult> {
       } catch { failed("dispatch_wave"); }
     }
   } catch { failed("dispatch_read"); }
+
+  try { result.documentExpiry = await queueDriverDocumentExpiryAlerts(); } catch { failed("document_expiry"); }
 
   try {
     const ranAt = new Date();

@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { requireAdminApi, getAdminSession } from "@/lib/auth/admin";
-import { notifyCustomer } from "@/lib/notifications";
-import type { ApprovalStatus } from "@prisma/client";
+import { notifyCustomer, scheduleNotificationDelivery } from "@/lib/notifications";
+import { ApprovalStatus } from "@prisma/client";
 import { DECLARATION_NOTICE, readDeclarations } from "@/lib/onboarding-declarations";
 import { UPLOAD_NOTICE, readUploads } from "@/lib/onboarding-uploads";
 import { MIN_OVERRIDE_REASON, gateApproval } from "@/lib/onboarding-approval-gate";
+import { DriverDocumentExpiryError, assertDriverDocumentEligibility, evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,10 @@ export const dynamic = "force-dynamic";
 
 const ACTORS = ["MERCHANT", "DRIVER"] as const;
 type Actor = (typeof ACTORS)[number];
+
+class ApprovalDecisionError extends Error {
+  constructor(message: string, readonly status: number, readonly detail?: Record<string, unknown>) { super(message); }
+}
 
 /** Operator verbs mapped to the state they set. */
 const TRANSITIONS: Record<string, ApprovalStatus> = {
@@ -37,11 +42,14 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const statusParam = url.searchParams.get("status");
   const status = statusParam ? (statusParam.toUpperCase() as ApprovalStatus) : null;
+  const driverId = url.searchParams.get("driverId");
+  if (driverId !== null && !/^[a-zA-Z0-9_-]{1,200}$/.test(driverId)) return jsonError("Provide a valid General reference.", 400);
+  if (status && !Object.values(ApprovalStatus).includes(status)) return jsonError("Provide a valid approval status.", 400);
   const where = status ? { approvalStatus: status } : {};
 
   try {
     const [merchants, drivers, counts] = await Promise.all([
-      prisma.vendor.findMany({
+        driverId ? Promise.resolve([]) : prisma.vendor.findMany({
         where,
         take: 100,
         orderBy: { approvalUpdatedAt: "asc" },
@@ -66,8 +74,8 @@ export async function GET(req: Request) {
           _count: { select: { products: true } },
         },
       }),
-      prisma.driver.findMany({
-        where,
+        prisma.driver.findMany({
+        where: { ...where, ...(driverId ? { id: driverId } : {}) },
         take: 100,
         orderBy: { approvalUpdatedAt: "asc" },
         select: {
@@ -78,7 +86,7 @@ export async function GET(req: Request) {
           user: {
             select: {
               name: true, email: true, phone: true, address: true,
-              documents: { select: { kind: true, uploadedAt: true } },
+              documents: { select: expiryDocumentSelect },
             },
           },
         },
@@ -119,8 +127,9 @@ export async function GET(req: Request) {
 
     return jsonOk({
       merchants: merchants.map((m) => withDeclarations(m, "MERCHANT")),
-      drivers: drivers.map((d) => withDeclarations(d, "DRIVER")),
+      drivers: drivers.map((d) => ({ ...withDeclarations(d, "DRIVER"), documentExpiry: evaluateDriverDocumentExpiry(d.user?.documents ?? []) })),
       pending: { merchants: counts[0], drivers: counts[1] },
+      targetedDriverId: driverId,
       // Sent with the data so a screen cannot render the ticks without it.
       declarationNotice: DECLARATION_NOTICE,
       uploadNotice: UPLOAD_NOTICE,
@@ -164,13 +173,12 @@ export async function POST(req: Request) {
   /**
    * An approval needs the documents, or a reason it went ahead without them.
    *
-   * Only `approve` is gated. Reinstating a suspended account restores an
-   * approval that was already made on whatever evidence existed then, and
-   * demanding a fresh upload to lift a suspension would make suspension a
-   * harsher act than it is meant to be.
+   * Upload presence is checked for initial approval. Driver expiry is checked
+   * again inside the driver lock for approval AND reinstatement: a previous
+   * approval cannot make an expired document current.
    */
   let noteToStore: string | null = note || null;
-  if (action === "approve") {
+  if (action === "approve" && actor === "MERCHANT") {
     const applicantUser =
       actor === "MERCHANT"
         ? await prisma.vendor.findUnique({
@@ -222,29 +230,35 @@ export async function POST(req: Request) {
       return jsonOk({ ok: true, actor, id, approvalStatus: next });
     }
 
-    const driver = await prisma.driver.findUnique({ where: { id }, select: { userId: true, status: true } });
-    if (!driver) return jsonError("General not found", 404);
-    // Losing approval must also remove the account from dispatch immediately.
-    const offline = next !== "APPROVED" && driver.status !== "BUSY";
-    await prisma.driver.update({
-      where: { id },
-      data: { ...data, ...(offline ? { status: "OFFLINE" as const } : {}) },
+    const result = await prisma.$transaction(async tx => {
+      // Review, replacement upload, availability and job acceptance serialize
+      // on this row. Re-read canonical document facts only after obtaining it.
+      const locked = await tx.driver.updateMany({ where: { id }, data: { approvalUpdatedAt: data.approvalUpdatedAt } });
+      if (!locked.count) throw new ApprovalDecisionError("General not found", 404);
+      const driver = await tx.driver.findUniqueOrThrow({ where: { id }, select: { userId: true, status: true, user: { select: { documents: { select: expiryDocumentSelect } } } } });
+      let driverNote = noteToStore;
+      if (action === "approve") {
+        const verdict = gateApproval({ uploads: readUploads(driver.user.documents, "DRIVER"), override: body.override === true, note });
+        if (!verdict.allowed) throw new ApprovalDecisionError(verdict.reason, 409, { missingRequired: verdict.missingRequired, requiresOverride: verdict.requiresOverride, minReasonLength: MIN_OVERRIDE_REASON });
+        driverNote = verdict.note;
+      }
+      if (next === "APPROVED") await assertDriverDocumentEligibility(driver.userId, tx);
+      // Preserve active jobs. Expiry/suspension controls admission of new work.
+      const offline = next !== "APPROVED" && driver.status !== "BUSY";
+      await tx.driver.update({ where: { id }, data: { ...data, approvalNote: driverNote, ...(offline ? { status: "OFFLINE" as const } : {}) } });
+      await notifyCustomer({
+        userId: driver.userId,
+        title: next === "APPROVED" ? "General account approved" : `General account ${next.toLowerCase().replace("_", " ")}`,
+        body: next === "APPROVED" ? "Open your General dashboard to check your document and location status before going online." : note || "Open the General app for details.",
+        type: `DRIVER_${next}`, href: "/driver",
+      }, tx);
+      return { ok: true, actor, id, approvalStatus: next, stillOnJob: next !== "APPROVED" && driver.status === "BUSY" };
     });
-    await notifyCustomer({
-      userId: driver.userId,
-      title: next === "APPROVED" ? "General account approved" : `General account ${next.toLowerCase().replace("_", " ")}`,
-      body: next === "APPROVED"
-        ? "You can now go online and receive jobs."
-        : note || "Open the General app for details.",
-      type: `DRIVER_${next}`,
-      href: "/driver",
-    });
-    return jsonOk({
-      ok: true, actor, id, approvalStatus: next,
-      // An account mid-job is not yanked offline; the operator is told instead.
-      stillOnJob: next !== "APPROVED" && driver.status === "BUSY",
-    });
+    scheduleNotificationDelivery();
+    return jsonOk(result);
   } catch (err) {
+    if (err instanceof DriverDocumentExpiryError) return jsonError(err.message, err.status, { documentExpiry: err.summary });
+    if (err instanceof ApprovalDecisionError) return jsonError(err.message, err.status, err.detail);
     return jsonError(getErrorMessage(err, "Approval update failed"), 500);
   }
 }
