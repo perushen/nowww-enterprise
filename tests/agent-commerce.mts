@@ -14,8 +14,12 @@ let priceConfirmed = true;
 const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, priceConfirmed, stockRemaining: null, variantLabel: null, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", approvalStatus: "APPROVED", services: ["GROCERY"], proposalOnly } });
 Object.assign(globalThis, { prisma: {
   product: { findMany: async () => available ? [product()] : [] },
+  // Explicit legacy operating facts; capacity admission itself is proved against PostgreSQL.
+  vendor: { findUnique: async () => ({ ...product().vendor, userId: "merchant-owner", acceptingOrders: true, operatingPolicy: null, operatingRevision: 0 }) },
+  $queryRaw: async () => [{ id: "merchant-owner" }],
   user: { findUnique: async ({where}: {where:{id:string}}) => where.id === "owner" ? {id:"owner",email:"owner@test.invalid",name:"Owner",phone:"1",role:"USER"} : null },
   booking: {
+    count: async () => 0,
     findUnique: async ({where}: {where:{id:string}}) => saved.get(where.id) || null,
     upsert: async ({where,create}: {where:{id:string};create:{id:string;userId:string}}) => { if (!saved.has(where.id)) { writes++; saved.set(where.id,{...create,status:"PENDING"}); } return saved.get(where.id); },
   },

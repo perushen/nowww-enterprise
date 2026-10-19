@@ -1,0 +1,41 @@
+{
+  "observedAt": "2026-10-19T08:25:57.148602+00:00",
+  "source": "https://nowww.co.za/api/health",
+  "db": "up",
+  "mainCommitCheckpoint": "d83a013ee21f0e2354f6c9cba1acfd394172a3a3",
+  "readiness": "BLOCKED",
+  "pilot": {
+    "maxTripKm": 50,
+    "recoverySweep": {
+      "lastRanAt": "2026-10-19T02:30:12.911Z",
+      "minutesAgo": 355,
+      "stalled": true
+    },
+    "operationsSweep": {
+      "lastRanAt": null,
+      "minutesAgo": null,
+      "stalled": true,
+      "errorCount": null,
+      "paymentRecoveryDeferred": null
+    }
+  },
+  "push": {
+    "schedulerStalled": true,
+    "workerLastRanAt": "2026-10-19T02:49:43.920Z",
+    "activeDevices": 0,
+    "pending": 0,
+    "failed": 0
+  },
+  "whatsapp": {
+    "inboundLastAt": "2026-10-17T09:48:46.691Z",
+    "queueHeartbeat": "2026-10-19T08:25:05.015Z"
+  },
+  "workerRunObserved": {
+    "id": 39213075665,
+    "createdAt": "2026-10-19T06:58:52Z",
+    "conclusion": "failure",
+    "url": "https://github.com/perushen/nowww-enterprise/actions/runs/39213075665"
+  },
+  "workersInvoked": false,
+  "hostedMigrationsApplied": false
+}

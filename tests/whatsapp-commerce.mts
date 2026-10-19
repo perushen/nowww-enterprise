@@ -16,7 +16,10 @@ const product = () => ({ id: "bread", name: "Bread", price, priceConfirmed: true
 const db = {
   whatsAppThread: { findUnique: async () => thread },
   product: { findMany: async () => [product()] },
+  vendor: { findUnique: async () => ({ ...product().vendor, userId: "merchant-owner", acceptingOrders: true, operatingPolicy: null, operatingRevision: 0 }) },
+  $queryRaw: async () => [{ id: "merchant-owner" }],
   booking: {
+    count: async () => 0,
     findUnique: async ({ where }: { where: { id: string } }) => bookings.get(where.id) ?? null,
     upsert: async ({ where, create }: { where: { id: string }; create: { id: string; userId: string } & Record<string, unknown> }) => { if (!bookings.has(where.id)) bookings.set(where.id, { ...create, paymentStatus: "UNPAID", status: "PENDING" }); return bookings.get(where.id); },
   },

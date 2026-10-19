@@ -13,6 +13,7 @@ const globals = globalThis as unknown as { prisma?: PrismaClient }, previous = g
 const originalFetch = globalThis.fetch;
 let routeCalls = 0, afterBookingWrite: (() => void | Promise<void>) | undefined;
 let beforeStockRead: (() => Promise<void>) | undefined;
+let beforeOwnerLock: (() => Promise<void>) | undefined;
 const pickup = { address: "Synthetic area pickup", lat: 1.01, lng: 1.01 }, dropoff = { address: "Synthetic area destination", lat: 1.02, lng: 1.02 }, outside = { address: "Synthetic outside coverage", lat: 1.01, lng: 1.035 };
 globalThis.fetch = async (input) => {
   const url = new URL(String(input));
@@ -23,6 +24,12 @@ globalThis.fetch = async (input) => {
 function wrap(client: PrismaClient | Prisma.TransactionClient): Prisma.TransactionClient {
   return new Proxy(client, { get(target, key) {
     const value = Reflect.get(target, key);
+    if (key === "$queryRaw") return async (...args: unknown[]) => {
+      if (Array.isArray(args[0]) && args[0].join("").includes("FOR SHARE OF u") && beforeOwnerLock) {
+        const action = beforeOwnerLock; beforeOwnerLock = undefined; await action();
+      }
+      return value.apply(target, args);
+    };
     if (key === "product") return new Proxy(value, { get(model, operation) {
       const method = Reflect.get(model, operation);
       if (typeof method !== "function") return method;
@@ -68,14 +75,14 @@ before(async () => {
   driverId = (await db.driver.create({ data: { userId: ids[2], approvalStatus: "APPROVED", status: "ONLINE", vehicle: "Synthetic vehicle", rideProduct: "go", currentLat: pickup.lat, currentLng: pickup.lng, locationAccuracy: 5, locationUpdatedAt: new Date() } })).id;
 });
 beforeEach(async () => {
-  afterBookingWrite = undefined; beforeStockRead = undefined; resetRateLimits(); configure(); routeCalls = 0;
+  afterBookingWrite = undefined; beforeStockRead = undefined; beforeOwnerLock = undefined; resetRateLimits(); configure(); routeCalls = 0;
   process.env.STRIPE_SECRET_KEY = "sk_live_synthetic_area_no_provider_calls";
   await db.user.update({ where: { id: ids[1] }, data: { address: pickup } });
   await db.booking.updateMany({ where: { id: { in: bookingIds } }, data: { status: "CANCELLED", driverId: null } });
   await db.driver.update({ where: { id: driverId }, data: { status: "ONLINE", currentLat: pickup.lat, currentLng: pickup.lng, locationUpdatedAt: new Date() } });
 });
 after(async () => {
-  afterBookingWrite = undefined; beforeStockRead = undefined; globalThis.fetch = originalFetch;
+  afterBookingWrite = undefined; beforeStockRead = undefined; beforeOwnerLock = undefined; globalThis.fetch = originalFetch;
   try {
     await db.conversation.deleteMany({ where: { bookingId: { in: bookingIds } } });
     await db.booking.deleteMany({ where: { id: { in: bookingIds } } });
@@ -145,7 +152,10 @@ test("merchant confirmation requires an eligible General inside the approved zon
 });
 test("locked confirmation rereads a merchant pickup moved after the initial lookup", async () => {
   const q = await quote(), id = `noah_${q.id}`; bookingIds.push(id);
-  afterBookingWrite = async () => { await db.user.update({ where: { id: ids[1] }, data: { address: outside } }); };
+  // The profile edit commits after quote preflight and before admission takes
+  // its User SHARE lock. The separate test below proves edits after that lock
+  // wait for commit, rather than making this hook deliberately deadlock.
+  beforeOwnerLock = async () => { await db.user.update({ where: { id: ids[1] }, data: { address: outside } }); };
   await assert.rejects(commerce.confirmQuote(q), /Merchant pickup address changed/);
   assert.equal(await db.booking.findUnique({ where: { id } }), null);
   assert.equal(await db.inventoryReservation.count({ where: { bookingId: id } }), 0);

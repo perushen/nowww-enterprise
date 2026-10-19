@@ -1,5 +1,17 @@
 # Paid-pilot test report
 
+## Current merchant operating-controls continuation — 19 October 2026
+
+Source base `fc1acff460641ddc7611022089f9d6a44c54060f`; the containing commit must match the final application and verification manifests in [current evidence](evidence/merchant-operating-controls/verification-summary.json). Final local build: `ldqbv22dtYuwLAtIwvgMG`, loopback port3033, isolated database `nowww_web_20261025` (the identifier is not an execution date),39 migrations/40 public tables. Hosted migration/authenticated acceptance has not occurred.
+
+Full final unit suite **1,919/1,919** and real PostgreSQL integration **172/172** passed with zero failures/skips and938 application/test/config hashes unchanged. Build, web/mobile types and full ESLint passed. Previously executed217 legacy database assertions and four restore checks remain relevant to unchanged schema/domain/verifier files; they were not rerun after the final catalogue-only error sanitization. Six separate38→39 upgrade checks passed. Both owned upgrade and restore targets were removed.
+
+New coverage tests last-slot concurrency, duplicate confirmation recovery while paused/full, approval/owner/policy changes after quote, full-cohort capacity including unpaid/unresolved refunded obligations, actual cancellation and paid collection completion releasing slots, revision conflicts and audit-failure rollback, private history and direct browser-role RLS denial. No provider outcome is fabricated. Initial fixture, archive-guard and privacy red failures remain disclosed in the packet; production protections and assertions were retained.
+
+Final corrected-build browser verification passed **229 controlled web groups**, including32 merchant/operator component, eight compiled merchant and20 storefront operating-state groups; **26 native-source component groups** and **two actual local Next→Prisma groups** also passed. All18 root regression invocations exitedzero. Individual reports and log hashes are in the current packet. Screens cover320/390/430/1280px in light/dark, uncertain-update read recovery and account/target switching. The actual protected admin route returned503 with unavailable authentication; component screenshots do not establish hosted operator access. Review the [new preview](previews/merchant-operating-controls/README.md).
+
+## Previous paid-pilot increment — retained historical evidence
+
 Run date:19 October 2026 UTC. Source base `1f83006`, candidate branch `codex/paid-pilot-experience`. Exact candidate source hashes, build ID, commands, counts and limits are recorded in `evidence/paid-pilot/verification-summary.json`. Candidate counts below come from the frozen-source run, not a sum of focused checks.
 
 Final candidate build: `jk_2Owv2KmcdCv4vO9peY`. All checks below completed successfully on the recorded source; exact application/test hashes remained unchanged through verification.

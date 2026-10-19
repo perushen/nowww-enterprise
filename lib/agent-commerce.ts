@@ -11,6 +11,7 @@ import { storefrontBrandName } from "@/lib/storefront-identity";
 import { pilotMerchantVisible, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
 import { assertTransportServiceArea } from "@/lib/service-area";
 import { ValidationError } from "@/lib/validate";
+import { assertMerchantOperatingAdmission, MerchantOperatingError, readMerchantOperatingState } from "@/lib/merchant-operating-store";
 
 /**
  * A message this module wrote for the customer to read.
@@ -142,9 +143,18 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
     assertCommerceDeliveryArea(pickup, destination, testMode);
     const route = await roadRoute(pickup,destination);
     const deliveryCents = transportFare(route,"go","DELIVERY");
+    await assertCommerceOperatingQuote(first.vendorId, totalCents + deliveryCents);
     return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode,items,totalCents:totalCents+deliveryCents};
   }
+  await assertCommerceOperatingQuote(first.vendorId, totalCents);
   return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
+}
+/** A quote reserves neither capacity nor stock; confirmation rechecks under the merchant lock. */
+async function assertCommerceOperatingQuote(vendorId: string, totalCents: number) {
+  try {
+    const state = await readMerchantOperatingState(vendorId, prisma, { totalCents });
+    if (!state.evaluation.canAcceptNewOrders) throw new CommerceError(state.evaluation.reason || "This merchant cannot accept new orders right now.");
+  } catch (error) { if (error instanceof MerchantOperatingError) throw new CommerceError(error.message); throw error; }
 }
 function assertCommerceDeliveryArea(pickup: unknown, dropoff: unknown, testMode: boolean) {
   try { assertTransportServiceArea({ pickup, dropoff, testMode }); }
@@ -212,6 +222,35 @@ export async function confirmQuote(quote: CommerceQuote) {
   // A checkout must never see a booking whose immutable basket failed to save.
   // Commit both together so a network/database failure can be safely retried.
   const booking = await prisma.$transaction(async tx => {
+    // Merchant profile edits lock User then Vendor. Use that order for every
+    // new commitment, including collection, and serialize capacity admission
+    // before creating a booking. Never upgrade a shared Vendor lock: two
+    // simultaneous confirmations could otherwise deadlock on that upgrade.
+    const lockedOwners = await tx.$queryRaw<Array<{ id: string }>>`SELECT u."id" FROM "User" u JOIN "Vendor" v ON v."userId" = u."id" WHERE v."id" = ${quote.vendorId} FOR SHARE OF u`;
+    await tx.$queryRaw`SELECT "id" FROM "Vendor" WHERE "id" = ${quote.vendorId} FOR UPDATE`;
+    // Another confirmation may have won while we waited for this merchant.
+    // Recover its exact owned obligation before testing pause/hours/capacity.
+    const committed = await tx.booking.findUnique({ where: { id } });
+    if (committed) {
+      if (committed.userId !== quote.userId) throw new CommerceError("Order unavailable");
+      if (["CANCELLED", "COMPLETED"].includes(committed.status)) throw new CommerceError("Order is closed");
+      return committed;
+    }
+    const currentMerchant = await tx.vendor.findUnique({ where: { id: quote.vendorId }, select: { userId: true, approvalStatus: true, proposalOnly: true, services: true } });
+    if (!currentMerchant || currentMerchant.approvalStatus !== "APPROVED" || !pilotMerchantVisible(quote.vendorId)) throw new CommerceError("This merchant cannot accept this order right now. Review your basket or try again later.");
+    if (!currentMerchant.services.includes(quote.type)) throw new CommerceError("The merchant no longer supports this product service. Review your basket again.");
+    if (lockedOwners.length !== 1 || currentMerchant.userId !== lockedOwners[0].id) throw new CommerceError("Merchant account changed. Review a new quote before ordering.");
+    if (currentMerchant.proposalOnly) throw new CommerceError(PILOT_PROPOSAL_NO_ORDERS);
+    try { await assertMerchantOperatingAdmission(quote.vendorId, tx, { totalCents: quote.totalCents, lock: false }); }
+    catch (error) { if (error instanceof MerchantOperatingError) throw new CommerceError(error.message); throw error; }
+    if (quote.fulfillment === "delivery") {
+      // The User share lock holds the merchant's pickup stable through commit.
+      const { validPlace } = await import("@/lib/transport");
+      const merchant = await tx.vendor.findUnique({ where: { id: quote.vendorId }, include: { user: { select: { address: true } } } });
+      const pickup = merchant?.user.address;
+      if (!validPlace(pickup) || !validPlace(quote.pickup) || pickup.address !== quote.pickup.address || pickup.lat !== quote.pickup.lat || pickup.lng !== quote.pickup.lng) throw new CommerceError("Merchant pickup address changed. Request a new quote.");
+      assertCommerceDeliveryArea(pickup, quote.dropoff, quote.testMode === true);
+    }
     const booking = await tx.booking.upsert({
       where: { id }, update: {}, create: {
         id, userId: quote.userId, type: quote.type, total: quote.totalCents / 100, totalCents: quote.totalCents, currency: "zar",
@@ -222,21 +261,9 @@ export async function confirmQuote(quote: CommerceQuote) {
     });
     if (booking.userId !== quote.userId) throw new CommerceError("Order unavailable");
     if (["CANCELLED", "COMPLETED"].includes(booking.status)) throw new CommerceError("Order is closed");
-    if (quote.fulfillment === "delivery") {
-      // The upsert holds this order's row lock. Recheck the current delivery
-      // facts before stock/line snapshots commit, rather than trusting the
-      // pre-transaction lookup or a previously valid signed quote.
-      // Merchant profile edits lock User then Vendor: retain that order and
-      // hold the pin stable until this order commits. Merely rereading an
-      // unlocked address would still permit a move just after the check.
-      await tx.$queryRaw`SELECT u."id" FROM "User" u JOIN "Vendor" v ON v."userId" = u."id" WHERE v."id" = ${quote.vendorId} FOR SHARE OF u`;
-      await tx.$queryRaw`SELECT "id" FROM "Vendor" WHERE "id" = ${quote.vendorId} FOR SHARE`;
-      const { validPlace } = await import("@/lib/transport");
-      const merchant = await tx.vendor.findUnique({ where: { id: quote.vendorId }, include: { user: { select: { address: true } } } });
-      const pickup = merchant?.user.address;
-      if (!validPlace(pickup) || !validPlace(quote.pickup) || pickup.address !== quote.pickup.address || pickup.lat !== quote.pickup.lat || pickup.lng !== quote.pickup.lng) throw new CommerceError("Merchant pickup address changed. Request a new quote.");
-      assertCommerceDeliveryArea(pickup, quote.dropoff, quote.testMode === true);
-    }
+    // Service-area configuration can change independently of database locks.
+    // Retain the final guard after persistence starts, before stock/snapshots.
+    if (quote.fulfillment === "delivery") assertCommerceDeliveryArea(quote.pickup, quote.dropoff, quote.testMode === true);
     try { await reserveInventory(id, quote.items, tx, { vendorId: quote.vendorId, type: quote.type }); }
     catch (error) { if (error instanceof InventoryError) throw new CommerceError(error.message); throw error; }
     // Immutable snapshot of what was approved. skipDuplicates makes a concurrent

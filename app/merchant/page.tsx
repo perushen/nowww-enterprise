@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { useSession, apiFetch } from "@/lib/store";
 import { ConfirmPrices } from "@/components/merchant/confirm-prices";
+import { MerchantOperatingControls } from "@/components/merchant/operating-controls";
 import { MerchantPayouts } from "@/components/merchant/payouts";
 import { ArrivalAlerts, useArrivalChime } from "@/components/portal/arrival-alerts";
 import { MERCHANT_CATEGORIES, MAX_DESCRIPTION } from "@/lib/merchant-validation";
@@ -385,6 +386,7 @@ function MerchantDashboard() {
           <textarea id="reject-order-reason" aria-describedby="reject-order-help" className="w-full rounded-lg border border-foreground/10 bg-background/40 p-3" minLength={10} maxLength={1000} required disabled={busy} value={rejectionReason} onChange={event => setRejectionReason(event.target.value)} />
           <div className="flex gap-2"><Button type="submit" disabled={busy || rejectionReason.trim().length < 10}>Reject order & request refund</Button><Button type="button" variant="outline" disabled={busy} onClick={() => { setRejectingId(null); setRejectionReason(""); }}>Keep order</Button></div>
         </form>}
+        <MerchantOperatingControls />
         {metrics && (
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <div className="card-surface p-4 text-center">

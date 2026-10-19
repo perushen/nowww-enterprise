@@ -1,0 +1,50 @@
+{
+  "recordedAt": "2026-10-19T08:19:02.411783+00:00",
+  "base": "fc1acff460641ddc7611022089f9d6a44c54060f",
+  "scope": "merchant operating controls core: policy validation/evaluation, shared intake counts, authenticated owner pause and operator policy review, revision CAS/private audit",
+  "checks": {
+    "pureUnit": {
+      "passed": 17,
+      "failed": 0,
+      "log": "merchant-policy-unit-final.log"
+    },
+    "scopedLint": {
+      "exitCode": 0,
+      "log": "merchant-policy-lint-final.log"
+    },
+    "webTypecheck": {
+      "exitCode": 0,
+      "log": "merchant-policy-types-current.log"
+    },
+    "diffCheck": {
+      "exitCode": 0
+    },
+    "migrationSchemaVerification": "39|40|0|0",
+    "ownedDatabaseRemainingCount": "0"
+  },
+  "sourceHashes": {
+    "prisma/schema.prisma": "2a6f140da66f95652d13d9eb2cf2b9897eed65eba25b645bdc529224cbb87bdc",
+    "prisma/migrations/20261019_merchant_operating_controls/migration.sql": "3ee16aaa48e8db76de854739fe0cbd9b85b5ea5e23900ad3aae6c08b1579cf03",
+    "lib/merchant-operating-policy.ts": "47de9e66dcae0353961ecea3b8d37ea244fd0b4bd238e863a55b7e2df947c127",
+    "lib/merchant-operating-store.ts": "66e25800654764d46797d5a9321f18295c068c04d1443f6afce3291f791f12e2",
+    "app/api/vendors/operations/route.ts": "bfb930bb118a7cbbd4d133d645d74cec991b3751bcbd45718c3b5ea3a7c25a67",
+    "app/api/admin/merchant-operations/route.ts": "c536d52aa77b2eedb9861a6f1b45fce647a6d2834e1e27ea8a079eab0443580a",
+    "tests/merchant-operating-policy.mts": "6df27d4a5f133ebd4d90f63286e34ff1da27368f21ef606095ea5a27f9bcdc92"
+  },
+  "semantics": [
+    "Legacy rows default acceptingOrders true with null policy; missing policy is UNKNOWN and compatibility admits only with strict flag off.",
+    "Any configured malformed policy or invalid required-flag string fails closed.",
+    "All seven SAST weekdays explicit; intervals opening-inclusive/closing-exclusive; overnight split at local midnight; recurring SA holidays closed without dated override.",
+    "All nonterminal merchant bookings count toward capacity, including unpaid/refunded; no arbitrary recent-row sample or auto-cleared uncertain hold.",
+    "Merchant mutation can only pause/resume resolved own store, with revision and reason; approval/proposal/live state unchanged.",
+    "Operator-only policy approval/clear plus private same-transaction audit; targeted operator history maximum10 summaries, never returned to merchant/public."
+  ],
+  "limitations": [
+    "No actual merchant hours, limits, policy values, operating zone or commercial agreement chosen.",
+    "Core source/type/unit evidence does not establish hosted/paid/device acceptance.",
+    "Independent API/PostgreSQL/browser/full candidate checks belong to root QA and remain separate."
+  ],
+  "failureHistory": [
+    "Initial web tsc caught one concurrently incomplete QA authorization fixture self-reference. No owned implementation errors; current whole-candidate tsc passed. Initial log retained merchant-policy-types-initial.log."
+  ]
+}

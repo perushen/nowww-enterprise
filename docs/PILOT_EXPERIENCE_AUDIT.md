@@ -1,5 +1,15 @@
 # Pilot experience audit — 19 October 2026
 
+## Merchant operating-controls continuation
+
+Current baseline is `fc1acff`, compiled build `jk_2Owv2KmcdCv4vO9peY`; final controls build is `ldqbv22dtYuwLAtIwvgMG`. [Before/after preview](previews/merchant-operating-controls/README.md) and [current packet](evidence/merchant-operating-controls/verification-summary.json) distinguish compiled merchant screens from operator source-component captures. All people and operating values are synthetic, not an agreed FreshStop policy.
+
+At390px the existing paid-order action remains at documentY542, before the new controls atY642 and metrics atY1585. It stays enabled while new orders are paused. Thirty-two component and eight compiled groups passed both themes and320/390/430/1280 widths, including explicit read recovery after an uncertain mutation, stale revisions, role/target changes and refusal to fabricate availability on malformed reads. No automatic mutation retry is sent. Public storefront checks separately cover known closed/capacity states and explicitly unverified legacy policy.
+
+Approval, policy and accepting-orders remain separate. A merchant cannot approve itself or change operator policy. No invented hours, capacity or live provider badges were inserted to make the demo look complete. Real-phone/screen-reader acceptance, actual hosted operator authentication and full official-channel/payment story remain open.
+
+## Previous increment — historical baseline and measured corrections
+
 Fresh baseline: application commit `1f83006`, production local Next build `n75PClLzyMyJRTplXBo6I`, loopback port 3030. Browser captures are from this build, not historical screenshots. The application worktree has subsequent engineering edits; those edits were not compiled into these baseline screens.
 
 ## Evidence boundaries

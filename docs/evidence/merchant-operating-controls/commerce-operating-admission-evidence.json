@@ -1,0 +1,35 @@
+{
+  "generatedAt": "2026-10-19T08:15:26.113489+00:00",
+  "cwd": "/workspace/nowww-noah-concierge",
+  "baseCommit": "fc1acff",
+  "branch": "codex/merchant-operating-controls",
+  "sourceFiles": {
+    "lib/agent-commerce.ts": "15bcfa040fa79f60f23fe4d58ae5514cd0b772824024c485e3e2667597981b72",
+    "tests/commerce-operating-admission.mts": "4d6ca6944572ec6fc9bc341a8844ca5e4961dbd2b277b2523ac8bc788775da8b"
+  },
+  "changes": [
+    "Nonbinding quote checks fresh merchant policy after goods and delivery fee calculation",
+    "New commitment transaction locks User SHARE then Vendor UPDATE before booking upsert",
+    "Capture locked owner and reject rebind before acquiring any new owner lock",
+    "Recover exact owned nonterminal existing obligation before new-admission checks",
+    "Fresh merchant approval/proposal/service plus full-total/capacity admission inside transaction",
+    "Existing inventory reservations, immutable lines and booking event remain in same atomic transaction",
+    "Delivery service-area guard retained after upsert before stock/snapshots for independent configuration changes"
+  ],
+  "tests": {
+    "focusedUnit": {
+      "pass": 10,
+      "fail": 0,
+      "skip": 0,
+      "command": "node --import tsx --test tests/commerce-operating-admission.mts",
+      "log": "commerce-operating-admission.log"
+    },
+    "scopedEslint": "PASS",
+    "gitDiffCheck": "PASS"
+  },
+  "limitations": [
+    "No database writer used by this agent",
+    "Full-cohort simultaneous PostgreSQL capacity and lifecycle release tests assigned to independent QA",
+    "No merchant hours, limits, agreements, payment settings or provider values chosen or activated"
+  ]
+}

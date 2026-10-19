@@ -1,0 +1,62 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "expectedChecks": 10,
+  "complete": true,
+  "results": [
+    {
+      "test": "Operations and expiry queue retain theme, readable text and responsive layout",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "Operations and expiry queue retain theme, readable text and responsive layout",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "Account remount clears previous data; late A cannot overwrite B; changed role retires pending C and reauthorizes; server-authorized legacy USER operator works; sign-out clears all",
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "Background 401 and 403 immediately clear report even with empty non-JSON responses; authorized recovery reloads it",
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "Background failure is visible with stale-data notice; explicit refresh recovers same-owner report",
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "Operations and expiry queue retain theme, readable text and responsive layout",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "Operations and expiry queue retain theme, readable text and responsive layout",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "Account remount clears previous data; late A cannot overwrite B; changed role retires pending C and reauthorizes; server-authorized legacy USER operator works; sign-out clears all",
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "Background 401 and 403 immediately clear report even with empty non-JSON responses; authorized recovery reloads it",
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "Background failure is visible with stale-data notice; explicit refresh recovers same-owner report",
+      "theme": "dark",
+      "passed": true
+    }
+  ]
+}

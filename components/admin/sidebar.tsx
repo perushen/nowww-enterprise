@@ -37,6 +37,7 @@ const nav = [
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/audit", label: "Audit", icon: ScrollText },
   { href: "/admin/vendors", label: "Merchants", icon: Store },
+  { href: "/admin/merchant-operations", label: "Store availability", icon: Store },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/milestones", label: "Milestones", icon: Flag },
   /** TEMP: public brief (no admin lock) - remove when archived */

@@ -23,8 +23,8 @@ Object.assign(globalThis, { prisma: {
     productQueries.push(args);
     return products.filter(product => !args.where.id || args.where.id.in.includes(product.id));
   } },
-  vendor: { findMany: async (args: typeof vendorQueries[number]) => { vendorQueries.push(args); return merchants; } },
-  booking: { findUnique: async () => null },
+  vendor: { findUnique: async ({ where }: { where: { id: string } }) => { const vendor = merchants.find(m => m.id === where.id); return vendor ? { ...vendor, acceptingOrders: true, operatingPolicy: null, operatingRevision: 0 } : null; }, findMany: async (args: typeof vendorQueries[number]) => { vendorQueries.push(args); return merchants; } },
+  booking: { findUnique: async () => null, count: async () => 0 },
 } });
 const commerce = await import("../lib/agent-commerce");
 const catalog = await import("../app/api/vendors/catalog/route");

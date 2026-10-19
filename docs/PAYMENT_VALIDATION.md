@@ -4,7 +4,7 @@
 
 | Method | Account / method | Authentic sandbox | Supported physical device | Authorized live canary / settlement |
 | --- | --- | --- | --- | --- |
-|Card|Payfast not applied; funds flow unconfirmed|UNVERIFIED|UNVERIFIED|NOT AUTHORIZED / UNVERIFIED|
+|Card|Payfast registered; activation, verification and funds flow unconfirmed|UNVERIFIED|UNVERIFIED|NOT AUTHORIZED / UNVERIFIED|
 |Apple Pay|Provider/domain enablement unconfirmed|UNVERIFIED|iPhone/Safari acceptance unverified|NOT AUTHORIZED / UNVERIFIED|
 |Google Pay|Provider/domain enablement unconfirmed|UNVERIFIED|Android/Chrome acceptance unverified|NOT AUTHORIZED / UNVERIFIED|
 |Crypto|Approved processor/partner API not selected|UNVERIFIED|Same-phone checkout/deep link + supported wallet unverified|NOT AUTHORIZED / UNVERIFIED|

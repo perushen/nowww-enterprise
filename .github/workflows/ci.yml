@@ -108,6 +108,9 @@ jobs:
           PILOT_EXPERIENCE_OUTPUT=candidate PILOT_EXPERIENCE_RECOVERY_ONLY=1 run_browser scripts/verify-pilot-experience-browser.mjs
           PILOT_EXPERIENCE_OUTPUT=candidate PILOT_EXPERIENCE_POLISH_ONLY=1 run_browser scripts/verify-pilot-experience-browser.mjs
           PILOT_EXPERIENCE_OUTPUT=candidate PILOT_EXPERIENCE_COMPILED_ORDER_ONLY=1 run_browser scripts/verify-pilot-experience-browser.mjs
+          run_browser scripts/verify-merchant-operating-browser.mjs
+          MERCHANT_OPERATING_COMPILED_ONLY=1 run_browser scripts/verify-merchant-operating-browser.mjs
+          run_browser scripts/verify-merchant-operating-storefront-browser.mjs
 
       - name: Onboarding server log on failure
         if: failure()
@@ -164,6 +167,8 @@ jobs:
             coverage/checkout-recovery-browser/
             coverage/admin-worker-health-browser/
             coverage/pilot-experience-candidate-browser/
+            coverage/merchant-operating-browser/
+            coverage/merchant-operating-storefront-browser/
           if-no-files-found: error
 
   database:

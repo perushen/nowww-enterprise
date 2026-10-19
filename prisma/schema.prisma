@@ -65,6 +65,12 @@ model Vendor {
   /// False until a person has confirmed the pickup point is the shop door.
   /// A geocode nobody has stood at is a guess, however precise it looks.
   pickupVerified    Boolean        @default(false)
+  /// Legacy-compatible intake switch; existing obligations are never cancelled by it.
+  acceptingOrders   Boolean        @default(true)
+  /// Operator-approved hours and intake limits; null is explicitly unverified.
+  operatingPolicy   Json?
+  operatingRevision Int           @default(0)
+  operatingAudits   MerchantOperatingAudit[]
   /// The brand's own published logo, referenced rather than copied.
   logoUrl           String?
   /// True when the logo is published in white and needs a dark tile.
@@ -76,6 +82,23 @@ model Vendor {
   @@index([approvalStatus])
   @@index([proposalOnly])
   @@index([featured])
+}
+
+/// Server-managed append-only settings decisions, private to authorized operators.
+model MerchantOperatingAudit {
+  id String @id @default(cuid())
+  vendorId String
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  actorId String
+  actorRole String
+  reason String
+  revision Int
+  previous Json
+  next Json
+  at DateTime @default(now())
+
+  @@unique([vendorId, revision])
+  @@index([at])
 }
 
 model Product {

@@ -1,0 +1,128 @@
+[
+  {
+    "script": "verify-onboarding-browser.mjs",
+    "startedAt": "2026-10-19T08:37:54.350525+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-onboarding-browser.mjs.log",
+    "logSha256": "5810ab377398fc2e21b564944f68186b5aeef0591fcfe05b3801403602e5090f"
+  },
+  {
+    "script": "verify-storefront-browser.mjs",
+    "startedAt": "2026-10-19T08:38:17.796521+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-storefront-browser.mjs.log",
+    "logSha256": "aae3e80923a4e6f8b0574a6c834ef8830c6be6a1d0671ca7783cf02a1cdbd82c"
+  },
+  {
+    "script": "verify-pilot-browser.mjs",
+    "startedAt": "2026-10-19T08:38:54.925122+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-pilot-browser.mjs.log",
+    "logSha256": "1c974e5bb7443ed9e2b32c408a345cbb4c4dea61024409479bc2e24ee1b185a0"
+  },
+  {
+    "script": "verify-chat-recovery-browser.mjs",
+    "startedAt": "2026-10-19T08:41:46.835412+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-chat-recovery-browser.mjs.log",
+    "logSha256": "fc8066ad5730845fa39ac0497106f9d86d2e3fed276ee6d4c9d6d5683e5f72b6"
+  },
+  {
+    "script": "verify-noah-support-browser.mjs",
+    "startedAt": "2026-10-19T08:41:51.260935+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-noah-support-browser.mjs.log",
+    "logSha256": "f508e3407ae365f30ea837e69d42518398e601c126f2385ca11f3931895b43a9"
+  },
+  {
+    "script": "verify-transport-recovery-browser.mjs",
+    "startedAt": "2026-10-19T08:41:57.004512+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-transport-recovery-browser.mjs.log",
+    "logSha256": "8f15cbc6de0d2c57816e8df7f8656445cd8d04291c1411e5393814cb0c13ca4c"
+  },
+  {
+    "script": "verify-web-completion-browser.mjs",
+    "startedAt": "2026-10-19T08:42:06.739726+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-web-completion-browser.mjs.log",
+    "logSha256": "f8a45770555d8f02adff80ae11874f8408144714fc26b22e0e93d65ecb40804b"
+  },
+  {
+    "script": "verify-noah-conversation-browser.mjs",
+    "startedAt": "2026-10-19T08:42:34.315229+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-noah-conversation-browser.mjs.log",
+    "logSha256": "6a07b18692b90509c167eb409dec56de70536d5e8d854697c5904e8b2454d950"
+  },
+  {
+    "script": "verify-noah-recipe-basket-browser.mjs",
+    "startedAt": "2026-10-19T08:42:58.856751+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-noah-recipe-basket-browser.mjs.log",
+    "logSha256": "97b4a346e126e43fa73f2d8dad95d1e9bb83705a5f6e2a851887333b8b432e3f"
+  },
+  {
+    "script": "verify-noah-account-browser.mjs",
+    "startedAt": "2026-10-19T08:43:06.651047+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-noah-account-browser.mjs.log",
+    "logSha256": "762c3e677a692aca9cc1a5cab20815d36479d5a863c289a1d86708f4a064c66c"
+  },
+  {
+    "script": "verify-document-expiry-browser.mjs",
+    "startedAt": "2026-10-19T08:43:15.420560+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-document-expiry-browser.mjs.log",
+    "logSha256": "7a332985394d2dcedc16002da0f9a0dcd977137d809a5e8c0b45a88e419612fe"
+  },
+  {
+    "script": "verify-operations-account-browser.mjs",
+    "startedAt": "2026-10-19T08:44:14.111476+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-operations-account-browser.mjs.log",
+    "logSha256": "36f51004f162c406c980c351d3847ccc9246b0609ee97d3cbe78b45efd9ea0cd"
+  },
+  {
+    "script": "verify-checkout-recovery-browser.mjs",
+    "startedAt": "2026-10-19T08:44:19.800491+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-checkout-recovery-browser.mjs.log",
+    "logSha256": "79e10952e6076bc2518e99cfd0133d42f3755dcaaeaf40c2ab226ac99ef5e166"
+  },
+  {
+    "script": "verify-admin-worker-health-browser.mjs",
+    "startedAt": "2026-10-19T08:44:28.649707+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-admin-worker-health-browser.mjs.log",
+    "logSha256": "16d976281d8308c9f89063281f0754c1a1ea28011f8f39e6963837832258b5b9"
+  },
+  {
+    "script": "verify-merchant-operating-storefront-browser.mjs",
+    "startedAt": "2026-10-19T08:44:32.531475+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/verify-merchant-operating-storefront-browser.mjs.log",
+    "logSha256": "c03047b9b28035d20ef47e41204d5af30d4be73638d557e1d50d96e6bfe5b8c1"
+  },
+  {
+    "script": "verify-pilot-experience-browser.mjs",
+    "mode": "RECOVERY_ONLY",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/pilot-experience-RECOVERY_ONLY.log",
+    "logSha256": "710654ac5f39c65f360e9ca87227f3442b3b73245e6f77d4d404f507b868ed17"
+  },
+  {
+    "script": "verify-pilot-experience-browser.mjs",
+    "mode": "POLISH_ONLY",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/pilot-experience-POLISH_ONLY.log",
+    "logSha256": "258dc3b279e3fe88076bd54c32a0acdea106f8c1f57ef43f42065fc59b7aed31"
+  },
+  {
+    "script": "verify-pilot-experience-browser.mjs",
+    "mode": "COMPILED_ORDER_ONLY",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/merchant-controls/post-sanitization-browsers/pilot-experience-COMPILED_ORDER_ONLY.log",
+    "logSha256": "a9beda2b4ad722ae1b7a0066c82ee5e00446a77dc9b43e0c2bb3c486ddf7f491"
+  }
+]

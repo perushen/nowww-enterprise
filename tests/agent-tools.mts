@@ -62,7 +62,7 @@ function reset() {
     available: true, servedHot: false, priceConfirmed: true,
     vendor: {
       id: "store", businessName: "Umhlanga Fresh", approvalStatus: "APPROVED",
-      services: ["GROCERY"], proposalOnly: false,
+      services: ["GROCERY"], proposalOnly: false, acceptingOrders: true, operatingPolicy: null, operatingRevision: 0,
       user: { address: { address: SECRET_ADDRESS, lat: -29.72, lng: 31.08 } },
     },
   }];

@@ -1,3 +1,5 @@
+Current merchant-controls continuation: `/merchant` and `/admin/merchant-operations` add web operating controls with schema39; native merchant screens have not been given these controls. Payfast registration succeeded; provider verification and actual phone acceptance remain unconfirmed. See [current operations](PILOT_OPERATIONS.md) and [readiness](PILOT_RELEASE_READINESS.md). Older APK/test evidence below is historical.
+
 # Web completion: mobile handoff
 
 Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
