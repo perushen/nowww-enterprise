@@ -1,19 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { apiFetch } from "@/lib/store";
+import { apiFetch, useSession } from "@/lib/store";
 import { ageInWords } from "@/components/admin/labels";
-
-/** The shape app/api/admin/_lib/system-health.ts returns. */
-export type SystemHealth = {
-  sweep: { configured: boolean; lastRanAt: string | null; minutesAgo: number | null; stalled: boolean; unreadable: boolean };
-  push: {
-    pending: number; failed: number; abandoned: number; oldestDueAgeSeconds: number | null;
-    workerStalled: boolean; webPushConfigured: boolean; activeDevices: number;
-  } | null;
-  webhook: { provider: string; lastAt: string | null; measured: boolean };
-};
+import type { SystemHealth, WorkerReceipt } from "@/app/api/admin/_lib/system-health";
+export type { SystemHealth } from "@/app/api/admin/_lib/system-health";
 
 type Tone = "ok" | "warn" | "bad";
 
@@ -44,6 +36,20 @@ function since(iso: string | null, now: number) {
   return ageInWords(Math.round((now - new Date(iso).getTime()) / 1000));
 }
 
+export function describeWorker(receipt: (WorkerReceipt & { paymentRecoveryDeferred?: number | null }) | undefined, kind: "operations" | "push", now = Date.now()): { tone: Tone; headline: string; detail: string } {
+  const deferred = kind === "operations" && (receipt?.paymentRecoveryDeferred ?? 0) > 0 ? ` ${receipt!.paymentRecoveryDeferred} job${receipt!.paymentRecoveryDeferred === 1 ? "" : "s"} deferred to financial recovery.` : "";
+  const purpose = kind === "operations"
+    ? `Nonfinancial maintenance: offers, dispatch, stock holds and document reminders. It does not run refunds or payouts.${deferred}`
+    : "Scheduler execution only. A receipt does not prove provider acceptance or device delivery.";
+  if (!receipt || receipt.unreadable) return { tone: "warn", headline: "Receipt unavailable", detail: `Worker health is unknown. ${purpose}` };
+  if (receipt.invalidTimestamp) return { tone: "bad", headline: "Invalid receipt time", detail: `Check the worker clock and receipt. ${purpose}` };
+  if (!receipt.lastRanAt) return { tone: "bad", headline: "No receipt recorded", detail: `No scheduler execution receipt is available. ${purpose}` };
+  const ago = since(receipt.lastRanAt, now);
+  if (receipt.stalled) return { tone: "bad", headline: `Last ran ${ago} ago — stalled`, detail: `No receipt within 15 minutes. ${purpose}` };
+  if (receipt.errorCount !== null && receipt.errorCount > 0) return { tone: "bad", headline: `Last run: ${receipt.errorCount} failure${receipt.errorCount === 1 ? "" : "s"}`, detail: `Receipt ${ago} ago; inspect worker failures. ${purpose}` };
+  return { tone: receipt.errorCount === null ? "warn" : "ok", headline: `Last ran ${ago} ago`, detail: `${receipt.errorCount === null ? "Run failure count is unknown. " : ""}${purpose}` };
+}
+
 export function describeSweep(sweep: SystemHealth["sweep"], now = Date.now()): { tone: Tone; headline: string; detail: string } {
   if (sweep.unreadable) {
     return {
@@ -52,6 +58,7 @@ export function describeSweep(sweep: SystemHealth["sweep"], now = Date.now()): {
       detail: "The OpsHeartbeat table is missing or unreachable — usually migrations not applied.",
     };
   }
+  if (sweep.invalidTimestamp) return { tone: "bad", headline: "Invalid receipt time", detail: "Check the financial recovery worker clock and receipt before relying on automatic recovery." };
   if (!sweep.lastRanAt) {
     return {
       tone: "bad",
@@ -70,19 +77,23 @@ export function describeSweep(sweep: SystemHealth["sweep"], now = Date.now()): {
   return { tone: "ok", headline: `Last ran ${ago} ago`, detail: "Recovers lapsed offers, stuck dispatch and failed refunds." };
 }
 
-export function describePush(push: SystemHealth["push"]): { tone: Tone; headline: string; detail: string } {
+export function describePush(push: SystemHealth["push"], scheduler?: WorkerReceipt): { tone: Tone; headline: string; detail: string } {
   if (!push) return { tone: "warn", headline: "Unknown", detail: "The push queue could not be read." };
   const waiting = push.pending + push.failed;
   const headline = waiting === 0 ? "Queue empty" : `${waiting} waiting${push.oldestDueAgeSeconds != null ? ` · oldest due ${ageInWords(push.oldestDueAgeSeconds)}` : ""}`;
+  const schedulerUnknown = !scheduler || scheduler.unreadable;
+  const schedulerBad = !!scheduler && !scheduler.unreadable && (scheduler.stalled || scheduler.invalidTimestamp || (scheduler.errorCount ?? 0) > 0);
   const notes = [
-    push.workerStalled ? "The push worker is not running — nobody is being notified on their phone." : null,
+    push.workerStalled || schedulerBad ? `${headline}. Scheduler receipt or queue needs attention; delivery is unverified.` : null,
+    schedulerUnknown ? "Scheduler receipt is unavailable; an empty queue does not prove it is running." : null,
     push.abandoned > 0 ? `${push.abandoned} abandoned.` : null,
-    push.webPushConfigured ? null : "Browser push is off (no VAPID keys): only an open tab sees an alert.",
+    push.webPushConfigured ? null : "Browser push is not configured; use the in-app inbox.",
     `${push.activeDevices} device${push.activeDevices === 1 ? "" : "s"} registered.`,
+    "Queue counts do not prove provider acceptance or device delivery.",
   ].filter(Boolean);
   return {
-    tone: push.workerStalled ? "bad" : !push.webPushConfigured || push.abandoned > 0 ? "warn" : "ok",
-    headline,
+    tone: push.workerStalled || schedulerBad ? "bad" : schedulerUnknown || !push.webPushConfigured || push.abandoned > 0 ? "warn" : "ok",
+    headline: schedulerBad ? "Scheduler needs attention" : push.workerStalled ? "Delivery queue delayed" : headline,
     detail: notes.join(" "),
   };
 }
@@ -109,7 +120,9 @@ export function SystemHealthStrip({ health, checkedAt }: { health: SystemHealth;
   // Ages are measured from when the server answered, so a re-render cannot drift them.
   const now = new Date(checkedAt).getTime();
   const sweep = describeSweep(health.sweep, now);
-  const push = describePush(health.push);
+  const operations = describeWorker(health.operations, "operations", now);
+  const pushScheduler = describeWorker(health.pushScheduler, "push", now);
+  const push = describePush(health.push, health.pushScheduler);
   const webhook = describeWebhook(health.webhook, now);
   return (
     <section aria-label="System health" className="space-y-2">
@@ -118,7 +131,9 @@ export function SystemHealthStrip({ health, checkedAt }: { health: SystemHealth;
         <Link href="/admin/milestones" className="text-xs text-primary hover:underline">Details</Link>
       </div>
       <div className="grid gap-2 sm:grid-cols-3">
-        <Tile label="Recovery sweep" {...sweep} />
+        <Tile label="Operations worker" {...operations} />
+        <Tile label="Push scheduler" {...pushScheduler} />
+        <Tile label="Financial recovery" {...sweep} />
         <Tile label="Push queue" {...push} />
         <Tile label="Payment webhook" {...webhook} />
       </div>
@@ -128,27 +143,46 @@ export function SystemHealthStrip({ health, checkedAt }: { health: SystemHealth;
 
 /** For a page that does not already fetch live operations. */
 export function SystemHealthStripLoader({ refreshMs = 10_000 }: { refreshMs?: number }) {
+  const owner = useSession(s => s.userId);
+  const role = useSession(s => s.role);
+  if (!owner) return null;
+  // Local role scopes cached data; the server authorizes ADMIN_EMAILS operators,
+  // including those with legacy USER profiles. It never grants access here.
+  return <OwnedHealthStripLoader key={`${owner}:${role}`} owner={owner} role={role} refreshMs={refreshMs} />;
+}
+
+function OwnedHealthStripLoader({ owner, role, refreshMs }: { owner: string; role: string; refreshMs: number }) {
   const [data, setData] = useState<{ health: SystemHealth; checkedAt: string } | null>(null);
   const [failed, setFailed] = useState(false);
+  const active = useRef(true);
 
   useEffect(() => {
-    let cancelled = false;
+    active.current = true;
+    let request: AbortController | null = null;
+    const current = () => active.current && useSession.getState().userId === owner && useSession.getState().role === role;
     async function load() {
+      if (!current() || request) return;
+      const controller = new AbortController();
+      request = controller;
       try {
-        const res = await apiFetch("/api/admin/system-health", { cache: "no-store" });
+        const res = await apiFetch("/api/admin/system-health", { cache: "no-store", signal: controller.signal });
+        if (!current() || controller.signal.aborted) return;
+        if (res.status === 401 || res.status === 403) setData(null);
         if (!res.ok) throw new Error("unavailable");
         const json = await res.json();
-        if (!cancelled) { setData(json); setFailed(false); }
+        if (current() && !controller.signal.aborted) { setData(json); setFailed(false); }
       } catch {
-        if (!cancelled) setFailed(true);
+        if (current() && !controller.signal.aborted) setFailed(true);
+      } finally {
+        if (request === controller) request = null;
       }
     }
     const initial = setTimeout(() => void load(), 0);
     const timer = setInterval(() => void load(), refreshMs);
-    return () => { cancelled = true; clearTimeout(initial); clearInterval(timer); };
-  }, [refreshMs]);
+    return () => { active.current = false; request?.abort(); clearTimeout(initial); clearInterval(timer); };
+  }, [refreshMs, owner, role]);
 
-  if (data) return <SystemHealthStrip health={data.health} checkedAt={data.checkedAt} />;
+  if (data) return <div className="space-y-2">{failed && <p className="text-xs text-warning" role="alert">System health refresh failed. Showing stale results checked {new Date(data.checkedAt).toLocaleString("en-ZA")}.</p>}<SystemHealthStrip health={data.health} checkedAt={data.checkedAt} /></div>;
   if (failed) return <p className="text-xs text-warning" role="alert">System health could not be read.</p>;
   return null;
 }

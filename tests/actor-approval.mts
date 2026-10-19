@@ -66,7 +66,7 @@ function reset() {
   bookingRow = {
     id: "order", userId: "customer", type: "GROCERY", status: "PENDING", paymentStatus: "PAID",
     dispatchReady: true, driverId: null, fulfillment: "delivery", vendorId: "store",
-    merchantStatus: "PENDING", pickup, total: 120, aiAgentLog: null,
+    merchantStatus: "PENDING", pickup, total: 120, aiAgentLog: { testMode: true },
   };
   driverUpdates = []; vendorUpdates = []; notifications = [];
   productWhere = null; driverQueryWhere = null;

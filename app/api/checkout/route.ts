@@ -1,7 +1,9 @@
 import { resolveIdentity } from "@/lib/auth/identity";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { appUrl, paymentMode, paymentProvider } from "@/lib/env";
+import { appUrl, hasPaystack, hasStripe, paymentMode, paymentProvider, paystackMode, stripeMode } from "@/lib/env";
+import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
+import { checkoutProviders, ownedPaymentProvider, PaymentRoutingError, selectCheckoutProvider } from "@/lib/payment-provider-routing";
 import { getErrorMessage } from "@/lib/api";
 
 import { enforceShared } from "@/lib/rate-limit-store";
@@ -9,7 +11,6 @@ import {
   availablePaymentProviders,
   createStripeCheckout,
   markBookingPaid,
-  resolveProvider,
 } from "@/lib/payments";
 import { observed } from "@/lib/observed-route";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
@@ -59,6 +60,7 @@ const _post = async (req: Request) => {
     if (limited) return limited;
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
+      include: { paystackAttempt: { select: { id: true } } },
     });
     if (!booking || booking.userId !== identity.userId) {
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
@@ -90,9 +92,11 @@ const _post = async (req: Request) => {
     }
 
     // Existing checkouts keep their original provider across a platform switch.
-    const provider = booking.paymentProvider === "paystack" ? "paystack"
-      : booking.stripeSessionId ? "stripe" : resolveProvider(requestedProvider);
-    const available = availablePaymentProviders();
+    const available = checkoutProviders(booking, availablePaymentProviders(), {
+      stripe: hasStripe(), paystack: hasPaystack(), demo: isLocalDemoAllowed(),
+    });
+    const provider = selectCheckoutProvider(booking, requestedProvider, available);
+    if (!available.includes(provider)) return NextResponse.json({ error: "The original payment provider is unavailable. Check Orders before paying again.", available }, { status: 503 });
 
     if (provider === "demo") {
       const updated = await markBookingPaid({
@@ -130,6 +134,7 @@ const _post = async (req: Request) => {
       testMode: !session.livemode,
     });
   } catch (err) {
+    if (err instanceof PaymentRoutingError) return NextResponse.json({ error: err.message }, { status: 409 });
     const message = getErrorMessage(err, "Checkout failed");
     console.error("[api/checkout]", message);
     const status =
@@ -146,13 +151,41 @@ const _post = async (req: Request) => {
   }
 }
 
-const _get = async () => {
+const _get = async (req: Request) => {
+  const params = new URL(req.url).searchParams;
+  if (params.has("bookingId")) {
+    let bookingId: string;
+    try { bookingId = requireId({ bookingId: params.get("bookingId") }, "bookingId", "bookingId"); }
+    catch (err) {
+      if (err instanceof ValidationError) return NextResponse.json({ error: err.message }, { status: 400 });
+      throw err;
+    }
+    const identity = await resolveIdentity(req);
+    if (!identity) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const booking = await prisma.booking.findUnique({ where: { id: bookingId }, select: {
+      userId: true, paymentProvider: true, stripeSessionId: true, stripePaymentIntentId: true,
+      paystackAttempt: { select: { id: true } }, paymentStatus: true, status: true, currency: true,
+    } });
+    if (!booking || booking.userId !== identity.userId) return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+    try {
+      const owner = ownedPaymentProvider(booking);
+      const available = ["PAID", "REFUNDED"].includes(booking.paymentStatus) || ["CANCELLED", "COMPLETED"].includes(booking.status)
+        ? [] : checkoutProviders(booking, availablePaymentProviders(), { stripe: hasStripe(), paystack: hasPaystack(), demo: isLocalDemoAllowed() });
+      const provider = owner ?? paymentProvider();
+      return NextResponse.json({ available, provider, providerLocked: owner !== null, scope: "booking",
+        mode: provider === "paystack" ? paystackMode() : provider === "stripe" ? stripeMode() : "demo", currency: booking.currency.toLowerCase(),
+      }, { headers: { "Cache-Control": "no-store" } });
+    } catch (err) {
+      if (err instanceof PaymentRoutingError) return NextResponse.json({ error: err.message }, { status: 409, headers: { "Cache-Control": "no-store" } });
+      throw err;
+    }
+  }
   return NextResponse.json({
     available: availablePaymentProviders(),
     provider: paymentProvider(),
     mode: paymentMode(),
     currency: "zar",
-  });
+  }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const POST = observed("/api/checkout", _post);

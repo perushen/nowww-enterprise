@@ -9,6 +9,8 @@ import { InventoryError, reserveInventory } from "@/lib/inventory";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 import { storefrontBrandName } from "@/lib/storefront-identity";
 import { pilotMerchantVisible, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
+import { assertTransportServiceArea } from "@/lib/service-area";
+import { ValidationError } from "@/lib/validate";
 
 /**
  * A message this module wrote for the customer to read.
@@ -137,11 +139,16 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
     let testMode: boolean;
     try { testMode = testTransportMode(); }
     catch { throw new CommerceError("Delivery isn't available yet. Choose collection, or try again later."); }
+    assertCommerceDeliveryArea(pickup, destination, testMode);
     const route = await roadRoute(pickup,destination);
     const deliveryCents = transportFare(route,"go","DELIVERY");
     return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode,items,totalCents:totalCents+deliveryCents};
   }
   return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
+}
+function assertCommerceDeliveryArea(pickup: unknown, dropoff: unknown, testMode: boolean) {
+  try { assertTransportServiceArea({ pickup, dropoff, testMode }); }
+  catch (error) { if (error instanceof ValidationError) throw new CommerceError(error.message); throw error; }
 }
 function quoteKey() {
   const key = process.env.NOAH_QUOTE_SECRET;
@@ -188,7 +195,8 @@ export async function confirmQuote(quote: CommerceQuote) {
     const merchant = await prisma.vendor.findUnique({where:{id:quote.vendorId},include:{user:{select:{address:true}}}});
     const currentPickup = merchant?.user.address;
     if (!validPlace(currentPickup) || currentPickup.address !== quote.pickup.address || currentPickup.lat !== quote.pickup.lat || currentPickup.lng !== quote.pickup.lng) throw new CommerceError("Merchant pickup address changed. Request a new quote.");
-    if (!(await nearbyDrivers(quote.pickup)).length) throw new CommerceError("No nearby General is available for delivery. Try again shortly.");
+    assertCommerceDeliveryArea(quote.pickup, quote.dropoff, quote.testMode === true);
+    if (!(await nearbyDrivers(quote.pickup, undefined, quote.testMode)).length) throw new CommerceError("No nearby General is available for delivery. Try again shortly.");
   }
   } catch (error) {
     // A concurrent winner may consume the last stock after our initial lookup.
@@ -214,6 +222,21 @@ export async function confirmQuote(quote: CommerceQuote) {
     });
     if (booking.userId !== quote.userId) throw new CommerceError("Order unavailable");
     if (["CANCELLED", "COMPLETED"].includes(booking.status)) throw new CommerceError("Order is closed");
+    if (quote.fulfillment === "delivery") {
+      // The upsert holds this order's row lock. Recheck the current delivery
+      // facts before stock/line snapshots commit, rather than trusting the
+      // pre-transaction lookup or a previously valid signed quote.
+      // Merchant profile edits lock User then Vendor: retain that order and
+      // hold the pin stable until this order commits. Merely rereading an
+      // unlocked address would still permit a move just after the check.
+      await tx.$queryRaw`SELECT u."id" FROM "User" u JOIN "Vendor" v ON v."userId" = u."id" WHERE v."id" = ${quote.vendorId} FOR SHARE OF u`;
+      await tx.$queryRaw`SELECT "id" FROM "Vendor" WHERE "id" = ${quote.vendorId} FOR SHARE`;
+      const { validPlace } = await import("@/lib/transport");
+      const merchant = await tx.vendor.findUnique({ where: { id: quote.vendorId }, include: { user: { select: { address: true } } } });
+      const pickup = merchant?.user.address;
+      if (!validPlace(pickup) || !validPlace(quote.pickup) || pickup.address !== quote.pickup.address || pickup.lat !== quote.pickup.lat || pickup.lng !== quote.pickup.lng) throw new CommerceError("Merchant pickup address changed. Request a new quote.");
+      assertCommerceDeliveryArea(pickup, quote.dropoff, quote.testMode === true);
+    }
     try { await reserveInventory(id, quote.items, tx, { vendorId: quote.vendorId, type: quote.type }); }
     catch (error) { if (error instanceof InventoryError) throw new CommerceError(error.message); throw error; }
     // Immutable snapshot of what was approved. skipDuplicates makes a concurrent

@@ -103,6 +103,11 @@ jobs:
           run_browser scripts/verify-noah-account-browser.mjs
           run_browser scripts/verify-document-expiry-browser.mjs
           run_browser scripts/verify-operations-account-browser.mjs
+          run_browser scripts/verify-checkout-recovery-browser.mjs
+          run_browser scripts/verify-admin-worker-health-browser.mjs
+          PILOT_EXPERIENCE_OUTPUT=candidate PILOT_EXPERIENCE_RECOVERY_ONLY=1 run_browser scripts/verify-pilot-experience-browser.mjs
+          PILOT_EXPERIENCE_OUTPUT=candidate PILOT_EXPERIENCE_POLISH_ONLY=1 run_browser scripts/verify-pilot-experience-browser.mjs
+          PILOT_EXPERIENCE_OUTPUT=candidate PILOT_EXPERIENCE_COMPILED_ORDER_ONLY=1 run_browser scripts/verify-pilot-experience-browser.mjs
 
       - name: Onboarding server log on failure
         if: failure()
@@ -156,6 +161,9 @@ jobs:
             coverage/noah-account-browser/
             coverage/document-expiry-browser/
             coverage/operations-account-browser/
+            coverage/checkout-recovery-browser/
+            coverage/admin-worker-health-browser/
+            coverage/pilot-experience-candidate-browser/
           if-no-files-found: error
 
   database:

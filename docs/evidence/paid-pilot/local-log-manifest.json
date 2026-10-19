@@ -1,0 +1,396 @@
+{
+  "recordedAt": "2026-10-19T07:10:00.619882+00:00",
+  "logs": {
+    "baseline-integration.log": {
+      "sha256": "733647a76afca37acd79499bc611535ec62498dc700cd14b59afb9339d7b3df9",
+      "bytes": 65638,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-integration.log"
+    },
+    "baseline-legacy-migrate.log": {
+      "sha256": "e709ba08365fd35b2a1a96f5df83f189dc2bddeaf00a8f8de69ba3d8bfca0cf2",
+      "bytes": 4579,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-legacy-migrate.log"
+    },
+    "baseline-lint.log": {
+      "sha256": "689a855e9235679d6431dadb463a8d52e9287c4e00282982b285ee43806e1130",
+      "bytes": 401,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-lint.log"
+    },
+    "baseline-migrate.log": {
+      "sha256": "769164b292e87ee5f1661d68f89d95f1cc38e4da55fa60df48362198db3fb79e",
+      "bytes": 4570,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-migrate.log"
+    },
+    "baseline-mobile-typecheck.log": {
+      "sha256": "f0f27a4ac19c0507ec2faadb24953f630d1fc5b38a3059d88e694a5647652208",
+      "bytes": 476,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-mobile-typecheck.log"
+    },
+    "baseline-noah-evaluation-isolated.log": {
+      "sha256": "977c9c33b55d2c8d6c5eb3a0e3531e73c4e924e5bc06a3b69ee9eecf586cfef4",
+      "bytes": 1938,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-noah-evaluation-isolated.log"
+    },
+    "baseline-typecheck.log": {
+      "sha256": "022a8ceeaf0ab2a4ebfc05a50725e2e8715331cd5fd397376946ea387347b9ed",
+      "bytes": 231,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-typecheck.log"
+    },
+    "baseline-unit-with-source-sha.log": {
+      "sha256": "ac96d60f4bbb8dda5d32c71ca30c6a41e65ba3ef2145da74e759118a1b747897",
+      "bytes": 577803,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-unit-with-source-sha.log"
+    },
+    "baseline-unit.log": {
+      "sha256": "3e0195305d75516d314ed7f00818fdbc6bafa9464dfb0406cb309f4a278a73f8",
+      "bytes": 598810,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-unit.log"
+    },
+    "baseline-verify-db.log": {
+      "sha256": "dd1579ad940e941f35b494f36a643a960b8fc4017aeb538d88389b3e0b1e690d",
+      "bytes": 6781,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-verify-db.log"
+    },
+    "baseline-verify-lifecycle.log": {
+      "sha256": "8ef22dccb21c2416ac0fdcc7b122c821dd918c87eabcd08597871e9030b41d9a",
+      "bytes": 2587,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-verify-lifecycle.log"
+    },
+    "baseline-verify-onboarding.log": {
+      "sha256": "9f5449d68aacb5055c6db7f3533034a583b35bb76fbfe3d09566eabdfcbfa3d5",
+      "bytes": 6171,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-verify-onboarding.log"
+    },
+    "baseline-verify-ratelimit.log": {
+      "sha256": "3ead262b6b6c907a80132db059e3f58d763fb94c0fc7d0f9611949a58911f8c7",
+      "bytes": 1906,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-verify-ratelimit.log"
+    },
+    "baseline-verify-rls.log": {
+      "sha256": "f9d04cb93d05b20d9889a1821f994cb56efc92855fb3fd42c3ae2881a9e9b18e",
+      "bytes": 3402,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/baseline-verify-rls.log"
+    },
+    "candidate-backup-restore.log": {
+      "sha256": "a6426cc9737cd44e0cb4c5eeda722e51d2854d9d0cd09f74279be1248f2897ab",
+      "bytes": 466,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-backup-restore.log"
+    },
+    "candidate-build.log": {
+      "sha256": "b8500965ae15835ef81fb2699149ea0ba596b9a9fa5fee63d1190460418286de",
+      "bytes": 7380,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-build.log"
+    },
+    "candidate-experience-polish.log": {
+      "sha256": "8fddcf26c557bfb89a919983a086e5a370dac722c6967f53869aa57b19208910",
+      "bytes": 433,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-experience-polish.log"
+    },
+    "candidate-final-verify-db.log": {
+      "sha256": "0471a87b0ccf9a52ef8711a6e59e91da0a97ba071f403f3d7842bca33b149cc8",
+      "bytes": 6781,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-final-verify-db.log"
+    },
+    "candidate-final-verify-lifecycle.log": {
+      "sha256": "c0a3fda688893f4cca6e472cde0d8b16de17a32b42293fc0a842233729f119ad",
+      "bytes": 2587,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-final-verify-lifecycle.log"
+    },
+    "candidate-final-verify-onboarding.log": {
+      "sha256": "623c3d5a138099d5053130392336aefc3e8dde0550786ee9da2e41e2d13282e3",
+      "bytes": 6157,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-final-verify-onboarding.log"
+    },
+    "candidate-final-verify-ratelimit.log": {
+      "sha256": "c63803a3b99f8a7c07e25611c21e0217a9acee0b7bb7d88803a92a3569fca23e",
+      "bytes": 1906,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-final-verify-ratelimit.log"
+    },
+    "candidate-final-verify-rls.log": {
+      "sha256": "d1258e268ea9cc71b0e64d44440611866504365027b33cd1cbef7e10a1c1aa01",
+      "bytes": 3402,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-final-verify-rls.log"
+    },
+    "candidate-integration.log": {
+      "sha256": "e439d0dd5267135717bb754f853d9e8f243bebc94906f6dbede21cc005f5a9fa",
+      "bytes": 71649,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-integration.log"
+    },
+    "candidate-legacy-final-migrate.log": {
+      "sha256": "de389f4e9743164008136ba30e0d2edfc910d6b4d672de397ec68d1d34c3c99b",
+      "bytes": 4579,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-legacy-final-migrate.log"
+    },
+    "candidate-legacy-migrate.log": {
+      "sha256": "3c3e38ff9278b25a29a1c8a9e0da548687be8037f9e2705763e8fd987bc54eff",
+      "bytes": 4579,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-legacy-migrate.log"
+    },
+    "candidate-lint.log": {
+      "sha256": "0797413dd936a86c116497c95152438d52df3ffe32838588e2b9a243ddb541fd",
+      "bytes": 401,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-lint.log"
+    },
+    "candidate-migrate.log": {
+      "sha256": "c9322cc97c8ad5b7b30555d923b44dffbef5beadcac98763a746e6a1db290f6d",
+      "bytes": 4570,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-migrate.log"
+    },
+    "candidate-mobile-types.log": {
+      "sha256": "485080f5cd3d4e13c5b330bf5b585132a4cb1dac42ca461f8d4683ac6fd1b0dc",
+      "bytes": 476,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-mobile-types.log"
+    },
+    "candidate-native-ride-browser.log": {
+      "sha256": "df4f6547139fb5bb281af4f3bb885a8d406f7510e43d97e7f77a17f4a90d6e42",
+      "bytes": 2125,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-native-ride-browser.log"
+    },
+    "candidate-noah-data-path-browser.log": {
+      "sha256": "e87b2c7fb76919771da469bd36b0b405f86d50b42ff6a4f5a8f84f8cb3ca6b73",
+      "bytes": 279,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-noah-data-path-browser.log"
+    },
+    "candidate-order-compiled-recovery.log": {
+      "sha256": "ac1dc09d74a5b057943bb7395dafc9c7daf7b57846a156a8e826c1e22d47cd36",
+      "bytes": 373,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-order-compiled-recovery.log"
+    },
+    "candidate-order-component-recovery.log": {
+      "sha256": "060a346076b5aa842035326e38f99e68c3c71e17af5417a8db327cc91a5bb41d",
+      "bytes": 416,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-order-component-recovery.log"
+    },
+    "candidate-server.log": {
+      "sha256": "87c03ff6be4dcdc41b972886ed81a8460e97f58df7c85430077a7a9b9e241d63",
+      "bytes": 295,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-server.log"
+    },
+    "candidate-types.log": {
+      "sha256": "5a22f348441f8b0b538932daaba121953eb169dfbb8e82d133a15dde2a67dafb",
+      "bytes": 231,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-types.log"
+    },
+    "candidate-unit.log": {
+      "sha256": "a4b5cdb780ff7394a8fa2629f98960323a5c041413b35b29c914426edcca0fd1",
+      "bytes": 592007,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-unit.log"
+    },
+    "candidate-verify-admin-worker-health-browser.mjs.log": {
+      "sha256": "1022476cb3b5380ff8b119920a9f217304bcd69be83643b6f94c9ce0ad239cd4",
+      "bytes": 474,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-admin-worker-health-browser.mjs.log"
+    },
+    "candidate-verify-chat-recovery-browser.mjs.log": {
+      "sha256": "a1f62c277d76f1c98996bffb564bcc0423d20de9783597210022a147c88a9d41",
+      "bytes": 479,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-chat-recovery-browser.mjs.log"
+    },
+    "candidate-verify-checkout-recovery-browser.mjs.log": {
+      "sha256": "12a6aaed44633c65aa7118b7dc391ab0eab4a526113dc74319aa750c3b17b80d",
+      "bytes": 406,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-checkout-recovery-browser.mjs.log"
+    },
+    "candidate-verify-db.log": {
+      "sha256": "c08a07df7c4307c4424413b0f2611910b2cffd16934d4414bfdd17094d33c19d",
+      "bytes": 6781,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-db.log"
+    },
+    "candidate-verify-document-expiry-browser.mjs.log": {
+      "sha256": "f8c237bbc5e2c2edf7e93f8fd19e5c60cf42addda13f93ed0a0eb401479e92d3",
+      "bytes": 481,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-document-expiry-browser.mjs.log"
+    },
+    "candidate-verify-lifecycle.log": {
+      "sha256": "1a4a71527f1a11443ede22d15453f7d4b1862a5682f36e30edb96392d6e6bc75",
+      "bytes": 2563,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-lifecycle.log"
+    },
+    "candidate-verify-noah-account-browser.mjs.log": {
+      "sha256": "54873c77ff12680936cc816e87bc94e7dff90ebfb15e2f685a2442259fae0592",
+      "bytes": 484,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-noah-account-browser.mjs.log"
+    },
+    "candidate-verify-noah-conversation-browser.mjs.log": {
+      "sha256": "afb3571c84c946329835ae78c6435e87b05d842501784375ec979e272f3dcc6f",
+      "bytes": 467,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-noah-conversation-browser.mjs.log"
+    },
+    "candidate-verify-noah-recipe-basket-browser.mjs.log": {
+      "sha256": "5ba4c2897a6aefc468746347a14067a6f069f4280f0f11a631198249d442852e",
+      "bytes": 477,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-noah-recipe-basket-browser.mjs.log"
+    },
+    "candidate-verify-noah-support-browser.mjs.log": {
+      "sha256": "45513ce595f13b57dd87f503494bf81766c4337413fb1a9611b19524fe9f8473",
+      "bytes": 477,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-noah-support-browser.mjs.log"
+    },
+    "candidate-verify-onboarding-browser.mjs.log": {
+      "sha256": "feb40adf548a24d98eb8044bafd757f49827e7ef3c6f07af0ba070cd09902f31",
+      "bytes": 828,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-onboarding-browser.mjs.log"
+    },
+    "candidate-verify-onboarding.log": {
+      "sha256": "a52ffd17ec04f5e17c6828bf900a1753dff9556b269b8763f00efb536d63af61",
+      "bytes": 6171,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-onboarding.log"
+    },
+    "candidate-verify-operations-account-browser.mjs.log": {
+      "sha256": "91a5a91f23a5c2f639d0c945e16844257485ffda00c7a0aaa1f3bc97af531f99",
+      "bytes": 474,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-operations-account-browser.mjs.log"
+    },
+    "candidate-verify-pilot-browser.mjs.log": {
+      "sha256": "21f74c3d27901cba889a2c51487a1ca31e57f5bc0756535694552846237f603a",
+      "bytes": 1537,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-pilot-browser.mjs.log"
+    },
+    "candidate-verify-ratelimit.log": {
+      "sha256": "e2a3ea88b4371a79da5fdbc9733f25d54c156f85b2359d10136daf2cdb000415",
+      "bytes": 1906,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-ratelimit.log"
+    },
+    "candidate-verify-rls.log": {
+      "sha256": "d7f2b084b0b048f4514b9631c675c508775af48ad7725c9f351fc23e22c9d469",
+      "bytes": 3402,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-rls.log"
+    },
+    "candidate-verify-storefront-browser.mjs.log": {
+      "sha256": "f2449a4cafb8b105ccda90b8709aff0bed0953d31e01aa2f494cf172a5ab632c",
+      "bytes": 1186,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-storefront-browser.mjs.log"
+    },
+    "candidate-verify-transport-recovery-browser.mjs.log": {
+      "sha256": "d79ccc5cf11cd0ccac45df35c8d0af8dcb65fa6571bcc245636aff7576c89d67",
+      "bytes": 358,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-transport-recovery-browser.mjs.log"
+    },
+    "candidate-verify-web-completion-browser.mjs.log": {
+      "sha256": "509ef9dd3cffa54fad93e3492b6f0b2c5e3cc2cd0703d7f7d99d37bcdea77a88",
+      "bytes": 510,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-web-completion-browser.mjs.log"
+    },
+    "provider-routing-review-tests.log": {
+      "sha256": "c0bada9335b9beb580904b09a0385c30c94449a6cb10ff33ff2095f1b5fc3eb4",
+      "bytes": 5515,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/provider-routing-review-tests.log"
+    },
+    "whatsapp-db-migrate.log": {
+      "sha256": "bba4b5fbdddab767691c387d3c7c4c1984b7df016065b942ded3d3e4880da8aa",
+      "bytes": 4570,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/whatsapp-db-migrate.log"
+    },
+    "whatsapp-order-read-postgres.log": {
+      "sha256": "77bb77d7120b401187205fd7e417e6c9d29c03ae5cbb0c0b5f88028ce6d9c8dc",
+      "bytes": 1950,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/whatsapp-order-read-postgres.log"
+    },
+    "whatsapp-order-read-unit.log": {
+      "sha256": "ed7e05d2ee7737d59898bcd9842dee66dd9e41e41795d3406826af66ea67e625",
+      "bytes": 5590,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/whatsapp-order-read-unit.log"
+    },
+    "whatsapp-regression-postgres.log": {
+      "sha256": "c4bd005d476056ecac68bce5b28ad7636f8f9d791cea8dec1174b02a0e724110",
+      "bytes": 8947,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/whatsapp-regression-postgres.log"
+    },
+    "whatsapp-regression-unit.log": {
+      "sha256": "9d3036a354a6cc733f6a7f3f4e415019cd661b54ef34991affbb1305424d6c80",
+      "bytes": 30028,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/whatsapp-regression-unit.log"
+    },
+    "whatsapp-typecheck.log": {
+      "sha256": "67f92a25abcad91c470ca30110407bf414543d69a09526f9be3ade446ccb002e",
+      "bytes": 591,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/whatsapp-typecheck.log"
+    },
+    "zone-collection-lint.log": {
+      "sha256": "d1ec674295c280c37f874ddd538996a553dece741e3befd611bc0a8fefc3237a",
+      "bytes": 358,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-collection-lint.log"
+    },
+    "zone-collection-migration.log": {
+      "sha256": "95c419564b26d432dc7f4e10f89ca2c4fdfa0f9c89723bdb195db2ab919438f6",
+      "bytes": 4570,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-collection-migration.log"
+    },
+    "zone-collection-postgres.log": {
+      "sha256": "202599c2e5b3c0f9eea61df7fc8f5c5d06da25f73967b1bec5261a4899ddf552",
+      "bytes": 4834,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-collection-postgres.log"
+    },
+    "zone-collection-unit.log": {
+      "sha256": "6696aae24722130e7363f43732ac483593580cbf94d0ddc830779d2e36014b30",
+      "bytes": 31819,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-collection-unit.log"
+    },
+    "zone-full-unit.log": {
+      "sha256": "781510720b162620ced62699ceec2ac13135d7efe4a368598ed08c34ce180863",
+      "bytes": 601590,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-full-unit.log"
+    },
+    "zone-lint.log": {
+      "sha256": "ed225a4baa59bdfaaba1fbacb17760c3456a856cc048761878533c75d158e9b7",
+      "bytes": 358,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-lint.log"
+    },
+    "zone-migration.log": {
+      "sha256": "1acd29ef99e5823a51e6a9d38d2a3acc4d08aa2cccac3b396b33579f68505dcf",
+      "bytes": 4570,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-migration.log"
+    },
+    "zone-notification-final-lint.log": {
+      "sha256": "0bcb1d2dcea6da74669846139650615521e15742feecee4cda7db3f61bd95538",
+      "bytes": 358,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-notification-final-lint.log"
+    },
+    "zone-notification-lint.log": {
+      "sha256": "a1465fc06058bfd0cb3cf6aa097992e2312a7507a138243ed17c4a15d16e386a",
+      "bytes": 358,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-notification-lint.log"
+    },
+    "zone-notification-types.log": {
+      "sha256": "f6ed551853c9c4a7b37f2d8a36762af01a81e1a70bf94a4004dc3a8c2435b497",
+      "bytes": 179,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-notification-types.log"
+    },
+    "zone-notification-unit.log": {
+      "sha256": "2deb0ea079b805abdab5df8fefe8eb3617e6f2066e49daa11e9b242a5755f430",
+      "bytes": 30849,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-notification-unit.log"
+    },
+    "zone-postgres-final.log": {
+      "sha256": "c18212dba1e36d342a74470e94b71566060d444f175cc29fdd616c181d82462b",
+      "bytes": 12653,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-postgres-final.log"
+    },
+    "zone-postgres-regression.log": {
+      "sha256": "2e0f3cf279e3ba34522925519fd87f70c9b889ab5f3e2214dbed0b7e9c08957d",
+      "bytes": 12423,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-postgres-regression.log"
+    },
+    "zone-postgres-with-notifications.log": {
+      "sha256": "3b6e54027ec9181fe43bdb00db9497ce62d46d819b023b65c0fa8b165c25ee2c",
+      "bytes": 12606,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-postgres-with-notifications.log"
+    },
+    "zone-postgres.log": {
+      "sha256": "3562acc0de8e907748733626b353ae7d10a600ba3fdef0d579f595c941f39b9c",
+      "bytes": 3836,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-postgres.log"
+    },
+    "zone-types.log": {
+      "sha256": "d74dfa4219220d6035ab66900ac5863fd8dd00739382f78e5ca6d7ce041359a4",
+      "bytes": 179,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-types.log"
+    },
+    "zone-unit.log": {
+      "sha256": "2f30bae3b90ba6a419655d3ecfa5da941cc10ea1fbc05c5a45e23396d9d26c34",
+      "bytes": 13623,
+      "retainedAt": "/workspace/.nowww-cloud/paid-pilot/zone-unit.log"
+    }
+  },
+  "limits": "Full local logs retained outside Git; source-specific CI provides independent durable logs after push. No log is a passing result solely because it exists."
+}

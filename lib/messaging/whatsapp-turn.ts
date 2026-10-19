@@ -19,6 +19,7 @@ import { noahArea, noahHistory, NOAH_MESSAGE_LIMIT } from "@/lib/noah-context";
 import { createNoahReview, recentReviews, type NoahReview } from "@/lib/noah-review";
 import { whatsappCommerceTurn, type WhatsAppCheckout } from "@/lib/messaging/whatsapp-commerce";
 import { takeWhatsAppPages, whatsappPages } from "@/lib/messaging/whatsapp-pages";
+import { whatsappOrderRead } from "@/lib/messaging/whatsapp-order-read";
 
 /**
  * One turn of a WhatsApp conversation.
@@ -230,6 +231,14 @@ export async function handleWhatsAppTurn(
       text: tell ? `You're sending messages faster than I can answer. Give me ${wait(allowance.retryAfterSeconds)} and try again. ${EMERGENCY_LINE}` : "",
       acted: false,
     };
+  }
+
+  // This ordinary task uses the same owner-scoped read tools as the web. It
+  // neither consumes a pending confirmation nor sends private state to a model.
+  const orderRead = await whatsappOrderRead({ text, phone: message.from, thread, site });
+  if (orderRead.handled) {
+    await remember(message, { clearPending: false });
+    return { text: orderRead.text, acted: false, ...(orderRead.ownerUserId ? { ownerUserId: orderRead.ownerUserId } : {}) };
   }
 
   if (!thread?.pendingTool) {

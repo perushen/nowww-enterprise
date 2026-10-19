@@ -1,0 +1,22 @@
+# WhatsApp parity report
+
+19 October 2026. Source base `1f83006`; candidate exact-source packet in `evidence/paid-pilot/`. Source coverage is distinct from actual provider/device acceptance. The official webhook/version and existing WhatsApp scheduler were preserved; no message was sent to a real participant by this engineering increment.
+
+| Task | Actual channel path | Remaining gap |
+| --- | --- | --- |
+| Identity | Signed-in account issues one-use expiring LINK code; durable owner link, unlink/rebind and current role checks | Real account/phone acceptance and consent review |
+| Discovery / recipes / quantities | Shared catalogue/text engine, serving follow-ups, numbered basket edits | Hosted inference, actual stock, language/voice quality |
+| Quote / confirm / payment | Same merchant quote, reviewed signed confirmation, owned booking and provider checkout; PAY retries same original provider | Account/method activation, approved funds flow, actual wallet/browser handoff |
+| Payment outcome | Authoritative booking/payment read and durable receipt within valid owner/service window | Real signed callback and official delivery; checkout URL is not a receipt |
+| Own-order tracking | NEW native exact read commands reuse web tools; fresh LINK/role before and after read, owner-bound queued reply | Actual official conversation and phone; no model or phone-match authority |
+| Ride / parcel | Context-preserving pickup/destination form link | Native quote/booking execution and actual originating-channel journey missing |
+| Cancellation / refunds | Draft STOP clears draft; committed order routes to Orders | Target-preserving paid cancellation/support confirmation incomplete; no native refund success |
+| Merchant fulfilment | Existing authorized web dashboard | Native acceptance/preparation/readiness not implemented; scoped handoff must retain order context |
+| General | Existing authorized web dashboard | Native availability/offer/pickup/completion not implemented; no privilege from phone possession |
+| Operator | Existing authorized operations views | Native queue/assignment and stronger privileged handoff incomplete |
+| Support | Existing web signed support review | Native matching support-draft workflow incomplete |
+| Voice | Readable typed fallback; inbound audio not transcribed | Approved media/transcription route, consent/retention and actual language/device tests |
+
+The new read path invokes the same `noahOrderRead`/domain tool as web, projects no phone/email/precise address/OTP, separates payment from fulfilment and stamps actual read time. LINK is reloaded around the read. Outbox owner binding is checked again before send/retry; rebind/unlink suppresses stored private replies. Durable inbound IDs, ordered leases and stored reply parts prevent duplicate effects. Provider output is controlled in tests and cannot be described as official message receipt.
+
+Current existing Meta API version remains pinned; current official API documentation retrieval/account capabilities are not newly verified in this environment. Conversation-window expiry is enforced rather than sending an unapproved template. Voice, ordinary-role actions and cross-channel edits are requested scope, not silently excluded. No full-parity claim is made.

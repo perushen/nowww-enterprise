@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { sendExpoPush, sendWebPush, isExpoToken, webPushConfigured } from "@/lib/push/transports";
 import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
 import { freshLocation } from "@/lib/dispatch";
+import { deliveryWithinServiceArea } from "@/lib/delivery-service-area";
 
 /**
  * Durable push delivery.
@@ -144,6 +145,17 @@ export async function flushDeliveries(take = 50) {
       });
       if(!driver||driver.approvalStatus!=="APPROVED"||driver.status!=="ONLINE"||driver.bookings.length||!freshLocation(driver)||!evaluateDriverDocumentExpiry(driver.user.documents).canReceiveNewJobs){
         await abandon("Driver is no longer eligible for new jobs");
+        return;
+      }
+      const data=delivery.notification.data&&typeof delivery.notification.data==="object"&&!Array.isArray(delivery.notification.data)?delivery.notification.data as Record<string,unknown>:{};
+      const booking=typeof data.bookingId==="string"&&data.bookingId?await prisma.booking.findUnique({
+        where:{id:data.bookingId},
+        select:{type:true,fulfillment:true,pickup:true,dropoff:true,aiAgentLog:true,status:true,paymentStatus:true,dispatchReady:true,driverId:true},
+      }):null;
+      // A queued alert does not preserve old coverage or an earlier available
+      // assignment. Re-read current facts before contacting a push provider.
+      if(!booking||booking.status!=="PENDING"||booking.paymentStatus!=="PAID"||!booking.dispatchReady||booking.driverId||booking.fulfillment!=="delivery"||!deliveryWithinServiceArea(booking,{lat:driver.currentLat,lng:driver.currentLng})){
+        await abandon("Job is no longer available within the approved service area");
         return;
       }
     }

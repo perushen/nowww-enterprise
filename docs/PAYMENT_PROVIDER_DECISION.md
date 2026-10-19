@@ -1,0 +1,21 @@
+# Payment provider decision and activation evidence
+
+19 October 2026. Engineering direction follows the founder's latest paid-pilot directive. No provider agreement, account, charge, live mode or spending was activated.
+
+| Candidate / method | Actual evidence | Decision / missing proof |
+| --- | --- | --- |
+|Payfast cards / Apple Pay / Google Pay|Founder explicitly says they have not signed up. Official registration link supplied below; feature/registration sources were provided in the directive.|Next evaluation candidate ONLY. Account, each method, domain/device support and actual marketplace funds flow unconfirmed. No provider-specific build commitment yet.|
+|Peach|The founder's directive reports an actual 19 October application-update email pausing early-stage onboarding; the email image itself was not attached to this run.|EXTERNALLY BLOCKED for this launch. Do not integrate it as launch provider or ask founder to apply again.|
+|Crypto / MoneyBadger partner route|Directive identifies current partner-led guidance, not a NOWWW account/API entitlement.|Required but route/API/fees/minimums/merchant eligibility unconfirmed. A large-enterprise direct API or old Bitcoin/QR publicity proves nothing about this pilot.|
+|Yoco|Optional separately approved fallback in the directive.|No silent reinstatement or parallel speculative integration; account/domain/method gates remain.|
+|Legacy Paystack / Stripe|Existing owned attempts, callbacks, refunds and ledger contracts; production Paystack test observed.|Preserve obligations and provider-specific recovery. Neither sandbox configuration nor redirect proves paid settlement.|
+
+Register at **https://registration.payfast.io/** with actual approved business details. Before build commitment, confirm who sells, receives funds, refunds buyers and owes merchant/General compensation. Obtain provider acceptance of the actual arrangement; an ordinary seller account is not assumed to permit marketplace redistribution. Payfast split limits from the supplied official guidance are one primary and one secondary account; no multi-merchant/platform/General split is assumed.
+
+Keep platform software/service billing separate from customer purchase/ride payments. Approved price, tax/VAT treatment, agreements and recipient obligations remain facts for the founder/qualified parties. No software invoice is issued by this engineering task.
+
+Crypto remains requested scope. Prefer an actually approved processor/partner checkout with ZAR accounting/settlement; record asset/network, quoted crypto amount/expiry and provider invoice facts only where the actual contract supplies them. Account approvals, exchange/refund risk, denomination, fees, recipient verification and settlement timing must be explicit. No seed phrases, custodial wallet or static founder address is introduced. x402 is optional future research and not a customer checkout prerequisite.
+
+Sources supplied in the directive: [registration requirements](https://support.payfast.help/portal/en/kb/articles/sign-up-with-payfast-20-9-2022), [payment methods](https://payfast.io/features/payment-methods/), [wallet guidance](https://payfast.io/resources/guides/accepting-digital-wallet-payments-guide-for-small-businesses-in-south-africa/), [split limits](https://support.payfast.help/portal/en/kb/articles/can-i-split-a-payment-with-numerous-accounts-19-8-2020), [developer documentation](https://developers.payfast.co.za/docs), [MoneyBadger FAQ](https://www.moneybadger.co.za/faq), [Yoco API guidance](https://support.yoco.help/en/articles/739322-yoco-checkout-api). Current Payfast/MoneyBadger retrieval in this environment failed with proxy CONNECT403; these are referenced sources, not newly verified account/API evidence. Exact research domains were added to the cloud configuration draft; saving it does not apply access.
+
+Next decision packet: actual account/status and permitted funds flow; fees/holds/chargebacks/refunds/settlement; each method/domain/device enablement; approved crypto partner API; exact sandbox product/version; secure field names/callback contract; minimal canary amount accepted by provider and actual reviewed order; participants, monitoring and rollback. Amount/account details remain pending facts, not invented approval. No cards-only phase or crypto exclusion has been approved.

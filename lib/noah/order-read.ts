@@ -15,6 +15,11 @@ function command(message: string): ReadCommand | null {
   return reference.test(bookingId) ? { kind: "one", bookingId } : { kind: "invalid" };
 }
 
+/** Channels share the exact command grammar without sending private reads to a model. */
+export function isNoahOrderReadRequest(message: string) {
+  return command(message) !== null;
+}
+
 function row(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }

@@ -7,6 +7,7 @@ import type { Prisma } from "@prisma/client";
 import type { ServiceType } from "@/lib/service-types";
 import { logError } from "@/lib/observability";
 import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
+import { deliveryWithinServiceArea } from "@/lib/delivery-service-area";
 
  type NotifyInput = {
   userId: string;
@@ -148,13 +149,14 @@ export async function notifyOnlineDrivers(opts: {
 }, tx?: Prisma.TransactionClient) {
   const booking=await (tx ?? prisma).booking.findUnique({where:{id:opts.bookingId}});
   if(!booking || booking.status!=="PENDING" || booking.paymentStatus!=="PAID" || !booking.dispatchReady || booking.driverId || booking.fulfillment!=="delivery")return [];
+  if(!deliveryWithinServiceArea(booking))return [];
   const point=booking.pickup as {lat?:number;lng?:number}|null;
   if(typeof point?.lat!=="number"||typeof point.lng!=="number"||!Number.isFinite(point.lat)||!Number.isFinite(point.lng))return [];
   const meta=booking.aiAgentLog as {productId?:string;transportCents?:number}|null;
   const drivers = (await (tx ?? prisma).driver.findMany({
     where:{approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:{gte:new Date(Date.now()-90000)},bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},...(booking.type==="RIDE"?{rideProduct:meta?.productId||"go"}:{})},
     select:{userId:true,currentLat:true,currentLng:true,locationUpdatedAt:true,locationAccuracy:true,user:{select:{documents:{select:expiryDocumentSelect}}}},
-  })).filter(d=>evaluateDriverDocumentExpiry(d.user.documents).canReceiveNewJobs&&nearPickup(d,{lat:point.lat!,lng:point.lng!}));
+  })).filter(d=>evaluateDriverDocumentExpiry(d.user.documents).canReceiveNewJobs&&nearPickup(d,{lat:point.lat!,lng:point.lng!})&&deliveryWithinServiceArea(booking,{lat:d.currentLat,lng:d.currentLng}));
   const pickup = opts.pickupLabel ? ` · ${opts.pickupLabel}` : "";
   return createNotifications(
     drivers.map((d) => d.userId),

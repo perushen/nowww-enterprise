@@ -4,7 +4,7 @@ import { freshLocation, nearPickup } from "@/lib/dispatch";
 import { haversineKm } from "@/lib/ride/geo";
 import { pilotConfig, waveRadiusKm } from "@/lib/pilot-config";
 import { recordBookingEvent } from "@/lib/booking-events";
-import { withinTransportServiceArea } from "@/lib/service-area";
+import { deliveryWithinServiceArea } from "@/lib/delivery-service-area";
 import { createNotifications, scheduleNotificationDelivery } from "@/lib/notifications";
 import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
 
@@ -51,6 +51,7 @@ export async function mayClaim(bookingId: string, driverId: string, now = new Da
  async function offerCandidates(booking: {
   id: string;
   type: string;
+  fulfillment: string;
   pickup: unknown;
   dropoff: unknown;
   aiAgentLog: unknown;
@@ -61,8 +62,7 @@ export async function mayClaim(bookingId: string, driverId: string, now = new Da
   if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return [];
 
   const meta = booking.aiAgentLog as { productId?: string; testMode?: boolean } | null;
-  const transport = booking.type === "RIDE" || booking.type === "DELIVERY";
-  if (transport && (!withinTransportServiceArea(booking.pickup, meta?.testMode === true) || !withinTransportServiceArea(booking.dropoff, meta?.testMode === true))) return [];
+  if (!deliveryWithinServiceArea(booking)) return [];
   const radius = waveRadiusKm(wave, config);
   const freshSince = new Date(Date.now() - config.locationFreshnessSeconds * 1000);
   // A wider wave must reach people who have not already declined or let this
@@ -96,7 +96,7 @@ export async function mayClaim(bookingId: string, driverId: string, now = new Da
 
   const pickup = { lat: point.lat, lng: point.lng };
   return drivers
-    .filter((d) => evaluateDriverDocumentExpiry(d.user.documents).canReceiveNewJobs && !excluded.has(d.id) && freshLocation(d, Date.now(), config) && nearPickup(d, pickup, radius, config) && (!transport || withinTransportServiceArea({ lat: d.currentLat, lng: d.currentLng }, meta?.testMode === true)))
+    .filter((d) => evaluateDriverDocumentExpiry(d.user.documents).canReceiveNewJobs && !excluded.has(d.id) && freshLocation(d, Date.now(), config) && nearPickup(d, pickup, radius, config) && deliveryWithinServiceArea(booking, { lat: d.currentLat, lng: d.currentLng }))
     // Nearest first. Deliberately simple and explainable, not a learned ranking.
     .sort((a, b) =>
       haversineKm(pickup, { lat: a.currentLat!, lng: a.currentLng! }) -

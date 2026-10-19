@@ -1,5 +1,7 @@
 # Web operations release and rollback
 
+Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
+
 Updated 18 October 2026 for `codex/web-operations-completion`, document-expiry source base `08a5e8f660ceb4c960915299dd600f5c36eeeedd`. Earlier web-integration source and evidence are retained below as history. See [acceptance results](ACCEPTANCE_RESULTS.md) for the exact checked source and boundaries. A local production build is not a hosted deployment. No production merge, migration, payment activation or publication was performed by this continuation.
 
 ## Current expiry continuation — 18 October 2026

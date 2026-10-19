@@ -1,0 +1,93 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "delayedCompletedDashboardReadMs": 800,
+  "delayedRefreshPurpose": "Verify form retirement after the authoritative dashboard read, independently of the earlier collection acknowledgement notice",
+  "sourceManifest": {
+    "app/track/[id]/page.tsx": "63f5bc92987eefdb84f636b8798c317818dd3960f7247bc32fb693d7f8dd128e",
+    "app/merchant/page.tsx": "8c7f1263f41128102ad08abb07f15d8e653722e17e25d5b5487486c4f372e232",
+    "app/receipt/[id]/page.tsx": "8ad1cbd7b88379cc470cf126186ec4d132d0c2fd78499035f6ed1bc916d312dd",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "scripts/verify-web-completion-browser.mjs": "1ffdbc7a6af71863f980c5e1ec677ff9d4e2f43da03cae32f3d50b60b8e4dd62"
+  },
+  "expectedChecks": 10,
+  "complete": true,
+  "results": [
+    {
+      "test": "customer-only code → merchant rejects incorrect code → merchant verifies collection → customer sees completion without self-completion or driver timeline",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "confirmationAttempts": 2,
+      "driverUiRequests": 0,
+      "readinessContrast": 6.195820364246344,
+      "verifiedContrast": 6.195820364246344
+    },
+    {
+      "test": "customer-only code → merchant rejects incorrect code → merchant verifies collection → customer sees completion without self-completion or driver timeline",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "confirmationAttempts": 2,
+      "driverUiRequests": 0,
+      "readinessContrast": 9.694732718451505,
+      "verifiedContrast": 9.694732718451505
+    },
+    {
+      "test": "customer-only code → merchant rejects incorrect code → merchant verifies collection → customer sees completion without self-completion or driver timeline",
+      "width": 1280,
+      "theme": "light",
+      "passed": true,
+      "confirmationAttempts": 2,
+      "driverUiRequests": 0,
+      "readinessContrast": 6.195820364246344,
+      "verifiedContrast": 6.195820364246344
+    },
+    {
+      "test": "customer-only code → merchant rejects incorrect code → merchant verifies collection → customer sees completion without self-completion or driver timeline",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true,
+      "confirmationAttempts": 2,
+      "driverUiRequests": 0,
+      "readinessContrast": 9.694732718451505,
+      "verifiedContrast": 9.694732718451505
+    },
+    {
+      "test": "receipt retains paid snapshots, approved replacement and separate confirmed/failed goods refunds",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "receipt retains paid snapshots, approved replacement and separate confirmed/failed goods refunds",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "receipt retains paid snapshots, approved replacement and separate confirmed/failed goods refunds",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "receipt retains paid snapshots, approved replacement and separate confirmed/failed goods refunds",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "actual receipt page retires previous-account private data immediately and ignores delayed previous-owner response",
+      "theme": "light",
+      "passed": true,
+      "harness": "actual page + Zustand; Next navigation and AppShell boundaries isolated"
+    },
+    {
+      "test": "actual receipt page retires previous-account private data immediately and ignores delayed previous-owner response",
+      "theme": "dark",
+      "passed": true,
+      "harness": "actual page + Zustand; Next navigation and AppShell boundaries isolated"
+    }
+  ]
+}

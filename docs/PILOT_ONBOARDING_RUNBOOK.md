@@ -1,0 +1,16 @@
+# Pilot onboarding and operation
+
+FreshStop is intended; a branch agreement is not recorded. Keep both approved storefront designs, proposal labels and checkout gates. This is a mobile-accessible owner checklist and cloud execution guide, not a request for laptop commands.
+
+1. Founder records the actual FreshStop branch, responsible merchant/staff, agreed hours, pickup pin, stock/pricing owner, service zone, fees/settlement/support terms and permitted funds flow. No software invoice establishes customer payment approval.
+2. Authorized cloud operator prepares isolated hosted candidate data/accounts and proves the deployment commit and database identity. Apply approved additive migrations only to that isolated environment. Never seed production or loosen auth to make a demo work.
+3. Customer signs in, confirms necessary consent/location, saves no raw payment credentials, reviews an authoritative quote and can recover their draft/order after interruption. Test manual pickup when GPS is denied.
+4. Merchant completes necessary business/document/branch/payout information, receives only authorized branch access, approves catalogue prices/availability/photos and tests accept/reject/substitute/prepare/ready/verified collection. Do not invent additional staff roles: current owner/staff permissions need actual review before invitations.
+5. General completes document/vehicle/service review and current expiry checks; responsible parties verify operating permissions/insurance. Rehearse availability, location denial/freshness, time-limited offer, navigation, pickup/handover, incident support and earned-versus-paid balances on a real supported phone.
+6. Name the operator and backup, verified role/finance permissions, shift coverage and escalation contact. Verify queues, reasoned intervention/audit and authenticated health. Existing ADMIN_EMAILS operators can have legacy USER profiles; the server decides access, while account changes retire old UI data.
+7. Link WhatsApp only from the signed-in account using its expiring code; test unlink/rebind and status continuity with the same owned order. Never grant staff/finance privileges from a phone-number match.
+8. Rehearse sandbox paths with authorized provider accounts and supported wallets, then prepare the separately approved minimal paid canary. Record references privately, actual device states, physical fulfilment and reconciliation.
+
+Opening checklist: staffed hours/backup confirmed; approved stock and pickup pin; service area and supported trip limit; no overdue critical queue; actual worker cadence; approved payment/method mode; support available; no unknown financial obligations. Monitor stale GPS, unassigned work, merchant delay, notification failures and uncertain payments. Do not accept more commitments than approved staffing can fulfil.
+
+Closing/stop: prevent affected new commitments using the existing approved gates; do not abandon paid work, refunds or communication. Reconcile active jobs, inventory, payment attempts, ledger and payables. Record operator, reason, timestamps and handover to backup. Merchant pause/hours/capacity controls are still implementation gaps and cannot be advertised as available. See [operations](PILOT_OPERATIONS.md), [founder actions](FOUNDER_ACTIONS.md) and existing [detailed runbook](PILOT_OPERATIONS_RUNBOOK.md).

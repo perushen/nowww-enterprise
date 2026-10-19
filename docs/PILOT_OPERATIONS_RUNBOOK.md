@@ -1,5 +1,7 @@
 # NOWWW supervised web pilot operations
 
+Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
+
 Updated 18 October 2026 · candidate branch `codex/web-operations-completion` · current document-expiry source base `08a5e8f660ceb4c960915299dd600f5c36eeeedd`. Earlier web-integration evidence is preserved as history. The candidate has local controlled evidence and has not been published or operationally demonstrated. Read [capabilities and gates](CAPABILITY_MATRIX.md), [acceptance results](ACCEPTANCE_RESULTS.md) and [release/rollback](RELEASE_AND_ROLLBACK.md) before a pilot.
 
 ## Before opening a session

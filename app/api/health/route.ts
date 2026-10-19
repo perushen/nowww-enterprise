@@ -19,6 +19,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  // One observation time makes exact worker cutoffs independent of query latency.
+  const checkedAt = Date.now();
   let db: "up" | "down" = "down";
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -41,10 +43,11 @@ export async function GET() {
   if (db === "up") {
     try {
       const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "push-recovery" } });
-      if (beat) pushWorkerLastRanAt = beat.ranAt.toISOString();
+      const at = beat?.ranAt?.getTime();
+      if (at !== undefined && Number.isFinite(at) && at <= checkedAt) pushWorkerLastRanAt = beat!.ranAt.toISOString();
     } catch { /* Readiness reports absent evidence rather than inventing it. */ }
   }
-  const pushSchedulerStalled = !pushWorkerLastRanAt || Date.now() - Date.parse(pushWorkerLastRanAt) > 15 * 60_000;
+  const pushSchedulerStalled = !pushWorkerLastRanAt || checkedAt - Date.parse(pushWorkerLastRanAt) > 15 * 60_000;
   const milestones = milestoneReport().map((m) =>
     m.id === "prisma" && db === "up"
       ? { ...m, status: "done" as const, detail: "Postgres reachable" }
@@ -128,13 +131,15 @@ export async function GET() {
   if (db === "up") {
     try {
       const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "recovery" } });
-      const minutesAgo = beat ? Math.floor((Date.now() - beat.ranAt.getTime()) / 60_000) : null;
+      const at = beat?.ranAt?.getTime();
+      const valid = at !== undefined && Number.isFinite(at) && at <= checkedAt;
+      const minutesAgo = valid ? Math.floor((checkedAt - at) / 60_000) : null;
       sweep = {
-        lastRanAt: beat ? beat.ranAt.toISOString() : null,
+        lastRanAt: valid ? beat!.ranAt.toISOString() : null,
         minutesAgo,
         // Never having run is stalled. A deployment whose sweep has not run
         // once is exactly the case this exists to catch.
-        stalled: minutesAgo === null || minutesAgo > SWEEP_STALE_MINUTES,
+        stalled: !valid || checkedAt - at > SWEEP_STALE_MINUTES * 60_000,
       };
     } catch {
       /**
@@ -157,12 +162,14 @@ export async function GET() {
     try {
       const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "operations" } });
       const detail = beat?.detail as { errors?: unknown[]; paymentRecoveryDeferred?: number } | null;
-      const minutesAgo = beat ? Math.floor((Date.now() - beat.ranAt.getTime()) / 60_000) : null;
+      const at = beat?.ranAt?.getTime();
+      const valid = at !== undefined && Number.isFinite(at) && at <= checkedAt;
+      const minutesAgo = valid ? Math.floor((checkedAt - at) / 60_000) : null;
       operationsSweep = {
-        lastRanAt: beat?.ranAt.toISOString() ?? null, minutesAgo,
-        stalled: minutesAgo === null || minutesAgo < 0 || minutesAgo > 15,
+        lastRanAt: valid ? beat!.ranAt.toISOString() : null, minutesAgo,
+        stalled: !valid || checkedAt - at > 15 * 60_000,
         errorCount: Array.isArray(detail?.errors) ? detail.errors.length : null,
-        paymentRecoveryDeferred: typeof detail?.paymentRecoveryDeferred === "number" ? detail.paymentRecoveryDeferred : null,
+        paymentRecoveryDeferred: typeof detail?.paymentRecoveryDeferred === "number" && Number.isSafeInteger(detail.paymentRecoveryDeferred) && detail.paymentRecoveryDeferred >= 0 ? detail.paymentRecoveryDeferred : null,
       };
     } catch { operationsSweep.unreadable = true; }
   }

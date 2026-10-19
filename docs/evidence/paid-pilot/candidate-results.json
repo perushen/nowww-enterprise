@@ -1,0 +1,106 @@
+{
+  "recordedAt": "2026-10-19T07:01:48.771861+00:00",
+  "baseCommit": "1f83006bfb5b70646fd3dddfd15c88f36f9e3c67",
+  "environment": "owned loopback PostgreSQL5433; NODE_ENV=test; controlled provider/identity boundaries",
+  "sourceManifestBefore": "candidate-source-before.json",
+  "sourceManifestAfter": "candidate-source-after-tests.json",
+  "immutableApplicationAndTests": true,
+  "applicationOrTestChanges": [],
+  "unit": {
+    "tests": 1873,
+    "pass": 1873,
+    "fail": 0,
+    "skipped": 0
+  },
+  "integration": {
+    "tests": 156,
+    "pass": 156,
+    "fail": 0,
+    "skipped": 0
+  },
+  "migrations": 38,
+  "publicTables": 39,
+  "candidateDatabase": "nowww_web_20261023",
+  "restore": {
+    "passed": 4,
+    "failed": 0,
+    "report": "candidate-restore/backup-restore.json",
+    "restoreDatabaseAbsentVerified": true,
+    "sourceFixtureUserAbsentVerified": true
+  },
+  "legacyInitial": {
+    "db": {
+      "passed": 107,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "rls": {
+      "passed": 42,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "onboarding": {
+      "passed": 32,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "lifecycle": {
+      "passed": 21,
+      "failed": 1,
+      "exitCode": 1
+    },
+    "ratelimit": {
+      "passed": 14,
+      "failed": 0,
+      "exitCode": 0
+    }
+  },
+  "legacyFinal": {
+    "db": {
+      "passed": 107,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "rls": {
+      "passed": 42,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "onboarding": {
+      "passed": 32,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "lifecycle": {
+      "passed": 22,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "ratelimit": {
+      "passed": 14,
+      "failed": 0,
+      "exitCode": 0
+    }
+  },
+  "commands": {
+    "unit": "npm test",
+    "integration": "NOWWW_INTEGRATION_TEST=1 NOWWW_INTEGRATION_DATABASE_NAME=nowww_web_20261023 NODE_ENV=test npm run test:integration",
+    "migrations": "npx prisma migrate deploy",
+    "restore": "NOWWW_RESTORE_DRILL=1 NOWWW_ACCEPTANCE_ARTIFACTS=/workspace/.nowww-cloud/paid-pilot/candidate-restore node --import tsx scripts/verify-backup-restore.mts"
+  },
+  "limits": [
+    "No hosted account/provider/device/physical fulfillment acceptance",
+    "Root owns build/types/lint/browser verification separately",
+    "App and tests frozen; browser scripts may change and are recorded separately"
+  ],
+  "legacyFinalTotal": 217,
+  "legacyFinalDatabaseRemoved": true,
+  "legacyCorrection": "Synthetic merchant-delivery fixture now explicitly records testMode:true and a synthetic source, matching pre-existing ride fixture. All22assertions and applicationcode unchanged; initial21/1 failure retained.",
+  "legacyFinalScriptManifest": "candidate-legacy-final-script.sha256",
+  "review": {
+    "authorization": "No blocking defect found in delta; server owner/role, provider ownership, booking/driver CAS, LINK and deferred send rechecks retained",
+    "falseSuccess": "Unknown payment/confirmation remains recoverable and cannot imply success; configured worker/emptyqueue distinguished from receipt",
+    "remainingExternal": "No genuine card/wallet/crypto, actual WhatsApp send, hosted accounts or physical phone/fulfillment verified"
+  },
+  "applicationOrTestChangesAtFinal": []
+}

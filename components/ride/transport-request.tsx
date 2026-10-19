@@ -155,12 +155,12 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
    <p>Choose your route. Review the fare. Follow your General — {GENERAL_MEANS} — from pickup to arrival.</p>
   </div>
   <div className="ride-layout">
-   <section className="surface-panel p-6 sm:p-8"><div className="space-y-5">
+   <section className="surface-panel min-w-0 p-5 sm:p-8"><div className="space-y-5">
     {uncertain&&<div className="noah-review" role="status"><p>An original request needs checking before another trip can be confirmed. This reference stays here if you reload.</p>{recoveryId&&<button type="button" className="action-secondary" disabled={busy||!recoveryReady} onClick={()=>void recover()}>Check original request</button>} <Link className="text-link" href="/orders">Check Orders</Link></div>}
     {(promptPickup||promptDestination)&&<p role="status" className="text-sm text-primary">Your ride request is started. Select the matching address below and confirm your pickup to get a fare.</p>}
 
     {/* The two ends of one journey, joined, rather than two unrelated fields. */}
-    <fieldset disabled={confirming}>
+    <fieldset className="min-w-0" disabled={confirming}>
      <legend className="sr-only">Your route</legend>
      <div className="route-rail">
      <span className="route-rail-track" aria-hidden><i className="route-dot-from"/><i className="route-line"/><i className="route-dot-to"/></span>
@@ -171,7 +171,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
      </div>
     </fieldset>
     {service==="RIDE"?<><label className="block text-sm text-muted">Pickup landmark or directions (optional)<textarea className="input-field mt-2" maxLength={500} disabled={busy} value={pickupInstructions} onChange={e=>{setPickupInstructions(e.target.value);reset();}} placeholder="For example, wait at the clinic entrance"/></label>
-    <label className="block text-sm text-muted">Destination directions (optional)<textarea className="input-field mt-2" maxLength={500} disabled={busy} value={dropoffInstructions} onChange={e=>{setDropoffInstructions(e.target.value);reset();}}/></label></>:<ParcelFields value={parcelDraft} policy={parcelPolicy} disabled={busy} onChange={next=>{setParcelDraft(next);reset();}}/>}
+    <details className="rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">Destination directions (optional)</summary><label className="block text-sm text-muted"><span className="sr-only">Destination directions (optional)</span><textarea className="input-field mt-2" maxLength={500} disabled={busy} value={dropoffInstructions} onChange={e=>{setDropoffInstructions(e.target.value);reset();}}/></label></details></>:<ParcelFields value={parcelDraft} policy={parcelPolicy} disabled={busy} onChange={next=>{setParcelDraft(next);reset();}}/>}
 
     {service==="RIDE"&&<div className="space-y-2">
      <p className="text-sm text-muted">Ride option</p>

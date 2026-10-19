@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2026-10-19T06:43:34.585446+00:00",
+  "cwd": "/workspace/nowww-noah-concierge",
+  "baseCommit": "1f83006",
+  "branch": "codex/paid-pilot-experience",
+  "sourceFiles": {
+    "lib/noah/order-read.ts": "3cac315aafd422af75f6159f111bb6360f3bcad852feaf514606511f44eb1952",
+    "lib/messaging/whatsapp-order-read.ts": "580ec3bfa647cc63255b4982ba007000e3488d737dd3758d31c9792ef7941dea",
+    "lib/messaging/whatsapp-turn.ts": "787234458adba4e22bb39cfdd9891d582c175ce2ffdb1a599b8619cffec9ac3b",
+    "tests/whatsapp-order-read.mts": "c55e52697d288e06252a69496393a2beccab5fff0477212c3446a3d9dc401ba9",
+    "tests/integration/whatsapp-order-read-postgres.mts": "f12eb4182ffe05850456bab4aa68d56cd3ef0317084ce2c4df2cb1b4f60da49d"
+  },
+  "checks": {
+    "targetedUnit": {
+      "pass": 118,
+      "fail": 0,
+      "skip": 0,
+      "log": "whatsapp-regression-unit.log"
+    },
+    "targetedPostgres": {
+      "pass": 31,
+      "fail": 0,
+      "skip": 0,
+      "newCases": 6,
+      "log": "whatsapp-regression-postgres.log"
+    },
+    "scopedEslint": "PASS",
+    "fullTypecheck": "BLOCKED_OTHER_WORK_IN_PROGRESS"
+  },
+  "database": {
+    "name": "nowww_web_20261021",
+    "host": "127.0.0.1",
+    "port": 5433,
+    "appliedMigrations": 38,
+    "includes": "20261018_onboarding_document_privacy",
+    "droppedAndVerifiedAbsent": true
+  },
+  "limitations": [
+    "Controlled web route/native turn and domain tools; explicit local test identity",
+    "Controlled outbound send seam, no actual WhatsApp provider delivery",
+    "No hosted auth, paid AI, wallet, crypto, production activation or physical device evidence"
+  ]
+}

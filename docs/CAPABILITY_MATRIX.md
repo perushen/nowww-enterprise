@@ -1,5 +1,7 @@
 # NOWWW web capability matrix
 
+Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
+
 Updated 18 October 2026 for `codex/web-operations-completion`, document-expiry continuation based on `08a5e8f660ceb4c960915299dd600f5c36eeeedd`. The earlier web integration and its evidence remain below and in `evidence/web-completion/`. This candidate has not been migrated or published to production.
 
 Evidence levels: **implemented** means source exists; **local tested** means the specified controlled checks passed. **Hosted verified** and **operationally demonstrated** require separate recorded journeys against the deployed candidate and real participants/devices. A green build, configured flag or uploaded document does not establish those levels.

@@ -30,7 +30,7 @@ function reset() {
   booking = {
     id: "order", userId: "customer", type: "GROCERY", status: "PENDING",
     paymentStatus: "PAID", dispatchReady: true, driverId: null,
-    fulfillment: "delivery", pickup, aiAgentLog: null,
+    fulfillment: "delivery", pickup, aiAgentLog: { testMode: true },
     dispatchWave: 0, dispatchOpenedAt: null, total: 120, totalCents: 12000,
   };
   drivers = [

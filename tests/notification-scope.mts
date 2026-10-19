@@ -20,7 +20,7 @@ function reset(overrides: Row = {}) {
   booking = {
     id: "order", userId: "customer", type: "GROCERY", status: "PENDING",
     paymentStatus: "PAID", dispatchReady: true, driverId: null,
-    fulfillment: "delivery", vendorId: "storeA", pickup, aiAgentLog: null,
+    fulfillment: "delivery", vendorId: "storeA", pickup, aiAgentLog: { testMode: true },
     ...overrides,
   };
 }
@@ -95,4 +95,27 @@ test("payment retry keeps one receipt and cannot redirect merchant notice using 
   assert.deepEqual(recipients("PAYMENT_RECEIVED"), ["customer"]);
   assert.deepEqual(recipients("ORDER_PAID"), ["merchantA"]);
   assert.equal(sent.some(notice => notice.userId === "merchantB"), false);
+});
+
+test("live merchant job fan-out refuses unapproved coverage and a General outside the current polygon", async () => {
+  const original = { area: process.env.NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON, approved: process.env.NOWWW_TRANSPORT_SERVICE_AREA_APPROVED, lng: drivers[0].currentLng };
+  const { notifyOnlineDrivers } = await import("../lib/notifications");
+  try {
+    reset({ dropoff: pickup, aiAgentLog: { testMode: false } }); sent.length = 0; driverQueries = 0;
+    delete process.env.NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON; delete process.env.NOWWW_TRANSPORT_SERVICE_AREA_APPROVED;
+    await notifyOnlineDrivers({ bookingId: "order", type: "GROCERY", total: 120 });
+    assert.deepEqual(recipients("JOB_REQUEST"), []); assert.equal(driverQueries, 0);
+    // Mathematical fixture, not proposed merchant operating geography.
+    process.env.NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON = JSON.stringify({ type: "Polygon", coordinates: [[[31.01, -29.86], [31.03, -29.86], [31.03, -29.84], [31.01, -29.84], [31.01, -29.86]]] });
+    process.env.NOWWW_TRANSPORT_SERVICE_AREA_APPROVED = "true";
+    drivers[0].currentLng = 31.035;
+    await notifyOnlineDrivers({ bookingId: "order", type: "GROCERY", total: 120 });
+    assert.deepEqual(recipients("JOB_REQUEST"), []);
+    drivers[0].currentLng = pickup.lng;
+    await notifyOnlineDrivers({ bookingId: "order", type: "GROCERY", total: 120 });
+    assert.deepEqual(recipients("JOB_REQUEST"), ["near"]);
+  } finally {
+    drivers[0].currentLng = original.lng;
+    for (const [key, value] of Object.entries({ NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON: original.area, NOWWW_TRANSPORT_SERVICE_AREA_APPROVED: original.approved })) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  }
 });

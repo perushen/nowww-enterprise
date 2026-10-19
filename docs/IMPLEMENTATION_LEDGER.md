@@ -1,0 +1,19 @@
+# Paid-pilot implementation ledger
+
+Source base: `1f83006bfb5b70646fd3dddfd15c88f36f9e3c67`. Branch: `codex/paid-pilot-experience`. Main checkpoint: `d83a013ee21f0e2354f6c9cba1acfd394172a3a3`. The integration commit contains this ledger and the current source manifest. Open PR #52 already contains conversational PR #51 and earlier transactional/expiry work. This candidate is a reviewable superset of that source; integrate the selected superset once, without independently merging overlapping branches. The original unfinished checkout and its 163 dirty paths remain preserved.
+
+| Increment | Change | Persistence / recovery boundary |
+| --- | --- | --- |
+| Payment recovery | Resolve the original provider from saved booking/attempt facts even before Stripe returns a session ID; booking-owned options; conflicting facts fail closed | Existing booking/provider claims and ledger; no new provider/account, payment mode or credentials |
+| Checkout UI | Account/booking-scoped responses; ambiguous network/non-JSON outcomes remain unknown; order review reuses opaque original-reference recovery | Existing owner-scoped Noah marker; no stored token/address/card data; server truth required |
+| Delivery admission | Merchant delivery coverage checked at quote/confirmation/dispatch/claim; collection retains no-dispatch semantics | Existing signed quote, immutable booking, assignment locks; no invented polygon or expanded 50 km boundary |
+| Delayed notifications | Recheck current job/General/coverage before fanout/send | Existing durable inbox/outbox; no new send provider or liveness proof |
+| Native WhatsApp read | Existing web own-order tools behind fresh account-issued LINK and role checks | Existing durable thread/inbox/outbox suppression; no phone-based privilege, model call or order mutation |
+| Worker supervision | Separate nonfinancial operations, push scheduler, full recovery and provider receipts; stale/unknown/error states; scoped loader | Read-only existing heartbeat/queue facts; no fake heartbeat, worker execution or credential change |
+| Narrow polish | 320px ride reflow, optional directions disclosure, recoverable checkout and named loading state | Existing branding, tiers, fares, explicit review and lifecycle semantics retained |
+
+No new schema migration is required by this increment. Existing 38 migrations and 39 public tables remain required. Retain the earlier additive commerce/expiry/private-table migrations; do not rewrite them. Forward fixes are preferred. Old binaries ignore expiry/recovery facts, so rollback must preserve schema/RLS, reconcile uncertain payments/active work and verify eligibility before admitting new commitments. See [release and rollback](RELEASE_AND_ROLLBACK.md) and [payment migration](PAYMENT_MIGRATION_RUNBOOK.md).
+
+Only actual executed checks belong in [test report](PILOT_TEST_REPORT.md). Focused work-in-progress failures and fixture corrections are retained separately; they do not become candidate passes. No production migration, provider activation, paid canary, third-party outreach or publication follows from this source work.
+
+Final local verification: 1,873 unit, 156 PostgreSQL integration, 217 existing database, four restore, 169 controlled web browser, 26 native-component browser and two actual Next/Prisma browser groups passed. Build, web/mobile types and ESLint passed. Exact source manifests/build ID and evidence limits are in [the current packet](evidence/paid-pilot/verification-summary.json); independently check the pushed commit CI before integration.

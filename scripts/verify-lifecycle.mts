@@ -216,6 +216,9 @@ try {
       vendorId: vendor.id,
       fulfillment: "delivery",
       merchantStatus: "AWAITING_PAYMENT",
+      // This fabricated loopback-only journey is a declared rehearsal, just
+      // like the ride above; its coordinates are not approved live coverage.
+      aiAgentLog: { source: "synthetic-lifecycle-verification-only", testMode: true },
       pickup: { address: `${tag} Store`, lat: -26.2041, lng: 28.0473 },
       dropoff: { address: "Melville", lat: -26.1750, lng: 28.0100 },
     },

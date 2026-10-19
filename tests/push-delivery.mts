@@ -31,6 +31,7 @@ let duringOfferRead: (() => void) | undefined;
 let duringSend: (() => void) | undefined;
 let requests: Array<{ url: string; headers: Record<string, string>; body?: string }>;
 let driver: Row;
+let currentBooking: Row | null;
 
 function reset() {
   beforeClaim = undefined; duringSend = undefined; duringOfferRead = undefined;
@@ -47,6 +48,7 @@ function reset() {
     approvalStatus: "APPROVED", status: "ONLINE", currentLat: -30.2, currentLng: 30.8,
     locationUpdatedAt: new Date(), locationAccuracy: 10, bookings: [], user: { documents: [] },
   };
+  currentBooking = { type: "GROCERY", fulfillment: "delivery", pickup: { lat: -30.2, lng: 30.8 }, dropoff: { lat: -30.21, lng: 30.81 }, aiAgentLog: { testMode: true }, status: "PENDING", paymentStatus: "PAID", dispatchReady: true, driverId: null };
 }
 reset();
 
@@ -69,6 +71,10 @@ function matches(row: Row, where: Row): boolean {
 
 Object.assign(globalThis, {
   prisma: {
+    booking: { findUnique: async ({ select }: { select: Row }) => {
+      assert.deepEqual(Object.keys(select).sort(), ["aiAgentLog", "dispatchReady", "driverId", "dropoff", "fulfillment", "paymentStatus", "pickup", "status", "type"].sort(), "Delayed push reads only internal dispatch eligibility fields, without customer identities or codes");
+      return structuredClone(currentBooking);
+    } },
     driver: { findUnique: async () => structuredClone(driver) },
     dispatchOffer: {
       findFirst: async ({ where }: { where: Row }) => {
@@ -538,6 +544,31 @@ test("a queued offer or job request cannot alert a driver whose document was rej
       assert.ok(deliveries.every(row => row.status === "ABANDONED" && /no longer eligible/.test(String(row.lastError))));
       assert.ok(devices.every(device => device.enabled && device.failureCount === 0));
     }
+  }
+});
+
+test("delayed merchant offer and request pushes recheck current coverage and General position before sending", async () => {
+  const original = { area: process.env.NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON, approved: process.env.NOWWW_TRANSPORT_SERVICE_AREA_APPROVED };
+  try {
+    for (const type of ["JOB_OFFER", "JOB_REQUEST"]) for (const change of ["zone_closed", "driver_outside", "destination_outside", "booking_missing", "already_assigned"]) {
+      reset(); jobOffer(); notifications[0].type = type;
+      process.env.NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON = JSON.stringify({ type: "Polygon", coordinates: [[[30.79, -30.22], [30.82, -30.22], [30.82, -30.19], [30.79, -30.19], [30.79, -30.22]]] });
+      process.env.NOWWW_TRANSPORT_SERVICE_AREA_APPROVED = "true";
+      currentBooking!.aiAgentLog = { testMode: false };
+      await queue.queueNotificationDelivery("n1", "customer");
+      if (change === "zone_closed") process.env.NOWWW_TRANSPORT_SERVICE_AREA_APPROVED = "false";
+      if (change === "driver_outside") driver.currentLng = 30.83;
+      if (change === "destination_outside") currentBooking!.dropoff = { lat: -30.21, lng: 30.83 };
+      if (change === "booking_missing") currentBooking = null;
+      if (change === "already_assigned") currentBooking!.driverId = "another-General";
+      const result = await queue.flushDeliveries();
+      assert.equal(requests.length, 0, `${type}/${change} must not contact a push provider`);
+      assert.equal(result.abandoned, 2);
+      assert.ok(deliveries.every(row => row.status === "ABANDONED" && /approved service area/.test(String(row.lastError))));
+      assert.ok(devices.every(device => device.enabled && device.failureCount === 0), "A closed job never retires an otherwise healthy device");
+    }
+  } finally {
+    for (const [key, value] of Object.entries({ NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON: original.area, NOWWW_TRANSPORT_SERVICE_AREA_APPROVED: original.approved })) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
   }
 });
 

@@ -1,0 +1,27 @@
+{
+  "recordedAt": "2026-10-19T06:57:11.817706+00:00",
+  "supersedesOnly": [
+    "zone-evidence.json classifier source hashes and targeted counts"
+  ],
+  "changes": "Explicit collection does not require physical service-area eligibility even for historical DELIVERY food type; RIDE always physical. Current food catalogue mapping remains GROCERY.",
+  "checks": {
+    "focusedUnit": {
+      "passed": 130,
+      "failed": 0,
+      "log": "zone-collection-unit.log"
+    },
+    "newPostgres": {
+      "passed": 15,
+      "failed": 0,
+      "log": "zone-collection-postgres.log"
+    },
+    "databaseMigrationUserBookingCounts": "38|0|0",
+    "databaseRemainingCount": "0"
+  },
+  "sourceHashes": {
+    "lib/delivery-service-area.ts": "f273ed5d42d773f7d65b9a28450a18ee2db059cca40e746cc1b8c779d137864b",
+    "tests/merchant-delivery-service-area.mts": "49462c33c657734f2e4972322ab6bdcdbf9bc24460bde9cd006ffb367cb037a7",
+    "tests/integration/merchant-delivery-area-postgres.mts": "be9d624c1d1d66f8e01d68cd3f06e5d210a9c0c69545b95d0124dc053fbaeaa2"
+  },
+  "limitation": "Root QA final frozen-source full regression remains separate. No hosted/payment/device acceptance claimed."
+}

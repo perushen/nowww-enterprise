@@ -1,5 +1,7 @@
 # Web operations implementation progress
 
+Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
+
 Updated 18 October 2026. Branch: `codex/web-operations-completion`. Current document-expiry source base: `08a5e8f660ceb4c960915299dd600f5c36eeeedd`. Earlier integration base `f7bb1e30fd392234587fa4fba99890c5339c67b1` and main checkpoint `d83a013ee21f0e2354f6c9cba1acfd394172a3a3` remain historical references. Current evidence lives in `evidence/document-expiry/`; prior web evidence is preserved in `evidence/web-completion/`. This branch includes the conversational Noah work in draft PR #51 and web operations PR #52. Production main has not been changed by this continuation.
 
 The separate unfinished `codex/rides-deliveries-operations` checkout was preserved. Reviewed operations changes were integrated into the newer conversational checkout rather than replacing its Noah implementation. Specialists reviewed mobility, commerce, payments, chat/notifications, Noah and independent database/browser/security acceptance, with separate file ownership.

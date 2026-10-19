@@ -1,5 +1,7 @@
 # Web completion: mobile handoff
 
+Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
+
 Updated 18 October 2026. This increment targets the web application on `codex/web-operations-completion`; it does not claim an Android/iOS release or handset acceptance.
 
 ## Document-expiry continuation — 18 October 2026

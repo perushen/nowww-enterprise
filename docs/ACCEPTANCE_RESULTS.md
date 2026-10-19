@@ -1,5 +1,7 @@
 # Web operations acceptance results
 
+Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
+
 ## Current document-expiry continuation — 18 October 2026
 
 Branch `codex/web-operations-completion`; source base `08a5e8f660ceb4c960915299dd600f5c36eeeedd` plus the current expiry changes. Tests ran in the connected cloud using explicitly isolated loopback PostgreSQL (candidate `nowww_web_20261018`; separate unique upgrade/legacy and temporary restore databases were removed), Node 22.23.3, Next 16.2.10, Prisma 7.8 and Chromium. No production migration/publication or real provider/device delivery was performed.

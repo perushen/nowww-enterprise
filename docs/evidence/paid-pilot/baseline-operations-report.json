@@ -1,0 +1,372 @@
+{
+  "sourceCommit": "1f83006bfb5b70646fd3dddfd15c88f36f9e3c67",
+  "buildId": "n75PClLzyMyJRTplXBo6I",
+  "capturedAt": "2026-10-19T06:41:25.534Z",
+  "hostedVerified": false,
+  "actualAuthenticationVerified": false,
+  "paymentProviderVerified": false,
+  "synthetic": true,
+  "sourceHash": "2d12bdb8e3ee9ee4476cc51285572780504d63259a7565c6076286e542d71269",
+  "results": [
+    {
+      "screen": "operations-controlled-empty",
+      "width": 320,
+      "theme": "light",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations",
+          "System health",
+          "General document expiry",
+          "Generals on shift",
+          "Active trips",
+          "Waiting on a merchant",
+          "Waiting for a General",
+          "Paid, store preparing",
+          "Paid collection orders ready to collect",
+          "Payment pending for more than 15 minutes",
+          "Recent activity"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "operations-controlled-empty",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations",
+          "System health",
+          "General document expiry",
+          "Generals on shift",
+          "Active trips",
+          "Waiting on a merchant",
+          "Waiting for a General",
+          "Paid, store preparing",
+          "Paid collection orders ready to collect",
+          "Payment pending for more than 15 minutes",
+          "Recent activity"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "operations-controlled-empty",
+      "width": 390,
+      "theme": "light",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations",
+          "System health",
+          "General document expiry",
+          "Generals on shift",
+          "Active trips",
+          "Waiting on a merchant",
+          "Waiting for a General",
+          "Paid, store preparing",
+          "Paid collection orders ready to collect",
+          "Payment pending for more than 15 minutes",
+          "Recent activity"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "operations-controlled-empty",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations",
+          "System health",
+          "General document expiry",
+          "Generals on shift",
+          "Active trips",
+          "Waiting on a merchant",
+          "Waiting for a General",
+          "Paid, store preparing",
+          "Paid collection orders ready to collect",
+          "Payment pending for more than 15 minutes",
+          "Recent activity"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "operations-controlled-empty",
+      "width": 430,
+      "theme": "light",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations",
+          "System health",
+          "General document expiry",
+          "Generals on shift",
+          "Active trips",
+          "Waiting on a merchant",
+          "Waiting for a General",
+          "Paid, store preparing",
+          "Paid collection orders ready to collect",
+          "Payment pending for more than 15 minutes",
+          "Recent activity"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "operations-controlled-empty",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations",
+          "System health",
+          "General document expiry",
+          "Generals on shift",
+          "Active trips",
+          "Waiting on a merchant",
+          "Waiting for a General",
+          "Paid, store preparing",
+          "Paid collection orders ready to collect",
+          "Payment pending for more than 15 minutes",
+          "Recent activity"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "operations-controlled-empty",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations",
+          "System health",
+          "General document expiry",
+          "Generals on shift",
+          "Active trips",
+          "Waiting on a merchant",
+          "Waiting for a General",
+          "Paid, store preparing",
+          "Paid collection orders ready to collect",
+          "Payment pending for more than 15 minutes",
+          "Recent activity"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "operations-controlled-empty",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations",
+          "System health",
+          "General document expiry",
+          "Generals on shift",
+          "Active trips",
+          "Waiting on a merchant",
+          "Waiting for a General",
+          "Paid, store preparing",
+          "Paid collection orders ready to collect",
+          "Payment pending for more than 15 minutes",
+          "Recent activity"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "operations-controlled-loading",
+      "width": 390,
+      "theme": "light",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "operations-controlled-error",
+      "width": 390,
+      "theme": "light",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations"
+        ],
+        "status": [
+          "Synthetic operations read unavailable"
+        ]
+      }
+    },
+    {
+      "screen": "operations-controlled-loading",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "operations-controlled-error",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "actual operations source component bundled with controlled Next links, synthetic operator, HTTP; current production-build CSS; no route auth proof",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Live operations"
+        ],
+        "status": [
+          "Synthetic operations read unavailable"
+        ]
+      }
+    }
+  ]
+}

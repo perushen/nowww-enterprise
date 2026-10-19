@@ -257,8 +257,9 @@ function OwnedOperations({ owner, role }: { owner: string; role: string }) {
       {error && <div className="text-sm text-danger" role="alert"><p>{error}</p>{report && <p className="mt-1 text-xs text-muted">Showing the last received information. Refresh to retry; the details below may be out of date.</p>}</div>}
 
       {loading && !report ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <div role="status" className="flex items-center justify-center gap-3 py-12 text-sm text-muted">
+          <Loader2 aria-hidden="true" className="h-6 w-6 animate-spin text-primary" />
+          <span>Loading live operations…</span>
         </div>
       ) : report ? (
         <>

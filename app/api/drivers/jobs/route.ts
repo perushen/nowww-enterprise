@@ -14,7 +14,7 @@ import { mayClaim,settleOffersOnClaim,rejectOffer,liveOffers,openWave } from "@/
 import { pilotConfig } from "@/lib/pilot-config";
 import { enforce } from "@/lib/rate-limit";
 import { logError } from "@/lib/observability";
-import { assertTransportServiceArea } from "@/lib/service-area";
+import { assertDeliveryServiceArea, deliveryWithinServiceArea } from "@/lib/delivery-service-area";
 import { assertDriverDocumentEligibility, DriverDocumentExpiryError, readDriverDocumentExpiry } from "@/lib/driver-document-expiry";
 export const runtime="nodejs";
 export async function GET(req:Request){
@@ -30,7 +30,7 @@ export async function GET(req:Request){
  // so it carries no way to contact the customer. The number is added by the
  // assignment, in /api/drivers/me, once this General is the one delivering it.
  const jobs=await prisma.booking.findMany({where:{driverId:null,status:"PENDING",paymentStatus:"PAID",dispatchReady:true,fulfillment:"delivery"},orderBy:{createdAt:"asc"},take:100,include:{orderLines:{select:{lineTotalCents:true}},vendor:{select:{businessName:true}}}});
- const visible=jobs.filter(b=>validPlace(b.pickup)&&haversineKm(b.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})<=config.dispatchMaxRadiusKm&&(b.type!=="RIDE"||(b.aiAgentLog as {productId?:string})?.productId===driver.rideProduct));
+ const visible=jobs.filter(b=>validPlace(b.pickup)&&deliveryWithinServiceArea(b,{lat:driver.currentLat,lng:driver.currentLng})&&haversineKm(b.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})<=config.dispatchMaxRadiusKm&&(b.type!=="RIDE"||(b.aiAgentLog as {productId?:string})?.productId===driver.rideProduct));
  // A job with a live wave is only claimable by the drivers holding an offer, so
  // the feed says which ones are actually this driver's to take, and until when.
  const withOffers=await Promise.all(visible.map(async b=>{
@@ -63,7 +63,7 @@ export async function POST(req:Request){
     if(driver.approvalStatus!=="APPROVED")return jsonError("Your General account is not approved for dispatch",403);
     if(!fresh(driver)||!validPlace(booking.pickup)||haversineKm(booking.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})>pilotConfig().dispatchMaxRadiusKm)return jsonError("A fresh nearby GPS location is required",409);
     if(booking.type==="RIDE"&&(booking.aiAgentLog as {productId?:string})?.productId!==driver.rideProduct)return jsonError("This ride requires another vehicle category",409);
-    if(booking.type==="RIDE"||booking.type==="DELIVERY")assertTransportServiceArea({pickup:booking.pickup,dropoff:booking.dropoff,testMode:(booking.aiAgentLog as {testMode?:boolean}|null)?.testMode===true,driver:{lat:driver.currentLat,lng:driver.currentLng}});
+    assertDeliveryServiceArea(booking,{lat:driver.currentLat,lng:driver.currentLng});
     // While a wave is live the job belongs to the drivers who were offered it.
     if(!(await mayClaim(booking.id,driver.id)))return jsonError("This job is currently offered to another General",409);
     const updated=await prisma.$transaction(async tx=>{
@@ -81,7 +81,7 @@ export async function POST(req:Request){
       const meta=held.aiAgentLog&&typeof held.aiAgentLog==="object"&&!Array.isArray(held.aiAgentLog)?held.aiAgentLog:{};
       if(!validPlace(held.pickup)||haversineKm(held.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})>pilotConfig().dispatchMaxRadiusKm)throw new ValidationError("A fresh nearby GPS location is required");
       if(held.type==="RIDE"&&meta.productId!==driver.rideProduct)throw new ValidationError("This ride requires another vehicle category");
-      if(held.type==="RIDE"||held.type==="DELIVERY")assertTransportServiceArea({pickup:held.pickup,dropoff:held.dropoff,testMode:meta.testMode===true,driver:{lat:driver.currentLat,lng:driver.currentLng}});
+      assertDeliveryServiceArea(held,{lat:driver.currentLat,lng:driver.currentLng});
       await tx.booking.updateMany({where:{id:booking.id,status:"ASSIGNED",driverId:driver.id},data:{aiAgentLog:{...meta,vehicleIdentity:{vehicle:driver.vehicle,vehicleMake:driver.vehicleMake,vehicleModel:driver.vehicleModel,vehicleYear:driver.vehicleYear,vehicleColour:driver.vehicleColour,plate:driver.plate,rideProduct:driver.rideProduct}}}});
       // Settlement belongs to the assignment. A release cannot open another
       // wave while an older acceptance still has losing offers to supersede.
