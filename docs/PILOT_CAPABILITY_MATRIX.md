@@ -1,5 +1,14 @@
 # Paid-pilot capability matrix
 
+Current continuation: **20 October 2026**, base `0f57d5116ea79c85a2a759acc34cc26be0430a48`. Global and per-service new-commitment stops are now implemented through private state/audit, authorized operator UI, shared booking actions and public storefront projections. [Current evidence](evidence/service-intake-controls/verification-summary.json) distinguishes local verification from hosted/phone/payment acceptance; earlier sections retain their original source.
+
+| Workflow / role | Web | WhatsApp | Backend evidence | Dependency | Pilot inclusion / blocker |
+| --- | --- | --- | --- | --- | --- |
+| New-commitment stops / operator | PARTIAL: global, rides, parcels, merchant delivery and collection, reason/CAS/private audit | PARTIAL: shared merchant quote/confirm guards; no native operator command |18 new real-PG cases, privacy/auth/quote tests,24 operator-browser groups and40-schema restore | Hosted migration40/runtime owner, actual operator sign-in/decision and staffed rehearsal | Required; implementation verified only within local evidence boundary |
+
+Initial five enabled revision-zero rows preserve compatibility and are explicitly UNREVIEWED. They do not approve merchants, payment methods, operating areas or commercial/transport policy. Service enablement cannot override a global stop or existing eligibility checks. Native WhatsApp role/voice/support actions and real provider/device/fulfilment acceptance remain incomplete.
+
+
 19 October 2026. Current continuation source base `fc1acff460641ddc7611022089f9d6a44c54060f`; merchant operating-controls work is integrated into the existing candidate. Earlier paid-pilot reports retain their original source. Main remains `d83a013`; its merged concierge release is older than the conversational and operations work in open PRs #51/#52. This increment preserves that newer work. The tested candidate commit and source hashes are in the current evidence packet; do not substitute baseline results.
 
 Status vocabulary: VERIFIED is limited to its stated evidence boundary; PARTIAL means implemented coverage has material gaps; BROKEN means a reproduced failing workflow; MISSING means no implementation; UNVERIFIED means no acceptance evidence; EXTERNALLY BLOCKED identifies missing provider/owner/participant access. Local fixture verification is never hosted or physical acceptance.

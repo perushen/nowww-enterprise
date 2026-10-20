@@ -1,0 +1,31 @@
+{
+  "recordedAt": "2026-10-20T09:15:44.649586+00:00",
+  "buildId": "KJkrxtyoJqWJD82MMV-3q",
+  "scope": "Actual compiled Next routes; local isolated DB27; no authenticated account/provider/device acceptance",
+  "results": [
+    {
+      "name": "anonymous-operator-read",
+      "status": 401,
+      "responseSha256": "09f3d4af50bb8751aae2e110f0bf4bb5c3924db03f4670397c88bf6129838b9b",
+      "cacheControl": "no-store"
+    },
+    {
+      "name": "spoofed-operator-read",
+      "status": 401,
+      "responseSha256": "09f3d4af50bb8751aae2e110f0bf4bb5c3924db03f4670397c88bf6129838b9b",
+      "cacheControl": "no-store"
+    },
+    {
+      "name": "public-catalogue-projection",
+      "status": 200,
+      "responseSha256": "8ec0ecd31e47d34a2d6851e4c626d6a748b5144e9843b30f8821f20ec985c2ed",
+      "cacheControl": "no-store, max-age=0",
+      "projectionKeys": [
+        "checkedAt",
+        "collection",
+        "delivery"
+      ],
+      "meaning": "Intake enabled only; no approved merchant/provider/driver availability implied."
+    }
+  ]
+}

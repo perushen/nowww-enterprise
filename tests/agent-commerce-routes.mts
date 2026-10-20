@@ -1,3 +1,4 @@
+import { openServiceIntakeFixture } from "./helpers/service-intake-fixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -38,6 +39,7 @@ const dbError = Object.assign(
 function database(products: () => Promise<unknown>) {
   Object.assign(globalThis, {
     prisma: {
+    serviceIntakeControl: openServiceIntakeFixture,
       user: { findUnique: async () => IDENTITY },
       product: { findMany: products },
       booking: { findUnique: async () => null },

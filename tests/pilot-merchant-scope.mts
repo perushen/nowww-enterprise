@@ -1,3 +1,4 @@
+import { openServiceIntakeFixture } from "./helpers/service-intake-fixture";
 import assert from "node:assert/strict";
 import test, { beforeEach, after } from "node:test";
 import { PILOT_MERCHANT_IDS, pilotMerchantScopeEnabled, pilotMerchantVisible } from "../lib/pilot-merchant-scope";
@@ -19,6 +20,7 @@ type ProductQuery = { where: { id?: { in: string[] }; vendor: { approvalStatus: 
 let productQueries: ProductQuery[] = [];
 let vendorQueries: Array<{ where: { approvalStatus: string; AND: Array<{ id?: { in: string[] } }> } }> = [];
 Object.assign(globalThis, { prisma: {
+    serviceIntakeControl: openServiceIntakeFixture,
   product: { findMany: async (args: ProductQuery) => {
     productQueries.push(args);
     return products.filter(product => !args.where.id || args.where.id.in.includes(product.id));

@@ -1,5 +1,8 @@
 # Web operations implementation progress
 
+20 October 2026 continuation, base `0f57d5116ea79c85a2a759acc34cc26be0430a48`: added reasoned GLOBAL/RIDE/PARCEL/MERCHANT_DELIVERY/MERCHANT_COLLECTION controls through database, admin API/UI, shared quote/atomic confirmation, storefront recovery and private audit.1,975 unit/190 real-PG/217 fresh database assertions passed; final build and24 operator-browser groups passed. Full current browser totals, source hashes and remaining external acceptance are in [current evidence](evidence/service-intake-controls/verification-summary.json). Full paid pilot remains BLOCKED; native WhatsApp role/voice/support parity and actual payment/phone/fulfilment acceptance remain open. Earlier milestones below remain historical.
+
+
 Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
 
 Updated 18 October 2026. Branch: `codex/web-operations-completion`. Current document-expiry source base: `08a5e8f660ceb4c960915299dd600f5c36eeeedd`. Earlier integration base `f7bb1e30fd392234587fa4fba99890c5339c67b1` and main checkpoint `d83a013ee21f0e2354f6c9cba1acfd394172a3a3` remain historical references. Current evidence lives in `evidence/document-expiry/`; prior web evidence is preserved in `evidence/web-completion/`. This branch includes the conversational Noah work in draft PR #51 and web operations PR #52. Production main has not been changed by this continuation.

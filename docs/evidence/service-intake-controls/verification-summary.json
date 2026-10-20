@@ -1,0 +1,247 @@
+{
+  "recordedAt": "2026-10-20T09:20:53.412133+00:00",
+  "sourceBase": "0f57d5116ea79c85a2a759acc34cc26be0430a48",
+  "testedBranch": "codex/service-intake-controls",
+  "reviewBranch": "codex/paid-pilot-experience",
+  "sourceProvenance": "Uncommitted candidate files during checks. The containing commit must match application-source.json and verification-source.json. Do not attribute sourceBase-only tests to this increment.",
+  "environment": "Owned synthetic loopback PostgreSQL17,Node22.23.3,Next16.2.10,Prisma7.8,Chromium",
+  "buildId": "KJkrxtyoJqWJD82MMV-3q",
+  "localPort": 3034,
+  "database": "nowww_web_20261027",
+  "identifierIsNotExecutionDate": true,
+  "migrations": 40,
+  "publicTables": 42,
+  "unit": {
+    "command": "npm test",
+    "startedAt": "2026-10-20T09:04:47.181697+00:00",
+    "finishedAt": "2026-10-20T09:05:37.802448+00:00",
+    "exitCode": 0,
+    "tests": 1975,
+    "pass": 1975,
+    "fail": 0,
+    "skipped": 0
+  },
+  "postgresIntegration": {
+    "command": "npm run test:integration",
+    "startedAt": "2026-10-20T09:05:37.802705+00:00",
+    "finishedAt": "2026-10-20T09:06:15.774992+00:00",
+    "exitCode": 0,
+    "tests": 190,
+    "pass": 190,
+    "fail": 0,
+    "skipped": 0
+  },
+  "legacyDatabase": {
+    "passed": 217,
+    "failed": 0,
+    "report": "legacy/results.json",
+    "fresh40Schema": true,
+    "ownedTargetRemoved": true
+  },
+  "upgrade": {
+    "passed": 6,
+    "report": "upgrade40-report.json",
+    "ownedTargetRemoved": true
+  },
+  "restore": {
+    "passed": 6,
+    "report": "restore40-verified.json",
+    "actualPausedControlAndDecisionRestored": true,
+    "ownedTargetRemoved": true,
+    "ownFixturesRemoved": true
+  },
+  "typesBuildLint": {
+    "prismaGeneration": true,
+    "webTypes": true,
+    "mobileTypes": true,
+    "nextBuild": true,
+    "fullLint": {
+      "exitCode": 0,
+      "nonblockingWarnings": 1,
+      "warning": "New PG test constant only used as a type; no errors."
+    }
+  },
+  "qaProvenance": {
+    "runnerExitCode": 1,
+    "underlyingTestCommandsExitCode": 0,
+    "all949OtherApplicationServerTestInputsUnchanged": true,
+    "twoKnownChanges": [
+      "app/admin/service-intake/page.tsx",
+      "scripts/verify-service-intake-browser.mjs"
+    ],
+    "cause": "Correct local role-only shortcut to preserve existing verified email-allowlisted cookie-admin authority. Full domain/tests remained unchanged; final build/types/lint and24browsergroups verify corrected UI. Raw before/after manifests retained in qa-final.json references."
+  },
+  "finalBrowserSource": {
+    "unchanged": true,
+    "applicationFiles": 950,
+    "verificationFiles": 91,
+    "totalFiles": 1041
+  },
+  "controlledWebBrowser": {
+    "passed": 267,
+    "suites": [
+      {
+        "suite": "onboarding",
+        "passed": 6,
+        "report": "browser-reports/onboarding.json",
+        "sha256": "dbc7319864ae80a4b871623082a04b989d00422963b0b93d69f1d5d99178e92e"
+      },
+      {
+        "suite": "storefront",
+        "passed": 8,
+        "report": "browser-reports/storefront.json",
+        "sha256": "5007cbf57510faed53624a79d79855f13093df608da1534831f4e9fc216c5a6e"
+      },
+      {
+        "suite": "pilot",
+        "passed": 17,
+        "report": "browser-reports/pilot.json",
+        "sha256": "5c9c494f7ac9c68614b32a3726cd8014947550d61dd94ff1ccf5e5f2c05890b5"
+      },
+      {
+        "suite": "chat-recovery",
+        "passed": 12,
+        "report": "browser-reports/chat-recovery.json",
+        "sha256": "2c04e2fe2e68f9ee35d48ac08a7f331d1c1fc3f2fd234a710ce9904315c9e470"
+      },
+      {
+        "suite": "noah-support",
+        "passed": 9,
+        "report": "browser-reports/noah-support.json",
+        "sha256": "17cfe667a5347c0e7f44af00460796b5a0c035255f812a4bf62411d107973695"
+      },
+      {
+        "suite": "transport-recovery",
+        "passed": 2,
+        "report": "browser-reports/transport-recovery.json",
+        "sha256": "d72ea5d365ef6f33ef86def525f50453efd8e9e5e54b4373146ce36e5608f2fa"
+      },
+      {
+        "suite": "web-completion",
+        "passed": 10,
+        "report": "browser-reports/web-completion.json",
+        "sha256": "dfe88aff7d16b4e5b10f3492223321f97b87ddf99b883683e24e8a75e8fe6cf2"
+      },
+      {
+        "suite": "noah-conversation",
+        "passed": 14,
+        "report": "browser-reports/noah-conversation.json",
+        "sha256": "eb36bbd9ac7f08e2dbef3b3cface57a5268ac3194c750164a31d02ac789a19f5"
+      },
+      {
+        "suite": "noah-recipe-basket",
+        "passed": 8,
+        "report": "browser-reports/noah-recipe-basket.json",
+        "sha256": "4e991f2ef08ff548968b308eea2a30af338a3025b8a1a249a85e665f80c05e09"
+      },
+      {
+        "suite": "noah-account",
+        "passed": 14,
+        "report": "browser-reports/noah-account.json",
+        "sha256": "7d960a122453cbb780f071c8b6f437a8ccd764c483b73285b6d72ff1ca123bb9"
+      },
+      {
+        "suite": "document-expiry",
+        "passed": 22,
+        "report": "browser-reports/document-expiry.json",
+        "sha256": "c4ede4d551379189c7a6d6b015d93ca316c70146711f7606b5bb7c943b7b4d3c"
+      },
+      {
+        "suite": "operations-account",
+        "passed": 10,
+        "report": "browser-reports/operations-account.json",
+        "sha256": "23655c9bc74d4945052fb1e5009369a4e27e6e4234a00dafc15e88b42fd6aa03"
+      },
+      {
+        "suite": "checkout-recovery",
+        "passed": 14,
+        "report": "browser-reports/checkout-recovery.json",
+        "sha256": "822ad7d86036d13267a0c2806bcab77a7e8305d812d7bf0e89c1ef5dc12dbe91"
+      },
+      {
+        "suite": "admin-worker-health",
+        "passed": 5,
+        "report": "browser-reports/admin-worker-health.json",
+        "sha256": "ee2cd1cb65a5ba88274d619b8078205764cf2449396589229eaaf193846ead8f"
+      },
+      {
+        "suite": "merchant-operating-storefront",
+        "passed": 34,
+        "report": "browser-reports/merchant-operating-storefront.json",
+        "sha256": "0ecd62c9dbfd777c4a89de6acb9fcfabf2153ab6f6a6fb489c03f4e3364dd167"
+      },
+      {
+        "suite": "service-intake",
+        "passed": 24,
+        "report": "browser-reports/service-intake.json",
+        "sha256": "a3d5da9a875c0cee9db8119b013357b3ce681e8e0f5d1f430a4b915789132e14"
+      },
+      {
+        "suite": "order-recovery",
+        "passed": 6,
+        "report": "browser-reports/order-recovery.json",
+        "sha256": "4320731a6aa0f8ee6e8422f8c6449c3536a20e0911472d6cdf7a472afb6a9a86"
+      },
+      {
+        "suite": "polish",
+        "passed": 8,
+        "report": "browser-reports/polish.json",
+        "sha256": "4d2d98c8c35a0fe198944e0e7301e422ce824a4e09ad72274f44c6485bc72b74"
+      },
+      {
+        "suite": "order-compiled-recovery",
+        "passed": 4,
+        "report": "browser-reports/order-compiled-recovery.json",
+        "sha256": "2ae87f90930410013b47c614683d03c4173d085ce9f1e645c6f6fb5dcea8ed0a"
+      },
+      {
+        "suite": "merchant-component",
+        "passed": 32,
+        "report": "browser-reports/merchant-component.json",
+        "sha256": "342a9c60e4b9f9ba95b42c9e3f6c8e76852c70cf5e84bdc7f74b4cf3353dcead"
+      },
+      {
+        "suite": "merchant-compiled",
+        "passed": 8,
+        "report": "browser-reports/merchant-compiled.json",
+        "sha256": "975b8244414b2b823780f7cd3a5da178ad86fc3f00aeb43fbef84ff87445ebbe"
+      }
+    ],
+    "syntheticIdentityHttpNavigation": true
+  },
+  "nativeSourceComponentBrowser": {
+    "passed": 26,
+    "report": "browser-reports/native-ride.json",
+    "physicalHandset": false
+  },
+  "actualNextPrismaBrowser": {
+    "passed": 2,
+    "report": "browser-reports/noah-data-path.json",
+    "syntheticProposalData": true,
+    "assistantResponseSpoofed": false
+  },
+  "actualCompiledRouteSmoke": {
+    "checks": 3,
+    "report": "compiled-route-observation.json",
+    "scope": "anonymous/spoofed operator denial and minimal public catalogue projection; not authenticated role acceptance"
+  },
+  "protectedAdminPage": "protected-admin-local-observation.json",
+  "preview": "../../previews/service-intake-controls/README.md",
+  "initialFailures": {
+    "unitFixture37": "qa-final.json",
+    "newPgFixture2": "qa-final.json",
+    "coreStub2": "core-focused-initial.log in local-log-hashes.json",
+    "uiLabelsAndAuth": "ui-source-freeze.json",
+    "restoreFixtureHelperInterop": "Initial standalone Node ESM import exposed default CommonJS exports; corrected helper to resolve exports, no source/assertion change; own synthetic fixture removed after failed setup; initial log retained."
+  },
+  "limits": [
+    "No hosted migration40/runtime-role or authenticated hosted participant acceptance. Vercel Ready alone does not prove hosted schema compatibility.",
+    "Initial5 enabled revision0 controls are UNREVIEWED compatibility, not pilot/provider/merchant approval.",
+    "Payfast registration succeeded; activation,verification,permitted funds flow and card/ApplePay/GooglePay acceptance remain unverified; approved crypto still missing.",
+    "Actual FreshStop branch/staff/operating policy/Generals/support/fees/settlement arrangement remain unconfirmed.",
+    "Fresh production observation stillshowsstale workers and operations/push401 token_mismatch; no protected token or worker change.",
+    "Native WhatsApp ordinary role/support/voice/ride/parcel actions and real official-channel/device/backgroundpush/physical fulfilment/bank settlement remain incomplete or unverified.",
+    "Native ride durable original-reference recovery is a separate source-derived follow-up, not an executed lost-obligation claim.",
+    "No production publication,provider/live flag activation,spending,money movement or arbitraryTRL claim."
+  ]
+}

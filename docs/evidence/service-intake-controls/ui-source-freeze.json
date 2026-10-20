@@ -1,0 +1,35 @@
+{
+  "sourceFrozen": true,
+  "files": {
+    "app/admin/service-intake/page.tsx": "0f7344658b2f85fb31e710926c2748a92caccad9560c12d3bfd9e20788d69596",
+    "components/admin/sidebar.tsx": "72c530b443974b150655fc5602eb30470d28805a326379579aa92ac78b4fba0a",
+    "scripts/verify-service-intake-browser.mjs": "c362ef4763be4255a1c90b77e3de26f61e0f30833a7c3da57c46fd2df67c14db"
+  },
+  "scopedLint": "passed",
+  "earlierBrowser": "24passed before allowlisted USER-profile admin compatibility correction; final compiledCSS rerun pending new3034 build",
+  "initialIssues": [
+    "Harness initially expected enabled mutation button after success despite intentionally cleared reason; corrected assertion without relaxing outcome checks.",
+    "Nested textarea/select wrapping labels changed exact accessible names when controls retained values; moved static htmlFor labels outside controls and verified24.",
+    "Local ADMIN-only gate would reject existing verified ADMIN_EMAILS cookie-admin fallback with USER profile; removed local role authorization, retained keyed reset/late-response guards and server denial handling.",
+    "First final rerun could not connect to3033 after root intentionally stopped owned server before final build; no browser cases executed in that invocation."
+  ],
+  "finalBrowser": {
+    "recordedAt": "2026-10-20T09:10:21.035700+00:00",
+    "passed": 24,
+    "failed": 0,
+    "complete": true,
+    "buildId": "KJkrxtyoJqWJD82MMV-3q",
+    "target": "http://127.0.0.1:3034",
+    "report": "coverage/service-intake-browser/report.json",
+    "log": "/workspace/.nowww-cloud/service-intake/ui-final-build-browser.log",
+    "logSha256": "3ac15ba661ddb57f3b909deeb302924c072c5a3db9c85d7ac34cbfb4602b8c99",
+    "sourceManifestMatches": true,
+    "inspectedScreens": [
+      "intake-layout-global-stop-320-light.png",
+      "intake-unknown-mutation-390-dark.png",
+      "intake-layout-global-stop-1280-dark.png"
+    ],
+    "protectedRouteObservation": "/workspace/.nowww-cloud/service-intake/protected-admin-local-observation.json",
+    "hostedAuthenticationVerified": false
+  }
+}

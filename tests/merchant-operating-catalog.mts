@@ -19,6 +19,7 @@ let queries: Row[] = [];
 let unreadable = false;
 let catalogueFailure = false;
 Object.assign(globalThis, { prisma: {
+  serviceIntakeControl: { findMany: async () => ["GLOBAL", "MERCHANT_DELIVERY", "MERCHANT_COLLECTION"].map(scope => ({ scope, accepting: true, revision: 0 })) },
   vendor: { findMany: async () => { if (catalogueFailure) throw new Error("Missing column Vendor.operatingPolicy on internal-preview-db.example using token_catalogue_private"); return rows; } },
   booking: { groupBy: async (query: Row) => {
     queries.push(query);

@@ -111,6 +111,7 @@ jobs:
           run_browser scripts/verify-merchant-operating-browser.mjs
           MERCHANT_OPERATING_COMPILED_ONLY=1 run_browser scripts/verify-merchant-operating-browser.mjs
           run_browser scripts/verify-merchant-operating-storefront-browser.mjs
+          run_browser scripts/verify-service-intake-browser.mjs
 
       - name: Onboarding server log on failure
         if: failure()
@@ -169,6 +170,7 @@ jobs:
             coverage/pilot-experience-candidate-browser/
             coverage/merchant-operating-browser/
             coverage/merchant-operating-storefront-browser/
+            coverage/service-intake-browser/
           if-no-files-found: error
 
   database:

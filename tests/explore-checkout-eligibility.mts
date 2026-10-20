@@ -1,3 +1,4 @@
+import { openServiceIntakeFixture } from "./helpers/service-intake-fixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -21,6 +22,7 @@ const row = (id: string): Product => ({
 let rows: Product[] = [];
 const queries: Query[] = [];
 Object.assign(globalThis, { prisma: {
+    serviceIntakeControl: openServiceIntakeFixture,
   vendor: { findUnique: async ({ where }: { where: { id: string } }) => { const vendor = rows.find(p => p.vendorId === where.id)?.vendor; return vendor ? { ...vendor, acceptingOrders: true, operatingPolicy: null, operatingRevision: 0 } : null; } },
   booking: { count: async () => 0 },
   product: {

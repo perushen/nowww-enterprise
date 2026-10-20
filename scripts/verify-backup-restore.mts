@@ -41,6 +41,9 @@ try {
   const tables = (await sourceDb.query<{tablename:string}>("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename")).rows.map(row=>row.tablename);
   const counts: Record<string,number> = {};
   for (const table of tables) counts[table] = Number((await sourceDb.query(`SELECT count(*) AS count FROM public."${table.replaceAll('"','""')}"`)).rows[0].count);
+  const hasIntake = tables.includes("ServiceIntakeControl") && tables.includes("ServiceIntakeDecision");
+  const intakeControls = hasIntake ? (await sourceDb.query('SELECT scope,accepting,revision FROM "ServiceIntakeControl" ORDER BY scope')).rows : [];
+  const intakeDecisions = hasIntake ? (await sourceDb.query('SELECT id,scope,"actorId",reason,revision,"previousAccepting",accepting,at FROM "ServiceIntakeDecision" ORDER BY scope,revision')).rows : [];
   execFileSync("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "--dbname", source.toString(), "--file", dump], {stdio:"pipe",timeout:60_000});
   checked("Custom PostgreSQL backup created", { tables: tables.length, migrations: sourceMigrations.length, sha256:createHash("sha256").update(readFileSync(dump)).digest("hex") });
   await adminDb.query(`CREATE DATABASE "${targetName}"`); createdTarget = true;
@@ -49,6 +52,15 @@ try {
   assert.deepEqual((await restoreDb.query('SELECT migration_name,checksum FROM "_prisma_migrations" ORDER BY migration_name')).rows,sourceMigrations);
   for (const table of tables) assert.equal(Number((await restoreDb.query(`SELECT count(*) AS count FROM public."${table.replaceAll('"','""')}"`)).rows[0].count),counts[table],`Restored ${table} row count`);
   checked("Every public table and exact migration checksum restored", { tables:tables.length });
+  if (hasIntake) {
+    assert.deepEqual((await restoreDb.query('SELECT scope,accepting,revision FROM "ServiceIntakeControl" ORDER BY scope')).rows, intakeControls);
+    assert.deepEqual((await restoreDb.query('SELECT id,scope,"actorId",reason,revision,"previousAccepting",accepting,at FROM "ServiceIntakeDecision" ORDER BY scope,revision')).rows, intakeDecisions);
+    checked("Service intake switches and exact private decision history survive restoration", { controls:intakeControls.length, decisions:intakeDecisions.length });
+    const boundaries = (await restoreDb.query("SELECT c.relname,c.relrowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname IN ('ServiceIntakeControl','ServiceIntakeDecision') ORDER BY c.relname")).rows;
+    assert.equal(boundaries.length,2); assert.ok(boundaries.every(row=>row.relrowsecurity === true));
+    assert.equal(Number((await restoreDb.query("SELECT count(*) AS count FROM pg_policies WHERE schemaname='public' AND tablename IN ('ServiceIntakeControl','ServiceIntakeDecision')")).rows[0].count),0);
+    checked("Restored intake tables retain private RLS without browser policies");
+  }
   assert.deepEqual((await restoreDb.query('SELECT "entryType",account,"amountCents",currency,reference FROM "LedgerEntry" WHERE "bookingId"=$1 ORDER BY reference',[bookingId])).rows, sourceLedger);
   assert.equal((await restoreDb.query('SELECT "totalCents","paymentStatus" FROM "Booking" WHERE id=$1',[bookingId])).rows[0].totalCents,10000);
   checked("Booking and balanced immutable ledger survive restoration", { entries:sourceLedger.length });

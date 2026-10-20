@@ -1,0 +1,32 @@
+{
+  "recordedAt": "2026-10-20T08:59:16.258421+00:00",
+  "baseCommit": "0f57d5116ea79c85a2a759acc34cc26be0430a48",
+  "workingFiles": {
+    "lib/agent-commerce.ts": "e19dd8cf20995774b99db74db2a3e88ccb0ee3206410f020f95933428ae3164b",
+    "lib/transport.ts": "ac2b2842c112bba559f97faa9da57dbcbbf6b8639331137a75dc18f3a3f31585",
+    "tests/service-intake-commerce.mts": "6c7179495420ef33f07d735a08593fd3ac5b607cb309ec68a8c8e798c288da58",
+    "tests/service-intake-transport.mts": "7c8a53745c6397707602fb72a20a4bdaa66ca599e2a01afcb8031d677b3579d0"
+  },
+  "focusedUnit": {
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/booking-focused-final.log"
+  },
+  "initialFocused": {
+    "passed": 19,
+    "log": "/workspace/.nowww-cloud/service-intake/booking-focused.log"
+  },
+  "scope": "Controlled Prisma/Mapbox test transports, no actual DB/provider writes",
+  "reviewedInvariants": [
+    "GLOBAL then fulfilment locks before new commerce insertion, retaining User SHARE then Vendor UPDATE",
+    "Transport advisory lock then exact-owned prior lookup then GLOBAL/service locks",
+    "Signed delivery fresh-catalogue check uses delivery scope even when collection is paused",
+    "No test-payment bypass; existing mode/area/approval/stock/merchant operating checks retained",
+    "Existing owned confirmation recovery bypasses new intake guard; invalid/expired/cross-owner quote validation retained",
+    "Customer-facing database read and lock errors are sanitized"
+  ],
+  "appSourceChangedByReview": false,
+  "newRegressionTests": 5,
+  "realPostgresConcurrencyVerifiedByThisReview": false
+}

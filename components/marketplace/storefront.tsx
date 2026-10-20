@@ -13,7 +13,7 @@ import { storefrontArea, storefrontBrandName } from "@/lib/storefront-identity";
 import { filterStorefrontProducts } from "@/lib/storefront-search";
 import { productDetail, storefrontImage, storefrontSelection, storefrontBrowseOrder, type StorefrontSort } from "@/lib/storefront-design";
 import "./storefront.css";
-import type { PublicMerchantOperating } from "@/app/api/vendors/catalog/route";
+import type { PublicMerchantOperating, PublicMerchantServiceIntake } from "@/app/api/vendors/catalog/route";
 
 type Product = { id: string; name: string; price: number; category: string; aisle?: string | null; description?: string | null; imageUrl?: string | null; servedHot?: boolean; priceConfirmed?: boolean };
 type Merchant = { id: string; businessName: string; city?: string; services: string[]; products: Product[]; productCount: number; proposalOnly?: boolean; featured?: boolean; logoUrl?: string | null; logoOnDark?: boolean; operating?: PublicMerchantOperating };
@@ -30,6 +30,7 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [operatingReadFailed, setOperatingReadFailed] = useState(false);
+  const [serviceIntake, setServiceIntake] = useState<PublicMerchantServiceIntake | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [selectedAisle, setSelectedAisle] = useState("All");
@@ -59,12 +60,15 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
       if (cancelled || request) return;
       const controller = new AbortController();
       request = controller;
-      void fetch(`/api/vendors/catalog?merchant=${encodeURIComponent(merchantId)}`, { signal: controller.signal, cache: "no-store" })
+      void fetch(`/api/vendors/catalog?merchant=${encodeURIComponent(merchantId)}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]), cache: "no-store" })
       .then(async (res) => { if (!res.ok) throw new Error("unavailable"); return res.json(); })
       .then((data) => {
         if (cancelled || controller.signal.aborted) return;
         const found = Array.isArray(data.merchants) ? data.merchants.find((m: Merchant) => m.id === merchantId) : null;
         setMerchant(found ?? null);
+        const intake = data.serviceIntake as PublicMerchantServiceIntake | undefined;
+        // Missing/malformed intake facts never restore a permissive fallback.
+        setServiceIntake(intake && ["OPEN", "PAUSED", "UNKNOWN"].includes(intake.delivery) && ["OPEN", "PAUSED", "UNKNOWN"].includes(intake.collection) && typeof intake.checkedAt === "string" && Number.isFinite(Date.parse(intake.checkedAt)) ? intake : null);
         hasLoaded.current = Boolean(found);
         setOperatingReadFailed(false);
         setError(found ? "" : "This merchant is not listed.");
@@ -88,9 +92,24 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
   const hasIllustrations = products.some((p) => storefrontImage(p, merchant?.proposalOnly)?.illustration);
   // Older responses permit draft baskets under the existing compatibility
   // rules. Explicit unknown/denied or failed freshness reads never look open.
-  const canRequest = Boolean(merchant && !merchant.proposalOnly && !operatingReadFailed && (merchant.operating?.canRequestNewOrder ?? true));
+  const merchantCanRequest = Boolean(merchant && !merchant.proposalOnly && !operatingReadFailed && (merchant.operating?.canRequestNewOrder ?? true));
+  const deliveryIntake = operatingReadFailed ? "UNKNOWN" : serviceIntake?.delivery ?? "UNKNOWN";
+  const collectionIntake = operatingReadFailed ? "UNKNOWN" : serviceIntake?.collection ?? "UNKNOWN";
+  const selectedIntake = fulfillment === "delivery" ? deliveryIntake : collectionIntake;
+  const alternativeIntake = fulfillment === "delivery" ? collectionIntake : deliveryIntake;
+  const canRequest = merchantCanRequest && selectedIntake === "OPEN";
   const operatingStatus = operatingReadFailed ? "UNKNOWN" : merchant?.operating?.status ?? "UNKNOWN";
   const operatingLabel = { OPEN: "Taking new order requests", PAUSED: "New orders paused", CLOSED: "Closed for new orders", AT_CAPACITY: "Not taking new orders right now", UNKNOWN: "Ordering availability unverified" }[operatingStatus];
+  const intakeLabel = selectedIntake === "UNKNOWN" ? "Service request availability unverified" : deliveryIntake === "PAUSED" && collectionIntake === "PAUSED" ? "New orders paused" : selectedIntake === "PAUSED" ? `${fulfillment === "delivery" ? "Delivery" : "Collection"} requests paused` : operatingLabel;
+  const intakeNotice = selectedIntake === "UNKNOWN"
+    ? "We could not confirm whether this service is taking new requests. You can still browse; check availability again before reviewing a request."
+    : selectedIntake === "PAUSED"
+      ? deliveryIntake === "PAUSED" && collectionIntake === "PAUSED"
+        ? "New delivery and collection requests are paused. Your basket is kept and you can still browse."
+        : alternativeIntake === "OPEN"
+          ? `${fulfillment === "delivery" ? "Delivery" : "Collection"} requests are paused. You can choose ${fulfillment === "delivery" ? "collection" : "delivery"} yourself; the store, stock and service eligibility are still checked at review.`
+          : `${fulfillment === "delivery" ? "Delivery" : "Collection"} requests are paused. Other request availability could not be confirmed. You can still browse and keep your basket.`
+      : null;
   function clearSearch(all = false) { setQuery(""); setLimit(PAGE_SIZE); if (all) setSelectedAisle("All"); searchRef.current?.focus(); }
   function add(product: Product) {
     if (!merchant || merchant.proposalOnly) { setAdded(PILOT_PROPOSAL_NO_ORDERS); return; }
@@ -119,14 +138,16 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
       </div>}
       {merchant.proposalOnly && <details className="sf-notice"><summary><span><strong>{PILOT_PROPOSAL_TAG}</strong><span>Prices and availability need merchant confirmation.</span></span><ChevronDown size={17} aria-hidden /></summary><p>{PILOT_PROPOSAL_STOREFRONT}</p></details>}
       {!merchant.proposalOnly && <section className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-4 text-sm" aria-label="Store ordering availability">
-        <p className="font-semibold" role="status">{operatingLabel}</p>
-        <p className="mt-1 text-muted">{operatingReadFailed ? "We could not refresh ordering availability. The catalogue is still here to browse; check again before starting a new order." : merchant.operating?.reason ?? "Opening hours and order limits are unverified. You can prepare a basket; availability is checked again when you review."}</p>
+        <p className="font-semibold" role="status">{merchantCanRequest ? intakeLabel : operatingLabel}</p>
+        {intakeNotice && <p className="mt-1 text-muted" role="status">{intakeNotice}</p>}
+        {(!merchantCanRequest || selectedIntake === "OPEN") && <p className="mt-1 text-muted">{operatingReadFailed ? "We could not refresh ordering availability. The catalogue is still here to browse; check again before starting a new order." : merchant.operating?.reason ?? "Opening hours and order limits are unverified. You can prepare a basket; availability is checked again when you review."}</p>}
         <p className="mt-2 text-xs text-muted">These controls apply to new orders. Existing confirmed orders continue.</p>
         {merchant.operating?.checkedAt && Number.isFinite(Date.parse(merchant.operating.checkedAt)) && <p className="mt-1 text-xs text-muted">Last checked {new Date(merchant.operating.checkedAt).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" })} SAST.</p>}
+        {serviceIntake && <p className="mt-1 text-xs text-muted">Request availability checked {new Date(serviceIntake.checkedAt).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" })} SAST. A request still needs a valid quote and fulfilment confirmation.</p>}
         <button type="button" className="text-link mt-2" onClick={() => setAttempt(previous => previous + 1)}>Check ordering availability</button>
       </section>}
       <label className="sf-search"><Search size={19} aria-hidden /><span className="sr-only">Search {displayName}</span><input ref={searchRef} type="search" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE_SIZE); }} placeholder="Search this store" />{query && <button type="button" aria-label="Clear search" onClick={() => clearSearch()}><X size={18} aria-hidden /></button>}</label>
-      {!merchant.proposalOnly && <div><div className="fulfilment-toggle" role="group" aria-label="How would you like your order"><button type="button" aria-pressed={fulfillment === "delivery"} onClick={() => setFulfillment("delivery")}>Delivery</button><button type="button" aria-pressed={fulfillment === "collection"} onClick={() => setFulfillment("collection")}>Collection</button></div><p className="storefront-fee">{fulfillment === "delivery" ? "Delivery fee and arrival time are calculated from your address at review." : "Collect from the merchant. Confirm their hours before you travel."}</p></div>}
+      {!merchant.proposalOnly && <div><div className="fulfilment-toggle" role="group" aria-label="How would you like your order"><button type="button" disabled={deliveryIntake !== "OPEN"} aria-pressed={fulfillment === "delivery"} onClick={() => setFulfillment("delivery")}>Delivery</button><button type="button" disabled={collectionIntake !== "OPEN"} aria-pressed={fulfillment === "collection"} onClick={() => setFulfillment("collection")}>Collection</button></div><p className="storefront-fee">{fulfillment === "delivery" ? "Delivery fee and arrival time are calculated from your address at review." : "Collect from the merchant. Confirm their hours before you travel."}</p></div>}
     </header>
     {!!aisles.length && <nav className="sf-aisles" aria-label="Shop by aisle">{["All", ...aisles].map((aisle) => { const Icon = aisleIcons[aisle] ?? Package; const count = aisle === "All" ? searched.length : searched.filter((p) => aisleOf(p.aisle) === aisle).length; return <button type="button" key={aisle} aria-pressed={selectedAisle === aisle} onClick={() => { setSelectedAisle(aisle); setLimit(PAGE_SIZE); }}><Icon size={18} aria-hidden /><span>{aisle}</span><small>{count}</small></button>; })}</nav>}
     <div className="sf-toolbar"><div><h2>{selectedAisle === "All" ? "Shop the store" : selectedAisle}</h2><p>{visible.length} {visible.length === 1 ? "item" : "items"}{query.trim() ? ` matching “${query.trim()}”` : " to browse"}</p></div><label className="sf-sort"><span className="sr-only">Sort products</span><select value={sort} onChange={(e) => { setSort(e.target.value as StorefrontSort); setLimit(PAGE_SIZE); }}><option value="store">Browse order</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name: A to Z</option></select><ChevronDown size={15} aria-hidden /></label></div>

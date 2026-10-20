@@ -1,0 +1,35 @@
+{
+  "observedAt": "2026-10-20T09:11:23.789Z",
+  "db": "up",
+  "enterpriseReadiness": "BLOCKED",
+  "recovery": {
+    "lastRanAt": "2026-10-20T02:30:12.918Z",
+    "minutesAgo": 401,
+    "stalled": true
+  },
+  "operations": {
+    "lastRanAt": null,
+    "minutesAgo": null,
+    "stalled": true,
+    "errorCount": null,
+    "paymentRecoveryDeferred": null
+  },
+  "push": {
+    "schedulerStalled": true,
+    "activeDevices": 0,
+    "workerLastRanAt": "2026-10-20T02:49:43.452Z"
+  },
+  "latestWorkerRun": [
+    {
+      "conclusion": "failure",
+      "createdAt": "2026-10-20T07:29:16Z",
+      "databaseId": 39386822058,
+      "headSha": "d83a013ee21f0e2354f6c9cba1acfd394172a3a3",
+      "url": "https://github.com/perushen/nowww-enterprise/actions/runs/39386822058"
+    }
+  ],
+  "workersInvoked": false,
+  "hostedMigrationPerformed": false,
+  "workerFailureCheckedAt": "2026-10-20T09:11:23.789Z",
+  "workerFailureAnnotationsFile": "worker-annotations.json"
+}

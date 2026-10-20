@@ -1,3 +1,4 @@
+import { openServiceIntakeFixture } from "./helpers/service-intake-fixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -104,6 +105,7 @@ function matches(row: Row, where: Row): boolean {
 
 Object.assign(globalThis, {
   prisma: {
+    serviceIntakeControl: openServiceIntakeFixture,
     user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
     product: {
       findMany: async ({ where }: { where?: Row }) => {

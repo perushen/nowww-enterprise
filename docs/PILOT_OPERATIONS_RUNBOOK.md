@@ -1,5 +1,8 @@
 # NOWWW supervised web pilot operations
 
+20 October 2026: the new `/admin/service-intake` screen provides reasoned global/ride/parcel/merchant-delivery/collection stops, subject to migration40, actual authenticated access and existing eligibility. See [current operating procedure](PILOT_OPERATIONS.md) and [rollback](RELEASE_AND_ROLLBACK.md). Use these to stop new commitments while completing existing paid work; do not delete/retry uncertain financial operations. No initial enabled compatibility row is a reviewed pilot decision. Current local acceptance is in [evidence](evidence/service-intake-controls/verification-summary.json); hosted/device/staff acceptance remains open.
+
+
 Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
 
 Updated 18 October 2026 · candidate branch `codex/web-operations-completion` · current document-expiry source base `08a5e8f660ceb4c960915299dd600f5c36eeeedd`. Earlier web-integration evidence is preserved as history. The candidate has local controlled evidence and has not been published or operationally demonstrated. Read [capabilities and gates](CAPABILITY_MATRIX.md), [acceptance results](ACCEPTANCE_RESULTS.md) and [release/rollback](RELEASE_AND_ROLLBACK.md) before a pilot.

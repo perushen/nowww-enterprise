@@ -1,6 +1,6 @@
 # Founder actions — external facts and authorization only
 
-19 October 2026. Engineering/checks run in the cloud. Do not send secret values or private documents in chat. FreshStop intention is recorded from the founder's reply. A subsequent Payfast screenshot confirms registration; activation, verification and permitted funds flow remain unconfirmed.
+20 October 2026. Engineering/checks run in the cloud. Do not send secret values or private documents in chat. FreshStop intention is recorded from the founder's reply. A subsequent Payfast screenshot confirms registration; activation, verification and permitted funds flow remain unconfirmed.
 
 | Priority | Exact next action | Prerequisite / evidence to close |
 | --- | --- | --- |

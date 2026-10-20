@@ -1,5 +1,8 @@
 # NOWWW web capability matrix
 
+Current paid-pilot continuation: service-intake controls and evidence are maintained in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md) and [current verification](evidence/service-intake-controls/verification-summary.json), source base `0f57d5116ea79c85a2a759acc34cc26be0430a48`,20 October 2026. The broader rows below retain their original scope/date; do not read historical VERIFIED labels as current paid-pilot/provider/hosted acceptance.
+
+
 Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
 
 Updated 18 October 2026 for `codex/web-operations-completion`, document-expiry continuation based on `08a5e8f660ceb4c960915299dd600f5c36eeeedd`. The earlier web integration and its evidence remain below and in `evidence/web-completion/`. This candidate has not been migrated or published to production.

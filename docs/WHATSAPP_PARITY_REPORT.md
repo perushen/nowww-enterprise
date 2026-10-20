@@ -1,5 +1,8 @@
 # WhatsApp parity report
 
+20 October 2026: shared merchant commerce quote/confirm actions now enforce GLOBAL and the actual merchant delivery/collection intake scope, including test mode. This protects the existing WhatsApp merchant-commerce binding as well as conventional/Noah calls. It does **not** implement native WhatsApp operator switches, General/merchant ordinary-task commands, voice-note execution or native ride/parcel booking. Those remain incomplete. No official-channel or phone acceptance was performed; [current evidence](evidence/service-intake-controls/verification-summary.json) identifies controlled local tests.
+
+
 19 October 2026. Source base `1f83006`; candidate exact-source packet in `evidence/paid-pilot/`. Source coverage is distinct from actual provider/device acceptance. The official webhook/version and existing WhatsApp scheduler were preserved; no message was sent to a real participant by this engineering increment.
 
 | Task | Actual channel path | Remaining gap |

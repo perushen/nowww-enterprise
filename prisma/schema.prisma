@@ -101,6 +101,31 @@ model MerchantOperatingAudit {
   @@index([at])
 }
 
+/// Server-owned new-commitment switches. Revision zero preserves compatibility,
+/// never an operator approval of service eligibility or commercial policy.
+model ServiceIntakeControl {
+  scope String @id
+  accepting Boolean @default(true)
+  revision Int @default(0)
+  decisions ServiceIntakeDecision[]
+}
+
+/// Append-only operator decision history. No browser role receives table access.
+model ServiceIntakeDecision {
+  id String @id @default(cuid())
+  scope String
+  control ServiceIntakeControl @relation(fields: [scope], references: [scope], onDelete: Restrict)
+  actorId String
+  reason String
+  revision Int
+  previousAccepting Boolean
+  accepting Boolean
+  at DateTime @default(now())
+
+  @@unique([scope, revision])
+  @@index([at])
+}
+
 model Product {
   id             String  @id @default(cuid())
   vendorId       String

@@ -1,17 +1,17 @@
 # Paid-pilot evidence register
 
-19 October 2026. Current merchant-controls source base `fc1acff`; final candidate source hashes, build, commands and evidence limits are in [current packet](evidence/merchant-operating-controls/verification-summary.json). Earlier `evidence/paid-pilot/` records the prior increment. Owners below are accountable roles, not invented named participants. Founder must supply actual people before operation.
+20 October 2026. Current service-intake source base `0f57d51`; final candidate source hashes, build, commands and evidence limits are in [current packet](evidence/service-intake-controls/verification-summary.json). Earlier `evidence/paid-pilot/` records the prior increment. Owners below are accountable roles, not invented named participants. Founder must supply actual people before operation.
 
 | Gate | Environment / evidence | Accountable owner | Result / unresolved condition |
 | --- | --- | --- | --- |
 |Commercial scope|Founder says FreshStop intended; Payfast registration-success screenshot supplied|Founder + merchant|EXTERNALLY BLOCKED: branch/agreement/terms/staff/settlement unconfirmed|
-|Catalogue / serviceability|Local stock/quote controls and new geographic checks|Merchant + integration lead|PARTIAL: local reasoned pause/hours/capacity controls tested; actual approved stock/pin/zone/hours/capacity absent|
+|Catalogue / serviceability|Local stock/quote controls and new geographic checks|Merchant + integration lead|PARTIAL: local merchant policy and global/per-service intake controls tested; actual approved stock/pin/zone/hours/capacity absent|
 |Payment methods / migration|Local provider-owned recovery/replay tests; no new provider contract|Founder + provider + payments reviewer|EXTERNALLY BLOCKED: all four methods/account/funds flow unaccepted|
 |Fulfilment / money|Local role lifecycle/ledger tests|Merchant + General + operator|UNVERIFIED physical trip/handover/payables/bank settlement|
 |Recurring recovery|Current main Actions401; operations never ran; local health/recovery controls|Secure-settings owner + operator|BROKEN: repair binding; two natural successful advances required|
 |Roles / devices|Fresh local/component captures and controlled identity tests|Role participants + independent QA|UNVERIFIED actual accounts/storage/phones/background behavior|
 |WhatsApp / zero UI|Local signed-LINK native read + existing queue/replay tests|Channel owner + QA|PARTIAL: official delivery/voice/ordinary role actions incomplete|
-|Security / recovery|1,919 final unit /172 final real-PG; retained217 legacy/four restore checks, six38→39 upgrade checks; additive private-audit schema|Security/database reviewer|PARTIAL: local candidate checks passed; hosted permission/rollback rehearsal required|
+|Security / recovery|1,975 unit /190 real-PG /217 fresh40-schema legacy assertions; six restore and six39→40 upgrade checks; private controls/audit|Security/database reviewer|PARTIAL: local candidate checks passed; hosted permission/rollback rehearsal required|
 |Experience / demo|Fresh measured baseline and candidate previews|Product reviewer + founder|PARTIAL: narrow corrections tested locally; full honest video/sandbox story blocked|
 |Release decision|No production publication or financial approval in this task|Founder + release owner|BLOCKED: no approved paid scope/artifact/canary/monitoring bundle|
 

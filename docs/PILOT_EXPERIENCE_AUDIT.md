@@ -1,5 +1,12 @@
 # Pilot experience audit — 19 October 2026
 
+## Service-intake review — 20 October 2026
+
+New operator feature, source base `0f57d5116ea79c85a2a759acc34cc26be0430a48`, build `KJkrxtyoJqWJD82MMV-3q`: [selected mobile/desktop light/dark previews](previews/service-intake-controls/README.md). No equivalent service-intake page existed in the base; no fabricated before-screen is presented. The current page puts the selected reasoned decision before the five-switch summary, uses stable labels and44px or larger sampled actions, and distinguishes effective global stop from individually enabled switches.24 component browser groups passed after the cookie-admin compatibility correction. Operator identity, Next navigation and HTTP remain controlled; the actual protected local route returned503 without authentication.
+
+The storefront preserves the selected delivery/collection mode and basket on scoped/global pause or unavailable reads. It offers the alternative explicitly and bounds refresh reads to15seconds; known pause or unknown freshness disables new additions/review. Final full browser reports identify the current build and source; none proves hosted stock/payment/driver availability or physical phone accessibility. No full paid-pilot video or formal accessibility certification is claimed.
+
+
 ## Merchant operating-controls continuation
 
 Current baseline is `fc1acff`, compiled build `jk_2Owv2KmcdCv4vO9peY`; final controls build is `ldqbv22dtYuwLAtIwvgMG`. [Before/after preview](previews/merchant-operating-controls/README.md) and [current packet](evidence/merchant-operating-controls/verification-summary.json) distinguish compiled merchant screens from operator source-component captures. All people and operating values are synthetic, not an agreed FreshStop policy.

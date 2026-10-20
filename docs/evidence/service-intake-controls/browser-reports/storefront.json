@@ -1,0 +1,56 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "expectedChecks": 8,
+  "complete": true,
+  "results": [
+    {
+      "merchant": "vendor_foodlovers_proposal",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "merchant": "vendor_freshstop_umkomaas",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "merchant": "vendor_foodlovers_proposal",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "merchant": "vendor_freshstop_umkomaas",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "merchant": "vendor_foodlovers_proposal",
+      "width": 1360,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "merchant": "vendor_freshstop_umkomaas",
+      "width": 1360,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "merchant": "vendor_foodlovers_proposal",
+      "width": 1360,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "merchant": "vendor_freshstop_umkomaas",
+      "width": 1360,
+      "theme": "dark",
+      "passed": true
+    }
+  ]
+}

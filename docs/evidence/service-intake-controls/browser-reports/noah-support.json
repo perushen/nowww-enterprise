@@ -1,0 +1,70 @@
+{
+  "synthetic": true,
+  "actualComponents": [
+    "NoahSupportAction",
+    "NoahSupportRecovery",
+    "useSession"
+  ],
+  "mockedBoundaries": [
+    "Next Link",
+    "support HTTP responses"
+  ],
+  "realDatabaseVerified": false,
+  "liveProvidersVerified": false,
+  "sourceManifest": {
+    "components/agent/noah-support-action.tsx": "a19f80efe7a9692b8bfbc970f4bbce05121cf64b6a0ee47366539bb55ddbe709",
+    "lib/noah/support-action-contract.ts": "371a6d4b9c89317337a9f6e1bfa64acd71da12638d669654ff776164e42c106a",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "scripts/verify-noah-support-browser.mjs": "48ac1d287116eff30051ea7265a6c1753188459c5ed532ebebfd101144d7d391"
+  },
+  "expectedChecks": 9,
+  "complete": true,
+  "results": [
+    {
+      "test": "edit → signed review → explicit confirm → authoritative receipt; no private draft storage",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "edit → signed review → explicit confirm → authoritative receipt; no private draft storage",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "edit → signed review → explicit confirm → authoritative receipt; no private draft storage",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "edit → signed review → explicit confirm → authoritative receipt; no private draft storage",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "reload recovery is read-only; 404 retains original ID, exact receipt clears",
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "reload recovery is read-only; 404 retains original ID, exact receipt clears",
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "lost response then rejected retry preserves original action and blocks edits",
+      "passed": true
+    },
+    {
+      "test": "unavailable durable recovery storage fails closed before HTTP submission",
+      "passed": true
+    },
+    {
+      "test": "account switch hides prior recovery and ignores previous owner's late receipt",
+      "passed": true
+    }
+  ]
+}

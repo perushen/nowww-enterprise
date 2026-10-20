@@ -1,0 +1,55 @@
+{
+  "recordedAt": "2026-10-20T09:04:13.552573+00:00",
+  "sourceBase": "0f57d5116ea79c85a2a759acc34cc26be0430a48",
+  "database": "nowww_web_20261027",
+  "environment": "owned disposable loopback PostgreSQL, synthetic roles and Mapbox transport; no provider requests",
+  "postgres18": {
+    "tests": 18,
+    "pass": 18,
+    "fail": 0,
+    "skipped": 0
+  },
+  "legacyFixture82": {
+    "tests": 82,
+    "pass": 82,
+    "fail": 0,
+    "skipped": 0
+  },
+  "initialUnit": {
+    "tests": 1975,
+    "pass": 1938,
+    "fail": 37,
+    "skipped": 0
+  },
+  "initialPostgres": {
+    "tests": 18,
+    "pass": 16,
+    "fail": 2,
+    "skipped": 0
+  },
+  "preservedFailures": [
+    "Initial37 unit failures were7 stale isolated fixtures missing the new explicitly persisted intake facts. Added five true/revision0 compatibility rows and SQL scope-lock response facts only. All existing assertions retained.",
+    "Initial two PG failures were this new test fixture: prefixed clientMessageId violated the existing UUID contract; DRIVER_PAYABLE was not a valid enum. Replaced with actual UUID and DRIVER account plus negative amount and driver ownership assertion. All18 corrected cases pass."
+  ],
+  "cleanup": {
+    "ownTaggedUsers": 0,
+    "compatibilityControlsTrueRevision0": 5,
+    "privateDecisions": 0
+  },
+  "ownedFiles": {
+    "tests/integration/service-intake-postgres.mts": "cc8d81b048691feea9e288ea7ab9c7d7a30af1fd7390665c71bb5869c3e557cf",
+    "tests/helpers/service-intake-fixture.ts": "84e50ef4c8eb536d7d69abdd8f16e73b34f5536f38625f2f23bde5a129928063",
+    "tests/agent-commerce.mts": "2f84568da00dc9f96422183576b649013222dba40f937e44c02fb7c7fe039ca7",
+    "tests/agent-commerce-routes.mts": "d5459b4d2a731b4f734a866c54fa9bd13f7eba0cd348f8809ab17a11f4aca177",
+    "tests/agent-tools.mts": "b937501f32c09553733c6e6b521f7aceb294560cbd5ad81b8d7c6bb948d95fcf",
+    "tests/commerce-operating-admission.mts": "c117b6d7bc2f223d4cb2e1d17a3d885a4c2ef09b7a89a20f7f10cbd547aedd9a",
+    "tests/explore-checkout-eligibility.mts": "8624bd787ea948d575271dad92d89f6a7b24ba40af7be36b1dc9e2b0491849cf",
+    "tests/pilot-merchant-scope.mts": "3080180cbeb0c91c33b80122e662d71a9853bc857152d6dbabfbdec6fdc6b452",
+    "tests/whatsapp-commerce.mts": "0987d1f9b5c1429c20f888ba784b7ba1dd3c222a1faa42f1b7789848edd7e05c"
+  },
+  "limits": [
+    "No real provider/financial movement or hosted account/device journeys.",
+    "Full final frozen-source unit/integration not executed yet.",
+    "Root owns backup/restore and upgrade evidence."
+  ]
+}

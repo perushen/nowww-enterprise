@@ -15,6 +15,8 @@ import { assertTransportServiceArea, withinTransportServiceArea } from "@/lib/se
 import { validateParcelDetails, type ParcelDetails } from "@/lib/parcel";
 import { redactContactDetails } from "@/lib/chat";
 import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
+import type { Prisma } from "@prisma/client";
+import { assertServiceIntake, lockAndAssertServiceIntake, ServiceIntakeError } from "@/lib/service-intake-store";
 export type Place = { address: string; lat: number; lng: number; instructions?: string };
 export type RoadRoute = { distanceKm: number; durationMin: number; geometry: { type: "LineString"; coordinates: [number,number][] } };
 export type TransportQuote = { kind: "transport"; id: string; userId: string; expiresAt: number; service: "RIDE" | "DELIVERY"; productId: string; pickup: Place; dropoff: Place; route: RoadRoute; totalCents: number; testMode: boolean; availableDrivers: number; fare?: ReturnType<typeof fareForDistance>; parcel?:ParcelDetails };
@@ -71,6 +73,7 @@ export async function prepareTransport(userId:string, body:{pickup?:unknown;drop
   if (!getRideProduct(productId)) throw new ValidationError("Choose an available vehicle category.");
   const testMode=testTransportMode();
   assertTransportServiceArea({pickup,dropoff,testMode});
+  await assertTransportServiceIntake(service);
   const route=await roadRoute(pickup,dropoff);
   const drivers=await nearbyDrivers(pickup,service==="RIDE"?productId:undefined,testMode);
   return {kind:"transport",id:randomUUID(),userId,expiresAt:Date.now()+600000,service,productId,pickup,dropoff,route,totalCents:transportFare(route,productId,service),fare:fareForDistance(route.distanceKm,productId,service),testMode,availableDrivers:drivers.length,...(parcel?{parcel}:{})};
@@ -107,6 +110,13 @@ export function fareOptions(distanceKm: number, service: "RIDE" | "DELIVERY"): F
 }
 
 export const signTransport=(quote:TransportQuote)=>signQuote(quote as never);
+async function assertTransportServiceIntake(service: "RIDE" | "DELIVERY", tx?: Prisma.TransactionClient) {
+  const scopes = [service === "RIDE" ? "RIDE" : "PARCEL"] as const;
+  try {
+    if (tx) await lockAndAssertServiceIntake(scopes, tx);
+    else await assertServiceIntake(scopes);
+  } catch (error) { if (error instanceof ServiceIntakeError) throw new ValidationError(error.message); throw error; }
+}
 export function verifyTransport(token:unknown,userId:string) {
   const quote=verifyQuote(token,userId) as unknown as TransportQuote;
   if (quote.kind!=="transport"||!["RIDE","DELIVERY"].includes(quote.service)||!validPlace(quote.pickup)||!validPlace(quote.dropoff)) throw new ValidationError("Invalid transport quote");
@@ -127,6 +137,7 @@ export async function confirmTransport(quote:TransportQuote) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`;
   const prior=await tx.booking.findUnique({where:{id}});
   if(prior){if(prior.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(prior.status))throw new ValidationError("Order closed");return prior;}
+  await assertTransportServiceIntake(quote.service, tx);
   const otpCode=generateOtp(6);
   let pickupCode:string|null=null;
   if(quote.service==="DELIVERY"){do{pickupCode=generateOtp(6);}while(pickupCode===otpCode);}

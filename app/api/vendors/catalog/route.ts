@@ -9,6 +9,7 @@ import { pilotConfig } from "@/lib/pilot-config";
 import { pilotMerchantVisible, pilotMerchantScopeEnabled, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
 import { evaluateMerchantOperatingPolicy, type MerchantOperatingEvaluation } from "@/lib/merchant-operating-policy";
 import { merchantActiveOrderWhere, merchantOperatingPolicyRequired } from "@/lib/merchant-operating-store";
+import { evaluateServiceIntake } from "@/lib/service-intake-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,12 @@ export type PublicMerchantOperating = {
   reason: string;
   checkedAt: string;
   canRequestNewOrder: boolean;
+};
+/** Public intake facts only. OPEN permits quote review, not service approval. */
+export type PublicMerchantServiceIntake = {
+  checkedAt: string;
+  delivery: "OPEN" | "PAUSED" | "UNKNOWN";
+  collection: "OPEN" | "PAUSED" | "UNKNOWN";
 };
 const noStore = { "Cache-Control": "no-store, max-age=0" };
 function publicOperating(evaluation: MerchantOperatingEvaluation | null, checkedAt: string, proposalOnly: boolean): PublicMerchantOperating {
@@ -134,6 +141,19 @@ export async function GET(req: Request) {
     }
     const checked = new Date();
     const checkedAt = checked.toISOString();
+    const serviceIntake: PublicMerchantServiceIntake = { checkedAt, delivery: "UNKNOWN", collection: "UNKNOWN" };
+    try {
+      // One bounded projection for this entire catalogue, never a per-store
+      // query. Operator reasons, decisions and identities stay server-private.
+      const intakeRows = await prisma.serviceIntakeControl.findMany({
+        where: { scope: { in: ["GLOBAL", "MERCHANT_DELIVERY", "MERCHANT_COLLECTION"] } },
+        select: { scope: true, accepting: true, revision: true },
+      });
+      for (const [fulfillment, scope] of [["delivery", "MERCHANT_DELIVERY"], ["collection", "MERCHANT_COLLECTION"]] as const) {
+        const evaluation = evaluateServiceIntake([scope], intakeRows);
+        serviceIntake[fulfillment] = evaluation.status === "UNAVAILABLE" ? "UNKNOWN" : evaluation.status;
+      }
+    } catch { /* Browsing survives unavailable intake state; new requests do not. */ }
     let policyRequired: boolean | null = null;
     try { policyRequired = merchantOperatingPolicyRequired(); } catch { /* Misconfiguration cannot assert a store is open. Browsing remains available. */ }
 
@@ -185,6 +205,7 @@ export async function GET(req: Request) {
       maxTripKm,
       coverageBasis: "estimated-road-distance",
       coverageNotice: "Delivery availability and the real route are checked when you review your order.",
+      serviceIntake,
       count: listed.length,
       merchants: listed,
     }, { headers: noStore });

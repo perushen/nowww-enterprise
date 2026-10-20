@@ -1,3 +1,4 @@
+import { openServiceIntakeFixture } from "./helpers/service-intake-fixture";
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 
@@ -14,6 +15,7 @@ let capacityAppearsAfterLock = false;
 const policy = (maxActiveOrders = 2, maxOrderCents = 50000) => ({ version: 1, timeZone: "Africa/Johannesburg", weekly: Object.fromEntries(Array.from({ length: 7 }, (_, day) => [String(day), [{ open: "00:00", close: "24:00" }]])), overrides: { [new Date(Date.now() + 7_200_000).toISOString().slice(0, 10)]: [{ open: "00:00", close: "24:00" }] }, maxActiveOrders, maxOrderCents });
 const product = () => ({ id: "sku", vendorId: "merchant", name: "Controlled SKU", price: 100, category: "grocery", available: true, priceConfirmed: true, stockRemaining: null, variantLabel: null, servedHot: false, vendor: { ...merchant } });
 const db = {
+  serviceIntakeControl: openServiceIntakeFixture,
   vendor: { findUnique: async () => ({ ...merchant }) },
   product: { findMany: async () => [product()] },
   booking: {
@@ -23,7 +25,8 @@ const db = {
   },
   orderLine: { createMany: async () => { trace.push("write-lines"); return { count: 1 }; } },
   bookingEvent: { upsert: async () => { trace.push("write-event"); return {}; } },
-  $queryRaw: async (sql: TemplateStringsArray) => {
+  $queryRaw: async (sql: TemplateStringsArray, scope?: unknown) => {
+    if (sql.join("").includes('"ServiceIntakeControl"')) return [{ scope }];
     if (sql.join("").includes("FOR SHARE OF u")) { trace.push("lock-owner"); afterOwnerLock?.(); return [{ id: "merchant-owner" }]; }
     if (sql.join("").includes('FROM "Vendor"') && sql.join("").includes("FOR UPDATE")) {
       trace.push("lock-merchant");

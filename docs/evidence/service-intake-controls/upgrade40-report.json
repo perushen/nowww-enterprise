@@ -1,0 +1,35 @@
+{
+  "recordedAt": "2026-10-20T08:59:09.510759+00:00",
+  "sourceBase": "0f57d5116ea79c85a2a759acc34cc26be0430a48",
+  "scope": "Owned loopback39\u219240upgrade only",
+  "database": "nowww_web_20261028",
+  "identifierIsNotExecutionDate": true,
+  "checks": [
+    {
+      "name": "All39historical migration checksums preserved",
+      "passed": true
+    },
+    {
+      "name": "40migrations and42publictables",
+      "passed": true
+    },
+    {
+      "name": "Existing merchant pause/revision/approval unchanged",
+      "passed": true
+    },
+    {
+      "name": "Exactly5compatibility enabled revision0 controls, no invented decisions",
+      "passed": true
+    },
+    {
+      "name": "Both intake tables privateRLS with no browser policies",
+      "passed": true
+    },
+    {
+      "name": "Current Prisma schema agrees with upgraded database",
+      "passed": true
+    }
+  ],
+  "ownedTargetRemovedVerified": true,
+  "hostedMigrationPerformed": false
+}

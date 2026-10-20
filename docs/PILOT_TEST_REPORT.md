@@ -1,5 +1,18 @@
 # Paid-pilot test report
 
+## Current service-intake continuation — 20 October 2026 UTC
+
+Source base `0f57d5116ea79c85a2a759acc34cc26be0430a48`; final local build `KJkrxtyoJqWJD82MMV-3q`, port3034, owned loopback database `nowww_web_20261027` (identifier is not the execution date),40 migrations/42 public tables. See [current packet](evidence/service-intake-controls/verification-summary.json) and [preview](previews/service-intake-controls/README.md).
+
+Full suites passed **1,975 unit tests**, **190 PostgreSQL integration tests** and **217 fresh legacy database assertions** with zero failures/skips. Six39→40 upgrade checks and six fresh backup/restore checks passed; the restore included an actual synthetic paused ride control and its exact private decision, private RLS, balanced ledger and foreign keys. Owned upgrade/restore/UUID verifier targets were removed and their absence checked. Generation, final Next build, web/mobile types and full ESLint passed (one nonblocking new-test type-only variable warning).
+
+The QA provenance runner intentionally exited1 after detecting a late change to the operator page and its browser script: verified email-allowlisted cookie admins can have a USER profile and must not be denied by a local ADMIN-only shortcut. Both underlying full test commands exited0; all949 other application/server/test inputs stayed unchanged. Do not call the whole earlier source immutable. The final build/types/lint and **24/24 new operator browser groups** exercise the corrected UI. Final corrected-build verification passed **267 controlled web groups**, **26 native-source component groups** and **two actual local Next→Prisma groups**, plus three actual compiled route-read smoke checks. All1,041 final application/verification file hashes remained unchanged across browser verification.
+
+New acceptance covers independent/global stops, pause-versus-insert transaction ordering in both directions, single-winner CAS and audit rollback, direct browser-role denial, unknown/missing control failure, exact-owned retry and ongoing paid collection/ride/chat/settlement while stopped. Public refresh failures preserve the basket and selected fulfilment while disabling new actions; no automatic switch or consequential retry is performed. Actual protected operator HTTP503 remains an unauthenticated local observation, not a hosted role pass.
+
+Initial37 old-mock failures were corrected by explicit compatibility control/lock facts, with82 original assertions rerun unchanged. Initial16/18 PostgreSQL results required fixing new synthetic UUID/ledger-enum facts; all assertions stayed intact. Core stub, UI-label and restore-helper interop failures are preserved in the packet. Earlier merchant-controls and paid-pilot sections below retain their own dates/source; they are not new execution evidence.
+
+
 ## Current merchant operating-controls continuation — 19 October 2026
 
 Source base `fc1acff460641ddc7611022089f9d6a44c54060f`; the containing commit must match the final application and verification manifests in [current evidence](evidence/merchant-operating-controls/verification-summary.json). Final local build: `ldqbv22dtYuwLAtIwvgMG`, loopback port3033, isolated database `nowww_web_20261025` (the identifier is not an execution date),39 migrations/40 public tables. Hosted migration/authenticated acceptance has not occurred.

@@ -12,6 +12,8 @@ import { pilotMerchantVisible, pilotMerchantWhere } from "@/lib/pilot-merchant-s
 import { assertTransportServiceArea } from "@/lib/service-area";
 import { ValidationError } from "@/lib/validate";
 import { assertMerchantOperatingAdmission, MerchantOperatingError, readMerchantOperatingState } from "@/lib/merchant-operating-store";
+import type { Prisma } from "@prisma/client";
+import { assertServiceIntake, lockServiceIntake, ServiceIntakeError } from "@/lib/service-intake-store";
 
 /**
  * A message this module wrote for the customer to read.
@@ -112,7 +114,13 @@ export function validateBasket(value: unknown): BasketItem[] {
   });
 }
 export async function prepareQuote(userId: string, input: unknown, destination?: Place): Promise<CommerceQuote> {
+  return prepareCommerceQuote(userId, input, destination, destination ? "MERCHANT_DELIVERY" : "MERCHANT_COLLECTION");
+}
+type CommerceIntakeScope = "MERCHANT_DELIVERY" | "MERCHANT_COLLECTION";
+/** The private refresh scope is derived only from the signed fulfilment, never a request override. */
+async function prepareCommerceQuote(userId: string, input: unknown, destination: Place | undefined, intakeScope: CommerceIntakeScope): Promise<CommerceQuote> {
   const basket = validateBasket(input);
+  await assertCommerceServiceIntake(intakeScope);
   const catalogue = await eligibleCommerceProducts(basket.map((item) => item.productId));
   const selected = basket.map(item => {
     const product = catalogue.find(p => p.id === item.productId);
@@ -148,6 +156,10 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
   }
   await assertCommerceOperatingQuote(first.vendorId, totalCents);
   return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
+}
+async function assertCommerceServiceIntake(scope: CommerceIntakeScope, tx?: Prisma.TransactionClient) {
+  try { await assertServiceIntake([scope], tx ?? prisma); }
+  catch (error) { if (error instanceof ServiceIntakeError) throw new CommerceError(error.message); throw error; }
 }
 /** A quote reserves neither capacity nor stock; confirmation rechecks under the merchant lock. */
 async function assertCommerceOperatingQuote(vendorId: string, totalCents: number) {
@@ -197,7 +209,7 @@ export async function confirmQuote(quote: CommerceQuote) {
   // or an old quote says. Every screen already says so; this is where it holds.
   if (quote.proposalOnly) throw new CommerceError(PILOT_PROPOSAL_NO_ORDERS);
   if (quote.indicativePricing) throw new CommerceError("This store hasn't confirmed one of these prices yet, so it can't be ordered. Remove it or try again later.");
-  const fresh = await prepareQuote(quote.userId, quote.items);
+  const fresh = await prepareCommerceQuote(quote.userId, quote.items, undefined, quote.fulfillment === "delivery" ? "MERCHANT_DELIVERY" : "MERCHANT_COLLECTION");
   if (Boolean(fresh.proposalOnly) !== Boolean(quote.proposalOnly) || Boolean(fresh.indicativePricing) !== Boolean(quote.indicativePricing) || (quote.fulfillment === "collection" && fresh.testMode !== quote.testMode) || fresh.vendorId !== quote.vendorId || fresh.type !== quote.type || JSON.stringify(fresh.items) !== JSON.stringify(quote.items) || fresh.totalCents + (quote.deliveryCents || 0) !== quote.totalCents) throw new CommerceError("Catalogue changed. Review the updated prices before ordering.");
   if (quote.fulfillment === "delivery") {
     const { validPlace, nearbyDrivers, testTransportMode } = await import("@/lib/transport");
@@ -222,6 +234,12 @@ export async function confirmQuote(quote: CommerceQuote) {
   // A checkout must never see a booking whose immutable basket failed to save.
   // Commit both together so a network/database failure can be safely retried.
   const booking = await prisma.$transaction(async tx => {
+    const intakeScope = quote.fulfillment === "delivery" ? "MERCHANT_DELIVERY" : "MERCHANT_COLLECTION";
+    // Shared GLOBAL→service locks precede business locks. Operator pauses hold
+    // exclusive control-row locks, so admission and stopping cannot race.
+    // Lock separately from assertion to preserve a concurrent owned winner.
+    try { await lockServiceIntake([intakeScope], tx); }
+    catch (error) { if (error instanceof ServiceIntakeError) throw new CommerceError(error.message); throw error; }
     // Merchant profile edits lock User then Vendor. Use that order for every
     // new commitment, including collection, and serialize capacity admission
     // before creating a booking. Never upgrade a shared Vendor lock: two
@@ -236,6 +254,7 @@ export async function confirmQuote(quote: CommerceQuote) {
       if (["CANCELLED", "COMPLETED"].includes(committed.status)) throw new CommerceError("Order is closed");
       return committed;
     }
+    await assertCommerceServiceIntake(intakeScope, tx);
     const currentMerchant = await tx.vendor.findUnique({ where: { id: quote.vendorId }, select: { userId: true, approvalStatus: true, proposalOnly: true, services: true } });
     if (!currentMerchant || currentMerchant.approvalStatus !== "APPROVED" || !pilotMerchantVisible(quote.vendorId)) throw new CommerceError("This merchant cannot accept this order right now. Review your basket or try again later.");
     if (!currentMerchant.services.includes(quote.type)) throw new CommerceError("The merchant no longer supports this product service. Review your basket again.");

@@ -1,5 +1,8 @@
 Current merchant-controls continuation: `/merchant` and `/admin/merchant-operations` add web operating controls with schema39; native merchant screens have not been given these controls. Payfast registration succeeded; provider verification and actual phone acceptance remain unconfirmed. See [current operations](PILOT_OPERATIONS.md) and [readiness](PILOT_RELEASE_READINESS.md). Older APK/test evidence below is historical.
 
+20 October 2026 service-intake continuation: operator UI is web, designed/tested in controlled320/390/430/1280px light/dark browser groups. Shared backend guards apply to native clients calling the same quote/confirm functions; no native operator screen or new APK/device acceptance was added. Existing native ride original-reference recovery remains a separate follow-up: source review found weaker persistence than web, not an executed lost-obligation demonstration. Physical GPS/chat/background push and provider wallet acceptance remain unverified. See [current packet](evidence/service-intake-controls/verification-summary.json) and [preview](previews/service-intake-controls/README.md).
+
+
 # Web completion: mobile handoff
 
 Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.

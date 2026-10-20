@@ -1,0 +1,36 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "expectedChecks": 5,
+  "complete": true,
+  "results": [
+    {
+      "test": "empty queue with stale operations and push scheduler, accessible theme layout",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "empty queue with stale operations and push scheduler, accessible theme layout",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "empty queue with stale operations and push scheduler, accessible theme layout",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "empty queue with stale operations and push scheduler, accessible theme layout",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "held owner response, stale refresh, server revocation, legacy USER authorization and logout privacy",
+      "passed": true
+    }
+  ]
+}

@@ -1,0 +1,278 @@
+{
+  "/workspace/.nowww-cloud/service-intake/core-focused-initial.log": {
+    "sha256": "f540752750f7d91f74c17a7ebdc057e1661f5c693135265b8c7ebb7dc2e796a6",
+    "bytes": 7639
+  },
+  "/workspace/.nowww-cloud/service-intake/qa-fixtures-lint.log": {
+    "sha256": "6e9c71a86a46d6929d4da5162e63d8fd75aa85b93458fb1bcd530f55638b4eb8",
+    "bytes": 580
+  },
+  "/workspace/.nowww-cloud/service-intake/final-typecheck.log": {
+    "sha256": "534621ec38cd6f90a43d45a3f321780308fe8e14885ff55cfd03be50156d5c70",
+    "bytes": 231
+  },
+  "/workspace/.nowww-cloud/service-intake/final-mobile-typecheck.log": {
+    "sha256": "5147d4ebee7fb0a4fbf8b900b830cab0056f79c5173181a8b6892efe9a166151",
+    "bytes": 476
+  },
+  "/workspace/.nowww-cloud/service-intake/booking-focused.log": {
+    "sha256": "674b817b598d36a013109eaa560ee7ed62a0a111b63a819ab2413daf8200fad6",
+    "bytes": 5792
+  },
+  "/workspace/.nowww-cloud/service-intake/qa-integration-final.log": {
+    "sha256": "fad1071fbad1de682be5c5c4154206179c177d2535a80a6a1376c56c334d903a",
+    "bytes": 81808
+  },
+  "/workspace/.nowww-cloud/service-intake/final-native-ride.log": {
+    "sha256": "88561d6519cd188ac5161a909076373c2f3e9751db343a3f6215eed56a7e8a47",
+    "bytes": 2125
+  },
+  "/workspace/.nowww-cloud/service-intake/migrate.log": {
+    "sha256": "32560d2d21f5e55d6c41518e8a07cceac79b6a8dc542bf841938d04839fb69a9",
+    "bytes": 4822
+  },
+  "/workspace/.nowww-cloud/service-intake/qa-intake-postgres-lint.log": {
+    "sha256": "2ad413c54fea6f7d830a07947c057c85015dbf26f2b6758219e83efba5a7e522",
+    "bytes": 580
+  },
+  "/workspace/.nowww-cloud/service-intake/restore40.log": {
+    "sha256": "1aec4023807639306ba6c22f26e57905a23b98d6ea227f0312c943bc72e7e2c7",
+    "bytes": 460
+  },
+  "/workspace/.nowww-cloud/service-intake/qa-unit-final.log": {
+    "sha256": "c808baa2f1bb15fc6058ce956fcb963e8d4f849bbd6303942419bafd37b19d04",
+    "bytes": 619372
+  },
+  "/workspace/.nowww-cloud/service-intake/booking-focused-final.log": {
+    "sha256": "75845bf876a29e5404f00cf151924d853e9a4201c290c171e5bd5c500037173c",
+    "bytes": 6602
+  },
+  "/workspace/.nowww-cloud/service-intake/upgrade39-deploy.log": {
+    "sha256": "b8ad0cd8d7a4d1ead64a74e3e408bb70349d8946ae3f7442a9d1458040be8c58",
+    "bytes": 4597
+  },
+  "/workspace/.nowww-cloud/service-intake/restore-fixture-setup-initial.log": {
+    "sha256": "2c09044d5ac52925f7ba0492109551fc69c69c455886c9e8ed27c4ed5887ff4e",
+    "bytes": 1241
+  },
+  "/workspace/.nowww-cloud/service-intake/restore-fixture-setup.log": {
+    "sha256": "563de5308fedf4987b14f767e761aa743221ad051ad68affc32ba55a0edac761",
+    "bytes": 358
+  },
+  "/workspace/.nowww-cloud/service-intake/generate.log": {
+    "sha256": "a921f41d025b1c21009707258b49b750c406699e4e4c6398d5dd189e36072f27",
+    "bytes": 492
+  },
+  "/workspace/.nowww-cloud/service-intake/qa-unit-fixtures-corrected.log": {
+    "sha256": "a61b64b069f6c6f0ec185b57f6c81b23f5b66a504a57543202c8e0c3f47307e4",
+    "bytes": 27477
+  },
+  "/workspace/.nowww-cloud/service-intake/booking-lint.log": {
+    "sha256": "228dbb630d1924b298ae30f81f53a1b37f14233990a631dc138129b8bf3834fb",
+    "bytes": 358
+  },
+  "/workspace/.nowww-cloud/service-intake/final-build.log": {
+    "sha256": "e2fb7711c1b1ad69b2630097eb8477a042dba74bde5eb3e3c45accafb565182f",
+    "bytes": 7047
+  },
+  "/workspace/.nowww-cloud/service-intake/final-noah-data-path.log": {
+    "sha256": "a72dd42e9c38088a5be29d8a22bf0269f62e1d7fc2364ee68bda95a8c5669b1e",
+    "bytes": 279
+  },
+  "/workspace/.nowww-cloud/service-intake/upgrade40-diff.log": {
+    "sha256": "83a3899d598a301cb810d4a0f8fa71a7f9514cf5009373f46a2e2e115405950c",
+    "bytes": 70
+  },
+  "/workspace/.nowww-cloud/service-intake/booking-lint-final.log": {
+    "sha256": "27fde29a933b6e44bb096068927f225e27a0d47e004fd72406f1dfee090fdac1",
+    "bytes": 358
+  },
+  "/workspace/.nowww-cloud/service-intake/qa-unit-initial.log": {
+    "sha256": "6373c312e9ce063fa1a183c9d7158101eee9692ee645b69e63f6e2d3a320f23b",
+    "bytes": 645445
+  },
+  "/workspace/.nowww-cloud/service-intake/final-lint.log": {
+    "sha256": "55c129dd626b01185385cdbc29a2df959f64bf0fab18621849abdd5283cbbace",
+    "bytes": 623
+  },
+  "/workspace/.nowww-cloud/service-intake/final-lint-after-ui.log": {
+    "sha256": "9d1e1164aa1c2164f28588e4a5d3ca1194a99c5dbedd7b39d5216a0c39670688",
+    "bytes": 623
+  },
+  "/workspace/.nowww-cloud/service-intake/core-focused.log": {
+    "sha256": "722f1bf997aaeb4075b9560bf0c7e0d247884b7b6218dbf6d04ae7e8dba9b2ae",
+    "bytes": 6321
+  },
+  "/workspace/.nowww-cloud/service-intake/ui-final-build-browser.log": {
+    "sha256": "3ac15ba661ddb57f3b909deeb302924c072c5a3db9c85d7ac34cbfb4602b8c99",
+    "bytes": 1105
+  },
+  "/workspace/.nowww-cloud/service-intake/core-lint.log": {
+    "sha256": "a5d39cb7fd6a81c739a54a848f7cc3caad5ed0ce06370e4c3807b2ebfeba4786",
+    "bytes": 358
+  },
+  "/workspace/.nowww-cloud/service-intake/qa-intake-postgres-corrected.log": {
+    "sha256": "75d70dc2c78fd79810abf8980420032ade127264785597481b6042e01d2269b2",
+    "bytes": 5613
+  },
+  "/workspace/.nowww-cloud/service-intake/final-typecheck-after-ui.log": {
+    "sha256": "dfbac51a43ea9804caffc088f079d110fcc8fb604a8f5606bf112735972a1347",
+    "bytes": 231
+  },
+  "/workspace/.nowww-cloud/service-intake/qa-intake-postgres-initial.log": {
+    "sha256": "dd6e4ca3692752eb58b90e6ba2c76fab0a4e9de3c0232ee82aa68353b07605f7",
+    "bytes": 8449
+  },
+  "/workspace/.nowww-cloud/service-intake/upgrade40-deploy.log": {
+    "sha256": "e9c788d1196a69299d1c201e95bb0925bc59cb6c218dfbe24ceb6d8a0d040896",
+    "bytes": 461
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-transport-recovery-browser.mjs.log": {
+    "sha256": "98d991af7713812ddd28360ab1ec8df9155406be4e7f447bd8a05ad4e926b496",
+    "bytes": 358
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/merchant-operating-COMPONENT.log": {
+    "sha256": "73f6d506a79ba1d0e2ac6107360c45251b04bf4176243dc9992361162171698c",
+    "bytes": 1033
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-admin-worker-health-browser.mjs.log": {
+    "sha256": "bb3c2240aded0f77131f3a871aa2ae36f0061c6267c7ab6901775f6def7509b6",
+    "bytes": 474
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-chat-recovery-browser.mjs.log": {
+    "sha256": "38ab774f668dfb5f52c607a12bba1935f3f07f4136524d7ddbc52fd0568e05be",
+    "bytes": 479
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-web-completion-browser.mjs.log": {
+    "sha256": "dbd1778d9beeb470c047793ecdd0854b047efbb59291bef0945583f5b8f9488f",
+    "bytes": 510
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-onboarding-browser.mjs.log": {
+    "sha256": "a1ced592845be4b543736db9806a4d2a1e945a9bfaa2a7892a1368ff13224ea4",
+    "bytes": 828
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/pilot-experience-COMPILED_ORDER_ONLY.log": {
+    "sha256": "87badd98edb48d3523091824fe0d9e8f4852a7fe37101126ba09c3ee6fa9bf01",
+    "bytes": 373
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/pilot-experience-RECOVERY_ONLY.log": {
+    "sha256": "42b6740f5bb953df8a296af91f8ed07af9ec831778e8751a51efe855bfd45c44",
+    "bytes": 416
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-pilot-browser.mjs.log": {
+    "sha256": "35018e55335292b1140f8e4892fd9a9f1b8a9f45f29af1b23d2732afb6c3070c",
+    "bytes": 1537
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-operations-account-browser.mjs.log": {
+    "sha256": "9f6ce582d08284ae6ea87bfe34eb9843074730ae2ae435cf69498e361ae55edc",
+    "bytes": 474
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-noah-recipe-basket-browser.mjs.log": {
+    "sha256": "898e75e146350c0f20b909d4464f1ed0037b2b011f766343492a511a877f86eb",
+    "bytes": 477
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/pilot-experience-POLISH_ONLY.log": {
+    "sha256": "eceb98608d0e5a13ed5dbe7469d977408de53ae63c660270e48b938584636357",
+    "bytes": 433
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-document-expiry-browser.mjs.log": {
+    "sha256": "37eba2bed5e4c5705df32032ee7d54d7b1615efbe2a31f548919ed8ffe977985",
+    "bytes": 481
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-noah-account-browser.mjs.log": {
+    "sha256": "a2ca4208ffea427804e1f3b6b0f72d66f180f229b3768eba1c39e8e6d4700a41",
+    "bytes": 484
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/merchant-operating-COMPILED.log": {
+    "sha256": "79c65cfebb18ad22ed287219cb184d467d1f0f891b84a6cb605f742c3f684dc4",
+    "bytes": 441
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-storefront-browser.mjs.log": {
+    "sha256": "eeee4ac879be82a62a05ba42d41695f7ff1a64f06b9478ec1b41f307ef9aaac0",
+    "bytes": 1186
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-merchant-operating-storefront-browser.mjs.log": {
+    "sha256": "74e69a9b257996e57d251572df890c5f27532b9c76b8d3153dc58638691ec8ca",
+    "bytes": 486
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-noah-conversation-browser.mjs.log": {
+    "sha256": "d1946b0cbdbbc7f69db584286e29955c30429fa73538b29624074d04bf194e02",
+    "bytes": 467
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-checkout-recovery-browser.mjs.log": {
+    "sha256": "e716b357a021a6e4a1666fc8093cd68c439595642ee003992023aa9b7928fd66",
+    "bytes": 406
+  },
+  "/workspace/.nowww-cloud/service-intake/final-browsers/verify-noah-support-browser.mjs.log": {
+    "sha256": "0180c20d414653aa99bf99d7cd0332d40d68bb2350c8d982285313073f30f58c",
+    "bytes": 477
+  },
+  "/workspace/.nowww-cloud/service-intake/legacy/onboarding.log": {
+    "sha256": "ccdd1ee8c98c987297e948c3d36c7a864588ebca1a69e3d485f24c87f3248281",
+    "bytes": 6163
+  },
+  "/workspace/.nowww-cloud/service-intake/legacy/lifecycle.log": {
+    "sha256": "b48bd0be19fd9a6f61b40a8c39a0dc0002becc57b54b3048bbc47ebb383c0139",
+    "bytes": 2587
+  },
+  "/workspace/.nowww-cloud/service-intake/legacy/migrate.log": {
+    "sha256": "7998cdf9ae1eba5944994f944131e932279f5675bb536566fcf8dcb4fccfeaa0",
+    "bytes": 4677
+  },
+  "/workspace/.nowww-cloud/service-intake/legacy/rls.log": {
+    "sha256": "a5f39dfab406a323768e8e0f4007a0a3c741d8326019b05b08d30d9beadbe393",
+    "bytes": 3402
+  },
+  "/workspace/.nowww-cloud/service-intake/legacy/ratelimit.log": {
+    "sha256": "f137cd9cfc1136cff4a85bfaa9dd3ab2f224e83834682a71a5e89f0f5582c456",
+    "bytes": 1906
+  },
+  "/workspace/.nowww-cloud/service-intake/legacy/db.log": {
+    "sha256": "41f978683b875206311f2858bdc4b05b6d0e806ac3fd9b4d58b9a015ed23cb19",
+    "bytes": 6781
+  },
+  "/workspace/.nowww-cloud/service-intake-storefront-browser.log": {
+    "sha256": "bd6f3f8148f159949d16b3e249fcb0e021316171cbb12a48896f2273c012265e",
+    "bytes": 486
+  },
+  "/workspace/.nowww-cloud/service-intake-public-unit-green.log": {
+    "sha256": "e2c998afadeb0f7786fb133b856c409ee8babf602b950d3ff13d547cddbef3fd",
+    "bytes": 5504
+  },
+  "/workspace/.nowww-cloud/service-intake-ui-lint.log": {
+    "sha256": "e8949e0b1a053807dbbf3fe794ec8a72b0c2082719a78f7051fb95f9a8614ff8",
+    "bytes": 358
+  },
+  "/workspace/.nowww-cloud/service-intake-ui-browser-initial.log": {
+    "sha256": "09cfb6f0b5c3f61622266b54d433a5222056b5e86d7f631a2fce0ced1ac1d6b8",
+    "bytes": 1017
+  },
+  "/workspace/.nowww-cloud/service-intake-ui-browser-select-label-red.log": {
+    "sha256": "b15940499a29b243b0321c4fbd2be56042a96870b0798cd7b24372d86644b8eb",
+    "bytes": 1263
+  },
+  "/workspace/.nowww-cloud/service-intake-storefront-browser-final.log": {
+    "sha256": "2158b314e96aa53b5883950ca825ede61b476214fd7da22630fc70f8875d870e",
+    "bytes": 486
+  },
+  "/workspace/.nowww-cloud/service-intake-ui-browser.log": {
+    "sha256": "3a21cd38f4625a288567c3373ee7b0b083c81b5c77b50b647dba0b698f7e9e0e",
+    "bytes": 1183
+  },
+  "/workspace/.nowww-cloud/service-intake-ui-browser-label-red.log": {
+    "sha256": "ea29661e309457c6005c10d00eba210aa7c78a631dd7019a6700158bbfd8d118",
+    "bytes": 3049
+  },
+  "/workspace/.nowww-cloud/service-intake-public-lint.log": {
+    "sha256": "11d3d116d7d0d045fd5ec8fe740864f319baad423e186177fabc221884480133",
+    "bytes": 179
+  },
+  "/workspace/.nowww-cloud/service-intake-public-unit.log": {
+    "sha256": "2828ff3677951b028991dd5fd95e2ff899716b8965a2d80eb45967fa79d71954",
+    "bytes": 6225
+  },
+  "/workspace/.nowww-cloud/service-intake-ui-browser-recovery-diagnostic.log": {
+    "sha256": "a7cb02d226169d5ddacdf0f316293dd13ac98810bbe26dbfd4769297b8dacca9",
+    "bytes": 1079
+  }
+}

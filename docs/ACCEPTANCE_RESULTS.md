@@ -1,5 +1,12 @@
 # Web operations acceptance results
 
+## Current service-intake continuation — 20 October 2026
+
+Source base `0f57d5116ea79c85a2a759acc34cc26be0430a48`, final local build `KJkrxtyoJqWJD82MMV-3q`; [current packet](evidence/service-intake-controls/verification-summary.json) is the source of exact counts, commands, hashes and boundaries.1,975 unit/190 real-PG/217 fresh database assertions passed; six upgrade and six restore checks passed.24 operator-browser groups passed on the corrected final UI; full regression passed267 controlled web groups,26 native-source component groups and two actual local Next→Prisma groups, with1,041 final source hashes unchanged. QA’s provenance detector exited1 for the two known late UI-only file changes; underlying test commands exited0 and all server/domain/test inputs remained unchanged. Final build/types/lint/browser cover the correction. Earlier acceptance packets below do not apply to these new files.
+
+No hosted migration40, authenticated hosted role journey, provider/method activation, physical phone/fulfilment or bank settlement was accepted. Production still needs concrete preview review and applicable authorization; no arbitrary TRL claim.
+
+
 Current paid-pilot direction and evidence are tracked in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md), [PILOT_TEST_REPORT.md](PILOT_TEST_REPORT.md) and [PILOT_RELEASE_READINESS.md](PILOT_RELEASE_READINESS.md). Results below retain their original source/date; they do not establish acceptance of later edits.
 
 ## Current document-expiry continuation — 18 October 2026
