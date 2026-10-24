@@ -25,6 +25,8 @@ export function CheckoutButton(props: Props) {
 function OwnedCheckoutButton({ bookingId, className = "", defaultProvider, owner }: Props & { owner: string }) {
   const [provider, setProvider] = useState<CheckoutProvider | null>(null);
   const [checking, setChecking] = useState(true);
+  const [testCrypto, setTestCrypto] = useState(false);
+  const [cryptoOwned, setCryptoOwned] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const mounted = useRef(true);
@@ -37,6 +39,8 @@ function OwnedCheckoutButton({ bookingId, className = "", defaultProvider, owner
       .then(async res => { const data = await res.json(); if (!res.ok) throw new Error(data.error || "Payment options could not be loaded."); return data; })
       .then(data => {
         if (!active || identityKey() !== owner) return;
+        setTestCrypto(data.x402Available === true);
+        setCryptoOwned(data.x402Owned === true);
         const providers: CheckoutProvider[] = Array.isArray(data.available) ? data.available.filter((p: unknown) => p === "stripe" || p === "paystack" || p === "demo") : [];
         setProvider(defaultProvider && defaultProvider !== "auto" && providers.includes(defaultProvider) ? defaultProvider : providers[0] || null);
       })
@@ -67,5 +71,5 @@ function OwnedCheckoutButton({ bookingId, className = "", defaultProvider, owner
       if (stillOwned()) { setError(err instanceof Error ? err.message : "Payment could not be checked. Check Orders before trying again."); setLoading(false); }
     }
   }
-  return <div className={`space-y-3 ${className}`}><Button size="lg" className="w-full" onClick={() => void pay()} disabled={checking || loading || !provider}>{checking || loading ? <Loader2 className="animate-spin" size={17} /> : <CreditCard size={17} />}{checking ? "Checking payment options…" : loading ? "Opening secure checkout…" : provider === "stripe" || provider === "paystack" ? "Continue to secure payment" : provider === "demo" ? "Simulate payment (local demo)" : "Payment unavailable"}</Button>{!provider && !checking && !error && <p className="text-xs text-muted text-center">Payments are not available at the moment. Check this order’s payment status in Orders.</p>}{error && <p role="alert" className="text-sm text-danger">{error}</p>}</div>;
+  return <div className={`space-y-3 ${className}`}>{!cryptoOwned && <Button size="lg" className="w-full" onClick={() => void pay()} disabled={checking || loading || !provider}>{checking || loading ? <Loader2 className="animate-spin" size={17} /> : <CreditCard size={17} />}{checking ? "Checking payment options…" : loading ? "Opening secure checkout…" : provider === "stripe" || provider === "paystack" ? "Continue to secure payment" : provider === "demo" ? "Simulate payment (local demo)" : "Payment unavailable"}</Button>}{!checking && (testCrypto || cryptoOwned) && <a className="block rounded-xl border border-foreground/20 px-4 py-3 text-center text-sm focus-visible:outline-2 focus-visible:outline-offset-4" href={`/checkout/x402?bookingId=${encodeURIComponent(bookingId)}`}>{cryptoOwned ? "Check original test crypto payment" : "Review test crypto payment"}</a>}{!provider && !checking && !error && !cryptoOwned && !testCrypto && <p className="text-xs text-muted text-center">Payments are not available at the moment. Check this order’s payment status in Orders.</p>}{error && <p role="alert" className="text-sm text-danger">{error}</p>}</div>;
 }
