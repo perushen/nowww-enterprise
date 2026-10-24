@@ -1,0 +1,26 @@
+(node:19653) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+FAIL light: late checkout cannot open a previous account payment: Expected values to be strictly deep-equal:
+FAIL light: account switching clears an already displayed private order: Expected values to be strictly equal:
+FAIL light: late order read cannot populate a different account: Expected values to be strictly equal:
+FAIL light: leaving checkout suppresses a pending external browser handoff: Expected values to be strictly deep-equal:
+FAIL light: booking changes retire pending payment and old totals: Expected values to be strictly deep-equal:
+FAIL light: unknown checkout requires status reads before any repeat POST: locator.waitFor: Timeout 2000ms exceeded.
+FAIL light: unknown payment with no provider ownership remains blocked: locator.waitFor: Timeout 2000ms exceeded.
+FAIL light: untrusted provider redirect cannot open the browser: locator.waitFor: Timeout 2000ms exceeded.
+FAIL light: read errors retire previously displayed order and actions: locator.click: Timeout 2000ms exceeded.
+PASS light: matching provider URL opens once after explicit payment action
+PASS light: paid order recovery never creates another checkout
+FAIL light: wrong booking response is refused rather than shown: locator.waitFor: Timeout 2000ms exceeded.
+FAIL dark: late checkout cannot open a previous account payment: Expected values to be strictly deep-equal:
+FAIL dark: account switching clears an already displayed private order: Expected values to be strictly equal:
+FAIL dark: late order read cannot populate a different account: Expected values to be strictly equal:
+FAIL dark: leaving checkout suppresses a pending external browser handoff: Expected values to be strictly deep-equal:
+FAIL dark: booking changes retire pending payment and old totals: Expected values to be strictly deep-equal:
+FAIL dark: unknown checkout requires status reads before any repeat POST: locator.waitFor: Timeout 2000ms exceeded.
+FAIL dark: unknown payment with no provider ownership remains blocked: locator.waitFor: Timeout 2000ms exceeded.
+FAIL dark: untrusted provider redirect cannot open the browser: locator.waitFor: Timeout 2000ms exceeded.
+FAIL dark: read errors retire previously displayed order and actions: locator.click: Timeout 2000ms exceeded.
+PASS dark: matching provider URL opens once after explicit payment action
+PASS dark: paid order recovery never creates another checkout
+FAIL dark: wrong booking response is refused rather than shown: locator.waitFor: Timeout 2000ms exceeded.

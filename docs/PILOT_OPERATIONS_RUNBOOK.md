@@ -1,5 +1,15 @@
 # NOWWW supervised web pilot operations
 
+## 25 October 2026 operator addition
+
+For x402 test orders, a signature/402 response/verification result is not payment. Inspect the original attempt and payment-review event. `UNKNOWN`, a stale processing event or `settlement_pending` transaction hash requires investigation; do not create another attempt, change provider, repeat settlement or mark paid manually. A durable `SETTLED` receipt can repair local accounting without another transfer. Cancellation records a separately reviewed test-token refund requirement, never an automatic bank refund. [Exact runbook](X402_TESTNET_RUNBOOK.md).
+
+Native original-ride GET404 after a lost confirmation is not proof that the write can never commit. Check the same reference and Orders, then escalate to an identified operator. There is no unsafe clear-and-rebook button or implemented definitive-not-created operator resolution in this increment.
+
+Current recurring-worker checks show skipped main jobs and stale receipts, not healthy cadence. Confirm the intended scheduler enablement, inspect secure bindings through the approved owner, preserve deliberate stops, then prove two natural successful advances. Do not invoke financial recovery merely to create a heartbeat. Earlier dated procedures/results below remain historical.
+
+---
+
 20 October 2026: the new `/admin/service-intake` screen provides reasoned global/ride/parcel/merchant-delivery/collection stops, subject to migration40, actual authenticated access and existing eligibility. See [current operating procedure](PILOT_OPERATIONS.md) and [rollback](RELEASE_AND_ROLLBACK.md). Use these to stop new commitments while completing existing paid work; do not delete/retry uncertain financial operations. No initial enabled compatibility row is a reviewed pilot decision. Current local acceptance is in [evidence](evidence/service-intake-controls/verification-summary.json); hosted/device/staff acceptance remains open.
 
 

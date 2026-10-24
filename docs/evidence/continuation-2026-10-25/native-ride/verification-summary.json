@@ -1,0 +1,47 @@
+{
+  "sourceBase": "2723c3888c290746b60a2bbc4cf7dff06553800d",
+  "candidateCommit": null,
+  "environment": "managed cloud; controlled role/HTTP/keystore boundaries",
+  "sourceHashes": {
+    "mobile/app/ride.tsx": "e57f9cbed61e09fc3ea16d98e6ce86736024d585d22715211d6352da7af0e3b7",
+    "mobile/src/api.ts": "3ca78679a51a54a89f0266df0f3863c329b7a978d6109c08fc44cd1acd8d53cd",
+    "mobile/src/ride-recovery.ts": "0f813eaa93726cdd58dce28e901899d39cb8249930045645d01d4a28113b4eff",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "mobile/scripts/verify-ride-browser.mjs": "867643a6b33a4dafcb145b87ae21b12e1000a60ac5cf9f15370afcd333193f87"
+  },
+  "browser": {
+    "passed": 40,
+    "total": 40,
+    "sourceUnchangedAfterRun": true
+  },
+  "targetedUnits": {
+    "passed": 36,
+    "failed": 0,
+    "skipped": 0
+  },
+  "initialBrowser": {
+    "passed": 34,
+    "total": 36,
+    "failures": [
+      {
+        "name": "explicit typed rejection clears the marker and requires a newly reviewed fare",
+        "scheme": "light",
+        "passed": false,
+        "error": "locator.waitFor: Timeout 3000ms exceeded."
+      },
+      {
+        "name": "explicit typed rejection clears the marker and requires a newly reviewed fare",
+        "scheme": "dark",
+        "passed": false,
+        "error": "locator.waitFor: Timeout 3000ms exceeded."
+      }
+    ]
+  },
+  "handsetOrProvidersVerified": false,
+  "targetedRegressions": {
+    "passed": 48,
+    "failed": 0,
+    "skipped": 0,
+    "log": "../native-tracking/targeted-unit.log"
+  }
+}

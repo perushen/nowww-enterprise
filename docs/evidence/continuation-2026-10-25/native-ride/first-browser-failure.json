@@ -1,0 +1,196 @@
+{
+  "sourceHashes": {
+    "mobile/app/ride.tsx": "94722ae4e4bb5ba7d7990ead75bf72c99da346273c41e2f534d13cb770bfc901",
+    "mobile/src/api.ts": "309e40cf0287df1e3cf1fe13db4cb622e496836468bd377734b0940363b937ff",
+    "mobile/src/ride-recovery.ts": "693659b1b2ecd1cdd810fd8f0e0700f57baed855a6d6203c04e112a72f2b597e",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "mobile/scripts/verify-ride-browser.mjs": "2b0aea116fb5b57ed113769c06e96d16ff9b71abe85ccec92c7220b8bc09c1ae"
+  },
+  "synthetic": true,
+  "handsetOrProvidersVerified": false,
+  "complete": true,
+  "cases": [
+    {
+      "name": "session initialization is bounded and leaves the form usable",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "address edit removes the old signed fare",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "slow quote cannot restore a fare after editing",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "slow location cannot replace a typed pickup",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "old quote completion cannot end a newer pending quote",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "confirmation locks the reviewed route",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unknown confirmation permits only original-reference reads, not a second booking",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "explicit typed rejection clears the marker and requires a newly reviewed fare",
+      "scheme": "light",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 3000ms exceeded."
+    },
+    {
+      "name": "reload restores an expired original reference without replaying confirmation",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "offline, denied and wrong-reference recovery preserve the obligation",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "pending recovery is isolated by account and stale reads cannot navigate",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unreadable recovery storage blocks writes and can be retried",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "account switch drops signed fare and old fields",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "account switch prevents an older confirmation from navigating",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "leaving the screen suppresses a pending confirmation response",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "no available General cannot be confirmed",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "expired quote asks for a new fare without confirmation",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "ride tier uses server comparison fare then requests its own signed quote",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "session initialization is bounded and leaves the form usable",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "address edit removes the old signed fare",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "slow quote cannot restore a fare after editing",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "slow location cannot replace a typed pickup",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "old quote completion cannot end a newer pending quote",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "confirmation locks the reviewed route",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unknown confirmation permits only original-reference reads, not a second booking",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "explicit typed rejection clears the marker and requires a newly reviewed fare",
+      "scheme": "dark",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 3000ms exceeded."
+    },
+    {
+      "name": "reload restores an expired original reference without replaying confirmation",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "offline, denied and wrong-reference recovery preserve the obligation",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "pending recovery is isolated by account and stale reads cannot navigate",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unreadable recovery storage blocks writes and can be retried",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "account switch drops signed fare and old fields",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "account switch prevents an older confirmation from navigating",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "leaving the screen suppresses a pending confirmation response",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "no available General cannot be confirmed",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "expired quote asks for a new fare without confirmation",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "ride tier uses server comparison fare then requests its own signed quote",
+      "scheme": "dark",
+      "passed": true
+    }
+  ]
+}

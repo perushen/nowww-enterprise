@@ -1,0 +1,32 @@
+{
+  "observedAtUtc": "2026-10-24T23:23:21.245983+00:00",
+  "buildId": "ro-bT_GiuSPJsKDc9Jt0z",
+  "results": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "httpStatus": 200,
+      "cacheControl": null,
+      "database": "up"
+    },
+    {
+      "path": "/checkout/x402?bookingId=synthetic-unavailable",
+      "method": "GET",
+      "httpStatus": 200,
+      "cacheControl": "s-maxage=31536000"
+    },
+    {
+      "path": "/api/checkout/x402?bookingId=synthetic-unavailable",
+      "method": "GET",
+      "httpStatus": 401,
+      "cacheControl": "private, no-store"
+    },
+    {
+      "path": "/api/checkout/x402",
+      "method": "POST",
+      "httpStatus": 401,
+      "cacheControl": "private, no-store"
+    }
+  ],
+  "boundary": "Actual compiled local Next server and PostgreSQL. Anonymous/spoofed requests denied; no authenticated hosted role, wallet or provider acceptance."
+}

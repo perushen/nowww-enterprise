@@ -1,5 +1,11 @@
 # NOWWW web capability matrix
 
+## Current continuation — 25 October 2026 SAST
+
+See the [current pilot capability inventory](PILOT_CAPABILITY_MATRIX.md), [verification packet](evidence/continuation-2026-10-25/README.md) and [enterprise gap register](ENTERPRISE_GAP_REGISTER.md). This increment adds testnet-only crypto payment ownership/recovery and fixes native ride, tracking and checkout isolation; it does not complete all production providers, channels, devices or operational gates. Source-derived findings are distinguished from executed reproductions, and controlled test results from operational demonstrations. Earlier dated capability descriptions below remain historical.
+
+---
+
 Current paid-pilot continuation: service-intake controls and evidence are maintained in [PILOT_CAPABILITY_MATRIX.md](PILOT_CAPABILITY_MATRIX.md) and [current verification](evidence/service-intake-controls/verification-summary.json), source base `0f57d5116ea79c85a2a759acc34cc26be0430a48`,20 October 2026. The broader rows below retain their original scope/date; do not read historical VERIFIED labels as current paid-pilot/provider/hosted acceptance.
 
 

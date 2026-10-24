@@ -1,0 +1,62 @@
+Starting Metro Bundler
+
+warning: Bundler cache is empty, rebuilding (this may take a minute)
+| (node:56813) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:56813) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+| (node:56813) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:56813) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+Android Bundled 11745ms ../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/entry.js (1488 modules)
+
+› Assets (53):
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo-google-fonts/material-symbols/400Regular/MaterialSymbols_400Regular.ttf (967KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo-google-fonts/outfit/400Regular/Outfit_400Regular.ttf (55KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo-google-fonts/outfit/500Medium/Outfit_500Medium.ttf (55KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo-google-fonts/outfit/600SemiBold/Outfit_600SemiBold.ttf (55KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo-google-fonts/outfit/700Bold/Outfit_700Bold.ttf (55KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo-google-fonts/outfit/800ExtraBold/Outfit_800ExtraBold.ttf (55KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/AntDesign.ttf (130KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Entypo.ttf (66KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/EvilIcons.ttf (13KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Feather.ttf (56KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome.ttf (166KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome5_Brands.ttf (134KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome5_Regular.ttf (34KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome5_Solid.ttf (203KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome6_Brands.ttf (209KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome6_Regular.ttf (68KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome6_Solid.ttf (424KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Fontisto.ttf (314KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Foundation.ttf (57KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf (390KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialCommunityIcons.ttf (1.3MB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialIcons.ttf (357KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Octicons.ttf (69KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/SimpleLineIcons.ttf (54KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Zocial.ttf (26KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/arrow_down.png (9.5KB)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/arrow_right.xml (307B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/checkmark.xml (312B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/error.png (469B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/file.png (138B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/forward.png (188B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/pkg.png (364B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/react-navigation/elements/back-icon-mask.png (653B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/react-navigation/elements/back-icon.png (4 variations | 152B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/react-navigation/elements/clear-icon.png (4 variations | 425B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/react-navigation/elements/close-icon.png (4 variations | 235B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/react-navigation/elements/search-icon.png (4 variations | 599B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/sitemap.png (465B)
+../../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/assets/unmatched.png (4.8KB)
+assets/nowww-icon.png (43KB)
+assets/nowww-logo.png (123KB)
+
+› android bundles (2):
+_expo/static/js/android/entry-057418c3aa375b2c824f16f502468215.js (6.5MB)
+_expo/static/js/android/entry-057418c3aa375b2c824f16f502468215.js.map (13MB)
+
+› Files (1):
+metadata.json (3.5KB)
+
+Exported: dist

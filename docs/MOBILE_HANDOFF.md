@@ -1,5 +1,15 @@
 Current merchant-controls continuation: `/merchant` and `/admin/merchant-operations` add web operating controls with schema39; native merchant screens have not been given these controls. Payfast registration succeeded; provider verification and actual phone acceptance remain unconfirmed. See [current operations](PILOT_OPERATIONS.md) and [readiness](PILOT_RELEASE_READINESS.md). Older APK/test evidence below is historical.
 
+## 25 October 2026 recovery continuation
+
+Native ride now persists only an opaque account-scoped original reference before confirmation and reads the original booking after interruption. Unknown/404 outcomes cannot silently authorize another ride. Tracking and checkout retire old account/booking/focus data and late replies. Collection requires merchant verification of the displayed handover code. Checkout displays validated integer order, credit and amount due; malformed monetary snapshots block payment.
+
+[Ride/tracking/checkout preview and evidence](previews/continuation-2026-10-25/README.md) cover 122 controlled React Native Web groups and the native keystore branch's unit seams. They do not prove physical SecureStore, device push, GPS, hardware back navigation or external-wallet acceptance. Native x402 signing is not implemented: unsupported original ownership is refused without provider fallback; the explicit test-crypto review is web-only.
+
+Internal packaging must preserve the sibling `mobile/../lib` pure-client source boundary. Current packaging findings and actual offline Expo Android export are recorded in the continuation packet; an export is not an APK, store release or handset test. Historical APK/device claims below retain their original source/date. No new production app or cloud build was submitted.
+
+---
+
 20 October 2026 service-intake continuation: operator UI is web, designed/tested in controlled320/390/430/1280px light/dark browser groups. Shared backend guards apply to native clients calling the same quote/confirm functions; no native operator screen or new APK/device acceptance was added. Existing native ride original-reference recovery remains a separate follow-up: source review found weaker persistence than web, not an executed lost-obligation demonstration. Physical GPS/chat/background push and provider wallet acceptance remain unverified. See [current packet](evidence/service-intake-controls/verification-summary.json) and [preview](previews/service-intake-controls/README.md).
 
 

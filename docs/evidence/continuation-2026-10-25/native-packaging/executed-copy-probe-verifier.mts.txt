@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {readFile,writeFile,rm,readdir} from 'node:fs/promises';
+import path from 'node:path';
+import {preparePilotWorkspace} from '/workspace/nowww-noah-concierge/mobile/scripts/pilot-workspace.ts';
+const repository='/workspace/nowww-noah-concierge';
+const paths=['mobile/app.config.ts','mobile/metro.config.js','mobile/package.json','mobile/package-lock.json','mobile/scripts/build-pilot-android.mts','mobile/scripts/pilot-workspace.ts'];
+async function gather(dir:string){for(const entry of await readdir(path.join(repository,dir),{withFileTypes:true})){const relative=path.join(dir,entry.name);if(entry.isDirectory())await gather(relative);else if(entry.isFile())paths.push(relative);}}
+await gather('mobile/app');await gather('mobile/src');
+for(const file of ['noah-context.ts','noah/privacy.ts','payment-refund-copy.ts','checkout-url.ts'])paths.push('lib/'+file);
+const hash=async(p:string)=>createHash('sha256').update(await readFile(path.join(repository,p))).digest('hex');
+const before=Object.fromEntries(await Promise.all(paths.sort().map(async p=>[p,await hash(p)])));
+const prepared=await preparePilotWorkspace(repository);
+let result:Record<string,unknown>={sourceBase:execFileSync('git',['rev-parse','HEAD'],{cwd:repository,encoding:'utf8'}).trim(),sourceHashes:before,syntheticPublicBindings:true,networkOffline:true,ownedCopyProbe:true,apkBuilt:false,androidSdkOrGradleInvoked:false,handsetVerified:false};
+try{
+ const probeFile=path.join(prepared.workspace,'lib/noah/privacy.ts');
+ await writeFile(probeFile,(await readFile(probeFile,'utf8')).replace(' return text',' return \"synthetic-pilot-copy-probe\" + text'));
+ const env={...process.env,EXPO_OFFLINE:'1',EXPO_NO_DOTENV:'1',EXPO_NO_TELEMETRY:'1',NODE_ENV:'production',CI:'1',GOOGLE_SERVICES_JSON:'',EXPO_PUBLIC_API_URL:'https://api.fixture.invalid',EXPO_PUBLIC_SUPABASE_URL:'https://fixture.supabase.invalid',EXPO_PUBLIC_SUPABASE_ANON_KEY:'sb_publishable_synthetic_packaging_public_client'};
+ const log=execFileSync(process.execPath,[path.join(repository,'mobile/node_modules/expo/bin/cli'),'export','--platform','android','--source-maps','--clear','--no-bytecode','--no-minify','--max-workers','2','--output-dir','dist'],{cwd:prepared.directory,env,encoding:'utf8',stdio:'pipe',maxBuffer:8*1024*1024,timeout:180000});
+ await writeFile('/tmp/native-pilot-packaging-copy-probe-export.log',log);
+ const metadata=JSON.parse(await readFile(path.join(prepared.directory,'dist/metadata.json'),'utf8'));
+ const bundlePath=metadata.fileMetadata.android.bundle;
+ assert.ok(typeof bundlePath==='string'&&bundlePath.startsWith('_expo/static/js/android/'));
+ const bundle=await readFile(path.join(prepared.directory,'dist',bundlePath));
+ const mapFiles=await readdir(path.join(prepared.directory,'dist',path.dirname(bundlePath)));
+ const map=JSON.parse(await readFile(path.join(prepared.directory,'dist',path.dirname(bundlePath),mapFiles.find(x=>x.endsWith('.map'))!), 'utf8'));
+ result={...result,sourceMapSharedModules:map.sources.filter((x:string)=>/noah[\/-]context|noah[\/]privacy|payment-refund-copy|checkout-url/.test(x))};
+ assert.ok(bundle.length>100000);
+ for(const expected of ['synthetic-pilot-copy-probe','No test-token return transfer has been confirmed here','[private credential removed]','checkout.paystack.com'])assert.ok(bundle.includes(Buffer.from(expected)),expected);
+ const same=(await Promise.all(paths.map(async p=>before[p]===await hash(p)))).every(Boolean);assert.equal(same,true);
+ result={...result,passed:true,bundler:metadata.bundler,platform:'android',bundleBytes:bundle.length,bundleSha256:createHash('sha256').update(bundle).digest('hex'),assets:metadata.fileMetadata.android.assets.length,sharedClientSources:prepared.sharedClientSources,sourceUnchanged:true,requiredSharedBehaviourEmbedded:true};
+}catch(error){result={...result,passed:false,error:error instanceof Error?error.message:'Packaging verification failed'};throw error;}
+finally{await rm(prepared.workspace,{recursive:true,force:true});await writeFile('/tmp/native-pilot-packaging-copy-probe-summary.json',JSON.stringify({...result,ownedWorkspaceRemoved:true},null,2)+'\n');}
+console.log(JSON.stringify(result));

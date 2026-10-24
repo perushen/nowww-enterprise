@@ -1,5 +1,15 @@
 # Web operations release and rollback
 
+## 25 October 2026 candidate dependency
+
+Apply additive migration `20261025_x402_test_attempts` (schema 41) before the new binary in the **isolated reviewed environment**. It creates private attempt persistence with RLS and uniqueness/consistency constraints. Local 40→41 application, fresh replay and a real synthetic pending-attempt dump/restore were verified; hosted rollout is unverified. See [the current packet](evidence/continuation-2026-10-25/README.md) and [x402 runbook](X402_TESTNET_RUNBOOK.md).
+
+New x402 test preparation/submission stops when its enabling flag is removed. Retain provider ownership, unknown/pending transaction references, private terms, receipts, ledger and events. Existing durable receipts may still complete local accounting inside the permitted test environment; this never creates a new transfer. Do not recycle unknown attempts/nonces or silently reroute them to another provider.
+
+A binary predating service controls/expiry/x402 ownership is not an automatic rollback target. Prefer a compatible forward fix. No destructive downmigration, restore over production, financial replay, production setting change or application publication was performed. Review the concrete artifact and outstanding scope/financial authorization before release. Earlier dated rollback narratives remain historical.
+
+---
+
 Current service-intake continuation requires additive migration40 `20261019_service_intake_controls` **before** the reviewed binary, plus all39 prior migrations. Both new tables remain private under RLS; do not grant browser access to make hosted routes work. No hosted migration occurred. Vercel Ready alone cannot prove schema compatibility or authenticated role acceptance. Initial enabled revision-zero controls are unreviewed compatibility, not service/provider/merchant approval.
 
 A pre-intake binary ignores stored global/service stops. It is not a safe automatic rollback even if its Prisma client starts against the additive schema. Hold affected new commitments with a compatible control-aware release; prefer forward fix, retain40-schema/private audit/RLS and reconcile active/uncertain jobs and money. Rehearse actual isolated hosted runtime permissions and source/deployment binding before production authorization. Local proof: six39→40 upgrade checks and six fresh restore checks, including a paused control and actual synthetic audit decision, in [current evidence](evidence/service-intake-controls/verification-summary.json). Earlier sections retain their original source and counts.

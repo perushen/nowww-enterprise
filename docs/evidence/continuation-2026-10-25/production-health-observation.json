@@ -1,0 +1,36 @@
+{
+  "service": "nowww-enterprise",
+  "db": "up",
+  "time": "2026-10-24T22:39:17.857Z",
+  "enterprise": {
+    "readinessStatus": "BLOCKED",
+    "ready": false,
+    "paymentProvider": "paystack",
+    "paymentMode": "test",
+    "paystackWebhookProven": false
+  },
+  "recovery": {
+    "lastRanAt": "2026-10-24T02:30:13.382Z",
+    "minutesAgo": 1209,
+    "stalled": true
+  },
+  "operations": {
+    "lastRanAt": null,
+    "minutesAgo": null,
+    "stalled": true,
+    "errorCount": null,
+    "paymentRecoveryDeferred": null
+  },
+  "push": {
+    "activeDevices": 1,
+    "sentLast24h": 0,
+    "schedulerStalled": true,
+    "workerLastRanAt": "2026-10-24T02:49:44.336Z"
+  },
+  "whatsapp": {
+    "workerLastRanAt": "2026-10-24T22:35:04.895Z",
+    "workerStalled": false,
+    "webhookLastAt": "2026-10-17T09:48:46.691Z"
+  },
+  "workersInvoked": false
+}

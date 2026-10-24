@@ -1,5 +1,11 @@
 # WhatsApp parity report
 
+## 25 October 2026 payment ownership update
+
+An already x402-owned test booking receives a context-preserving authenticated web review link, rather than falling through to Stripe/Paystack. This is a **secure web handoff**, not native WhatsApp crypto payment or automatic agent wallet spending. No new ordinary merchant/General/operator commands or voice-note execution are claimed. The current Meta worker heartbeat is recent, but official originating role conversations remain unverified. Existing payment/identity/deduplication contracts are retained; [remaining channel engineering](ENTERPRISE_GAP_REGISTER.md) stays open. Historical results below retain their original source/date.
+
+---
+
 20 October 2026: shared merchant commerce quote/confirm actions now enforce GLOBAL and the actual merchant delivery/collection intake scope, including test mode. This protects the existing WhatsApp merchant-commerce binding as well as conventional/Noah calls. It does **not** implement native WhatsApp operator switches, General/merchant ordinary-task commands, voice-note execution or native ride/parcel booking. Those remain incomplete. No official-channel or phone acceptance was performed; [current evidence](evidence/service-intake-controls/verification-summary.json) identifies controlled local tests.
 
 

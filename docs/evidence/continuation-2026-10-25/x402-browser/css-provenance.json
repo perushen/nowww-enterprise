@@ -1,0 +1,23 @@
+{
+  "recordedAt": "2026-10-25T01:10:50.049923+02:00",
+  "stylesheetBuildId": "q4NxzEVV7y0v9HvqsnudA",
+  "sourceComponentWithControlledIdentityHTTPWallet": true,
+  "compiledPageOrActualWalletAcceptance": false,
+  "stylesheets": [
+    {
+      "href": "/_next/static/chunks/0owpaogagxblf.css",
+      "bytes": 2976,
+      "sha256": "86aca92725d43877b87637ddb13579425c1f52aad5a3c3a9f175ee82227a033d"
+    },
+    {
+      "href": "/_next/static/chunks/2j5w5xm68_gr3.css",
+      "bytes": 168015,
+      "sha256": "b3acc50767a0415cecfb902c02a393292b636d999b49025597fcee063207cc47"
+    },
+    {
+      "href": "/_next/static/chunks/0wrzut3-2pwxd.css",
+      "bytes": 17810,
+      "sha256": "c0e645072452f42112997e3ac22d53edca301cb86707755c596305e9dcda2b54"
+    }
+  ]
+}

@@ -1,5 +1,15 @@
 # Web operations acceptance results
 
+## Current continuation — 25 October 2026 SAST
+
+Use [verification-summary.json](evidence/continuation-2026-10-25/verification-summary.json) and the [independent review](evidence/continuation-2026-10-25/independent-x402-review.md) for this candidate. The relevant source manifests identify the tested files and exact build. The initial 43 unit failures were caused by newly published Supabase settings activating hosted auth inside old isolated fixtures; the child-only test runner now removes those three public auth variables. No application authentication or assertion was weakened.
+
+Fresh full application regression: 2,000 unit tests and 205 real-PostgreSQL integration tests passed, zero failures/skips. Current web browser coverage is 68 groups; native ride/tracking/checkout coverage is 122 groups. The real 41-schema dump/restore drill passed ten checks with a synthetic unsigned attempt, exact terms, ownership, initiation audit, constraints, uniqueness and RLS. Builds/types/lint and subsequent packaging results are recorded in the current packet. Targeted test counts overlap full suites and must not be added to them.
+
+HTTP/facilitator/identity/keystore/wallet boundaries are controlled where labelled. Four compiled local smoke checks verify DB health, page response and anonymous/spoofed API denial. No authentic testnet/mainnet settlement, handset, hosted-role, bank settlement or physical fulfilment is implied. Earlier dated results below are historical.
+
+---
+
 ## Current service-intake continuation — 20 October 2026
 
 Source base `0f57d5116ea79c85a2a759acc34cc26be0430a48`, final local build `KJkrxtyoJqWJD82MMV-3q`; [current packet](evidence/service-intake-controls/verification-summary.json) is the source of exact counts, commands, hashes and boundaries.1,975 unit/190 real-PG/217 fresh database assertions passed; six upgrade and six restore checks passed.24 operator-browser groups passed on the corrected final UI; full regression passed267 controlled web groups,26 native-source component groups and two actual local Next→Prisma groups, with1,041 final source hashes unchanged. QA’s provenance detector exited1 for the two known late UI-only file changes; underlying test commands exited0 and all server/domain/test inputs remained unchanged. Final build/types/lint/browser cover the correction. Earlier acceptance packets below do not apply to these new files.

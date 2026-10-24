@@ -1,0 +1,98 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "sourceManifest": {
+    "components/pay/checkout-button.tsx": "dfa7956bcda72ecfc987d5cc7a0185ddbe40f584259d2e9d95610ea69b60112c",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "lib/checkout-url.ts": "ef0f0a01ef7dbf24f8f9fcf4fc070e378db514c4be4cd8eb47f3de316a22294c",
+    "scripts/verify-checkout-recovery-browser.mjs": "3c9e0ad72a4f5ca080ada0866dae11844e81bfc864eb1ac42d7e71098d1b982c"
+  },
+  "expectedChecks": 14,
+  "complete": true,
+  "results": [
+    {
+      "test": "owned retry; network, HTML and partial JSON remain unknown; same owned provider on all four explicit attempts",
+      "width": 320,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "owned retry; network, HTML and partial JSON remain unknown; same owned provider on all four explicit attempts",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "owned retry; network, HTML and partial JSON remain unknown; same owned provider on all four explicit attempts",
+      "width": 430,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "owned retry; network, HTML and partial JSON remain unknown; same owned provider on all four explicit attempts",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "account change ignores stale original-account options",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "booking change ignores stale original-account options",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "account change ignores late chargeable checkout navigation",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "owned retry; network, HTML and partial JSON remain unknown; same owned provider on all four explicit attempts",
+      "width": 320,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "owned retry; network, HTML and partial JSON remain unknown; same owned provider on all four explicit attempts",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "owned retry; network, HTML and partial JSON remain unknown; same owned provider on all four explicit attempts",
+      "width": 430,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "owned retry; network, HTML and partial JSON remain unknown; same owned provider on all four explicit attempts",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "account change ignores stale original-account options",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "booking change ignores stale original-account options",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "account change ignores late chargeable checkout navigation",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    }
+  ]
+}

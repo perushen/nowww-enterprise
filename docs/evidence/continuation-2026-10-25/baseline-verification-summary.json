@@ -1,0 +1,68 @@
+{
+  "observedAtUtc": "2026-10-24T22:44:16.761952+00:00",
+  "sourceHead": "2723c3888c290746b60a2bbc4cf7dff06553800d",
+  "initialInheritedEnvironmentRun": {
+    "exitCode": 1,
+    "total": 1975,
+    "passed": 1932,
+    "failed": 43,
+    "skipped": 0
+  },
+  "isolatedPublicAuthEnvironmentRun": {
+    "exitCode": 0,
+    "total": 1975,
+    "passed": 1975,
+    "failed": 0,
+    "skipped": 0,
+    "unsetInChildOnly": [
+      "NEXT_PUBLIC_SUPABASE_URL",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+    ]
+  },
+  "targetedPaymentSecurityRun": {
+    "exitCode": 0,
+    "passed": 43,
+    "failed": 0,
+    "skipped": 0
+  },
+  "manifest": {
+    "inputCount": 902,
+    "extensions": [
+      ".ts",
+      ".tsx",
+      ".mts",
+      ".mjs",
+      ".js",
+      ".prisma",
+      ".sql",
+      ".json"
+    ],
+    "changedExistingInputsAtFinalObservation": [
+      "mobile/app/ride.tsx",
+      "mobile/scripts/verify-ride-browser.mjs"
+    ],
+    "newFilesOutsideBaselineManifest": true,
+    "allServerDomainUnitInputsUnchanged": true,
+    "wholeTreeImmutable": false
+  },
+  "retainedLocalArtifacts": [
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/baseline-unit.log",
+      "sha256": "2b71b6f1b568cacbae3651e98d3e80da805625b6299c0230925b5eb97eda386a"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/baseline-unit-ci-isolated.log",
+      "sha256": "9df5df1c1678d3faf543c74191c017e63d1f3170bca2d54acde0c3846c10ae37"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/baseline-source-before.json",
+      "sha256": "11518bd752bfe567e0d965332d15c61b27efbc7be47c5c7349e078eab4ec3e69"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/baseline-source-difference.json",
+      "sha256": "ce44f7c7d81bf9ff049df54a196d5bdd63fb666f3d5ea51b039a038307dea8f0"
+    }
+  ],
+  "evidenceBoundary": "Controlled local unit baseline, readonlyremoteCI/publichealth. No provider/device/hosted-role/operationalacceptance."
+}

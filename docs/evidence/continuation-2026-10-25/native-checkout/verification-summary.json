@@ -1,0 +1,54 @@
+{
+  "observedAt": "2026-10-24T23:12:49.284230+00:00",
+  "sourceBase": "2723c3888c290746b60a2bbc4cf7dff06553800d",
+  "workingTreeChanges": true,
+  "environment": "loopback Chromium, actual checkout source + react-native-web + real API adapter, controlled auth/HTTP/Linking",
+  "before": {
+    "passed": 4,
+    "failed": 20,
+    "total": 24,
+    "report": "before-report.json"
+  },
+  "final": {
+    "passed": 52,
+    "failed": 0,
+    "skipped": 0,
+    "total": 52,
+    "report": "final-report.json",
+    "sourcesUnchanged": true
+  },
+  "typecheckMobile": {
+    "exitCode": 0,
+    "log": "typecheck.log"
+  },
+  "targetedEslint": {
+    "exitCode": 0,
+    "log": "lint.log"
+  },
+  "boundaries": [
+    "No real provider initialization/verification or money movement",
+    "No physical handset or background/device acceptance",
+    "App chrome and actual font-asset loading are outside isolated component harness",
+    "GET payment confirmation may finalize already-owned provider settlement; no new checkout POST or new charge is initiated by recovery reads"
+  ],
+  "artifactSha256": {
+    "before-report.json": "342c76c6970860b61c4982e98fc6027ed72f8b5652596fa7bca8e9ae54e05ca6",
+    "pre-money-followup-report.json": "141332f554e1a86da0aec47174dfd24b12c1d0409783b59eb71cd5e1b37565c7",
+    "final-browser.log": "aae94ab3d9f6fa671e9a985c57ec96ad4975e5475cf8342e290a48afba79ffbc",
+    "lint.log": "61fc3bd4f42e6130ebdd94caf7cd383188a23c036e63302dd94a807029f6bed9",
+    "README.md": "a88362eb0e8d852ebca11bd09d54a749a233414d64aa59127555cbf90c8ff42a",
+    "money-followup-pre-provider-type-report.json": "a26c99312369202c4dcb6378f9e4e77039bed276ce91f95b27f1758bfa377f6f",
+    "typecheck.log": "84e71cbc776fca739a7a27f97a9548aa9e001510df72e5aea823d4b444faa342",
+    "before.log": "e3c1bdf75edd83af089fc4f0a519333d49dddc0761e1195fd487488c5b407fac",
+    "final-report.json": "297576a3d837b7fcbf57209b8826bc5505aea38e6a2985adfcbbf2ace2639c54"
+  },
+  "financialFollowup": {
+    "serverAmounts": "Integer totalCents, creditAppliedCents and explicit ZAR currency required for an amount-due display",
+    "calculation": "10000 minor order total - 2000 minor credit = 8000 minor due; checkout POST sends only bookingId",
+    "legacy": "A missing/null integer total without positive credit is labelled Order total; no amount-due assertion is made",
+    "invalid": "Malformed/fractional/oversized integer total, incomplete/invalid/excess credit or unsupported currency blocks checkout and requests refresh",
+    "zeroDue": "Fully credited orders do not open a redundant payment",
+    "newCases": 8,
+    "previous36Report": "pre-money-followup-report.json"
+  }
+}

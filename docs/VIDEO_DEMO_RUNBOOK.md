@@ -1,5 +1,13 @@
 # Four-minute pilot video runbook
 
+## 25 October 2026 honest preview boundary
+
+The [current light/dark recovery and test-checkout preview](previews/continuation-2026-10-25/README.md) is reviewable. Show test-USDC labelling, exact review/expiry, explicit wallet approval, original-status recovery, merchant-verified collection guidance and native account retirement only with their stated controlled fixture boundaries. Do not edit a signature/402 response into a paid trip or imply a bank/token refund was sent.
+
+A full four-minute operational demonstration is still unverified: actual provider/wallet methods, hosted role accounts, official WhatsApp originating tasks, representative phones, physical fulfilment and reconciled settlement remain gates. No new complete video was recorded in this continuation. Earlier walkthroughs are scripts or dated evidence, not proof of today's full paid pilot.
+
+---
+
 Status: a complete recording-ready paid-pilot story is BLOCKED. No four-minute end-to-end video was recorded by this increment. Fresh browser captures demonstrate only their disclosed local/controlled boundaries. They cannot be edited into genuine provider payment, official WhatsApp delivery or physical fulfilment.
 
 | Time | Shot / narration | Required proof before recording that claim |

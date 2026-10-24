@@ -1,0 +1,15 @@
+{
+  "recordedAt": "2026-10-24T23:21:04.640Z",
+  "base": "http://127.0.0.1:3034",
+  "stylesheetBuildId": "ro-bT_GiuSPJsKDc9Jt0z",
+  "stylesVerified": true,
+  "controlledIdentity": true,
+  "controlledWallet": true,
+  "controlledHTTP": true,
+  "actualComponentSource": true,
+  "sourceManifest": {
+    "app/checkout/x402/page.tsx": "0addaa516b8a171bc30d40c621432da64a07b913769e47bab413488f3e64c613",
+    "app/checkout/x402/X402Checkout.tsx": "e04b571fc4800e3d0b73bda646f6d4d0552a260cdb29521cbd420acfe4958872",
+    "scripts/verify-x402-browser.mjs": "f497ec44fc01656fe6fe477df44dc2a75f6b2eb5e6ebbf6bf9cb6848e6036027"
+  }
+}

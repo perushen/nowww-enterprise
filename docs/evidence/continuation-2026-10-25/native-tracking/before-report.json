@@ -1,0 +1,25 @@
+{
+  "sourceHashes": {
+    "mobile/app/track.tsx": "51f96ac2889b3fb8d05734c50731734c14e6a96da45d255c7cb90be8269e2112",
+    "mobile/src/api.ts": "309e40cf0287df1e3cf1fe13db4cb622e496836468bd377734b0940363b937ff",
+    "mobile/src/chat-api.ts": "7f33464c4ad0b5e67ad4c7608daa6d819981e5aa95f4d1e1a9d6c7cc77f1de89",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "mobile/scripts/verify-tracking-browser.mjs": "581ff842778c969ceefbb08c4b7af6986bb041ecc05c7f5a1e797dd6154b5df9"
+  },
+  "synthetic": true,
+  "handsetOrProvidersVerified": false,
+  "cases": [
+    {
+      "name": "repro: retired owner's delayed read cannot reveal pickup or handover code",
+      "scheme": "light",
+      "passed": false,
+      "error": "Expected values to be strictly equal:"
+    },
+    {
+      "name": "repro: retired owner's delayed read cannot reveal pickup or handover code",
+      "scheme": "dark",
+      "passed": false,
+      "error": "Expected values to be strictly equal:"
+    }
+  ]
+}

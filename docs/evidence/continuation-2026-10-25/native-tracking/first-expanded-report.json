@@ -1,0 +1,125 @@
+{
+  "sourceHashes": {
+    "mobile/app/track.tsx": "66353acf84a6be98f957b404dec0da9204924527ef9dba6e9cf58bd451a62401",
+    "mobile/src/api.ts": "55e42f4323ffe05375223bc4cc930dc413989e244ff163868a085d7499b7f1ef",
+    "mobile/src/chat-api.ts": "7f33464c4ad0b5e67ad4c7608daa6d819981e5aa95f4d1e1a9d6c7cc77f1de89",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "mobile/scripts/verify-tracking-browser.mjs": "da2d9d0192d877d0d4e0561c27fcb5be7285cc263a76628521140bd0fdfb1424"
+  },
+  "synthetic": true,
+  "handsetOrProvidersVerified": false,
+  "cases": [
+    {
+      "name": "repro: retired owner's delayed read cannot reveal pickup or handover code",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "account switch immediately clears an already loaded private snapshot",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "blur aborts a held read and refocus cannot adopt its stale response",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "changing booking reference retires the older read",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late chat response cannot navigate the replacement account",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late renewed code cannot overwrite the replacement account's code",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late cancellation cannot show the former account's result or notice",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "revoked session clears private snapshot and offers sign-in",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "polling retains stale data only for its current owner and 401 clears it",
+      "scheme": "light",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 3500ms exceeded."
+    },
+    {
+      "name": "collection exposes customer handover code without a false self-complete action",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "same-owner token refresh does not clear or replay an active operation",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "repro: retired owner's delayed read cannot reveal pickup or handover code",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "account switch immediately clears an already loaded private snapshot",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "blur aborts a held read and refocus cannot adopt its stale response",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "changing booking reference retires the older read",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late chat response cannot navigate the replacement account",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late renewed code cannot overwrite the replacement account's code",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late cancellation cannot show the former account's result or notice",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "revoked session clears private snapshot and offers sign-in",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "polling retains stale data only for its current owner and 401 clears it",
+      "scheme": "dark",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 3500ms exceeded."
+    },
+    {
+      "name": "collection exposes customer handover code without a false self-complete action",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "same-owner token refresh does not clear or replay an active operation",
+      "scheme": "dark",
+      "passed": true
+    }
+  ]
+}

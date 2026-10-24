@@ -1,0 +1,178 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "expectedChecks": 28,
+  "complete": true,
+  "results": [
+    {
+      "test": "saved terms render without wallet or mutation; responsive layout and theme contrast",
+      "width": 320,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "saved terms render without wallet or mutation; responsive layout and theme contrast",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "saved terms render without wallet or mutation; responsive layout and theme contrast",
+      "width": 430,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "saved terms render without wallet or mutation; responsive layout and theme contrast",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "explicit prepare402, immutable review and wallet approval; one proof POST and read-only receipt recovery",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "lost proof reply locks new signatures across GET and reload; storage contains no payment proof",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "wrong chain and wallet rejection cannot submit proof or claim payment; no forced network switch",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "cross-origin resource, expiry and changed immutable amount are rejected before signing",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "account switch during wallet signature retires old terms and cannot submit a predecessor account’s proof",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "wallet unavailable retains accessible order/status alternatives without mutation",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "recovery-marker write exception refuses proof POST and retains read-only state",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "recovery-marker silent write loss refuses proof POST and retains read-only state",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "a replacement attempt cannot silently replace an already reviewed payment",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "held wallet approval crossing expiry never submits a proof or claims unknown funds movement",
+      "width": 390,
+      "theme": "light",
+      "controlledClock": true,
+      "passed": true
+    },
+    {
+      "test": "saved terms render without wallet or mutation; responsive layout and theme contrast",
+      "width": 320,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "saved terms render without wallet or mutation; responsive layout and theme contrast",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "saved terms render without wallet or mutation; responsive layout and theme contrast",
+      "width": 430,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "saved terms render without wallet or mutation; responsive layout and theme contrast",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "explicit prepare402, immutable review and wallet approval; one proof POST and read-only receipt recovery",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "lost proof reply locks new signatures across GET and reload; storage contains no payment proof",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "wrong chain and wallet rejection cannot submit proof or claim payment; no forced network switch",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "cross-origin resource, expiry and changed immutable amount are rejected before signing",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "account switch during wallet signature retires old terms and cannot submit a predecessor account’s proof",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "wallet unavailable retains accessible order/status alternatives without mutation",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "recovery-marker write exception refuses proof POST and retains read-only state",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "recovery-marker silent write loss refuses proof POST and retains read-only state",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "a replacement attempt cannot silently replace an already reviewed payment",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "held wallet approval crossing expiry never submits a proof or claims unknown funds movement",
+      "width": 390,
+      "theme": "dark",
+      "controlledClock": true,
+      "passed": true
+    }
+  ]
+}

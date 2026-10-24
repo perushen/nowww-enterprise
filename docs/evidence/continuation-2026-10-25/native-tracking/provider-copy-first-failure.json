@@ -1,0 +1,166 @@
+{
+  "sourceHashes": {
+    "mobile/app/track.tsx": "7aeb6780dbd71543fc00248a16ae1a1f36a6fd164b562cb8a5691dbbb8267a26",
+    "mobile/src/api.ts": "3ca78679a51a54a89f0266df0f3863c329b7a978d6109c08fc44cd1acd8d53cd",
+    "mobile/src/chat-api.ts": "7f33464c4ad0b5e67ad4c7608daa6d819981e5aa95f4d1e1a9d6c7cc77f1de89",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "lib/payment-refund-copy.ts": "1b675ef52fa5878bd99fe5475cdb51c8cae2030c8aa57bd610cd9a5c3213f7cf",
+    "mobile/scripts/verify-tracking-browser.mjs": "1ea70c9e809fba3d6f906e30585232123b452f6bd0a9f512fac120aefe84c790"
+  },
+  "synthetic": true,
+  "handsetOrProvidersVerified": false,
+  "cases": [
+    {
+      "name": "repro: retired owner's delayed read cannot reveal pickup or handover code",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "account switch immediately clears an already loaded private snapshot",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "blur aborts a held read and refocus cannot adopt its stale response",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "changing booking reference retires the older read",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late chat response cannot navigate the replacement account",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late renewed code cannot overwrite the replacement account's code",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late cancellation cannot show the former account's result or notice",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "revoked session clears private snapshot and offers sign-in",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "polling retains stale data only for its current owner and 401 clears it",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "collection exposes customer handover code without a false self-complete action",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "same-owner token refresh does not clear or replay an active operation",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "cancelled x402 PAID shows test-token review without a bank-refund claim",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "cancelled x402 REFUNDED shows test-token review without a bank-refund claim",
+      "scheme": "light",
+      "passed": false,
+      "error": "The input did not match the regular expression /review/i. Input:"
+    },
+    {
+      "name": "x402 cancellation review explains operator review without promising a card refund",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "x402 delayed merchant copy does not promise an automatic refund",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "repro: retired owner's delayed read cannot reveal pickup or handover code",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "account switch immediately clears an already loaded private snapshot",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "blur aborts a held read and refocus cannot adopt its stale response",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "changing booking reference retires the older read",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late chat response cannot navigate the replacement account",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late renewed code cannot overwrite the replacement account's code",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late cancellation cannot show the former account's result or notice",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "revoked session clears private snapshot and offers sign-in",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "polling retains stale data only for its current owner and 401 clears it",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "collection exposes customer handover code without a false self-complete action",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "same-owner token refresh does not clear or replay an active operation",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "cancelled x402 PAID shows test-token review without a bank-refund claim",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "cancelled x402 REFUNDED shows test-token review without a bank-refund claim",
+      "scheme": "dark",
+      "passed": false,
+      "error": "The input did not match the regular expression /review/i. Input:"
+    },
+    {
+      "name": "x402 cancellation review explains operator review without promising a card refund",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "x402 delayed merchant copy does not promise an automatic refund",
+      "scheme": "dark",
+      "passed": true
+    }
+  ]
+}

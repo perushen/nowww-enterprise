@@ -1,0 +1,138 @@
+{
+  "observedAtUtc": "2026-10-24T23:47:02.672741+00:00",
+  "timezone": "Africa/Johannesburg",
+  "sourceBase": "2723c3888c290746b60a2bbc4cf7dff06553800d",
+  "sourceCodeCommit": "bd657589498443364277ec7494d6ba4fe2fea224",
+  "branch": "codex/paid-pilot-experience",
+  "environment": "Restored managed cloud; loopback PostgreSQL17/Node22.23.3/Chromium; actual role/provider/phone boundaries controlled where stated",
+  "build": {
+    "exitCode": 0,
+    "framework": "Next16.2.10",
+    "buildId": "ro-bT_GiuSPJsKDc9Jt0z",
+    "command": "node node_modules/next/dist/bin/next build",
+    "logSha256": "e13c70a444ae74309a9038d1ed1f5fbd032985d4615023be02f048babadaff22",
+    "mobilePackagingScriptsAddedAfterWebBuild": "No web application changes; final web/mobile types and independent Expo export cover subsequent native packaging additions."
+  },
+  "checks": {
+    "unit": {
+      "command": "npm test",
+      "exitCode": 0,
+      "tests": 2000,
+      "pass": 2000,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "log": "/workspace/.nowww-cloud/continuation-2026-10-25/candidate-unit-release.log",
+      "logSha256": "755bc6a8f21a0d9f5e6321d8f6db3f3db007bf03b28105208dc72e6964018886"
+    },
+    "integration": {
+      "command": "NODE_ENV=test NOWWW_INTEGRATION_TEST=1 NOWWW_INTEGRATION_DATABASE_NAME=nowww_web_20261029 DATABASE_URL=<owned-loopback-target> npm run test:integration",
+      "exitCode": 0,
+      "tests": 205,
+      "pass": 205,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "log": "/workspace/.nowww-cloud/continuation-2026-10-25/candidate-integration-release.log",
+      "logSha256": "93a764b015977c8c9c0717e8ba7656dc18f4dac0748ee7da22e990ff0db7f10e"
+    }
+  },
+  "types": {
+    "webExitCode": 0,
+    "mobileExitCode": 0
+  },
+  "lint": {
+    "exitCode": 0,
+    "errors": 0,
+    "preExistingWarnings": 1,
+    "warningFile": "tests/integration/service-intake-postgres.mts:16"
+  },
+  "browser": {
+    "web": {
+      "passed": 68,
+      "failed": 0,
+      "suites": {
+        "web-completion-browser": 16,
+        "checkout-recovery-browser": 14,
+        "transport-recovery-browser": 2,
+        "noah-recipe-basket-browser": 8,
+        "x402-browser": 28
+      }
+    },
+    "nativeSourceComponents": {
+      "passed": 122,
+      "failed": 0,
+      "suites": {
+        "ride": 40,
+        "tracking": 30,
+        "checkout": 52
+      }
+    },
+    "boundary": "Actual components/compiled pages as documented, controlled HTTP/identity/wallet/keystore; no handset/provider/chain acceptance."
+  },
+  "database": {
+    "ownedIntegrationTarget": "nowww_web_20261029",
+    "freshReplayTarget": "nowww_web_20261030",
+    "migrationCount": 41,
+    "upgrade40To41": "PASS",
+    "schemaDiff": "No difference detected",
+    "restore": {
+      "passed": 10,
+      "failed": 0,
+      "command": "node --import tsx scripts/verify-x402-restore.mts",
+      "fixture": "Actual unsigned preparation with owner/nonce/rate/audit; no signature or transfer",
+      "preservedInitialFailure": "Initial verifier expected seven constraints; inspected database has nine (one FK plus eight checks). Corrected to stricter exact count; initial log retained.",
+      "logSha256": "357cabddb6d0195e5eb5cb4a7a4dc9d5fc8f24944c17cd089453e2db59df8292"
+    }
+  },
+  "actualFacilitatorVerify": {
+    "result": "EXPECTED NEGATIVE: invalid_exact_evm_insufficient_balance",
+    "signer": "Ephemeral unfunded test signer; not a balance query of the founder recipient",
+    "settleCalled": false,
+    "evidence": "actual-facilitator-verification.json"
+  },
+  "nativePackaging": {
+    "unitCases": 4,
+    "actualOfflineAndroidExport": "PASS; JavaScript bundle and source map, no APK/Gradle/EAS",
+    "evidence": "native-packaging/verification-summary.json"
+  },
+  "sourceProvenance": {
+    "finalManifest": "candidate-source-final.json",
+    "finalInputCount": 959,
+    "unchangedAfterFinalSnapshot": true,
+    "snapshotCapturedDuringFinalUnitRun": true,
+    "earlier957InputWindowChanges": [
+      "scripts/verify-web-completion-browser.mjs"
+    ],
+    "laterAddedInputs": [
+      "mobile/scripts/pilot-workspace.ts",
+      "tests/mobile-pilot-workspace.mts"
+    ],
+    "wholeEarlierWindowImmutable": false
+  },
+  "integrations": {
+    "VercelManagementRead": 200,
+    "SupabaseManagementRead": 200,
+    "ExpoGraphQL": 403,
+    "ExpoCause": "UNVERIFIED",
+    "stagingProject": "zrjnxfwehbitqwzerwli",
+    "stagingState": "INACTIVE",
+    "hostedMutationPerformed": false,
+    "receiver": "Founder public receiver stored outside Git; Base Sepolia/test USDC explicitly confirmed; ownership unverified",
+    "productionOrMainnetEnabled": false
+  },
+  "readiness": {
+    "increment": "IMPLEMENTATION VERIFIED only within stated boundaries",
+    "fullPaidPilot": "BLOCKED",
+    "enterprise": "NOT ESTABLISHED",
+    "video": "No full operational video recorded",
+    "openEngineering": "../../ENTERPRISE_GAP_REGISTER.md"
+  },
+  "noActions": [
+    "No production merge/publication/migration",
+    "No real funds, test-token settlement or refund transfer",
+    "No worker or financial recovery invocation",
+    "No provider agreement or new paid infrastructure",
+    "No physical trip/handover/device acceptance"
+  ]
+}

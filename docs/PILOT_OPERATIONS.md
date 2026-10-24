@@ -1,5 +1,11 @@
 # Pilot operations and recovery evidence
 
+## 25 October 2026 update
+
+New operational procedures and exact recovery boundaries are in the [x402 test runbook](X402_TESTNET_RUNBOOK.md) and [current operations additions](PILOT_OPERATIONS_RUNBOOK.md). Existing approved branding, merchants and service stops are preserved. No actual branch, operator/backup, General, price, service area, fee, conversion policy or settlement arrangement was invented. Current production cadence and hosted/physical acceptance remain blocked as recorded in [readiness](PILOT_RELEASE_READINESS.md). Earlier dated entries below are historical.
+
+---
+
 ## Service intake — current 20 October 2026 continuation
 
 Use `/admin/service-intake` (sidebar “Service intake”) after authorized migration40 `20261019_service_intake_controls`. Server runtime must retain owner/BYPASSRLS access; both control and decision tables are private RLS with no browser policies. Current local schema has40 migrations/42 tables. No hosted migration or operator/live policy activation occurred. Initial enabled revision-zero rows are compatibility defaults, not reviewed pilot approval.

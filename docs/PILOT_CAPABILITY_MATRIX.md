@@ -1,5 +1,22 @@
 # Paid-pilot capability matrix
 
+## Current capability inventory — 25 October 2026 SAST
+
+| Capability | Existing implementation | Missing behaviour | Dependencies | Acceptance evidence | Priority |
+| --- | --- | --- | --- | --- | --- |
+| Cloud development | Published/reconnected; original clean review and dirty checkout retained; local tools/PG restored | Independently verified fresh-task restoration remains separate | Existing snapshot/Git metadata | Actual executor and checkout inspection; Vercel/Supabase reads 200 | P0 resolved for this session |
+| x402 test checkout | PARTIAL: owner-scoped review/proof, private attempt, one settlement claim, receipt/accounting recovery, explicit UI | Actual testnet wallet/facilitator outcome, safe exception resolution/refund transfers; no mainnet implementation/activation | Founder-confirmed test receiver/network; reviewed test conversion/funded payer and production funds flow for a future release | 15 protocol + 15 independent PG/API cases; 28 controlled web groups; 41-schema restore | P0 integration increment |
+| Native ride continuity | PARTIAL: opaque reference saved before POST, owner-scoped GET recovery, expiry/timeout/account fences | Definitive-not-created operator resolution, real handset/storage acceptance | Actual accounts/phone/service eligibility | 40 controlled browser groups and native-storage branch units | P0 implementation verified within boundary |
+| Native tracking / collection | PARTIAL: account/focus isolation, stale reply retirement, merchant-verified collection code and truthful test refunds | Hosted role/physical handover/device proof | Actual participants and candidate backend | 30 controlled browser groups, pre-fix privacy reproduction | P0 implementation verified within boundary |
+| Native checkout | PARTIAL: original-provider recovery, redirect allowlist, account fences, integer credit/due review | Actual provider/phone return; native x402 signing not offered | Original provider, approved methods/devices | 52 controlled browser groups; initial 20 failures retained | P0 implementation verified within boundary |
+| Existing web/Noah commerce | PARTIAL: retained functions and regression; x402 owner receives explicit web handoff | Broader compound orchestration, actual research/voice/channel acceptance | Provider/role/channel configuration | Current 2,000-unit/205-PG regression plus 68 web browser groups; see exact summary for later packaging additions | P1 retained, not whole-platform completion |
+| Live payments / operations | EXTERNALLY BLOCKED plus remaining engineering: Payfast pending, x402 test-only; worker receipts stale/current runs skipped | Payfast adapter/methods, approved crypto funds flow, current scheduler cause/repair and two natural successes | Provider/founder/settings owner | Fresh read-only health and Actions observations; no worker or money call | P0 release blocker |
+| Hosted / physical paid pilot | UNVERIFIED / EXTERNALLY BLOCKED | Inactive staging, role/device/channel/physical/settlement and participant acceptance | Existing project owner, provider and staffed pilot | No hosted mutation or physical/live-payment claim | P0 release blocker |
+
+The [current evidence packet](evidence/continuation-2026-10-25/README.md) identifies exact source, commands, counts and controlled boundaries. The [enterprise register](ENTERPRISE_GAP_REGISTER.md) retains remaining engineering separately from external decisions. Earlier dated tables below are historical snapshots; they do not supersede these current statuses.
+
+---
+
 Current continuation: **20 October 2026**, base `0f57d5116ea79c85a2a759acc34cc26be0430a48`. Global and per-service new-commitment stops are now implemented through private state/audit, authorized operator UI, shared booking actions and public storefront projections. [Current evidence](evidence/service-intake-controls/verification-summary.json) distinguishes local verification from hosted/phone/payment acceptance; earlier sections retain their original source.
 
 | Workflow / role | Web | WhatsApp | Backend evidence | Dependency | Pilot inclusion / blocker |

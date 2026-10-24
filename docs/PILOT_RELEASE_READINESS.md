@@ -1,5 +1,15 @@
 # Paid-pilot release readiness
 
+## Current decision — 25 October 2026 SAST
+
+**Development review candidate; full paid pilot remains BLOCKED.** Review the [current preview](previews/continuation-2026-10-25/README.md) and [evidence](evidence/continuation-2026-10-25/README.md). The new x402 path is explicitly testnet-only and cannot be activated for mainnet by adding a token. Payfast status is founder-reported **pending**; Peach is blocked. Cards, Apple Pay, Google Pay and real crypto/ZAR settlement are not separately accepted.
+
+The cloud workspace now connects. Vercel/Supabase management reads succeed with the supplied bindings; Expo GraphQL returned 403, with cause unverified. Existing `nowww-staging` is inactive and has not been restored or mutated. Current production observations show stale recovery/push and no operations heartbeat; recent worker runs are **SKIPPED**, while the dated 22 October failure separately showed token mismatch. Preserve an intentional stop until its owner confirms the operating decision.
+
+No production migration/publication, live payment, refund transfer or physical service was performed. [Remaining engineering and acceptance gates](ENTERPRISE_GAP_REGISTER.md) are retained explicitly. Earlier dated snapshots below do not establish today's operational readiness.
+
+---
+
 20 October 2026: [service-intake preview](previews/service-intake-controls/README.md) and [current verification packet](evidence/service-intake-controls/verification-summary.json) cover the new control-aware increment. Migration40, authenticated hosted operator/role acceptance, actual reviewed operating decisions and production authorization remain release gates. Full paid-pilot status remains BLOCKED. Today’s read-only health/Actions check still shows stale recovery, no operations heartbeat, stale push/zero active devices and operations/push401 token_mismatch; no worker was invoked or binding changed.
 
 

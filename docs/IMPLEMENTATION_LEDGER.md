@@ -1,5 +1,15 @@
 # Paid-pilot implementation ledger
 
+## 25 October 2026 — test payments and interrupted native journeys
+
+Baseline: clean review branch `codex/paid-pilot-experience` at `2723c38`; separate `codex/rides-deliveries-operations` at `e855dd6` retained with 163 pre-existing dirty paths. Main and PRs were reconciled; overlapping PRs #51/#52/#53 were not merged independently.
+
+Ownership: lead integration/environment/release evidence; x402 protocol/persistence/payment specialist with a separate web UI specialist; native ride/tracking specialist; native checkout specialist; independent API/PostgreSQL/security reviewer. File boundaries and review findings were coordinated. This was actual parallel agent work, not a claim of human credentials or nine staffed operational roles.
+
+The independent reviewer challenged non-test booking eligibility, production receipt finalization, preserved cancellation amounts, private RLS, pending settlement hashes, expiry after wallet signing and refund truth. Fixes and controlled regression closures are retained in the [current evidence packet](evidence/continuation-2026-10-25/README.md). Native privacy failures and the initial inherited-auth unit failures are preserved, not relabelled as passes. All previous dated entries below remain historical.
+
+---
+
 Source base: `1f83006bfb5b70646fd3dddfd15c88f36f9e3c67`. Branch: `codex/paid-pilot-experience`. Main checkpoint: `d83a013ee21f0e2354f6c9cba1acfd394172a3a3`. The integration commit contains this ledger and the current source manifest. Open PR #52 already contains conversational PR #51 and earlier transactional/expiry work. This candidate is a reviewable superset of that source; integrate the selected superset once, without independently merging overlapping branches. The original unfinished checkout and its 163 dirty paths remain preserved.
 
 | Increment | Change | Persistence / recovery boundary |

@@ -1,0 +1,58 @@
+{
+  "observedAtUtc": "2026-10-24T23:09:35.759783+00:00",
+  "note": "Post-run reviewed-file snapshot, not whole-tree provenance proof",
+  "files": [
+    {
+      "path": "lib/x402-config.ts",
+      "sha256": "42c496365aa694c1d1d056917f9a235217090508bb9b54fda5aa6137e613705e"
+    },
+    {
+      "path": "lib/x402-protocol.ts",
+      "sha256": "f3f90b67de517db921cee514495c83d8e7790fb4a4fe1a7590af4c2abb27735a"
+    },
+    {
+      "path": "lib/x402-payments.ts",
+      "sha256": "9f1c72477093fc0f14c3d50195811d2f5a238c468631bbd4ee46e2e00c8889bf"
+    },
+    {
+      "path": "lib/payments.ts",
+      "sha256": "64cea2daf74f0ce914d48a6ed79728b0e1c792a98bb5d4a25c06b73d7bbb0e3f"
+    },
+    {
+      "path": "lib/payouts.ts",
+      "sha256": "f2c37f4f2cdedce2ba458e987d2bd4a944ead46ddb54a0da61b7f5203c5b832b"
+    },
+    {
+      "path": "lib/payment-provider-routing.ts",
+      "sha256": "7a125e056699e0ec378f83d075d5b0733ffbdc4bdb4c6f3db496c4c97d2c605d"
+    },
+    {
+      "path": "lib/partial-refunds.ts",
+      "sha256": "d45a1b71b7a393d777f28d12b855663b7c11adc533cc7438d4c1aa74802de131"
+    },
+    {
+      "path": "lib/recovery.ts",
+      "sha256": "b2b1cbc022f7dc75f01ed18a3e164f64467fa4c2f0bbe2d815b727bb69f49229"
+    },
+    {
+      "path": "app/api/checkout/x402/route.ts",
+      "sha256": "df7e92d6347ed714959add03fa9dbbb02a0fa3d3854b084709c47866cf2ffc49"
+    },
+    {
+      "path": "app/api/checkout/route.ts",
+      "sha256": "0e018f68df2627c7d08df859066937b0acd8fa2e3ccef3389fe8de4199afcbbd"
+    },
+    {
+      "path": "app/api/bookings/[id]/cancel/route.ts",
+      "sha256": "6a9dc561b01581a4f0cb9eb990a48c093228a7367e9bc519fbf931f0de9a5aa1"
+    },
+    {
+      "path": "tests/integration/x402-independent.mts",
+      "sha256": "80adf041d3ae8de924ac111a330c3249a483cf3623d89a49bce018fd4f65ac0b"
+    },
+    {
+      "path": "prisma/migrations/20261025_x402_test_attempts/migration.sql",
+      "sha256": "1cc4f4b957426464f296c017507c5b3e06753993ef069d79c4a5d375dd884ea6"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "sourceBase": "2723c3888c290746b60a2bbc4cf7dff06553800d",
+  "candidateCommit": null,
+  "environment": "managed cloud; controlled role/HTTP/keystore boundaries",
+  "sourceHashes": {
+    "mobile/app/track.tsx": "72011715427878d6c555e517344c1b4f888f65a08e85166c3bccc452355144f2",
+    "mobile/src/api.ts": "3ca78679a51a54a89f0266df0f3863c329b7a978d6109c08fc44cd1acd8d53cd",
+    "mobile/src/chat-api.ts": "7f33464c4ad0b5e67ad4c7608daa6d819981e5aa95f4d1e1a9d6c7cc77f1de89",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "lib/payment-refund-copy.ts": "91ab9f053e449fbff7e30001b3eb1ca3acaaaf9693c049214c76b52d596fb4bd",
+    "mobile/scripts/verify-tracking-browser.mjs": "1ea70c9e809fba3d6f906e30585232123b452f6bd0a9f512fac120aefe84c790"
+  },
+  "browser": {
+    "passed": 30,
+    "total": 30,
+    "sourceUnchangedAfterRun": true
+  },
+  "targetedRegressions": {
+    "passed": 48,
+    "failed": 0,
+    "skipped": 0,
+    "log": "../native-tracking/targeted-unit.log"
+  },
+  "handsetOrProvidersVerified": false
+}

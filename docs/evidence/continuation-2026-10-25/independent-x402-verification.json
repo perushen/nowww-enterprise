@@ -1,0 +1,106 @@
+{
+  "observedAtUtc": "2026-10-24T23:09:35.759783+00:00",
+  "baselineCommit": "2723c3888c290746b60a2bbc4cf7dff06553800d",
+  "candidate": "uncommittedcontinuation; finalleadregressionrequired",
+  "target": "nowww_web_20261030",
+  "migrations": 41,
+  "testFile": "tests/integration/x402-independent.mts",
+  "testFileSha256": "80adf041d3ae8de924ac111a330c3249a483cf3623d89a49bce018fd4f65ac0b",
+  "runs": [
+    {
+      "name": "initial10",
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0
+    },
+    {
+      "name": "expanded13initial",
+      "passed": 12,
+      "failed": 1,
+      "skipped": 0,
+      "exitCode": 1,
+      "failure": "Incorrectfixtureassumedproductiondemoheadersauthenticate; applicationcorrectly401"
+    },
+    {
+      "name": "expanded13correctedfixture",
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0
+    },
+    {
+      "name": "release14cancellationcopy",
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0
+    },
+    {
+      "name": "release14recoveredunavailableassertion",
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0
+    },
+    {
+      "name": "release14portableRlsFixture",
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0
+    },
+    {
+      "name": "release15pendingTransactionRecovery",
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0
+    }
+  ],
+  "localArtifacts": [
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/x402-independent-initial.log",
+      "sha256": "91d9135eb11eb7e3aa835a160ce297c1f51e685131fedb22295c25531728313a"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/x402-independent-final.log",
+      "sha256": "35c62684aca6a5df525e25c4a90523dcd5b4fb692dffb11dd0bb460d46967cce"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/x402-independent-final-corrected-fixture.log",
+      "sha256": "c1fe28820b8a1bde7f184665a1588fa7e026c5f0b644464abcad4fa9bbbd5b40"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/x402-independent-release.log",
+      "sha256": "d0d9b32687079e67c48d9eefc8f1ebed4b4c006e435080a36dcb9394ce00f002"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/x402-independent-release-final.log",
+      "sha256": "09d4566f882f1d049d9d20af34143b5b4e427c660a717786ec8d0985cb8ee27f"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/x402-independent-release-portable-rls.log",
+      "sha256": "68dd0550ebadff868ac74fd06bee2be72081fb93f618429a94ce4e7495420279"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/x402-independent-release-pending.log",
+      "sha256": "892f3a81b456e8f163c1e10ddaf1599a998f9649dd6bfcce24c4bbe03b0e7149"
+    }
+  ],
+  "cleanupVerified": {
+    "users": 0,
+    "bookings": 0,
+    "x402Attempts": 0,
+    "temporaryLedgerFaultConstraint": 0
+  },
+  "realSignatureVerification": true,
+  "realPostgreSQL": true,
+  "facilitatorHTTP": "controlledfixture",
+  "realChainSettlement": false,
+  "hostedRoleAcceptance": false,
+  "deviceAcceptance": false,
+  "productionWrites": false,
+  "liveFundsMovement": false,
+  "wholeCandidateImmutableDuringAllWork": false
+}

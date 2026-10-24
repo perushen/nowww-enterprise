@@ -1,5 +1,11 @@
 # Web operations implementation progress
 
+25 October 2026 SAST continuation, source base `2723c3888c290746b60a2bbc4cf7dff06553800d`. The cloud environment was published and reconnected; both original checkouts and the original 163 dirty paths were preserved. Added an explicit testnet-only x402 checkout through private attempt persistence, cryptographic proof verification, settlement/accounting recovery and review UI. Fixed native ride original-reference recovery, tracking/checkout account isolation, merchant-verified collection guidance and integer credit/amount review. Provider-specific tracking no longer promises bank refunds for test tokens. Unit tests now isolate inherited public auth settings only in their child process.
+
+Current results and exact evidence boundaries are in [the continuation packet](evidence/continuation-2026-10-25/README.md), with [review previews](previews/continuation-2026-10-25/README.md). No production migration, publication, provider activation or money movement occurred. Payfast is founder-reported **pending**; Peach remains blocked. The [enterprise gap register](ENTERPRISE_GAP_REGISTER.md) retains unfinished engineering as well as external gates. Earlier dated milestones below are historical.
+
+---
+
 20 October 2026 continuation, base `0f57d5116ea79c85a2a759acc34cc26be0430a48`: added reasoned GLOBAL/RIDE/PARCEL/MERCHANT_DELIVERY/MERCHANT_COLLECTION controls through database, admin API/UI, shared quote/atomic confirmation, storefront recovery and private audit.1,975 unit/190 real-PG/217 fresh database assertions passed; final build and24 operator-browser groups passed. Full current browser totals, source hashes and remaining external acceptance are in [current evidence](evidence/service-intake-controls/verification-summary.json). Full paid pilot remains BLOCKED; native WhatsApp role/voice/support parity and actual payment/phone/fulfilment acceptance remain open. Earlier milestones below remain historical.
 
 

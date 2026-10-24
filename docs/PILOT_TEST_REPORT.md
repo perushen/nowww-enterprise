@@ -1,5 +1,13 @@
 # Paid-pilot test report
 
+## 25 October 2026 continuation
+
+The [current verification packet](evidence/continuation-2026-10-25/README.md) supersedes earlier results only for its explicit source and increment. It covers the gated test-USDC payment attempt, atomic accounting/recovery, native account isolation/original references, credit review and test-token refund truth. Current full regression and browser counts live in its machine-readable summary; baseline failures and independent review closures remain accessible.
+
+This is not a provider, real-phone or operational pilot acceptance report. Payfast is pending; no live method was enabled. Existing staging was discovered inactive, and production workers remain stale with current skipped Actions runs. No production worker or financial recovery was invoked. Historical dated sections below remain evidence of their original builds.
+
+---
+
 ## Current service-intake continuation — 20 October 2026 UTC
 
 Source base `0f57d5116ea79c85a2a759acc34cc26be0430a48`; final local build `KJkrxtyoJqWJD82MMV-3q`, port3034, owned loopback database `nowww_web_20261027` (identifier is not the execution date),40 migrations/42 public tables. See [current packet](evidence/service-intake-controls/verification-summary.json) and [preview](previews/service-intake-controls/README.md).
