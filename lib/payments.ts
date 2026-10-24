@@ -95,12 +95,13 @@ export async function markBookingPaid(opts: {
   stripeSessionId?: string;
   stripePaymentIntentId?: string | null;
   stripeCheckoutClaimId?: string;
-  mode: "demo" | "stripe" | "webhook" | "proposal" | "paystack";
+  mode: "demo" | "stripe" | "webhook" | "proposal" | "paystack" | "x402";
   provider?: string;
   /** Amount from the validated provider transaction, never a client total. */
   chargedCents?: number;
   /** Validated Paystack ownership, persisted with the settlement. */
   paystackTransaction?: { reference: string; transactionId: string };
+  x402Settlement?: { attemptId: string; transaction: string };
 }) {
   if (opts.mode === "demo" && !isLocalDemoAllowed()) throw new Error("Demo payments disabled");
   // Imports are resolved before taking a database connection. Nothing below
@@ -118,6 +119,11 @@ export async function markBookingPaid(opts: {
     await tx.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${opts.bookingId} FOR UPDATE`;
     const booking = await tx.booking.findUnique({ where: { id: opts.bookingId } });
     if (!booking || booking.paymentStatus === "REFUNDED") return booking;
+    if (booking.paymentProvider === "x402" || opts.mode === "x402" || opts.provider === "x402") {
+      if (opts.mode !== "x402" || opts.provider !== "x402") throw new PaymentMismatchError("Original test crypto settlement required");
+      const { assertX402Settlement } = await import("@/lib/x402-payments");
+      await assertX402Settlement(tx, booking, opts.x402Settlement, opts.chargedCents);
+    }
     if (opts.mode === "proposal") {
       const vendor = booking.vendorId
         ? await tx.vendor.findUnique({ where: { id: booking.vendorId } })
@@ -161,8 +167,8 @@ export async function markBookingPaid(opts: {
           stripeSessionId: opts.stripeSessionId ?? booking.stripeSessionId,
           stripePaymentIntentId: opts.stripePaymentIntentId ?? booking.stripePaymentIntentId,
           aiAgentLog: booking.status === "CANCELLED"
-            ? mergeAgentLog(booking.aiAgentLog, { payment: { mode: opts.mode, provider: opts.provider || opts.mode, paidAt: now.toISOString(), sessionId: opts.stripeSessionId } })
-            : initializeHandoverCodes(mergeAgentLog(booking.aiAgentLog, { payment: { mode: opts.mode, provider: opts.provider || opts.mode, paidAt: now.toISOString(), sessionId: opts.stripeSessionId } }), booking, now),
+            ? mergeAgentLog(booking.aiAgentLog, { ...(opts.mode === "x402" ? { testMode: true } : {}), payment: { mode: opts.mode, provider: opts.provider || opts.mode, paidAt: now.toISOString(), sessionId: opts.stripeSessionId } })
+            : initializeHandoverCodes(mergeAgentLog(booking.aiAgentLog, { ...(opts.mode === "x402" ? { testMode: true } : {}), payment: { mode: opts.mode, provider: opts.provider || opts.mode, paidAt: now.toISOString(), sessionId: opts.stripeSessionId } }), booking, now),
         },
       });
       if (!changed.count) throw new Error("Payment state changed. Retry confirmation.");
@@ -208,6 +214,10 @@ export async function markBookingPaid(opts: {
   // These effects run only after commit and remain safe to retry even when the
   // booking was already PAID. Recovery can re-enter confirmation to repair them.
   if (updated.status === "CANCELLED") {
+    if (updated.paymentProvider === "x402") {
+      const { recordX402RefundReview } = await import("@/lib/x402-payments");
+      await recordX402RefundReview(updated.id);
+    }
     if (updated.paymentProvider === "stripe") {
       const { requestRefund } = await import("@/lib/recovery");
       await requestRefund(updated.id, updated.stripePaymentIntentId, "paid after cancellation", { retry: true });
@@ -229,7 +239,7 @@ export async function rememberStripeRefund(input: { bookingId: string; paymentIn
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${input.bookingId} FOR UPDATE`;
     const booking = await tx.booking.findUnique({ where: { id: input.bookingId } });
-    if (!booking || booking.stripePaymentIntentId !== refundPi || input.refund.currency !== booking.currency.toLowerCase()) throw new PaymentMismatchError("Refund has no owned provider evidence");
+    if (!booking || booking.paymentProvider && booking.paymentProvider !== "stripe" || booking.stripePaymentIntentId !== refundPi || input.refund.currency !== booking.currency.toLowerCase()) throw new PaymentMismatchError("Refund has no owned provider evidence");
     const old = (booking.aiAgentLog as { refund?: { id?: string; status?: string; amountCents?: number } } | null)?.refund;
     const status = input.refund.status || "pending";
     if (old?.id === input.refund.id && old.status === status && old.amountCents === input.refund.amount) return;
@@ -247,7 +257,7 @@ export async function confirmStripeFullRefund(input: { bookingId: string; paymen
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${input.bookingId} FOR UPDATE`;
     const booking = await tx.booking.findUnique({ where: { id: input.bookingId } });
-    if (!booking || booking.stripePaymentIntentId !== input.paymentIntentId || booking.paymentProvider === "paystack" || !["PAID", "REFUNDED"].includes(booking.paymentStatus)) throw new PaymentMismatchError("Refund has no owned Stripe payment");
+    if (!booking || booking.stripePaymentIntentId !== input.paymentIntentId || booking.paymentProvider && booking.paymentProvider !== "stripe" || !["PAID", "REFUNDED"].includes(booking.paymentStatus)) throw new PaymentMismatchError("Refund has no owned Stripe payment");
     if (await tx.partialAdjustment.findFirst({ where: { bookingId: booking.id, status: { in: ["APPROVED", "PENDING", "FAILED"] } }, select: { id: true } })) throw new PaymentMismatchError("An approved goods refund requires reconciliation before the remaining full refund");
     const charge = await tx.ledgerEntry.findUnique({ where: { reference: `${booking.id}:charge` } });
     const original = charge?.amountCents ?? await expectedStripeChargeCents(booking, tx);
@@ -304,6 +314,7 @@ export async function createStripeCheckout(bookingId: string) {
 
   if (booking.vendorId && (!booking.vendor || booking.vendor.proposalOnly || booking.vendor.approvalStatus !== "APPROVED")) throw new Error("This merchant cannot accept payments yet.");
   if (booking.paymentProvider === "paystack") throw new Error("This order uses Paystack.");
+  if (booking.paymentProvider && booking.paymentProvider !== "stripe") throw new Error("This order already uses another payment provider.");
   const stripe = getStripe();
   // What is due, not what the order is worth: reward credit the platform funded is
   // not charged to the card.
@@ -722,7 +733,7 @@ export class PaymentMismatchError extends Error {
 /** Provider-verified settlement must match the persisted booking. */
 export async function validatePaidSession(session: Stripe.Checkout.Session, bookingId: string) {
   const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
-  if (!booking || booking.paymentProvider === "paystack" || session.payment_status !== "paid" ||
+  if (!booking || booking.paymentProvider && booking.paymentProvider !== "stripe" || session.payment_status !== "paid" ||
     session.metadata?.bookingId !== booking.id || session.metadata?.userId !== booking.userId ||
     session.currency !== booking.currency.toLowerCase() || !Number.isSafeInteger(session.amount_total)) throw new PaymentMismatchError();
   const snapshot = stripeCheckoutSnapshot(booking);

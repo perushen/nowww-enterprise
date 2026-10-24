@@ -24,12 +24,12 @@ function storeHasStarted(b:{vendorId:string|null;merchantStatus:string|null;stat
 export async function GET(req:Request,{params}:{params:Promise<{id:string}>}){
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);
  const {id}=await params;
- const b=await prisma.booking.findFirst({where:{id,...(actor.role==="ADMIN"?{}:{userId:actor.userId})},select:{status:true,vendorId:true,merchantStatus:true,total:true,totalCents:true,creditAppliedCents:true,paymentStatus:true}});
+ const b=await prisma.booking.findFirst({where:{id,...(actor.role==="ADMIN"?{}:{userId:actor.userId})},select:{status:true,vendorId:true,merchantStatus:true,total:true,totalCents:true,creditAppliedCents:true,paymentStatus:true,paymentProvider:true}});
  if(!b)return jsonError("Booking not found",404);
  const eligible=["PENDING","ASSIGNED"].includes(b.status)&&!storeHasStarted(b);
  const reason=eligible?null:storeHasStarted(b)?STARTED_MESSAGE:"Contact support for a trip or handover already in progress.";
  const refundCents=b.paymentStatus==="PAID"?(b.totalCents??Math.round(b.total*100))-b.creditAppliedCents:null;
- return jsonOk({policy:{eligible,feeCents:0,refundCents,reason,confirmation:refundCents!==null?"Cancellation fee: R0. We will request a full refund of the payment collected. A request is not confirmation that your bank has credited you.":"Cancellation fee: R0. This ends your request; no completed payment is recorded."}});
+ return jsonOk({policy:{eligible,feeCents:0,refundCents,reason,confirmation:refundCents!==null?(b.paymentProvider==="x402"?"Cancellation fee: R0. Test-token refunds need a separate reviewed transfer to the original payer. No transfer is promised or confirmed by cancellation.":"Cancellation fee: R0. We will request a full refund of the payment collected. A request is not confirmation that your bank has credited you."):"Cancellation fee: R0. This ends your request; no completed payment is recorded."}});
 }
 
 /**
@@ -98,7 +98,10 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
   // everything below still runs.
   let refundFollowUp=false;
   if(booking.paymentStatus==="PAID")try{
-   if (booking.paymentProvider === "paystack") {
+   if (booking.paymentProvider === "x402") {
+    const { recordX402RefundReview } = await import("@/lib/x402-payments");
+    refundFollowUp = !(await recordX402RefundReview(id));
+   } else if (booking.paymentProvider === "paystack") {
     const { requestPaystackRefund } = await import("@/lib/paystack-payments");
     refundFollowUp = !(await requestPaystackRefund(id, { recordRequest: false }));
    } else {

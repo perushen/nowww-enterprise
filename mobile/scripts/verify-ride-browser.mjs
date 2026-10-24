@@ -5,6 +5,7 @@
  * This checks UI races; it does not prove a handset, real routes or providers.
  */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -32,6 +33,10 @@ export const supabase = { auth: { onAuthStateChange(callback) {
   f.accountListeners.push(callback);
   return { data: { subscription: { unsubscribe() { f.accountListeners = f.accountListeners.filter(x => x !== callback); } } } };
 } } };
+export const WHEN_UNLOCKED_THIS_DEVICE_ONLY = 6;
+export async function getItemAsync() { throw new Error("Native keystore is not exercised by this browser fixture"); }
+export async function setItemAsync() { throw new Error("Native keystore is not exercised by this browser fixture"); }
+export async function deleteItemAsync() { throw new Error("Native keystore is not exercised by this browser fixture"); }
 export const Accuracy = { High: 4 };
 export async function requestForegroundPermissionsAsync() { return { granted: true }; }
 export async function geocodeAsync() { return [{ latitude: -30.21, longitude: 30.8 }]; }
@@ -41,6 +46,14 @@ export async function getCurrentPositionAsync() {
 }
 export async function reverseGeocodeAsync() { return [{ streetNumber: "1", street: "Synthetic Road", city: "Synthetic Town" }]; }
 export async function request(path, init) {
+  if (path.startsWith("/api/bookings/")) {
+    f.reads.push({ path, method: init.method || "GET", account: f.account });
+    if (f.holdRecovery) await new Promise(resolve => { f.releaseRecovery = resolve; });
+    if (f.recovery === "missing") throw new ApiError(404, "Booking not found");
+    if (f.recovery === "offline") throw new ApiError(0, "Synthetic connection lost");
+    if (f.recovery === "denied") throw new ApiError(403, "Booking forbidden");
+    return { booking: { id: f.recovery === "wrong" ? "different-booking" : path.split("/").at(-1), type: "RIDE", status: f.recoveredStatus || "PENDING", paymentStatus: "PENDING" } };
+  }
   const input = JSON.parse(init.body);
   if (path === "/api/transport/quote") {
     f.quotes.push({ input, aborted: false });
@@ -48,7 +61,7 @@ export async function request(path, init) {
     init.signal?.addEventListener("abort", () => { recorded.aborted = true; });
     if (f.holdQuote) await new Promise(resolve => { f.releaseQuote = resolve; });
     return { token: "synthetic-signed-" + input.productId,
-      quote: { totalCents: input.productId === "comfort" ? 23456 : 12345, route: { distanceKm: 12.3, durationMin: 18 },
+      quote: { id: f.missingReference ? undefined : "fixture-quote-" + f.quotes.length, totalCents: input.productId === "comfort" ? 23456 : 12345, route: { distanceKm: 12.3, durationMin: 18 },
         productId: input.productId, availableDrivers: f.drivers, expiresAt: Date.now() + f.expiry },
       options: [{ productId: "go", totalCents: 12345 }, { productId: "comfort", totalCents: 23456 }] };
   }
@@ -56,8 +69,9 @@ export async function request(path, init) {
     if (input.confirmed !== true) throw new Error("Synthetic fixture requires explicit confirmation");
     f.confirms.push(input.token);
     if (f.holdConfirm) await new Promise(resolve => { f.releaseConfirm = resolve; });
+    if (f.confirmStatus) throw new ApiError(f.confirmStatus, "Synthetic fare rejected", f.confirmCode);
     if (f.confirmError) throw new Error("Synthetic service unavailable. Try again.");
-    return { bookingId: "synthetic-booking", paymentStatus: "PENDING" };
+    return { bookingId: f.wrongConfirmation ? "different-booking" : "trip_fixture-quote-" + f.quotes.length, paymentStatus: "PENDING" };
   }
   throw new Error("Unexpected synthetic request: " + path);
 }
@@ -67,12 +81,14 @@ const entry = `
 import React from "react";
 import { createRoot } from "react-dom/client";
 import RideScreen from ${JSON.stringify(resolve(mobile, "app/ride.tsx"))};
-const root = createRoot(document.getElementById("root"));
+let root;
+const mount = () => { root = createRoot(document.getElementById("root")); root.render(React.createElement(RideScreen)); };
 window.fixture.unmount = () => root.unmount();
-root.render(React.createElement(RideScreen));
+window.fixture.remount = () => { root.unmount(); mount(); };
+mount();
 `;
 // The fixture must exist before imported modules evaluate.
-const fixtureInitial = `window.fixture = { quotes: [], confirms: [], navigation: [], accountListeners: [], account: "synthetic-rider-a", drivers: 1, expiry: 600000 };`;
+const fixtureInitial = `window.fixture = { quotes: [], confirms: [], navigation: [], reads: [], recovery: "missing", accountListeners: [], account: "synthetic-rider-a", drivers: 1, expiry: 600000 };`;
 const result = await build({
   stdin: { contents: entry, resolveDir: mobile, loader: "tsx" },
   bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
@@ -90,7 +106,7 @@ const result = await build({
         resolveDir: dirname(args.path), loader: "tsx",
       }));
     }
-    build.onResolve({ filter: /^(expo-router|expo-location|expo-constants)$|^(?:\.\.\/src|\.)\/session$|^\.\/request$/ }, args => ({ path: args.path, namespace: "synthetic" }));
+    build.onResolve({ filter: /^(expo-router|expo-location|expo-constants|expo-secure-store)$|^(?:\.\.\/src|\.)\/(session|request)$/ }, args => ({ path: /\/request$/.test(args.path) ? "request" : args.path, namespace: "synthetic" }));
     build.onLoad({ filter: /.*/, namespace: "synthetic" }, () => ({ contents: `import React from "react";\n${shared}`, resolveDir: mobile, loader: "js" }));
   } }],
 });
@@ -104,6 +120,8 @@ await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: process.env.SMOKE_CHROMIUM, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 const results = [];
+const sourcePaths = ["mobile/app/ride.tsx", "mobile/src/api.ts", "mobile/src/ride-recovery.ts", "mobile/src/request-signal.ts", "mobile/scripts/verify-ride-browser.mjs"];
+const sourceHashes = Object.fromEntries(await Promise.all(sourcePaths.map(async path => [path, createHash("sha256").update(await readFile(resolve(mobile, "..", path))).digest("hex")])));
 await mkdir(output, { recursive: true });
 
 async function fillRoute(page) {
@@ -187,19 +205,133 @@ const cases = [
     await page.evaluate(() => window.fixture.releaseConfirm());
     await page.waitForFunction(() => window.fixture.navigation.length === 1);
   }],
-  ["failed confirmation keeps fare and retries the same token", async page => {
+  ["unknown confirmation permits only original-reference reads, not a second booking", async page => {
     await fare(page); await approve(page);
     await page.evaluate(() => { window.fixture.confirmError = true; });
     await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
-    await page.getByRole("alert").filter({ hasText: "Synthetic service unavailable" }).waitFor();
+    await page.getByRole("alert").filter({ hasText: "Check the original ride" }).waitFor();
+    assert.equal(await page.getByText("Your fare", { exact: true }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Get a fare", exact: true }).isDisabled(), true);
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("ride.pending.synthetic-rider-a"))), { quoteId: "fixture-quote-1" });
+    await page.getByRole("button", { name: "Check original ride", exact: true }).click();
+    await page.getByRole("alert").filter({ hasText: "not visible yet" }).waitFor();
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 1);
+    assert.deepEqual(await page.evaluate(() => window.fixture.reads), [{ path: "/api/bookings/trip_fixture-quote-1", method: "GET", account: "synthetic-rider-a" }]);
+    await page.evaluate(() => { window.fixture.recovery = "found"; });
+    await page.getByRole("button", { name: "Check original ride", exact: true }).click();
+    await page.waitForFunction(() => window.fixture.navigation.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.fixture.navigation[0]), { pathname: "/track", params: { id: "trip_fixture-quote-1" } });
+    assert.equal(await page.evaluate(() => localStorage.getItem("ride.pending.synthetic-rider-a")), null);
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 1);
+  }],
+  ["explicit typed rejection clears the marker and requires a newly reviewed fare", async page => {
+    await fare(page); await approve(page);
+    await page.evaluate(() => { window.fixture.confirmStatus = 409; window.fixture.confirmCode = "confirmation_rejected"; });
+    await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
+    await page.getByRole("alert").filter({ hasText: "Get a new fare" }).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem("ride.pending.synthetic-rider-a")), null);
+    assert.equal(await page.getByRole("checkbox").count(), 0);
+    await page.evaluate(() => { window.fixture.confirmStatus = null; });
+    await page.getByRole("button", { name: "Get a fare", exact: true }).click();
     await page.getByText("Your fare", { exact: true }).waitFor();
-    assert.equal(await page.getByRole("textbox", { name: "Pickup", exact: true }).inputValue(), "Synthetic pickup");
-    await page.evaluate(() => { window.fixture.confirmError = false; });
+    assert.equal(await page.getByRole("button", { name: "Confirm ride", exact: true }).isDisabled(), true);
+    await approve(page);
     await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
     await page.waitForFunction(() => window.fixture.navigation.length === 1);
-    const tokens = await page.evaluate(() => window.fixture.confirms);
-    assert.equal(tokens.length, 2); assert.equal(tokens[0], tokens[1]);
-    assert.deepEqual(await page.evaluate(() => window.fixture.navigation[0]), { pathname: "/checkout", params: { bookingId: "synthetic-booking" } });
+    assert.deepEqual(await page.evaluate(() => window.fixture.navigation[0]), { pathname: "/checkout", params: { bookingId: "trip_fixture-quote-2" } });
+  }],
+  ["reload restores an expired original reference without replaying confirmation", async page => {
+    await page.clock.install();
+    await page.evaluate(() => { window.fixture.expiry = 2000; });
+    await fare(page); await approve(page);
+    await page.evaluate(() => { window.fixture.confirmError = true; });
+    await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
+    await page.getByRole("alert").filter({ hasText: "Check the original ride" }).waitFor();
+    await page.clock.runFor(2001);
+    await page.reload();
+    await page.getByRole("button", { name: "Check original ride", exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 0);
+    assert.equal(await page.evaluate(() => window.fixture.quotes.length), 0);
+    assert.equal(await page.getByRole("button", { name: "Get a fare", exact: true }).isDisabled(), true);
+    await page.evaluate(() => { window.fixture.recovery = "found"; window.fixture.expiry = -1; });
+    await page.getByRole("button", { name: "Check original ride", exact: true }).click();
+    await page.waitForFunction(() => window.fixture.navigation.length === 1);
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 0);
+    assert.equal(await page.evaluate(() => window.fixture.reads[0].path), "/api/bookings/trip_fixture-quote-1");
+  }],
+  ["offline, denied and wrong-reference recovery preserve the obligation", async page => {
+    await fare(page); await approve(page);
+    await page.evaluate(() => { window.fixture.wrongConfirmation = true; });
+    await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
+    await page.getByRole("alert").filter({ hasText: "Check the original ride" }).waitFor();
+    for (const state of ["offline", "denied", "wrong"]) {
+      await page.evaluate(value => { window.fixture.recovery = value; }, state);
+      await page.getByRole("button", { name: "Check original ride", exact: true }).click();
+      await page.getByRole("alert").filter({ hasText: "could not verify the original ride" }).waitFor();
+      assert.notEqual(await page.evaluate(() => localStorage.getItem("ride.pending.synthetic-rider-a")), null);
+      assert.equal(await page.getByRole("button", { name: "Get a fare", exact: true }).isDisabled(), true);
+    }
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 1);
+    assert.deepEqual(await page.evaluate(() => window.fixture.navigation), []);
+  }],
+  ["pending recovery is isolated by account and stale reads cannot navigate", async page => {
+    await fare(page); await approve(page);
+    await page.evaluate(() => { window.fixture.confirmError = true; });
+    await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
+    await page.getByRole("alert").filter({ hasText: "Check the original ride" }).waitFor();
+    await page.evaluate(() => { window.fixture.recovery = "found"; window.fixture.holdRecovery = true; });
+    await page.getByRole("button", { name: "Check original ride", exact: true }).click();
+    await page.waitForFunction(() => Boolean(window.fixture.releaseRecovery));
+    await page.evaluate(() => {
+      window.fixture.account = "synthetic-rider-b";
+      for (const listener of window.fixture.accountListeners) listener("SIGNED_IN", { user: { id: window.fixture.account } });
+      window.fixture.releaseRecovery();
+    });
+    await page.waitForTimeout(80);
+    assert.deepEqual(await page.evaluate(() => window.fixture.navigation), []);
+    assert.equal(await page.getByRole("button", { name: "Check original ride", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("textbox", { name: "Pickup", exact: true }).inputValue(), "");
+    assert.notEqual(await page.evaluate(() => localStorage.getItem("ride.pending.synthetic-rider-a")), null);
+    await page.evaluate(() => {
+      window.fixture.account = "synthetic-rider-a"; window.fixture.holdRecovery = false;
+      for (const listener of window.fixture.accountListeners) listener("SIGNED_IN", { user: { id: window.fixture.account } });
+    });
+    await page.getByRole("button", { name: "Check original ride", exact: true }).waitFor();
+  }],
+  ["unreadable recovery storage blocks writes and can be retried", async page => {
+    await page.getByRole("button", { name: "Retry recovery check", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Get a fare", exact: true }).isDisabled(), true);
+    await page.evaluate(() => { localStorage.removeItem("ride.pending.synthetic-rider-a"); });
+    await page.getByRole("button", { name: "Retry recovery check", exact: true }).click();
+    await page.getByRole("button", { name: "Retry recovery check", exact: true }).waitFor({ state: "detached" });
+    await fare(page);
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 0);
+  }, async page => {
+    await page.addInitScript(() => { localStorage.setItem("ride.pending.synthetic-rider-a", "not valid JSON"); });
+  }],
+  ["storage failure prevents confirmation until recovery can be checked", async page => {
+    await fare(page); await approve(page);
+    await page.evaluate(() => {
+      window.fixture.originalSet = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) { if (key.startsWith("ride.pending.")) throw new Error("Synthetic storage denied"); return window.fixture.originalSet.call(this, key, value); };
+    });
+    await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
+    await page.getByRole("alert").filter({ hasText: "Confirmation was not sent" }).waitFor();
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 0);
+    await page.evaluate(() => { Storage.prototype.setItem = window.fixture.originalSet; });
+    await page.getByRole("button", { name: "Retry recovery check", exact: true }).click();
+    await page.getByRole("button", { name: "Retry recovery check", exact: true }).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
+    await page.waitForFunction(() => window.fixture.navigation.length === 1);
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 1);
+  }],
+  ["quote without its opaque reference cannot be confirmed", async page => {
+    await page.evaluate(() => { window.fixture.missingReference = true; });
+    await fare(page); await approve(page);
+    await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
+    await page.getByRole("alert").filter({ hasText: "no recovery reference" }).waitFor();
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem("ride.pending.synthetic-rider-a")), null);
   }],
   ["account switch drops signed fare and old fields", async page => {
     await fare(page);
@@ -288,6 +420,6 @@ try {
   }
 } finally {
   await browser.close(); await new Promise(resolve => server.close(resolve));
-  await writeFile(resolve(output, "report.json"), JSON.stringify({ synthetic: true, handsetOrProvidersVerified: false, complete: results.length === cases.length * 2, cases: results }, null, 2));
+  await writeFile(resolve(output, "report.json"), JSON.stringify({ sourceHashes, synthetic: true, handsetOrProvidersVerified: false, complete: results.length === cases.length * 2, cases: results }, null, 2));
 }
 if (results.some(result => !result.passed) || results.length !== cases.length * 2) process.exitCode = 1;

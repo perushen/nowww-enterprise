@@ -1,5 +1,5 @@
 /** Routing facts belong to the attempt, never to the current deployment default. */
-export type CheckoutProvider = "stripe" | "paystack" | "demo";
+export type CheckoutProvider = "stripe" | "paystack" | "demo" | "x402";
 export type PaymentOwnership = {
   paymentProvider?: string | null;
   stripeSessionId?: string | null;
@@ -17,7 +17,7 @@ export class PaymentRoutingError extends Error {
 /** A reserved provider is authoritative even if initialization lost its reply. */
 export function ownedPaymentProvider(booking: PaymentOwnership): CheckoutProvider | null {
   const declared = booking.paymentProvider;
-  if (declared != null && declared !== "stripe" && declared !== "paystack" && declared !== "demo") throw new PaymentRoutingError();
+  if (declared != null && declared !== "stripe" && declared !== "paystack" && declared !== "demo" && declared !== "x402") throw new PaymentRoutingError();
   const stripe = Boolean(booking.stripeSessionId || booking.stripePaymentIntentId);
   const paystack = Boolean(booking.paystackAttempt);
   // A charge handle without its checkout cannot safely open a replacement.
@@ -29,7 +29,7 @@ export function ownedPaymentProvider(booking: PaymentOwnership): CheckoutProvide
 export function checkoutProviders(
   booking: PaymentOwnership,
   newProviders: readonly CheckoutProvider[],
-  configured: Record<CheckoutProvider, boolean>,
+  configured: Record<Exclude<CheckoutProvider, "x402">, boolean> & { x402?: boolean },
 ): CheckoutProvider[] {
   const owner = ownedPaymentProvider(booking);
   return owner ? configured[owner] ? [owner] : [] : [...newProviders];

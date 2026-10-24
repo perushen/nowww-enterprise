@@ -30,6 +30,7 @@ import { JourneyRating } from "@/components/ride/journey-rating";
 import { PartialFulfilmentReview } from "@/components/merchant/partial-review";
 import { CustomerSubstitutionReview } from "@/components/merchant/substitution-review";
 import { ParcelIssuePanel } from "@/components/ride/parcel-issue-panel";
+import { paymentRefundCopy } from "@/lib/payment-refund-copy";
 
 type Booking = {
   id: string;
@@ -37,6 +38,7 @@ type Booking = {
   status: string;
   total: number;
   paymentStatus?: string;
+  paymentProvider?: string | null;
   createdAt: string;
   pickup?: unknown;
   dropoff?: unknown;
@@ -284,6 +286,7 @@ function TrackPageContent() {
     !ended;
   const isOutside = booking?.status === "ARRIVED" && !isCollection && booking.type!=="RIDE";
   const paidThenCancelled = booking?.status === "CANCELLED" && (booking.paymentStatus === "PAID" || booking.paymentStatus === "REFUNDED");
+  const refundCopy = paymentRefundCopy(booking?.paymentProvider, booking?.paymentStatus);
 
   return (
     <AppShell>
@@ -365,13 +368,15 @@ function TrackPageContent() {
                 <Money amount={Number(booking.total)} size="sm" /> ·{" "}
                 {formatRelative(booking.createdAt)}
               </p>
+              {booking.paymentProvider === "x402" && <p role="status" className="mt-2 text-sm text-muted">Test crypto payment — no real money.</p>}
             </div>
 
             {booking.merchantOverdue && !ended && (
               <div className="card-surface border border-amber-400/30 p-4 text-sm">
                 The store is taking longer than usual. We&apos;ve asked them and
-                are following up. You can cancel for a refund while it
-                hasn&apos;t started.
+                are following up. {booking.paymentProvider === "x402"
+                  ? "You can cancel while it hasn't started. A separate test-token refund needs review."
+                  : "You can cancel for a refund while it hasn't started."}
               </div>
             )}
 
@@ -449,10 +454,10 @@ function TrackPageContent() {
                   {paidThenCancelled && (
                     <div className="mt-3 text-sm">
                       <p className="font-medium">
-                        {booking.paymentStatus === "REFUNDED" ? "Refund sent to your bank" : "We're arranging your refund"}
+                        {refundCopy.title}
                       </p>
                       <p className="mt-1 text-muted">
-                        Your bank decides when it shows on your statement; this can take several business days.
+                        {refundCopy.body}
                       </p>
                     </div>
                   )}

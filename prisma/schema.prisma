@@ -252,6 +252,7 @@ model Booking {
   driver                Driver?          @relation(fields: [driverId], references: [id])
   paymentEvents         PaymentEvent[]
   paystackAttempt       PaystackAttempt?
+  x402Attempt           X402Attempt?
   /// When this booking first became claimable. Dispatch is given a budget from
   /// here, after which the platform stops pretending a driver is coming.
   dispatchOpenedAt      DateTime?
@@ -1033,6 +1034,33 @@ model PaystackAttempt {
   refundStatus  String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+/// Private, immutable review and durable settlement recovery. Test tokens only.
+model X402Attempt {
+  id String @id @default(cuid())
+  bookingId String @unique
+  booking Booking @relation(fields: [bookingId], references: [id])
+  userId String
+  mode String @default("test")
+  status String @default("PREPARED")
+  amountCents Int
+  totalCents Int
+  creditCents Int
+  currency String @default("ZAR")
+  nonce String @unique
+  terms Json
+  termsDigest String
+  proofDigest String? @unique
+  payer String?
+  transaction String? @unique
+  receipt Json?
+  detail String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, updatedAt])
 }
 
 /// A thread that exists because a booking created a real relationship.

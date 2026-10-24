@@ -81,6 +81,8 @@ export function paidInTestMode(booking: {
   if (!booking) return false;
   // Demo never moves money, whatever else the row says.
   if (booking.paymentProvider === "demo") return true;
+  // This provider is constrained by schema and adapter to Base Sepolia test tokens.
+  if (booking.paymentProvider === "x402") return true;
   const attemptMode = booking.paystackAttempt?.mode;
   if (attemptMode === "test") return true;
   if (attemptMode === "live" && booking.paymentProvider === "paystack") return false;

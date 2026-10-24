@@ -39,7 +39,7 @@ async function verifyFact(adjustment: PartialAdjustment, booking: Booking, fact:
   if (!fact.id || !Number.isSafeInteger(fact.amountCents) || fact.amountCents !== adjustment.amountCents || fact.currency.toLowerCase() !== adjustment.currency.toLowerCase() ||
     (adjustment.provider && adjustment.provider !== fact.provider) || (adjustment.providerRefundId && adjustment.providerRefundId !== fact.id)) throw new PaymentMismatchError("Provider refund does not match the approved goods adjustment");
   if (fact.provider === "stripe") {
-    if (booking.paymentProvider === "paystack" || !booking.stripePaymentIntentId || booking.stripePaymentIntentId !== fact.paymentId ||
+    if (booking.paymentProvider && booking.paymentProvider !== "stripe" || !booking.stripePaymentIntentId || booking.stripePaymentIntentId !== fact.paymentId ||
       await expectedStripeChargeCents(booking, tx) !== (booking.totalCents ?? Math.round(booking.total * 100))) throw new PaymentMismatchError("Goods refund has no owned original Stripe checkout");
   } else {
     const attempt = await tx.paystackAttempt.findUnique({ where: { bookingId: booking.id } });

@@ -6,10 +6,13 @@ import { useFocusEffect, useLocalSearchParams, router } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { ApiError } from "../src/request";
 import {
-  cancelBooking, confirmCollected, getBooking, renewCode, type CustomerBooking,
+  cancelBooking, getBooking, renewCode, type CustomerBooking,
 } from "../src/api";
 import { chatApi } from "../src/chat-api";
+import { currentSession, supabase } from "../src/session";
+import { awaitWithSignal, requestSignal } from "../src/request-signal";
 import { customerOrderLine } from "../src/customer-order-status";
+import { paymentRefundCopy } from "../../lib/payment-refund-copy";
 
 /**
  * One order, as its customer follows it: the app's version of the website's
@@ -19,11 +22,9 @@ import { customerOrderLine } from "../src/customer-order-status";
  * is offered something that can only be refused:
  *   - cancel only while PENDING or ASSIGNED, which is what the cancel route
  *     accepts ("Contact support" otherwise);
- *   - the handover code only once the order is paid, because a code completes
- *     a handover and an unpaid order must not be handed over, and never on a
- *     collection, where there is no General to show it to;
- *   - "I have collected my order" only on a collection that the store has
- *     marked ready;
+ *   - the handover code only once the order is paid; the General verifies a
+ *     delivery and the store verifies a collection. A customer cannot mark
+ *     their own collection complete;
  *   - paying only while the order is open and not yet paid. A PENDING payment
  *     is offered too: a card declined on the provider's page leaves the order
  *     PENDING, and paying again reopens that same attempt and reference.
@@ -64,17 +65,19 @@ export default function TrackScreen() {
   const [lookedUp, setLookedUp] = useState<string | null>(null);
   // An id from a notification or the orders list wins over a typed one.
   const id = params.id ?? lookedUp;
-  const [loadedBooking, setBooking] = useState<CustomerBooking | null>(null);
+  const [snapshot, setSnapshot] = useState<{ owner: string; booking: CustomerBooking } | null>(null);
+  const [actor, setActor] = useState<string | null>(null);
+  const [identityReady, setIdentityReady] = useState(false);
   // Only the order asked for: when a new id arrives, the last one's details
   // are not shown under it while the new one loads.
-  const booking = loadedBooking && loadedBooking.id === id ? loadedBooking : null;
+  const booking = identityReady && actor && snapshot?.owner === actor && snapshot.booking.id === id ? snapshot.booking : null;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The server answered 401: the only error that signing in can fix. */
   const [needsSignIn, setNeedsSignIn] = useState(false);
   /** Polls failing to reach the server at all: what is on screen is kept and marked stale. */
   const [offline, setOffline] = useState(false);
-  const [busy, setBusy] = useState<"cancel" | "collect" | "code" | "chat" | null>(null);
+  const [busy, setBusy] = useState<"cancel" | "code" | "chat" | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -82,101 +85,145 @@ export default function TrackScreen() {
   const endedRef = useRef(false);
   useEffect(() => { endedRef.current = ended; }, [ended]);
 
-  const load = useCallback(async (bookingId: string) => {
+  const focused = useRef(false);
+  const identity = useRef<string | null | undefined>(undefined);
+  const revision = useRef(0);
+  type ScopedWork = { owner: string; bookingId: string; revision: number; controller: AbortController };
+  const reading = useRef<ScopedWork | null>(null);
+  const acting = useRef<ScopedWork | null>(null);
+  const retire = useCallback(() => {
+    revision.current++;
+    reading.current?.controller.abort(); reading.current = null;
+    acting.current?.controller.abort(); acting.current = null;
+    setSnapshot(null); setLoading(false); setBusy(null); setError(null);
+    setActionError(null); setNotice(null); setOffline(false); setNeedsSignIn(false);
+    setConfirmingCancel(false); endedRef.current = false;
+  }, []);
+  const current = (work: ScopedWork) => focused.current && identity.current === work.owner && revision.current === work.revision && !work.controller.signal.aborted;
+
+  const load = useCallback(async (bookingId: string, owner: string, scope: number) => {
+    if (!focused.current || identity.current !== owner || revision.current !== scope || reading.current || acting.current) return;
+    const work = { owner, bookingId, revision: scope, controller: new AbortController() };
+    reading.current = work; setLoading(true);
+    const isCurrent = () => focused.current && identity.current === owner && revision.current === scope && reading.current === work && !work.controller.signal.aborted;
     try {
-      const next = await getBooking(bookingId);
-      setBooking(next);
-      setError(null);
-      setNeedsSignIn(false);
-      setOffline(false);
+      const next = await getBooking(bookingId, work.controller.signal);
+      if (!isCurrent()) return;
+      if (next?.id !== bookingId) throw new Error("The original order status could not be verified.");
+      setSnapshot({ owner, booking: next });
+      setError(null); setNeedsSignIn(false); setOffline(false);
     } catch (e) {
+      if (!isCurrent()) return;
       if (e instanceof ApiError && e.status === 0) {
-        // No answer at all. This screen is open at the door, with the code on
-        // it, which is exactly where signal drops: keep what is known.
-        setOffline(true);
-        return;
+        // A stale snapshot belongs only to this still-current account/focus.
+        setOffline(true); return;
       }
-      setBooking(null);
-      setNeedsSignIn(e instanceof ApiError && e.status === 401);
-      setError(e instanceof ApiError && e.status === 401
-        ? "Sign in with the account that placed this order to follow it."
-        : messageOf(e, "This order is unavailable."));
+      setSnapshot(null);
+      const denied = e instanceof ApiError && (e.status === 401 || e.status === 403);
+      setNeedsSignIn(denied); setOffline(false);
+      setError(denied ? "Sign in with the account that placed this order to follow it." : messageOf(e, "This order is unavailable."));
+    } finally {
+      if (isCurrent()) { reading.current = null; setLoading(false); }
     }
   }, []);
 
-  // Asked every few seconds while this screen is in front and the order is
-  // still moving; a finished order has nothing left to change.
-  useFocusEffect(useCallback(() => {
-    if (!id) return;
-    let active = true;
-    setLoading(true);
-    void load(id).finally(() => { if (active) setLoading(false); });
-    const timer = setInterval(() => {
-      if (!endedRef.current) void load(id);
-    }, POLL_MS);
-    return () => { active = false; clearInterval(timer); };
-  }, [id, load]));
+  const acceptIdentity = useCallback((owner: string | null, force = false) => {
+    // Access-token refresh for the same principal must not restart a mutation.
+    if (!force && identity.current === owner) return;
+    const changed = identity.current !== undefined && identity.current !== owner;
+    identity.current = owner; retire(); setActor(owner);
+    if (changed) { setLookup(""); setLookedUp(null); }
+    setIdentityReady(focused.current);
+    if (!focused.current) return;
+    if (!owner) { setNeedsSignIn(true); setError("Sign in with the account that placed this order to follow it."); return; }
+    if (id) void load(id, owner, revision.current);
+  }, [id, load, retire]);
 
-  async function cancel() {
-    if (!booking) return;
-    setBusy("cancel");
-    setActionError(null);
-    setNotice(null);
-    try {
-      const result = await cancelBooking(booking.id);
-      // Merged, not replaced: the cancel answer is the bare order, without the
-      // General's details or the fields the detail route works out.
-      setBooking((b) => (b ? { ...b, ...(result.booking ?? {}), status: result.booking?.status ?? "CANCELLED" } : b));
-      if (result.message) setNotice(result.message);
-      setConfirmingCancel(false);
-    } catch (e) {
-      setActionError(messageOf(e, "We could not cancel that. Refresh and check its current status."));
-    } finally {
-      setBusy(null);
-    }
+  // Observe identity changes while hidden too, so returning cannot flash the
+  // previous account's pickup, handover code, conversation or payment controls.
+  useEffect(() => {
+    const subscription = supabase?.auth.onAuthStateChange((_event, session) => acceptIdentity(session?.user.id ?? null));
+    return () => subscription?.data.subscription.unsubscribe();
+  }, [acceptIdentity]);
+
+  useFocusEffect(useCallback(() => {
+    focused.current = true; retire(); setIdentityReady(false);
+    let active = true;
+    const before = revision.current;
+    const initialization = requestSignal();
+    void awaitWithSignal(currentSession(), initialization.signal).then(session => {
+      if (active && revision.current === before) acceptIdentity(session?.user.id ?? null, true);
+    }).catch(() => {
+      if (active && revision.current === before) acceptIdentity(null, true);
+    }).finally(() => initialization.dispose());
+    const timer = setInterval(() => {
+      const owner = identity.current;
+      if (owner && id && !endedRef.current) void load(id, owner, revision.current);
+    }, POLL_MS);
+    return () => {
+      active = false; focused.current = false;
+      initialization.cancel(); initialization.dispose(); clearInterval(timer);
+      retire(); setIdentityReady(false);
+    };
+  }, [id, acceptIdentity, load, retire]));
+
+  function refresh() {
+    const owner = identity.current;
+    if (id && owner && identityReady) void load(id, owner, revision.current);
+  }
+  function begin(kind: NonNullable<typeof busy>) {
+    const owner = identity.current;
+    if (!booking || !owner || !focused.current || acting.current || booking.id !== id) return null;
+    reading.current?.controller.abort(); reading.current = null;
+    const work = { owner, bookingId: booking.id, revision: revision.current, controller: new AbortController() };
+    acting.current = work; setBusy(kind); setLoading(false); setActionError(null);
+    return work;
+  }
+  function finish(work: ScopedWork) {
+    if (acting.current === work && current(work)) { acting.current = null; setBusy(null); }
+  }
+  function fail(work: ScopedWork, error: unknown, fallback: string) {
+    if (!current(work)) return;
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      setSnapshot(null); setNeedsSignIn(true); setNotice(null); setConfirmingCancel(false);
+      setError("Sign in with the account that placed this order to follow it.");
+    } else setActionError(messageOf(error, fallback));
   }
 
-  async function collected() {
-    if (!booking) return;
-    setBusy("collect");
-    setActionError(null);
+  async function cancel() {
+    const work = begin("cancel"); if (!work) return;
+    setNotice(null);
     try {
-      await confirmCollected(booking.id);
-      await load(booking.id);
-    } catch (e) {
-      setActionError(messageOf(e, "Could not confirm collection"));
-    } finally {
-      setBusy(null);
-    }
+      const result = await cancelBooking(work.bookingId, work.controller.signal);
+      if (!current(work)) return;
+      if (result.booking?.id !== work.bookingId || result.booking.status !== "CANCELLED") throw new Error("Cancellation could not be verified. Refresh and check this order's status.");
+      setSnapshot(previous => previous?.owner === work.owner && previous.booking.id === work.bookingId
+        ? { owner: work.owner, booking: { ...previous.booking, ...result.booking } } : previous);
+      if (result.message) setNotice(result.message);
+      setConfirmingCancel(false);
+    } catch (e) { fail(work, e, "We could not cancel that. Refresh and check its current status."); }
+    finally { finish(work); }
   }
 
   async function newCode() {
-    if (!booking) return;
-    setBusy("code");
-    setActionError(null);
+    const work = begin("code"); if (!work) return;
     try {
-      const result = await renewCode(booking.id, "delivery");
-      if (result.otpCode) setBooking((b) => (b ? { ...b, otpCode: result.otpCode, otpVerified: false } : b));
-    } catch (e) {
-      setActionError(messageOf(e, "Could not renew the code"));
-    } finally {
-      setBusy(null);
-    }
+      const result = await renewCode(work.bookingId, "delivery", work.controller.signal);
+      if (!current(work)) return;
+      if (result.otpCode) setSnapshot(previous => previous?.owner === work.owner && previous.booking.id === work.bookingId
+        ? { owner: work.owner, booking: { ...previous.booking, otpCode: result.otpCode, otpVerified: false } } : previous);
+    } catch (e) { fail(work, e, "Could not renew the code"); }
+    finally { finish(work); }
   }
 
-  /** Conversations stay on NOWWW, where support and the audit trail can see them. */
   async function message(kind: "CUSTOMER_DRIVER" | "CUSTOMER_MERCHANT") {
-    if (!booking) return;
-    setBusy("chat");
-    setActionError(null);
+    const work = begin("chat"); if (!work) return;
     try {
-      const { conversation } = await chatApi.open(booking.id, kind);
+      const { conversation } = await chatApi.open(work.bookingId, kind, work.controller.signal);
+      if (!current(work)) return;
       router.push({ pathname: "/chat", params: { id: conversation.id } });
-    } catch (e) {
-      setActionError(messageOf(e, "Could not open the conversation"));
-    } finally {
-      setBusy(null);
-    }
+    } catch (e) { fail(work, e, "Could not open the conversation"); }
+    finally { finish(work); }
   }
 
   const isCollection = booking?.fulfillment === "collection";
@@ -190,16 +237,18 @@ export default function TrackScreen() {
   const storeStarted = Boolean(booking?.vendorId) &&
     (booking?.merchantStatus === "PREPARING" || booking?.merchantStatus === "READY" || booking?.status === "ASSIGNED");
   const canCancel = booking && ["PENDING", "ASSIGNED"].includes(booking.status) && !storeStarted;
-  const showCode = Boolean(booking?.otpCode) && booking?.paymentStatus === "PAID" && !isCollection && !booking?.otpVerified && !ended;
+  const showCode = Boolean(booking?.otpCode) && booking?.paymentStatus === "PAID" && !booking?.otpVerified && !ended;
   const readyToCollect = isCollection && booking?.status === "ARRIVED" && booking.paymentStatus === "PAID";
   const paidThenCancelled = booking?.status === "CANCELLED" && (booking.paymentStatus === "PAID" || booking.paymentStatus === "REFUNDED");
+  const testCrypto = booking?.paymentProvider === "x402";
+  const refundCopy = paymentRefundCopy(booking?.paymentProvider, booking?.paymentStatus);
 
   return (
     <ScrollView
       style={styles.root}
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={false} onRefresh={() => { if (id) void load(id); }} tintColor={colors.primary} />
+        <RefreshControl refreshing={loading} onRefresh={refresh} tintColor={colors.primary} />
       }
     >
       {!id ? (
@@ -260,6 +309,7 @@ export default function TrackScreen() {
           <View style={styles.card}>
             <Text style={styles.eyebrow}>{trackingLabel(booking.type)}</Text>
             <Text style={styles.headline} accessibilityLiveRegion="polite">{customerOrderLine(booking)}</Text>
+            {testCrypto ? <Text style={styles.sub}>Test crypto payment — no real money</Text> : null}
             {booking.vendor?.businessName ? <Text style={styles.sub}>{booking.vendor.businessName}</Text> : null}
             {/* A General following a job gets the booking without its total, and this read "R NaN". */}
             {Number.isFinite(booking.total) ? <Text style={styles.total}>R {booking.total.toFixed(2)}</Text> : null}
@@ -270,7 +320,7 @@ export default function TrackScreen() {
           {booking.merchantOverdue && !ended ? (
             <View style={[styles.card, styles.warnCard]}>
               <Text style={styles.body}>
-                The store is taking longer than usual. We’ve asked them and are following up. You can cancel for a refund while it hasn’t started.
+                {testCrypto ? "The store is taking longer than usual. We’ve asked them and are following up. You can cancel before preparation starts. Test-token returns require operator review; no return transfer is confirmed." : "The store is taking longer than usual. We’ve asked them and are following up. You can cancel for a refund while it hasn’t started."}
               </Text>
             </View>
           ) : null}
@@ -280,7 +330,7 @@ export default function TrackScreen() {
           {showCode ? (
             <View style={[styles.card, styles.codeCard]}>
               <Text style={styles.eyebrow}>Handover code</Text>
-              <Text style={styles.sub}>Show this code to your General when they arrive. Never share it in chat.</Text>
+              <Text style={styles.sub}>{isCollection ? "Show this code to the store when collecting your order. The store verifies the handover. Never share it in chat." : "Show this code to your General when they arrive. Never share it in chat."}</Text>
               <Text style={styles.code} selectable accessibilityLabel={`Handover code ${booking.otpCode?.split("").join(" ")}`}>
                 {booking.otpCode}
               </Text>
@@ -312,10 +362,10 @@ export default function TrackScreen() {
                 {paidThenCancelled ? (
                   <>
                     <Text style={styles.bodyStrong}>
-                      {booking.paymentStatus === "REFUNDED" ? "Refund sent to your bank" : "We're arranging your refund"}
+                      {refundCopy.title}
                     </Text>
                     <Text style={styles.sub}>
-                      Your bank decides when it shows on your statement; this can take several business days.
+                      {refundCopy.body}
                     </Text>
                   </>
                 ) : null}
@@ -371,12 +421,9 @@ export default function TrackScreen() {
           </View>
 
           {readyToCollect ? (
-            <>
-              <Pressable style={styles.btn} onPress={() => void collected()} disabled={busy !== null} accessibilityRole="button">
-                {busy === "collect" ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.btnText}>I have collected my order</Text>}
-              </Pressable>
-              <Text style={styles.sub}>Tap this once the store has handed it to you.</Text>
-            </>
+            <View style={styles.card}>
+              <Text style={styles.body}>Your order is ready to collect. Show your handover code to the store; the store must verify it before this order completes.</Text>
+            </View>
           ) : null}
 
           {canPay ? (
@@ -397,7 +444,7 @@ export default function TrackScreen() {
             confirmingCancel ? (
               <View style={styles.card}>
                 <Text style={styles.body}>
-                  Cancel this order?{booking.paymentStatus === "PAID" ? " A refund to your card is requested straight away." : ""}
+                  Cancel this order?{booking.paymentStatus === "PAID" ? refundCopy.cancelNotice : ""}
                 </Text>
                 <View style={styles.row}>
                   <Pressable style={styles.danger} onPress={() => void cancel()} disabled={busy !== null} accessibilityRole="button">

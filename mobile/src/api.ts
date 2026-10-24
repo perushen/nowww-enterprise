@@ -25,6 +25,8 @@ export { API_BASE } from "./api-base";
  * which is why it cannot be edited between the two calls.
  */
 export type RideQuote = {
+  /** Opaque server reference used to recover this exact confirmation. */
+  id: string;
   token: string;
   totalCents: number;
   distanceKm: number;
@@ -42,7 +44,7 @@ export async function quoteRide(input: {
 }, signal?: AbortSignal): Promise<RideQuote> {
   const data = await request<{
     token: string;
-    quote: { totalCents: number; productId: string; availableDrivers: number; expiresAt: number; route: { distanceKm: number; durationMin: number } };
+    quote: { id: string; totalCents: number; productId: string; availableDrivers: number; expiresAt: number; route: { distanceKm: number; durationMin: number } };
     options?: Array<{ productId: string; totalCents: number }>;
   }>("/api/transport/quote", {
     method: "POST",
@@ -55,6 +57,7 @@ export async function quoteRide(input: {
     }),
   });
   return {
+    id: data.quote.id,
     token: data.token,
     totalCents: data.quote.totalCents,
     distanceKm: data.quote.route.distanceKm,
@@ -75,6 +78,21 @@ export async function confirmRide(token: string, signal?: AbortSignal) {
   });
 }
 
+/** Read only the authenticated owner's original ride. A 404 does not prove
+ * that a confirmation still running on the server will never commit. */
+export async function readRideConfirmation(quoteId: string, signal?: AbortSignal) {
+  if (!/^[a-z0-9-]{1,100}$/i.test(quoteId)) throw new Error("The original ride reference is unavailable. Check your orders.");
+  const id = `trip_${quoteId}`;
+  try {
+    const data = await request<{ booking: { id: string; type: string; status: string; paymentStatus?: string } }>(`/api/bookings/${encodeURIComponent(id)}`, { signal });
+    if (data?.booking?.id !== id || data.booking.type !== "RIDE" || !["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "COMPLETED", "CANCELLED"].includes(data.booking.status)) throw new Error("The original ride status could not be verified.");
+    return data.booking;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 /**
  * A customer's order, as /api/bookings and /api/bookings/[id] send it to the
  * person who placed it. Only the fields the app reads are named.
@@ -90,6 +108,11 @@ export type CustomerBooking = {
   type: string;
   status: string;
   total: number;
+  /** Authoritative server amounts; older responses may omit these fields. */
+  totalCents?: number | null;
+  creditAppliedCents?: number;
+  currency?: string;
+  paymentProvider?: string | null;
   paymentStatus?: string;
   merchantStatus?: string | null;
   fulfillment?: string | null;
@@ -112,8 +135,8 @@ export async function listBookings() {
   return data.bookings ?? [];
 }
 
-export async function getBooking(id: string) {
-  const data = await request<{ booking: CustomerBooking }>(`/api/bookings/${encodeURIComponent(id)}`);
+export async function getBooking(id: string, signal?: AbortSignal) {
+  const data = await request<{ booking: CustomerBooking }>(`/api/bookings/${encodeURIComponent(id)}`, { signal });
   return data.booking;
 }
 
@@ -124,10 +147,10 @@ export async function getBooking(id: string) {
  * confirmed: it is still cancelled, and the customer is told it is being
  * followed up rather than shown an error that reads as "not cancelled".
  */
-export async function cancelBooking(id: string) {
+export async function cancelBooking(id: string, signal?: AbortSignal) {
   return request<{ booking: Partial<CustomerBooking> | null; message?: string }>(
     `/api/bookings/${encodeURIComponent(id)}/cancel`,
-    { method: "POST" },
+    { method: "POST", signal },
   );
 }
 
@@ -143,11 +166,14 @@ export async function renewCode(bookingId: string, stage: "delivery" | "pickup",
   );
 }
 
-/** The customer says they have the collection order in hand, which completes it. */
-export async function confirmCollected(bookingId: string) {
+/** Legacy acknowledgement only: the store must verify the customer handover
+ * code to complete collection. This succeeds only for an already verified,
+ * completed order; it cannot let the customer complete their own collection. */
+export async function confirmCollected(bookingId: string, signal?: AbortSignal) {
   return request<{ ok: true }>("/api/agent/collected", {
     method: "POST",
     body: JSON.stringify({ bookingId, confirmed: true }),
+    signal,
   });
 }
 

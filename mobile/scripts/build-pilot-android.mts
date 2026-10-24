@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, copyFile, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mobilePublicConfig } from "../../lib/mobile-public-config";
+import { preparePilotWorkspace } from "./pilot-workspace";
 
 let stage = "inputs";
 function checkpoint(next: string) {
@@ -41,17 +41,9 @@ const settingsResponse = await fetch(new URL("/auth/v1/settings", config.supabas
 assert.ok(settingsResponse.ok, "The intended authentication service must accept its public client key");
 
 checkpoint("isolated_profile");
-const directory = await mkdtemp(path.join(tmpdir(), "nowww-pilot-android-"));
 const source = path.join(root, "mobile");
-const excluded = new Set(["node_modules", "android", "ios", ".expo", ".git", "dist", "coverage", "google-services.json"]);
-await cp(source, directory, {
-  recursive: true,
-  filter: entry => {
-    const parts = path.relative(source, entry).split(path.sep);
-    return !parts.some(part => excluded.has(part) || part.startsWith(".env"));
-  },
-});
-await symlink(path.join(source, "node_modules"), path.join(directory, "node_modules"), "dir");
+const { workspace, directory, sharedClientSources } = await preparePilotWorkspace(root);
+try {
 await rename(path.join(directory, "app.config.ts"), path.join(directory, "app.production-config.ts"));
 await writeFile(path.join(directory, "app.config.ts"), `import production from "./app.production-config.ts";
 import type { ConfigContext } from "expo/config";
@@ -119,9 +111,12 @@ await writeFile(path.join(output, "build-evidence.json"), JSON.stringify({
   signed: true, signingPurpose: "unique internal test certificate; not production signing",
   certificateSha256: signature.match(/certificate SHA-256 digest: ([a-f0-9]+)/i)?.[1] ?? null,
   embeddedBundleVerified: true, publicAuthBindingsVerified: true, upstreamAuthVerified: true,
+  isolatedWorkspaceLayout: "mobile/ with sibling lib/", sharedClientSources,
   emulatorVerified: false, handsetVerified: false, firebasePushConfigured: false, realPaymentsVerified: false,
 }, null, 2));
 // The verified artifact is independent of this generated project. Remove its
 // private test keystore and large native objects before emulator provisioning.
-await rm(directory, { recursive: true, force: true });
+} finally {
+  await rm(workspace, { recursive: true, force: true });
+}
 console.log(`Verified internal APK and evidence saved to ${output}. Hardware and Firebase push remain unverified.`);

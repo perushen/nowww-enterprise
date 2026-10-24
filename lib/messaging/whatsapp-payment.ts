@@ -4,6 +4,7 @@ import { createPaystackCheckout } from "@/lib/paystack-payments";
 import { safeCheckoutUrl } from "@/lib/checkout-url";
 import { CommerceError } from "@/lib/agent-commerce";
 import { ownedPaymentProvider } from "@/lib/payment-provider-routing";
+import { appUrl } from "@/lib/env";
 
 /** Called only for a linked account and its explicitly confirmed order. */
 export async function whatsappPaymentLink(userId: string, bookingId: string) {
@@ -14,6 +15,7 @@ export async function whatsappPaymentLink(userId: string, bookingId: string) {
   if (booking.vendor && (booking.vendor.proposalOnly || booking.vendor.approvalStatus !== "APPROVED")) throw new CommerceError("This merchant cannot accept payments yet.");
   const provider = ownedPaymentProvider(booking) ?? resolveProvider("auto");
   if (provider === "demo") throw new CommerceError("WhatsApp checkout requires a configured payment provider.");
+  if (provider === "x402") return { paid: false as const, url: `${appUrl()}/checkout/x402?bookingId=${encodeURIComponent(bookingId)}`, testMode: true };
   if (provider === "paystack") {
     const result = await createPaystackCheckout(bookingId);
     return { paid: false as const, url: safeCheckoutUrl(result.url, provider), testMode: result.testMode };

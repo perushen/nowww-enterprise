@@ -57,7 +57,10 @@ jobs:
           npm --prefix mobile exec -- playwright-core install --with-deps chromium
 
       - name: Native ride quote, account and retry regressions in light and dark
-        run: npm run verify:native:ride:browser
+        run: |
+          npm run verify:native:ride:browser
+          node mobile/scripts/verify-tracking-browser.mjs
+          node mobile/scripts/verify-checkout-recovery.mjs
 
       # Actual production components with controlled duplicate-contact and
       # unavailable-service responses. No account or payment is created.
@@ -112,6 +115,7 @@ jobs:
           MERCHANT_OPERATING_COMPILED_ONLY=1 run_browser scripts/verify-merchant-operating-browser.mjs
           run_browser scripts/verify-merchant-operating-storefront-browser.mjs
           run_browser scripts/verify-service-intake-browser.mjs
+          run_browser scripts/verify-x402-browser.mjs
 
       - name: Onboarding server log on failure
         if: failure()
@@ -147,7 +151,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: native-ride-browser-evidence
-          path: coverage/native-ride-browser/
+          path: |
+            coverage/native-ride-browser/
+            coverage/native-tracking-browser/
+            coverage/native-checkout-browser/
           if-no-files-found: ignore
 
       - name: Retain web operations and recovery browser evidence
@@ -171,6 +178,7 @@ jobs:
             coverage/merchant-operating-browser/
             coverage/merchant-operating-storefront-browser/
             coverage/service-intake-browser/
+            coverage/x402-browser/
           if-no-files-found: error
 
   database:

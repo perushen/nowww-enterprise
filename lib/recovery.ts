@@ -193,6 +193,10 @@ export async function requestRefund(
   const failed = (failure: RefundFailure) => recordRefundFailure(bookingId, failure, retry);
 
   const booking = await prisma.booking.findUnique({where:{id:bookingId}});
+  if (booking?.paymentProvider === "x402") {
+    const { recordX402RefundReview } = await import("@/lib/x402-payments");
+    return recordX402RefundReview(bookingId);
+  }
   if (booking?.paymentProvider === "paystack") {
     try {
       const { requestPaystackRefund } = await import("@/lib/paystack-payments");

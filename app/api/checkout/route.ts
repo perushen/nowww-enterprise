@@ -15,6 +15,7 @@ import {
 import { observed } from "@/lib/observed-route";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 import { ValidationError, only, readJsonObject, requireId } from "@/lib/validate";
+import { readX402Config } from "@/lib/x402-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ const _post = async (req: Request) => {
   // Provider is validated here rather than by the helper so that the reply can
   // keep telling the caller which providers are actually available.
   const requestedProvider = typeof body.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
-  if (!["auto", "stripe", "paystack", "demo"].includes(requestedProvider)) {
+  if (!["auto", "stripe", "paystack", "demo", "x402"].includes(requestedProvider)) {
     return NextResponse.json({ error: "Unsupported payment provider", available: availablePaymentProviders() }, { status: 400 });
   }
 
@@ -89,6 +90,14 @@ const _post = async (req: Request) => {
 
     if (vendor?.proposalOnly) {
       return NextResponse.json({ error: PILOT_PROPOSAL_NO_ORDERS }, { status: 409 });
+    }
+
+    const originalProvider = ownedPaymentProvider(booking);
+    if (originalProvider === "x402" || requestedProvider === "x402") {
+      if (originalProvider && originalProvider !== "x402") return NextResponse.json({ error: "This order already uses another payment provider. Check its original payment status." }, { status: 409 });
+      if (!originalProvider && !readX402Config().available) return NextResponse.json({ error: "Test crypto payments are not available in this environment." }, { status: 503 });
+      // This navigates to an explicit review; it neither reserves nor settles a payment.
+      return NextResponse.json({ mode: "x402", provider: "x402", testMode: true, url: `${appUrl()}/checkout/x402?bookingId=${encodeURIComponent(bookingId)}` }, { headers: { "Cache-Control": "no-store" } });
     }
 
     // Existing checkouts keep their original provider across a platform switch.
@@ -164,7 +173,7 @@ const _get = async (req: Request) => {
     if (!identity) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const booking = await prisma.booking.findUnique({ where: { id: bookingId }, select: {
       userId: true, paymentProvider: true, stripeSessionId: true, stripePaymentIntentId: true,
-      paystackAttempt: { select: { id: true } }, paymentStatus: true, status: true, currency: true,
+      paystackAttempt: { select: { id: true } }, paymentStatus: true, status: true, currency: true, aiAgentLog: true,
     } });
     if (!booking || booking.userId !== identity.userId) return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     try {
@@ -172,8 +181,11 @@ const _get = async (req: Request) => {
       const available = ["PAID", "REFUNDED"].includes(booking.paymentStatus) || ["CANCELLED", "COMPLETED"].includes(booking.status)
         ? [] : checkoutProviders(booking, availablePaymentProviders(), { stripe: hasStripe(), paystack: hasPaystack(), demo: isLocalDemoAllowed() });
       const provider = owner ?? paymentProvider();
+      const testOrder = booking.aiAgentLog && typeof booking.aiAgentLog === "object" && !Array.isArray(booking.aiAgentLog) && (booking.aiAgentLog as { testMode?: unknown }).testMode === true;
+      const x402Available = Boolean(!owner && testOrder && readX402Config().available && !["PAID", "REFUNDED"].includes(booking.paymentStatus) && !["CANCELLED", "COMPLETED"].includes(booking.status));
       return NextResponse.json({ available, provider, providerLocked: owner !== null, scope: "booking",
-        mode: provider === "paystack" ? paystackMode() : provider === "stripe" ? stripeMode() : "demo", currency: booking.currency.toLowerCase(),
+        mode: provider === "paystack" ? paystackMode() : provider === "stripe" ? stripeMode() : provider === "x402" ? "test" : "demo", currency: booking.currency.toLowerCase(),
+        ...(owner === "x402" || x402Available ? { x402Available, x402Owned: owner === "x402" } : {}),
       }, { headers: { "Cache-Control": "no-store" } });
     } catch (err) {
       if (err instanceof PaymentRoutingError) return NextResponse.json({ error: err.message }, { status: 409, headers: { "Cache-Control": "no-store" } });

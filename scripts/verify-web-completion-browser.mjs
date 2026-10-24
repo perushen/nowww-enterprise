@@ -12,7 +12,7 @@ import { base, launchFixtures, fixtureContext, json, checkThemeLayout, screensho
 const fixtures = await launchFixtures("web-completion-browser");
 const results = [];
 const root = fileURLToPath(new URL("../", import.meta.url));
-const paths = ["app/track/[id]/page.tsx", "app/merchant/page.tsx", "app/receipt/[id]/page.tsx", "lib/store.ts", "scripts/verify-web-completion-browser.mjs"];
+const paths = ["app/track/[id]/page.tsx", "app/merchant/page.tsx", "app/receipt/[id]/page.tsx", "lib/store.ts", "lib/payment-refund-copy.ts", "scripts/verify-web-completion-browser.mjs"];
 const sourceManifest = Object.fromEntries(paths.map(path => [path, createHash("sha256").update(readFileSync(new URL("../" + path, import.meta.url))).digest("hex")]));
 const bookingId = "synthetic-collection-order";
 const collectionCode = "654321";
@@ -152,13 +152,39 @@ async function accountSwitchFlow(theme) {
   } finally { release?.(); await context.close(); }
 }
 
+async function testTokenRefundFlow(theme, paymentStatus, overdue = false) {
+  const { context, page, errors } = await fixtureContext(fixtures.browser, 390, theme, "USER");
+  const state = { ...order(), type: overdue ? "GROCERY" : "RIDE", vendorId: overdue ? "synthetic-store" : null, vendor: overdue ? { businessName: "Synthetic collection merchant" } : null, merchantStatus: "PENDING", fulfillment: "delivery", status: overdue ? "PENDING" : "CANCELLED", paymentStatus, paymentProvider: "x402", merchantOverdue: overdue, otpCode: null };
+  try {
+    await page.route(`**/api/bookings/${bookingId}`, route => json(route, { booking: state }));
+    await page.goto(new URL(`/track/${bookingId}`, base).href);
+    await page.getByText("Test crypto payment — no real money.", { exact: true }).waitFor();
+    if (overdue) await page.getByText(/A separate test-token refund needs review/).waitFor();
+    else {
+      await page.getByText(paymentStatus === "REFUNDED" ? "Check the test-token refund record" : "Test-token refund needs review", { exact: true }).waitFor();
+      await page.getByText(paymentStatus === "REFUNDED" ? /No bank refund applies/ : /No test-token return transfer has been confirmed/).waitFor();
+    }
+    const body = await page.locator("body").innerText();
+    assert.doesNotMatch(body, /Refund sent to your bank|We're arranging your refund|Your bank decides|cancel for a refund/);
+    await checkThemeLayout(page, theme);
+    if (!overdue && paymentStatus === "PAID") await screenshot(page, `${fixtures.output}/test-token-refund-${theme}.png`);
+    assert.deepEqual(errors, []);
+    results.push({ test: `test-token ${overdue ? "merchant delay" : paymentStatus} tracking cannot promise a bank refund or completed return transfer`, theme, passed: true });
+  } finally { await context.close(); }
+}
+
 try {
   for (const width of [390, 1280]) for (const theme of ["light", "dark"]) await collectionFlow(width, theme);
   for (const width of [390, 1280]) for (const theme of ["light", "dark"]) await receiptFlow(width, theme);
   for (const theme of ["light", "dark"]) await accountSwitchFlow(theme);
-  assert.equal(results.length, 10);
+  for (const theme of ["light", "dark"]) {
+    await testTokenRefundFlow(theme, "PAID");
+    await testTokenRefundFlow(theme, "REFUNDED");
+    await testTokenRefundFlow(theme, "PAID", true);
+  }
+  assert.equal(results.length, 16);
   console.log(JSON.stringify({ checks: results.length, passed: true, synthetic: true, liveProvidersVerified: false, evidence: fixtures.output }));
 } finally {
-  writeFileSync(`${fixtures.output}/report.json`, JSON.stringify({ synthetic: true, liveProvidersVerified: false, delayedCompletedDashboardReadMs: 800, delayedRefreshPurpose: "Verify form retirement after the authoritative dashboard read, independently of the earlier collection acknowledgement notice", sourceManifest, expectedChecks: 10, complete: results.length === 10, results }, null, 2));
+  writeFileSync(`${fixtures.output}/report.json`, JSON.stringify({ synthetic: true, liveProvidersVerified: false, delayedCompletedDashboardReadMs: 800, delayedRefreshPurpose: "Verify form retirement after the authoritative dashboard read, independently of the earlier collection acknowledgement notice", sourceManifest, expectedChecks: 16, complete: results.length === 16, results }, null, 2));
   await fixtures.browser.close();
 }
