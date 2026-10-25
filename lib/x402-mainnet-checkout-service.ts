@@ -199,7 +199,7 @@ export async function submitMainnetCheckout(bookingId: string, userId: string, p
     expectedState: "VERIFYING", nextState: "SETTLING", source: "verification",
     confirmedReceipt: false, actor: "SYSTEM",
   });
-  let hash: string | null = null;
+  let hash: string;
   try {
     const result = await settleProductionAuthorization(config, x, payer);
     hash = result.transaction;
