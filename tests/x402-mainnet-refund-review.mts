@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mainnetRefundReview } from "../lib/x402-mainnet-refund-review";
+import { mainnetRefundReview, requiresMainnetOperatorReview } from "../lib/x402-mainnet-refund-review";
 const tx="0x"+"a1".repeat(32);
 const original = {
   bookingStatus:"CANCELLED", paymentStatus:"PAID", intentStatus:"PAID",
@@ -19,4 +19,12 @@ test("unknown original settlement never pretends an amount has been received",()
 test("verified refund receipt can close a review and unfulfilled open orders are not automatically refunded",()=>{
   assert.equal(mainnetRefundReview({...original,refundTransaction:tx,refundIndependentlyVerified:true}),"NONE");
   assert.equal(mainnetRefundReview({...original,bookingStatus:"IN_PROGRESS"}),"NONE");
+});
+
+test("balanced ledger must not hide a refund-due or unverified-refund exception", () => {
+  assert.equal(requiresMainnetOperatorReview(true, "NONE"), false);
+  assert.equal(requiresMainnetOperatorReview(true, "REFUND_DUE"), true);
+  assert.equal(requiresMainnetOperatorReview(true, "UNVERIFIED_REFUND"), true);
+  assert.equal(requiresMainnetOperatorReview(true, "REFUND_REVIEW"), true);
+  assert.equal(requiresMainnetOperatorReview(false, "NONE"), true);
 });
