@@ -1,0 +1,102 @@
+{
+  "observedAtUtc": "2026-10-25T01:06:55.293528+00:00",
+  "environment": "Actual compiled local Next server and loopback PostgreSQL; raw HTTP without browser hydration",
+  "baseUrl": "http://127.0.0.1:3034",
+  "buildId": "Y0J9vb6Xk6ZDB6pjUBfnv",
+  "results": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "expectedHttpStatus": 200,
+      "httpStatus": 200,
+      "cacheControl": null,
+      "bodySha256": "5340fc1695095b3f83a333b1af2ef8889092488ff7b25b5264f2aa96985a051c",
+      "database": "up",
+      "readiness": "BLOCKED",
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/checkout/x402?bookingId=synthetic-independent-final",
+      "expectedHttpStatus": 200,
+      "httpStatus": 200,
+      "cacheControl": "s-maxage=31536000",
+      "bodySha256": "c4423effe9e92971ad039f7404bc12cf54ed1ea7d3600df29b01701a77374e72",
+      "servedHtmlContainsCurrentBuildId": true,
+      "compiledClientSuspenseFallbackPresent": true,
+      "clientHydrationVerified": false,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/checkout/x402?bookingId=synthetic-independent-final",
+      "expectedHttpStatus": 401,
+      "httpStatus": 401,
+      "cacheControl": "private, no-store",
+      "bodySha256": "3be5b8e53fdc8b0a2996590589456db33504977f3d1ce9bb75016c8a707e1a71",
+      "privatePayloadAbsent": true,
+      "passed": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/checkout/x402",
+      "expectedHttpStatus": 401,
+      "httpStatus": 401,
+      "cacheControl": "private, no-store",
+      "bodySha256": "3be5b8e53fdc8b0a2996590589456db33504977f3d1ce9bb75016c8a707e1a71",
+      "privatePayloadAbsent": true,
+      "passed": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/checkout",
+      "expectedHttpStatus": 401,
+      "httpStatus": 401,
+      "cacheControl": null,
+      "bodySha256": "3be5b8e53fdc8b0a2996590589456db33504977f3d1ce9bb75016c8a707e1a71",
+      "privatePayloadAbsent": true,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/checkout?bookingId=synthetic-independent-final",
+      "expectedHttpStatus": 401,
+      "httpStatus": 401,
+      "cacheControl": null,
+      "bodySha256": "3be5b8e53fdc8b0a2996590589456db33504977f3d1ce9bb75016c8a707e1a71",
+      "privatePayloadAbsent": true,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings/synthetic-independent-final",
+      "expectedHttpStatus": 401,
+      "httpStatus": 401,
+      "cacheControl": null,
+      "bodySha256": "3be5b8e53fdc8b0a2996590589456db33504977f3d1ce9bb75016c8a707e1a71",
+      "privatePayloadAbsent": true,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/service-intake?scope=GLOBAL",
+      "expectedHttpStatus": 401,
+      "httpStatus": 401,
+      "cacheControl": "no-store",
+      "bodySha256": "ca2229dff4a458c349e5b0bc1c574e9aabcd562ce8f1f2899cce59bffaac29ce",
+      "privatePayloadAbsent": true,
+      "passed": true
+    }
+  ],
+  "checksPassed": 8,
+  "checksTotal": 8,
+  "sourceManifestPath": "docs/evidence/continuation-2026-10-25/strict-tls-source.json",
+  "sourceManifestSha256": "6d565c19e72c91707990c9bfd7f2c00cbb1eb58ec86070c018c9c04e46781a46",
+  "manifestedFiles": 982,
+  "changedOrMissingSourceFiles": [],
+  "additionalTrackedOrUnignoredSourceScopePaths": [],
+  "hostedConnectionsOrCredentialsUsedByReviewer": false,
+  "authenticatedOwnerAcceptance": false,
+  "moneyMovement": false,
+  "boundary": "Anonymous/spoofed headers rejected; no successful owner identity, client hydration, wallet/provider or hosted journey is inferred."
+}

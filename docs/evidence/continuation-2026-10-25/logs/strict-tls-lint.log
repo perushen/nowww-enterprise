@@ -1,0 +1,14 @@
+(node:74593) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> nowww-enterprise@0.1.0 lint
+> eslint .
+
+(node:74608) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+/workspace/nowww-noah-concierge/tests/integration/service-intake-postgres.mts
+  16:7  warning  'scopes' is assigned a value but only used as a type  @typescript-eslint/no-unused-vars
+
+✖ 1 problem (0 errors, 1 warning)
+

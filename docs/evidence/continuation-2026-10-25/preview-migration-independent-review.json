@@ -1,0 +1,62 @@
+{
+  "reviewedAtUtc": "2026-10-25T00:28:02.452279+00:00",
+  "baseCommit": "e32e71b0707afb4550a05272777639c79fa57964",
+  "workingTreeHookReviewed": true,
+  "executedTests": {
+    "path": "tests/preview-database-migration.mts",
+    "groups": 6,
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "exitCode": 0
+  },
+  "additionalIndependentDenyProbe": {
+    "passed": 11,
+    "total": 11,
+    "cases": [
+      "repository-owner exact casing",
+      "repository-slug Unicode confusable",
+      "branch Unicode confusable",
+      "branch trailing newline",
+      "enable flag fullwidth Unicode",
+      "database-role Unicode confusable",
+      "query host override",
+      "TLS parameter key case mismatch",
+      "TLS value newline/options injection",
+      "invalid percent-encoded password",
+      "Unicode hostname suffix"
+    ],
+    "realProcessSpawned": false
+  },
+  "sourceSnapshot": [
+    {
+      "path": "scripts/prepare-preview-database.mjs",
+      "sha256": "becc8461bd17112f4652a04236426dd981c5f8bcbfe5fa298aea9bd5766a6cef"
+    },
+    {
+      "path": "tests/preview-database-migration.mts",
+      "sha256": "7f8521c196f199dfa247f72e71970108ea013f2ce0e8f5ec71a6aa7ca8d6fa29"
+    },
+    {
+      "path": "package.json",
+      "sha256": "3d61eeff1dbfb021b52ac60c5a24842e12bfc2a41b4a56aba9ae030a77f515f3"
+    },
+    {
+      "path": "prisma.config.ts",
+      "sha256": "c1bcbd0ff267c8b6885cd467ed8122cf6508bdac6c929d69f9b512ccde65a033"
+    },
+    {
+      "path": "lib/prisma.ts",
+      "sha256": "7ec852247b032205215da6cdff68ba03d9f7c5d5b990f08cf073f2229caca041"
+    }
+  ],
+  "retainedLog": {
+    "path": "/workspace/.nowww-cloud/continuation-2026-10-25/preview-migration-independent.log",
+    "sha256": "b52e579982cca4875784eb4a07fad94632309c338df8ea0526afc8820ae38ce2"
+  },
+  "financialActivation": false,
+  "hostedDatabaseMutationByReviewer": false,
+  "actualVercelBuildWithHookVerified": false,
+  "newPrivilegedRoleCreatedByReviewer": false,
+  "result": "No material finding in the inspected hook boundary; actual restricted-role ownership, isolated bindings and hosted deployment remain separate evidence."
+}

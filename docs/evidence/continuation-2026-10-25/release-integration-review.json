@@ -1,0 +1,131 @@
+{
+  "reviewedAtUtc": "2026-10-25T01:24:21.269838+00:00",
+  "sourceCommit": "5e1e418865de45b2e72da4dc86dd1b55cff4af05",
+  "reviewScope": "Read-only local source/evidence/document integration review; no new hosted requests, secrets access, account creation or application edits",
+  "sourceProvenance": {
+    "manifestedInputs": 982,
+    "committedBlobMismatches": [],
+    "workingTreeInputMismatches": []
+  },
+  "verifiedRecordedEvidence": {
+    "prismaMigrationCount": 41,
+    "migrationNameChecksumOrVerdictMismatches": [],
+    "unexpectedMigrationNames": [],
+    "restrictedOwnedApplicationTables": 43,
+    "privateRlsTables": [
+      "DocumentExpiryReview",
+      "MerchantOperatingAudit",
+      "OnboardingDocument",
+      "ServiceIntakeControl",
+      "ServiceIntakeDecision",
+      "X402Attempt"
+    ],
+    "browserDirectPrivilegeTables": [],
+    "hostedRuntimeHttpStatus": 200,
+    "hostedRuntimeDatabase": "up",
+    "temporaryAliasEntriesRevoked": true,
+    "temporaryAliasEntriesRemaining": 0,
+    "hostedBrowserAttempts": 4,
+    "hostedBrowserSuccessfulRenders": 0,
+    "hostedBrowserObservedError": "ERR_CERT_AUTHORITY_INVALID",
+    "branchBindingCount": 14,
+    "newSigningBindingsAwaitDeployment": true,
+    "unitPassed": 2013,
+    "postgresPassed": 205,
+    "exactSourceCi": {
+      "head": "5e1e418865de45b2e72da4dc86dd1b55cff4af05",
+      "runId": 40149161397,
+      "conclusion": "success",
+      "jobs": [
+        "Web build",
+        "Database migrations and transactional invariants",
+        "Mobile typecheck"
+      ],
+      "url": "https://github.com/perushen/nowww-enterprise/actions/runs/40149161397",
+      "boundary": "Exact application commit; subsequent evidence-only commit does not change manifested source. Any later head checks are separate."
+    }
+  },
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "documentation-consistency",
+      "initial": "Packet current paragraph still said no hosted migration/post-resume inspection in progress and unqualified Expo403 despite subsequent successful CLI/staging proof",
+      "status": "CORRECTED",
+      "files": [
+        "README.md"
+      ]
+    },
+    {
+      "id": "R2",
+      "severity": "documentation-consistency",
+      "initial": "Current readiness and hosted-capability rows still listed fresh staging schema/runtime setup as missing after actual completion",
+      "status": "CORRECTED",
+      "files": [
+        "../../PILOT_RELEASE_READINESS.md",
+        "../../PILOT_CAPABILITY_MATRIX.md"
+      ]
+    },
+    {
+      "id": "R3",
+      "severity": "documentation-consistency",
+      "initial": "Current capability/acceptance paragraphs retained 2000-unit/four-smoke counts instead of current2013/eight",
+      "status": "CORRECTED",
+      "files": [
+        "../../PILOT_CAPABILITY_MATRIX.md",
+        "../../ACCEPTANCE_RESULTS.md"
+      ]
+    }
+  ],
+  "readiness": {
+    "boundedDevelopmentStagingReview": "GREEN",
+    "fullPaidPilot": "BLOCKED",
+    "hostedSignedInRoleJourneys": "UNVERIFIED",
+    "fundedWalletSettlement": "UNVERIFIED",
+    "physicalPhonesAndFulfilment": "UNVERIFIED",
+    "workerCadence": "UNVERIFIED",
+    "newStageSigningSecretsRuntime": "NOT_YET_OBSERVED",
+    "productionRelease": "NOT_AUTHORIZED_BY_THIS_REVIEW"
+  },
+  "reviewedEvidenceFiles": [
+    {
+      "path": "docs/evidence/continuation-2026-10-25/README.md",
+      "sha256": "0e6669cf00ef2c90cd4784c34371669450f14c563912b2f83af9e90baab6c566"
+    },
+    {
+      "path": "docs/evidence/continuation-2026-10-25/verification-summary.json",
+      "sha256": "f420bf080455968777edaadbbcb45156774e8841eb16f81ce453b77082743aab"
+    },
+    {
+      "path": "docs/evidence/continuation-2026-10-25/staging-release/README.md",
+      "sha256": "540abd7cd8a2be4bca484d2f1f65e6f014f90635a73ffa046c03f6c513260843"
+    },
+    {
+      "path": "docs/evidence/continuation-2026-10-25/staging-release/hosted-schema-select-verification.json",
+      "sha256": "c04ed90b5bafa9460a1781a497a012bbb4001b536844533474c0d958e3ce1118"
+    },
+    {
+      "path": "docs/evidence/continuation-2026-10-25/staging-release/supabase-policy-application.json",
+      "sha256": "37f4a4fc99c343c25407cc972327cd3e1930844a10b8696e0f4985775a00fd76"
+    },
+    {
+      "path": "docs/evidence/continuation-2026-10-25/staging-release/stage-auth-redirect-reconciliation.json",
+      "sha256": "be34c337b29aae03e13e75e590283e8601e73e82f858ae8f20070660d1108e7e"
+    },
+    {
+      "path": "docs/evidence/continuation-2026-10-25/staging-release/temporary-preview-runtime-smoke.json",
+      "sha256": "ecdd428af73dc3a51187c7fd9f232d85a3065f2e10b6b9ce8f2654affbc2f9e0"
+    },
+    {
+      "path": "docs/evidence/continuation-2026-10-25/staging-release/temporary-preview-runtime-smoke-header-attempt.json",
+      "sha256": "7120ee021f3dbaf2f7441e7378826aa58c9e7e70a64d65e471963cd32e4543a1"
+    },
+    {
+      "path": "docs/evidence/continuation-2026-10-25/staging-release/stage-signing-secret-bindings.json",
+      "sha256": "c991a97cc89b8d4a5d4f4ef30a364dbe853726c1f9da128baf656519f6cf1582"
+    },
+    {
+      "path": "docs/evidence/continuation-2026-10-25/staging-release/stable-alias-source-correspondence.json",
+      "sha256": "69a5a3bc45903fbeb38af0cb312368b5fe37261fc436a244e7e22dda2d00482e"
+    }
+  ]
+}

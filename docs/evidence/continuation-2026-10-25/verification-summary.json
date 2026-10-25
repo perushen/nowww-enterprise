@@ -1,29 +1,29 @@
 {
-  "observedAtUtc": "2026-10-24T23:47:02.672741+00:00",
+  "observedAtUtc": "2026-10-25T01:18:22.561021+00:00",
   "timezone": "Africa/Johannesburg",
   "sourceBase": "2723c3888c290746b60a2bbc4cf7dff06553800d",
-  "sourceCodeCommit": "bd657589498443364277ec7494d6ba4fe2fea224",
+  "sourceCodeCommit": "5e1e418865de45b2e72da4dc86dd1b55cff4af05",
   "branch": "codex/paid-pilot-experience",
   "environment": "Restored managed cloud; loopback PostgreSQL17/Node22.23.3/Chromium; actual role/provider/phone boundaries controlled where stated",
   "build": {
     "exitCode": 0,
     "framework": "Next16.2.10",
-    "buildId": "ro-bT_GiuSPJsKDc9Jt0z",
-    "command": "node node_modules/next/dist/bin/next build",
-    "logSha256": "e13c70a444ae74309a9038d1ed1f5fbd032985d4615023be02f048babadaff22",
-    "mobilePackagingScriptsAddedAfterWebBuild": "No web application changes; final web/mobile types and independent Expo export cover subsequent native packaging additions."
+    "buildId": "Y0J9vb6Xk6ZDB6pjUBfnv",
+    "command": "npm run build",
+    "log": "logs/strict-tls-build.log",
+    "logSha256": "4c996dd4c0c9cf5043bc5dbe93eb277e5cb00a44a8e86d872aaaf996cafdb9ba"
   },
   "checks": {
     "unit": {
       "command": "npm test",
       "exitCode": 0,
-      "tests": 2000,
-      "pass": 2000,
+      "tests": 2013,
+      "pass": 2013,
       "fail": 0,
       "cancelled": 0,
       "skipped": 0,
-      "log": "/workspace/.nowww-cloud/continuation-2026-10-25/candidate-unit-release.log",
-      "logSha256": "755bc6a8f21a0d9f5e6321d8f6db3f3db007bf03b28105208dc72e6964018886"
+      "log": "logs/strict-tls-full-unit.log",
+      "logSha256": "ce12dc8ec6224dcb25ee2684e5e0d41c35efbb3539c7e4bf731c55cd7cad87a5"
     },
     "integration": {
       "command": "NODE_ENV=test NOWWW_INTEGRATION_TEST=1 NOWWW_INTEGRATION_DATABASE_NAME=nowww_web_20261029 DATABASE_URL=<owned-loopback-target> npm run test:integration",
@@ -33,8 +33,12 @@
       "fail": 0,
       "cancelled": 0,
       "skipped": 0,
-      "log": "/workspace/.nowww-cloud/continuation-2026-10-25/candidate-integration-release.log",
-      "logSha256": "93a764b015977c8c9c0717e8ba7656dc18f4dac0748ee7da22e990ff0db7f10e"
+      "log": "logs/strict-tls-integration-correct-target.log",
+      "logSha256": "dc0c01669994401b9c66a1b60b94ffd2608f1dd55dacaea1b6e080f8aac046fc",
+      "initialLaunch": {
+        "result": "31 test files refused before database access: required explicit integration opt-in omitted from launch command. Corrected command passed205; no test assertion/source changed.",
+        "log": "logs/strict-tls-full-integration.log"
+      }
     }
   },
   "types": {
@@ -68,7 +72,13 @@
         "checkout": 52
       }
     },
-    "boundary": "Actual components/compiled pages as documented, controlled HTTP/identity/wallet/keystore; no handset/provider/chain acceptance."
+    "boundary": "Actual components/compiled pages as documented, controlled HTTP/identity/wallet/keystore; no handset/provider/chain acceptance.",
+    "hostedChromium": {
+      "attempted": 4,
+      "successfulRenders": 0,
+      "boundary": "Proxy CA certificate rejected before application render; no TLS bypass. Vercel protection and unpublished exact stage GoTrue network allowlist are separate gates.",
+      "evidence": "../../previews/continuation-2026-10-25/hosted/result.json"
+    }
   },
   "database": {
     "ownedIntegrationTarget": "nowww_web_20261029",
@@ -108,18 +118,53 @@
       "mobile/scripts/pilot-workspace.ts",
       "tests/mobile-pilot-workspace.mts"
     ],
-    "wholeEarlierWindowImmutable": false
+    "wholeEarlierWindowImmutable": false,
+    "committedTreeMatchesFinalManifest": true,
+    "commitAssemblyCorrection": "The checkout component was tested in the working tree but omitted from the first code commit. Follow-up e32e71b includes it; all 959 committed blobs match the tested final manifest. No application source was changed by this correction.",
+    "currentManifest": "strict-tls-source.json",
+    "currentInputCount": 982,
+    "currentCommittedTreeMatches": true,
+    "currentBoundary": "Captured during full unit/build; independent nine-file TLS manifest precedes tests. Corrected PostgreSQL run follows snapshot. Source unchanged after commit assembly."
   },
   "integrations": {
     "VercelManagementRead": 200,
     "SupabaseManagementRead": 200,
     "ExpoGraphQL": 403,
-    "ExpoCause": "UNVERIFIED",
+    "ExpoCause": "Direct Python GraphQL403 is not evidence of a bad token: official Expo SDK identity lookup subsequently succeeded.",
     "stagingProject": "zrjnxfwehbitqwzerwli",
-    "stagingState": "INACTIVE",
-    "hostedMutationPerformed": false,
-    "receiver": "Founder public receiver stored outside Git; Base Sepolia/test USDC explicitly confirmed; ownership unverified",
-    "productionOrMainnetEnabled": false
+    "stagingState": "ACTIVE_HEALTHY;41 canonical Prisma remote names/checksums verified,43 private role-owned app tables; canonical Supabase001\u2013005 policies/Auth redirects applied. Actual READY5e1e418 serverless health200/dbup, home/grocery200 and appadmin401. Temporary preview-alias-only entries revoked; final0. Actual signed-in journeys and browser render remain unverified.",
+    "hostedMutationPerformed": "Existing Free staging resumed; isolated nonprivileged login/grants,12 branch-only preview bindings, canonical41 Prisma and Supabase001\u2013005 migrations, stage-only callback settings. No production or financial mutation.",
+    "receiver": "Founder confirmed public receiver and Base Sepolia/test USDC; stored outside Git. Ownership/funded test payer unverified.",
+    "productionOrMainnetEnabled": false,
+    "ExpoSDKWhoami": {
+      "exitCode": 0,
+      "authenticated": true,
+      "scope": "Installed Expo57 CLI identity lookup; project/build permission not yet established"
+    },
+    "stagingDeployment": {
+      "id": "dpl_CbY8dpSZceA8rEVDx2tFhUQ6o2Ua",
+      "state": "READY",
+      "head": "5e1e418865de45b2e72da4dc86dd1b55cff4af05",
+      "stableAlias": "https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app",
+      "protected": true
+    },
+    "stagingRuntime": {
+      "evidence": "staging-release/temporary-preview-runtime-smoke.json",
+      "healthStatus": 200,
+      "database": "up",
+      "applicationAuthorizationDeniedAnonymous": true,
+      "readiness": "BLOCKED",
+      "observedBeforeAdditionalStageSigningSecrets": true,
+      "temporaryAliasEntriesRemaining": 0
+    },
+    "stageSigningSecrets": {
+      "configured": true,
+      "branchScoped": true,
+      "sensitive": true,
+      "ownedBranchBindingCount": 14,
+      "evidence": "staging-release/stage-signing-secret-bindings.json",
+      "activation": "Next Git-triggered preview; prior runtime smoke predates these fresh values. No worker executed."
+    }
   },
   "readiness": {
     "increment": "IMPLEMENTATION VERIFIED only within stated boundaries",
@@ -134,5 +179,28 @@
     "No worker or financial recovery invocation",
     "No provider agreement or new paid infrastructure",
     "No physical trip/handover/device acceptance"
-  ]
+  ],
+  "remoteCI": {
+    "head": "5e1e418865de45b2e72da4dc86dd1b55cff4af05",
+    "runId": 40149161397,
+    "conclusion": "success",
+    "jobs": [
+      "Web build",
+      "Database migrations and transactional invariants",
+      "Mobile typecheck"
+    ],
+    "url": "https://github.com/perushen/nowww-enterprise/actions/runs/40149161397",
+    "boundary": "Exact application commit; subsequent evidence-only commit does not change manifested source. Any later head checks are separate."
+  },
+  "compiledSmoke": {
+    "passed": 8,
+    "failed": 0,
+    "evidence": "strict-tls-compiled-smoke-independent.json",
+    "boundary": "Actual current compiled local Next/raw HTTP and database; anonymous/spoofed private endpoints denied, no browser hydration or hosted roles."
+  },
+  "whitespaceReview": {
+    "applicationAndDocumentation": "PASS when verbatim raw .log artifacts excluded",
+    "rawEvidenceLogs": "git diff --check reports trailing spaces/carriage returns and terminal blank lines preserved from actual tool output. Logs deliberately unchanged to retain recorded SHA256; this is not an application test failure.",
+    "wholeEvidenceDiffCheck": "NOT CLEAN for raw log whitespace; no blanket whole-packet pass claimed"
+  }
 }

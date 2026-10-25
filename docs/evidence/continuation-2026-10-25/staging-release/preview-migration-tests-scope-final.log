@@ -1,0 +1,52 @@
+(node:63541) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:63548) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:63548) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: preview preparation is off by default and never even reads a database credential
+ok 1 - preview preparation is off by default and never even reads a database credential
+  ---
+  duration_ms: 1.301279
+  type: 'test'
+  ...
+# Subtest: only the reviewed preview branch, deployment environment and staging project can spawn migration
+ok 2 - only the reviewed preview branch, deployment environment and staging project can spawn migration
+  ---
+  duration_ms: 0.696052
+  type: 'test'
+  ...
+# Subtest: production, wrong role/project, pooled transaction port and ambiguous database URLs fail before spawning
+ok 3 - production, wrong role/project, pooled transaction port and ambiguous database URLs fail before spawning
+  ---
+  duration_ms: 0.565236
+  type: 'test'
+  ...
+# Subtest: runtime certificate verification is mandatory and cannot be weakened by query parameters
+ok 4 - runtime certificate verification is mandatory and cannot be weakened by query parameters
+  ---
+  duration_ms: 0.574417
+  type: 'test'
+  ...
+# Subtest: allowed preparation runs only the installed canonical Prisma CLI with child-only strict TLS
+ok 5 - allowed preparation runs only the installed canonical Prisma CLI with child-only strict TLS
+  ---
+  duration_ms: 2.339434
+  type: 'test'
+  ...
+# Subtest: migration failure, process signal and executor exceptions stop the build without retry or credential disclosure
+ok 6 - migration failure, process signal and executor exceptions stop the build without retry or credential disclosure
+  ---
+  duration_ms: 1.385857
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 269.66677

@@ -1,0 +1,1072 @@
+(node:70204) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> nowww-enterprise@0.1.0 test:integration
+> node --import tsx --test --test-concurrency=1 tests/integration/*.mts
+
+(node:70244) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:70270) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70270) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/actor-table-exposure.mts:8:21)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/actor-table-exposure.mts
+not ok 1 - tests/integration/actor-table-exposure.mts
+  ---
+  duration_ms: 470.267928
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/actor-table-exposure.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70317) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70317) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/chat-send-atomic.mts:7:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/chat-send-atomic.mts
+not ok 2 - tests/integration/chat-send-atomic.mts
+  ---
+  duration_ms: 681.271768
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/chat-send-atomic.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70368) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70368) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/commerce-eligibility-race.mts:8:16)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/commerce-eligibility-race.mts
+not ok 3 - tests/integration/commerce-eligibility-race.mts
+  ---
+  duration_ms: 787.654296
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/commerce-eligibility-race.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70398) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70398) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/control-room-postgres.mts:8:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/control-room-postgres.mts
+not ok 4 - tests/integration/control-room-postgres.mts
+  ---
+  duration_ms: 599.184918
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/control-room-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70448) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70448) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/customer-location-acceptance.mts:8:21)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/customer-location-acceptance.mts
+not ok 5 - tests/integration/customer-location-acceptance.mts
+  ---
+  duration_ms: 599.30798
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/customer-location-acceptance.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70490) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70490) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/demo-catalogues-postgres.mts:7:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/demo-catalogues-postgres.mts
+not ok 6 - tests/integration/demo-catalogues-postgres.mts
+  ---
+  duration_ms: 814.280472
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/demo-catalogues-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70532) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70532) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/driver-document-expiry-acceptance.mts:8:21)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/driver-document-expiry-acceptance.mts
+not ok 7 - tests/integration/driver-document-expiry-acceptance.mts
+  ---
+  duration_ms: 1198.399547
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/driver-document-expiry-acceptance.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70567) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70567) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/driver-onboarding-atomic.mts:13:21)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/driver-onboarding-atomic.mts
+not ok 8 - tests/integration/driver-onboarding-atomic.mts
+  ---
+  duration_ms: 1151.191831
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/driver-onboarding-atomic.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70619) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70619) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/fulfilment-adversarial.mts:9:16)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/fulfilment-adversarial.mts
+not ok 9 - tests/integration/fulfilment-adversarial.mts
+  ---
+  duration_ms: 841.486936
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/fulfilment-adversarial.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70668) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70668) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/inventory-reservations.mts:8:16)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/inventory-reservations.mts
+not ok 10 - tests/integration/inventory-reservations.mts
+  ---
+  duration_ms: 751.586519
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/inventory-reservations.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70695) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70695) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/ledger-postgres.mts:8:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/ledger-postgres.mts
+not ok 11 - tests/integration/ledger-postgres.mts
+  ---
+  duration_ms: 672.4668
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/ledger-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70734) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70734) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/merchant-delivery-area-postgres.mts:8:16)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/merchant-delivery-area-postgres.mts
+not ok 12 - tests/integration/merchant-delivery-area-postgres.mts
+  ---
+  duration_ms: 972.803274
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/merchant-delivery-area-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70791) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70791) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/merchant-fulfilment-acceptance.mts:8:16)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/merchant-fulfilment-acceptance.mts
+not ok 13 - tests/integration/merchant-fulfilment-acceptance.mts
+  ---
+  duration_ms: 1112.532592
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/merchant-fulfilment-acceptance.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70867) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70867) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/merchant-operating-policy-postgres.mts:9:16)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/merchant-operating-policy-postgres.mts
+not ok 14 - tests/integration/merchant-operating-policy-postgres.mts
+  ---
+  duration_ms: 1195.330594
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/merchant-operating-policy-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70897) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70897) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/merchant-readiness-postgres.mts:7:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/merchant-readiness-postgres.mts
+not ok 15 - tests/integration/merchant-readiness-postgres.mts
+  ---
+  duration_ms: 792.635356
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/merchant-readiness-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70940) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70940) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/noah-review-postgres.mts:6:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/noah-review-postgres.mts
+not ok 16 - tests/integration/noah-review-postgres.mts
+  ---
+  duration_ms: 438.670778
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/noah-review-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:70962) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:70962) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/noah-support-action-acceptance.mts:7:21)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/noah-support-action-acceptance.mts
+not ok 17 - tests/integration/noah-support-action-acceptance.mts
+  ---
+  duration_ms: 1090.243432
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/noah-support-action-acceptance.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71014) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71014) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/onboarding-document-privacy.mts:7:21)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/onboarding-document-privacy.mts
+not ok 18 - tests/integration/onboarding-document-privacy.mts
+  ---
+  duration_ms: 428.99113
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/onboarding-document-privacy.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71040) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71040) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/operations-recovery-postgres.mts:7:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/operations-recovery-postgres.mts
+not ok 19 - tests/integration/operations-recovery-postgres.mts
+  ---
+  duration_ms: 560.484789
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/operations-recovery-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71081) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71081) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/parcel-journey-acceptance.mts:8:21)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/parcel-journey-acceptance.mts
+not ok 20 - tests/integration/parcel-journey-acceptance.mts
+  ---
+  duration_ms: 874.449462
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/parcel-journey-acceptance.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71126) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71126) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/payment-provider-routing.mts:7:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/payment-provider-routing.mts
+not ok 21 - tests/integration/payment-provider-routing.mts
+  ---
+  duration_ms: 784.376353
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/payment-provider-routing.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71178) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71178) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/payment-settlement-atomic.mts:8:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/payment-settlement-atomic.mts
+not ok 22 - tests/integration/payment-settlement-atomic.mts
+  ---
+  duration_ms: 663.873794
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/payment-settlement-atomic.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71220) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71220) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/ride-dispatch-atomic.mts:8:21)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/ride-dispatch-atomic.mts
+not ok 23 - tests/integration/ride-dispatch-atomic.mts
+  ---
+  duration_ms: 678.897451
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/ride-dispatch-atomic.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71261) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71261) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/ride-journey-acceptance.mts:10:21)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/ride-journey-acceptance.mts
+not ok 24 - tests/integration/ride-journey-acceptance.mts
+  ---
+  duration_ms: 901.824748
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/ride-journey-acceptance.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71330) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71330) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/service-intake-postgres.mts:10:16)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/service-intake-postgres.mts
+not ok 25 - tests/integration/service-intake-postgres.mts
+  ---
+  duration_ms: 869.307232
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/service-intake-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71378) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71378) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/substitution-acceptance.mts:7:16)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/substitution-acceptance.mts
+not ok 26 - tests/integration/substitution-acceptance.mts
+  ---
+  duration_ms: 933.203678
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/substitution-acceptance.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71424) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71424) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/whatsapp-control-room-postgres.mts:8:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/whatsapp-control-room-postgres.mts
+not ok 27 - tests/integration/whatsapp-control-room-postgres.mts
+  ---
+  duration_ms: 552.486531
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/whatsapp-control-room-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71452) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71452) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/whatsapp-order-read-postgres.mts:6:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/whatsapp-order-read-postgres.mts
+not ok 28 - tests/integration/whatsapp-order-read-postgres.mts
+  ---
+  duration_ms: 671.90313
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/whatsapp-order-read-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71517) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71517) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/whatsapp-queue-postgres.mts:6:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/whatsapp-queue-postgres.mts
+not ok 29 - tests/integration/whatsapp-queue-postgres.mts
+  ---
+  duration_ms: 753.711107
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/whatsapp-queue-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71563) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71563) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/whatsapp-receipts-postgres.mts:5:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/whatsapp-receipts-postgres.mts
+not ok 30 - tests/integration/whatsapp-receipts-postgres.mts
+  ---
+  duration_ms: 882.467229
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/whatsapp-receipts-postgres.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:71615) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71615) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# AssertionError [ERR_ASSERTION]: Dedicated integration database opt-in required
+# undefined !== '1'
+#     at assertIntegrationDatabaseTarget (/workspace/nowww-noah-concierge/tests/helpers/database-target.ts:5:10)
+#     at <anonymous> (/workspace/nowww-noah-concierge/tests/integration/x402-independent.mts:10:1)
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: undefined,
+#   expected: '1',
+#   operator: 'strictEqual',
+#   diff: 'simple'
+# }
+# Node.js v22.23.3
+# Subtest: tests/integration/x402-independent.mts
+not ok 31 - tests/integration/x402-independent.mts
+  ---
+  duration_ms: 991.523095
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/integration/x402-independent.mts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 0
+# fail 31
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 24739.789706

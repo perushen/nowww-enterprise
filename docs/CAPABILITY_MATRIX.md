@@ -1,5 +1,7 @@
 # NOWWW web capability matrix
 
+25 October 2026 SAST, current source `5e1e418865de45b2e72da4dc86dd1b55cff4af05`. The reviewed strict-TLS staging repair passed 2,013 unit tests, 205 PostgreSQL integration tests, web/mobile types, build and lint (one existing warning). All 982 manifested source inputs match this commit. The existing Free staging project now has all 41 canonical Prisma migrations: remote names/checksums match, 43 app tables belong to the restricted staging login, and browser roles have no direct app-table privileges. Hosted authenticated journeys, actual funded test-wallet settlement and phone/physical operations are still unverified. [Current evidence](evidence/continuation-2026-10-25/README.md) distinguishes these boundaries. No production or live-payment activation occurred.
+
 ## Current continuation — 25 October 2026 SAST
 
 See the [current pilot capability inventory](PILOT_CAPABILITY_MATRIX.md), [verification packet](evidence/continuation-2026-10-25/README.md) and [enterprise gap register](ENTERPRISE_GAP_REGISTER.md). This increment adds testnet-only crypto payment ownership/recovery and fixes native ride, tracking and checkout isolation; it does not complete all production providers, channels, devices or operational gates. Source-derived findings are distinguished from executed reproductions, and controlled test results from operational demonstrations. Earlier dated capability descriptions below remain historical.

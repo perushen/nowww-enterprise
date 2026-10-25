@@ -1,0 +1,103 @@
+(node:69713) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:69720) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:69720) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Verified isolated staging database: role=nowww_preview_20261025_a19b0472, database=postgres, readOnly=true, caSha256=5865d2b26f6128e5795a13ae58b6543599bdb82d808f7f62e3c9a8d7e8527970
+# Verified isolated staging database: role=nowww_preview_20261025_a19b0472, database=postgres, readOnly=true, caSha256=5865d2b26f6128e5795a13ae58b6543599bdb82d808f7f62e3c9a8d7e8527970
+# Verified isolated staging database: role=nowww_preview_20261025_a19b0472, database=postgres, readOnly=true, caSha256=5865d2b26f6128e5795a13ae58b6543599bdb82d808f7f62e3c9a8d7e8527970
+# Verified isolated staging database: role=nowww_preview_20261025_a19b0472, database=postgres, readOnly=true, caSha256=5865d2b26f6128e5795a13ae58b6543599bdb82d808f7f62e3c9a8d7e8527970
+# Verified isolated staging database: role=nowww_preview_20261025_a19b0472, database=postgres, readOnly=true, caSha256=5865d2b26f6128e5795a13ae58b6543599bdb82d808f7f62e3c9a8d7e8527970
+# Subtest: preview preparation is off by default and never even reads a database credential
+ok 1 - preview preparation is off by default and never even reads a database credential
+  ---
+  duration_ms: 2.021758
+  type: 'test'
+  ...
+# Subtest: only the reviewed preview branch, deployment environment and staging project can spawn migration
+ok 2 - only the reviewed preview branch, deployment environment and staging project can spawn migration
+  ---
+  duration_ms: 1.175868
+  type: 'test'
+  ...
+# Subtest: production, wrong role/project, pooled transaction port and ambiguous database URLs fail before spawning
+ok 3 - production, wrong role/project, pooled transaction port and ambiguous database URLs fail before spawning
+  ---
+  duration_ms: 0.691121
+  type: 'test'
+  ...
+# Subtest: runtime certificate verification is mandatory and cannot be weakened by query parameters
+ok 4 - runtime certificate verification is mandatory and cannot be weakened by query parameters
+  ---
+  duration_ms: 0.779436
+  type: 'test'
+  ...
+# Subtest: allowed preparation runs only the installed canonical Prisma CLI with child-only strict TLS
+ok 5 - allowed preparation runs only the installed canonical Prisma CLI with child-only strict TLS
+  ---
+  duration_ms: 6.451547
+  type: 'test'
+  ...
+# Subtest: migration failure, process signal and executor exceptions stop the build without retry or credential disclosure
+ok 6 - migration failure, process signal and executor exceptions stop the build without retry or credential disclosure
+  ---
+  duration_ms: 11.579135
+  type: 'test'
+  ...
+# Subtest: unverified, failed or malformed preflight cannot spawn canonical migration
+ok 7 - unverified, failed or malformed preflight cannot spawn canonical migration
+  ---
+  duration_ms: 8.943046
+  type: 'test'
+  ...
+# (node:69721) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:69721) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: pinned production trust anchors match publisher artifact hashes, CA properties and validity
+ok 8 - pinned production trust anchors match publisher artifact hashes, CA properties and validity
+  ---
+  duration_ms: 2.775997
+  type: 'test'
+  ...
+# Subtest: actual installed pg parser retains explicit pinned CA and hostname verification for the staging runtime
+ok 9 - actual installed pg parser retains explicit pinned CA and hostname verification for the staging runtime
+  ---
+  duration_ms: 2.07105
+  type: 'test'
+  ...
+# Subtest: staging runtime refuses wrong environment, repository, branch, project, role, host or SSL overrides
+ok 10 - staging runtime refuses wrong environment, repository, branch, project, role, host or SSL overrides
+  ---
+  duration_ms: 0.943999
+  type: 'test'
+  ...
+# Subtest: non-staging PostgreSQL connections preserve their original driver behavior
+ok 11 - non-staging PostgreSQL connections preserve their original driver behavior
+  ---
+  duration_ms: 0.160932
+  type: 'test'
+  ...
+# Subtest: engine trust selects the actual cryptographic root despite the roots sharing a subject
+ok 12 - engine trust selects the actual cryptographic root despite the roots sharing a subject
+  ---
+  duration_ms: 1.24463
+  type: 'test'
+  ...
+# Subtest: preflight itself refuses non-preview scope before opening a database connection
+ok 13 - preflight itself refuses non-preview scope before opening a database connection
+  ---
+  duration_ms: 0.363736
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 333.67018

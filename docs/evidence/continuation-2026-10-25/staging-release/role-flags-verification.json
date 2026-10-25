@@ -1,0 +1,15 @@
+{
+  "atUtc": "2026-10-25T00:39:05.675995+00:00",
+  "projectRef": "zrjnxfwehbitqwzerwli",
+  "role": {
+    "rolname": "nowww_preview_20261025_a19b0472",
+    "rolsuper": false,
+    "rolinherit": false,
+    "rolcreaterole": false,
+    "rolcreatedb": false,
+    "rolcanlogin": true,
+    "rolreplication": false,
+    "rolbypassrls": false
+  },
+  "result": "PASS"
+}

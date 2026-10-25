@@ -1,0 +1,39 @@
+{
+  "atUtc": "2026-10-25T01:09:19.438137+00:00",
+  "sourceCommit": "5e1e418865de45b2e72da4dc86dd1b55cff4af05",
+  "expectedDeployment": "dpl_CbY8dpSZceA8rEVDx2tFhUQ6o2Ua",
+  "origin": "https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app",
+  "requests": [
+    {
+      "path": "/",
+      "error": "URLError",
+      "latencyMs": 405
+    },
+    {
+      "path": "/noah",
+      "error": "URLError",
+      "latencyMs": 469
+    },
+    {
+      "path": "/explore/grocery",
+      "error": "URLError",
+      "latencyMs": 411
+    },
+    {
+      "path": "/api/health",
+      "status": 401,
+      "latencyMs": 452
+    },
+    {
+      "path": "/api/vendors",
+      "status": 401,
+      "latencyMs": 371
+    },
+    {
+      "path": "/api/admin/system-health",
+      "status": 401,
+      "latencyMs": 391
+    }
+  ],
+  "authenticatedJourneysTested": false
+}

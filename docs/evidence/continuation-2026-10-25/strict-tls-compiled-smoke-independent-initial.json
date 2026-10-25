@@ -1,0 +1,12 @@
+{
+  "boundary": "Raw HTTP did not hydrate the client component",
+  "observedBuildId": "Y0J9vb6Xk6ZDB6pjUBfnv",
+  "httpHealthStatus": 200,
+  "database": "up",
+  "httpPageStatus": 200,
+  "servedBuildMatched": true,
+  "failedAssertion": "Expected client-only test USDC copy in raw HTML",
+  "actual": "Next Suspense Loading test payment fallback with BAILOUT_TO_CLIENT_SIDE_RENDERING",
+  "diagnosis": "Incorrect smoke expectation; no application source change. Authentication checks had not yet executed.",
+  "applicationFailureEstablished": false
+}

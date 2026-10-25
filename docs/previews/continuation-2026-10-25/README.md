@@ -13,3 +13,5 @@
 Web tracking screenshots use the actual compiled local page with controlled identity/HTTP responses. The x402 and native isolated harnesses render actual source components with the controlled boundaries stated in each packet; native fonts/app chrome and physical handset APIs are not fully represented. All displayed accounts, orders, addresses, codes, wallet recipients and conversion rates are synthetic. No card, wallet, token or bank transaction is demonstrated by these images.
 
 Functional copy corrections explicitly distinguish a test-token refund review from a bank refund, a booking from a confirmed payment/General assignment, and an uncertain response from permission to send another consequential request. No substantial visual redesign or production publication occurred.
+
+Actual hosted Chromium was attempted separately; [its recorded certificate/protection boundary](hosted/README.md) does not establish a successful hosted render. Existing controlled screenshots retain their stated fixture scope.

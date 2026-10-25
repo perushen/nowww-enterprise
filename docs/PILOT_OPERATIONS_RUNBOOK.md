@@ -1,5 +1,7 @@
 # NOWWW supervised web pilot operations
 
+25 October 2026 SAST, current source `5e1e418865de45b2e72da4dc86dd1b55cff4af05`. The reviewed strict-TLS staging repair passed 2,013 unit tests, 205 PostgreSQL integration tests, web/mobile types, build and lint (one existing warning). All 982 manifested source inputs match this commit. The existing Free staging project now has all 41 canonical Prisma migrations: remote names/checksums match, 43 app tables belong to the restricted staging login, and browser roles have no direct app-table privileges. Hosted authenticated journeys, actual funded test-wallet settlement and phone/physical operations are still unverified. [Current evidence](evidence/continuation-2026-10-25/README.md) distinguishes these boundaries. No production or live-payment activation occurred.
+
 ## 25 October 2026 operator addition
 
 For x402 test orders, a signature/402 response/verification result is not payment. Inspect the original attempt and payment-review event. `UNKNOWN`, a stale processing event or `settlement_pending` transaction hash requires investigation; do not create another attempt, change provider, repeat settlement or mark paid manually. A durable `SETTLED` receipt can repair local accounting without another transfer. Cancellation records a separately reviewed test-token refund requirement, never an automatic bank refund. [Exact runbook](X402_TESTNET_RUNBOOK.md).
