@@ -4,6 +4,7 @@ import { requireAdminApi } from "@/lib/auth/admin";
 import { enforceShared } from "@/lib/rate-limit-store";
 import { reconcileMainnetTransaction, recoverMainnetSettlementWithoutHash } from "@/lib/x402-mainnet-checkout-service";
 import { reconcileNowwwTreasuryLedger } from "@/lib/x402-mainnet-merchant-report";
+import { mainnetRefundReview } from "@/lib/x402-mainnet-refund-review";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +48,14 @@ export async function GET(req: Request) {
       ledger:i.booking.ledgerEntries,
       providerEvents:i.booking.paymentEvents,
     });
-    return {intentId:i.id,status:i.status,transaction:i.transaction,needsReconciliation:!report.reconciled,...report};
+    const refundReview = mainnetRefundReview({
+      bookingStatus:i.booking.status, paymentStatus:i.booking.paymentStatus,
+      intentStatus:i.status, independentlySettled:verified,
+      originalTransaction:i.transaction,
+      // A verified refund transaction is not persisted yet. Internal
+      // REFUNDED status is never treated as confirmed USDC return.
+    });
+    return {intentId:i.id,status:i.status,transaction:i.transaction,needsReconciliation:!report.reconciled,...report,refundReview};
   });
   return respond({
     scanned:results.length,exceptions:results.filter(i=>i.needsReconciliation).length,
