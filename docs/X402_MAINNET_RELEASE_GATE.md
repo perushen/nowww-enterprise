@@ -25,3 +25,9 @@ This branch establishes a non-activating production preflight module and tests. 
 - Engineering preflight: prepared but unexecuted tests.
 - Real-money payments: BLOCKED.
 - Production: unchanged.
+
+## Read-only RPC receipt inspection increment (25 October)
+
+`lib/x402-mainnet-rpc.ts` now performs a read-only RPC inspection using a server-pinned HTTPS Base endpoint (no retries). It checks the actual transaction receipt, Base chain id, USDC Transfer event and matching AuthorizationUsed event from the configured USDC token contract, transaction status and confirmation count. Any missing RPC, ambiguous transfer, mismatch or RPC failure produces UNKNOWN/REJECTED rather than authorizing a new transfer. Only a durable server-side owner-scoped intent may be passed to this helper; the module is not exposed as a public client-controlled endpoint.
+
+This is **not** a live checkout. There is no production payment intent DB schema, no verified production recipient, no rate/quote service, no facilitator production settle call and no ledger write. `mayPostMainnetPaymentToLedger()` remains hard-coded false. The new tests have not been executed with an application runner in this session. This branch extends draft PR #58; production and testnet processing remain unchanged.
