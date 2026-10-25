@@ -104,7 +104,7 @@ export async function prepareMainnetCheckout(bookingId: string, userId: string, 
     const nonce = `0x${randomBytes(32).toString("hex")}`;
     const expiresAt = new Date(Math.min(Date.now() + 45_000, Date.parse(quote.expiresAt)));
     const timeout = Math.floor((expiresAt.getTime() - Date.now()) / 1000);
-    if (timeout < 10) throw new MainnetCheckoutError("Payment quote expired before checkout.");
+    if (timeout < 25) throw new MainnetCheckoutError("Independent USDC quote has too little signing time remaining. Refresh before approving a transfer.");
     const requirements: PaymentRequirements = {
       scheme: "exact", network: X402_MAINNET_NETWORK, amount: frozen.amountAtomic,
       asset: X402_MAINNET_USDC, payTo: receiver, maxTimeoutSeconds: timeout,
