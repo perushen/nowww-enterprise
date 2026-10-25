@@ -83,6 +83,9 @@ export function paidInTestMode(booking: {
   if (booking.paymentProvider === "demo") return true;
   // This provider is constrained by schema and adapter to Base Sepolia test tokens.
   if (booking.paymentProvider === "x402") return true;
+  // Mainnet USDC is a real customer charge. A stale pre-checkout testMode
+  // flag must never hide real merchant/driver liabilities or suppress rewards.
+  if (booking.paymentProvider === "x402-mainnet") return false;
   const attemptMode = booking.paystackAttempt?.mode;
   if (attemptMode === "test") return true;
   if (attemptMode === "live" && booking.paymentProvider === "paystack") return false;
