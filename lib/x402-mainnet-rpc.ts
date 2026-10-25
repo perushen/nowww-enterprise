@@ -43,7 +43,12 @@ export async function inspectBaseUSDCReceipt(
       client.getBlockNumber(),
       client.getChainId(),
     ]);
-    if (chainId !== 8453 || !receipt.blockHash || receipt.blockNumber > head) return { result: "UNKNOWN", reason: "Base RPC or block state is inconsistent." };
+    if (chainId !== 8453 || !receipt.blockHash || receipt.blockNumber > head ||
+        !same(receipt.transactionHash, hash)) return { result: "UNKNOWN", reason: "Base RPC or transaction identity is inconsistent." };
+    // Reorg check: a successful receipt must still belong to the canonical
+    // block at that height, otherwise the transaction is not yet final.
+    const canonicalBlock = await client.getBlock({ blockNumber: receipt.blockNumber });
+    if (!same(canonicalBlock.hash, receipt.blockHash)) return { result: "UNKNOWN", reason: "Receipt block was reorganized; preserve the original payment." };
     const transfers: { from: string; to: string; value: bigint }[] = [];
     const auths: { authorizer: string; nonce: string }[] = [];
     for (const log of receipt.logs) {
