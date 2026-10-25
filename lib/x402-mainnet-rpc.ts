@@ -49,21 +49,26 @@ export async function inspectBaseUSDCReceipt(
     // block at that height, otherwise the transaction is not yet final.
     const canonicalBlock = await client.getBlock({ blockNumber: receipt.blockNumber });
     if (!same(canonicalBlock.hash, receipt.blockHash)) return { result: "UNKNOWN", reason: "Receipt block was reorganized; preserve the original payment." };
-    const transfers: { from: string; to: string; value: bigint }[] = [];
-    const auths: { authorizer: string; nonce: string }[] = [];
-    for (const log of receipt.logs) {
+    const transfers: { from: string; to: string; value: bigint; position: number }[] = [];
+    const auths: { authorizer: string; nonce: string; position: number }[] = [];
+    for (const [position, log] of receipt.logs.entries()) {
       if (!same(log.address, intent.token)) continue;
       try {
         const event = decodeEventLog({ abi: [TRANSFER, AUTH_USED], data: log.data, topics: log.topics });
-        if (event.eventName === "Transfer") transfers.push(event.args);
-        if (event.eventName === "AuthorizationUsed") auths.push(event.args);
+        if (event.eventName === "Transfer") transfers.push({ ...event.args, position });
+        if (event.eventName === "AuthorizationUsed") auths.push({ ...event.args, position });
       } catch { /* Other USDC events are irrelevant. */ }
     }
-    const matches = transfers.filter(t => same(t.from, intent.payer) && same(t.to, intent.recipient) && t.value === intent.amountAtomic);
-    const used = auths.some(a => same(a.authorizer, intent.payer) && same(a.nonce, intent.authorizationNonce));
-    // A single tx can contain unrelated transfers; require one unique match
-    // and the authorization-used event from the trusted USDC contract.
-    if (matches.length !== 1 || !used) return { result: "REJECTED", reason: "USDC transfer or authorization did not match the saved intent." };
+    const matches = transfers.filter(t => same(t.from, intent.payer) &&
+      same(t.to, intent.recipient) && t.value === intent.amountAtomic);
+    const used = auths.filter(a => same(a.authorizer, intent.payer) &&
+      same(a.nonce, intent.authorizationNonce));
+    // Circle USDC's EIP-3009 emits AuthorizationUsed immediately before the
+    // corresponding Transfer. Avoid pairing a different transfer and nonce
+    // merely because they happened somewhere within the same bundled tx.
+    const paired = matches.length === 1 && used.length === 1 &&
+      matches[0].position === used[0].position + 1;
+    if (!paired) return { result: "REJECTED", reason: "USDC transfer and authorization are not a unique paired settlement." };
     const evidence: MainnetTransferEvidence = {
       chainId, transactionHash: receipt.transactionHash,
       blockHash: receipt.blockHash, blockNumber: receipt.blockNumber,
