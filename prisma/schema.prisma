@@ -1138,6 +1138,11 @@ model X402MainnetFiatCoverage {
   evidenceSha256 String
   verifiedBy String
   verifiedAt DateTime @default(now())
+  approvedBy String?
+  approvedAt DateTime?
+  revokedBy String?
+  revokedAt DateTime?
+  revocationReason String?
   source String
   createdAt DateTime @default(now())
 
