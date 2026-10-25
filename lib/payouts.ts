@@ -83,7 +83,7 @@ export function mainnetZarPayoutFunded(booking: {
   const i = booking.x402MainnetIntent;
   const f = i?.fiatCoverage;
   return Boolean(
-    i?.status === "PAID" && Number.isSafeInteger(i?.amountCents) &&
+    i?.status === "PAID" && typeof i.amountCents === "number" && Number.isSafeInteger(i.amountCents) &&
     f && f.coveredCents === i.amountCents && f.approvedAt &&
     !f.revokedAt && f.verifiedBy && f.approvedBy &&
     f.verifiedBy !== f.approvedBy
