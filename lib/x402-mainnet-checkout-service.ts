@@ -11,7 +11,7 @@ import { freezeNowwwTreasuryTerms } from "@/lib/x402-mainnet-treasury";
 import { fetchApprovedTreasuryQuote } from "@/lib/x402-mainnet-fx-reference";
 import { inspectX402MainnetReadiness, X402_MAINNET_NETWORK, X402_MAINNET_USDC } from "@/lib/x402-mainnet-readiness";
 import { validateMainnetAuthorization, type MainnetAuthorization } from "@/lib/x402-mainnet-authorization";
-import { inspectBaseUSDCReceipt } from "@/lib/x402-mainnet-rpc";
+import { findOriginalBaseUSDCSettlementByNonce, inspectBaseUSDCReceipt } from "@/lib/x402-mainnet-rpc";
 import {
   facilitatorSettings, assertSupportedProductionRail, settleProductionAuthorization,
 } from "@/lib/x402-mainnet-facilitator";
@@ -280,4 +280,45 @@ export async function reconcileMainnetTransaction(intentId: string, transaction:
   await markBookingPaid({ bookingId: i.bookingId, mode: "x402-mainnet", provider: "x402-mainnet",
     chargedCents: i.amountCents, x402MainnetSettlement: { intentId, transaction } });
   return true;
+}
+
+/**
+ * Operator-controlled recovery of a confirmed USDC transfer whose facilitator
+ * response was lost before we obtained a transaction hash. Only look for the
+ * original payer/nonce and exact amount in official token events.
+ * If the evidence is missing/uncertain, no payment status is promoted.
+ */
+export async function recoverMainnetSettlementWithoutHash(intentId: string): Promise<boolean> {
+  const intent = await prisma.x402MainnetIntent.findUnique({ where: { id: intentId } });
+  if (!intent || !["UNKNOWN", "SETTLING"].includes(intent.status) ||
+      intent.transaction || !intent.proofDigest || !intent.payer) return false;
+  const original = {
+    bookingId: intent.bookingId, amountAtomic: BigInt(intent.amountAtomic),
+    payer: intent.payer, recipient: intent.receiver,
+    chainId: 8453 as const, token: X402_MAINNET_USDC,
+    authorizationNonce: intent.nonce,
+  };
+  const result = await findOriginalBaseUSDCSettlementByNonce(
+    original, process.env.NOWWW_X402_MAINNET_RPC_URL || "",
+  );
+  if (result.result !== "MATCHED") return false;
+  await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "X402MainnetIntent" WHERE "id" = ${intentId} FOR UPDATE`;
+    const locked = await tx.x402MainnetIntent.findUnique({ where: { id: intentId } });
+    if (!locked || !["UNKNOWN", "SETTLING"].includes(locked.status) ||
+        locked.transaction || locked.payer !== intent.payer ||
+        locked.proofDigest !== intent.proofDigest || locked.nonce !== intent.nonce)
+      throw new MainnetCheckoutError("The original payment changed during chain recovery.");
+    await tx.x402MainnetIntent.update({
+      where: { id: intentId },
+      data: { status: "UNKNOWN", transaction: result.transactionHash },
+    });
+    await tx.x402MainnetEvent.create({
+      data: { intentId, eventKey: "mainnet:nonce-recovered:" + intentId,
+        fromState: locked.status, toState: "UNKNOWN", actor: "RECONCILIATION",
+        evidence: { transaction: result.transactionHash, source: "Base USDC AuthorizationUsed" },
+      },
+    });
+  }, { maxWait: 10_000, timeout: 15_000 });
+  return reconcileMainnetTransaction(intentId, result.transactionHash);
 }
