@@ -32,6 +32,6 @@ jobs:
         run: npm run typecheck
       - name: Validate x402 isolation and wallet tests
         run: |
-          node --import tsx --test             tests/x402-mainnet-readiness.mts             tests/x402-mainnet-reconciliation.mts             tests/x402-mainnet-rpc.mts             tests/x402-mainnet-lifecycle.mts             tests/x402-mainnet-authorization.mts             tests/x402-mainnet-treasury.mts             tests/x402-mainnet-wallet-attestation.mts             tests/x402-mainnet-facilitator.mts
+          node --import tsx --test             tests/x402-mainnet-readiness.mts             tests/x402-mainnet-reconciliation.mts             tests/x402-mainnet-rpc.mts             tests/x402-mainnet-lifecycle.mts             tests/x402-mainnet-authorization.mts             tests/x402-mainnet-treasury.mts             tests/x402-mainnet-wallet-attestation.mts             tests/x402-mainnet-facilitator.mts tests/x402-mainnet-merchant-report.mts tests/pay-test-mode-payouts.mts
       - name: Build no-secrets candidate
         run: npm run build
