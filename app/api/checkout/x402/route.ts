@@ -16,6 +16,8 @@ export async function GET(req: Request) {
   try {
     const identity = await resolveIdentity(req);
     if (!identity) return json({ error: "Unauthorized" }, 401);
+    const limited = await enforceShared(req, "checkout", identity.userId, "Too many payment status checks. Retry shortly without sending another payment.");
+    if (limited) { limited.headers.set("Cache-Control", "private, no-store"); return limited; }
     const bookingId = requireId({ bookingId: new URL(req.url).searchParams.get("bookingId") }, "bookingId", "bookingId");
     return json(await getX402Payment(bookingId, identity.userId));
   } catch (error) { return failure(error); }
