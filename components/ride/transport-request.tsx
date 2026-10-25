@@ -234,7 +234,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
     {login&&<Link onClick={saveRoute} className="text-link" href={`/auth/sign-in?next=${service==="RIDE"?"/ride":"/delivery"}`}>Sign in to continue</Link>}
     {bookingId&&<Link className="text-link" href={`/track/${bookingId}`}>View your request and payment status</Link>}
    </div></section>
-   <aside>
+   <aside className="order-first min-w-0 lg:order-last">
     <fieldset disabled={busy} className="flex flex-wrap gap-3 mb-3 text-sm"><legend className="text-muted mb-2">Adjust an address pin (optional)</legend><button type="button" className="action-secondary" disabled={pickup.trim().length<3} aria-pressed={pinTarget==="pickup"} onClick={()=>setPinTarget(pinTarget==="pickup"?null:"pickup")}>Pin pickup</button><button type="button" className="action-secondary" disabled={destination.trim().length<3} aria-pressed={pinTarget==="destination"} onClick={()=>setPinTarget(pinTarget==="destination"?null:"destination")}>Pin destination</button></fieldset>
     {pinTarget&&<p className="text-sm text-muted mb-3">Click the map or move it and use its centre to confirm the {pinTarget} pin. Keep the written address and landmark accurate.</p>}
     <LiveMap pickup={from||undefined} dropoff={to||undefined} routeCoords={review?.quote.route.geometry.coordinates} height={460} onPin={pinTarget&&!busy?point=>{const address=(pinTarget==="pickup"?pickup:destination).trim();if(address.length<3)return;const place={...point,address};if(pinTarget==="pickup")setFrom(place);else setTo(place);resetRoute();setPinNotice(`Your ${pinTarget} pin is selected. Review the address, landmark and new fare before confirming.`);setPinTarget(null);}:undefined}/>
