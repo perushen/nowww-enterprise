@@ -43,7 +43,7 @@ export async function fetchIndependentUsdcZarReference(now = new Date()): Promis
     const quote: TreasuryQuote = {
       source: "CoinGecko usd-coin/ZAR indicative reference",
       observedAt: new Date(observedAtMs).toISOString(),
-      expiresAt: new Date(Math.min(observedAtMs + 60_000, now.getTime() + 15_000)).toISOString(),
+      expiresAt: new Date(observedAtMs + 60_000).toISOString(),
       atomicNumerator: "1000000000000",
       zarCentDenominator: String(scaledZar),
       // A market reference does NOT establish an approved executable FX rate.
