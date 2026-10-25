@@ -60,6 +60,37 @@ export type Owed = {
 const NOT_YET_PAYABLE = ["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "CANCELLED"] as const;
 
 /**
+ * Real USDC establishes an economic obligation, NOT spendable ZAR.
+ * A separate full-value, two-person-approved, unrevoked liquidity attestation
+ * is required before a Base USDC merchant/driver allocation is payable.
+ * Missing intent/coverage records are a hold, never implicit approval.
+ */
+export function mainnetZarPayoutFunded(booking: {
+  paymentProvider?: string | null;
+  x402MainnetIntent?: {
+    status?: string;
+    amountCents?: number;
+    fiatCoverage?: {
+      coveredCents?: number;
+      verifiedBy?: string;
+      approvedBy?: string | null;
+      approvedAt?: Date | null;
+      revokedAt?: Date | null;
+    } | null;
+  } | null;
+}): boolean {
+  if (booking.paymentProvider !== "x402-mainnet") return true;
+  const i = booking.x402MainnetIntent;
+  const f = i?.fiatCoverage;
+  return Boolean(
+    i?.status === "PAID" && Number.isSafeInteger(i?.amountCents) &&
+    f && f.coveredCents === i.amountCents && f.approvedAt &&
+    !f.revokedAt && f.verifiedBy && f.approvedBy &&
+    f.verifiedBy !== f.approvedBy
+  );
+}
+
+/**
  * Whether a booking's money was never real: a demo settlement, a Paystack test
  * key, or an order quoted in test mode.
  *
@@ -109,6 +140,15 @@ async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: str
         select: {
           status: true, paymentProvider: true, aiAgentLog: true,
           paystackAttempt: { select: { mode: true } },
+          x402MainnetIntent: {
+            select: {
+              status: true, amountCents: true,
+              fiatCoverage: { select: {
+                coveredCents: true, verifiedBy: true, approvedBy: true,
+                approvedAt: true, revokedAt: true,
+              } },
+            },
+          },
         },
       },
     },
@@ -123,7 +163,9 @@ async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: str
     if (paidInTestMode(entry.booking)) continue;
     total += entry.amountCents;
     currency = entry.currency;
-    if ((NOT_YET_PAYABLE as readonly string[]).includes(entry.booking.status)) unsettled += entry.amountCents;
+    if ((NOT_YET_PAYABLE as readonly string[]).includes(entry.booking.status) ||
+        !mainnetZarPayoutFunded(entry.booking))
+      unsettled += entry.amountCents;
   }
   // Negated: owed out is negative in the ledger, and a balance is quoted positive.
   return { totalCents: -total, unsettledCents: -unsettled, currency };
