@@ -29,6 +29,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
  const [now,setNow]=useState(()=>Date.now());
  const [pinTarget,setPinTarget]=useState<"pickup"|"destination"|null>(null);
  const [pinNotice,setPinNotice]=useState("");
+ const [routeDetailsOpen,setRouteDetailsOpen]=useState(false);
  const [product,setProduct]=useState("go"),[review,setReview]=useState<{quote:TransportQuote;token:string}|null>(null);
  /**
   * What each tier costs on the route that was measured.
@@ -207,8 +208,8 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
      </div>
      </div>
     </fieldset>
-    {service==="RIDE"?<><details className="rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">Pickup landmark or directions (optional)</summary><label className="block text-sm text-muted"><span className="sr-only">Pickup landmark or directions (optional)</span><textarea className="input-field mt-2" maxLength={500} disabled={busy} value={pickupInstructions} onChange={e=>{setPickupInstructions(e.target.value);reset();}} placeholder="For example, wait at the clinic entrance"/></label></details>
-    <details className="rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">Destination directions (optional)</summary><label className="block text-sm text-muted"><span className="sr-only">Destination directions (optional)</span><textarea className="input-field mt-2" maxLength={500} disabled={busy} value={dropoffInstructions} onChange={e=>{setDropoffInstructions(e.target.value);reset();}}/></label></details></>:<ParcelFields value={parcelDraft} policy={parcelPolicy} disabled={busy} onChange={next=>{setParcelDraft(next);reset();}}/>}
+    {service==="RIDE"?<><button type="button" className="action-secondary w-full" aria-expanded={routeDetailsOpen} aria-controls="ride-route-details" onClick={()=>setRouteDetailsOpen(value=>!value)}>{routeDetailsOpen?"Hide pickup and destination notes":"Add pickup landmark or destination notes (optional)"}</button><div id="ride-route-details" hidden={!routeDetailsOpen} className="space-y-3"><details className="rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">Pickup landmark or directions (optional)</summary><label className="block text-sm text-muted"><span className="sr-only">Pickup landmark or directions (optional)</span><textarea className="input-field mt-2" maxLength={500} disabled={busy} value={pickupInstructions} onChange={e=>{setPickupInstructions(e.target.value);reset();}} placeholder="For example, wait at the clinic entrance"/></label></details>
+    <details className="rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">Destination directions (optional)</summary><label className="block text-sm text-muted"><span className="sr-only">Destination directions (optional)</span><textarea className="input-field mt-2" maxLength={500} disabled={busy} value={dropoffInstructions} onChange={e=>{setDropoffInstructions(e.target.value);reset();}}/></label></details></div></>:<ParcelFields value={parcelDraft} policy={parcelPolicy} disabled={busy} onChange={next=>{setParcelDraft(next);reset();}}/>}
 
     {service==="RIDE"&&<div className="space-y-2">
      <p className="text-sm text-muted">Ride option</p>
