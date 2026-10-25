@@ -1,7 +1,7 @@
 # NOWWW x402 Mainnet — Candidate status (25 October 2026)
 
 ## Executive release decision
-**NO-GO for production charging.** This document records verified source and platform evidence. No wallet signature, real-money transfer, real facilitator account authorisation, Postgres migration validation, or end-to-end settlement acceptance is claimed. This development branch is separate from production. The mainnet readiness module deliberately returns `ready: false` even if all flags were set.
+**NO-GO for production charging.** This document records verified source and platform evidence. No wallet signature, real-money transfer, real facilitator account authorisation, full production-equivalent build or end-to-end settlement acceptance is claimed. This development branch is separate from production. The mainnet readiness module deliberately returns `ready: false` even if all flags were set.
 
 ## Exact development references
 - Private repository: `perushen/nowww-enterprise`
@@ -10,6 +10,18 @@
 - Previous Vercel preview `dpl_9qTwjDPU9oHi7T7NBca1BXVCBLHa` on commit `86780bee`: **ERROR**; Next.js compilation succeeded but TypeScript rejected a malformed facilitator unit test lacking required `PaymentRequirements.extra`. The test fixture has since been corrected in a later commit.
 - New Vercel deployment request returned HTTP **402**, `api-deployments-free-per-day`, daily deployment quota exceeded (>100). No passing candidate build on the latest branch.
 - GitHub workflow `x402 Mainnet Candidate Checks` was inspected with the signed-in GitHub browser and fails **before jobs start**: GitHub billing/spending limit. Thus no CI tests have been executed for this branch.
+
+
+## Executed isolated validation (25 October 2026)
+These checks **actually ran** through Vercel's disposable Sandbox environment, separate from NOWWW production:
+- Core x402 tests **26/26 PASS** after fixing canonical zero and missing-RPC classification.
+- Expanded x402 + merchant payout test selection **33/33 PASS** (Node 24 sandbox; actual selected repository source, not mocked assistant arithmetic; test clients explicitly stubbed where intended).
+- Prisma **7.8.0 generated a client successfully** for the actual repository schema.
+- Core x402 module TypeScript `tsc --noEmit` **PASS**, using an isolated include list. **This is not the full Next.js TypeScript build.**
+- Disposable PostgreSQL **18.6:** full repository `prisma migrate deploy` **PASS** after identifying an actual migration order bug: fiat coverage was created before its referenced mainnet intent. The draft migration was renamed to `20261025_x402_mainnet_treasury_fiat_coverage`, after intent lifecycle.
+- Disposable SQL smoke test `tests/integration/x402-mainnet-postgres-smoke.sql` **PASS** against migrated database, with transaction **ROLLBACK**. Verified RLS is enabled, event updates denied, unproved SETTLED rejected, incorrect charge/credit sum rejected, same-person funding approval rejected, valid second approval accepted, immutable funding evidence enforced and revocation cannot be undone.
+- These are **isolated candidate tests only**. GitHub Actions is still unable to schedule jobs due to account billing; Vercel new deployment API still limited by daily quota. Full Next.js build, real merchant/driver transactional E2E, refund and production provider reconciliation remain unverified.
+- No actual USDC payment, chain settlement, fiat funding, merchant disbursement, refund or wallet ownership signature occurred during these tests.
 
 ## Architecture, safety and accounting now implemented in draft
 1. Live x402 v2 `upfront` client uses locally validated EIP-3009 signature and a single facilitator `/settle` attempt; follows x402 spec by *not* invoking `/verify` in the upfront settlement flow.
