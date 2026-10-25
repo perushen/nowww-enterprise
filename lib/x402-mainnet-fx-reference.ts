@@ -1,5 +1,5 @@
 import "server-only";
-import { freezeNowwwTreasuryTerms, type TreasuryQuote } from "@/lib/x402-mainnet-treasury";
+import { type TreasuryQuote } from "@/lib/x402-mainnet-treasury";
 
 /**
  * Obtain an independent market reference for Base USDC/ZAR.
@@ -44,7 +44,7 @@ export async function fetchIndependentUsdcZarReference(now = new Date()): Promis
       source: "CoinGecko usd-coin/ZAR indicative reference",
       observedAt: new Date(observedAtMs).toISOString(),
       expiresAt: new Date(Math.min(observedAtMs + 60_000, now.getTime() + 15_000)).toISOString(),
-      atomicNumerator: "100000000000000",
+      atomicNumerator: "1000000000000",
       zarCentDenominator: String(scaledZar),
       // A market reference does NOT establish an approved executable FX rate.
       feedVerified: false,
