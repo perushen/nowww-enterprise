@@ -25,6 +25,7 @@ const quotedInTest = { status: "COMPLETED", paymentProvider: "stripe", aiAgentLo
 const unknown = { status: "COMPLETED", paymentProvider: null, aiAgentLog: null, paystackAttempt: null };
 
 let ledger: Row[] = [];
+let payouts: Row[] = [];
 let bookings: Row[] = [];
 let rewardWrites: Row[] = [];
 
@@ -35,7 +36,7 @@ Object.assign(globalThis, {
         structuredClone(ledger.filter((e) => e.account === where.account &&
           (!where.vendorId || e.vendorId === where.vendorId) && (!where.driverId || e.driverId === where.driverId))),
     },
-    payout: { findMany: async () => [] },
+    payout: { findMany: async ({ where }: { where: Row }) => structuredClone(payouts.filter(p => p.status === where.status && (!where.vendorId || p.vendorId === where.vendorId) && (!where.driverId || p.driverId === where.driverId))) },
     booking: {
       findUnique: async ({ where }: { where: Row }) => structuredClone(bookings.find((b) => b.id === where.id) ?? null),
       count: async () => 0,
@@ -96,6 +97,34 @@ test("a cancelled test order is not held as unsettled either", async () => {
   // `=== 0` rather than strictEqual: an empty sum negated is -0, which is zero.
   assert.ok(merchant.unsettledCents === 0, `unsettled ${merchant.unsettledCents}`);
   assert.equal(merchant.readyCents, 5_000);
+});
+
+test("Base USDC merchant liability respects completion, payout confirmation, pending transfers and cancellation", async () => {
+  payouts = [];
+  ledger = [entry("MERCHANT", -12_500, { ...mainnet, status: "PENDING" })];
+  let balance = await owedToMerchant("ven1");
+  assert.equal(balance.owedCents, 12_500);
+  assert.equal(balance.unsettledCents, 12_500);
+  assert.equal(balance.readyCents, 0, "no merchant disbursement before delivery");
+
+  ledger = [entry("MERCHANT", -12_500, { ...mainnet, status: "COMPLETED" })];
+  payouts = [
+    { status: "RECORDED", vendorId: "ven1", amountCents: 3_000 },
+    { status: "PENDING", vendorId: "ven1", amountCents: 2_000 },
+  ];
+  balance = await owedToMerchant("ven1");
+  assert.equal(balance.owedCents, 9_500, "confirmed payout reduces liability");
+  assert.equal(balance.inFlightCents, 2_000, "unconfirmed transfer is not yet paid");
+  assert.equal(balance.readyCents, 7_500, "never offer the pending transfer twice");
+
+  payouts = [];
+  ledger = [
+    entry("MERCHANT", -12_500, { ...mainnet, status: "CANCELLED" }),
+    entry("MERCHANT", 12_500, { ...mainnet, status: "CANCELLED" }),
+  ];
+  balance = await owedToMerchant("ven1");
+  assert.equal(balance.owedCents, 0, "confirmed refund reverses merchant liability");
+  assert.equal(balance.readyCents, 0);
 });
 
 function order(id: string, mode: Row): Row {
