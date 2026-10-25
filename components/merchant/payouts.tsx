@@ -33,11 +33,11 @@ export function MerchantPayouts() {
         <>
           <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             <div><dt className="text-muted">Ready to pay you</dt><dd className="text-lg font-semibold text-primary">{rand(Math.max(0, data.balance.readyCents))}</dd></div>
-            <div><dt className="text-muted">From orders still in progress</dt><dd className="text-lg font-semibold">{rand(data.balance.unsettledCents)}</dd></div>
+            <div><dt className="text-muted">Held pending release</dt><dd className="text-lg font-semibold">{rand(data.balance.unsettledCents)}</dd></div>
             <div><dt className="text-muted">On its way to your bank</dt><dd className="text-lg font-semibold">{rand(data.balance.inFlightCents)}</dd></div>
             <div><dt className="text-muted">Paid to you so far</dt><dd className="text-lg font-semibold">{rand(data.balance.paidCents)}</dd></div>
           </dl>
-          <p className="mt-2 text-xs text-muted">For your goods on completed orders, from NOWWW&apos;s own books. Money from an order in progress becomes ready once it is delivered or collected.</p>
+          <p className="mt-2 text-xs text-muted">For your goods on completed orders, from NOWWW&apos;s own books. Funds may be held while an order is in progress, a refund is unresolved, or an onchain USDC payment still requires separately approved ZAR treasury funding. Held balances are not available for payout.</p>
           {data.recent.length > 0 && (
             <ul className="mt-3 divide-y divide-border text-sm">
               {data.recent.map((p) => (
