@@ -17,6 +17,7 @@ const requirements = {
   asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
   payTo: "0x1111111111111111111111111111111111111111",
   maxTimeoutSeconds: 45,
+  extra: { name: "USD Coin", version: "2", assetTransferMethod: "eip3009", paymentFlow: "upfront" },
 };
 const payment = { payload: {
   x402Version: 2,
