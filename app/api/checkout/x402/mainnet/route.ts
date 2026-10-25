@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { enforceShared } from "@/lib/rate-limit-store";
 import {
-  getMainnetCheckout, prepareMainnetCheckout, submitMainnetCheckout, MainnetCheckoutError,
+  getMainnetCheckout, prepareMainnetCheckout, submitMainnetCheckout, getVerifiedMainnetResponse, MainnetCheckoutError,
 } from "@/lib/x402-mainnet-checkout-service";
 
 export const runtime = "nodejs";
@@ -56,6 +56,14 @@ export async function POST(req: Request) {
     const headers: Record<string, string> = {};
     if (!proof && result.attempt?.status === "PREPARED" && result.attempt.required)
       headers["PAYMENT-REQUIRED"] = Buffer.from(JSON.stringify(result.attempt.required)).toString("base64");
-    return json(result, !proof && result.attempt?.status === "PREPARED" ? 402 : 200, headers);
+    const state = result.attempt?.status;
+    if (proof && state === "PAID") {
+      const settled = await getVerifiedMainnetResponse(bookingId, identity.userId);
+      if (!settled) return json({ error: "Original payment receipt and booking are not yet reconciled. Do not pay again." }, 202);
+      headers["PAYMENT-RESPONSE"] = Buffer.from(JSON.stringify(settled)).toString("base64");
+    }
+    const status = !proof && state === "PREPARED" ? 402 :
+      state === "VERIFYING" || state === "SETTLING" || state === "UNKNOWN" || state === "SETTLED" ? 202 : 200;
+    return json(result, status, headers);
   } catch (e) { return fail(e); }
 }
