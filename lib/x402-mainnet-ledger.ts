@@ -52,13 +52,12 @@ export async function assertMainnetSettlementForLedger(
     },
     update: { status: "PROCESSED", processedAt: new Date() },
   });
-  await tx.x402MainnetEvent.upsert({
-    where: { eventKey: `mainnet:accounting:${intent.id}` },
-    create: {
+  const priorEvent = await tx.x402MainnetEvent.findUnique({ where: { eventKey: `mainnet:accounting:${intent.id}` } });
+  if (!priorEvent) await tx.x402MainnetEvent.create({
+    data: {
       intentId: intent.id, eventKey: `mainnet:accounting:${intent.id}`,
       fromState: "SETTLED", toState: "PAID", actor: "SYSTEM",
       evidence: { transaction: evidence.transaction },
     },
-    update: {},
   });
 }
