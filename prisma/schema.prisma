@@ -1102,6 +1102,7 @@ model X402MainnetIntent {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   events X402MainnetEvent[]
+  fiatCoverage X402MainnetFiatCoverage?
 
   @@index([status, updatedAt])
   @@index([userId, createdAt])
@@ -1120,6 +1121,27 @@ model X402MainnetEvent {
   createdAt DateTime @default(now())
 
   @@index([intentId, createdAt])
+}
+
+
+/// Operator-attested ZAR liquidity covering the customer's settled USDC.
+/// Receipt of USDC alone does not create spendable ZAR in NOWWW's bank.
+/// This record does not transfer funds and must be backed by independently
+/// checked bank/offramp or treasury funding evidence.
+model X402MainnetFiatCoverage {
+  id String @id @default(cuid())
+  intentId String @unique
+  intent X402MainnetIntent @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  coveredCents Int
+  currency String @default("ZAR")
+  fundingReference String @unique
+  evidenceSha256 String
+  verifiedBy String
+  verifiedAt DateTime @default(now())
+  source String
+  createdAt DateTime @default(now())
+
+  @@index([verifiedBy, verifiedAt])
 }
 
 model X402Attempt {
