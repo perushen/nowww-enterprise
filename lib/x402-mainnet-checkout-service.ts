@@ -13,8 +13,7 @@ import { inspectX402MainnetReadiness, X402_MAINNET_NETWORK, X402_MAINNET_USDC } 
 import { validateMainnetAuthorization, type MainnetAuthorization } from "@/lib/x402-mainnet-authorization";
 import { inspectBaseUSDCReceipt } from "@/lib/x402-mainnet-rpc";
 import {
-  facilitatorSettings, assertSupportedProductionRail, verifyProductionAuthorization,
-  settleProductionAuthorization,
+  facilitatorSettings, assertSupportedProductionRail, settleProductionAuthorization,
 } from "@/lib/x402-mainnet-facilitator";
 import { recordMainnetLifecycleEvent } from "@/lib/x402-mainnet-persistence";
 import { assertTreasuryWalletAttestation } from "@/lib/x402-mainnet-wallet-attestation";
@@ -194,16 +193,20 @@ export async function submitMainnetCheckout(bookingId: string, userId: string, p
     });
   });
   const x = { payload, requirements: terms.requirements as PaymentRequirements };
+  // x402 v2 "upfront" commits via settle -> resource. A separate
+  // facilitator /verify call is NOT part of this flow. Wallet signature and
+  // the immutable EIP-3009 intent have already been checked locally.
+  // Preserve UNKNOWN after any uncertain external call; never replay a
+  // signed transfer because a network response was lost.
   try {
     await assertSupportedProductionRail(config);
-    await verifyProductionAuthorization(config, x, payer);
   } catch {
     await recordMainnetLifecycleEvent({
-      intentId: intent.id, eventKey: "mainnet:verify-unknown:" + intent.id,
+      intentId: intent.id, eventKey: "mainnet:capabilities-unknown:" + intent.id,
       expectedState: "VERIFYING", nextState: "UNKNOWN", source: "verification",
       confirmedReceipt: false, actor: "SYSTEM",
     });
-    throw new MainnetCheckoutError("Verification uncertain. Reconcile the original attempt before taking another payment.", 503);
+    throw new MainnetCheckoutError("Facilitator capabilities unavailable. Reconcile the original signed attempt.", 503);
   }
   await recordMainnetLifecycleEvent({
     intentId: intent.id, eventKey: "mainnet:settling:" + intent.id,
