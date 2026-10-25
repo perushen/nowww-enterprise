@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/auth/admin";
 import { enforceShared } from "@/lib/rate-limit-store";
-import { reconcileMainnetTransaction } from "@/lib/x402-mainnet-checkout-service";
+import { reconcileMainnetTransaction, recoverMainnetSettlementWithoutHash } from "@/lib/x402-mainnet-checkout-service";
 import { reconcileNowwwTreasuryLedger } from "@/lib/x402-mainnet-merchant-report";
 
 export const runtime = "nodejs";
@@ -75,6 +75,23 @@ export async function POST(req: Request) {
     where:{id:body.intentId},select:{id:true,status:true,transaction:true,bookingId:true},
   });
   if(!intent)return respond({error:"Original payment not found."},404);
+  if (!intent.transaction && ["UNKNOWN","SETTLING"].includes(intent.status)) {
+    try {
+      const confirmed = await recoverMainnetSettlementWithoutHash(intent.id);
+      const refreshed = await prisma.x402MainnetIntent.findUnique({
+        where: { id: intent.id }, select: { status: true, transaction: true },
+      });
+      return respond({
+        intentId: intent.id, confirmed, status: refreshed?.status ?? "UNKNOWN",
+        transaction: refreshed?.transaction ?? null,
+        message: confirmed ? "Original Base USDC authorization and ledger verified." :
+          "No independently verified original nonce transaction found. Do not retry payment.",
+      });
+    } catch {
+      return respond({intentId:intent.id,
+        message:"Original nonce recovery remains uncertain. Do not ask the buyer to pay again."},503);
+    }
+  }
   if (!intent.transaction || !["UNKNOWN","SETTLED","PAID"].includes(intent.status))
     return respond({intentId:intent.id,status:intent.status,
       message:"No independently reconcilable transaction hash saved. Manual provider investigation required."},409);
