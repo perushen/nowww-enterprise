@@ -11,7 +11,21 @@ permissions:
 jobs:
   x402-candidate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nowww
+          POSTGRES_PASSWORD: nowww
+          POSTGRES_DB: nowww
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nowww -d nowww"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://nowww:nowww@localhost:5432/nowww
@@ -28,6 +42,12 @@ jobs:
         run: npm ci
       - name: Generate Prisma client
         run: npx prisma generate
+      - name: Migrate isolated PostgreSQL
+        run: npx prisma migrate deploy
+      - name: Validate money protection constraints and audit triggers
+        env:
+          PGPASSWORD: nowww
+        run: psql -X -h localhost -U nowww -d nowww -v ON_ERROR_STOP=1 -f tests/integration/x402-mainnet-postgres-smoke.sql
       - name: Typecheck
         run: npm run typecheck
       - name: Validate x402 isolation and wallet tests
