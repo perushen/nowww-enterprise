@@ -49,7 +49,7 @@ export async function getMainnetCheckout(bookingId: string, userId: string) {
     bookingId, bookingStatus: booking.paymentStatus, provider: booking.paymentProvider,
     available: inspectX402MainnetReadiness().ready,
     attempt: intent ? {
-      id: intent.id, status: intent.status, amountCents: intent.amountCents,
+      id: intent.id, status: intent.status, amountCents: intent.amountCents, nonce: intent.nonce,
       amountAtomic: intent.amountAtomic, receiver: intent.receiver,
       network: intent.network, asset: intent.asset, expiresAt: intent.expiresAt.toISOString(),
       transaction: intent.transaction,
