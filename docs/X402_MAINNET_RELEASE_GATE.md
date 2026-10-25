@@ -25,3 +25,31 @@ This branch establishes a non-activating production preflight module and tests. 
 - Engineering preflight: prepared but unexecuted tests.
 - Real-money payments: BLOCKED.
 - Production: unchanged.
+
+## Read-only RPC receipt inspection increment (25 October)
+
+`lib/x402-mainnet-rpc.ts` now performs a read-only RPC inspection using a server-pinned HTTPS Base endpoint (no retries). It checks the actual transaction receipt, Base chain id, USDC Transfer event and matching AuthorizationUsed event from the configured USDC token contract, transaction status and confirmation count. Any missing RPC, ambiguous transfer, mismatch or RPC failure produces UNKNOWN/REJECTED rather than authorizing a new transfer. Only a durable server-side owner-scoped intent may be passed to this helper; the module is not exposed as a public client-controlled endpoint.
+
+This is **not** a live checkout. There is no production payment intent DB schema, no verified production recipient, no rate/quote service, no facilitator production settle call and no ledger write. `mayPostMainnetPaymentToLedger()` remains hard-coded false. The new tests have not been executed with an application runner in this session. This branch extends draft PR #58; production and testnet processing remain unchanged.
+
+## Durable lifecycle increment
+
+Private Prisma records `X402MainnetIntent` (one per booking, network, amount, recipient, nonce, quote and terms) and `X402MainnetEvent` (append-only, unique events) were added, together with additive RLS-protected migrations. Lifecycle states are PREPARED, VERIFYING, SETTLING, UNKNOWN, SETTLED, PAID and REJECTED. The shared state policy forbids replay from UNKNOWN, terminal-state reopening and receipt-free settlement. The persistence writer row-locks the intent and atomically records permitted non-financial transitions with unique event keys. It **cannot** transition into SETTLED/PAID: a separately reviewed atomic evidence-plus-ledger operation is still required. No live quote/intent creation API or checkout activation exists. Fresh migration, TypeScript, integration, hosted and wallet tests must run before any merge, and no migration has been applied to production.
+
+## Base mainnet wallet authorization validation
+
+`lib/x402-mainnet-authorization.ts` validates a signed EIP-3009 `TransferWithAuthorization` against an authoritative saved payment intent. It binds chain 8453, the canonical Base USDC token, exact payer, receiver, amount, nonce, and validity window, recovering the EIP-712 signer rather than trusting the wallet address in a request. Unit cases use an actual locally signed typed-data message and reject tampering and expiry. These tests were authored but not executed in the GitHub connector.
+
+**Outstanding:** No wallet-based hosted mainnet review screen, independent current FX feed, durable intent creation service, authenticated authorized facilitator verify/settle integration, atomic chain receipt + booking ledger/outbox transition, refund transfer executor, real-money acceptance evidence, or approved funds-flow. Preserve UNKNOWN status on uncertain settlement. Never automatically retry a broadcast. Do not enable production.
+
+## Authenticated read-only status increment
+
+The new `GET /api/checkout/x402/mainnet?bookingId=...` route requires NOWWW identity, enforces shared checkout-rate limits, checks the original booking owner, and returns a bounded private/no-store snapshot with no nonce or signed proof. It never creates or replaces a payment, sends funds, or marks the booking paid. Response `available=false` is deliberate until production settlement and accounting are implemented and validated. This route requires application tests and a deployed migration before hosted use.
+
+**Current release decision — BLOCKED.** A production x402 facilitator settle call and mainnet wallet checkout cannot safely be enabled on unverified receiving-wallet control, missing independent FX source, missing merchant/driver funds-flow approval, and no independently tested atomic ledger posting or compensation/refund path. The existing `markBookingPaid` explicitly assumes x402 is test-only, and must not be bypassed or reused as a shortcut. No mainnet transfer was attempted, and this is not production-ready.
+
+## NOWWW business-wallet receiving model (founder selection)
+
+Founder selected NOWWW-controlled Base mainnet USDC treasury receiving, with separate merchant/driver payables. Added pure `lib/x402-mainnet-treasury.ts` to bind a frozen payment amount to the **verified** treasury address, native Base USDC, independent short-lived conversion-ratio record, bounded order amount, and explicit payable split. Tests cover mismatched addresses, expired/unverified rates, and unbalanced merchant/driver liabilities. This layer has no side effects, fetches no quotes, does not verify business ownership, and does not move funds.
+
+**No automatic merchant or driver payout is authorized by receiving USDC.** Final architecture requires separate commercial approval, source-backed exchange-rate adapter, facilitator, verified custody evidence, payout contracts, durable postings and independent reconciliation. Mainnet remains fail-closed; PRs are not approved for production.

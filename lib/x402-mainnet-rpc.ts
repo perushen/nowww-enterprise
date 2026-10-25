@@ -1,0 +1,80 @@
+/**
+ * Read-only Base mainnet verification of one transaction. Never broadcasts
+ * a transfer or marks any booking paid. Call only with a durable owner-scoped
+ * server-side payment intent; NEVER accept an intent from a browser request.
+ */
+import { createPublicClient, decodeEventLog, http, type Hex } from "viem";
+import { base } from "viem/chains";
+import { assessMainnetTransfer, type MainnetPaymentIntent, type MainnetAssessment, type MainnetTransferEvidence } from "./x402-mainnet-reconciliation";
+
+const TRANSFER = {
+  type: "event", name: "Transfer",
+  inputs: [{ indexed: true, name: "from", type: "address" }, { indexed: true, name: "to", type: "address" }, { indexed: false, name: "value", type: "uint256" }],
+} as const;
+const AUTH_USED = {
+  type: "event", name: "AuthorizationUsed",
+  inputs: [{ indexed: true, name: "authorizer", type: "address" }, { indexed: true, name: "nonce", type: "bytes32" }],
+} as const;
+const txHash = /^0x[0-9a-fA-F]{64}$/;
+const address = /^0x[0-9a-fA-F]{40}$/;
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** A mismatched/unavailable RPC result is uncertain: never retry a transfer. */
+export async function inspectBaseUSDCReceipt(
+  intent: MainnetPaymentIntent,
+  hash: string,
+  rpcUrl: string,
+  minimumConfirmations = 12n,
+): Promise<MainnetAssessment> {
+  if (!txHash.test(hash) || !address.test(intent.recipient) || !address.test(intent.payer) ||
+      !rpcUrl || minimumConfirmations < 1n) return { result: "REJECTED", reason: "Invalid original payment reference." };
+  let endpoint: URL;
+  try {
+    endpoint = new URL(rpcUrl);
+    if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash) throw Error("invalid");
+  } catch {
+    return { result: "UNKNOWN", reason: "Approved secure Base RPC is not configured." };
+  }
+  // RPC URL must be pinned in the server environment and never built from request data.
+  const client = createPublicClient({ chain: base, transport: http(endpoint.href, { timeout: 12000, retryCount: 0 }) });
+  try {
+    const [receipt, head, chainId] = await Promise.all([
+      client.getTransactionReceipt({ hash: hash as Hex }),
+      client.getBlockNumber(),
+      client.getChainId(),
+    ]);
+    if (chainId !== 8453 || !receipt.blockHash || receipt.blockNumber > head ||
+        !same(receipt.transactionHash, hash)) return { result: "UNKNOWN", reason: "Base RPC or transaction identity is inconsistent." };
+    // Reorg check: a successful receipt must still belong to the canonical
+    // block at that height, otherwise the transaction is not yet final.
+    const canonicalBlock = await client.getBlock({ blockNumber: receipt.blockNumber });
+    if (!same(canonicalBlock.hash, receipt.blockHash)) return { result: "UNKNOWN", reason: "Receipt block was reorganized; preserve the original payment." };
+    const transfers: { from: string; to: string; value: bigint }[] = [];
+    const auths: { authorizer: string; nonce: string }[] = [];
+    for (const log of receipt.logs) {
+      if (!same(log.address, intent.token)) continue;
+      try {
+        const event = decodeEventLog({ abi: [TRANSFER, AUTH_USED], data: log.data, topics: log.topics });
+        if (event.eventName === "Transfer") transfers.push(event.args);
+        if (event.eventName === "AuthorizationUsed") auths.push(event.args);
+      } catch { /* Other USDC events are irrelevant. */ }
+    }
+    const matches = transfers.filter(t => same(t.from, intent.payer) && same(t.to, intent.recipient) && t.value === intent.amountAtomic);
+    const used = auths.some(a => same(a.authorizer, intent.payer) && same(a.nonce, intent.authorizationNonce));
+    // A single tx can contain unrelated transfers; require one unique match
+    // and the authorization-used event from the trusted USDC contract.
+    if (matches.length !== 1 || !used) return { result: "REJECTED", reason: "USDC transfer or authorization did not match the saved intent." };
+    const evidence: MainnetTransferEvidence = {
+      chainId, transactionHash: receipt.transactionHash,
+      blockHash: receipt.blockHash, blockNumber: receipt.blockNumber,
+      transactionStatus: receipt.status === "success" ? "success" : "reverted",
+      confirmations: head - receipt.blockNumber + 1n,
+      token: intent.token, recipient: intent.recipient, sender: intent.payer,
+      amountAtomic: intent.amountAtomic, authorizationNonce: intent.authorizationNonce,
+      externallyVerified: true,
+    };
+    return assessMainnetTransfer(intent, evidence, minimumConfirmations);
+  } catch {
+    return { result: "UNKNOWN", reason: "Chain receipt could not be independently verified. Preserve original payment state for reconciliation." };
+  }
+}
