@@ -16,6 +16,7 @@ import { observed } from "@/lib/observed-route";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 import { ValidationError, only, readJsonObject, requireId } from "@/lib/validate";
 import { readX402Config } from "@/lib/x402-config";
+import { inspectX402MainnetReadiness } from "@/lib/x402-mainnet-readiness";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,7 +50,7 @@ const _post = async (req: Request) => {
   // Provider is validated here rather than by the helper so that the reply can
   // keep telling the caller which providers are actually available.
   const requestedProvider = typeof body.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
-  if (!["auto", "stripe", "paystack", "demo", "x402"].includes(requestedProvider)) {
+  if (!["auto", "stripe", "paystack", "demo", "x402", "x402-mainnet"].includes(requestedProvider)) {
     return NextResponse.json({ error: "Unsupported payment provider", available: availablePaymentProviders() }, { status: 400 });
   }
 
@@ -93,6 +94,18 @@ const _post = async (req: Request) => {
     }
 
     const originalProvider = ownedPaymentProvider(booking);
+    if (originalProvider === "x402-mainnet" || requestedProvider === "x402-mainnet") {
+      if (identity.mode !== "supabase") return NextResponse.json({ error: "Verified sign-in is required for mainnet checkout." }, { status: 401 });
+      if (originalProvider && originalProvider !== "x402-mainnet")
+        return NextResponse.json({ error: "Original provider owns this order. No replacement payment is permitted." }, { status: 409 });
+      if (!originalProvider && !inspectX402MainnetReadiness().ready)
+        return NextResponse.json({ error: "Mainnet USDC checkout is not approved for release." }, { status: 503 });
+      return NextResponse.json({
+        mode: "x402-mainnet", provider: "x402-mainnet", testMode: false,
+        url: `${appUrl()}/checkout/x402/mainnet?bookingId=${encodeURIComponent(bookingId)}`,
+      }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+
     if (originalProvider === "x402" || requestedProvider === "x402") {
       if (originalProvider && originalProvider !== "x402") return NextResponse.json({ error: "This order already uses another payment provider. Check its original payment status." }, { status: 409 });
       if (!originalProvider && !readX402Config().available) return NextResponse.json({ error: "Test crypto payments are not available in this environment." }, { status: 503 });
@@ -184,7 +197,7 @@ const _get = async (req: Request) => {
       const testOrder = booking.aiAgentLog && typeof booking.aiAgentLog === "object" && !Array.isArray(booking.aiAgentLog) && (booking.aiAgentLog as { testMode?: unknown }).testMode === true;
       const x402Available = Boolean(!owner && testOrder && readX402Config().available && !["PAID", "REFUNDED"].includes(booking.paymentStatus) && !["CANCELLED", "COMPLETED"].includes(booking.status));
       return NextResponse.json({ available, provider, providerLocked: owner !== null, scope: "booking",
-        mode: provider === "paystack" ? paystackMode() : provider === "stripe" ? stripeMode() : provider === "x402" ? "test" : "demo", currency: booking.currency.toLowerCase(),
+        mode: provider === "paystack" ? paystackMode() : provider === "stripe" ? stripeMode() : provider === "x402" ? "test" : provider === "x402-mainnet" ? "live" : "demo", currency: booking.currency.toLowerCase(),
         ...(owner === "x402" || x402Available ? { x402Available, x402Owned: owner === "x402" } : {}),
       }, { headers: { "Cache-Control": "no-store" } });
     } catch (err) {
