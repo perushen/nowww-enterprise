@@ -62,3 +62,22 @@ export async function fetchIndependentUsdcZarReference(now = new Date()): Promis
 export function indicativeQuoteIsNotPaymentApproval(quote: TreasuryQuote): boolean {
   return quote.feedVerified === false;
 }
+
+/**
+ * Only an explicitly reviewed provider configuration may promote the live,
+ * short-lived indicative rate to NOWWW's own fixed customer quotation.
+ * NOWWW absorbs any later fiat conversion slippage; customers sign a fixed
+ * USDC amount. This does NOT itself establish an off-ramp or FX execution.
+ */
+export async function fetchApprovedTreasuryQuote(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  now = new Date(),
+): Promise<TreasuryQuote> {
+  if (env.NOWWW_X402_MAINNET_RATE_FEED_APPROVED !== "true" ||
+      env.NOWWW_X402_MAINNET_RATE_EXECUTION_RISK_ACCEPTED !== "true" ||
+      !env.COINGECKO_DEMO_API_KEY?.trim())
+    throw new Error("The business has not approved a funded, monitored USDC/ZAR reference feed.");
+  const reference = await fetchIndependentUsdcZarReference(now);
+  if (!reference.source.startsWith("CoinGecko")) throw new Error("Unexpected exchange-rate source.");
+  return { ...reference, feedVerified: true };
+}
