@@ -423,7 +423,7 @@ function PartyCard({
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
         <dt className="text-muted">Owed in total</dt>
         <dd className="text-right">{rands(balance.owedCents)}</dd>
-        <dt className="text-muted">Orders in progress</dt>
+        <dt className="text-muted">Held (delivery / funding)</dt>
         <dd className="text-right">{rands(balance.unsettledCents)}</dd>
         <dt className="text-muted">Moving now</dt>
         <dd className={`text-right ${balance.inFlightCents > 0 ? "text-warning" : ""}`}>
