@@ -141,13 +141,13 @@ export function whatsappIntroduction(siteUrl: string, options: { controlRoom?: b
     "Ngitshele okudingayo — ukudla, ukuhlela isidlo, uhambo noma ukulethwa kwezimpahla. Ungangitshela isabelomali sakho, ukudla ongakudli kanye nedolobha lakho.",
     "Phendula BASKET ukuze ukhethe izinto nenani lazo. Phendula CHECKOUT ukuze ubone isamba sonke bese uqinisekisa wena. Akukho oda noma inkokhelo eyenziwa ngaphandle kwemvume yakho. Imininingwane yekhadi ifakwa ekhasini elivikelekile lenkampani yokukhokha. Angikwazi ukusesha ku-inthanethi.",
     `Uma usengozini, ngitshele ukuze ngikunike izinombolo zosizo oluphuthumayo.${options.controlRoom ? " Phendula SOS ukuze ucele usizo." : ""} Iwebhusayithi: ${site}`,
-  ].join("\\n\\n");
+  ].join("\n\n");
   if (options.language === "af") return [
     "Hallo, ek is Noah van NOWWW.",
     "Vertel my wat jy nodig het — kruideniersware, maaltydbeplanning, 'n rit of aflewering. Jy kan jou begroting, dieetbehoeftes en dorp noem.",
     "Antwoord BASKET om items en hoeveelhede te kies, of CHECKOUT om die volle bedrag na te gaan en self te bevestig. Geen bestelling of betaling gebeur sonder jou uitdruklike toestemming nie. Vul kaartbesonderhede slegs op die veilige betaalverskafferblad in. Ek kan nie die internet deursoek nie.",
     `As jy in gevaar is, sê dit sodat ek noodnommers kan deel.${options.controlRoom ? " Antwoord SOS om hulp te vra." : ""} Webwerf: ${site}`,
-  ].join("\\n\\n");
+  ].join("\n\n");
   return [
     "Hi, I'm Noah from NOWWW.",
     "Tell me what you need — groceries, a meal, a ride or a delivery. I can plan meals, give recipes, find catalogue items and work through follow-ups, just like the text input on NOWWW. Tell me your budget, dietary needs and city. Reply BASKET to choose quantities and CHECKOUT to review the total and confirm here. I'll send a secure payment link; enter card details only on the payment provider's page. I can't search the web.",
