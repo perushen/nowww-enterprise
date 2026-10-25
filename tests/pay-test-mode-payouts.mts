@@ -21,8 +21,8 @@ const mainnet = {
   status: "COMPLETED", paymentProvider: "x402-mainnet",
   aiAgentLog: { testMode: true }, paystackAttempt: null,
   x402MainnetIntent: {
-    status: "PAID", amountCents: 7500,
-    fiatCoverage: { coveredCents: 7500, verifiedBy: "treasury-op",
+    status: "PAID", amountCents: 9000,
+    fiatCoverage: { coveredCents: 9000, verifiedBy: "treasury-op",
       approvedBy: "finance-approver", approvedAt: new Date("2026-10-25T13:00:00Z"),
       revokedAt: null },
   },
