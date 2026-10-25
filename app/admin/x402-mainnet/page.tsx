@@ -11,6 +11,7 @@ type ReceiptRow = {
   status: string;
   transaction?: string | null;
   needsReconciliation: boolean;
+  refundReview?: "NONE" | "REFUND_REVIEW" | "REFUND_DUE" | "UNVERIFIED_REFUND";
   discrepancies?: string[];
   customerChargeCents?: number;
   merchantLiabilityCents?: number;
@@ -137,6 +138,11 @@ export default function AdminUSDCReconciliation() {
                   {row.status}
                 </span>
               </div>
+              {row.refundReview && row.refundReview !== "NONE" &&
+                <div role="status" className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm">
+                  <strong>Refund review: {row.refundReview.replaceAll("_"," ").toLowerCase()}</strong>
+                  <p className="mt-1 text-muted">Confirm the original receipt, customer entitlement and a separate onchain return before marking funds refunded. No USDC is transferred from this screen.</p>
+                </div>}
               {row.discrepancies?.length ? <ul className="list-disc space-y-1 pl-5 text-sm text-warning">
                 {row.discrepancies.map((reason,i)=><li key={i}>{reason}</li>)}
               </ul> : null}
