@@ -27,7 +27,8 @@ export async function inspectBaseUSDCReceipt(
   minimumConfirmations = 12n,
 ): Promise<MainnetAssessment> {
   if (!txHash.test(hash) || !address.test(intent.recipient) || !address.test(intent.payer) ||
-      !rpcUrl || minimumConfirmations < 1n) return { result: "REJECTED", reason: "Invalid original payment reference." };
+      minimumConfirmations < 1n) return { result: "REJECTED", reason: "Invalid original payment reference." };
+  if (!rpcUrl) return { result: "UNKNOWN", reason: "Approved Base RPC is not configured." };
   let endpoint: URL;
   try {
     endpoint = new URL(rpcUrl);
