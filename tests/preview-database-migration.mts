@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { STAGING_CA_PROVENANCE } from "../lib/staging-database-ca.server.mjs";
 import { preparePreviewDatabase, previewDatabaseMigrationPlan, STAGING_DATABASE_TARGET as target } from "../scripts/prepare-preview-database.mjs";
 
 const password = "synthetic-unit-password-never-a-credential";
 const url = () => `postgresql://${target.role}.${target.projectRef}:${password}@${target.host}:${target.port}/${target.database}?sslmode=verify-full`;
+const proof = () => JSON.stringify({ role: target.role, database: target.database, caSha256: STAGING_CA_PROVENANCE[1].sha256, tlsVerified: true, readOnly: true });
 const fixture = () => ({ NOWWW_PREVIEW_MIGRATE: "true", VERCEL_ENV: "preview", VERCEL_PROJECT_ID: target.vercelProjectId, VERCEL_GIT_REPO_OWNER: target.repositoryOwner, VERCEL_GIT_REPO_SLUG: target.repositoryName, VERCEL_GIT_COMMIT_REF: target.branch, NOWWW_STAGING_SUPABASE_PROJECT_REF: target.projectRef, DATABASE_URL: url(), HTTPS_PROXY: "http://synthetic-proxy.invalid:8080", NODE_EXTRA_CA_CERTS: "/synthetic-ca.pem" });
 
 test("preview preparation is off by default and never even reads a database credential", () => {
@@ -39,10 +42,16 @@ test("runtime certificate verification is mandatory and cannot be weakened by qu
 });
 
 test("allowed preparation runs only the installed canonical Prisma CLI with child-only strict TLS", () => {
-  const env = fixture(); const original = { ...env }; let calls = 0;
+  const env = fixture(); const original = { ...env }; let calls = 0; let caPath = "";
   const result = preparePreviewDatabase(env, (command, args, options) => {
     calls++;
     assert.equal(command, process.execPath);
+    if (calls === 1) {
+      assert.match(args[0], /inspect-preview-database-tls\.mjs$/);
+      assert.equal(options.stdio, "pipe"); assert.equal(options.timeout, 30000);
+      assert.equal(options.env.DATABASE_URL, env.DATABASE_URL);
+      return { status: 0, stdout: proof() };
+    }
     assert.match(args[0], /prisma[/\\]build[/\\]index\.js$/);
     assert.deepEqual(args.slice(1, 4), ["migrate", "deploy", "--schema"]);
     assert.match(args[4], /prisma[/\\]schema\.prisma$/);
@@ -51,19 +60,35 @@ test("allowed preparation runs only the installed canonical Prisma CLI with chil
     const child = new URL(options.env.DATABASE_URL!);
     assert.equal(child.searchParams.get("sslmode"), "require"); assert.equal(child.searchParams.get("sslaccept"), "strict");
     assert.equal(child.hostname, target.host); assert.equal(decodeURIComponent(child.password), password);
+    caPath = child.searchParams.get("sslcert")!;
+    assert.match(caPath, /nowww-staging-ca-/);
+    assert.equal(readFileSync(caPath, "utf8"), STAGING_CA_PROVENANCE[1].pem);
+    assert.equal(statSync(caPath).mode & 0o777, 0o600);
     return { status: 0 };
   });
-  assert.deepEqual(result, { skipped: false }); assert.equal(calls, 1); assert.deepEqual(env, original);
+  assert.deepEqual(result, { skipped: false }); assert.equal(calls, 2); assert.deepEqual(env, original); assert.equal(existsSync(caPath), false);
 });
 
 test("migration failure, process signal and executor exceptions stop the build without retry or credential disclosure", () => {
   for (const behavior of ["nonzero", "signal", "error", "throws"]) {
-    let calls = 0;
-    assert.throws(() => preparePreviewDatabase(fixture(), () => {
+    let calls = 0; let caPath = "";
+    assert.throws(() => preparePreviewDatabase(fixture(), (_command, _args, options) => {
       calls++;
+      if (calls === 1) return { status: 0, stdout: proof() };
+      caPath = new URL(options.env.DATABASE_URL!).searchParams.get("sslcert")!;
+      assert.equal(existsSync(caPath), true);
       if (behavior === "throws") throw new Error(`private upstream ${password}`);
       return behavior === "nonzero" ? { status: 1 } : behavior === "signal" ? { status: null, signal: "SIGTERM" } : { status: null, error: new Error(password) };
     }), error => error instanceof Error && /build cannot continue/.test(error.message) && !error.message.includes(password));
+    assert.equal(calls, 2); assert.equal(existsSync(caPath), false);
+  }
+});
+
+
+test("unverified, failed or malformed preflight cannot spawn canonical migration", () => {
+  for (const result of [{ status: 1 }, { status: null, signal: "SIGTERM" }, { status: null, error: new Error(password) }, { status: 0, stdout: "not-json" }, { status: 0, stdout: proof().replace(target.role, "postgres") }, { status: 0, stdout: proof().replace("true", "false") }, { status: 0, stdout: proof().replace(STAGING_CA_PROVENANCE[1].sha256, "untrusted-root") }, { status: 0, stdout: proof().replace('"readOnly":true', '"readOnly":false') }]) {
+    let calls = 0;
+    assert.throws(() => preparePreviewDatabase(fixture(), () => { calls++; return result; }), /build cannot continue/);
     assert.equal(calls, 1);
   }
 });
