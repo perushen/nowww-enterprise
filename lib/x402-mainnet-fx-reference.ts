@@ -9,7 +9,7 @@ import { type TreasuryQuote } from "@/lib/x402-mainnet-treasury";
  */
 export async function fetchIndependentUsdcZarReference(now = new Date()): Promise<TreasuryQuote> {
   const apiKey = process.env.COINGECKO_DEMO_API_KEY?.trim();
-  const base = apiKey ? "https://api.coingecko.com/api/v3" : "https://api.coingecko.com/api/v3";
+  const base = "https://api.coingecko.com/api/v3";
   const url = new URL(base + "/simple/price");
   url.searchParams.set("ids", "usd-coin");
   url.searchParams.set("vs_currencies", "zar,usd");
