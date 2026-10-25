@@ -207,7 +207,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
      </div>
      </div>
     </fieldset>
-    {service==="RIDE"?<><label className="block text-sm text-muted">Pickup landmark or directions (optional)<textarea className="input-field mt-2" maxLength={500} disabled={busy} value={pickupInstructions} onChange={e=>{setPickupInstructions(e.target.value);reset();}} placeholder="For example, wait at the clinic entrance"/></label>
+    {service==="RIDE"?<><details className="rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">Pickup landmark or directions (optional)</summary><label className="block text-sm text-muted"><span className="sr-only">Pickup landmark or directions (optional)</span><textarea className="input-field mt-2" maxLength={500} disabled={busy} value={pickupInstructions} onChange={e=>{setPickupInstructions(e.target.value);reset();}} placeholder="For example, wait at the clinic entrance"/></label></details>
     <details className="rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">Destination directions (optional)</summary><label className="block text-sm text-muted"><span className="sr-only">Destination directions (optional)</span><textarea className="input-field mt-2" maxLength={500} disabled={busy} value={dropoffInstructions} onChange={e=>{setDropoffInstructions(e.target.value);reset();}}/></label></details></>:<ParcelFields value={parcelDraft} policy={parcelPolicy} disabled={busy} onChange={next=>{setParcelDraft(next);reset();}}/>}
 
     {service==="RIDE"&&<div className="space-y-2">
