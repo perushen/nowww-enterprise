@@ -286,6 +286,7 @@ model Booking {
   paymentEvents         PaymentEvent[]
   paystackAttempt       PaystackAttempt?
   x402Attempt           X402Attempt?
+  x402MainnetIntent     X402MainnetIntent?
   /// When this booking first became claimable. Dispatch is given a budget from
   /// here, after which the platform stops pretending a driver is coming.
   dispatchOpenedAt      DateTime?
@@ -1070,6 +1071,57 @@ model PaystackAttempt {
 }
 
 /// Private, immutable review and durable settlement recovery. Test tokens only.
+/// Immutable economic identity of an intended real-money payment, not proof of funds.
+/// Mainnet checkout remains disabled until approval and independent acceptance.
+model X402MainnetIntent {
+  id String @id @default(cuid())
+  bookingId String @unique
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  userId String
+  network String @default("eip155:8453")
+  asset String
+  receiver String
+  payer String?
+  nonce String @unique
+  amountAtomic String
+  amountCents Int
+  totalCents Int
+  creditCents Int
+  currency String @default("ZAR")
+  quoteSource String
+  quoteObservedAt DateTime
+  quoteExpiresAt DateTime
+  termsDigest String @unique
+  terms Json
+  status String @default("PREPARED")
+  proofDigest String? @unique
+  transaction String? @unique
+  settlementReceipt Json?
+  detail String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events X402MainnetEvent[]
+
+  @@index([status, updatedAt])
+  @@index([userId, createdAt])
+}
+
+/// Append-only state events; no receipt implies a completed payment.
+model X402MainnetEvent {
+  id String @id @default(cuid())
+  intentId String
+  intent X402MainnetIntent @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  eventKey String @unique
+  fromState String?
+  toState String
+  actor String
+  evidence Json?
+  createdAt DateTime @default(now())
+
+  @@index([intentId, createdAt])
+}
+
 model X402Attempt {
   id String @id @default(cuid())
   bookingId String @unique
