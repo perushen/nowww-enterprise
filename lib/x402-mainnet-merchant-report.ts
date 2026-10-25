@@ -49,8 +49,9 @@ export function reconcileNowwwTreasuryLedger(x: TreasuryReconciliationInput): Tr
   const credits = sum(x.ledger.filter(e => e.account === "PLATFORM" && e.reference.endsWith(":reward-credit")));
   const merchants = -sum(x.ledger.filter(e => e.account === "MERCHANT"));
   const drivers = -sum(x.ledger.filter(e => e.account === "DRIVER"));
-  const held = -sum(x.ledger.filter(e => e.account === "PLATFORM" &&
+  const heldRaw = -sum(x.ledger.filter(e => e.account === "PLATFORM" &&
     (e.reference.endsWith(":transport-hold") || e.reference.endsWith(":transport-release"))));
+  const held = heldRaw === 0 ? 0 : heldRaw;
   const net = sum(x.ledger);
   if (x.ledger.length === 0 || net !== 0) problems.push("Booking ledger does not balance.");
   if (customer !== x.intent.amountCents) problems.push("Customer charge does not match the verified USDC intent.");
