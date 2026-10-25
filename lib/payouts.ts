@@ -168,7 +168,7 @@ async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: str
       unsettled += entry.amountCents;
   }
   // Negated: owed out is negative in the ledger, and a balance is quoted positive.
-  return { totalCents: -total, unsettledCents: -unsettled, currency };
+  return { totalCents: total === 0 ? 0 : -total, unsettledCents: unsettled === 0 ? 0 : -unsettled, currency };
 }
 
 async function paid(where: { vendorId?: string; driverId?: string }, db: Prisma.TransactionClient = prisma) {
