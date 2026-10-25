@@ -15,6 +15,24 @@ export { API_BASE } from "./api-base";
  * been doing it properly all along.
  */
 
+/** Authenticated, server-side address search needs no device GPS permission. */
+export type RidePlace = { id: string; address: string; lat: number; lng: number };
+
+export async function searchRidePlaces(query: string, signal?: AbortSignal): Promise<RidePlace[]> {
+  const typed = query.trim();
+  if (typed.length < 3 || typed.length > 200) throw new Error("Enter an address or landmark (3–200 characters).");
+  const data = await request<{ places: RidePlace[] }>(
+    `/api/ride/places?query=${encodeURIComponent(typed)}`,
+    { signal, cache: "no-store" },
+  );
+  if (!Array.isArray(data.places)) throw new Error("Address search returned an invalid response.");
+  return data.places.filter((place) =>
+    typeof place.id === "string" && typeof place.address === "string" &&
+    Number.isFinite(place.lat) && Math.abs(place.lat) <= 90 &&
+    Number.isFinite(place.lng) && Math.abs(place.lng) <= 180
+  );
+}
+
 /**
  * A ride is priced by the server, from a real route.
  *
