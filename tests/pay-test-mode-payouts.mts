@@ -17,7 +17,16 @@ Object.assign(process.env, { NODE_ENV: "test", NOWWW_REWARDS_ENABLED: "true", NO
 type Row = Record<string, unknown>;
 
 const live = { status: "COMPLETED", paymentProvider: "paystack", aiAgentLog: {}, paystackAttempt: { mode: "live" } };
-const mainnet = { status: "COMPLETED", paymentProvider: "x402-mainnet", aiAgentLog: { testMode: true }, paystackAttempt: null };
+const mainnet = {
+  status: "COMPLETED", paymentProvider: "x402-mainnet",
+  aiAgentLog: { testMode: true }, paystackAttempt: null,
+  x402MainnetIntent: {
+    status: "PAID", amountCents: 7500,
+    fiatCoverage: { coveredCents: 7500, verifiedBy: "treasury-op",
+      approvedBy: "finance-approver", approvedAt: new Date("2026-10-25T13:00:00Z"),
+      revokedAt: null },
+  },
+};
 const paystackTest = { status: "COMPLETED", paymentProvider: "paystack", aiAgentLog: {}, paystackAttempt: { mode: "test" } };
 const demo = { status: "COMPLETED", paymentProvider: "demo", aiAgentLog: null, paystackAttempt: null };
 const quotedInTest = { status: "COMPLETED", paymentProvider: "stripe", aiAgentLog: { testMode: true }, paystackAttempt: null };
@@ -89,6 +98,38 @@ test("a live Paystack charge counts even if the quote said test mode", () => {
   assert.equal(paidInTestMode(mainnet), false, "verified Base USDC is real irrespective of old test-mode flags");
   assert.equal(paidInTestMode(null), false);
   assert.equal(paidInTestMode({}), false);
+});
+
+test("Base USDC merchants stay owed but unavailable without independently approved ZAR liquidity", async () => {
+  payouts = [];
+  const unfunded = { ...mainnet,
+    x402MainnetIntent: { ...mainnet.x402MainnetIntent, fiatCoverage: null } };
+  ledger = [entry("MERCHANT", -7_500, unfunded), entry("DRIVER", -1_100, unfunded)];
+  let merchant = await owedToMerchant("ven1");
+  let driver = await owedToDriver("drv1");
+  assert.equal(merchant.owedCents, 7_500);
+  assert.equal(merchant.unsettledCents, 7_500);
+  assert.equal(merchant.readyCents, 0, "USDC is not yet spendable ZAR");
+  assert.equal(driver.owedCents, 1_100);
+  assert.equal(driver.readyCents, 0);
+
+  const signedBySelf = { ...mainnet, x402MainnetIntent: {
+    ...mainnet.x402MainnetIntent,
+    fiatCoverage: { ...mainnet.x402MainnetIntent.fiatCoverage, approvedBy: "treasury-op" },
+  }};
+  ledger = [entry("MERCHANT", -7_500, signedBySelf)];
+  assert.equal((await owedToMerchant("ven1")).readyCents, 0, "two distinct operators must sign");
+
+  const revoked = { ...mainnet, x402MainnetIntent: {
+    ...mainnet.x402MainnetIntent,
+    fiatCoverage: { ...mainnet.x402MainnetIntent.fiatCoverage,
+      revokedAt: new Date("2026-10-25T14:00:00Z") },
+  }};
+  ledger = [entry("MERCHANT", -7_500, revoked)];
+  assert.equal((await owedToMerchant("ven1")).readyCents, 0, "revocation must hold later payouts");
+  ledger = [entry("MERCHANT", -7_500, mainnet)];
+  merchant = await owedToMerchant("ven1");
+  assert.equal(merchant.readyCents, 7_500, "documented approval releases only funded money");
 });
 
 test("a cancelled test order is not held as unsettled either", async () => {
