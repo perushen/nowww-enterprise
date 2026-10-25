@@ -24,3 +24,10 @@ export function mainnetRefundReview(input: {
     return "REFUND_REVIEW";
   return "NONE";
 }
+
+/** A balanced ledger is not sufficient to close a cancelled paid order.
+ * Pending refunds must appear in the same exception queue as ledger mismatches.
+ */
+export function requiresMainnetOperatorReview(reconciled: boolean, refundReview: MainnetRefundReview): boolean {
+  return !reconciled || refundReview !== "NONE";
+}
