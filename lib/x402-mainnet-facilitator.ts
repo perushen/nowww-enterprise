@@ -1,4 +1,3 @@
-import "server-only";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import { X402_MAINNET_NETWORK } from "@/lib/x402-mainnet-readiness";
 
@@ -18,7 +17,7 @@ export function facilitatorSettings(env: Readonly<Record<string, string | undefi
   if (!raw || !allowedHost || !HOST.test(allowedHost)) throw new Error("Production facilitator is not approved.");
   const url = new URL(raw);
   if (url.protocol !== "https:" || url.hostname.toLowerCase() !== allowedHost.toLowerCase() ||
-      url.username || url.password || url.search || url.hash || url.port || url.pathname === "/")
+      url.username || url.password || url.search || url.hash || url.port)
     throw new Error("Production facilitator endpoint is invalid.");
   // e.g. https://provider.example/facilitator; no constructed user-controlled URL.
   const token = env.NOWWW_X402_MAINNET_FACILITATOR_TOKEN;
