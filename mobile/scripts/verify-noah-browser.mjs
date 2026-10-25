@@ -222,21 +222,26 @@ const cases = [
     await page.getByRole("button", { name: "Send message", exact: true }).click();
     await page.getByText("Fixture response", { exact: true }).waitFor();
   }],
-  ["typed expired-quote rejection enables a fresh explicit review without retry", async page => {
+  ...[409, 401, 403].map(status => [`${status} confirmation rejection preserves the original request until owned recovery`, async page => {
     await send(page); await page.getByRole("button", { name: "Price this basket", exact: true }).click();
-    await page.evaluate(() => { window.fixture.confirmStatus = 409; window.fixture.confirmCode = "confirmation_rejected"; });
+    await page.evaluate(status => { window.fixture.confirmStatus = status; window.fixture.confirmCode = "confirmation_rejected"; }, status);
     await page.getByRole("button", { name: "Place this order", exact: true }).click();
-    await page.getByText(/Quote expired. Price the basket again and review/).waitFor();
+    await page.getByText(/We could not verify confirmation/).waitFor();
     assert.equal(await page.evaluate(() => window.fixture.confirms.length), 1);
     assert.equal(await page.evaluate(() => window.fixture.quotes.length), 1);
-    assert.equal(await page.getByRole("button", { name: "Check original request", exact: true }).count(), 0);
-    assert.equal(await page.getByRole("button", { name: "Place this order", exact: true }).count(), 0);
-    assert.equal(await page.evaluate(() => localStorage.getItem("noah.pending.account-a")), null);
+    await page.getByRole("button", { name: "Check original request", exact: true }).waitFor();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("noah.pending.account-a"))), { quoteId: "fixture-quote" });
     await page.getByRole("button", { name: "Price this basket", exact: true }).click();
-    await page.getByRole("button", { name: "Place this order", exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => window.fixture.quotes.length), 2);
+    assert.equal(await page.evaluate(() => window.fixture.quotes.length), 1);
+    await page.getByRole("button", { name: "Check original request", exact: true }).click();
+    await page.getByText(/The original order is not visible yet/).waitFor();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("noah.pending.account-a"))), { quoteId: "fixture-quote" });
+    await page.evaluate(() => { window.fixture.recovery = "found"; });
+    await page.getByRole("button", { name: "Check original request", exact: true }).click();
+    await page.waitForFunction(() => window.fixture.navigation.length === 1);
+    assert.equal(await page.evaluate(() => localStorage.getItem("noah.pending.account-a")), null);
     assert.equal(await page.evaluate(() => window.fixture.confirms.length), 1);
-  }],
+  }]),
   ["untyped 409 confirmation stays ambiguous without another quote or write", async page => {
     await page.evaluate(() => { window.fixture.confirmStatus = 409; }); await uncertainOrder(page);
     await page.getByRole("button", { name: "Price this basket", exact: true }).click();

@@ -1,0 +1,229 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "hostedAuthenticationVerified": false,
+  "sourceManifest": {
+    "app/admin/transport-recovery/page.tsx": "56eab39670b17fa53184cffa63f0fd6f38fda348edb5e8db015163e9c717564c",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "scripts/verify-transport-review-browser.mjs": "7c76db355cbdea88420fc3b7efcf61bf2374d07ba8d9c2c129932e6a53138db1"
+  },
+  "buildId": "rjZl5XN6uDBh1O3-eM29z",
+  "expectedChecks": 22,
+  "complete": true,
+  "results": [
+    {
+      "test": "operator-review-layout",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "touchTargetHeights": [
+        46,
+        46,
+        48,
+        46,
+        46
+      ],
+      "operationsReturnTarget": {
+        "x": 16,
+        "y": 908,
+        "width": 196.171875,
+        "height": 46
+      }
+    },
+    {
+      "test": "operator-review-layout",
+      "width": 1280,
+      "theme": "light",
+      "passed": true,
+      "touchTargetHeights": [
+        46,
+        46,
+        48,
+        46,
+        46
+      ],
+      "operationsReturnTarget": {
+        "x": 192,
+        "y": 624,
+        "width": 196.171875,
+        "height": 46
+      }
+    },
+    {
+      "test": "operator-review-booked",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-definitively_not_created",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-lost-response",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-wrong-original",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-missing-audit",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-denied",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-read-account-role-privacy",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "reads": 5
+    },
+    {
+      "test": "operator-review-mutation-account-privacy",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "posts": 1
+    },
+    {
+      "test": "operator-review-malformed-queue",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "reads": 3
+    },
+    {
+      "test": "operator-review-layout",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "touchTargetHeights": [
+        46,
+        46,
+        48,
+        46,
+        46
+      ],
+      "operationsReturnTarget": {
+        "x": 16,
+        "y": 908,
+        "width": 196.171875,
+        "height": 46
+      }
+    },
+    {
+      "test": "operator-review-layout",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true,
+      "touchTargetHeights": [
+        46,
+        46,
+        48,
+        46,
+        46
+      ],
+      "operationsReturnTarget": {
+        "x": 192,
+        "y": 624,
+        "width": 196.171875,
+        "height": 46
+      }
+    },
+    {
+      "test": "operator-review-booked",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-definitively_not_created",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-lost-response",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-wrong-original",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-missing-audit",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-denied",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "posts": 1,
+      "reads": 2
+    },
+    {
+      "test": "operator-review-read-account-role-privacy",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "reads": 5
+    },
+    {
+      "test": "operator-review-mutation-account-privacy",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "posts": 1
+    },
+    {
+      "test": "operator-review-malformed-queue",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "reads": 3
+    }
+  ]
+}

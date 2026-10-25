@@ -142,13 +142,12 @@ function ReviewRequest({ owner, ownerRole }: { owner: string; ownerRole: string 
         const confirmed = await confirmRes.json();
         if (!isCurrent()) return;
         if (!confirmRes.ok) {
-          if ([400, 401, 403, 404, 422].includes(confirmRes.status) || (confirmRes.status === 409 && confirmed.code === "confirmation_rejected")) {
-            clearRecovery(fresh.quote.id); confirming = false; setReview(null);
-          }
+          // Even a typed rejection cannot prove an earlier confirmation did
+          // not commit. Retain the original reference for read-only recovery.
           if (confirmRes.status === 401) setSignIn(true);
           throw new Error(confirmed.error || "Could not place this order");
         }
-        if (typeof confirmed.bookingId !== "string" || !confirmed.bookingId.trim()) throw new Error("The original order could not be verified.");
+        if (confirmed.bookingId !== `noah_${fresh.quote.id}`) throw new Error("The original order could not be verified.");
         originalId = confirmed.bookingId; setBookingId(originalId); confirming = false;
         if (confirmed.paymentStatus === "PAID") { window.location.assign("/track/" + encodeURIComponent(originalId)); return; }
       }

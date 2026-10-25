@@ -26,6 +26,7 @@ import { Logo } from "@/components/site/logo";
 const nav = [
   { href: "/admin", label: "Control tower", icon: LayoutDashboard, exact: true },
   { href: "/admin/operations", label: "Live ops", icon: Activity },
+  { href: "/admin/transport-recovery", label: "Confirmation reviews", icon: LifeBuoy },
   { href: "/admin/service-intake", label: "Service intake", icon: ShieldCheck },
   { href: "/admin/orders", label: "Orders", icon: Package },
   { href: "/admin/approvals", label: "Approvals", icon: ShieldCheck },

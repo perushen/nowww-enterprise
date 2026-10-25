@@ -1,0 +1,57 @@
+{
+  "checkedAtUtc": "2026-10-25T08:03:43.019045+00:00",
+  "sourceBaseCommit": "91449778d5d574558f64f4378b0da6ff2bc17392",
+  "sourceState": "uncommitted candidate; exact hashes below",
+  "environment": "isolated loopback PostgreSQL nowww_web_20261031:5433; actual handlers with explicitly local synthetic identity headers; no external requests",
+  "migration": {
+    "canonicalCount": 43,
+    "applied": [
+      "20261025_transport_recovery_resolution",
+      "20261025_transport_recovery_resolution_guard"
+    ],
+    "result": "PASS"
+  },
+  "tests": {
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "command": "node --import tsx --test tests/integration/transport-resolution-independent.mts"
+  },
+  "independentFindings": [
+    "Initial audit model lacked SQL immutability; backend added append-only decision and durable request guards before this test run.",
+    "Both real advisory-lock contention orders passed: booking wins and is preserved, or resolution wins and prevents late creation.",
+    "The first QA invocation hit the real shared rate limiter across reused synthetic actors; fixture reset now clears only this run\u2019s durable rate-limit counters between cases. No production rate-limit behavior changed.",
+    "Final release review found old binaries could bypass an application-only fence. New additive migration 43 guards Booking INSERT and identity-changing UPDATE with the same advisory lock and owner-scoped fence. Seven new PostgreSQL cases passed, including both legacy-writer lock orders and normal lifecycle updates."
+  ],
+  "limitations": [
+    "No signed-in staging auth, external PSP, wallet settlement, hosted browser or real handset was exercised.",
+    "These tests establish transactional recovery behavior, not complete pilot or TRL readiness.",
+    "Corrupt-state injection and cleanup temporarily disable only named recovery triggers inside one transaction on the explicitly guarded disposable database; normal API/SQL mutations are separately tested to fail."
+  ],
+  "sourceSha256": {
+    "lib/transport-recovery.ts": "40b742a1e940c0af28d6037646523fb318fc4e7f385f898e7c1fdfbf05129040",
+    "lib/transport.ts": "b106ec2172c352c08983c491bc3cb87049828c07f11de9e638f387ac3e569d47",
+    "app/api/transport/confirm/route.ts": "0da0e5ed2501db5d13bc8775f29b5c7a3f7c893ba4b4acc88f7537cc8fe66bfe",
+    "app/api/transport/recovery/route.ts": "ae2a0359bfdcfb7bae8e222e95f372cfb427d6b91270dec65d0e863cbba49710",
+    "app/api/admin/transport-recovery/route.ts": "7d7a110f090284293fe75dffcaee5639335cfc500191bf3b35ef614baa015f2d",
+    "prisma/schema.prisma": "89e6e62b6d070c0767bc2af7bb5e0f7db806304608e325af19a6d697037f2151",
+    "prisma/migrations/20261025_transport_recovery_resolution/migration.sql": "04a5ac9cca68024924f6fae2d22ba7dc2af118e2fa730a43e1ad85356f6ef3dd",
+    "tests/integration/transport-resolution-independent.mts": "366062f1b50606463b24c07fbf345732748384fce608ab6ebc499be49a333b54",
+    "prisma/migrations/20261025_transport_recovery_resolution_guard/migration.sql": "9fce0c924ba008ee5ab69604d3a65454c3cd6967829c71e4564fa0080bc54192"
+  },
+  "evidenceSha256": {
+    "postgres.log": "669e4292fabd6dbd36898a4e00dd922b4c0d55de4b3d2d93947d2d57b7a428d9",
+    "migration.log": "26509d434282d5157fcfebee6dc274a0a2deef39c7891a27025a09761e4354a5",
+    "postgres-with-guard.log": "cc462f81d193977a1507f0d2f0e59bba1b679709725f74a9d8db08cfc1eeafbb",
+    "guard-migration.log": "e10b049125edac0d6b545ef29de4212803c6acf89b008f7f24381642635e6a31",
+    "typecheck.log": "214187fe415574e856e927d5ad55f2bf03f642d4e7caef864cac0f9d5758d188"
+  },
+  "currentTestEvidence": "postgres-with-guard.log",
+  "priorEvidence": "postgres.log records 17 tests before migration 43; migration.log records migration 42, guard-migration.log records migration 43",
+  "qaTestCorrection": "Typecheck exposed an invalid ORDER enum in one bypass fixture, which made a generic rejection assertion pass before SQL. The fixture now uses valid GROCERY. Every guard rejection checks SQLSTATE23514 and its exact database guard message; all24tests and tsc --noEmit passed after correction.",
+  "typecheck": {
+    "result": "PASS",
+    "command": "npm run typecheck",
+    "evidence": "typecheck.log"
+  }
+}

@@ -163,7 +163,7 @@ function AccountBasket({ products, initialItems = [], returnTo = "/agent", owner
         result = await request("/api/agent/confirm", { token:review.token, confirmed:true }, operation);
       }
       if (!current(operation)) return;
-      if (typeof result.bookingId !== "string" || !result.bookingId.trim()) throw new Error("An order identifier was not returned. Check Orders before trying again.");
+      if (result.bookingId !== `noah_${review.quote.id}`) throw new Error("The original order reference could not be verified. Check Orders before trying again.");
       confirmationPending = false;
       setBookingId(result.bookingId);
       if (result.paymentStatus === "PAID") { if (current(operation)) window.location.assign("/orders"); return; }
@@ -173,11 +173,9 @@ function AccountBasket({ products, initialItems = [], returnTo = "/agent", owner
       if (current(operation)) window.location.assign(url);
     } catch(e) {
       if (current(operation)) {
-        if (confirmationPending && e instanceof BasketRequestError && ([400, 401, 403, 404, 422].includes(e.status) || (e.status === 409 && e.code === "confirmation_rejected"))) {
-          try { clearRecovery(review.quote.id); setReview(null); setConfirmed(false); setError(e.message); }
-          catch { setUncertainConfirmation(true); setError("Check Orders before trying again; the recovery reference could not be cleared."); }
-        }
-        else if (confirmationPending) { setUncertainConfirmation(true); setError("We couldn’t verify whether the order was created. Check Orders before trying again."); }
+        // A rejected retry can race an earlier confirmation still committing.
+        // Keep the original reference until its owned booking is found.
+        if (confirmationPending) { setUncertainConfirmation(true); setError("We couldn’t verify whether the order was created. Check Orders before trying again."); }
         else setError(e instanceof Error ? e.message : "Checkout could not start. Check Orders for the current status.");
       }
     } finally { finish(operation); }

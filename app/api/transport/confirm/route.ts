@@ -1,3 +1,4 @@
+import { TransportConfirmationFencedError } from "@/lib/transport-recovery";
 import { hasPayments } from "@/lib/env";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { confirmTransport, verifyTransport } from "@/lib/transport";
@@ -13,6 +14,7 @@ const _post = async (req:Request) => {
  if(!hasPayments())return jsonError("Payments are unavailable. No request has been created.",503);
  try{const body=await readJsonObject(req);only(body,["token","confirmed"]);if(body.confirmed!==true)return jsonError("Review and confirm the fare first.",400);const booking=await confirmTransport(verifyTransport(body.token,actor.userId));return jsonOk({bookingId:booking.id,paymentStatus:booking.paymentStatus});}
  catch(e){
+  if(e instanceof TransportConfirmationFencedError)return jsonError(e.message,409,{code:"confirmation_resolution_required"});
   if(e instanceof ValidationError||e instanceof CommerceError)return jsonError(e.message,409,{code:"confirmation_rejected"});
   // A lost commit acknowledgement cannot prove no booking was created.
   // Keep its deterministic reference available for authenticated recovery.

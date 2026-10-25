@@ -1,0 +1,200 @@
+(node:106029) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:106047) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:106047) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.219Z","requestId":"50362122-0b1b-42e3-aa0a-e4019d93015c","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"error","event":"agent_quote_failed","at":"2026-10-25T07:54:24.224Z","requestId":"f80610cb-eb59-4863-a377-0ee694b4d1b7","route":"/api/agent/quote","reason":"\\nInvalid `prisma.product.findMany()` invocation:\\n\\nCan't reach database server at `ep-cool-water-123456-pooler.eu-central-1.aws.neon.tech:5432`"}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.226Z","requestId":"f80610cb-eb59-4863-a377-0ee694b4d1b7","route":"/api/agent/quote","method":"POST","status":400,"ms":11}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.230Z","requestId":"3525301a-025a-4d63-8db7-9bf19de9832b","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"error","event":"agent_confirm_failed","at":"2026-10-25T07:54:24.235Z","requestId":"40bf806b-e695-4fc9-9e6a-46f242dc708c","route":"/api/agent/confirm","reason":"\\nInvalid `prisma.product.findMany()` invocation:\\n\\nCan't reach database server at `ep-cool-water-123456-pooler.eu-central-1.aws.neon.tech:5432`"}
+# {"level":"error","event":"request","at":"2026-10-25T07:54:24.237Z","requestId":"40bf806b-e695-4fc9-9e6a-46f242dc708c","route":"/api/agent/confirm","method":"POST","status":503,"ms":7}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.244Z","requestId":"93d05e69-bb3b-4e67-bd74-60d793a45fb6","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.246Z","requestId":"f5da7761-727b-4a01-bafd-9592b059d6b8","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.245Z","requestId":"5a26fd94-0aad-4dc6-a6ba-dd0752cf3d52","route":"/api/agent/quote","method":"POST","status":400,"ms":1}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.248Z","requestId":"8ae5907c-6914-4fc4-bb52-4e7228276456","route":"/api/agent/quote","method":"POST","status":400,"ms":2}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.250Z","requestId":"fa717adf-fb51-42b3-8021-dbf14f01a31a","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.275Z","requestId":"fe7e5e8c-19d6-4da0-858d-479788abcc6d","route":"/api/agent/confirm","method":"POST","status":409,"ms":25}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.280Z","requestId":"3318c201-e098-47f8-9673-3b282a93f872","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.281Z","requestId":"c21fe073-efab-4f2a-8b2c-c85f0d127708","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.280Z","requestId":"94d79781-09f5-4b8f-81ef-4bbb2121701c","route":"/api/agent/quote","method":"POST","status":400,"ms":1}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.281Z","requestId":"cd33240c-bc77-4616-9ac0-0cc3481d4364","route":"/api/agent/confirm","method":"POST","status":400,"ms":0}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.291Z","requestId":"878e6524-f211-4c94-8a9b-a726893a2e28","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.292Z","requestId":"1da68cfa-6d4a-4334-ae91-75af5021fbe0","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.294Z","requestId":"e1720a3d-2360-4fa9-a144-132bdbfc0c88","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.292Z","requestId":"2321c5c6-924e-4642-a2b9-42cfced82df4","route":"/api/agent/quote","method":"POST","status":400,"ms":10}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.293Z","requestId":"aa622798-cb4b-4ea3-9fa6-7e585f224245","route":"/api/agent/quote","method":"POST","status":400,"ms":1}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.294Z","requestId":"ed16d973-50e6-402a-809d-6951add1a120","route":"/api/agent/quote","method":"POST","status":400,"ms":0}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.303Z","requestId":"516ea27e-cd77-40f7-9ce6-b5bd189a75f3","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.304Z","requestId":"2f130fef-0c75-4546-a4f5-d2253ec86030","route":"/api/agent/quote","method":"POST","status":400,"ms":3}
+# {"level":"error","event":"rate_limit_store_unavailable","at":"2026-10-25T07:54:24.310Z","requestId":"795d6dd3-cafe-4903-8448-e6893777dbc0","outcome":"fell_back_to_in_process","reason":"import_prisma.prisma.$queryRaw is not a function"}
+# {"level":"warn","event":"request","at":"2026-10-25T07:54:24.313Z","requestId":"17f969f1-1ec0-4488-a99f-383fa750dc30","route":"/api/agent/quote","method":"POST","status":400,"ms":4}
+# Subtest: a database failure never names our infrastructure to the caller
+ok 1 - a database failure never names our infrastructure to the caller
+  ---
+  duration_ms: 17.533707
+  type: 'test'
+  ...
+# Subtest: confirm errors hide infrastructure and preserve an unknown transaction outcome
+ok 2 - confirm errors hide infrastructure and preserve an unknown transaction outcome
+  ---
+  duration_ms: 14.144812
+  type: 'test'
+  ...
+# Subtest: a message written for the customer still reaches them
+ok 3 - a message written for the customer still reaches them
+  ---
+  duration_ms: 5.658361
+  type: 'test'
+  ...
+# Subtest: an expired quote is told so, rather than told to try again later
+ok 4 - an expired quote is told so, rather than told to try again later
+  ---
+  duration_ms: 30.012201
+  type: 'test'
+  ...
+# Subtest: both routes refuse a field they do not read
+ok 5 - both routes refuse a field they do not read
+  ---
+  duration_ms: 2.478294
+  type: 'test'
+  ...
+# Subtest: a body that is not a JSON object is a 400, not a 500
+ok 6 - a body that is not a JSON object is a 400, not a 500
+  ---
+  duration_ms: 31.829659
+  type: 'test'
+  ...
+# Subtest: the marker carries no status, so adopting it could not move one
+ok 7 - the marker carries no status, so adopting it could not move one
+  ---
+  duration_ms: 0.332996
+  type: 'test'
+  ...
+# (node:106048) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:106048) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: GLOBAL pauses ride and parcel before paid routing even in test mode
+ok 8 - GLOBAL pauses ride and parcel before paid routing even in test mode
+  ---
+  duration_ms: 10.988635
+  type: 'test'
+  ...
+# Subtest: ride and parcel controls are independent of one another and merchant controls
+ok 9 - ride and parcel controls are independent of one another and merchant controls
+  ---
+  duration_ms: 87.469116
+  type: 'test'
+  ...
+# Subtest: parcel pause does not stop ride quotes and confirmation
+ok 10 - parcel pause does not stop ride quotes and confirmation
+  ---
+  duration_ms: 10.442822
+  type: 'test'
+  ...
+# Subtest: pause after quote is rechecked inside booking transaction before insert
+ok 11 - pause after quote is rechecked inside booking transaction before insert
+  ---
+  duration_ms: 1.510671
+  type: 'test'
+  ...
+# Subtest: pause after advisory-owned lookup still wins before a new booking is inserted
+ok 12 - pause after advisory-owned lookup still wins before a new booking is inserted
+  ---
+  duration_ms: 1.463339
+  type: 'test'
+  ...
+# Subtest: owned existing ride and parcel recover while paused without new control reads or bookings
+ok 13 - owned existing ride and parcel recover while paused without new control reads or bookings
+  ---
+  duration_ms: 30.549367
+  type: 'test'
+  ...
+# Subtest: concurrent same-id winner is returned after advisory before a pause can deny recovery
+ok 14 - concurrent same-id winner is returned after advisory before a pause can deny recovery
+  ---
+  duration_ms: 9.904068
+  type: 'test'
+  ...
+# Subtest: paused recovery does not accept another owner, forged signature or expired quote
+ok 15 - paused recovery does not accept another owner, forged signature or expired quote
+  ---
+  duration_ms: 7.012162
+  type: 'test'
+  ...
+# Subtest: an existing deterministic reference must match the reviewed transport service
+ok 16 - an existing deterministic reference must match the reviewed transport service
+  ---
+  duration_ms: 5.887699
+  type: 'test'
+  ...
+# Subtest: missing control rows fail closed before routing with generic public copy
+ok 17 - missing control rows fail closed before routing with generic public copy
+  ---
+  duration_ms: 6.227165
+  type: 'test'
+  ...
+# Subtest: intake database failures do not expose internal prose or start paid routing
+ok 18 - intake database failures do not expose internal prose or start paid routing
+  ---
+  duration_ms: 0.497951
+  type: 'test'
+  ...
+# Subtest: intake lock failure is sanitized before a transport booking is inserted
+ok 19 - intake lock failure is sanitized before a transport booking is inserted
+  ---
+  duration_ms: 5.367753
+  type: 'test'
+  ...
+# (node:106049) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:106049) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: recovery references reject aliases, path traversal and unbounded input
+ok 20 - recovery references reject aliases, path traversal and unbounded input
+  ---
+  duration_ms: 1.944017
+  type: 'test'
+  ...
+# Subtest: operator reasons count Unicode characters, normalize outer whitespace and reject control characters
+ok 21 - operator reasons count Unicode characters, normalize outer whitespace and reject control characters
+  ---
+  duration_ms: 0.54505
+  type: 'test'
+  ...
+# Subtest: browser recovery writes require same origin, including when a bearer header is present
+ok 22 - browser recovery writes require same origin, including when a bearer header is present
+  ---
+  duration_ms: 31.734267
+  type: 'test'
+  ...
+# Subtest: origin-less native JSON is allowed only with bearer transport; identity verification remains the route's responsibility
+ok 23 - origin-less native JSON is allowed only with bearer transport; identity verification remains the route's responsibility
+  ---
+  duration_ms: 8.09207
+  type: 'test'
+  ...
+# Subtest: recovery JSON is byte-bounded even when content length is absent or misleading
+ok 24 - recovery JSON is byte-bounded even when content length is absent or misleading
+  ---
+  duration_ms: 8.08115
+  type: 'test'
+  ...
+# Subtest: non-object, malformed and absent recovery JSON cannot reach mutation parsing
+ok 25 - non-object, malformed and absent recovery JSON cannot reach mutation parsing
+  ---
+  duration_ms: 6.320815
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3236.507916

@@ -1,0 +1,32 @@
+{
+  "atUtc": "2026-10-25T08:07:00.038366+00:00",
+  "buildId": "rjZl5XN6uDBh1O3-eM29z",
+  "scope": "Actual compiled local server against isolated loopback PostgreSQL; no synthetic HTTP adapters for these requests",
+  "passed": true,
+  "results": [
+    {
+      "path": "/api/health",
+      "status": 200,
+      "ok": true,
+      "db": "up"
+    },
+    {
+      "path": "/ride",
+      "status": 200,
+      "hasBrand": true
+    },
+    {
+      "path": "/agent",
+      "status": 200,
+      "hasBrand": true
+    },
+    {
+      "path": "/api/transport/recovery?quoteId=synthetic-unowned",
+      "status": 401
+    },
+    {
+      "path": "/api/admin/transport-recovery",
+      "status": 401
+    }
+  ]
+}

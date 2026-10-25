@@ -93,6 +93,45 @@ export async function readRideConfirmation(quoteId: string, signal?: AbortSignal
   }
 }
 
+export type RideRecoveryReview =
+  | { quoteId: string; state: "NOT_REQUESTED" | "PENDING_REVIEW"; checkedAt: string; requestId?: string }
+  | { quoteId: string; state: "BOOKED"; checkedAt: string; booking: { id: string; type: "RIDE"; status: string; paymentStatus: string } }
+  | { quoteId: string; state: "DEFINITIVELY_NOT_CREATED"; checkedAt: string; requestId: string; resolutionId: string; resolvedAt: string };
+
+function rideRecoveryResult(raw: unknown, quoteId: string): RideRecoveryReview {
+  const unavailable = () => { throw new Error("The original ride review could not be verified. Check again before starting another request."); };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return unavailable();
+  const result = raw as Record<string, unknown>;
+  const reference = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9_-]{1,200}$/i.test(value);
+  const date = (value: unknown): value is string => typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value));
+  if (result.quoteId !== quoteId || !date(result.checkedAt)) return unavailable();
+  if (result.state === "DEFINITIVELY_NOT_CREATED") {
+    if (!reference(result.requestId) || !reference(result.resolutionId) || !date(result.resolvedAt)) return unavailable();
+    return { quoteId, state: result.state, checkedAt: result.checkedAt, requestId: result.requestId, resolutionId: result.resolutionId, resolvedAt: result.resolvedAt };
+  }
+  if (result.state === "BOOKED") {
+    const booking = result.booking as Record<string, unknown> | undefined;
+    if (!booking || typeof booking !== "object" || Array.isArray(booking) || booking.id !== `trip_${quoteId}` || booking.type !== "RIDE" || typeof booking.status !== "string" || !["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "COMPLETED", "CANCELLED"].includes(booking.status) || typeof booking.paymentStatus !== "string" || !["UNPAID", "PENDING", "FAILED", "PAID", "REFUNDED"].includes(booking.paymentStatus)) return unavailable();
+    return { quoteId, state: result.state, checkedAt: result.checkedAt, booking: { id: booking.id as string, type: "RIDE", status: booking.status, paymentStatus: booking.paymentStatus } };
+  }
+  if (result.state !== "NOT_REQUESTED" && result.state !== "PENDING_REVIEW" || result.requestId !== undefined && !reference(result.requestId)) return unavailable();
+  if (result.state === "PENDING_REVIEW" && !reference(result.requestId)) return unavailable();
+  return { quoteId, state: result.state, checkedAt: result.checkedAt, ...(typeof result.requestId === "string" ? { requestId: result.requestId } : {}) };
+}
+
+/** The owner-scoped recovery endpoint checks the real booking or a durable
+ * operator fence. A 404, rejection or pending review never releases a marker. */
+export async function readRideRecoveryReview(quoteId: string, signal?: AbortSignal) {
+  if (!/^[a-z0-9-]{1,100}$/i.test(quoteId)) throw new Error("The original ride reference is unavailable. Check your orders.");
+  return rideRecoveryResult(await request<unknown>(`/api/transport/recovery?quoteId=${encodeURIComponent(quoteId)}`, { signal, cache: "no-store" }), quoteId);
+}
+
+/** Explicitly request human review; this neither cancels nor creates a ride. */
+export async function requestRideRecoveryReview(quoteId: string, signal?: AbortSignal) {
+  if (!/^[a-z0-9-]{1,100}$/i.test(quoteId)) throw new Error("The original ride reference is unavailable. Check your orders.");
+  return rideRecoveryResult(await request<unknown>("/api/transport/recovery", { method: "POST", body: JSON.stringify({ quoteId }), signal }), quoteId);
+}
+
 /**
  * A customer's order, as /api/bookings and /api/bookings/[id] send it to the
  * person who placed it. Only the fields the app reads are named.

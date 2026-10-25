@@ -5,7 +5,7 @@ import type { ServiceIntakeScope } from "../lib/service-intake-policy";
 
 Object.assign(process.env, { NODE_ENV: "test", NOWWW_DRIVER_DOCUMENT_EXPIRY_REQUIRED: "false", PAYMENT_PROVIDER: "stripe", STRIPE_SECRET_KEY: "sk_test_intake_controlled_no_provider_calls", NEXT_PUBLIC_MAPBOX_TOKEN: "pk.intake_controlled_no_provider_calls", NOAH_QUOTE_SECRET: "controlled-intake-test-only-quote-secret", NOWWW_PARCEL_ENABLED: "true", NOWWW_PARCEL_SUPPORTED_SIZES: "small", NOWWW_PARCEL_POLICY_VERSION: "controlled-only", NOWWW_PARCEL_SERVICE_POLICY: "Controlled test parcel policy, not approved operating policy" });
 let controls: Array<{ scope: ServiceIntakeScope; accepting: boolean; revision: number; reason: string }>;
-let saved: Array<{ id: string; userId: string; status: string }>;
+let saved: Array<{ id: string; userId: string; type: string; status: string }>;
 let trace: string[];
 let routing: number;
 let beforeTransaction: (() => void) | undefined;
@@ -17,11 +17,12 @@ let transaction = false;
 const pickup = { address: "Controlled pickup", lat: 1, lng: 1 }, dropoff = { address: "Controlled destination", lat: 1.01, lng: 1.01 };
 const parcel = { version: 1, senderName: "Controlled Sender", recipientName: "Controlled Recipient", pickupInstructions: "At the gate", dropoffInstructions: "At reception", description: "Sealed test box", size: "small", handlingInstructions: "Keep upright", contactDisclosureConsent: false, policyVersion: "controlled-only", policyAccepted: true };
 const db = {
+  transportRecoveryRequest: { findUnique: async () => null, updateMany: async () => ({ count: 0 }) },
   serviceIntakeControl: { findMany: async ({ where, select }: { where: { scope: { in: ServiceIntakeScope[] } }; select: object }) => { assert.deepEqual(select, { scope: true, accepting: true, revision: true }); trace.push(`read:${where.scope.in.join(",")}`); if (intakeReadFailure) throw new Error(intakeReadFailure); return controls.filter(row => where.scope.in.includes(row.scope)); } },
   driver: { findMany: async () => [{ id: "general", currentLat: pickup.lat, currentLng: pickup.lng, locationUpdatedAt: new Date(), locationAccuracy: 5, user: { documents: [] } }] },
   booking: {
     findUnique: async ({ where }: { where: { id: string } }) => { const prior = saved.find(row => row.id === where.id) ?? null; if (transaction) { trace.push("prior-read"); afterPriorRead?.(); } return prior; },
-    create: async ({ data }: { data: { id: string; userId: string } }) => { trace.push("insert-booking"); const row = { ...data, status: "PENDING" }; saved.push(row); return row; },
+    create: async ({ data }: { data: { id: string; userId: string; type: string } }) => { trace.push("insert-booking"); const row = { ...data, status: "PENDING" }; saved.push(row); return row; },
   }, bookingEvent: { create: async () => { trace.push("event"); return {}; } },
   $executeRaw: async () => { trace.push("advisory"); afterAdvisory?.(); return 1; },
   $queryRaw: async (_sql: TemplateStringsArray, scope: unknown) => { trace.push(`lock-intake:${scope}`); if (intakeLockFailure) throw new Error(intakeLockFailure); return controls.filter(row => row.scope === scope); },
@@ -65,7 +66,7 @@ test("owned existing ride and parcel recover while paused without new control re
   assert.equal(saved.length, 2);
 });
 test("concurrent same-id winner is returned after advisory before a pause can deny recovery", async () => {
-  const reviewed = await quote(); afterAdvisory = () => { saved.push({ id: `trip_${reviewed.id}`, userId: "customer", status: "PENDING" }); pause("GLOBAL"); };
+  const reviewed = await quote(); afterAdvisory = () => { saved.push({ id: `trip_${reviewed.id}`, userId: "customer", type: "RIDE", status: "PENDING" }); pause("GLOBAL"); };
   assert.equal((await confirmTransport(reviewed)).id, `trip_${reviewed.id}`); assert.equal(saved.length, 1); assert.ok(!trace.includes("lock-intake:GLOBAL")); assert.ok(!trace.includes("insert-booking"));
 });
 test("paused recovery does not accept another owner, forged signature or expired quote", async () => {
@@ -73,6 +74,15 @@ test("paused recovery does not accept another owner, forged signature or expired
   await assert.rejects(confirmTransport({ ...reviewed, userId: "other-customer" }), /Order closed/);
   const token = signTransport(reviewed); assert.throws(() => verifyTransport(token, "other-customer"), /another account/); assert.throws(() => verifyTransport(`${token}x`, "customer"), /Invalid quote/);
   assert.throws(() => verifyTransport(signTransport({ ...reviewed, expiresAt: Date.now() - 1 } as TransportQuote), "customer"), /Quote expired/); assert.equal(saved.length, 1);
+});
+test("an existing deterministic reference must match the reviewed transport service", async () => {
+  const reviewed = await quote();
+  saved.push({ id: `trip_${reviewed.id}`, userId: "customer", type: "ORDER", status: "PENDING" });
+  await assert.rejects(confirmTransport(reviewed), /Order closed/);
+  saved = [];
+  afterAdvisory = () => { saved.push({ id: `trip_${reviewed.id}`, userId: "customer", type: "DELIVERY", status: "PENDING" }); };
+  await assert.rejects(confirmTransport(reviewed), /Order closed/);
+  assert.ok(!trace.includes("insert-booking"));
 });
 test("missing control rows fail closed before routing with generic public copy", async () => {
   controls = controls.filter(row => row.scope !== "RIDE");

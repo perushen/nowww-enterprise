@@ -1,0 +1,18 @@
+(node:98455) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "nowww_web_20261031", schema "public" at "127.0.0.1:5433"
+
+42 migrations found in prisma/migrations
+
+Applying migration `20261025_transport_recovery_resolution`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261025_transport_recovery_resolution/
+    └─ migration.sql
+
+All migrations have been successfully applied.

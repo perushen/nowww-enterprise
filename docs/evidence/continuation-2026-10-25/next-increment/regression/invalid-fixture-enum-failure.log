@@ -1,0 +1,46 @@
+(node:110230) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> nowww-enterprise@0.1.0 build
+> node scripts/prepare-preview-database.mjs && prisma generate && next build
+
+(node:110250) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+
+✔ Generated Prisma Client (v7.8.0) to ./node_modules/@prisma/client in 894ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+
+(node:110367) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▲ Next.js 16.2.10 (Turbopack)
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead. Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+(node:110367) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:110716) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:110782) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✓ Compiled successfully in 27.6s
+  Running TypeScript ...
+(node:110960) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Failed to type check.
+
+./tests/integration/transport-resolution-independent.mts:309:92
+Type error: Type '"ORDER"' is not assignable to type 'ServiceType'.
+
+  [90m307 |[0m ...tReview(closed.id);
+  [90m308 |[0m ...).status, [35m200[0m);
+[31m[1m>[0m [90m309 |[0m ... { id: [32m`trip_[0m${closed.id[32m}`[0m, userId: owner, [36mtype[0m: [32m"ORDER"[0m, total: [35m100[0m, totalCents: [35m1000.[0m..
+  [90m    |[0m                                               [31m[1m^[0m
+  [90m310 |[0m ...legacyInsert(other);
+  [90m311 |[0m ...: { id: original.id }, data: { id: [32m`trip_[0m${closed.id[32m}`[0m } }));
+  [90m312 |[0m ..., userId: stranger });
+Next.js build worker exited with code: 1 and signal: null

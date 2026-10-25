@@ -1,5 +1,18 @@
 # NOWWW supervised web pilot operations
 
+## Interrupted ride or parcel confirmation review
+
+1. Customer uses **Check original request** after a timeout or rejected retry. A 404 or 409 does not prove no trip was created. Keep the saved original reference.
+2. If still unknown, customer selects **Ask the team to review**. This creates an owner-bound review request, not a booking, payment or support response-time promise.
+3. An identifiable authorized operator opens **Admin → Confirmation reviews** (`/admin/transport-recovery`), refreshes the queue, selects the request, records a concise reason without unnecessary personal information, and explicitly confirms **Check and close if uncreated**.
+4. The transaction preserves any existing trip and returns it unchanged. Otherwise it records an immutable no-creation fence. This is not cancellation, refund, payment recovery or reassignment.
+5. Customer checks the original again. Only a matching owned trip or complete audited resolution releases the marker. A closed uncreated confirmation requires a fresh fare and explicit approval for a new trip.
+6. If a decision response is lost, refresh the queue and use the read-only original request lookup; do not infer success or repeat unrelated financial actions. A damaged/missing audit, role change or unavailable storage remains blocked for investigation.
+
+Catalogue orders retain their original reference after all server rejections; their definitive no-creation review is not yet implemented. Recover the original owned order or escalate without asking the customer to clear browser storage. No operational response-time commitment is established by these local tests.
+
+---
+
 25 October 2026 SAST, current source `5e1e418865de45b2e72da4dc86dd1b55cff4af05`. The reviewed strict-TLS staging repair passed 2,013 unit tests, 205 PostgreSQL integration tests, web/mobile types, build and lint (one existing warning). All 982 manifested source inputs match this commit. The existing Free staging project now has all 41 canonical Prisma migrations: remote names/checksums match, 43 app tables belong to the restricted staging login, and browser roles have no direct app-table privileges. Hosted authenticated journeys, actual funded test-wallet settlement and phone/physical operations are still unverified. [Current evidence](evidence/continuation-2026-10-25/README.md) distinguishes these boundaries. No production or live-payment activation occurred.
 
 ## 25 October 2026 operator addition

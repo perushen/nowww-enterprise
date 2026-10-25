@@ -1,5 +1,13 @@
 Current merchant-controls continuation: `/merchant` and `/admin/merchant-operations` add web operating controls with schema39; native merchant screens have not been given these controls. Payfast registration succeeded; provider verification and actual phone acceptance remain unconfirmed. See [current operations](PILOT_OPERATIONS.md) and [readiness](PILOT_RELEASE_READINESS.md). Older APK/test evidence below is historical.
 
+## 25 October — native confirmation recovery
+
+Native ride now offers explicit original-reference review and reads its durable outcome. Matching original bookings or complete audited no-creation resolutions can release the saved reference; failed storage cleanup, wrong references, missing audit details and late responses after account switching cannot. All post-send rejection statuses, including401/403/409, retain the original reference. Native Noah applies the same rejection-retention rule for catalogue confirmations.
+
+Current controlled component verification:64 ride groups and58 Noah groups, both light/dark; native TypeScript passed. [Evidence](evidence/continuation-2026-10-25/next-increment/README.md) records source hashes. These are browser adapters around native components, not installed-phone acceptance. Existing native GPS-denied/manual-address quote behaviour still needs improvement. Real-device push/chat/background recovery and authenticated hosted journeys remain outstanding. No APK/device or production-payment success is claimed.
+
+---
+
 25 October 2026 SAST, current source `5e1e418865de45b2e72da4dc86dd1b55cff4af05`. The reviewed strict-TLS staging repair passed 2,013 unit tests, 205 PostgreSQL integration tests, web/mobile types, build and lint (one existing warning). All 982 manifested source inputs match this commit. The existing Free staging project now has all 41 canonical Prisma migrations: remote names/checksums match, 43 app tables belong to the restricted staging login, and browser roles have no direct app-table privileges. Hosted authenticated journeys, actual funded test-wallet settlement and phone/physical operations are still unverified. [Current evidence](evidence/continuation-2026-10-25/README.md) distinguishes these boundaries. No production or live-payment activation occurred.
 
 ## 25 October 2026 recovery continuation

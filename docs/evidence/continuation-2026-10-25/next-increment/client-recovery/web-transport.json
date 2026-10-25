@@ -1,0 +1,190 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "sourceManifest": {
+    "components/ride/transport-request.tsx": "e7adb697e2ac48f44189aed40bec29575edb62a2db4010e58de63014f955658a",
+    "lib/ride/confirmation-recovery.ts": "34935f0cdff461aae74c84e2d2a9f1be0ed9635a4a1fe11608295941cfcf3d06",
+    "app/api/transport/confirm/route.ts": "0da0e5ed2501db5d13bc8775f29b5c7a3f7c893ba4b4acc88f7537cc8fe66bfe",
+    "scripts/verify-transport-recovery-browser.mjs": "5652ad36e88e15c30245c69b2029459e61fcb189590e47e42beca6141bc1f3d1"
+  },
+  "expectedChecks": 20,
+  "complete": true,
+  "results": [
+    {
+      "test": "ambiguous transport confirmation survives reload, blocks duplicate creation and recovers by exact authenticated GET",
+      "theme": "light",
+      "rejection": 503,
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "reads": 2,
+      "checkouts": 0
+    },
+    {
+      "test": "ambiguous transport confirmation survives reload, blocks duplicate creation and recovers by exact authenticated GET",
+      "theme": "light",
+      "rejection": 409,
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "reads": 2,
+      "checkouts": 0
+    },
+    {
+      "test": "ambiguous transport confirmation survives reload, blocks duplicate creation and recovers by exact authenticated GET",
+      "theme": "light",
+      "rejection": 401,
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "reads": 2,
+      "checkouts": 0
+    },
+    {
+      "test": "ambiguous transport confirmation survives reload, blocks duplicate creation and recovers by exact authenticated GET",
+      "theme": "light",
+      "rejection": 403,
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "reads": 2,
+      "checkouts": 0
+    },
+    {
+      "test": "ambiguous transport confirmation survives reload, blocks duplicate creation and recovers by exact authenticated GET",
+      "theme": "dark",
+      "rejection": 503,
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "reads": 2,
+      "checkouts": 0
+    },
+    {
+      "test": "ambiguous transport confirmation survives reload, blocks duplicate creation and recovers by exact authenticated GET",
+      "theme": "dark",
+      "rejection": 409,
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "reads": 2,
+      "checkouts": 0
+    },
+    {
+      "test": "ambiguous transport confirmation survives reload, blocks duplicate creation and recovers by exact authenticated GET",
+      "theme": "dark",
+      "rejection": 401,
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "reads": 2,
+      "checkouts": 0
+    },
+    {
+      "test": "ambiguous transport confirmation survives reload, blocks duplicate creation and recovers by exact authenticated GET",
+      "theme": "dark",
+      "rejection": 403,
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "reads": 2,
+      "checkouts": 0
+    },
+    {
+      "test": "operator review fenced",
+      "theme": "light",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review booked",
+      "theme": "light",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review wrong-reference",
+      "theme": "light",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review missing-audit",
+      "theme": "light",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review denied",
+      "theme": "light",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review storage-failure",
+      "theme": "light",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review fenced",
+      "theme": "dark",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review booked",
+      "theme": "dark",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review wrong-reference",
+      "theme": "dark",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review missing-audit",
+      "theme": "dark",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review denied",
+      "theme": "dark",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    },
+    {
+      "test": "operator review storage-failure",
+      "theme": "dark",
+      "passed": true,
+      "writes": 1,
+      "reads": 2,
+      "consequences": 0
+    }
+  ]
+}

@@ -100,6 +100,7 @@ jobs:
           run_browser scripts/verify-chat-recovery-browser.mjs
           run_browser scripts/verify-noah-support-browser.mjs
           run_browser scripts/verify-transport-recovery-browser.mjs
+          run_browser scripts/verify-transport-review-browser.mjs
           run_browser scripts/verify-web-completion-browser.mjs
           run_browser scripts/verify-noah-conversation-browser.mjs
           run_browser scripts/verify-noah-recipe-basket-browser.mjs
@@ -166,6 +167,7 @@ jobs:
             coverage/chat-recovery-browser/
             coverage/noah-support-browser/
             coverage/transport-recovery-browser/
+            coverage/transport-review-browser/
             coverage/web-completion-browser/
             coverage/noah-conversation-browser/
             coverage/noah-recipe-basket-browser/

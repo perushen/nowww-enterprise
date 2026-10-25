@@ -1,5 +1,19 @@
 # NOWWW web capability matrix
 
+## 25 October — interrupted confirmation recovery candidate
+
+| Capability | Existing implementation / change | Missing behaviour or dependency | Acceptance evidence | Priority |
+| --- | --- | --- | --- | --- |
+| Ride / parcel original-reference review | Owner-bound customer request, private operator queue, explicit reasoned decision, atomic original-trip lock and durable no-creation fence; existing trips preserved | Hosted role-account and phone acceptance | 24 independent PostgreSQL scenarios; full regression and browser reports in [current evidence](evidence/continuation-2026-10-25/next-increment/README.md) | P1 |
+| Rejected confirmation recovery | Web ride, catalogue basket/order and native ride/Noah retain the original reference after 401/403/409 and unknown responses | Catalogue still lacks definitive operator no-creation resolution; original booking GET remains the safe recovery | Actual component/browser checks and reproduced PostgreSQL expiry race | P1 |
+| Admin recovery audit | Identifiable current operator, reason + confirmation, private RLS, database update/delete guards, immutable reference ownership | Staffed response time and hosted authorization acceptance | Real race/role-revocation/rollback/RLS cases and migration/restore rehearsal | P1 |
+| Native manual locations | Existing text/location input retained | GPS-denied manual-address quote flow still needs completion | Explicit remaining engineering gap; no completed device claim | P1 |
+| Payments / hosted pilot | Payfast pending, Peach blocked; Base Sepolia test-USDC candidate retained | Funded verified test settlement; approved live provider and pilot arrangements | No settlement or live-payment activation in this increment | External |
+
+Earlier dated capability entries retain their original evidence boundaries.
+
+---
+
 25 October 2026 SAST, current source `5e1e418865de45b2e72da4dc86dd1b55cff4af05`. The reviewed strict-TLS staging repair passed 2,013 unit tests, 205 PostgreSQL integration tests, web/mobile types, build and lint (one existing warning). All 982 manifested source inputs match this commit. The existing Free staging project now has all 41 canonical Prisma migrations: remote names/checksums match, 43 app tables belong to the restricted staging login, and browser roles have no direct app-table privileges. Hosted authenticated journeys, actual funded test-wallet settlement and phone/physical operations are still unverified. [Current evidence](evidence/continuation-2026-10-25/README.md) distinguishes these boundaries. No production or live-payment activation occurred.
 
 ## Current continuation — 25 October 2026 SAST

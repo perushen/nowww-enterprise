@@ -1,5 +1,15 @@
 # Web operations acceptance results
 
+## 25 October — confirmation recovery increment
+
+Fresh local regression: **2,020 unit tests**, **229 PostgreSQL integration tests**, and lint with zero errors / one pre-existing warning. The integration total includes **24 independent recovery cases**, with actual competing transaction locks, role revocation, atomic audit rollback, private RLS, damaged-audit refusal and unchanged existing payment/lifecycle data.
+
+Actual component fixtures passed **21 web catalogue/account**, **64 native ride**, and **58 native Noah** scenario groups. These use controlled authentication/network responses; they do not establish hosted sign-in, a real handset or a financial transaction. Customer/admin web recovery, final build, migration/restore and exact-source preview results are recorded separately in the [increment evidence packet](evidence/continuation-2026-10-25/next-increment/README.md). An initial build caught a TypeScript-only fixture header type error; it was corrected without loosening application behaviour or assertions.
+
+The earlier source `9144977` staging smoke remains historical: database up and public HTML serving are not acceptance of the new recovery implementation. Payfast remains pending, Peach blocked, x402 restricted to Base Sepolia test USDC; no funded settlement or production release is claimed.
+
+---
+
 25 October 2026 SAST, current source `5e1e418865de45b2e72da4dc86dd1b55cff4af05`. The reviewed strict-TLS staging repair passed 2,013 unit tests, 205 PostgreSQL integration tests, web/mobile types, build and lint (one existing warning). All 982 manifested source inputs match this commit. The existing Free staging project now has all 41 canonical Prisma migrations: remote names/checksums match, 43 app tables belong to the restricted staging login, and browser roles have no direct app-table privileges. Hosted authenticated journeys, actual funded test-wallet settlement and phone/physical operations are still unverified. [Current evidence](evidence/continuation-2026-10-25/README.md) distinguishes these boundaries. No production or live-payment activation occurred.
 
 ## Current continuation — 25 October 2026 SAST

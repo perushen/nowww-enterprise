@@ -1,5 +1,17 @@
 # Web operations implementation progress
 
+## 25 October — confirmation recovery continuation
+
+Reconciled branch `codex/paid-pilot-experience` from `91449778d5d574558f64f4378b0da6ff2bc17392`; preserved the separate unfinished worktree. Specialist backend, client and browser work was checked by an independent database reviewer.
+
+A real PostgreSQL race proved that an expired retry can return 409 while an earlier confirmation still creates the trip. Clients now retain the original reference on all post-send rejections. Customers can explicitly request a review; an authorized operator checks the original under the same transaction lock as creation. An existing trip is returned unchanged; otherwise an atomic audited fence prevents that original confirmation from creating a trip later. Only the exact owned booking or verified durable resolution releases the local recovery marker. No automatic new booking, quote or payment follows a review.
+
+Migration42 adds private recovery requests and immutable decisions; migration43 enforces the original-reference fence for legacy writers during rolling deployment. Ordinary SQL cannot change/delete decisions, reassign request ownership or reopen resolved requests. Contradictory or missing audit data fails closed. Recovery does not cancel trips, refund money or release drivers.
+
+Current proof and exact source hashes are maintained in [next-increment evidence](evidence/continuation-2026-10-25/next-increment/README.md). Catalogue definitive no-creation resolution, native GPS-denied manual quotes, hosted role/device acceptance, provider approval and operational demonstrations remain outstanding.
+
+---
+
 25 October 2026 SAST, current source `5e1e418865de45b2e72da4dc86dd1b55cff4af05`. The reviewed strict-TLS staging repair passed 2,013 unit tests, 205 PostgreSQL integration tests, web/mobile types, build and lint (one existing warning). All 982 manifested source inputs match this commit. The existing Free staging project now has all 41 canonical Prisma migrations: remote names/checksums match, 43 app tables belong to the restricted staging login, and browser roles have no direct app-table privileges. Hosted authenticated journeys, actual funded test-wallet settlement and phone/physical operations are still unverified. [Current evidence](evidence/continuation-2026-10-25/README.md) distinguishes these boundaries. No production or live-payment activation occurred.
 
 25 October 2026 SAST continuation, source base `2723c3888c290746b60a2bbc4cf7dff06553800d`. The cloud environment was published and reconnected; both original checkouts and the original 163 dirty paths were preserved. Added an explicit testnet-only x402 checkout through private attempt persistence, cryptographic proof verification, settlement/accounting recovery and review UI. Fixed native ride original-reference recovery, tracking/checkout account isolation, merchant-verified collection guidance and integer credit/amount review. Provider-specific tracking no longer promises bank refunds for test tokens. Unit tests now isolate inherited public auth settings only in their child process.

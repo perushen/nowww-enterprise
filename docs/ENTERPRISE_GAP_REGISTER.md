@@ -1,5 +1,13 @@
 # Enterprise completion and acceptance register
 
+## 25 October — recovery update (current increment)
+
+Implemented: owner-bound interrupted transport review, audited no-creation fencing under the booking lock, private operator queue and web/native recovery; all confirmation clients retain pending references after server rejections. Verification boundaries and exact source are in [increment evidence](evidence/continuation-2026-10-25/next-increment/README.md).
+
+Remaining engineering: catalogue definitive no-creation resolution; native GPS-denied manual-address quote flow; previously recorded wider channel/parcel/provider capabilities. Remaining acceptance: actual hosted role journeys, phones/weak-network/push, funded Base Sepolia settlement, approved service/pilot participants and payment-provider funds-flow arrangements. Payfast remains pending and Peach blocked. These are not resolved by unit tests or a Ready deployment.
+
+---
+
 25 October 2026 SAST. This register separates unfinished engineering from unavailable credentials, provider/participant decisions and operational acceptance. Passing the current local regression or completing one pilot does not establish enterprise scale or TRL 7.
 
 Current code/evidence: [continuation packet](evidence/continuation-2026-10-25/README.md). Current operational decision: [paid-pilot readiness](PILOT_RELEASE_READINESS.md).

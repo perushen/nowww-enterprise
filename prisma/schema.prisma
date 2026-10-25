@@ -126,6 +126,39 @@ model ServiceIntakeDecision {
   @@index([at])
 }
 
+/// An owner-authenticated request to investigate an opaque original transport
+/// reference. It is a claim, not evidence that a quote was issued or paid.
+model TransportRecoveryRequest {
+  id String @id @default(cuid())
+  userId String
+  quoteId String
+  status String @default("OPEN")
+  requestedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  decision TransportRecoveryDecision?
+
+  @@unique([userId, quoteId])
+  @@unique([id, userId, quoteId])
+  @@index([status, requestedAt, id])
+}
+
+/// One immutable, reasoned operator decision. Database triggers reject update/delete.
+/// Owner and quote are also bound by the compound foreign key.
+model TransportRecoveryDecision {
+  id String @id @default(cuid())
+  requestId String @unique
+  userId String
+  quoteId String
+  actorId String
+  reason String
+  outcome String
+  at DateTime @default(now())
+  request TransportRecoveryRequest @relation(fields: [requestId, userId, quoteId], references: [id, userId, quoteId], onDelete: Restrict)
+
+  @@unique([requestId, userId, quoteId])
+  @@index([at])
+}
+
 model Product {
   id             String  @id @default(cuid())
   vendorId       String

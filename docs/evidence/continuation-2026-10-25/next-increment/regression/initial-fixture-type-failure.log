@@ -1,0 +1,49 @@
+(node:96814) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> nowww-enterprise@0.1.0 build
+> node scripts/prepare-preview-database.mjs && prisma generate && next build
+
+(node:96828) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+
+✔ Generated Prisma Client (v7.8.0) to ./node_modules/@prisma/client in 779ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+
+(node:96959) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▲ Next.js 16.2.10 (Turbopack)
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead. Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+(node:96959) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:97499) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:97599) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✓ Compiled successfully in 59s
+  Running TypeScript ...
+(node:100069) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Failed to type check.
+
+./tests/transport-recovery-validation.mts:26:61
+Type error: Argument of type '{ origin?: undefined; authorization?: undefined; "sec-fetch-site"?: undefined; "content-type"?: undefined; } | { origin: string; authorization?: undefined; "sec-fetch-site"?: undefined; "content-type"?: undefined; } | { ...; } | { ...; } | { ...; }' is not assignable to parameter of type 'Record<string, string> | undefined'.
+  Type '{ origin?: undefined; authorization?: undefined; "sec-fetch-site"?: undefined; "content-type"?: undefined; }' is not assignable to type 'Record<string, string>'.
+    Property 'origin' is incompatible with index signature.
+      Type 'undefined' is not assignable to type 'string'.
+
+  [90m24 |[0m ...hrow(() => assertTransportRecoveryOrigin(write({ origin: [32m"https://nowww.invalid"[0m })));
+  [90m25 |[0m ...ers [36mof[0m [{}, { origin: [32m"https://evil.invalid"[0m }, { origin: [32m"https://evil.invalid"[0m, autho...
+[31m[1m>[0m [90m26 |[0m ...(() => assertTransportRecoveryOrigin(write(headers)), error => error [36minstanceof[0m [33mTranspo...[0m
+  [90m   |[0m                                               [31m[1m^[0m
+  [90m27 |[0m ...
+  [90m28 |[0m ...
+  [90m29 |[0m ...[32m native JSON is allowed only with bearer transport; identity verification remains the r...[0m
+Next.js build worker exited with code: 1 and signal: null

@@ -1,0 +1,67 @@
+{
+  "atUtc": "2026-10-25T08:09:14.742513+00:00",
+  "baseCommit": "91449778d5d574558f64f4378b0da6ff2bc17392",
+  "buildId": "rjZl5XN6uDBh1O3-eM29z",
+  "unit": {
+    "passed": 2020,
+    "failed": 0,
+    "skipped": 0
+  },
+  "postgres": {
+    "passed": 229,
+    "failed": 0,
+    "skipped": 0,
+    "independentRecoverySubset": 24
+  },
+  "browserGroups": {
+    "webTransport": 20,
+    "webOperator": 22,
+    "webCatalogue": 21,
+    "nativeRide": 64,
+    "nativeNoah": 58
+  },
+  "types": {
+    "web": "PASS (final build and independent tsc)",
+    "native": "PASS"
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 1,
+    "warning": "Pre-existing service-intake-postgres.mts scopes used only as type"
+  },
+  "migrations": {
+    "canonicalCount": 43,
+    "upgradeAndFreshRestore": "PASS; see migration43/"
+  },
+  "compiledLocalHttpChecks": 5,
+  "productionPublished": false,
+  "livePaymentsEnabled": false,
+  "hostedAuthenticatedJourneysVerified": false,
+  "handsetVerified": false,
+  "financialSettlementPerformed": false,
+  "sourceManifest": "source-manifest.json",
+  "sourceInputCount": 1004,
+  "artifactsSha256": {
+    "regression/build.log": "2df64a062df2e2d4a2a0ecea2f85d4d2d80e5cffdf41a44a2fb19d9498dd015e",
+    "regression/initial-fixture-type-failure.log": "eb94398c10004c02f7d1a30ad0b7a9a460e27ed0bdcaf2a745a6f257c46c104a",
+    "regression/integration.log": "ced55f5ed7e7185ea58419345c4971ee7884419764efd8fca33f6bccb9bf3b09",
+    "regression/invalid-fixture-enum-failure.log": "f95d3f317ed567fb5cded671b74694a39e0deb9250e333aa99ae1182ec2e0c79",
+    "regression/lint.log": "8357ddde05673dda6678a7333f3b37ca3f62f8fd7f92807d7b1a42e03a37bf96",
+    "regression/unit.log": "e6015f11906e06e6157b32174bdd0709a3c5c12bf0beb87453d6bfd86f0aea09",
+    "regression/web-recovery.log": "d96c0317643c4f56d4f68814760499dbb5945828a4bfb294fa6c4635820229e7",
+    "client-recovery/browser-build-interruption.txt": "33b48afc35dbc6d6610f47c743b0018f7bea9e3a987ee04108fa29705b3841f3",
+    "client-recovery/client-lint.log": "2f8b43c8ceeece5330814e473c31fad0117380072195431cad6263a8680272c8",
+    "client-recovery/native-noah.json": "21027477a8286d52d08946e133cab10cd7cbec1aa7344a8f991b78b98a593501",
+    "client-recovery/native-ride.json": "44e56de63ad4d3f40d319bc792cf950a08bc2782f2b22d3bba9e78d3da8efb75",
+    "client-recovery/native-types.log": "4fd4ca2caafa4421609cce2a3e73d6782211ed77c61be4cc80cdd6174fd98079",
+    "client-recovery/web-catalogue.json": "84f006ee992d59612b6f93fe3110ace651f57c22ec0c01f685c80b06ca9e24c2",
+    "client-recovery/web-operator.json": "b1214a4616b4b125e92c5acec0e4b9b58c7fef17503cf1f7f0fa1868d0643a06",
+    "client-recovery/web-operator.log": "8f5a298432ddd858c50030502420abc9ec798ceb022f482f41486d3a3cb6c020",
+    "client-recovery/web-transport.json": "79619ed15817967070c70ec3b20c86d834b072afb46287769270677bcdc0676e",
+    "migration43/README.md": "52275c882f5c5c4ecd078f70689aa387e83713017cdfe3765fc5d9e22006572c",
+    "migration43/fresh-migrations.log": "414d951401e236e989cc95367413f9323220861d2095edbad2247a7f52c44c12",
+    "migration43/restore-verification.json": "8870478475c35f33ff68efe0eb9125d555b8eb163e3292051c9a946d52ade730",
+    "migration43/restore-verifier-source.txt": "7b3d197d6143b0543400124ebeef887a9a9567b4c2d837aad2d4ac1ed9b9de65",
+    "migration43/restore.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

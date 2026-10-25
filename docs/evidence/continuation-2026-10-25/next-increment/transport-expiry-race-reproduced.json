@@ -1,0 +1,22 @@
+{
+  "executedAtUtc": "2026-10-25T04:40:18.015Z",
+  "scope": "Real PostgreSQL and actual confirmation handlers on isolated loopback DB; no provider calls, hosted requests or browser execution",
+  "targetDatabase": "nowww_web_20261031",
+  "sourceSha256": {
+    "lib/transport.ts": "ac2b2842c112bba559f97faa9da57dbcbbf6b8639331137a75dc18f3a3f31585",
+    "lib/agent-commerce.ts": "e19dd8cf20995774b99db74db2a3e88ccb0ee3206410f020f95933428ae3164b",
+    "app/api/transport/confirm/route.ts": "dc615dfa6f9940a4b899f106f0778efbccb879079358e958ff09538e7353f207"
+  },
+  "firstRequestObservedWaitingOnRealAdvisoryLock": true,
+  "repeatedExpiredRequest": {
+    "status": 409,
+    "code": "confirmation_rejected",
+    "error": "Quote expired. Review your basket again."
+  },
+  "firstRequestAfterRelease": {
+    "status": 200,
+    "bookingCreated": true
+  },
+  "finding": "confirmation_rejected establishes rejection of this invocation, not absence of an earlier same-quote commitment",
+  "result": "REPRODUCED"
+}

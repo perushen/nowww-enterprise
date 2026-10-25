@@ -254,6 +254,8 @@ function OwnedOperations({ owner, role }: { owner: string; role: string }) {
         </Button>
       </div>
 
+      <Link className="text-link text-sm" href="/admin/transport-recovery">Review interrupted ride and parcel confirmations</Link>
+
       {error && <div className="text-sm text-danger" role="alert"><p>{error}</p>{report && <p className="mt-1 text-xs text-muted">Showing the last received information. Refresh to retry; the details below may be out of date.</p>}</div>}
 
       {loading && !report ? (

@@ -42,6 +42,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[login,setLogin]=useState(false),[approved,setApproved]=useState(false),[bookingId,setBookingId]=useState("");
  const [confirming,setConfirming]=useState(false);
  const [recoveryReady,setRecoveryReady]=useState(false),[recoveryId,setRecoveryId]=useState<string|null>(null),[uncertain,setUncertain]=useState(false);
+ const [reviewNotice,setReviewNotice]=useState("");
  const confirmBusy=useRef(false);
  const ownerCurrent=()=>active.current&&useSession.getState().userId===userId;
  const quoteRequest=useRef<AbortController|null>(null),active=useRef(true);
@@ -119,11 +120,41 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
    window.location.assign(url);
   }catch(e){if(ownerCurrent()){
    if(pendingConfirmation){
-    if(e instanceof TransportRequestError&&([400,401,403,404,422].includes(e.status)||e.status===409&&e.code==="confirmation_rejected")){
-     try{clearTransportRecovery(localStorage,userId!,review.quote.id);setRecoveryId(null);setUncertain(false);setReview(null);setApproved(false);setError(e.message);}catch{setUncertain(true);setError("Check Orders before continuing: the original request reference could not be cleared.");}
-    }else{setUncertain(true);setError("The response was interrupted. Check the original request before confirming another trip.");}
+    // A rejection describes this HTTP attempt only. An earlier request with
+    // the same quote may still commit, including after this token expires.
+    setUncertain(true);setApproved(false);
+    setError("The response was interrupted. Check the original request before confirming another trip.");
    }else setError(e instanceof Error?e.message:"Request failed");
   }}finally{confirmBusy.current=false;if(ownerCurrent()){setBusy(false);setConfirming(false);}}
+ }
+ function applyRecoveryReview(data:unknown,expectedQuote:string){
+  if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("The review response could not be verified. Your original reference is still saved.");
+  const value=data as Record<string,unknown>;
+  if(value.quoteId!==expectedQuote||typeof value.checkedAt!=="string"||!Number.isFinite(Date.parse(value.checkedAt)))throw new Error("The review response could not be verified. Your original reference is still saved.");
+  if(value.state==="BOOKED"){
+   const booking=value.booking as {id?:unknown;type?:unknown}|undefined;
+   if(!booking||booking.id!==`trip_${expectedQuote}`||!["RIDE","DELIVERY"].includes(String(booking.type)))throw new Error("The original request could not be verified.");
+   clearTransportRecovery(localStorage,userId!,expectedQuote);setRecoveryId(null);setUncertain(false);setBookingId(booking.id as string);setReview(null);setApproved(false);setReviewNotice("");
+   setError("Your original request was found. Open it below to review its current payment and journey status.");return;
+  }
+  if(value.state==="DEFINITIVELY_NOT_CREATED"){
+   const id=(v:unknown)=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,160}$/.test(v);
+   if(!id(value.requestId)||!id(value.resolutionId)||typeof value.resolvedAt!=="string"||!Number.isFinite(Date.parse(value.resolvedAt)))throw new Error("The review decision could not be verified. Your original reference is still saved.");
+   clearTransportRecovery(localStorage,userId!,expectedQuote);setRecoveryId(null);setUncertain(false);setBookingId("");setReview(null);setApproved(false);setOptions(null);setReviewNotice("");
+   setError("The team closed the original confirmation without creating a trip. Get a fresh fare and review it before making another request.");return;
+  }
+  if(value.state==="PENDING_REVIEW"){
+   setReviewNotice("Your request is waiting for review. Check again for the outcome. No booking or payment is confirmed here.");return;
+  }
+  if(value.state!=="NOT_REQUESTED")throw new Error("The review response could not be verified. Your original reference is still saved.");
+  throw new Error("The original request cannot be verified yet. Check Orders, retry this check or ask the team to review it. No new request was sent.");
+ }
+ async function requestRecoveryReview(){
+  if(!recoveryId||!recoveryReady||busy||!ownerCurrent())return;
+  const quoteId=recoveryId;setBusy(true);setError("");
+  try{const data=await request("/api/transport/recovery",{quoteId});if(ownerCurrent())applyRecoveryReview(data,quoteId);}
+  catch(e){if(ownerCurrent())setError(e instanceof Error?e.message:"The review request could not be confirmed. Your original reference is still saved.");}
+  finally{if(ownerCurrent())setBusy(false);}
  }
  async function recover(){
   if(!recoveryId||!recoveryReady||busy||!ownerCurrent())return;
@@ -131,6 +162,12 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   try{
    const res=await apiFetch("/api/bookings/"+encodeURIComponent(expected),{cache:"no-store",signal:AbortSignal.timeout(15000)});const data=await res.json();
    if(!ownerCurrent())return;
+   if(res.status===404){
+    const response=await apiFetch("/api/transport/recovery?quoteId="+encodeURIComponent(recoveryId),{cache:"no-store",signal:AbortSignal.timeout(15000)});const status=await response.json();
+    if(!ownerCurrent())return;
+    if(!response.ok)throw new Error("The original request cannot be verified yet. Check Orders or retry this check. No new request was sent.");
+    applyRecoveryReview(status,recoveryId);return;
+   }
    if(!res.ok||data.booking?.id!==expected)throw new Error("The original request cannot be verified yet. Check Orders or retry this check. No new request was sent.");
    clearTransportRecovery(localStorage,userId!,recoveryId);setRecoveryId(null);setUncertain(false);setBookingId(expected);setReview(null);setApproved(false);
    setError("Your original request was found. Open it below to review its current payment and journey status.");
@@ -156,7 +193,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   </div>
   <div className="ride-layout">
    <section className="surface-panel min-w-0 p-5 sm:p-8"><div className="space-y-5">
-    {uncertain&&<div className="noah-review" role="status"><p>An original request needs checking before another trip can be confirmed. This reference stays here if you reload.</p>{recoveryId&&<button type="button" className="action-secondary" disabled={busy||!recoveryReady} onClick={()=>void recover()}>Check original request</button>} <Link className="text-link" href="/orders">Check Orders</Link></div>}
+    {uncertain&&<div className="noah-review space-y-3" role="status"><p>An original request needs checking before another trip can be confirmed. This reference stays here if you reload.</p>{recoveryId&&<div className="flex flex-wrap gap-3"><button type="button" className="action-secondary" disabled={busy||!recoveryReady} onClick={()=>void recover()}>Check original request</button><button type="button" className="action-secondary" disabled={busy||!recoveryReady} onClick={()=>void requestRecoveryReview()}>Ask the team to review</button></div>}<p className="text-sm text-muted">If no trip exists, the team can close this original confirmation so you can review a new fare. An existing trip will stay in your orders.</p>{reviewNotice&&<p className="text-sm">{reviewNotice}</p>}<Link className="text-link" href="/orders">Check Orders</Link></div>}
     {(promptPickup||promptDestination)&&<p role="status" className="text-sm text-primary">Your ride request is started. Select the matching address below and confirm your pickup to get a fare.</p>}
 
     {/* The two ends of one journey, joined, rather than two unrelated fields. */}

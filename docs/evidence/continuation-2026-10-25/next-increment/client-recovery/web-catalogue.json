@@ -1,0 +1,118 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "actualComponents": [
+    "AgentOrder",
+    "IntentHome",
+    "useNoah",
+    "CommerceBasket",
+    "OrderPage",
+    "useSession"
+  ],
+  "mockedBoundaries": [
+    "Next shell/navigation",
+    "cart summary",
+    "device geolocation",
+    "optional profile, active-order and Control Room widgets"
+  ],
+  "startedAt": "2026-10-25T07:52:53.421Z",
+  "finishedAt": "2026-10-25T07:53:44.613Z",
+  "sourceManifest": {
+    "components/agent/agent-order.tsx": "f84787a0f9d77598b046706ec15eac9fffe5a506fff54e5841b9b93ba663dd70",
+    "components/home/intent-home.tsx": "52158ac4840ce69d3966dceec5c5c6e240847f3cb5118095cda70ec78d97b4c3",
+    "components/agent/use-noah.ts": "8b6f9718be4fb9774684c6e0a2263b15ed1ae359f43d0c3a0629b62f25e5317a",
+    "components/agent/commerce-basket.tsx": "70607b5bdaf671f345a2407297956ebb65a64fc8c03a38572285ceb9c986d7ec",
+    "app/order/page.tsx": "2b3c9c733a647d692e83a0141de594db3ccb4be711a2003cf7249f4dee5cb1e0",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "lib/noah/privacy.ts": "1dbae14efbefcff0977a6b1c6885dbb5c0bfa3cacff70b5ace9049e367a77165",
+    "scripts/verify-noah-account-browser.mjs": "289b0b8a81611565ea248672bd7461d8e482c0b594e2e91ef2e3e8f032f5dafa"
+  },
+  "expectedChecks": 21,
+  "complete": true,
+  "results": [
+    {
+      "test": "Canonical recipe basket clears on account switch and an old account's pending answer cannot stage more ingredients",
+      "passed": true
+    },
+    {
+      "test": "Mounted AgentOrder clears pending history, composer, budget and retry on account switch",
+      "passed": true
+    },
+    {
+      "test": "Mounted IntentHome clears drafts and ignores a prior account's late geolocation",
+      "passed": true
+    },
+    {
+      "test": "Account switch clears basket and blocks late quote state/navigation/follow-on writes",
+      "passed": true
+    },
+    {
+      "test": "Account switch clears basket and blocks late confirm state/navigation/follow-on writes",
+      "passed": true
+    },
+    {
+      "test": "Account switch clears basket and blocks late checkout state/navigation/follow-on writes",
+      "passed": true
+    },
+    {
+      "test": "Ambiguous confirmation preserves review and directs recovery to Orders without a duplicate action",
+      "passed": true
+    },
+    {
+      "test": "Owner-scoped draft restores quantities at current catalogue prices; unowned legacy data discarded",
+      "passed": true
+    },
+    {
+      "test": "basket mismatched successful confirmation retains original reference without checkout or navigation",
+      "passed": true
+    },
+    {
+      "test": "order mismatched successful confirmation retains original reference without checkout or navigation",
+      "passed": true
+    },
+    {
+      "test": "Basket 409 rejection retains original confirmation across reload; no fresh quote or duplicate write",
+      "passed": true
+    },
+    {
+      "test": "Basket 401 rejection retains original confirmation across reload; no fresh quote or duplicate write",
+      "passed": true
+    },
+    {
+      "test": "Basket 403 rejection retains original confirmation across reload; no fresh quote or duplicate write",
+      "passed": true
+    },
+    {
+      "test": "Order page 409 rejection retains original confirmation across reload; no new quote, booking or checkout",
+      "passed": true
+    },
+    {
+      "test": "Order page 401 rejection retains original confirmation across reload; no new quote, booking or checkout",
+      "passed": true
+    },
+    {
+      "test": "Order page 403 rejection retains original confirmation across reload; no new quote, booking or checkout",
+      "passed": true
+    },
+    {
+      "test": "Untyped legacy409 remains ambiguous and cannot create a fresh quote or duplicate confirmation",
+      "passed": true
+    },
+    {
+      "test": "Recovery marker precedes confirm and survives reload;404/wrongid remain locked; exact own booking unlocks tracking without payment",
+      "passed": true
+    },
+    {
+      "test": "Recovery marker is isolated per owner and returns when its original account returns",
+      "passed": true
+    },
+    {
+      "test": "Unavailable recovery storage fails closed before any confirmation request",
+      "passed": true
+    },
+    {
+      "test": "A replaced recovery quote cannot be cleared by the original confirmation response",
+      "passed": true
+    }
+  ]
+}

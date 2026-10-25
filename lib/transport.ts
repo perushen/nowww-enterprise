@@ -1,3 +1,4 @@
+import { assertTransportNotFenced, lockTransportOriginal, markTransportRecoveryBooked } from "@/lib/transport-recovery";
 import { pilotConfig } from "@/lib/pilot-config";
 import { paymentMode, hasPayments } from "@/lib/env";
 import { freshLocation, nearPickup } from "@/lib/dispatch";
@@ -129,14 +130,15 @@ export async function confirmTransport(quote:TransportQuote) {
   assertTransportServiceArea({pickup:quote.pickup,dropoff:quote.dropoff,testMode:quote.testMode});
   const id="trip_"+quote.id;
   const existing=await prisma.booking.findUnique({where:{id}});
-  if(existing){if(existing.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(existing.status))throw new ValidationError("Order closed");return existing;}
+  if(existing){if(existing.userId!==quote.userId||existing.type!==quote.service||["CANCELLED","COMPLETED"].includes(existing.status))throw new ValidationError("Order closed");return existing;}
   if (!(await nearbyDrivers(quote.pickup,quote.service==="RIDE"?quote.productId:undefined,quote.testMode)).length) throw new ValidationError("No nearby General is available. No request has been created.");
   return prisma.$transaction(async tx=>{
   // A deterministic quote ID alone does not make Prisma's emulated upsert
   // concurrent-safe. Lock this booking key before its first row exists.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`;
+  await lockTransportOriginal(tx, quote.id);
   const prior=await tx.booking.findUnique({where:{id}});
-  if(prior){if(prior.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(prior.status))throw new ValidationError("Order closed");return prior;}
+  if(prior){if(prior.userId!==quote.userId||prior.type!==quote.service||["CANCELLED","COMPLETED"].includes(prior.status))throw new ValidationError("Order closed");return prior;}
+  await assertTransportNotFenced(tx, quote.userId, quote.id);
   await assertTransportServiceIntake(quote.service, tx);
   const otpCode=generateOtp(6);
   let pickupCode:string|null=null;
@@ -145,6 +147,7 @@ export async function confirmTransport(quote:TransportQuote) {
     id,userId:quote.userId,type:quote.service,total:quote.totalCents/100,totalCents:quote.totalCents,currency:"zar",pickup:quote.pickup,dropoff:quote.dropoff,fulfillment:"delivery",dispatchReady:true,otpCode,pickupCode,
     aiAgentLog:{source:"transport",productId:quote.productId,fare:quote.fare||null,route:quote.route,totalCents:quote.totalCents,transportCents:quote.totalCents,testMode:quote.testMode,approvedAt:new Date().toISOString(),...(quote.parcel?{parcel:quote.parcel}:{})},
   }});
+  await markTransportRecoveryBooked(tx, quote.userId, quote.id);
   await recordBookingEvent({bookingId:id,event:"CREATED",actorType:"CUSTOMER",actorId:quote.userId,nextState:"PENDING",metadata:{source:"transport",service:quote.service,productId:quote.productId,totalCents:quote.totalCents}},tx);
   return created;
   });
