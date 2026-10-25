@@ -107,10 +107,11 @@ export default function AdminUSDCReconciliation() {
             Merchant/driver payouts remain held until the order is complete and separately reviewed treasury liquidity is documented and approved by two different operators.</p>
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
           ["Payment intents reviewed", rows.length],
           ["Reconciliation exceptions", exceptions.length],
+          ["Refunds needing review", rows.filter(row => row.refundReview && row.refundReview !== "NONE").length],
           ["Paid, pending fiat evidence", awaitingCoverage.length],
         ].map(([label,value])=>(
           <div key={label} className="rounded-2xl border border-foreground/10 p-4">
@@ -152,7 +153,7 @@ export default function AdminUSDCReconciliation() {
                 <div><dt className="text-muted">General liability</dt><dd>{rand(row.driverLiabilityCents)}</dd></div>
               </dl>
               {row.transaction ? <p className="break-all text-xs text-muted">Transaction: {row.transaction}</p> : <p className="text-xs text-muted">No confirmed transaction hash saved.</p>}
-              {row.needsReconciliation && (
+              {row.needsReconciliation && (row.refundReview === undefined || row.refundReview === "NONE" || row.status !== "PAID" || Boolean(row.discrepancies?.length)) && (
                 <Button size="sm" variant="outline" disabled={busy !== null}
                   onClick={() => void recover(row.intentId)}>
                   {busy === row.intentId ? "Checking original…" : "Check original chain payment"}
