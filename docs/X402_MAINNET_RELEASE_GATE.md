@@ -1,0 +1,27 @@
+# x402 mainnet implementation — release gate (NOT LIVE)
+
+This branch establishes a non-activating production preflight module and tests. It does **not** accept mainnet money, execute any transfer, modify the existing Base Sepolia payment implementation, or authorise release.
+
+## Verified code boundary
+- Existing x402 checkout remains fixed to Base Sepolia (`eip155:84532`), its original token, private settlement records and its current payment ownership.
+- New `lib/x402-mainnet-readiness.ts` records proposed Base mainnet (`eip155:8453`) and native USDC contract (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`); its inspection **always returns ready=false**. No environment flag can turn on transfers.
+- Tests cover absence of config, fake all-true attestations and stale quotes. Execute tests in the repository environment before merge; creating this PR does not constitute an executed test.
+
+## Mandatory engineering and operational work before a LIVE processor
+1. Obtain verified company-controlled receiving address, ownership signature, business entity, accounting policies and funds-flow contracts. Never collect a seed phrase.
+2. Confirm facilitator supports Base mainnet x402 v2 exact USDC, contractual availability, identity/AML controls and independent chain receipt verification.
+3. Define an independent ZAR/USD exchange-rate source, bounded quote validity, rounding, spread/fees, expiry and currency conversion disclosures. Persist exact signed customer consent.
+4. Implement a **separate** mainnet transaction/receipt model (do not recycle testnet attempts), tenant isolation, unique payment authorization, hash and chain, immutability and irreversible failure handling.
+5. Validate proof against approved recipient, network, token and order using EIP-712; never treat HTTP 402, signature, verification or pending transaction as paid.
+6. On settlement uncertainty: freeze original attempt and reconcile actual chain and facilitator transaction before any retry. Never blindly replay settlement.
+7. Post verifiable final settlement to ledger/outbox atomically. Handle post-cancellation transfers through operator exception and independently authorised refunds.
+8. Define merchant settlement, driver compensation, financial custody/non-custody, reversals, taxes, reconciliation, lost keys and incident response.
+9. Unit, integration, hosted and signed wallet acceptance on testnet, then separately authorised minimal mainnet canary; release only after independent review and founder approval.
+10. Review South African payment/crypto asset regulatory obligations including any applicable CASP, AML/KYC, consumer protection, tax and CARF reporting duties. Seek qualified legal advice.
+
+**No card, Google Pay or Apple Pay support is provided merely by x402.** A conventional licensed payment processor remains necessary if NOWWW intends to support these methods.
+
+## Exit status
+- Engineering preflight: prepared but unexecuted tests.
+- Real-money payments: BLOCKED.
+- Production: unchanged.
