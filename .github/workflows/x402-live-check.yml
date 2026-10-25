@@ -1,0 +1,37 @@
+name: x402 Mainnet Candidate Checks
+on:
+  push:
+    branches:
+      - feat/x402-live-checkout-gated-integration
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  x402-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://nowww:nowww@localhost:5432/nowww
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NOWWW_X402_MAINNET_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Validate x402 isolation and wallet tests
+        run: |
+          node --import tsx --test             tests/x402-mainnet-readiness.mts             tests/x402-mainnet-reconciliation.mts             tests/x402-mainnet-rpc.mts             tests/x402-mainnet-lifecycle.mts             tests/x402-mainnet-authorization.mts             tests/x402-mainnet-treasury.mts             tests/x402-mainnet-wallet-attestation.mts             tests/x402-mainnet-facilitator.mts
+      - name: Build no-secrets candidate
+        run: npm run build
