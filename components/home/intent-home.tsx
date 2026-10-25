@@ -94,6 +94,7 @@ export function IntentHome() {
             ? <button type="button" className="conversation-new" aria-label="Start again" title="Start again" disabled={noah.loading} onClick={noah.reset}><Plus size={19} /></button>
             : <span className="quiet-badge">YOU&apos;RE IN CONTROL</span>}
         </div>
+        {!working && <Link prefetch={false} className="text-link inline-flex min-h-11 items-center gap-2 px-1" href="/agent">Open a full conversation <ArrowRight size={16} aria-hidden /></Link>}
 
         {working && (
           <div className="intent-thread" style={{ maxHeight: "min(55dvh, 560px)", overflowY: "auto" }} ref={scrollRef} onScroll={onScroll} tabIndex={0} role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversation with Noah">
@@ -120,7 +121,7 @@ export function IntentHome() {
             </button>
           ))}
         </div>
-        <Link prefetch={false} className="text-link" href="/agent">Open a full conversation <ArrowRight size={16} /></Link>
+
       </aside>
     </section>
 
