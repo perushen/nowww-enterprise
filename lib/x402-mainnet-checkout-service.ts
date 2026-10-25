@@ -322,3 +322,38 @@ export async function recoverMainnetSettlementWithoutHash(intentId: string): Pro
   }, { maxWait: 10_000, timeout: 15_000 });
   return reconcileMainnetTransaction(intentId, result.transactionHash);
 }
+
+/**
+ * x402 v2 PAYMENT-RESPONSE may be emitted only AFTER the exact original
+ * receipt and booking ledger are both committed. No pending/unknown payment
+ * may be represented as successful settlement to a protocol client.
+ */
+export async function getVerifiedMainnetResponse(bookingId: string, userId: string):
+  Promise<{ success: true; network: typeof X402_MAINNET_NETWORK; transaction: string; payer: string } | null> {
+  const intent = await prisma.x402MainnetIntent.findUnique({
+    where: { bookingId },
+    include: { booking: { select: { userId: true, paymentProvider: true, paymentStatus: true } } },
+  });
+  if (!intent || intent.userId !== userId || intent.booking.userId !== userId ||
+      intent.status !== "PAID" || intent.booking.paymentProvider !== "x402-mainnet" ||
+      intent.booking.paymentStatus !== "PAID" || !intent.transaction || !intent.payer)
+    return null;
+  const receipt = intent.settlementReceipt;
+  if (!obj(receipt) || receipt.independentlyVerified !== true ||
+      receipt.transaction !== intent.transaction ||
+      receipt.network !== X402_MAINNET_NETWORK || receipt.amount !== intent.amountAtomic ||
+      typeof receipt.payer !== "string" ||
+      receipt.payer.toLowerCase() !== intent.payer.toLowerCase())
+    return null;
+  const settledEvent = await prisma.paymentEvent.findUnique({
+    where: { providerEventId: "x402-mainnet:settled:" + intent.transaction },
+  });
+  if (!settledEvent || settledEvent.bookingId !== bookingId ||
+      settledEvent.amountCents !== intent.amountCents ||
+      settledEvent.status !== "PROCESSED")
+    return null;
+  return {
+    success: true, network: X402_MAINNET_NETWORK,
+    transaction: intent.transaction, payer: intent.payer,
+  };
+}
