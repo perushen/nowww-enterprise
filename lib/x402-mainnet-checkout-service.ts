@@ -17,6 +17,7 @@ import {
   settleProductionAuthorization,
 } from "@/lib/x402-mainnet-facilitator";
 import { recordMainnetLifecycleEvent } from "@/lib/x402-mainnet-persistence";
+import { assertTreasuryWalletAttestation } from "@/lib/x402-mainnet-wallet-attestation";
 
 export class MainnetCheckoutError extends Error {
   constructor(message: string, public readonly status = 409) { super(message); this.name = "MainnetCheckoutError"; }
@@ -25,9 +26,10 @@ const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "o
 const address = /^0x[0-9a-fA-F]{40}$/;
 const hash = /^0x[0-9a-fA-F]{64}$/;
 const money = (b: { totalCents: number | null; total: number }) => b.totalCents ?? Math.round(b.total * 100);
-function refuseIfNotApproved() {
+async function refuseIfNotApproved() {
   const state = inspectX402MainnetReadiness();
   if (!state.ready) throw new MainnetCheckoutError("Mainnet checkout has not passed financial, wallet and technical release approval.", 503);
+  await assertTreasuryWalletAttestation();
 }
 function immutableTerms(intent: { terms: unknown; termsDigest: string; amountAtomic: string; receiver: string; nonce: string; asset: string; amountCents: number; network: string }) {
   if (!obj(intent.terms)) throw new MainnetCheckoutError("Original payment terms need reconciliation.");
@@ -59,7 +61,7 @@ export async function getMainnetCheckout(bookingId: string, userId: string) {
 }
 /** Validates merchant, provider ownership and FX before ever asking for a signature. */
 export async function prepareMainnetCheckout(bookingId: string, userId: string, origin: string) {
-  refuseIfNotApproved();
+  await refuseIfNotApproved();
   const expectedOrigin = new URL(process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "").origin;
   if (origin !== expectedOrigin || !origin.startsWith("https://"))
     throw new MainnetCheckoutError("Unapproved checkout origin.");
@@ -149,7 +151,7 @@ function validatedPayload(rawHeader: string, terms: Record<string, unknown>): Pa
   return payment;
 }
 export async function submitMainnetCheckout(bookingId: string, userId: string, proofHeader: string) {
-  refuseIfNotApproved();
+  await refuseIfNotApproved();
   const config = facilitatorSettings();
   const intent = await prisma.x402MainnetIntent.findUnique({ where: { bookingId } });
   if (!intent || intent.userId !== userId || intent.status !== "PREPARED" ||
