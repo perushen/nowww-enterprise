@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { MapPin, Phone, RefreshCw, Siren, Store } from "lucide-react";
 import { NoahMark } from "@/components/site/noah-mark";
 import { safetyResponse, SAFETY_DISCLAIMER, type SafetyAction } from "@/lib/safety";
@@ -57,7 +58,11 @@ export function LoadState({ data, label = "Loading businesses…" }: { data: Exp
         <Store size={34} aria-hidden />
         <h2>A moment, please.</h2>
         <p>{data.error}</p>
-        <button type="button" className="action-secondary" onClick={data.retry}><RefreshCw size={15} aria-hidden /> Try again</button>
+        <p className="text-sm text-muted">Live stock and delivery availability cannot be confirmed until listings return. No order is placed from this page.</p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button type="button" className="action-secondary" onClick={data.retry}><RefreshCw size={15} aria-hidden /> Try again</button>
+          <Link prefetch={false} href="/agent" className="text-link min-h-11 inline-flex items-center">Ask Noah for planning help</Link>
+        </div>
       </div>
     );
   }
