@@ -17,6 +17,9 @@ Catalogue orders retain their original reference after all server rejections; th
 
 ## 25 October 2026 operator addition
 
+The recovery preview is bound to source `670127e` with43 canonical migrations and three enabled guards. Runtime HTTP and unauthenticated boundaries passed; a staffed operator/customer rehearsal using actual isolated role accounts is still required before pilot operation.
+
+
 For x402 test orders, a signature/402 response/verification result is not payment. Inspect the original attempt and payment-review event. `UNKNOWN`, a stale processing event or `settlement_pending` transaction hash requires investigation; do not create another attempt, change provider, repeat settlement or mark paid manually. A durable `SETTLED` receipt can repair local accounting without another transfer. Cancellation records a separately reviewed test-token refund requirement, never an automatic bank refund. [Exact runbook](X402_TESTNET_RUNBOOK.md).
 
 Native original-ride GET404 after a lost confirmation is not proof that the write can never commit. Check the same reference and Orders, then escalate to an identified operator. There is no unsafe clear-and-rebook button or implemented definitive-not-created operator resolution in this increment.

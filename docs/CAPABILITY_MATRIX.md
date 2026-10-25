@@ -2,6 +2,9 @@
 
 ## 25 October — interrupted confirmation recovery candidate
 
+Exact source `670127ea1dd00b77a4fedc5f331e0bcb4f592048` is now READY on the isolated preview. All43 migration checksums, both new private tables and three database guards passed [hosted verification](evidence/continuation-2026-10-25/next-increment/release/README.md); actual runtime health reports db=up and unauthenticated recovery APIs return401. This is not an authenticated journey or a paid-pilot demonstration.
+
+
 | Capability | Existing implementation / change | Missing behaviour or dependency | Acceptance evidence | Priority |
 | --- | --- | --- | --- | --- |
 | Ride / parcel original-reference review | Owner-bound customer request, private operator queue, explicit reasoned decision, atomic original-trip lock and durable no-creation fence; existing trips preserved | Hosted role-account and phone acceptance | 24 independent PostgreSQL scenarios; full regression and browser reports in [current evidence](evidence/continuation-2026-10-25/next-increment/README.md) | P1 |

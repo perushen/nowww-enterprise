@@ -62,7 +62,10 @@
     "migration43/fresh-migrations.log": "414d951401e236e989cc95367413f9323220861d2095edbad2247a7f52c44c12",
     "migration43/restore-verification.json": "8870478475c35f33ff68efe0eb9125d555b8eb163e3292051c9a946d52ade730",
     "migration43/restore-verifier-source.txt": "7b3d197d6143b0543400124ebeef887a9a9567b4c2d837aad2d4ac1ed9b9de65",
-    "migration43/restore.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "migration43/restore.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "regression/schema-corrected-build.log": "6468bc511ef88c17479d7c5da24abe9311c3008639cfcc2c69bcf618baaa0a24",
+    "migration43/schema-agreement.json": "5e3ae0401f5c3386b67d94e88c6ad13032dbad35f0a0fa3f6bf7a28eafef2051",
+    "release/ci-final.json": "10f57130dd2b4b515c4045b47ffb0c325d0ee91c116ab2ee5bca6ad0d4fe7eee"
   },
   "schemaAgreementCorrection": {
     "initialCommit": "a5b8d5f8b3161668c52f1dc5412d0d07121f2086",
@@ -74,5 +77,24 @@
     "build": "PASS",
     "buildId": "M7baHP-sWNaEp8mV5cAyK",
     "buildEvidence": "regression/schema-corrected-build.log"
+  },
+  "verifiedApplicationCommit": "670127ea1dd00b77a4fedc5f331e0bcb4f592048",
+  "remoteCI": {
+    "id": 40175844033,
+    "url": "https://github.com/perushen/nowww-enterprise/actions/runs/40175844033",
+    "result": "SUCCESS",
+    "jobs": [
+      "Web build",
+      "Database migrations and transactional invariants",
+      "Mobile typecheck"
+    ]
+  },
+  "hostedVerification": {
+    "result": "PASS",
+    "deployment": "dpl_916cvByNFDDL6Fecr6LNVyNCJwej",
+    "canonicalMigrations": 43,
+    "recoveryGuards": 3,
+    "healthDb": "up",
+    "authenticatedJourneys": false
   }
 }

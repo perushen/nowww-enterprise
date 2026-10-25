@@ -2,6 +2,9 @@ Current merchant-controls continuation: `/merchant` and `/admin/merchant-operati
 
 ## 25 October — native confirmation recovery
 
+The corrected-source GitHub mobile job also passed TypeScript, Android Metro/Hermes compilation, every-screen smoke and dashboard regression steps. This remains build/component evidence, not an installed-device demonstration. Exact run40175844033 is recorded in the release evidence.
+
+
 Native ride now offers explicit original-reference review and reads its durable outcome. Matching original bookings or complete audited no-creation resolutions can release the saved reference; failed storage cleanup, wrong references, missing audit details and late responses after account switching cannot. All post-send rejection statuses, including401/403/409, retain the original reference. Native Noah applies the same rejection-retention rule for catalogue confirmations.
 
 Current controlled component verification:64 ride groups and58 Noah groups, both light/dark; native TypeScript passed. [Evidence](evidence/continuation-2026-10-25/next-increment/README.md) records source hashes. These are browser adapters around native components, not installed-phone acceptance. Existing native GPS-denied/manual-address quote behaviour still needs improvement. Real-device push/chat/background recovery and authenticated hosted journeys remain outstanding. No APK/device or production-payment success is claimed.

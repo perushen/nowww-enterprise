@@ -1,5 +1,7 @@
 # Web operations acceptance results
 
+Current application source `670127ea1dd00b77a4fedc5f331e0bcb4f592048`: [exact CI](https://github.com/perushen/nowww-enterprise/actions/runs/40175844033) **SUCCESS for all three jobs**. The isolated READY preview passed actual43-migration/checksum, private-table/guard and HTTP verification. [Release evidence](evidence/continuation-2026-10-25/next-increment/release/README.md). The final evidence-only commit preserves all1004 manifested application inputs.
+
 ## 25 October — confirmation recovery increment
 
 Initial pushed commit `a5b8d5f` failed remote schema agreement because Prisma did not map the existing composite foreign-key name. The schema-only map correction preserves every migration; local schema diff now exits0. Exact corrected-source CI/deployment results are recorded in the increment release packet. Earlier local counts are preserved with their original manifest, not represented as a successful initial remote release.

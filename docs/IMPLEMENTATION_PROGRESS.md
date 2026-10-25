@@ -2,6 +2,9 @@
 
 ## 25 October — confirmation recovery continuation
 
+Pushed implementation `a5b8d5f`, then schema-map correction `670127e` without changing published migrations. The corrected source is READY on isolated staging; actual43-migration/guard/private-access checks passed. See [hosted verification](evidence/continuation-2026-10-25/next-increment/release/README.md). Production and financial/provider configuration remain unchanged.
+
+
 Reconciled branch `codex/paid-pilot-experience` from `91449778d5d574558f64f4378b0da6ff2bc17392`; preserved the separate unfinished worktree. Specialist backend, client and browser work was checked by an independent database reviewer.
 
 A real PostgreSQL race proved that an expired retry can return 409 while an earlier confirmation still creates the trip. Clients now retain the original reference on all post-send rejections. Customers can explicitly request a review; an authorized operator checks the original under the same transaction lock as creation. An existing trip is returned unchanged; otherwise an atomic audited fence prevents that original confirmation from creating a trip later. Only the exact owned booking or verified durable resolution releases the local recovery marker. No automatic new booking, quote or payment follows a review.

@@ -2,6 +2,9 @@
 
 ## 25 October — migrations42–43 recovery dependencies
 
+The isolated preview automatically applied all43 canonical migrations and passed exact remote checksum, RLS/ACL and guard-body verification for source `670127e`. [Hosted verification](evidence/continuation-2026-10-25/next-increment/release/README.md) records the actual read-only checks. This does not authorize production schema changes or replace authenticated role acceptance.
+
+
 Candidate source is based on `9144977`; the [increment evidence packet](evidence/continuation-2026-10-25/next-increment/README.md) records the exact release commit and validation. Apply additive `20261025_transport_recovery_resolution` and then `20261025_transport_recovery_resolution_guard` after all41 existing migrations and before the recovery-aware binary. They create two private RLS tables, unique owner/reference bindings and SQL guards on immutable decisions and resolved original references. Migration43 also protects Booking inserts and identity-changing updates under the same original-reference lock, including older binaries that omit the application fence check.
 
 **Do not roll back to a binary that ignores these fences.** Such a binary could create a delayed original trip after an operator declared it uncreated. Preserve both tables, decisions, owner bindings, triggers and all existing booking/payment data; hold affected intake with a compatible binary and prefer a forward fix. Do not delete a fence, disable its guard or clear a customer's local reference to make a retry succeed. Table owners retain maintenance authority; trigger enforcement is not protection against a privileged owner deliberately disabling or truncating it.

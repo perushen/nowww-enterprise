@@ -1,5 +1,7 @@
 # Durable confirmation recovery — 25 October 2026
 
+**Verified application commit:** `670127ea1dd00b77a4fedc5f331e0bcb4f592048`. [All three CI jobs passed](https://github.com/perushen/nowww-enterprise/actions/runs/40175844033). [Exact-source hosted preview verification](release/README.md) passed43 migration checksums, private recovery tables/guards and actual serverless HTTP/db connectivity. Authenticated role/device/payment acceptance remains outstanding.
+
 Source base `91449778d5d574558f64f4378b0da6ff2bc17392`, branch `codex/paid-pilot-experience`; [manifest](source-manifest.json) binds1004 source/configuration inputs. Final local build: `rjZl5XN6uDBh1O3-eM29z`. Exact pushed deployment/CI evidence is recorded under `release/` when observed, separately from this local acceptance.
 
 Customers can explicitly request review of an interrupted ride/parcel confirmation. An identifiable operator reviews the original under the booking transaction lock. Existing bookings are returned unchanged; an uncreated original gets an owner-bound, immutable audited fence. The customer checks the result before requesting and explicitly approving a new fare. Review never creates a payment or automatically retries a trip.

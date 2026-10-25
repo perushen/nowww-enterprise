@@ -1,0 +1,106 @@
+{
+  "atUtc": "2026-10-25T08:20:16.700559+00:00",
+  "alias": "nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app",
+  "deployment": "dpl_916cvByNFDDL6Fecr6LNVyNCJwej",
+  "sourceCommit": "670127ea1dd00b77a4fedc5f331e0bcb4f592048",
+  "scope": "temporary single-preview-alias share token",
+  "ttlSeconds": 600,
+  "requests": [
+    {
+      "path": "/api/health",
+      "status": 200,
+      "contentType": "application/json",
+      "bytes": 5751,
+      "latencyMs": 6987,
+      "health": {
+        "ok": true,
+        "db": "up",
+        "service": "nowww-enterprise",
+        "paymentProvider": "stripe",
+        "paymentMode": "unset",
+        "readinessStatus": "BLOCKED",
+        "blocking": [
+          "No stripe payment credential is configured \u2014 checkout is disabled, so nothing can be bought",
+          "The recovery sweep has never run \u2014 nothing is calling /api/cron/recovery, so lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered",
+          "STRIPE_WEBHOOK_SECRET missing \u2014 card payments may not auto-confirm"
+        ]
+      }
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 53879,
+      "latencyMs": 1556,
+      "hasBrand": true
+    },
+    {
+      "path": "/agent",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 17589,
+      "latencyMs": 1574,
+      "hasBrand": true
+    },
+    {
+      "path": "/explore/grocery",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 54913,
+      "latencyMs": 2133,
+      "hasBrand": true
+    },
+    {
+      "path": "/api/vendors",
+      "status": 401,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "latencyMs": 964
+    },
+    {
+      "path": "/api/admin/system-health",
+      "status": 401,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "latencyMs": 1327
+    },
+    {
+      "path": "/api/transport/recovery",
+      "status": 401,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "latencyMs": 1499
+    },
+    {
+      "path": "/api/customer/bookings",
+      "status": 401,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "latencyMs": 1273
+    },
+    {
+      "path": "/api/admin/transport-recovery",
+      "status": 401,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "latencyMs": 1175
+    }
+  ],
+  "deploymentReady": true,
+  "stableAliasMatchesSource": true,
+  "branchBindingCount": 14,
+  "sensitiveSigningBindings": [
+    "NOAH_QUOTE_SECRET",
+    "CRON_SECRET"
+  ],
+  "deploymentEnvironmentContainsAll14BindingNames": true,
+  "createdEntries": 1,
+  "transport": "alias share link query with in-memory cookie jar",
+  "projectProtectionUnchanged": true,
+  "quoteAndCronMissingBlockersAbsent": true,
+  "unauthenticatedDenialsAreAppJson": true,
+  "result": "PASS",
+  "ownedEntryRevoked": true,
+  "finalAliasEntryCount": 0,
+  "finishedAtUtc": "2026-10-25T08:20:41.279419+00:00"
+}
