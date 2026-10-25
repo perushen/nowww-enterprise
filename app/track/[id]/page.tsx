@@ -25,6 +25,7 @@ import { asPlace, formatRelative } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { apiFetch, useSession } from "@/lib/store";
 import { GENERAL_MEANS } from "@/lib/terms";
+import { EMERGENCY_LINE } from "@/lib/safety-notice";
 import { customerOrderLine } from "@/lib/customer-order-status";
 import { JourneyRating } from "@/components/ride/journey-rating";
 import { PartialFulfilmentReview } from "@/components/merchant/partial-review";
@@ -576,6 +577,13 @@ function TrackPageContent() {
                 <p className="border-t border-foreground/10 pt-3 text-muted">
                   No General has been assigned yet. A General is {GENERAL_MEANS}.
                 </p>
+              )}
+              {booking.type === "RIDE" && !ended && (
+                <section aria-label="Ride safety and support" className="rounded-xl border border-border p-4 space-y-2">
+                  <p className="font-semibold text-sm">Need help during your ride?</p>
+                  <p className="text-sm text-muted">{EMERGENCY_LINE} NOWWW support is not an emergency dispatch service.</p>
+                  <Link className="action-secondary inline-flex min-h-11 items-center" href={`/support?bookingId=${encodeURIComponent(booking.id)}&category=SAFETY`}>Report a ride safety concern</Link>
+                </section>
               )}
               {/* Messaging keeps the conversation on NOWWW, where support and the
                   audit trail can see it. */}
