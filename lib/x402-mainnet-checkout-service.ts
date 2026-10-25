@@ -44,8 +44,17 @@ function immutableTerms(intent: { terms: unknown; termsDigest: string; amountAto
 export async function getMainnetCheckout(bookingId: string, userId: string) {
   const booking = await prisma.booking.findUnique({ where: { id: bookingId }, select: { userId: true, paymentStatus: true, paymentProvider: true } });
   if (!booking || booking.userId !== userId) throw new MainnetCheckoutError("Order unavailable.", 404);
-  const intent = await prisma.x402MainnetIntent.findUnique({ where: { bookingId } });
+  let intent = await prisma.x402MainnetIntent.findUnique({ where: { bookingId } });
   if (intent && intent.userId !== userId) throw new MainnetCheckoutError("Order unavailable.", 404);
+  // A status read may independently inspect an already-broadcast transaction,
+  // but NEVER calls /settle, asks for another signature or retries a transfer.
+  // It remains safe to finish previously received money if the payment switch
+  // is subsequently disabled. A confirmed transfer must not be stranded.
+  if (intent && intent.transaction && (intent.status === "UNKNOWN" || intent.status === "SETTLED")) {
+    try { await reconcileMainnetTransaction(intent.id, intent.transaction); }
+    catch { /* Preserve original status for staff reconciliation. */ }
+    intent = await prisma.x402MainnetIntent.findUnique({ where: { bookingId } });
+  }
   const terms = intent ? immutableTerms(intent) : null;
   return {
     bookingId, bookingStatus: booking.paymentStatus, provider: booking.paymentProvider,
