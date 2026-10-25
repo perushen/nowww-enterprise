@@ -1,6 +1,6 @@
 {
-  "capturedAtUtc": "2026-10-25T08:05:35.117770+00:00",
-  "baseCommit": "91449778d5d574558f64f4378b0da6ff2bc17392",
+  "capturedAtUtc": "2026-10-25T08:14:05.060643+00:00",
+  "baseCommit": "a5b8d5f8b3161668c52f1dc5412d0d07121f2086",
   "scope": "Tracked and new non-document source/configuration inputs; public assets unchanged by this increment",
   "inputs": {
     ".dockerignore": "7e08f22eeca52d1870a8e5fca4fa64759711311b8e185a3f60911e02dc2909dc",
@@ -656,7 +656,7 @@
     "prisma/migrations/20261025_transport_recovery_resolution_guard/migration.sql": "9fce0c924ba008ee5ab69604d3a65454c3cd6967829c71e4564fa0080bc54192",
     "prisma/migrations/20261025_x402_test_attempts/migration.sql": "1cc4f4b957426464f296c017507c5b3e06753993ef069d79c4a5d375dd884ea6",
     "prisma/migrations/migration_lock.toml": "1db17a8d051aa136110736752c5e1f8b7ed92b6ea8e803112fbbe2497047c210",
-    "prisma/schema.prisma": "89e6e62b6d070c0767bc2af7bb5e0f7db806304608e325af19a6d697037f2151",
+    "prisma/schema.prisma": "e68bac34b2f4b15d2d30e919af910312a057866a77ce9fdfc0eaf6c4caf2eee2",
     "scripts/apply-migration.mts": "d8ff37ded1d777513f26945e48827966e31e91202e068d73710ff8e86416b086",
     "scripts/apply-paystack-migration.mjs": "128a9fbee9b46f232265a513af74bf1df6f7c39dfe0951c31f318a54ef5e65ce",
     "scripts/browser-fixtures.mjs": "d75080f56d976ec28c9e5cb4924b7e27a675a7800de1c02ff76e685682c560e8",
@@ -1007,5 +1007,6 @@
     "tests/x402-protocol.mts": "d771837529bf3b512d4bf2b4db46c5a4681ca5fce19a0b4b9f1dec297e7c96cc",
     "tsconfig.json": "1ea34debec2105a67c36d22d5ebfd9e7d90f8e4e0a7bd6fff9dbc222d9986af0",
     "vercel.json": "eaaa3300d4ee5f7a2037c5f8dd6543f6cea7ba450a4c2d13b171399868edbeea"
-  }
+  },
+  "correction": "Prisma relation map only; applied migrations unchanged. Original test-source manifest preserved separately."
 }

@@ -2,6 +2,8 @@
 
 ## 25 October — confirmation recovery increment
 
+Initial pushed commit `a5b8d5f` failed remote schema agreement because Prisma did not map the existing composite foreign-key name. The schema-only map correction preserves every migration; local schema diff now exits0. Exact corrected-source CI/deployment results are recorded in the increment release packet. Earlier local counts are preserved with their original manifest, not represented as a successful initial remote release.
+
 Fresh local regression: **2,020 unit tests**, **229 PostgreSQL integration tests**, and lint with zero errors / one pre-existing warning. The integration total includes **24 independent recovery cases**, with actual competing transaction locks, role revocation, atomic audit rollback, private RLS, damaged-audit refusal and unchanged existing payment/lifecycle data.
 
 Actual component fixtures passed **21 web catalogue/account**, **64 native ride**, and **58 native Noah** scenario groups. These use controlled authentication/network responses; they do not establish hosted sign-in, a real handset or a financial transaction. Customer/admin web recovery, final build, migration/restore and exact-source preview results are recorded separately in the [increment evidence packet](evidence/continuation-2026-10-25/next-increment/README.md). An initial build caught a TypeScript-only fixture header type error; it was corrected without loosening application behaviour or assertions.

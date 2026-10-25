@@ -63,5 +63,16 @@
     "migration43/restore-verification.json": "8870478475c35f33ff68efe0eb9125d555b8eb163e3292051c9a946d52ade730",
     "migration43/restore-verifier-source.txt": "7b3d197d6143b0543400124ebeef887a9a9567b4c2d837aad2d4ac1ed9b9de65",
     "migration43/restore.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "schemaAgreementCorrection": {
+    "initialCommit": "a5b8d5f8b3161668c52f1dc5412d0d07121f2086",
+    "initialRemoteCheck": "FAIL: relation constraint name mapping",
+    "localCorrectedDiffExitCode": 0,
+    "migrationsChanged": false,
+    "runtimeShapeChanged": false,
+    "originalLocalAcceptanceManifest": "source-manifest-a5b8d5f.json",
+    "build": "PASS",
+    "buildId": "M7baHP-sWNaEp8mV5cAyK",
+    "buildEvidence": "regression/schema-corrected-build.log"
   }
 }

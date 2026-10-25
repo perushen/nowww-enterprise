@@ -153,7 +153,7 @@ model TransportRecoveryDecision {
   reason String
   outcome String
   at DateTime @default(now())
-  request TransportRecoveryRequest @relation(fields: [requestId, userId, quoteId], references: [id, userId, quoteId], onDelete: Restrict)
+  request TransportRecoveryRequest @relation(fields: [requestId, userId, quoteId], references: [id, userId, quoteId], onDelete: Restrict, map: "TransportRecoveryDecision_request_owner_fkey")
 
   @@unique([requestId, userId, quoteId])
   @@index([at])

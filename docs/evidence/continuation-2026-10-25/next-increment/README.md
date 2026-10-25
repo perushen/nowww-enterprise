@@ -6,6 +6,10 @@ Customers can explicitly request review of an interrupted ride/parcel confirmati
 
 All web/native confirmation clients now retain their saved reference after server rejections, including401/403/409. The actual PostgreSQL expiry-race reproduction explains why a rejected retry cannot prove the original was never created. Catalogue recovery still has no definitive no-creation workflow.
 
+## Schema agreement correction after initial push
+
+Initial commit `a5b8d5f8b3161668c52f1dc5412d0d07121f2086` failed CI schema agreement: Prisma expected a different foreign-key constraint name. An explicit relation `map` now matches the unchanged migration42 constraint. Local `prisma migrate diff --exit-code` returns0 with no difference. The original acceptance manifest is retained as `source-manifest-a5b8d5f.json`; the current manifest records this schema-only correction. This was a missed local check, not a runtime transaction failure; the published migrations were preserved. See [correction evidence](migration43/schema-agreement.json).
+
 ## Fresh verification
 
 | Check | Result | Evidence boundary |
