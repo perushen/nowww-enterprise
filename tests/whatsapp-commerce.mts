@@ -53,7 +53,7 @@ const deps = {
   },
   configured: () => configured,
   receipt: async () => {}, activate: async () => false,
-  payment: async (_userId: string, bookingId: string) => { paymentCalls++; assert.ok(bookings.has(bookingId)); if (failPayment) throw new Error("secret database failure"); return { paid: false as const, url: "https://checkout.stripe.com/test", testMode: true }; },
+  payment: async (_userId: string, bookingId: string) => { paymentCalls++; assert.ok(bookings.has(bookingId)); if (failPayment) throw new Error("secret database failure"); return { paid: false as const, url: `https://nowww.co.za/checkout/x402?bookingId=${encodeURIComponent(bookingId)}`, testMode: true }; },
   quote: async (userId: string, items: unknown, destination?: { address: string; lat: number; lng: number }) => { lastDestination = destination; return prepareQuote(userId, items); },
   nameOfPlace: async () => "1 Test Street, Durban, South Africa",
   findPlace: async () => ({ address: "1 Test Street, Durban, South Africa", lat: -29.8, lng: 31.0 }),
