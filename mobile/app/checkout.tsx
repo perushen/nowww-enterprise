@@ -312,9 +312,10 @@ export default function CheckoutScreen() {
             </Pressable>
             {opened?.url && ["x402", "x402-mainnet"].includes(opened.mode) ? (
               <Text style={styles.note}>
-                x402 wallet review opened in your browser. Return here afterwards, and
-                this will check whether it went through — it is not marked paid until
-                the original settlement is verified.
+                NOWWW wallet review opened in your browser. You may need to sign in
+                there with the same account you used in this app. Return here
+                afterwards to check the original order. A payment is not marked
+                paid until its settlement is independently verified.
               </Text>
             ) : null}
           </>
