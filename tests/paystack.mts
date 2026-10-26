@@ -80,19 +80,25 @@ beforeEach(()=>{
  transaction={id:123,reference:payments.paystackReference("booking","test"),status:"success",amount:17000,currency:"ZAR",domain:"test",metadata:{bookingId:"booking",userId:"customer"}};
  refund={id:456,transaction:123,status:"pending",amount:17000,currency:"ZAR",domain:"test"};
 });
-test("Paystack live checkout stays disabled until explicitly activated",()=>{
- assert.equal(env.hasPayments(),true);process.env.PAYSTACK_SECRET_KEY="sk_live_isolated";assert.equal(env.hasPayments(),false);
- process.env.PAYSTACK_LIVE_ENABLED="true";assert.equal(env.hasPayments(),true);
- delete process.env.PAYSTACK_SECRET_KEY;assert.equal(env.hasPayments(),false);
+/** Seed an immutable historical payment attempt; initiation is now retired. */
+function seedHistoricalPaystack() {
+ booking.paymentProvider="paystack";
+ booking.paymentStatus="PENDING";
+ attempt={id:"attempt",bookingId:"booking",reference:transaction.reference,status:"PENDING",
+   amountCents:17000,currency:"ZAR",mode:"test",createdAt:new Date(Date.now()-120000),
+   refundId:null,refundStatus:null,transactionId:null,checkoutUrl:"https://checkout.paystack.com/isolated"};
+}
+test("legacy PSP keys cannot enable new customer payments",()=>{
+ assert.equal(env.hasPayments(),false);
+ process.env.PAYSTACK_SECRET_KEY="sk_live_isolated";
+ process.env.PAYSTACK_LIVE_ENABLED="true";
+ assert.equal(env.hasPayments(),false);
 });
-test("checkout initializes exact stored ZAR cents once; retries reuse the persisted reference",async()=>{
- const first=await payments.createPaystackCheckout("booking");
- assert.equal(first.testMode,true);assert.equal(calls[0].body?.amount,17000);assert.equal(calls[0].body?.currency,"ZAR");
- assert.equal(booking.paymentStatus,"PENDING");transaction.status="pending";
- const second=await payments.createPaystackCheckout("booking");assert.equal(second.reference,first.reference);assert.equal(second.reused,true);
- assert.equal(calls.filter(c=>c.path==="/transaction/initialize").length,1);
- verifyFailure=true;await assert.rejects(payments.createPaystackCheckout("booking"));
- assert.equal(calls.filter(c=>c.path==="/transaction/initialize").length,1);
+test("new Paystack checkout is permanently retired; no provider request is sent",async()=>{
+ await assert.rejects(payments.createPaystackCheckout("booking"),/retired/i);
+ assert.equal(attempt,null);
+ assert.equal(booking.paymentProvider,null);
+ assert.equal(calls.length,0);
 });
 test("proposal merchants, Stripe orders and invalid amounts cannot create a Paystack checkout",async()=>{
  booking.vendor={proposalOnly:true,approvalStatus:"APPROVED"};await assert.rejects(payments.createPaystackCheckout("booking"));
@@ -100,27 +106,27 @@ test("proposal merchants, Stripe orders and invalid amounts cannot create a Pays
  booking.stripeSessionId=null;booking.totalCents=0;await assert.rejects(payments.createPaystackCheckout("booking"));assert.equal(calls.length,0);
 });
 test("only verified matching payments settle, and replay does not repost the ledger",async()=>{
- await payments.createPaystackCheckout("booking");
+ seedHistoricalPaystack();
  await payments.confirmPaystackPayment(String(transaction.reference));assert.equal(booking.paymentStatus,"PAID");
  const count=ledger.length;await payments.confirmPaystackPayment(String(transaction.reference));assert.equal(ledger.length,count);
  assert.equal(events.filter(e=>e.type==="charge.success").length,1);
 });
 test("mismatched amount, currency, mode, owner and reference never settle",async()=>{
- await payments.createPaystackCheckout("booking");
+ seedHistoricalPaystack();
  for(const patch of [{amount:1},{currency:"NGN"},{domain:"live"},{metadata:{bookingId:"booking",userId:"other"}},{reference:"other"}]) {
   const bad={...transaction,...patch};assert.throws(()=>payments.validatePaystackPayment(bad as never,attempt as never,booking as never));
  }
  transaction.amount=1;await assert.rejects(payments.confirmPaystackPayment(String(transaction.reference)));assert.equal(booking.paymentStatus,"PENDING");assert.equal(events[0].status,"NEEDS_REVIEW");
 });
 test("pending transactions and anonymous confirmation do not mark an order paid",async()=>{
- await payments.createPaystackCheckout("booking");transaction.status="pending";
+ seedHistoricalPaystack();transaction.status="pending";
  assert.equal((await payments.confirmPaystackPayment(String(transaction.reference))).paymentStatus,"pending");assert.equal(booking.paymentStatus,"PENDING");
  assert.equal((await confirm.GET(new Request("http://localhost/api/checkout/paystack/confirm?reference="+String(transaction.reference)))).status,401);
 });
 test("a failed or abandoned attempt is reported as failed, and nothing is written",async()=>{
  // Display only: the customer is told the attempt did not go through instead
  // of being left to wait, but the order and the attempt are not touched.
- await payments.createPaystackCheckout("booking");
+ seedHistoricalPaystack();
  for(const status of ["failed","abandoned"]){
   transaction.status=status;
   const before=JSON.stringify({booking,attempt,events,ledger});
@@ -131,7 +137,7 @@ test("a failed or abandoned attempt is reported as failed, and nothing is writte
  assert.equal((await payments.confirmPaystackPayment(String(transaction.reference))).paymentStatus,"pending");
 });
 test("signed webhooks reject tampering and verify the transaction independently",async()=>{
- await payments.createPaystackCheckout("booking");const payload=JSON.stringify({event:"charge.success",data:{reference:String(transaction.reference),amount:1}});
+ seedHistoricalPaystack();const payload=JSON.stringify({event:"charge.success",data:{reference:String(transaction.reference),amount:1}});
  const signature=createHmac("sha512",process.env.PAYSTACK_SECRET_KEY!).update(payload).digest("hex");
  assert.equal(api.validPaystackSignature(payload,signature),true);assert.equal(api.validPaystackSignature(payload+" ",signature),false);
  const req=(signature:string)=>new Request("http://localhost/api/webhooks/paystack",{method:"POST",headers:{"x-paystack-signature":signature},body:payload});
@@ -139,24 +145,24 @@ test("signed webhooks reject tampering and verify the transaction independently"
  assert.equal((await webhook.POST(req(signature))).status,200);assert.equal(booking.paymentStatus,"PAID");
 });
 test("pending refunds never appear completed and concurrent requests do not duplicate the refund",async()=>{
- await payments.createPaystackCheckout("booking");await payments.confirmPaystackPayment(String(transaction.reference));
+ seedHistoricalPaystack();await payments.confirmPaystackPayment(String(transaction.reference));
  await Promise.all([payments.requestPaystackRefund("booking"),payments.requestPaystackRefund("booking")]);
  assert.equal(calls.filter(c=>c.path==="/refund").length,1);assert.equal(booking.paymentStatus,"PAID");
  refund.status="processed";assert.equal(await payments.requestPaystackRefund("booking"),true);assert.equal(booking.paymentStatus,"REFUNDED");
  assert.equal(events.filter(e=>e.type==="refund.processed").length,1);
 });
 test("uncertain refund responses are reconciled instead of submitted again",async()=>{
- await payments.createPaystackCheckout("booking");await payments.confirmPaystackPayment(String(transaction.reference));
+ seedHistoricalPaystack();await payments.confirmPaystackPayment(String(transaction.reference));
  refundTimeout=true;await assert.rejects(payments.requestPaystackRefund("booking"));
  refundTimeout=false;refund.status="processed";assert.equal(await payments.requestPaystackRefund("booking"),true);
  assert.equal(calls.filter(c=>c.path==="/refund").length,1);
 });
 test("payment after cancellation is refunded without reopening fulfillment",async()=>{
- await payments.createPaystackCheckout("booking");booking.status="CANCELLED";refund.status="processed";
+ seedHistoricalPaystack();booking.status="CANCELLED";refund.status="processed";
  await payments.confirmPaystackPayment(String(transaction.reference));assert.equal(booking.status,"CANCELLED");assert.equal(booking.dispatchReady,false);assert.equal(booking.paymentStatus,"REFUNDED");
 });
 test("partial or unrelated refunds are flagged and cannot mark the booking refunded",async()=>{
- await payments.createPaystackCheckout("booking");await payments.confirmPaystackPayment(String(transaction.reference));
+ seedHistoricalPaystack();await payments.confirmPaystackPayment(String(transaction.reference));
  refund.amount=1;await assert.rejects(payments.reconcilePaystackRefund(attempt as never,refund as never));assert.equal(booking.paymentStatus,"PAID");
  assert.ok(events.some(e=>e.type==="refund.mismatch"&&e.status==="NEEDS_REVIEW"));
 });
@@ -166,6 +172,6 @@ test("checkout navigation accepts only the matching provider's secure domain",()
 });
 
 test("cancellation during provider verification also triggers a refund",async()=>{
- await payments.createPaystackCheckout("booking");cancelDuringVerification=true;refund.status="processed";
+ seedHistoricalPaystack();cancelDuringVerification=true;refund.status="processed";
  await payments.confirmPaystackPayment(String(transaction.reference));assert.equal(booking.status,"CANCELLED");assert.equal(booking.paymentStatus,"REFUNDED");
 });

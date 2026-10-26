@@ -1,4 +1,6 @@
 import { publicSupabaseConfig } from "./supabase/config";
+import { readX402Config } from "./x402-config";
+import { inspectX402MainnetReadiness } from "./x402-mainnet-readiness";
 
  type IntegrationFlags = {
   database: boolean;
@@ -32,8 +34,9 @@ export function hasStripe() {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
 }
 
-export function paymentProvider(): "stripe" | "paystack" {
-  return process.env.PAYMENT_PROVIDER === "paystack" ? "paystack" : "stripe";
+/** Return type includes historical labels for legacy status consumers, but runtime never selects them. */
+export function paymentProvider(): "x402" | "x402-mainnet" | "stripe" | "paystack" {
+  return process.env.VERCEL_ENV === "production" ? "x402-mainnet" : "x402";
 }
 export function paystackMode(): "test" | "live" | "unset" {
   const key = process.env.PAYSTACK_SECRET_KEY?.trim();
@@ -61,18 +64,15 @@ export function hasPaystack() {
  * recorded by hand, which works and is proven.
  */
 export function transfersConfigured() {
-  return (
-    paymentProvider() === "paystack" &&
-    hasPaystack() &&
-    process.env.PAYSTACK_TRANSFERS_ENABLED === "true"
-  );
+  // Old Paystack transfers retired. Preserve existing ledger for reconciliation.
+  return false;
 }
 
 export function hasPayments() {
-  return paymentProvider() === "paystack" ? hasPaystack() : hasStripe();
+  return readX402Config().available || inspectX402MainnetReadiness().ready;
 }
-export function paymentMode() {
-  return paymentProvider() === "paystack" ? paystackMode() : stripeMode();
+export function paymentMode(): "test" | "live" | "unset" {
+  return readX402Config().available ? "test" : inspectX402MainnetReadiness().ready ? "live" : "unset";
 }
 
 export function hasMapbox() {
@@ -116,8 +116,10 @@ export function integrationFlags(): IntegrationFlags {
     database: hasDatabase(),
     ai: hasAi(),
     supabase: hasSupabase(),
-    stripe: hasStripe(),
-    paystack: hasPaystack(),
+    // Historical credentials may remain for refunds/reconciliation but are not
+    // active customer checkout integrations in the x402-only product.
+    stripe: false,
+    paystack: false,
     mapbox: hasMapbox(),
   };
 }
@@ -168,10 +170,10 @@ export function milestoneReport(): Milestone[] {
         : "Set NEXT_PUBLIC_MAPBOX_TOKEN (pk.…)",
     },
     {
-      id: "stripe",
-      title: "Payment checkout + webhooks",
+      id: "x402",
+      title: "x402 wallet checkout",
       status: "partial",
-      detail: hasPayments() ? `${paymentProvider()} configured in ${paymentMode()} mode; verify account activation and webhooks` : `Configure ${paymentProvider()} before accepting orders`,
+      detail: hasPayments() ? "x402 configured; provider and reconciliation acceptance remain required" : "x402 wallet checkout unavailable. Legacy Stripe/Paystack keys cannot enable payments.",
     },
     {
       id: "supabase",
@@ -246,10 +248,9 @@ export function validateEnv(strict = false): {
   const optional = [
     "GOOGLE_CLOUD_PROJECT",
     "NEXT_PUBLIC_MAPBOX_TOKEN",
-    "PAYSTACK_SECRET_KEY",
-    "STRIPE_SECRET_KEY",
-    "STRIPE_WEBHOOK_SECRET",
-    "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
+    "NOWWW_X402_ENABLED",
+    "NOWWW_X402_PAY_TO",
+    "NOWWW_X402_MAINNET_PAY_TO",
     "NEXT_PUBLIC_SUPABASE_URL",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     "NEXT_PUBLIC_APP_URL",

@@ -4,7 +4,7 @@ import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
-import { appUrl, hasStripe, hasPaystack, paymentProvider } from "@/lib/env";
+import { appUrl } from "@/lib/env";
 import { logError } from "@/lib/observability";
 
 export type PaymentProvider = "stripe" | "paystack" | "demo" | "auto";
@@ -29,22 +29,13 @@ function mergeAgentLog(
   return { ...base, ...patch };
 }
 
+/** Historical PSP handlers remain for reconciliation but cannot start new charges. */
 export function availablePaymentProviders(): Array<"stripe" | "paystack" | "demo"> {
-  const list: Array<"stripe" | "paystack" | "demo"> = [];
-  if (paymentProvider() === "paystack") { if (hasPaystack()) list.push("paystack"); }
-  else if (hasStripe()) list.push("stripe");
-  if (isLocalDemoAllowed()) list.push("demo");
-  return list;
+  return [];
 }
 
-export function resolveProvider(
-  requested?: string | null,
-): "stripe" | "paystack" | "demo" {
-  const r = (requested || "auto").toLowerCase();
-  const available = availablePaymentProviders();
-  if (r === "auto" && available.length) return available[0];
-  if ((r === "stripe" || r === "paystack" || r === "demo") && available.includes(r)) return r;
-  throw new Error("Payment provider unavailable");
+export function resolveProvider(_requested?: string | null): "stripe" | "paystack" | "demo" {
+  throw new Error("Legacy checkout initiation disabled. x402 wallet checkout only.");
 }
 
 type StripeCheckoutSnapshot = {

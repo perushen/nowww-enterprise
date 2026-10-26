@@ -6,3 +6,19 @@ export function safeCheckoutUrl(value: unknown, provider: unknown) {
   if (!host || url.protocol !== "https:" || url.hostname !== host || url.port || url.username || url.password) throw new Error("Unexpected checkout address. Continue from Orders.");
   return url.href;
 }
+
+
+/** x402 links must stay on the exact verified NOWWW origin and wallet path. */
+export function safeX402CheckoutUrl(value: unknown, appOrigin: string) {
+  if (typeof value !== "string") throw new Error("Checkout did not return an address.");
+  const url = new URL(value);
+  const allowed = new URL(appOrigin);
+  if (url.origin !== allowed.origin || !["http:", "https:"].includes(url.protocol) ||
+      (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) ||
+      !["/checkout/x402", "/checkout/x402/mainnet"].includes(url.pathname) ||
+      !url.searchParams.has("bookingId") || url.username || url.password || url.hash ||
+      [...url.searchParams.keys()].some(k => k !== "bookingId")) {
+    throw new Error("Unexpected x402 checkout address. Continue from Orders.");
+  }
+  return url.href;
+}
