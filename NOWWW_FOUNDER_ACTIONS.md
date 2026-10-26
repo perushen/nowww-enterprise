@@ -8,9 +8,9 @@ Updated: 2026-10-26. This is the **smallest set of account/provider actions** th
 
 **2. Merchant catalogue is failing live.** The public homepage and ride page returned HTTP 200, and mobile bootstrap returned HTTP 200 with `configured=true`, but `GET https://nowww.co.za/api/vendors/catalog?take=5` returned HTTP 500 on 2026-10-26. Inspect Vercel function logs and Neon compute/quota for that request. Verify real database accessibility before claiming commerce works. Do not substitute sample products or synthetic payment success.
 
-**3. Production Neon quota.** A prior investigation found the production Neon project had exhausted its free-tier quota; this was not re-verified here. The owner must restore legitimate compute availability through the provider's allowance or plan decision. Do not reset the database or alter billing automatically.
+**3. Production Neon quota — CONFIRMED 26 October.** A read-only `SELECT` was rejected by Neon HTTP 402 with `Your account or project has exceeded the quota`. The production branch metadata still reports ready, but SQL connectivity is blocked by the account/project allowance. Restore compute legitimately through the provider's reset/usage controls or an explicitly approved plan choice. Do not reset the database, buy an upgrade automatically or claim database-backed catalogue/order acceptance until a new read-only query and end-to-end tests pass.
 
-**4. Vercel deployment allowance.** A protected preview deployment was rejected on 2026-10-25 with HTTP 402 `api-deployments-free-per-day`. Recheck after the provider's allowance refresh or resolve the limit through the account. Deploy the candidate to preview and run browser acceptance before any production promotion.
+**4. Vercel preview and allowance.** The daily deployment quota rejected a request on 25 October (HTTP 402 `api-deployments-free-per-day`), but Vercel now reports a `READY` **preview** for candidate feature commit `09f47268` on 26 October (`dpl_HKVFRNtRzmEmXnvvL8x941H7LXny`). That does **not** verify protected-browser acceptance, and it is not a production promotion. Test the exact preview, current branch and connected backend after resolving Neon; do not confuse prior quota failure with today's build status.
 
 ## Credentials and external service gates
 
