@@ -53,7 +53,7 @@ export function assertMainnetCheckoutSnapshot(
       !(raw.provider === null || typeof raw.provider === "string") ||
       !(raw.attempt === null || obj(raw.attempt)))
     return fail("Order payment identity changed. Read the original checkout status.");
-  if (raw.attempt === null) return raw as MainnetSnapshot;
+  if (raw.attempt === null) return raw as unknown as MainnetSnapshot;
   const a = raw.attempt;
   if (raw.provider !== "x402-mainnet" || typeof a.id !== "string" || !a.id ||
       typeof a.status !== "string" ||
@@ -81,5 +81,5 @@ export function assertMainnetCheckoutSnapshot(
       resource.searchParams.size !== 1 || resource.searchParams.get("bookingId") !== bookingId ||
       resource.username || resource.password || resource.hash)
     return fail("Mainnet payment resource is not the original NOWWW checkout.");
-  return raw as MainnetSnapshot;
+  return raw as unknown as MainnetSnapshot;
 }
