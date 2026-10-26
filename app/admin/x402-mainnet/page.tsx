@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/store";
+import TreasuryWalletProof from "./TreasuryWalletProof";
 import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert, Wallet } from "lucide-react";
 
 type LiveReadiness = {
@@ -131,6 +132,7 @@ export default function AdminUSDCReconciliation() {
             .finally(() => setLoading(false));
         }} disabled={loading}><RefreshCw className="h-4 w-4"/> Refresh</Button>
       </div>
+      <TreasuryWalletProof />
       <section aria-label="x402 live checkout readiness" className="card-surface space-y-4 p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
