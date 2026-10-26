@@ -304,6 +304,7 @@ export async function handleWhatsAppTurn(
    * model: only the words do, and only when the owner has switched reasoning on.
    */
   const firstContact = !thread;
+  const state = rememberedState(thread);
   if (message.location && !text) {
     const ridePin = nextWhatsAppRideLocation(message.location, state.rideDraft, site);
     if (ridePin) {
@@ -320,7 +321,6 @@ export async function handleWhatsAppTurn(
     return { text: whatsappIntroduction(site, { controlRoom: controlRoomEnabled(), language: welcomeLanguage }), acted: false };
   }
 
-  const state = rememberedState(thread);
   // A ride draft's "confirm" must produce an honest review reminder, not a
   // generic yes/no error. Existing checkout and approval gates run above.
   const reviewingRide = Boolean(state.rideDraft?.pickup && state.rideDraft.destination);
