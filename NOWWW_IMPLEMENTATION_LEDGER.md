@@ -11,7 +11,7 @@
 | Web (Next.js) | Customer, merchant, General, administrator and transport routes exist; independent live end-to-end acceptance not run in this session | Not release-certified |
 | Android (Expo) | Native screens, permissions, internal APK build workflow and Android Metro gate exist; no fresh signed APK or handset acceptance | Not release-certified |
 | iOS (Expo) | Shared React Native screens and iOS config exist; CI candidate now contains an iOS Metro export step, but it has not executed | No signed build or TestFlight acceptance |
-| Noah / WhatsApp | WhatsApp checkout copy and welcome refinements committed; **20 isolated regression tests passed**, zero failures | Narrow functional check only; real provider/channel E2E outstanding |
+| Noah / WhatsApp | WhatsApp checkout copy and welcome refinements committed; **26 isolated regression tests passed**, zero failures | Narrow functional check only; real provider/channel E2E outstanding |
 | PostgreSQL | Existing disposable database integration suite and schema migrations located; candidate CI database job did not execute | Transactional acceptance outstanding |
 | Card/wallet payments | Provider authorization, webhook, settlement, refunds and reconciliation not independently verified against live services | External release blocker |
 | x402 mainnet | Explicitly gated in draft PR #59; wallet/provider/FX/reconciliation acceptance outstanding | Do not enable mainnet |
@@ -23,7 +23,7 @@
 
 1. `cb6dc780`: no longer label unconfirmed merchant listings/indicative meal baskets as ready to pay in WhatsApp; require price review, shorter EN/isiZulu/Afrikaans greetings, truthful SOS wording and less repetitive confirmation copy.
 2. `b7d99b1`: additional regression tests for unconfirmed products, indicative meal plans, duplicate notices and concise intro.
-3. Independently executed `node --import tsx --test tests/whatsapp-noah.mts tests/whatsapp-welcome-language.mts` against the fetched candidate source and its actual pure domain modules in isolated Vercel sandbox `sbx_ORdLW6xi8Kg9jKBxJWGClSBZvbO8`: **20 pass, 0 fail**. No database, WhatsApp provider, payment or real-user account was connected.
+3. Independently executed `node --import tsx --test tests/whatsapp-noah.mts tests/whatsapp-welcome-language.mts` against the fetched candidate source and its actual pure domain modules in isolated Vercel sandbox `sbx_ORdLW6xi8Kg9jKBxJWGClSBZvbO8`: **26 pass, 0 fail**. No database, WhatsApp provider, payment or real-user account was connected.
 4. `4b21510`: candidate branch is now in the existing GitHub CI push trigger. Added a separate **iOS Metro JavaScript export** alongside Android; this explicitly does not prove native iOS compilation, signing, App Store permissions or physical-device performance.
 5. CI run 40267344157 created all three defined jobs; the jobs failed immediately with an empty `steps` array and no runner name. This is a pre-execution blockage, not a failing test assertion.
 
