@@ -9,7 +9,7 @@ test("production x402 is fail-closed with no configuration", () => {
   assert.equal(result.asset, X402_MAINNET_USDC);
   assert.ok(result.blockers.length >= 7);
 });
-test("attestation strings cannot enable mainnet without an implemented settlement executor", () => {
+test("all configured flags still cannot enable live settlement without independent acceptance", () => {
   const now = new Date("2026-10-25T12:00:00Z");
   const env = {
     NOWWW_X402_MAINNET_PAY_TO: "0x1111111111111111111111111111111111111111",
@@ -19,14 +19,18 @@ test("attestation strings cannot enable mainnet without an implemented settlemen
     NOWWW_X402_MAINNET_RECONCILIATION_APPROVED: "true",
     NOWWW_X402_MAINNET_FACILITATOR_APPROVED: "true",
     NOWWW_X402_MAINNET_CANARY_APPROVED: "true",
-    NOWWW_X402_MAINNET_RATE_SOURCE: "independent oracle",
-    NOWWW_X402_MAINNET_RATE_OBSERVED_AT: "2026-10-25T11:59:40Z",
-    NOWWW_X402_MAINNET_RATE_EXPIRES_AT: "2026-10-25T12:00:20Z",
+    NOWWW_X402_MAINNET_RATE_FEED_APPROVED: "true",
+    NOWWW_X402_MAINNET_RATE_EXECUTION_RISK_ACCEPTED: "true",
+    COINGECKO_DEMO_API_KEY: "isolated-test-key",
     NOWWW_X402_MAINNET_ENABLED: "true",
   };
   assert.deepEqual(inspectX402MainnetReadiness(env, now).blockers, [
     "Production payment executor and independent settlement acceptance are not implemented.",
   ]);
   assert.equal(inspectX402MainnetReadiness(env, now).ready, false);
-  assert.ok(inspectX402MainnetReadiness({ ...env, NOWWW_X402_MAINNET_RATE_EXPIRES_AT: "2026-10-25T11:59:59Z" }, now).blockers.some(x => x.includes("stale")));
+  assert.ok(inspectX402MainnetReadiness({ ...env, COINGECKO_DEMO_API_KEY: "" }, now).blockers.some(x => x.includes("feed")));
+  assert.ok(inspectX402MainnetReadiness({ ...env, NOWWW_X402_MAINNET_RATE_EXECUTION_RISK_ACCEPTED: "false" }, now).blockers.some(x => x.includes("risk")));
+  // A live quote cannot be kept in deployment environment variables.
+  // A separately approved quote is fetched afresh before each signing request.
+  assert.equal(inspectX402MainnetReadiness(env, new Date("2026-10-26T12:00:00Z")).ready, false);
 });
