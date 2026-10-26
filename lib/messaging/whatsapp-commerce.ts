@@ -30,6 +30,19 @@ const defaults = {
   findPlace, nameOfPlace, configured: hasPayments, mode: paymentMode,
   save: async (phone: string, flow: object) => { await prisma.whatsAppThread.update({ where: { phone }, data: { flow: JSON.parse(JSON.stringify(flow)) as Prisma.InputJsonObject, flowAt: new Date() } }); },
   booking: async (id: string) => prisma.booking.findUnique({ where: { id } }),
+  // A WhatsApp customer must receive the *ledger-confirmed* status of the
+  // original signed x402 payment, never a promise based on a chat message.
+  // Dynamic imports avoid loading either settlement processor on unrelated
+  // conversation turns and no new payment signature is ever submitted here.
+  reconcileX402: async (id: string, userId: string, provider: string) => {
+    if (provider === "x402-mainnet") {
+      const { getMainnetCheckout } = await import("@/lib/x402-mainnet-checkout-service");
+      await getMainnetCheckout(id, userId);
+    } else if (provider === "x402") {
+      const { getX402Payment } = await import("@/lib/x402-payments");
+      await getX402Payment(id, userId);
+    }
+  },
 };
 export async function whatsappCommerceTurn(input: { message: InboundMessage; thread: Thread; site: string }, overrides: Partial<typeof defaults> = {}) {
   const deps = { ...defaults, ...overrides };
@@ -52,8 +65,19 @@ export async function whatsappCommerceTurn(input: { message: InboundMessage; thr
   };
   try {
     if (checkout?.bookingId && (text.match(/^(pay|payment status|paid)$/i) || yes.test(text))) {
-      const booking = await deps.booking(checkout.bookingId);
+      let booking = await deps.booking(checkout.bookingId);
       if (!booking || booking.userId !== userId) return reply("This order is unavailable for your linked account.");
+      if (booking.paymentStatus !== "PAID" &&
+          (booking.paymentProvider === "x402" || booking.paymentProvider === "x402-mainnet")) {
+        try {
+          await deps.reconcileX402(booking.id, userId, booking.paymentProvider);
+          const updated = await deps.booking(booking.id);
+          if (!updated || updated.userId !== userId) return reply("The original order could not be verified. Check Orders before trying to pay.");
+          booking = updated;
+        } catch {
+          return reply(`The original x402 transfer cannot be independently verified yet. No additional payment has been started. Check ${site}/orders or reply PAYMENT STATUS to check the original transaction later. Do not sign a second transfer.`);
+        }
+      }
       if (booking.status === "CANCELLED" || booking.paymentStatus === "REFUNDED") return reply(`This order is closed. Check ${site}/orders.`);
       if (booking.paymentStatus === "PAID") {
         await deps.activate(booking.id);
