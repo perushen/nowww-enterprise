@@ -64,9 +64,12 @@ export function noahForWhatsApp(answer: WhatsAppNoahAnswer, siteUrl: string, rev
       const head = `${plan.stores.length > 1 ? `Store ${i + 1} of ${plan.stores.length}: ` : ""}${store.merchant}`;
       const lines = store.items.map((it) => `• ${it.quantity} × ${it.name} — ${formatZar((it.quantity * it.unitCents) / 100)}${it.halaalNamed ? " (named halaal by the store)" : ""}${it.indicative ? " (price not confirmed)" : ""}`);
       // A pilot proposal cannot take an order, so it gets no "pay" link.
+      const hasIndicativePrice = store.items.some((item) => item.indicative);
       const close = store.proposalOnly
         ? `Indicative total ${formatZar(store.subtotalCents / 100)}. ${pilotProposalNote(store.merchant)}`
-        : `Items ${formatZar(store.subtotalCents / 100)}, before delivery.${reviewUrl ? "" : `\nReview and pay: ${site}/merchants/${encodeURIComponent(store.vendorId)}`}`;
+        : hasIndicativePrice
+          ? `Listed items ${formatZar(store.subtotalCents / 100)}, before delivery. Some prices are unconfirmed; confirm the current total before checkout.${reviewUrl ? "" : `\nReview listings: ${site}/merchants/${encodeURIComponent(store.vendorId)}`}`
+          : `Items ${formatZar(store.subtotalCents / 100)}, before delivery.${reviewUrl ? "" : `\nReview and pay: ${site}/merchants/${encodeURIComponent(store.vendorId)}`}`;
       sections.push([head + (store.proposalOnly ? ` (${PILOT_PROPOSAL.toLowerCase()})` : ""), ...lines, close].join("\n"));
     });
     const missing = plan.missing.filter((m) => !m.optional);
@@ -78,7 +81,7 @@ export function noahForWhatsApp(answer: WhatsAppNoahAnswer, siteUrl: string, rev
     const said = sections.join("\n");
     const notes = plan.notes.filter((note) => !said.includes(note));
     if (notes.length) sections.push(notes.join("\n"));
-    if (plan.stores.length) sections.push(NOT_AN_ORDER);
+    if (plan.stores.length && !reviewUrl) sections.push(NOT_AN_ORDER);
   }
 
   if (shown.length) {
@@ -98,11 +101,14 @@ export function noahForWhatsApp(answer: WhatsAppNoahAnswer, siteUrl: string, rev
       sections.push(`${list(proposals)} ${proposals.length === 1 ? "is a pilot store" : "are pilot stores"} and can't take orders yet.`);
     }
     if (orderable.length === 1 && !reviewUrl) {
-      sections.push(`Review and pay: ${site}/merchants/${encodeURIComponent(orderable[0].vendorId)}\n${NOT_AN_ORDER}`);
+      const merchant = orderable[0];
+      const uncertain = shown.some((p) => p.vendorId === merchant.vendorId && p.priceConfirmed === false);
+      sections.push(`${uncertain ? "Review listings and confirm prices" : "Review and pay"}: ${site}/merchants/${encodeURIComponent(merchant.vendorId)}\n${NOT_AN_ORDER}`);
     } else if (orderable.length > 1 && !reviewUrl) {
-      // One basket holds one store, so there is no single link that is honest
-      // about several. Noah on the web can build the basket store by store.
-      sections.push(`Choose and pay with Noah: ${site}/agent\n${NOT_AN_ORDER}`);
+      // Different merchants have separate baskets and checkout. If a listing
+      // price is unverified, never present it as a ready-to-pay offer.
+      const uncertain = shown.some((p) => !p.proposalOnly && p.priceConfirmed === false);
+      sections.push(`${uncertain ? "Review listings with Noah and confirm prices" : "Choose and pay with Noah"}: ${site}/agent\n${NOT_AN_ORDER}`);
     }
   }
 
@@ -138,20 +144,21 @@ export function whatsappIntroduction(siteUrl: string, options: { controlRoom?: b
   const site = siteUrl.replace(/\/$/, "");
   if (options.language === "zu") return [
     "Sawubona, nginguNoah wakwaNOWWW.",
-    "Ngitshele okudingayo — ukudla, ukuhlela isidlo, uhambo noma ukulethwa kwezimpahla. Ungangitshela isabelomali sakho, ukudla ongakudli kanye nedolobha lakho.",
-    "Phendula BASKET ukuze ukhethe izinto nenani lazo. Phendula CHECKOUT ukuze ubone isamba sonke bese uqinisekisa wena. Akukho oda noma inkokhelo eyenziwa ngaphandle kwemvume yakho. Imininingwane yekhadi ifakwa ekhasini elivikelekile lenkampani yokukhokha. Angikwazi ukusesha ku-inthanethi.",
-    `Uma usengozini, ngitshele ukuze ngikunike izinombolo zosizo oluphuthumayo.${options.controlRoom ? " Phendula SOS ukuze ucele usizo." : ""} Iwebhusayithi: ${site}`,
+    "Ngitshele okudingayo: ukudla, uhambo noma ukulethwa. Ngitshele isabelomali sakho, izidingo zokudla nedolobha.",
+    "Phendula BASKET ukuze ukhethe izinto, noma CHECKOUT ukuze uhlole isamba. Akukho oda noma inkokhelo ngaphandle kwemvume yakho. Faka ikhadi ekhasini lokukhokha elivikelekile kuphela. Angikwazi ukusesha ku-inthanethi.",
+    `Uma usengozini, ngingakunika izinombolo eziphuthumayo.${options.controlRoom ? " SOS ivula izindlela zosizo; ayithumeli abezimo eziphuthumayo." : ""} ${site}`, 
   ].join("\n\n");
   if (options.language === "af") return [
     "Hallo, ek is Noah van NOWWW.",
-    "Vertel my wat jy nodig het — kruideniersware, maaltydbeplanning, 'n rit of aflewering. Jy kan jou begroting, dieetbehoeftes en dorp noem.",
-    "Antwoord BASKET om items en hoeveelhede te kies, of CHECKOUT om die volle bedrag na te gaan en self te bevestig. Geen bestelling of betaling gebeur sonder jou uitdruklike toestemming nie. Vul kaartbesonderhede slegs op die veilige betaalverskafferblad in. Ek kan nie die internet deursoek nie.",
-    `As jy in gevaar is, sê dit sodat ek noodnommers kan deel.${options.controlRoom ? " Antwoord SOS om hulp te vra." : ""} Webwerf: ${site}`,
+    "Vertel my wat jy nodig het: inkopies, 'n rit of aflewering. Noem gerus jou begroting, dieet en dorp.",
+    "Antwoord BASKET om items te kies, of CHECKOUT om die totaal na te gaan. Geen bestelling of betaling sonder jou uitdruklike toestemming nie. Gebruik slegs die veilige betaalblad vir kaartbesonderhede. Ek kan nie die internet deursoek nie.",
+    `In gevaar? Ek kan noodnommers deel.${options.controlRoom ? " SOS wys hulpopsies, nie nooddiensversending nie." : ""} ${site}`, 
   ].join("\n\n");
   return [
     "Hi, I'm Noah from NOWWW.",
-    "Tell me what you need — groceries, a meal, a ride or a delivery. I can plan meals, give recipes, find catalogue items and work through follow-ups, just like the text input on NOWWW. Tell me your budget, dietary needs and city. Reply BASKET to choose quantities and CHECKOUT to review the total and confirm here. I'll send a secure payment link; enter card details only on the payment provider's page. I can't search the web.",
-    `If you're ever in danger, say so and I'll give you the emergency numbers straight away.${options.controlRoom ? " To ask a private responder near you — security, ambulance, towing and more — reply SOS." : ""} The full app: ${site}`,
+    "What can I help with — groceries, meal planning, a ride or delivery? Tell me your budget, dietary needs or town.",
+    "Reply BASKET to select items, or CHECKOUT to review the total. Nothing is ordered or charged without your confirmation. I'll send a secure payment link; enter card details only on the provider's page. I can't search the web here.",
+    `In danger? Ask for emergency numbers.${options.controlRoom ? " SOS opens support options, not emergency dispatch." : ""} ${site}`, 
   ].join("\n\n");
 }
 
