@@ -19,15 +19,15 @@ test("English route produces review-only WhatsApp deep link", () => {
 });
 test("isiZulu destination request asks only for pickup, remembers follow-up", () => {
   const first = nextWhatsAppRideTurn("Ngicela itekisi eya eScottburgh", null, SITE);
-  assert.deepEqual(first?.draft, { pickup: "", destination: "eScottburgh" });
-  assert.match(first?.reply ?? "", /Where should I pick you up/);
+  assert.deepEqual(first?.draft, { pickup: "", destination: "eScottburgh", language: "zu" });
+  assert.match(first?.reply ?? "", /Ngikulande kuphi/);
   const second = nextWhatsAppRideTurn("Craigieburn", first?.draft, SITE);
-  assert.deepEqual(second?.draft, { pickup: "Craigieburn", destination: "eScottburgh" });
-  assert.match(second?.reply ?? "", /No live fare/);
+  assert.deepEqual(second?.draft, { pickup: "Craigieburn", destination: "eScottburgh", language: "zu" });
+  assert.match(second?.reply ?? "", /Angikahloli imali/);
 });
 test("isiZulu full route retains locatives", () => {
   const reply = nextWhatsAppRideTurn("Ngifuna itekisi esuka eDurban iya eUmkomaas", null, SITE);
-  assert.deepEqual(reply?.draft, { pickup: "eDurban", destination: "eUmkomaas" });
+  assert.deepEqual(reply?.draft, { pickup: "eDurban", destination: "eUmkomaas", language: "zu" });
 });
 test("missing destination requires only destination", () => {
   const first = nextWhatsAppRideTurn("Book a taxi from King Shaka Airport", null, SITE);
@@ -37,8 +37,8 @@ test("missing destination requires only destination", () => {
 });
 test("Afrikaans direct route is read-only", () => {
   const reply = nextWhatsAppRideTurn("Neem my van Durban na Umkomaas", null, SITE);
-  assert.deepEqual(reply?.draft, { pickup: "Durban", destination: "Umkomaas" });
-  assert.match(reply?.reply ?? "", /No live fare/);
+  assert.deepEqual(reply?.draft, { pickup: "Durban", destination: "Umkomaas", language: "af" });
+  assert.match(reply?.reply ?? "", /Geen werklike tarief/);
 });
 test("confirmation and price probes never create or claim a booking", () => {
   const prior = { pickup: "Umkomaas", destination: "Scottburgh" };
@@ -75,6 +75,23 @@ test("new unrelated intent interrupts location collection safely", () => {
   for (const message of ["I need groceries", "Ngicela ukudla", "I want bread", "Need a refund"]) {
     assert.equal(nextWhatsAppRideTurn(message, pending, SITE), null, message);
   }
+});
+test("isiZulu follow-up retains language and does not imply dispatch", () => {
+  const first = nextWhatsAppRideTurn("Ngicela itekisi", null, SITE);
+  assert.equal(first?.draft?.language, "zu");
+  assert.match(first?.reply ?? "", /Uyaphi/);
+  const second = nextWhatsAppRideTurn("eScottburgh", first?.draft, SITE);
+  assert.equal(second?.draft?.language, "zu");
+  assert.match(second?.reply ?? "", /Ngikulande kuphi/);
+  const third = nextWhatsAppRideTurn("eCraigieburn", second?.draft, SITE);
+  assert.match(third?.reply ?? "", /Alukho uhambo olubhukhiwe/);
+});
+test("Afrikaans planning retains the language across follow-ups", () => {
+  const first = nextWhatsAppRideTurn("Neem my van Durban", null, SITE);
+  assert.deepEqual(first?.draft, { pickup: "Durban", destination: "", language: "af" });
+  assert.match(first?.reply ?? "", /Waarheen wil jy gaan/);
+  const second = nextWhatsAppRideTurn("Scottburgh", first?.draft, SITE);
+  assert.match(second?.reply ?? "", /Geen rit is bespreek/);
 });
 test("overlong or ambiguous locations are never stored", () => {
   const prior = { pickup: "", destination: "Scottburgh" };

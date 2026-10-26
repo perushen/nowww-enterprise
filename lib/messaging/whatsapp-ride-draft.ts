@@ -1,11 +1,22 @@
 import { parseRideIntent, rideIntentHref, type RideIntent } from "@/lib/ride/intent";
 
 /** Read-only WhatsApp ride planning: no geocoding, fare, General, booking or consent. */
-export type WhatsAppRideDraft = RideIntent;
+export type WhatsAppRideDraft = RideIntent & { language?: "zu" | "af" };
 export type WhatsAppRideReply = { reply: string; draft: WhatsAppRideDraft | null };
 
 const START = /^(?:noah[\s,:-]*)?(?:(?:please|can you|could you)\s+)?(?:get me|find me|book me|book|request|i need|i want|i'd like|i would like|need|want|take me|drive me|pick me up|ngicela|ngifuna|neem my|(?:a\s+)?(?:taxi|ride|cab)\s+(?:from|to))\b/i;
 const FOLLOW_UP_BLOCK = /\b(?:what|how|why|when|price|fare|cost|book|confirm|pay|cheapest|order|buy|cancel|cancellation|discount|refund)\b/i;
+
+function languageOf(text: string): WhatsAppRideDraft["language"] {
+  if (/\b(?:ngicela|ngifuna|itekisi)\b/i.test(text)) return "zu";
+  if (/\b(?:neem my|taxirit)\b/i.test(text)) return "af";
+  return undefined;
+}
+
+function say(draft: WhatsAppRideDraft, en: string, zu: string, af: string): string {
+  return draft.language === "zu" ? zu : draft.language === "af" ? af : en;
+}
+
 
 function placeFollowUp(text: string): string | null {
   const trimmed = text.trim().replace(/^(?:pickup(?:\s+is)?|destination(?:\s+is)?|from|to|at)\s*[:,-]?\s+/i, "").replace(/\s+please[.!?]*$/i, "").trim();
@@ -18,15 +29,22 @@ function review(draft: WhatsAppRideDraft, site: string): WhatsAppRideReply {
   const url = new URL(rideIntentHref(draft), site.replace(/\/$/, "") + "/");
   url.searchParams.set("source", "whatsapp");
   return {
-    reply: "I have the journey details:\nPickup: " + draft.pickup + "\nDestination: " + draft.destination +
-      "\n\nNo live fare, General or availability has been checked, and no ride or payment has been requested. To verify both locations and review an actual quote: " + url.toString(),
+    reply: say(
+      draft,
+      "I have the journey details:\nPickup: " + draft.pickup + "\nDestination: " + draft.destination +
+        "\n\nNo live fare, General or availability has been checked, and no ride or payment has been requested. To verify both locations and review an actual quote: ",
+      "Nansi imininingwane yohambo:\nIndawo yokulanda: " + draft.pickup + "\nIndawo oya kuyo: " + draft.destination +
+        "\n\nAngikahloli imali yokugibela noma amaGeneral atholakalayo. Alukho uhambo olubhukhiwe futhi akukho nkokhelo eyenziwe. Hlola izindawo bese ucela intengo eqinisekisiwe: ",
+      "Hier is jou ritbesonderhede:\nOptelplek: " + draft.pickup + "\nBestemming: " + draft.destination +
+        "\n\nGeen werklike tarief of beskikbare General is nagegaan nie. Geen rit is bespreek of betaling gemaak nie. Bevestig die plekke en kry 'n geverifieerde kwotasie: ",
+    ) + url.toString(),
     draft,
   };
 }
 
 function continueDraft(draft: WhatsAppRideDraft, site: string): WhatsAppRideReply {
-  if (!draft.destination) return { reply: "Where would you like to go? No ride has been requested.", draft };
-  if (!draft.pickup) return { reply: "Where should I pick you up? I have your destination as " + draft.destination + ". No ride has been requested.", draft };
+  if (!draft.destination) return { reply: say(draft, "Where would you like to go? No ride has been requested.", "Uyaphi? Alukho uhambo olubhukhiwe.", "Waarheen wil jy gaan? Geen rit is bespreek nie."), draft };
+  if (!draft.pickup) return { reply: say(draft, "Where should I pick you up? I have your destination as " + draft.destination + ". No ride has been requested.", "Ngikulande kuphi? Indawo oya kuyo: " + draft.destination + ". Alukho uhambo olubhukhiwe.", "Waar moet ek jou oplaai? Jou bestemming is " + draft.destination + ". Geen rit is bespreek nie."), draft };
   return review(draft, site);
 }
 
@@ -42,15 +60,25 @@ export function nextWhatsAppRideTurn(
   const raw = text.trim();
   if (!raw || raw.length > 300) return null;
   if (prior && /^(?:cancel|stop|forget|clear)\s+(?:my\s+)?(?:ride|trip|taxi)(?:\s+request)?[.!?]*$/i.test(raw)) {
-    return { reply: "Ride planning cleared. No ride was booked or charged.", draft: null };
+    return { reply: say(prior, "Ride planning cleared. No ride was booked or charged.", "Uhlelo lohambo lusuliwe. Alukho uhambo olubhukhiwe noma inkokhelo eyenziwe.", "Ritbeplanning is uitgevee. Geen rit is bespreek of betaal nie."), draft: null };
   }
   if (prior?.pickup && prior.destination && /^(?:book(?: it)?|confirm(?: it)?|pay|cheapest(?: one)?|how much|what(?:'s| is) the (?:fare|price)|fare|price)[.!?]*$/i.test(raw)) {
     const prepared = review(prior, site);
-    return { ...prepared, reply: "I can't confirm a fare or book a General from this chat yet. Please use the secure review link to check live availability and approve a verified quote.\n" + prepared.reply.split("quote: ")[1] };
+    const url = new URL(rideIntentHref(prior), site.replace(/\/$/, "") + "/");
+    url.searchParams.set("source", "whatsapp");
+    return { ...prepared, reply: say(
+      prior,
+      "I can't confirm a fare or book a General from this chat yet. Check actual availability and approve a verified quote using the secure link: ",
+      "Angikwazi ukuqinisekisa intengo noma ukubhukha uGeneral kule ngxoxo okwamanje. Hlola ukutholakala bese uqinisekisa intengo kulesi sixhumanisi esivikelekile: ",
+      "Ek kan nog nie 'n tarief bevestig of 'n General in hierdie gesprek bespreek nie. Gaan beskikbaarheid en 'n bevestigde kwotasie na via die veilige skakel: ",
+    ) + url.toString() };
   }
   const newIntent = START.test(raw);
   const parsed = newIntent ? parseRideIntent(raw) : null;
-  if (parsed) return continueDraft(parsed, site);
+  if (parsed) {
+    const language = languageOf(raw);
+    return continueDraft(language ? { ...parsed, language } : parsed, site);
+  }
   // A new request about shopping or another subject must not be mistaken for a location.
   if (newIntent || !prior || (prior.pickup && prior.destination)) return null;
   const place = placeFollowUp(raw);

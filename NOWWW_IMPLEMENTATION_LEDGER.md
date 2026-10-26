@@ -48,3 +48,9 @@ No migration to production, wallet settlement, customer charge, public pilot-rea
 - Source-equivalent standalone Node 22 type-stripping run of the ride-intent regression cases: **6 test cases passed, 0 failed**. This did not execute the repository's full `tsx` test runner, CI, database, browser or native build; all remain release gates.
 - Read-only Neon production query refused at provider quota HTTP 402; do not retry migrations or make live operational claims until legitimately restored.
 - Vercel now reports a READY preview for the prior development feature commit `09f47268`, distinct from this incremental branch; authenticated UI and end-to-end flows remain unverified.
+
+## WhatsApp route-planning increment (26 October 2026)
+
+- Draft PR #60 now also preserves text-only WhatsApp ride pickup/destination across bounded follow-ups. The reply is localized for direct isiZulu/Afrikaans requests while preserving the original place text for later user verification.
+- Drafts do **not** geocode, quote fares, dispatch Generals, book rides, charge accounts or imply actual availability. Secure web review is explicitly required until authenticated WhatsApp signed-quote/transport acceptance exists.
+- Isolated Node 24 TypeScript-strip suite runs on copied exact pure modules with import paths adapted for the standalone runner. Prior to localization, **18/18** ride-parser and WhatsApp ride-draft tests passed; the localized changes require another execution and full CI remains blocked. This is **not** a full WhatsApp webhook/provider test.
