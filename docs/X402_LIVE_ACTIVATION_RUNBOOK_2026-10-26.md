@@ -54,3 +54,10 @@ Authenticated operators can inspect `/admin/x402-mainnet`. The new read-only `/a
 - Provisioned a 23-hour **no-transfer** message challenge in the same branch preview under `NOWWW_X402_MAINNET_WALLET_CHALLENGE` (expires **2026-10-27T05:33:18Z**). A wallet signature is **not yet supplied or verified**.
 - Added authenticated `/api/admin/x402-mainnet/wallet-challenge` GET/POST and wallet-browser UI. Valid `personal_sign` proves control but does not grant authority to accept funds or pay merchants. This challenge must be regenerated after expiry.
 - Attempted read-only public Base RPC wallet bytecode inspection, but remote endpoint returned HTTP 403; **EOA/contract classification is unverified**. Do not infer on-chain activity, balances or custody from address format alone.
+
+## Uniswap Wallet mobile connection — outstanding integration
+- Founder identifies **Uniswap Wallet** as the app holding the proposed treasury address. Uniswap's official support documentation says its mobile wallet connects to dapps through **WalletConnect 2.0**. The current NOWWW ownership UI and live checkout use only `window.ethereum` and are not a verified Uniswap mobile signing route.
+- Integrate and test Reown AppKit/WalletConnect 2.0 with a **NOWWW-owned Reown project ID**, allowed website origins, Base mainnet chain, fixed proposed receiver and expected account, `personal_sign` ownership challenge, and `eth_signTypedData_v4` checkout authorizations.
+- The project ID is not a wallet secret but should be domain-allowlisted. Create/manage it under NOWWW's account. Never ask for a private key, wallet recovery phrase, private-node RPC credentials or spending permission just to connect.
+- Mobile must support same-device deep link round trip between the NOWWW HTTPS site and Uniswap Wallet, plus desktop QR scanning, account switch, rejected connection, expired challenge, immutable payment amount, and external chain settlement verification.
+- Do not show a deceptively functional `Connect Uniswap` control until a real provider exists and end-to-end device tests pass. Keep mainnet charging blocked.
