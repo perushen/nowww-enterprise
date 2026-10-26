@@ -21,6 +21,7 @@ let stripeSession: Record<string, unknown> | null = null;
 const providerCalls: string[] = [];
 let transactionStatus = "pending";
 let paystackReference = "";
+let paystackBookingId = "";
 globals.stripe = { checkout: { sessions: {
   create: async (params: { metadata: Record<string, unknown>; line_items: Array<{ price_data: { unit_amount: number; currency: string } }> }, options: { idempotencyKey: string }) => {
     stripeKeys.push(options.idempotencyKey);
@@ -35,7 +36,7 @@ globalThis.fetch = async input => {
   assert.equal(url.origin, "https://api.paystack.co");
   assert.equal(url.pathname, `/transaction/verify/${paystackReference}`);
   providerCalls.push(url.pathname);
-  return new Response(JSON.stringify({ status: true, data: { id: 123456, reference: paystackReference, status: transactionStatus, amount: 10000, currency: "ZAR", domain: "test", metadata: { bookingId: ids[1], userId: customerId } } }), { headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify({ status: true, data: { id: 123456, reference: paystackReference, status: transactionStatus, amount: 10000, currency: "ZAR", domain: "test", metadata: { bookingId: paystackBookingId, userId: customerId } } }), { headers: { "content-type": "application/json" } });
 };
 const checkout = await import("../../app/api/checkout/route");
 const whatsapp = await import("../../lib/messaging/whatsapp-payment");
@@ -56,46 +57,45 @@ async function fixture(provider: "stripe" | "paystack" | null) {
   return database.booking.create({ data: { id, userId: customerId, type: "RIDE", total: 100, totalCents: 10000, currency: "zar", paymentStatus: provider ? "PENDING" : "UNPAID", paymentProvider: provider, dispatchReady: false, aiAgentLog: { source: "transport" } } });
 }
 
-test("lost Stripe initialization persists claim; cutover retry uses same provider and idempotency key", async () => {
-  process.env.PAYMENT_PROVIDER = "stripe";
-  const booking = await fixture(null);
-  assert.equal((await checkout.POST(req(booking.id, "auto"))).status, 502);
-  const claimed = await database.booking.findUniqueOrThrow({ where: { id: booking.id } });
-  assert.equal(claimed.paymentProvider, "stripe"); assert.equal(claimed.stripeSessionId, null); assert.equal(claimed.paymentStatus, "PENDING");
-  process.env.PAYMENT_PROVIDER = "paystack"; failStripe = false;
-  const response = await checkout.POST(req(booking.id, "paystack"));
-  assert.equal(response.status, 200); assert.equal((await response.json()).provider, "stripe");
-  assert.equal(stripeKeys.length, 2); assert.equal(stripeKeys[0], stripeKeys[1]); assert.equal(providerCalls.length, 0);
-  assert.equal(await database.paystackAttempt.count({ where: { bookingId: booking.id } }), 0);
+test("existing Stripe claim is locked and cannot restart with x402", async () => {
+  const booking = await fixture("stripe");
+  assert.equal((await checkout.POST(req(booking.id, "x402"))).status, 409);
+  const data = await (await checkout.GET(new Request("http://localhost/api/checkout?bookingId=" + booking.id, { headers: { "x-nowww-user-id": customerId } }))).json();
+  assert.equal(data.provider, "stripe");
+  assert.equal(data.providerLocked, true);
+  assert.deepEqual(data.available, []);
+  await assert.rejects(whatsapp.whatsappPaymentLink(customerId, booking.id), /historical payment/i);
+  assert.equal(stripeKeys.length, 0);
+  assert.equal(providerCalls.length, 0);
   assert.equal(await database.ledgerEntry.count({ where: { bookingId: booking.id } }), 0);
 });
-test("WhatsApp retry after cutover reuses the same Stripe session and does not create checkout", async () => {
-  const link = await whatsapp.whatsappPaymentLink(customerId, ids[0]);
-  assert.equal(link.paid, false); assert.equal("url" in link ? link.url : null, stripeSession?.url);
-  assert.equal(stripeKeys.length, 2); assert.equal(providerCalls.length, 0);
-  assert.equal((await database.booking.findUniqueOrThrow({ where: { id: ids[0] } })).paymentStatus, "PENDING");
-});
-test("legacy Paystack retry after Stripe cutover retains reference in web and WhatsApp", async () => {
+test("historical Paystack attempt cannot re-open or switch to x402", async () => {
   const booking = await fixture("paystack");
   paystackReference = paystack.paystackReference(booking.id, "test");
+  paystackBookingId = booking.id;
   await database.paystackAttempt.create({ data: { bookingId: booking.id, reference: paystackReference, amountCents: 10000, currency: "ZAR", mode: "test", status: "PENDING", checkoutUrl: "https://checkout.paystack.com/controlled", createdAt: new Date(Date.now() - 120000) } });
-  process.env.PAYMENT_PROVIDER = "stripe";
-  const response = await checkout.POST(req(booking.id, "stripe"));
-  assert.equal(response.status, 200);
-  const body = await response.json(); assert.equal(body.provider, "paystack"); assert.equal(body.reference, paystackReference); assert.equal(body.reused, true);
-  const link = await whatsapp.whatsappPaymentLink(customerId, booking.id); assert.equal("url" in link ? link.url : null, body.url);
-  assert.equal(providerCalls.length, 2); assert.equal(stripeKeys.length, 2);
+  assert.equal((await checkout.POST(req(booking.id, "paystack"))).status, 400);
+  assert.equal((await checkout.POST(req(booking.id, "auto"))).status, 409);
+  await assert.rejects(whatsapp.whatsappPaymentLink(customerId, booking.id), /historical payment/i);
+  const data = await (await checkout.GET(new Request("http://localhost/api/checkout?bookingId=" + booking.id, { headers: { "x-nowww-user-id": customerId } }))).json();
+  assert.equal(data.provider, "paystack");
+  assert.deepEqual(data.available, []);
+  assert.equal(providerCalls.length, 0);
   assert.equal(await database.paystackAttempt.count({ where: { bookingId: booking.id } }), 1);
 });
-test("late original-provider success after cutover settles once with balanced accounting", async () => {
+test("late original Paystack provider success still settles exactly once", async () => {
   transactionStatus = "success";
   await paystack.confirmPaystackPayment(paystackReference);
   await paystack.confirmPaystackPayment(paystackReference);
-  const booking = await database.booking.findUniqueOrThrow({ where: { id: ids[1] } });
-  assert.equal(booking.paymentProvider, "paystack"); assert.equal(booking.paymentStatus, "PAID"); assert.equal(booking.status, "PENDING"); assert.equal(booking.dispatchReady, false);
+  const booking = await database.booking.findUniqueOrThrow({ where: { id: paystackBookingId } });
+  assert.equal(booking.paymentProvider, "paystack");
+  assert.equal(booking.paymentStatus, "PAID");
+  assert.equal(booking.status, "PENDING");
+  assert.equal(booking.dispatchReady, false);
   const ledger = await database.ledgerEntry.findMany({ where: { bookingId: booking.id } });
-  assert.equal(ledger.length, 2); assert.equal(ledger.reduce((sum, item) => sum + item.amountCents, 0), 0);
+  assert.equal(ledger.length, 2);
+  assert.equal(ledger.reduce((sum, item) => sum + item.amountCents, 0), 0);
   assert.equal(await database.paymentEvent.count({ where: { bookingId: booking.id, provider: "paystack", status: "PROCESSED" } }), 1);
   assert.equal(await database.bookingEvent.count({ where: { bookingId: booking.id, event: "PAYMENT_CONFIRMED" } }), 1);
-  assert.equal(stripeKeys.length, 2);
+  assert.equal(stripeKeys.length, 0);
 });
