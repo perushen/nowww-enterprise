@@ -14,7 +14,7 @@ export function safeX402CheckoutUrl(value: unknown, appOrigin: string, expectedB
   const url = new URL(value);
   const allowed = new URL(appOrigin);
   if (url.origin !== allowed.origin || !["http:", "https:"].includes(url.protocol) ||
-      (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) ||
+      (url.protocol !== "https:" && !["localhost", "127.0.0.1", "10.0.2.2"].includes(url.hostname)) ||
       !["/checkout/x402", "/checkout/x402/mainnet"].includes(url.pathname) ||
       url.searchParams.size !== 1 || !url.searchParams.get("bookingId") ||
       (expectedBookingId !== undefined && (
