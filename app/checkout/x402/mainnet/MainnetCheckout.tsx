@@ -64,7 +64,7 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
  const scopeStillCurrent=useCallback(()=>activeStamp.current===stamp,[stamp]);
  const endpoint="/api/checkout/x402/mainnet?bookingId="+encodeURIComponent(bookingId);
  const refresh=useCallback(async()=>{
-  if(!userId||!bookingId||once.current)return;
+  if(!scopeStillCurrent()||!userId||!bookingId||once.current)return;
   once.current=true;setWorking(true);setError("");
   try{
    const res=await apiFetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(15000)});
