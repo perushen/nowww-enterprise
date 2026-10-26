@@ -1,0 +1,42 @@
+# NOWWW enterprise implementation ledger
+
+> Status: development candidate, **NOT approved for a paid public pilot or production promotion**.
+> Updated 2026-10-26. Source: `feat/x402-live-checkout-gated-integration`, PR #59.
+> Evidence is scoped. "Implemented" means code exists, not that real users or providers were proven.
+
+## Verification boundaries
+
+| Workstream | Observed state | Release implication |
+| --- | --- | --- |
+| Web (Next.js) | Customer, merchant, General, administrator and transport routes exist; independent live end-to-end acceptance not run in this session | Not release-certified |
+| Android (Expo) | Native screens, permissions, internal APK build workflow and Android Metro gate exist; no fresh signed APK or handset acceptance | Not release-certified |
+| iOS (Expo) | Shared React Native screens and iOS config exist; CI candidate now contains an iOS Metro export step, but it has not executed | No signed build or TestFlight acceptance |
+| Noah / WhatsApp | WhatsApp checkout copy and welcome refinements committed; **26 isolated regression tests passed**, zero failures | Narrow functional check only; real provider/channel E2E outstanding |
+| PostgreSQL | Existing disposable database integration suite and schema migrations located; candidate CI database job did not execute | Transactional acceptance outstanding |
+| Card/wallet payments | Provider authorization, webhook, settlement, refunds and reconciliation not independently verified against live services | External release blocker |
+| x402 mainnet | Explicitly gated in draft PR #59; wallet/provider/FX/reconciliation acceptance outstanding | Do not enable mainnet |
+| Vercel deployment | Preview creation refused on 2026-10-25 (daily deployment quota HTTP 402) | Latest candidate not published to preview |
+| GitHub Actions | Candidate run [40267344157](https://github.com/perushen/nowww-enterprise/actions/runs/40267344157): three jobs failed before a runner was assigned; no steps executed | CI infrastructure/account restriction or scheduler failure, **not proof of code failure** |
+| Production database | Neon quota restriction was previously reported; not rechecked in this session | Must verify before live acceptance |
+
+## Completed and verified on 2026-10-26
+
+1. `cb6dc780`: no longer label unconfirmed merchant listings/indicative meal baskets as ready to pay in WhatsApp; require price review, shorter EN/isiZulu/Afrikaans greetings, truthful SOS wording and less repetitive confirmation copy.
+2. `b7d99b1`: additional regression tests for unconfirmed products, indicative meal plans, duplicate notices and concise intro.
+3. Independently executed `node --import tsx --test tests/whatsapp-noah.mts tests/whatsapp-welcome-language.mts` against the fetched candidate source and its actual pure domain modules in isolated Vercel sandbox `sbx_ORdLW6xi8Kg9jKBxJWGClSBZvbO8`: **26 pass, 0 fail**. No database, WhatsApp provider, payment or real-user account was connected.
+4. `4b21510`: candidate branch is now in the existing GitHub CI push trigger. Added a separate **iOS Metro JavaScript export** alongside Android; this explicitly does not prove native iOS compilation, signing, App Store permissions or physical-device performance.
+5. CI run 40267344157 created all three defined jobs; the jobs failed immediately with an empty `steps` array and no runner name. This is a pre-execution blockage, not a failing test assertion.
+
+## Required end-to-end release evidence
+
+- Full `npm test`, both typechecks, lint, Next.js build and Chromium journeys on the current candidate.
+- Empty-DB Prisma migration replay **and** non-destructive upgrade-from-base test against disposable loopback Postgres; `npm run test:integration`, including `tests/integration/ride-journey-acceptance.mts`.
+- Native Android bundle, signed pilot APK and physical Android device acceptance.
+- Native iOS JavaScript bundle, a provisioned iOS build and physical iPhone / TestFlight acceptance.
+- Real WhatsApp webhook, deduplication, authentication, supported interactive features, payment confirmation and recovery.
+- Provider-verified payment, refunds and accounting reconciliation, with explicit owner consent for real-money acceptance.
+- Protected web preview, browser E2E, monitoring, rollback and post-deployment smoke evidence.
+
+## Gates (fail closed)
+
+No migration to production, wallet settlement, customer charge, public pilot-ready claim or live production promotion until applicable independent checks pass. Never infer production readiness from a valid syntax export, passing isolated unit tests or a Vercel READY build.

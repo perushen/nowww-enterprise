@@ -1,6 +1,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { createSecureSessionStorage } from "./secure-session-storage";
 
 /**
  * The driver's session.
@@ -16,38 +17,8 @@ import { Platform } from "react-native";
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "";
 
-/** SecureStore rejects values over 2 KB, and a session can exceed that. */
-const secureStorage = {
-  getItem: async (key: string) => {
-    try {
-      const chunks: string[] = [];
-      for (let i = 0; ; i++) {
-        const part = await SecureStore.getItemAsync(`${key}.${i}`);
-        if (part === null) break;
-        chunks.push(part);
-      }
-      return chunks.length ? chunks.join("") : null;
-    } catch {
-      return null;
-    }
-  },
-  setItem: async (key: string, value: string) => {
-    const size = 1800;
-    const parts = value.match(new RegExp(`.{1,${size}}`, "g")) ?? [];
-    for (let i = 0; i < parts.length; i++) {
-      await SecureStore.setItemAsync(`${key}.${i}`, parts[i]);
-    }
-    // Clear any tail left by a previously longer value.
-    for (let i = parts.length; i < parts.length + 4; i++) {
-      await SecureStore.deleteItemAsync(`${key}.${i}`).catch(() => undefined);
-    }
-  },
-  removeItem: async (key: string) => {
-    for (let i = 0; i < 8; i++) {
-      await SecureStore.deleteItemAsync(`${key}.${i}`).catch(() => undefined);
-    }
-  },
-};
+/** Platform keystore; chunk and purge credentials without retaining stale tails. */
+const secureStorage = createSecureSessionStorage(SecureStore);
 
 export const supabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 

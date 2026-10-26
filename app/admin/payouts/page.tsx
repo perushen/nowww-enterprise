@@ -146,10 +146,15 @@ export default function AdminPayoutsPage() {
             payout is recorded against them.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void refresh()}>
-          <RefreshCw className="h-4 w-4" />
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <a href="/admin/x402-mainnet" className="inline-flex min-h-9 items-center rounded-lg border border-foreground/10 px-3 text-sm font-medium hover:bg-foreground/[0.04]">
+            Base USDC reconciliation
+          </a>
+          <Button variant="outline" size="sm" onClick={() => void refresh()}>
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {configuration && !configuration.ready && (
@@ -423,7 +428,7 @@ function PartyCard({
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
         <dt className="text-muted">Owed in total</dt>
         <dd className="text-right">{rands(balance.owedCents)}</dd>
-        <dt className="text-muted">Orders in progress</dt>
+        <dt className="text-muted">Held (delivery / funding)</dt>
         <dd className="text-right">{rands(balance.unsettledCents)}</dd>
         <dt className="text-muted">Moving now</dt>
         <dd className={`text-right ${balance.inFlightCents > 0 ? "text-warning" : ""}`}>

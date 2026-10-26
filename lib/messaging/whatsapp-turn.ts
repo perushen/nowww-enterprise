@@ -14,6 +14,7 @@ import { consumeShared } from "@/lib/rate-limit-store";
 import { EMERGENCY_LINE } from "@/lib/safety-notice";
 import { callerForNumber } from "@/lib/messaging/whatsapp-identity";
 import { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction } from "@/lib/messaging/whatsapp-noah";
+import { welcomeLanguageFromMessage } from "@/lib/messaging/whatsapp-welcome-language";
 import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
 import { noahArea, noahHistory, NOAH_MESSAGE_LIMIT } from "@/lib/noah-context";
 import { createNoahReview, recentReviews, type NoahReview } from "@/lib/noah-review";
@@ -306,9 +307,10 @@ export async function handleWhatsAppTurn(
     await remember(message, { clearPending: false });
     return { text: "Thanks. I only use a location while you're asking for help — reply SOS to ask a private responder.", acted: false };
   }
-  if (GREETING.test(text)) {
+  const welcomeLanguage = welcomeLanguageFromMessage(text);
+  if (GREETING.test(text) || welcomeLanguage !== "en") {
     await remember(message, { clearPending: false });
-    return { text: whatsappIntroduction(site, { controlRoom: controlRoomEnabled() }), acted: false };
+    return { text: whatsappIntroduction(site, { controlRoom: controlRoomEnabled(), language: welcomeLanguage }), acted: false };
   }
 
   if (BARE_ANSWER.test(text)) {

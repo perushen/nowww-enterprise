@@ -95,13 +95,14 @@ export async function markBookingPaid(opts: {
   stripeSessionId?: string;
   stripePaymentIntentId?: string | null;
   stripeCheckoutClaimId?: string;
-  mode: "demo" | "stripe" | "webhook" | "proposal" | "paystack" | "x402";
+  mode: "demo" | "stripe" | "webhook" | "proposal" | "paystack" | "x402" | "x402-mainnet";
   provider?: string;
   /** Amount from the validated provider transaction, never a client total. */
   chargedCents?: number;
   /** Validated Paystack ownership, persisted with the settlement. */
   paystackTransaction?: { reference: string; transactionId: string };
   x402Settlement?: { attemptId: string; transaction: string };
+  x402MainnetSettlement?: { intentId: string; transaction: string };
 }) {
   if (opts.mode === "demo" && !isLocalDemoAllowed()) throw new Error("Demo payments disabled");
   // Imports are resolved before taking a database connection. Nothing below
@@ -123,6 +124,12 @@ export async function markBookingPaid(opts: {
       if (opts.mode !== "x402" || opts.provider !== "x402") throw new PaymentMismatchError("Original test crypto settlement required");
       const { assertX402Settlement } = await import("@/lib/x402-payments");
       await assertX402Settlement(tx, booking, opts.x402Settlement, opts.chargedCents);
+    }
+    if (booking.paymentProvider === "x402-mainnet" || opts.mode === "x402-mainnet" || opts.provider === "x402-mainnet") {
+      if (opts.mode !== "x402-mainnet" || opts.provider !== "x402-mainnet")
+        throw new PaymentMismatchError("Original mainnet settlement required.");
+      const { assertMainnetSettlementForLedger } = await import("@/lib/x402-mainnet-ledger");
+      await assertMainnetSettlementForLedger(tx, booking, opts.x402MainnetSettlement, opts.chargedCents);
     }
     if (opts.mode === "proposal") {
       const vendor = booking.vendorId

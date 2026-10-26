@@ -27,7 +27,8 @@ export async function inspectBaseUSDCReceipt(
   minimumConfirmations = 12n,
 ): Promise<MainnetAssessment> {
   if (!txHash.test(hash) || !address.test(intent.recipient) || !address.test(intent.payer) ||
-      !rpcUrl || minimumConfirmations < 1n) return { result: "REJECTED", reason: "Invalid original payment reference." };
+      minimumConfirmations < 1n) return { result: "REJECTED", reason: "Invalid original payment reference." };
+  if (!rpcUrl) return { result: "UNKNOWN", reason: "Approved Base RPC is not configured." };
   let endpoint: URL;
   try {
     endpoint = new URL(rpcUrl);
@@ -49,21 +50,26 @@ export async function inspectBaseUSDCReceipt(
     // block at that height, otherwise the transaction is not yet final.
     const canonicalBlock = await client.getBlock({ blockNumber: receipt.blockNumber });
     if (!same(canonicalBlock.hash, receipt.blockHash)) return { result: "UNKNOWN", reason: "Receipt block was reorganized; preserve the original payment." };
-    const transfers: { from: string; to: string; value: bigint }[] = [];
-    const auths: { authorizer: string; nonce: string }[] = [];
-    for (const log of receipt.logs) {
+    const transfers: { from: string; to: string; value: bigint; position: number }[] = [];
+    const auths: { authorizer: string; nonce: string; position: number }[] = [];
+    for (const [position, log] of receipt.logs.entries()) {
       if (!same(log.address, intent.token)) continue;
       try {
         const event = decodeEventLog({ abi: [TRANSFER, AUTH_USED], data: log.data, topics: log.topics });
-        if (event.eventName === "Transfer") transfers.push(event.args);
-        if (event.eventName === "AuthorizationUsed") auths.push(event.args);
+        if (event.eventName === "Transfer") transfers.push({ ...event.args, position });
+        if (event.eventName === "AuthorizationUsed") auths.push({ ...event.args, position });
       } catch { /* Other USDC events are irrelevant. */ }
     }
-    const matches = transfers.filter(t => same(t.from, intent.payer) && same(t.to, intent.recipient) && t.value === intent.amountAtomic);
-    const used = auths.some(a => same(a.authorizer, intent.payer) && same(a.nonce, intent.authorizationNonce));
-    // A single tx can contain unrelated transfers; require one unique match
-    // and the authorization-used event from the trusted USDC contract.
-    if (matches.length !== 1 || !used) return { result: "REJECTED", reason: "USDC transfer or authorization did not match the saved intent." };
+    const matches = transfers.filter(t => same(t.from, intent.payer) &&
+      same(t.to, intent.recipient) && t.value === intent.amountAtomic);
+    const used = auths.filter(a => same(a.authorizer, intent.payer) &&
+      same(a.nonce, intent.authorizationNonce));
+    // Circle USDC's EIP-3009 emits AuthorizationUsed immediately before the
+    // corresponding Transfer. Avoid pairing a different transfer and nonce
+    // merely because they happened somewhere within the same bundled tx.
+    const paired = matches.length === 1 && used.length === 1 &&
+      matches[0].position === used[0].position + 1;
+    if (!paired) return { result: "REJECTED", reason: "USDC transfer and authorization are not a unique paired settlement." };
     const evidence: MainnetTransferEvidence = {
       chainId, transactionHash: receipt.transactionHash,
       blockHash: receipt.blockHash, blockNumber: receipt.blockNumber,
@@ -76,5 +82,82 @@ export async function inspectBaseUSDCReceipt(
     return assessMainnetTransfer(intent, evidence, minimumConfirmations);
   } catch {
     return { result: "UNKNOWN", reason: "Chain receipt could not be independently verified. Preserve original payment state for reconciliation." };
+  }
+}
+
+/**
+ * Recovery for a settlement request that timed out before returning its tx
+ * hash. Search ONLY the saved payer+nonce's AuthorizationUsed event on the
+ * official Base USDC contract, in bounded historical blocks. Never broadcast
+ * or call the facilitator, and never assume that "not found" means unpaid.
+ * Search is deliberately a manual/admin diagnostic, not a public GET.
+ */
+export function mainnetAuthorizationScanRanges(head: bigint, lookback = 6000n, span = 1000n):
+    readonly { fromBlock: bigint; toBlock: bigint }[] {
+  if (head < 0n || lookback < 1n || lookback > 12000n || span < 1n || span > 2000n)
+    throw new Error("Invalid bounded Base USDC authorization search.");
+  const minimum = head >= lookback ? head - lookback + 1n : 0n;
+  const windows: { fromBlock: bigint; toBlock: bigint }[] = [];
+  let upper = head;
+  for (;;) {
+    const lower = upper - minimum >= span - 1n ? upper - span + 1n : minimum;
+    windows.push({ fromBlock: lower, toBlock: upper });
+    if (lower === minimum) break;
+    upper = lower - 1n;
+  }
+  return windows;
+}
+
+export async function findOriginalBaseUSDCSettlementByNonce(
+  intent: MainnetPaymentIntent,
+  rpcUrl: string,
+): Promise<{ result: "MATCHED"; transactionHash: string } |
+           { result: "UNKNOWN"; reason: string }> {
+  if (!address.test(intent.payer) || !address.test(intent.recipient) ||
+      !txHash.test(intent.authorizationNonce) || intent.chainId !== 8453 ||
+      !address.test(intent.token) || intent.amountAtomic <= 0n)
+    return { result: "UNKNOWN", reason: "Original USDC payment identity is invalid." };
+  let endpoint: URL;
+  try {
+    endpoint = new URL(rpcUrl);
+    if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash)
+      throw Error("bad rpc");
+  } catch { return { result: "UNKNOWN", reason: "Approved Base RPC not configured." }; }
+  const client = createPublicClient({
+    chain: base, transport: http(endpoint.href, { timeout: 12000, retryCount: 0 }),
+  });
+  try {
+    const [chainId, head] = await Promise.all([client.getChainId(), client.getBlockNumber()]);
+    if (chainId !== 8453) return { result: "UNKNOWN", reason: "Incorrect chain." };
+    const confirmed: string[] = [];
+    for (const range of mainnetAuthorizationScanRanges(head)) {
+      const logs = await client.getLogs({
+        address: intent.token as Hex,
+        event: AUTH_USED,
+        args: {
+          authorizer: intent.payer as Hex,
+          nonce: intent.authorizationNonce as Hex,
+        },
+        fromBlock: range.fromBlock, toBlock: range.toBlock,
+      });
+      for (const log of logs) {
+        if (!log.transactionHash) continue;
+        const result = await inspectBaseUSDCReceipt(intent, log.transactionHash, rpcUrl);
+        if (result.result === "MATCHED") confirmed.push(log.transactionHash.toLowerCase());
+        else if (result.result === "UNKNOWN") return { result: "UNKNOWN", reason: result.reason };
+        else return { result: "UNKNOWN", reason: "Authorization event was not an exact original transfer." };
+      }
+      if (confirmed.length) break;
+    }
+    // A second matching authorization would indicate inconsistent evidence,
+    // despite the token contract's one-use nonce. Fail closed.
+    if (confirmed.length !== 1) return {
+      result: "UNKNOWN",
+      reason: confirmed.length > 1 ? "Duplicate authorization evidence." :
+        "No confirmed authorization found within bounded scan; manual review required.",
+    };
+    return { result: "MATCHED", transactionHash: confirmed[0] };
+  } catch {
+    return { result: "UNKNOWN", reason: "Base RPC authorization search could not be completed." };
   }
 }

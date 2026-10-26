@@ -1,57 +1,69 @@
 import { NextResponse } from "next/server";
 import { resolveIdentity } from "@/lib/auth/identity";
-import { prisma } from "@/lib/prisma";
 import { enforceShared } from "@/lib/rate-limit-store";
-import { inspectX402MainnetReadiness } from "@/lib/x402-mainnet-readiness";
+import {
+  getMainnetCheckout, prepareMainnetCheckout, submitMainnetCheckout, getVerifiedMainnetResponse, MainnetCheckoutError,
+} from "@/lib/x402-mainnet-checkout-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
+const json = (value: unknown, status = 200, headers: Record<string, string> = {}) =>
+  NextResponse.json(value, { status, headers: { "Cache-Control": "private, no-store", ...headers } });
 const ID = /^[a-zA-Z0-9_-]{1,100}$/;
-
-/**
- * Read-only owner-scoped mainnet payment status. This endpoint cannot prepare
- * an intent, ask a wallet to sign, charge, post funds or trigger settlement.
- * Do not expose nonce, signature, raw terms or PII in its response.
- */
-export async function GET(request: Request) {
-  const identity = await resolveIdentity(request);
-  if (!identity) return reply({ error: "Unauthorized" }, 401);
-  const limited = await enforceShared(request, "checkout", identity.userId, "Too many payment status requests; check the original order shortly.");
+function fail(e: unknown) {
+  if (e instanceof MainnetCheckoutError) return json({ error: e.message }, e.status);
+  // Never forward signature, facilitator, key or wallet details from exceptions.
+  return json({ error: "Payment outcome unavailable. Read the original order before trying again." }, 503);
+}
+export async function GET(req: Request) {
+  const identity = await resolveIdentity(req);
+  if (!identity || identity.mode !== "supabase") return json({ error: "Sign in to view this payment." }, 401);
+  const bookingId = new URL(req.url).searchParams.get("bookingId") || "";
+  if (!ID.test(bookingId)) return json({ error: "Invalid order reference." }, 400);
+  const limited = await enforceShared(req, "checkout", identity.userId, "Too many payment checks.");
   if (limited) { limited.headers.set("Cache-Control", "private, no-store"); return limited; }
-  const bookingId = new URL(request.url).searchParams.get("bookingId") ?? "";
-  if (!ID.test(bookingId)) return reply({ error: "A valid order reference is required." }, 400);
+  try { return json(await getMainnetCheckout(bookingId, identity.userId)); }
+  catch (e) { return fail(e); }
+}
+export async function POST(req: Request) {
+  const identity = await resolveIdentity(req);
+  if (!identity || identity.mode !== "supabase") return json({ error: "Sign in to pay." }, 401);
+  const origin = req.headers.get("origin");
+  if (!origin || origin !== new URL(req.url).origin) return json({ error: "Original application origin required." }, 403);
+  const limited = await enforceShared(req, "checkout", identity.userId, "Too many payment requests.");
+  if (limited) { limited.headers.set("Cache-Control", "private, no-store"); return limited; }
+  const contentType = req.headers.get("content-type") || "";
+  if (!contentType.startsWith("application/json")) return json({ error: "Expected JSON." }, 415);
+  const contentLength = Number(req.headers.get("content-length") || "0");
+  if (!Number.isFinite(contentLength) || contentLength > 512) return json({ error: "Request too large." }, 413);
+  let body: unknown;
   try {
-    const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      select: { userId: true, paymentStatus: true, paymentProvider: true },
-    });
-    if (!booking || booking.userId !== identity.userId) return reply({ error: "Order unavailable." }, 404);
-    const intent = await prisma.x402MainnetIntent.findUnique({
-      where: { bookingId },
-      select: { id: true, status: true, network: true, asset: true, amountCents: true, currency: true, expiresAt: true, transaction: true, updatedAt: true },
-    });
-    const readiness = inspectX402MainnetReadiness();
-    return reply({
-      bookingId,
-      available: false,
-      reason: "Mainnet checkout and settlement are not yet released.",
-      bookingPaymentStatus: booking.paymentStatus,
-      bookingProvider: booking.paymentProvider,
-      intent: intent ? {
-        reference: intent.id,
-        state: intent.status,
-        network: intent.network,
-        asset: intent.asset,
-        amountCents: intent.amountCents,
-        currency: intent.currency,
-        expiresAt: intent.expiresAt,
-        transaction: intent.transaction,
-        updatedAt: intent.updatedAt,
-      } : null,
-      deploymentReady: readiness.ready,
-    });
-  } catch {
-    return reply({ error: "Payment status is temporarily unavailable. Do not start a new payment; check the original order." }, 503);
-  }
+    const txt = await req.text();
+    if (Buffer.byteLength(txt, "utf8") > 512) return json({ error: "Request too large." }, 413);
+    body = JSON.parse(txt);
+  } catch { return json({ error: "Invalid request." }, 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+      Object.keys(body).length !== 1 || !Object.hasOwn(body, "bookingId"))
+    return json({ error: "Only an order reference is accepted." }, 400);
+  const bookingId = (body as { bookingId: unknown }).bookingId;
+  if (typeof bookingId !== "string" || !ID.test(bookingId)) return json({ error: "Invalid order reference." }, 400);
+  const proof = req.headers.get("payment-signature");
+  if (proof && proof.length > 12000) return json({ error: "Authorization too large." }, 413);
+  try {
+    const result = proof
+      ? await submitMainnetCheckout(bookingId, identity.userId, proof)
+      : await prepareMainnetCheckout(bookingId, identity.userId, origin);
+    const headers: Record<string, string> = {};
+    if (!proof && result.attempt?.status === "PREPARED" && result.attempt.required)
+      headers["PAYMENT-REQUIRED"] = Buffer.from(JSON.stringify(result.attempt.required)).toString("base64");
+    const state = result.attempt?.status;
+    if (proof && state === "PAID") {
+      const settled = await getVerifiedMainnetResponse(bookingId, identity.userId);
+      if (!settled) return json({ error: "Original payment receipt and booking are not yet reconciled. Do not pay again." }, 202);
+      headers["PAYMENT-RESPONSE"] = Buffer.from(JSON.stringify(settled)).toString("base64");
+    }
+    const status = !proof && state === "PREPARED" ? 402 :
+      state === "VERIFYING" || state === "SETTLING" || state === "UNKNOWN" || state === "SETTLED" ? 202 : 200;
+    return json(result, status, headers);
+  } catch (e) { return fail(e); }
 }

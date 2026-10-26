@@ -17,6 +17,16 @@ Object.assign(process.env, { NODE_ENV: "test", NOWWW_REWARDS_ENABLED: "true", NO
 type Row = Record<string, unknown>;
 
 const live = { status: "COMPLETED", paymentProvider: "paystack", aiAgentLog: {}, paystackAttempt: { mode: "live" } };
+const mainnet = {
+  status: "COMPLETED", paymentProvider: "x402-mainnet",
+  aiAgentLog: { testMode: true }, paystackAttempt: null,
+  x402MainnetIntent: {
+    status: "PAID", amountCents: 9000,
+    fiatCoverage: { coveredCents: 9000, verifiedBy: "treasury-op",
+      approvedBy: "finance-approver", approvedAt: new Date("2026-10-25T13:00:00Z"),
+      revokedAt: null },
+  },
+};
 const paystackTest = { status: "COMPLETED", paymentProvider: "paystack", aiAgentLog: {}, paystackAttempt: { mode: "test" } };
 const demo = { status: "COMPLETED", paymentProvider: "demo", aiAgentLog: null, paystackAttempt: null };
 const quotedInTest = { status: "COMPLETED", paymentProvider: "stripe", aiAgentLog: { testMode: true }, paystackAttempt: null };
@@ -24,6 +34,7 @@ const quotedInTest = { status: "COMPLETED", paymentProvider: "stripe", aiAgentLo
 const unknown = { status: "COMPLETED", paymentProvider: null, aiAgentLog: null, paystackAttempt: null };
 
 let ledger: Row[] = [];
+let payouts: Row[] = [];
 let bookings: Row[] = [];
 let rewardWrites: Row[] = [];
 
@@ -34,7 +45,7 @@ Object.assign(globalThis, {
         structuredClone(ledger.filter((e) => e.account === where.account &&
           (!where.vendorId || e.vendorId === where.vendorId) && (!where.driverId || e.driverId === where.driverId))),
     },
-    payout: { findMany: async () => [] },
+    payout: { findMany: async ({ where }: { where: Row }) => structuredClone(payouts.filter(p => p.status === where.status && (!where.vendorId || p.vendorId === where.vendorId) && (!where.driverId || p.driverId === where.driverId))) },
     booking: {
       findUnique: async ({ where }: { where: Row }) => structuredClone(bookings.find((b) => b.id === where.id) ?? null),
       count: async () => 0,
@@ -61,13 +72,14 @@ test("a test-mode order is not money the platform owes; a live one is", async ()
   ledger = [
     entry("MERCHANT", -20_000, live), entry("DRIVER", -4_000, live),
     entry("MERCHANT", -20_000, paystackTest), entry("DRIVER", -4_000, paystackTest),
+    entry("MERCHANT", -7_500, mainnet), entry("DRIVER", -1_100, mainnet),
   ];
   const merchant = await owedToMerchant("ven1");
   const driver = await owedToDriver("drv1");
-  assert.equal(merchant.readyCents, 20_000, "only the live order is ready to pay the merchant");
-  assert.equal(merchant.owedCents, 20_000);
-  assert.equal(driver.readyCents, 4_000, "only the live order is ready to pay the General");
-  assert.equal(driver.owedCents, 4_000);
+  assert.equal(merchant.readyCents, 27_500, "live card plus real USDC are both payable");
+  assert.equal(merchant.owedCents, 27_500);
+  assert.equal(driver.readyCents, 5_100, "only real card and USDC are payable");
+  assert.equal(driver.owedCents, 5_100);
 });
 
 test("demo settlements and test-mode quotes are excluded too; an unknown mode counts as live", async () => {
@@ -83,8 +95,41 @@ test("a live Paystack charge counts even if the quote said test mode", () => {
   // The provider's record of the charge describes what actually happened.
   assert.equal(paidInTestMode({ ...live, aiAgentLog: { testMode: true } }), false);
   assert.equal(paidInTestMode({ paymentProvider: "demo", paystackAttempt: { mode: "live" } }), true, "demo never moves money");
+  assert.equal(paidInTestMode(mainnet), false, "verified Base USDC is real irrespective of old test-mode flags");
   assert.equal(paidInTestMode(null), false);
   assert.equal(paidInTestMode({}), false);
+});
+
+test("Base USDC merchants stay owed but unavailable without independently approved ZAR liquidity", async () => {
+  payouts = [];
+  const unfunded = { ...mainnet,
+    x402MainnetIntent: { ...mainnet.x402MainnetIntent, fiatCoverage: null } };
+  ledger = [entry("MERCHANT", -7_500, unfunded), entry("DRIVER", -1_100, unfunded)];
+  let merchant = await owedToMerchant("ven1");
+  let driver = await owedToDriver("drv1");
+  assert.equal(merchant.owedCents, 7_500);
+  assert.equal(merchant.unsettledCents, 7_500);
+  assert.equal(merchant.readyCents, 0, "USDC is not yet spendable ZAR");
+  assert.equal(driver.owedCents, 1_100);
+  assert.equal(driver.readyCents, 0);
+
+  const signedBySelf = { ...mainnet, x402MainnetIntent: {
+    ...mainnet.x402MainnetIntent,
+    fiatCoverage: { ...mainnet.x402MainnetIntent.fiatCoverage, approvedBy: "treasury-op" },
+  }};
+  ledger = [entry("MERCHANT", -7_500, signedBySelf)];
+  assert.equal((await owedToMerchant("ven1")).readyCents, 0, "two distinct operators must sign");
+
+  const revoked = { ...mainnet, x402MainnetIntent: {
+    ...mainnet.x402MainnetIntent,
+    fiatCoverage: { ...mainnet.x402MainnetIntent.fiatCoverage,
+      revokedAt: new Date("2026-10-25T14:00:00Z") },
+  }};
+  ledger = [entry("MERCHANT", -7_500, revoked)];
+  assert.equal((await owedToMerchant("ven1")).readyCents, 0, "revocation must hold later payouts");
+  ledger = [entry("MERCHANT", -7_500, mainnet)];
+  merchant = await owedToMerchant("ven1");
+  assert.equal(merchant.readyCents, 7_500, "documented approval releases only funded money");
 });
 
 test("a cancelled test order is not held as unsettled either", async () => {
@@ -93,6 +138,34 @@ test("a cancelled test order is not held as unsettled either", async () => {
   // `=== 0` rather than strictEqual: an empty sum negated is -0, which is zero.
   assert.ok(merchant.unsettledCents === 0, `unsettled ${merchant.unsettledCents}`);
   assert.equal(merchant.readyCents, 5_000);
+});
+
+test("Base USDC merchant liability respects completion, payout confirmation, pending transfers and cancellation", async () => {
+  payouts = [];
+  ledger = [entry("MERCHANT", -12_500, { ...mainnet, status: "PENDING" })];
+  let balance = await owedToMerchant("ven1");
+  assert.equal(balance.owedCents, 12_500);
+  assert.equal(balance.unsettledCents, 12_500);
+  assert.equal(balance.readyCents, 0, "no merchant disbursement before delivery");
+
+  ledger = [entry("MERCHANT", -12_500, { ...mainnet, status: "COMPLETED" })];
+  payouts = [
+    { status: "RECORDED", vendorId: "ven1", amountCents: 3_000 },
+    { status: "PENDING", vendorId: "ven1", amountCents: 2_000 },
+  ];
+  balance = await owedToMerchant("ven1");
+  assert.equal(balance.owedCents, 9_500, "confirmed payout reduces liability");
+  assert.equal(balance.inFlightCents, 2_000, "unconfirmed transfer is not yet paid");
+  assert.equal(balance.readyCents, 7_500, "never offer the pending transfer twice");
+
+  payouts = [];
+  ledger = [
+    entry("MERCHANT", -12_500, { ...mainnet, status: "CANCELLED" }),
+    entry("MERCHANT", 12_500, { ...mainnet, status: "CANCELLED" }),
+  ];
+  balance = await owedToMerchant("ven1");
+  assert.equal(balance.owedCents, 0, "confirmed refund reverses merchant liability");
+  assert.equal(balance.readyCents, 0);
 });
 
 function order(id: string, mode: Row): Row {

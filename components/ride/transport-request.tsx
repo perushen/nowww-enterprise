@@ -29,6 +29,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
  const [now,setNow]=useState(()=>Date.now());
  const [pinTarget,setPinTarget]=useState<"pickup"|"destination"|null>(null);
  const [pinNotice,setPinNotice]=useState("");
+ const [routeDetailsOpen,setRouteDetailsOpen]=useState(false);
  const [product,setProduct]=useState("go"),[review,setReview]=useState<{quote:TransportQuote;token:string}|null>(null);
  /**
   * What each tier costs on the route that was measured.
@@ -193,6 +194,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   </div>
   <div className="ride-layout">
    <section className="surface-panel min-w-0 p-5 sm:p-8"><div className="space-y-5">
+    {service==="RIDE"&&<nav aria-label="Ride booking progress" className="rounded-xl border border-border p-3"><ol className="grid grid-cols-3 gap-2 text-center text-xs sm:text-sm"><li aria-current={!from||!to?"step":undefined} className={!from||!to?"font-semibold text-primary":"text-muted"}>1. Route</li><li aria-current={from&&to&&!review?"step":undefined} className={from&&to&&!review?"font-semibold text-primary":"text-muted"}>2. Fare</li><li aria-current={review?"step":undefined} className={review?"font-semibold text-primary":"text-muted"}>3. Confirm</li></ol></nav>}
     {uncertain&&<div className="noah-review space-y-3" role="status"><p>An original request needs checking before another trip can be confirmed. This reference stays here if you reload.</p>{recoveryId&&<div className="flex flex-wrap gap-3"><button type="button" className="action-secondary" disabled={busy||!recoveryReady} onClick={()=>void recover()}>Check original request</button><button type="button" className="action-secondary" disabled={busy||!recoveryReady} onClick={()=>void requestRecoveryReview()}>Ask the team to review</button></div>}<p className="text-sm text-muted">If no trip exists, the team can close this original confirmation so you can review a new fare. An existing trip will stay in your orders.</p>{reviewNotice&&<p className="text-sm">{reviewNotice}</p>}<Link className="text-link" href="/orders">Check Orders</Link></div>}
     {(promptPickup||promptDestination)&&<p role="status" className="text-sm text-primary">Your ride request is started. Select the matching address below and confirm your pickup to get a fare.</p>}
 
@@ -207,8 +209,8 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
      </div>
      </div>
     </fieldset>
-    {service==="RIDE"?<><label className="block text-sm text-muted">Pickup landmark or directions (optional)<textarea className="input-field mt-2" maxLength={500} disabled={busy} value={pickupInstructions} onChange={e=>{setPickupInstructions(e.target.value);reset();}} placeholder="For example, wait at the clinic entrance"/></label>
-    <details className="rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">Destination directions (optional)</summary><label className="block text-sm text-muted"><span className="sr-only">Destination directions (optional)</span><textarea className="input-field mt-2" maxLength={500} disabled={busy} value={dropoffInstructions} onChange={e=>{setDropoffInstructions(e.target.value);reset();}}/></label></details></>:<ParcelFields value={parcelDraft} policy={parcelPolicy} disabled={busy} onChange={next=>{setParcelDraft(next);reset();}}/>}
+    {service==="RIDE"?<><button type="button" className="action-secondary w-full" aria-expanded={routeDetailsOpen} aria-controls="ride-route-details" onClick={()=>setRouteDetailsOpen(value=>!value)}>{routeDetailsOpen?"Hide pickup and destination notes":"Add pickup landmark or destination notes (optional)"}</button><div id="ride-route-details" hidden={!routeDetailsOpen} className="space-y-3"><details className="rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">Pickup landmark or directions (optional)</summary><label className="block text-sm text-muted"><span className="sr-only">Pickup landmark or directions (optional)</span><textarea className="input-field mt-2" maxLength={500} disabled={busy} value={pickupInstructions} onChange={e=>{setPickupInstructions(e.target.value);reset();}} placeholder="For example, wait at the clinic entrance"/></label></details>
+    <details className="rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">Destination directions (optional)</summary><label className="block text-sm text-muted"><span className="sr-only">Destination directions (optional)</span><textarea className="input-field mt-2" maxLength={500} disabled={busy} value={dropoffInstructions} onChange={e=>{setDropoffInstructions(e.target.value);reset();}}/></label></details></div></>:<ParcelFields value={parcelDraft} policy={parcelPolicy} disabled={busy} onChange={next=>{setParcelDraft(next);reset();}}/>}
 
     {service==="RIDE"&&<div className="space-y-2">
      <p className="text-sm text-muted">Ride option</p>
@@ -234,7 +236,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
     {login&&<Link onClick={saveRoute} className="text-link" href={`/auth/sign-in?next=${service==="RIDE"?"/ride":"/delivery"}`}>Sign in to continue</Link>}
     {bookingId&&<Link className="text-link" href={`/track/${bookingId}`}>View your request and payment status</Link>}
    </div></section>
-   <aside>
+   <aside className="order-first min-w-0 lg:order-last">
     <fieldset disabled={busy} className="flex flex-wrap gap-3 mb-3 text-sm"><legend className="text-muted mb-2">Adjust an address pin (optional)</legend><button type="button" className="action-secondary" disabled={pickup.trim().length<3} aria-pressed={pinTarget==="pickup"} onClick={()=>setPinTarget(pinTarget==="pickup"?null:"pickup")}>Pin pickup</button><button type="button" className="action-secondary" disabled={destination.trim().length<3} aria-pressed={pinTarget==="destination"} onClick={()=>setPinTarget(pinTarget==="destination"?null:"destination")}>Pin destination</button></fieldset>
     {pinTarget&&<p className="text-sm text-muted mb-3">Click the map or move it and use its centre to confirm the {pinTarget} pin. Keep the written address and landmark accurate.</p>}
     <LiveMap pickup={from||undefined} dropoff={to||undefined} routeCoords={review?.quote.route.geometry.coordinates} height={460} onPin={pinTarget&&!busy?point=>{const address=(pinTarget==="pickup"?pickup:destination).trim();if(address.length<3)return;const place={...point,address};if(pinTarget==="pickup")setFrom(place);else setTo(place);resetRoute();setPinNotice(`Your ${pinTarget} pin is selected. Review the address, landmark and new fare before confirming.`);setPinTarget(null);}:undefined}/>
