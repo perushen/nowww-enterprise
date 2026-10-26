@@ -5,39 +5,11 @@ import Link from "next/link";
 import { x402LoginRedirectForOrder } from "@/lib/x402-login-return";
 import { apiFetch, useSession } from "@/lib/store";
 import { appKitEnabled, useNowwwWallet, type NowwwWalletProvider } from "@/components/wallet/reown-appkit";
-const NETWORK = "eip155:8453", ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
-type Attempt = {
- id:string; status:string; amountCents:number; amountAtomic:string; nonce:string;
- receiver:string; network:string; asset:string; expiresAt:string; transaction:string|null;
- requirements: {scheme:string;network:string;amount:string;asset:string;payTo:string;maxTimeoutSeconds:number;extra:{name:string;version:string;assetTransferMethod:string;paymentFlow:string}};
- required: {x402Version:number;resource:{url:string;description:string;mimeType:string};accepts:unknown[]};
-};
-type Snapshot = {bookingId:string;bookingStatus:string;available:boolean;attempt:Attempt|null;provider:string|null};
+import { assertMainnetCheckoutSnapshot, type MainnetSnapshot } from "@/lib/x402-mainnet-review";
+const ASSET="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 type Wallet = {request(args:{method:string;params?:unknown[]}):Promise<unknown>};
-const ADDRESS=/^0x[0-9a-fA-F]{40}$/, NONCE=/^0x[0-9a-fA-F]{64}$/;
+const ADDRESS=/^0x[0-9a-fA-F]{40}$/;
 const price=(n:number)=>(n/100).toLocaleString("en-ZA",{style:"currency",currency:"ZAR"});
-function assertSnapshot(x:unknown,bookingId:string): Snapshot {
- if(!x||typeof x!=="object"||Array.isArray(x))throw Error("Saved checkout response is invalid.");
- const s=x as Snapshot;
- if(s.bookingId!==bookingId||typeof s.available!=="boolean"||!(!s.attempt||typeof s.attempt==="object"))throw Error("Order payment identity changed.");
- const a=s.attempt;
- if(a) {
-  if(!NONCE.test(a.nonce)||!ADDRESS.test(a.receiver)||/^0x0{40}$/i.test(a.receiver)||a.network!==NETWORK||
-   a.asset!==ASSET||!Number.isSafeInteger(a.amountCents)||a.amountCents<100||
-   !/^[1-9][0-9]{0,77}$/.test(a.amountAtomic)||!Number.isFinite(Date.parse(a.expiresAt))||
-   !a.requirements||a.requirements.network!==NETWORK||a.requirements.asset!==ASSET||
-   a.requirements.amount!==a.amountAtomic||a.requirements.payTo.toLowerCase()!==a.receiver.toLowerCase()||
-   a.requirements.extra?.name!=="USD Coin"||a.requirements.extra?.version!=="2"||
-   a.requirements.extra?.assetTransferMethod!=="eip3009"||
-   a.requirements.scheme!=="exact"||a.required?.x402Version!==2)
-   throw Error("Unverified mainnet amount or recipient. Do not sign.");
-  const url = new URL(a.required.resource.url);
-  if(url.origin!==window.location.origin||url.pathname!=="/api/checkout/x402/mainnet"||
-     url.searchParams.get("bookingId")!==bookingId||url.searchParams.size!==1)
-   throw Error("Payment resource is not the original NOWWW checkout.");
- }
- return s;
-}
 const usd=(atomic:string)=>{
  const n=atomic.padStart(7,"0");
  return n.slice(0,-6)+"."+n.slice(-6);
@@ -53,7 +25,7 @@ function AppKitMainnetCheckout() {
 function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: WalletConnection) {
  const params=useSearchParams(), bookingId=params.get("bookingId")||"";
  const userId=useSession(s=>s.userId);
- const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
+ const [snapshot,setSnapshot]=useState<MainnetSnapshot|null>(null);
  const [working,setWorking]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [uncertain,setUncertain]=useState(false);
  const once=useRef(false), identity=useRef<string|null>(null);
@@ -72,7 +44,7 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
    const body:unknown=await res.json();
    if(!res.ok)throw Error("Original payment status unavailable. Do not retry the transfer.");
    if(!scopeStillCurrent())return;
-   const parsed=assertSnapshot(body,bookingId);
+   const parsed=assertMainnetCheckoutSnapshot(body,bookingId,window.location.origin);
    if(identity.current && identity.current!==JSON.stringify(parsed.attempt&&[parsed.attempt.id,parsed.attempt.receiver,parsed.attempt.amountAtomic,parsed.attempt.nonce]))
      throw Error("Saved payment terms changed. Contact support before approving another payment.");
    identity.current=JSON.stringify(parsed.attempt&&[parsed.attempt.id,parsed.attempt.receiver,parsed.attempt.amountAtomic,parsed.attempt.nonce]);
@@ -96,7 +68,7 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
    const raw:unknown=await res.json();
    if(!scopeStillCurrent())return;
    if(res.status!==402&&!res.ok)throw Error("Mainnet checkout is unavailable. Check saved order.");
-   const parsed=assertSnapshot(raw,bookingId);
+   const parsed=assertMainnetCheckoutSnapshot(raw,bookingId,window.location.origin);
    setSnapshot(parsed);identity.current=JSON.stringify(parsed.attempt&&[parsed.attempt.id,parsed.attempt.receiver,parsed.attempt.amountAtomic,parsed.attempt.nonce]);
    setNotice("Review the exact recipient, USDC amount, and network before signing.");
   }catch(e){if(scopeStillCurrent()){setUncertain(true);setError(e instanceof Error?e.message:"Payment review unavailable.");}}
@@ -145,7 +117,7 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
    const body:unknown=await res.json();
    if(!scopeStillCurrent())return;
    if(!res.ok)throw Error("Signed transfer outcome uncertain; check the original order. Do not pay twice.");
-   setSnapshot(assertSnapshot(body,bookingId));
+   setSnapshot(assertMainnetCheckoutSnapshot(body,bookingId,window.location.origin));
    setNotice("Settlement status saved. Continue checking the original order.");
   }catch(e){
    if(scopeStillCurrent())setError(signed?"Signed transfer outcome cannot be confirmed. Do not sign or pay again.":e instanceof Error?e.message:"Wallet authorization failed.");
