@@ -143,3 +143,50 @@ test("a pilot proposal in a meal plan is explained once, not twice", async () =>
   assert.doesNotMatch(text, /Review and pay/, "a pilot store was offered as a checkout");
 });
 
+
+
+test("unconfirmed catalogue prices lead to review, never a ready-to-pay claim", () => {
+  const text = noahForWhatsApp({ reply: "I found a listing.", products: [
+    product({ priceConfirmed: false }),
+  ] }, SITE);
+  assert.match(text, /Review listings and confirm prices: https:\/\/nowww\.example\/merchants\/v1/);
+  assert.doesNotMatch(text, /Review and pay:/);
+  assert.ok(text.includes(NOT_AN_ORDER));
+});
+
+test("unconfirmed meal-plan prices are explicitly indicative, not checkout-ready", () => {
+  const plan = {
+    kind: "list" as const, title: "Shopping list", people: 1,
+    stores: [{ vendorId: "v1", merchant: "Corner Grocer", proposalOnly: false,
+      items: [{ productId: "p1", name: "Brown bread", category: "GROCERY", quantity: 1,
+        unitCents: 2199, for: "bread", need: "one loaf", sized: true, indicative: true }],
+      subtotalCents: 2199 }],
+    missing: [], notes: [], recipes: [], method: null,
+  };
+  const text = noahForWhatsApp({ reply: "A possible shopping list.", plan }, SITE);
+  assert.match(text, /Some prices are unconfirmed; confirm the current total/);
+  assert.match(text, /Review listings: https:\/\/nowww\.example\/merchants\/v1/);
+  assert.doesNotMatch(text, /Review and pay:/);
+  assert.ok(text.includes(NOT_AN_ORDER));
+});
+
+test("a signed review link only gives the not-an-order notice once", () => {
+  const plan = {
+    kind: "list" as const, title: "Shopping list", people: 1,
+    stores: [{ vendorId: "v1", merchant: "Corner Grocer", proposalOnly: false,
+      items: [{ productId: "p1", name: "Brown bread", category: "GROCERY", quantity: 1,
+        unitCents: 2199, for: "bread", need: "one loaf", sized: true }],
+      subtotalCents: 2199 }],
+    missing: [], notes: [], recipes: [], method: null,
+  };
+  const text = noahForWhatsApp({ reply: "Review this basket.", plan }, SITE, "https://nowww.example/agent/review?proposal=test");
+  assert.equal(text.split(NOT_AN_ORDER).length - 1, 1, "Do not repeat payment warnings in one WhatsApp response");
+  assert.doesNotMatch(text, /Review and pay:/);
+});
+
+test("the first WhatsApp greeting stays concise and distinguishes SOS from emergency dispatch", () => {
+  const text = whatsappIntroduction(SITE, { controlRoom: true });
+  assert.ok(text.length < 540, "A greeting should fit into one easy-to-read WhatsApp message");
+  assert.match(text, /not emergency dispatch/);
+  assert.match(text, /without your confirmation/);
+});
