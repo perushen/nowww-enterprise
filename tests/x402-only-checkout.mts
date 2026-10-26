@@ -49,6 +49,9 @@ test("x402 link must match exact app origin and allowed review path", () => {
   assert.equal(safeX402CheckoutUrl(url,"https://nowww.co.za"),url);
   assert.equal(safeX402CheckoutUrl(url,"https://nowww.co.za","order1"),url);
   assert.throws(()=>safeX402CheckoutUrl(url,"https://nowww.co.za","order2"),Error);
+  // Expo's Android emulator uses the local host bridge (not a production gateway).
+  assert.equal(safeX402CheckoutUrl("http://10.0.2.2:3000/checkout/x402?bookingId=order1", "http://10.0.2.2:3000", "order1"), "http://10.0.2.2:3000/checkout/x402?bookingId=order1");
+  assert.throws(()=>safeX402CheckoutUrl("http://192.168.1.50:3000/checkout/x402?bookingId=order1", "http://192.168.1.50:3000", "order1"), Error);
   assert.throws(()=>safeX402CheckoutUrl("https://nowww.co.za/checkout/x402?bookingId=order1&bookingId=order1","https://nowww.co.za","order1"),Error);
   assert.throws(()=>safeX402CheckoutUrl("https://nowww.co.za/checkout/x402?bookingId=","https://nowww.co.za"),Error);
   assert.equal(safeX402CheckoutUrl("https://nowww.co.za/checkout/x402/mainnet?bookingId=order1","https://nowww.co.za"),"https://nowww.co.za/checkout/x402/mainnet?bookingId=order1");
