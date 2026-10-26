@@ -29,7 +29,7 @@ export function validatePaystackPayment(transaction: PaystackTransaction, attemp
 }
 
 /** Paystack can still verify/refund historical payments, but cannot initiate any new charge. */
-export async function createPaystackCheckout(_bookingId: string): Promise<never> {
+export async function createPaystackCheckout(_bookingId: string): Promise<{ url: string; reference: string; reused: boolean; testMode: boolean }> {
   throw new Error("Paystack checkout has been retired. Only x402 wallet checkout is supported.");
 }
 
