@@ -57,3 +57,20 @@ test("native storage fails closed on a session with more chunks than the support
   for (let i = 0; i <= MAX_SESSION_CHUNKS; i++) stored.set(`auth.${i}`, "x");
   assert.equal(await storage.getItem("auth"), null, "Must not return truncated auth JSON");
 });
+
+test("native secure-store chunks never split an emoji between platform calls", async () => {
+  const stored = new Map<string, string>();
+  const backend: SessionSecureStore = {
+    async getItemAsync(key) { return stored.get(key) ?? null; },
+    async setItemAsync(key, value) {
+      assert.doesNotMatch(value, /[\\uD800-\\uDBFF]$/, "Unpaired high surrogate at chunk boundary");
+      assert.doesNotMatch(value, /^[\\uDC00-\\uDFFF]/, "Unpaired low surrogate at chunk boundary");
+      stored.set(key, value);
+    },
+    async deleteItemAsync(key) { stored.delete(key); },
+  };
+  const storage = createSecureSessionStorage(backend);
+  const session = "a".repeat(SESSION_CHUNK_CHARS - 1) + "🚗" + "b".repeat(SESSION_CHUNK_CHARS);
+  await storage.setItem("auth", session);
+  assert.equal(await storage.getItem("auth"), session);
+});
