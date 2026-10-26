@@ -9,7 +9,8 @@ import { checkout, getBooking, verifyPayment, type CheckoutOpened, type Customer
 import { customerOrderLine } from "../src/customer-order-status";
 import { currentSession, supabase } from "../src/session";
 import { awaitWithSignal, requestSignal } from "../src/request-signal";
-import { safeCheckoutUrl } from "../../lib/checkout-url";
+import { safeX402CheckoutUrl } from "../../lib/checkout-url";
+import { API_BASE } from "../src/api-base";
 
 /**
  * Paying for an order.
@@ -101,11 +102,11 @@ export default function CheckoutScreen() {
       if (!current()) return;
       if (options.scope !== "booking" || typeof options.providerLocked !== "boolean" || !Array.isArray(options.available)) throw new Error("This order's original payment could not be checked.");
       setBooking(value); setOpened(tried); setNeedsSignIn(false);
-      setCanPay((amounts.kind === "legacy" || amounts.dueCents > 0) && options.available.some(provider => ["stripe", "paystack", "demo"].includes(provider)) && (!options.providerLocked || ["stripe", "paystack", "demo"].includes(options.provider)));
+      setCanPay((amounts.kind === "legacy" || amounts.dueCents > 0) && options.available.some(provider => ["x402", "x402-mainnet"].includes(provider)) && (!options.providerLocked || ["x402", "x402-mainnet"].includes(options.provider)));
       // After a lost POST, an unlocked row may still be awaiting its first
       // claim. Never race it with another initialization based on a quick GET.
       const resolved = ["PAID", "REFUNDED"].includes(value.paymentStatus ?? "") || ["CANCELLED", "COMPLETED"].includes(value.status);
-      if (resolved || options.providerLocked && ["stripe", "paystack", "demo"].includes(options.provider)) {
+      if (resolved || options.providerLocked && ["x402", "x402-mainnet"].includes(options.provider)) {
         uncertainRef.current = false; setUncertain(false);
       } else if (uncertainRef.current) {
         setUncertain(true);
@@ -170,21 +171,14 @@ export default function CheckoutScreen() {
       // second press after a decline or a dropped page cannot charge twice.
       const result = await awaitWithSignal(checkout(bookingId), work.signal);
       if (!current()) return;
-      if (!["stripe", "paystack", "demo"].includes(result.mode)) throw new Error("This payment method must be reviewed on the website. Open your orders.");
-      const url = result.mode === "demo" ? null : safeCheckoutUrl(result.url, result.mode);
+      if (!["x402", "x402-mainnet"].includes(result.mode)) throw new Error("Only x402 wallet checkout is offered. Check Orders.");
+      const url = safeX402CheckoutUrl(result.url, API_BASE);
       uncertainRef.current = false; setUncertain(false);
       setOpened(result);
       openedRef.current = { owner: owner.owner, bookingId, value: result };
       setAttempt(null);
-      // The local demo provider settles on the server before it answers, and
-      // its link is the website's receipt page, so there is nothing to open.
-      if (url) {
-        // No await separates the final account/focus check and native handoff.
-        if (current()) await Linking.openURL(url);
-      } else {
-        inFlight.current = null; work.dispose(); setBusy(false);
-        await load();
-      }
+      // Open only the verified NOWWW x402 wallet review page.
+      if (current()) await Linking.openURL(url);
     } catch (e) {
       if (!current()) return;
       // A pilot proposal, an unapproved store or a closed order is refused by
@@ -312,15 +306,15 @@ export default function CheckoutScreen() {
             >
               {busy ? <ActivityIndicator color={colors.onPrimary} /> : (
                 <Text style={styles.buttonLabel}>
-                  {failed ? "Try paying again" : started || opened ? "Continue payment" : "Pay now"}
+                  {failed ? "Review original payment" : started || opened ? "Continue x402 review" : "Review x402 wallet payment"}
                 </Text>
               )}
             </Pressable>
-            {opened?.url && opened.mode !== "demo" ? (
+            {opened?.url && ["x402", "x402-mainnet"].includes(opened.mode) ? (
               <Text style={styles.note}>
-                Payment opened in your browser. Come back here when you are done and
+                x402 wallet review opened in your browser. Return here afterwards, and
                 this will check whether it went through — it is not marked paid until
-                the provider confirms it.
+                the original settlement is verified.
               </Text>
             ) : null}
           </>
