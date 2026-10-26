@@ -172,7 +172,7 @@ export default function CheckoutScreen() {
       const result = await awaitWithSignal(checkout(bookingId), work.signal);
       if (!current()) return;
       if (!["x402", "x402-mainnet"].includes(result.mode)) throw new Error("Only x402 wallet checkout is offered. Check Orders.");
-      const url = safeX402CheckoutUrl(result.url, API_BASE);
+      const url = safeX402CheckoutUrl(result.url, API_BASE, bookingId);
       uncertainRef.current = false; setUncertain(false);
       setOpened(result);
       openedRef.current = { owner: owner.owner, bookingId, value: result };
