@@ -10,6 +10,9 @@ let price = 20;
 let paymentCalls = 0;
 let failPayment = false;
 let configured = true;
+let reconcileCalls = 0;
+let reconcileFails = false;
+let reconcilePays = false;
 const bookings = new Map<string, { id: string; userId: string; status: string; paymentStatus: string; vendorId?: string } & Record<string, unknown>>();
 const lines = new Map<string, { id: string }>();
 let lastDestination: unknown;
@@ -33,11 +36,21 @@ Object.assign(globalThis, { prisma: db });
 const { whatsappCommerceTurn } = await import("../lib/messaging/whatsapp-commerce");
 const { prepareQuote } = await import("../lib/agent-commerce");
 function reset() {
-  bookings.clear(); lines.clear(); price = 20; paymentCalls = 0; failPayment = false; configured = true; lastDestination = undefined;
+  bookings.clear(); lines.clear(); price = 20; paymentCalls = 0; failPayment = false; configured = true; reconcileCalls = 0; reconcileFails = false; reconcilePays = false; lastDestination = undefined;
   thread = { phone: "27820000000", userId: "customer", linkedAt: new Date(), flowAt: new Date(), flow: { kind: "noah", reviews: [{ hash: "review", expiresAt: Date.now() + 1800000, items: [{ productId: "bread", quantity: 0 }] }] } };
 }
 const deps = {
   save: async (_phone: string, flow: object) => { thread.flow = JSON.parse(JSON.stringify(flow)); },
+  reconcileX402: async (id: string, userId: string, provider: string) => {
+    assert.equal(userId, "customer");
+    assert.ok(["x402", "x402-mainnet"].includes(provider));
+    reconcileCalls++;
+    if (reconcileFails) throw new Error("private RPC outage");
+    if (reconcilePays) {
+      const booking = bookings.get(id);
+      if (booking) booking.paymentStatus = "PAID";
+    }
+  },
   configured: () => configured,
   receipt: async () => {}, activate: async () => false,
   payment: async (_userId: string, bookingId: string) => { paymentCalls++; assert.ok(bookings.has(bookingId)); if (failPayment) throw new Error("secret database failure"); return { paid: false as const, url: "https://checkout.stripe.com/test", testMode: true }; },
@@ -103,6 +116,34 @@ test("customer saying PAID is never payment proof; verified database payment unl
   [...bookings.values()][0].paymentStatus = "PAID";
   assert.match((await turn("PAYMENT STATUS")).text!, /confirmed by the provider/); assert.equal(thread.flow.checkout, undefined);
 });
+test("WhatsApp PAYMENT STATUS independently reconciles the original x402 transfer before reporting paid", async () => {
+  reset(); await turn("ADD 1"); await turn("COLLECTION"); await turn("CONFIRM ORDER");
+  const booking = [...bookings.values()][0];
+  booking.paymentProvider = "x402-mainnet";
+  booking.paymentStatus = "PENDING";
+  reconcilePays = true;
+  const result = await turn("PAYMENT STATUS");
+  assert.match(result.text!, /Payment confirmed/);
+  assert.equal(reconcileCalls, 1);
+  assert.equal(paymentCalls, 1);
+  assert.equal(bookings.size, 1);
+});
+
+test("WhatsApp uncertain x402 receipt neither claims paid nor starts another authorization", async () => {
+  reset(); await turn("ADD 1"); await turn("COLLECTION"); await turn("CONFIRM ORDER");
+  const booking = [...bookings.values()][0];
+  booking.paymentProvider = "x402-mainnet";
+  booking.paymentStatus = "PENDING";
+  reconcileFails = true;
+  const result = await turn("PAYMENT STATUS");
+  assert.match(result.text!, /cannot be independently verified/i);
+  assert.match(result.text!, /Do not sign a second transfer/i);
+  assert.doesNotMatch(result.text!, /private RPC outage/);
+  assert.equal(booking.paymentStatus, "PENDING");
+  assert.equal(reconcileCalls, 1);
+  assert.equal(paymentCalls, 1);
+});
+
 test("preview and unconfirmed-price merchants never get a confirmed order", async () => {
   reset(); await turn("ADD 1");
   for (const flag of ["proposalOnly", "indicativePricing"]) {
