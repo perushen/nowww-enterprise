@@ -47,3 +47,10 @@ Authenticated operators can inspect `/admin/x402-mainnet`. The new read-only `/a
 - No production business wallet signature, facilitator acceptance, audited refund and cashout agreement or first valid mainnet ledger canary has been established.
 
 **No production deployment or customer payment was performed in this workstream.**
+
+## Founder-proposed receiving address — 26 October 2026
+- Proposed Base-mainnet wallet (public): `0xF43E0Bb7d090187FCBA8d910701267C832dedA2B`. Passed hexadecimal shape and EIP-55 mixed-case checksum checks.
+- Added `NOWWW_X402_MAINNET_PAY_TO` to **branch-scoped Vercel preview only** for `feat/x402-mainnet-operational-preflight-20261026`. No production receiving-wallet variable was added/changed and mainnet remains fail-closed.
+- Provisioned a 23-hour **no-transfer** message challenge in the same branch preview under `NOWWW_X402_MAINNET_WALLET_CHALLENGE` (expires **2026-10-27T05:33:18Z**). A wallet signature is **not yet supplied or verified**.
+- Added authenticated `/api/admin/x402-mainnet/wallet-challenge` GET/POST and wallet-browser UI. Valid `personal_sign` proves control but does not grant authority to accept funds or pay merchants. This challenge must be regenerated after expiry.
+- Attempted read-only public Base RPC wallet bytecode inspection, but remote endpoint returned HTTP 403; **EOA/contract classification is unverified**. Do not infer on-chain activity, balances or custody from address format alone.
