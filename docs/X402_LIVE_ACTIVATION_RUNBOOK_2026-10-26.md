@@ -28,6 +28,7 @@
 - Complete an end-to-end staging flow: authenticated booking, approved merchant, immutable quote/nonce, wallet typed-data consent, facilitator `/supported` and `/settle`, RPC USDC Transfer+AuthorizationUsed receipt, expected confirmation depth, atomic paid booking+ledger+event and WhatsApp/order acknowledgement.
 - On ANY uncertain `/settle` response, freeze original intent as UNKNOWN. Query original Base transfer and ledger; never resubmit the same signed authorization or allow a second new charge.
 - Run replay, timeout, cancellation, insufficient funds, expired quote, refund exception, multi-merchant accounting, wallet switch and mobile wallet tests.
+- **Mobile wallet handoff is a blocking acceptance gap:** the current native app opens NOWWW checkout in the system browser, but `MainnetCheckout.tsx` requires an injected `window.ethereum` provider. Most ordinary mobile system-browser sessions do not expose a connected wallet. Implement and test a supported wallet deep link / WalletConnect or account-abstraction path for Android and iOS, covering return-to-app, user consent, network selection, replay control and final booking status. Do not represent an external browser link as a working mobile checkout until genuine devices prove it.
 - Define a legally and operationally authorised USDC-refund process and ZAR payout funding arrangement before actual customer charges; an on-chain charge is not a refund.
 
 ## 5. Explicit live release
