@@ -7,3 +7,15 @@ test("shopping, cancellation and unrelated prompts stay out of ride creation",()
 test("destination is safely encoded, with no booking or approval parameter",()=>{const href=rideIntentHref({pickup:"",destination:"V&A Waterfront?x=1#gate"});const url=new URL(href,"https://nowww.invalid");assert.equal(url.pathname,"/ride");assert.equal(url.searchParams.get("destination"),"V&A Waterfront?x=1#gate");assert.equal(url.searchParams.has("confirmed"),false);});
 
 test("Afrikaans and isiZulu ride requests identify routes without creating a booking",()=>{assert.deepEqual(parseRideIntent("Neem my van Durban na Umkomaas"),{pickup:"Durban",destination:"Umkomaas"});assert.deepEqual(parseRideIntent("Ngicela itekisi kusuka eDurban kuya eUmkomaas"),{pickup:"eDurban",destination:"eUmkomaas"});const href=promptHref("Neem my van Durban na Umkomaas");assert.match(href,/^\/ride\?/);assert.equal(new URL(href,"https://nowww.invalid").searchParams.has("confirmed"),false);});
+
+test("spoken isiZulu ride requests retain endpoints for review without booking", () => {
+  assert.deepEqual(parseRideIntent("Ngicela itekisi eya eScottburgh"), { pickup: "", destination: "eScottburgh" });
+  assert.deepEqual(parseRideIntent("Ngifuna itekisi esuka eDurban iya eScottburgh"), { pickup: "eDurban", destination: "eScottburgh" });
+  assert.deepEqual(parseRideIntent("Ngicela itekisi esuka eUmkomaas"), { pickup: "eUmkomaas", destination: "" });
+  const url = new URL(promptHref("Ngicela itekisi eya eScottburgh"), "https://nowww.invalid");
+  assert.equal(url.pathname, "/ride");
+  assert.equal(url.searchParams.get("destination"), "eScottburgh");
+  assert.equal(url.searchParams.has("confirmed"), false);
+  assert.equal(url.searchParams.has("fare"), false);
+  assert.equal(url.searchParams.has("payment"), false);
+});

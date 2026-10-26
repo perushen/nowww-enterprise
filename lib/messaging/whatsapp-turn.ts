@@ -15,6 +15,7 @@ import { EMERGENCY_LINE } from "@/lib/safety-notice";
 import { callerForNumber } from "@/lib/messaging/whatsapp-identity";
 import { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction } from "@/lib/messaging/whatsapp-noah";
 import { welcomeLanguageFromMessage } from "@/lib/messaging/whatsapp-welcome-language";
+import { nextWhatsAppRideTurn, nextWhatsAppRideLocation, type WhatsAppRideDraft } from "@/lib/messaging/whatsapp-ride-draft";
 import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
 import { noahArea, noahHistory, NOAH_MESSAGE_LIMIT } from "@/lib/noah-context";
 import { createNoahReview, recentReviews, type NoahReview } from "@/lib/noah-review";
@@ -304,6 +305,12 @@ export async function handleWhatsAppTurn(
    */
   const firstContact = !thread;
   if (message.location && !text) {
+    const ridePin = nextWhatsAppRideLocation(message.location, state.rideDraft, site);
+    if (ridePin) {
+      await saveNoahState(message.from, { ...state, rideDraft: ridePin.draft ?? undefined, remaining: [] });
+      await remember(message, { clearPending: false });
+      return { text: ridePin.reply, acted: false };
+    }
     await remember(message, { clearPending: false });
     return { text: "Thanks. I only use a location while you're asking for help — reply SOS to ask a private responder.", acted: false };
   }
@@ -313,7 +320,11 @@ export async function handleWhatsAppTurn(
     return { text: whatsappIntroduction(site, { controlRoom: controlRoomEnabled(), language: welcomeLanguage }), acted: false };
   }
 
-  if (BARE_ANSWER.test(text)) {
+  const state = rememberedState(thread);
+  // A ride draft's "confirm" must produce an honest review reminder, not a
+  // generic yes/no error. Existing checkout and approval gates run above.
+  const reviewingRide = Boolean(state.rideDraft?.pickup && state.rideDraft.destination);
+  if (BARE_ANSWER.test(text) && !(reviewingRide && /^confirm(?:ed)?[!.?]*$/i.test(text))) {
     await remember(message, { clearPending: false });
     return {
       text: "There's nothing waiting for a yes or no from you. Tell me what you need — for example \"bread and milk\" or \"a ride to the airport\".",
@@ -321,7 +332,6 @@ export async function handleWhatsAppTurn(
     };
   }
 
-  const state = rememberedState(thread);
   if (MORE.test(text)) {
     const page = takeWhatsAppPages(state.remaining ?? []);
     await saveNoahState(message.from, { ...state, remaining: page.remaining });
@@ -341,6 +351,14 @@ export async function handleWhatsAppTurn(
   // The website sends Noah the customer's earlier messages with each one; a
   // chat has to remember them. Without this, "make it for 10" after "bobotie
   // for 6" was searched for as products on its own.
+  const ridePlan = nextWhatsAppRideTurn(text, state.rideDraft, site);
+  if (ridePlan) {
+    // A read-only draft must never invoke booking or payment.
+    await saveNoahState(message.from, { ...state, rideDraft: ridePlan.draft ?? undefined, remaining: [] });
+    await remember(message, { clearPending: false });
+    return { text: ridePlan.reply, acted: false };
+  }
+
   const history = noahHistory(state.history ?? (state.said ? [state.said] : []));
   const area = noahArea(text) ?? state.area;
   const answer = await ask({ message: text, history, channel: "whatsapp", ...(area ? { area } : {}) });
@@ -371,7 +389,7 @@ function needsVerifying(): string {
 }
 
 /** The customer's last words to Noah, while they are recent enough to follow on from. */
-type NoahState = { said?: string; history?: string[]; area?: string; reviews?: NoahReview[]; remaining?: string[]; checkout?: WhatsAppCheckout };
+type NoahState = { said?: string; history?: string[]; area?: string; reviews?: NoahReview[]; remaining?: string[]; checkout?: WhatsAppCheckout; rideDraft?: WhatsAppRideDraft };
 function rememberedState(thread: { flow?: unknown; flowAt?: Date | null } | null): NoahState {
   const flow = thread?.flow as (NoahState & { kind?: unknown }) | null | undefined;
   if (flow?.kind !== "noah" || !thread?.flowAt) return {};
