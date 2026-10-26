@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, feat/x402-live-checkout-gated-integration]
   pull_request:
     branches: [main, master]
+  workflow_dispatch:
 
 jobs:
   web:
@@ -353,6 +354,16 @@ jobs:
       - run: npx tsc --noEmit
       - name: Compile Android with Metro and Hermes
         run: npx expo export --platform android --output-dir /tmp/native-android-export --clear
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_API_URL: "http://127.0.0.1:59999"
+      # iOS and Android share React Native source but Metro resolves native
+      # platform entry points separately. A successful Android export does not
+      # prove an iPhone can load its own JavaScript bundle. This is a Linux
+      # bundling gate only: it is NOT a signed iOS build or TestFlight evidence.
+      - name: Compile iOS JavaScript bundle with Metro (not a signed iOS build)
+        run: npx expo export --platform ios --output-dir /tmp/native-ios-export --clear
         env:
           CI: "1"
           EXPO_NO_TELEMETRY: "1"
