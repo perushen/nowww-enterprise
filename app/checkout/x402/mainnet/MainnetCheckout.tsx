@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { x402LoginRedirectForOrder } from "@/lib/x402-login-return";
 import { apiFetch, useSession } from "@/lib/store";
 import { appKitEnabled, useNowwwWallet, type NowwwWalletProvider } from "@/components/wallet/reown-appkit";
 const NETWORK = "eip155:8453", ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
@@ -157,7 +158,7 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
    {!bookingId?<p role="alert">Open a specific NOWWW order to review its payment.</p>:null}
    {bookingId&&!userId?<div className="space-y-3 rounded-xl border p-4">
      <p className="text-sm">Sign in to NOWWW in this browser with the same account used to place the order. Your app sign-in does not automatically transfer to an external wallet browser.</p>
-     <Link className="inline-flex rounded-lg border px-4 py-3 font-medium" href={"/auth/sign-in?next="+encodeURIComponent("/checkout/x402/mainnet?bookingId="+encodeURIComponent(bookingId))}>Sign in and return to this order</Link>
+     <Link className="inline-flex rounded-lg border px-4 py-3 font-medium" href={x402LoginRedirectForOrder(bookingId,"mainnet")}>Sign in and return to this order</Link>
    </div>:null}
    {!snapshot?<p role="status">Reading private payment status…</p>:null}
    {snapshot&&!snapshot.available?<p role="status" className="rounded-lg border p-3">Live Base USDC checkout is not yet authorised. No wallet action is available.</p>:null}
