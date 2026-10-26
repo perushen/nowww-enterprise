@@ -12,6 +12,9 @@ on:
       - "app/admin/x402-mainnet/**"
       - "components/wallet/**"
       - "mobile/app/checkout.tsx"
+      - "mobile/src/api.ts"
+      - "lib/messaging/whatsapp-commerce.ts"
+      - "tests/whatsapp-commerce.mts"
       - "mobile/src/api-base.ts"
       - "tests/x402-*"
       - "prisma/**"
@@ -67,7 +70,7 @@ jobs:
         run: |
           node --import tsx --test             tests/x402-mainnet-review.mts             tests/x402-mainnet-readiness.mts             tests/x402-mainnet-reconciliation.mts             tests/x402-mainnet-rpc.mts             tests/x402-mainnet-lifecycle.mts             tests/x402-mainnet-authorization.mts             tests/x402-mainnet-treasury.mts             tests/x402-mainnet-wallet-attestation.mts             tests/x402-mainnet-facilitator.mts tests/x402-mainnet-merchant-report.mts tests/pay-test-mode-payouts.mts
       - name: Validate retired PSP and x402 order-bound navigation
-        run: node --import tsx --test tests/x402-only-checkout.mts tests/x402-login-return.mts tests/payment-provider-routing.mts
+        run: node --import tsx --test tests/x402-only-checkout.mts tests/x402-login-return.mts tests/x402-status.mts tests/payment-provider-routing.mts tests/whatsapp-commerce.mts
       - name: Install native checkout dependencies
         run: npm ci --prefix mobile
       - name: Typecheck Android and iOS shared checkout
