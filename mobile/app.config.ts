@@ -4,6 +4,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { ExpoConfig, ConfigContext } from "expo/config";
+import { NOWWW_NATIVE_APP_LINK_PATHS } from "./src/native-app-links";
 
 /**
  * Android push needs Firebase's google-services.json, which the owner creates
@@ -73,16 +74,15 @@ const nowwwExpoConfig = ({ config, projectRoot }: ConfigContext): ExpoConfig => 
         action: "VIEW",
         autoVerify: true,
         /**
-         * Both hosts. The apex is the canonical one -- it is what the DNS
-         * points at, what NEXT_PUBLIC_APP_URL names and what every link this
-         * platform sends out carries -- and it was missing, so exactly the
-         * links customers actually receive opened in a browser instead of the
-         * app. `www` is kept because it resolves too and somebody will type it.
+         * Never claim all HTTPS paths. A catch-all App Link intercepts
+         * /checkout/x402, wallet OAuth handoffs, sign-in and merchant links,
+         * then opens the native app without the web wallet signing UI.
+         * Exact paths for routes implemented by Expo Router preserve useful
+         * app links and leave crypto checkout in a real browser.
          */
-        data: [
-          { scheme: "https", host: "nowww.co.za", pathPrefix: "/" },
-          { scheme: "https", host: "www.nowww.co.za", pathPrefix: "/" },
-        ],
+        data: ["nowww.co.za", "www.nowww.co.za"].flatMap(host =>
+          NOWWW_NATIVE_APP_LINK_PATHS.map(path => ({ scheme: "https", host, path })),
+        ),
         category: ["BROWSABLE", "DEFAULT"],
       },
     ],

@@ -1,4 +1,5 @@
 import { ApiError, publicFetch, request } from "./request";
+import { x402ReadStatus, type X402SettlementMode } from "../../lib/x402-status";
 import { accessToken } from "./session";
 import { awaitWithSignal, requestSignal, throwIfCancelled } from "./request-signal";
 import { noahDialogue, type NoahDialogueTurn, NOAH_HISTORY_LIMIT } from "../../lib/noah-context";
@@ -224,14 +225,25 @@ export async function confirmCollected(bookingId: string, signal?: AbortSignal) 
  * routes verify with the provider and settle idempotently, so asking again is
  * always safe and never charges anything.
  */
-export async function verifyPayment(opened: CheckoutOpened) {
+export async function verifyPayment(opened: CheckoutOpened, bookingId?: string, signal?: AbortSignal) {
+  if (opened.mode === "x402" || opened.mode === "x402-mainnet") {
+    if (!bookingId || !/^[A-Za-z0-9_-]{1,100}$/.test(bookingId))
+      throw new Error("Original NOWWW order is required for x402 payment status.");
+    const route = opened.mode === "x402-mainnet" ? "/api/checkout/x402/mainnet" : "/api/checkout/x402";
+    const snapshot = await request<unknown>(route+"?bookingId="+encodeURIComponent(bookingId), {
+      cache: "no-store", signal,
+    });
+    return x402ReadStatus(snapshot, bookingId, opened.mode as X402SettlementMode);
+  }
+  // Historical PSP confirmations remain available only for existing attempts.
+  // New checkout sessions for these providers are disabled server-side.
   const path = opened.mode === "paystack" && opened.reference
     ? `/api/checkout/paystack/confirm?reference=${encodeURIComponent(opened.reference)}`
     : opened.mode === "stripe" && opened.sessionId
       ? `/api/checkout/confirm?session_id=${encodeURIComponent(opened.sessionId)}`
       : null;
   if (!path) return null;
-  const data = await request<{ paymentStatus?: string }>(path);
+  const data = await request<{ paymentStatus?: string }>(path, { cache: "no-store", signal });
   return data.paymentStatus === "paid" ? "paid" : data.paymentStatus === "failed" ? "failed" : "pending";
 }
 

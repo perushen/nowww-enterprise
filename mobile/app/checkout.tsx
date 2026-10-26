@@ -88,15 +88,44 @@ export default function CheckoutScreen() {
     try {
       const saved = openedRef.current;
       const tried = saved?.owner === owner.owner && saved.bookingId === owner.bookingId ? saved.value : null;
+      let reconciliationUnknown = false;
       if (tried) {
-        // This GET verifies the existing reference; it never creates checkout.
-        const verdict = await awaitWithSignal(verifyPayment(tried), work.signal);
-        if (!current()) return;
-        if (verdict) setAttempt(verdict === "paid" ? null : verdict);
+        try {
+          // This GET reads the original provider's reference; it never creates checkout.
+          const verdict = await awaitWithSignal(verifyPayment(tried, owner.bookingId, work.signal), work.signal);
+          if (!current()) return;
+          if (verdict) setAttempt(verdict === "paid" ? null : verdict);
+        } catch {
+          if (!current()) return;
+          // Preserve the original booking's visibility if the status service
+          // is offline. It is never safe to infer a failed charge.
+          reconciliationUnknown = true;
+        }
       }
-      const value = await awaitWithSignal(getBooking(owner.bookingId), work.signal);
+      let value = await awaitWithSignal(getBooking(owner.bookingId), work.signal);
       if (!current()) return;
       if (!value || value.id !== owner.bookingId || !["UNPAID", "PENDING", "FAILED", "PAID", "REFUNDED"].includes(value.paymentStatus ?? "")) throw new Error("This order's payment status could not be verified.");
+      // After an app restart we may have lost the browser-handoff handle.
+      // Read the SAME x402 attempt using the booking's original provider,
+      // without opening another checkout or submitting any wallet proof.
+      if (!tried && (value.paymentProvider === "x402" || value.paymentProvider === "x402-mainnet") &&
+          !["PAID", "REFUNDED"].includes(value.paymentStatus ?? "") &&
+          !["CANCELLED","COMPLETED"].includes(value.status)) {
+        try {
+          const status = await awaitWithSignal(verifyPayment({ mode: value.paymentProvider }, owner.bookingId, work.signal), work.signal);
+          if (!current()) return;
+          if (status === "paid") {
+            const settled = await awaitWithSignal(getBooking(owner.bookingId), work.signal);
+            if (!current()) return;
+            if (settled?.id === owner.bookingId) value = settled;
+          }
+        } catch {
+          // An unavailable reconciliation read is NOT proof of payment or
+          // failure. The original order remains visible; do not resubmit.
+          if (!current()) return;
+          reconciliationUnknown = true;
+        }
+      }
       const amounts = checkoutAmounts(value);
       const options = await request<{ scope: string; providerLocked: boolean; provider: string; available: string[] }>(`/api/checkout?bookingId=${encodeURIComponent(owner.bookingId)}`, { signal: work.signal, cache: "no-store" });
       if (!current()) return;
@@ -106,7 +135,14 @@ export default function CheckoutScreen() {
       // After a lost POST, an unlocked row may still be awaiting its first
       // claim. Never race it with another initialization based on a quick GET.
       const resolved = ["PAID", "REFUNDED"].includes(value.paymentStatus ?? "") || ["CANCELLED", "COMPLETED"].includes(value.status);
-      if (resolved || options.providerLocked && ["x402", "x402-mainnet"].includes(options.provider)) {
+      if (resolved) {
+        uncertainRef.current = false; setUncertain(false);
+      } else if (reconciliationUnknown) {
+        uncertainRef.current = true; setUncertain(true);
+        setError("The original payment's settlement cannot be independently checked. Check Orders before authorizing another wallet action.");
+      } else if (options.providerLocked && ["x402", "x402-mainnet"].includes(options.provider)) {
+        // Existing x402 ownership may be reopened for STATUS only, but cannot
+        // be interpreted as proof that an ambiguous charge never happened.
         uncertainRef.current = false; setUncertain(false);
       } else if (uncertainRef.current) {
         setUncertain(true);
