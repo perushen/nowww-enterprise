@@ -3,8 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/store";
+import TreasuryWalletProof from "./TreasuryWalletProof";
 import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert, Wallet } from "lucide-react";
 
+type LiveReadiness = {
+  releaseReady: boolean;
+  liveCheckoutAllowed: boolean;
+  releaseBlockers: string[];
+  checks: {
+    businessWalletSignatureVerified: boolean;
+    facilitatorMainnetV2Supported: boolean;
+    approvedCurrentQuoteAvailable: boolean;
+    paymentDatabaseAndMigrationsReadable: boolean;
+  };
+};
 type ReceiptRow = {
   bookingId: string;
   intentId: string;
@@ -31,11 +43,28 @@ const rand = (n: number | undefined) => typeof n === "number"
 
 export default function AdminUSDCReconciliation() {
   const [rows, setRows] = useState<ReceiptRow[]>([]);
+  const [readiness, setReadiness] = useState<LiveReadiness | null>(null);
+  const [readinessError, setReadinessError] = useState(false);
   const [coverage, setCoverage] = useState<FiatCoverage[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const reloadReadiness = useCallback(async () => {
+    try {
+      const res = await apiFetch("/api/admin/x402-mainnet/readiness", { cache: "no-store" });
+      if (!res.ok) throw new Error("Readiness unavailable");
+      const data: LiveReadiness = await res.json();
+      if (!data?.checks || !Array.isArray(data.releaseBlockers))
+        throw new Error("Invalid readiness response");
+      setReadiness(data);
+      setReadinessError(false);
+    } catch {
+      setReadiness(null);
+      setReadinessError(true);
+    }
+  }, []);
 
   const reload = useCallback(async () => {
     setError(null);
@@ -51,6 +80,8 @@ export default function AdminUSDCReconciliation() {
     setRows(result.rows);
     setCoverage(liquidity.rows);
   }, []);
+
+  useEffect(() => { void reloadReadiness(); }, [reloadReadiness]);
 
   useEffect(() => {
     let mounted = true;
@@ -101,6 +132,33 @@ export default function AdminUSDCReconciliation() {
             .finally(() => setLoading(false));
         }} disabled={loading}><RefreshCw className="h-4 w-4"/> Refresh</Button>
       </div>
+      <TreasuryWalletProof />
+      <section aria-label="x402 live checkout readiness" className="card-surface space-y-4 p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Live checkout activation checks</h2>
+            <p className="text-sm text-muted">Read-only diagnostics. No wallet signing, charging, database mutation or facilitator settlement occurs here.</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => void reloadReadiness()}>Recheck</Button>
+        </div>
+        <p className="text-sm font-semibold" role="status">
+          {readiness?.liveCheckoutAllowed === true ? "Release approval recorded" : "Live customer payments disabled"}
+        </p>
+        {readinessError && <p role="alert" className="text-sm text-danger">Preflight check could not be completed. Do not enable payments.</p>}
+        {readiness && <div className="grid gap-2 sm:grid-cols-2">
+          {([
+            ["Business wallet signed challenge", readiness.checks.businessWalletSignatureVerified],
+            ["Production facilitator supports Base v2", readiness.checks.facilitatorMainnetV2Supported],
+            ["Approved live USDC/ZAR reference", readiness.checks.approvedCurrentQuoteAvailable],
+            ["Mainnet payment database migration", readiness.checks.paymentDatabaseAndMigrationsReadable],
+          ] as Array<[string, boolean]>).map(([label, ok]) => <p key={label} className="text-sm">
+            <span aria-hidden="true">{ok ? "✓" : "×"}</span> {label} — {ok ? "verified in this check" : "not verified"}
+          </p>)}
+        </div>}
+        {readiness?.releaseBlockers?.length ? <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+          {readiness.releaseBlockers.map((reason, i) => <li key={i}>{reason}</li>)}
+        </ul> : null}
+      </section>
       <div role="note" className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-4 text-sm">
         <div className="flex items-start gap-2"><ShieldAlert className="mt-0.5 h-5 w-5 shrink-0"/>
           <p><strong>Customer funds are not automatically available ZAR.</strong> A final onchain receipt establishes what NOWWW received.

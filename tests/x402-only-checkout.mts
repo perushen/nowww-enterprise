@@ -49,6 +49,6 @@ test("x402 link must match exact app origin and allowed review path", () => {
   assert.equal(safeX402CheckoutUrl(url,"https://nowww.co.za"),url);
   assert.equal(safeX402CheckoutUrl("https://nowww.co.za/checkout/x402/mainnet?bookingId=order1","https://nowww.co.za"),"https://nowww.co.za/checkout/x402/mainnet?bookingId=order1");
   for(const value of ["https://checkout.paystack.com/evil","https://checkout.stripe.com/pay", "https://nowww.co.za.evil.test/checkout/x402?bookingId=1","https://nowww.co.za/api/checkout?bookingId=1","https://nowww.co.za/checkout/x402?bookingId=1&confirmed=true","https://nowww.co.za/checkout/x402?bookingId=1#secret","http://nowww.co.za/checkout/x402?bookingId=1"]) {
-    assert.throws(()=>safeX402CheckoutUrl(value,"https://nowww.co.za"),undefined,value);
+    assert.throws(()=>safeX402CheckoutUrl(value,"https://nowww.co.za"),Error,value);
   }
 });

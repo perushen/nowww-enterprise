@@ -25,7 +25,7 @@ const validAddress = (a?: string) => Boolean(a && /^0x[0-9a-fA-F]{40}$/.test(a) 
  */
 export function inspectX402MainnetReadiness(
   env: Configuration = process.env,
-  now: Date = new Date(),
+  _now: Date = new Date(),
 ): X402MainnetPreflight {
   const blockers: string[] = [];
   if (!validAddress(env.NOWWW_X402_MAINNET_PAY_TO)) blockers.push("Verified business-controlled mainnet receiver missing.");
@@ -35,14 +35,15 @@ export function inspectX402MainnetReadiness(
   if (env.NOWWW_X402_MAINNET_RECONCILIATION_APPROVED !== "true") blockers.push("Onchain-to-ledger reconciliation not verified.");
   if (env.NOWWW_X402_MAINNET_FACILITATOR_APPROVED !== "true") blockers.push("Mainnet facilitator/service terms not approved.");
   if (env.NOWWW_X402_MAINNET_CANARY_APPROVED !== "true") blockers.push("Separate real-money canary authorization not present.");
-  // Never accept a unit-test fixture or stale exchange rate as a live price.
-  const observed = Date.parse(env.NOWWW_X402_MAINNET_RATE_OBSERVED_AT ?? "");
-  const expires = Date.parse(env.NOWWW_X402_MAINNET_RATE_EXPIRES_AT ?? "");
-  if (!Number.isFinite(observed) || !Number.isFinite(expires) ||
-      observed > now.getTime() || expires <= now.getTime() ||
-      expires - observed > 60_000 ||
-      !env.NOWWW_X402_MAINNET_RATE_SOURCE?.trim()) {
-    blockers.push("Live independently sourced ZAR/USDC quotation is missing or stale.");
+  // Static configuration is NOT a quote. A short-lived rate stored in
+  // deployment env would expire in sixty seconds, permanently disabling a
+  // healthy service until someone redeployed. The payment prepare route must
+  // fetch and validate a fresh, approved quote for every NEW signed intent.
+  // Neither an approval flag nor this preflight approves any specific price.
+  if (env.NOWWW_X402_MAINNET_RATE_FEED_APPROVED !== "true" ||
+      env.NOWWW_X402_MAINNET_RATE_EXECUTION_RISK_ACCEPTED !== "true" ||
+      !env.COINGECKO_DEMO_API_KEY?.trim()) {
+    blockers.push("Independent live rate feed, treasury risk approval or feed access is missing.");
   }
   if (env.NOWWW_X402_MAINNET_ENABLED !== "true") blockers.push("Mainnet remains administratively disabled.");
   // Deliberately never claims executable readiness: this release has no

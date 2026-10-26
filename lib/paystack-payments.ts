@@ -33,6 +33,18 @@ export async function createPaystackCheckout(_bookingId: string): Promise<{ url:
   throw new Error("Paystack checkout has been retired. Only x402 wallet checkout is supported.");
 }
 
+/**
+ * Preserve verified historical Paystack payment/refund accounting after
+ * retiring all new Paystack checkout creation. This never calls a PSP.
+ */
+async function paymentRecord(reference: string, bookingId: string, data: { type: string; status: "PROCESSED" | "NEEDS_REVIEW" | "RECEIVED"; amountCents: number; detail?: string; paymentIntentId?: string }, tx?: Prisma.TransactionClient) {
+  await (tx ?? prisma).paymentEvent.upsert({
+    where: { providerEventId: reference },
+    create: { provider: "paystack", providerEventId: reference, bookingId, currency: "zar", ...data, processedAt: new Date() },
+    update: { ...data, processedAt: new Date() },
+  });
+}
+
 export async function confirmPaystackPayment(reference: string) {
   const attempt = await prisma.paystackAttempt.findUnique({ where: { reference }, include: { booking: true } });
   if (!attempt) throw new Error("Payment reference not found");
