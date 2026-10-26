@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/store";
 import { Button } from "@/components/ui/button";
+import { appKitEnabled, useNowwwWallet, type NowwwWalletProvider } from "@/components/wallet/reown-appkit";
 
 type Challenge = {
   wallet: string;
@@ -16,7 +17,19 @@ const addr = /^0x[0-9a-fA-F]{40}$/;
 const sig = /^0x[0-9a-fA-F]{130}$/;
 
 /** Admin proof-of-control only. This component never submits a token transfer. */
+type WalletConnection = {
+  connectedProvider?: NowwwWalletProvider;
+  connectedAddress?: string;
+  openConnect?: () => void | Promise<unknown>;
+};
 export default function TreasuryWalletProof() {
+  return appKitEnabled ? <TreasuryWalletProofWithAppKit /> : <TreasuryWalletProofCore />;
+}
+function TreasuryWalletProofWithAppKit() {
+  const { walletProvider, connectedAddress, openConnect } = useNowwwWallet();
+  return <TreasuryWalletProofCore connectedProvider={walletProvider} connectedAddress={connectedAddress} openConnect={openConnect} />;
+}
+function TreasuryWalletProofCore({ connectedProvider, connectedAddress, openConnect }: WalletConnection) {
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,9 +46,10 @@ export default function TreasuryWalletProof() {
 
   async function signAndVerify() {
     if (!challenge || busy) return;
-    const ethereum = (window as Window & { ethereum?: Provider }).ethereum;
+    const ethereum = connectedProvider || (window as Window & { ethereum?: Provider }).ethereum;
     if (!ethereum?.request) {
-      setError("No injected wallet was found. Uniswap Wallet connects to websites using WalletConnect v2, which is not yet installed in this NOWWW preview. Do not import your seed phrase into a browser or approve any transfer.");
+      if (openConnect) { void openConnect(); return; }
+      setError("WalletConnect requires a verified Reown Project ID. Do not import a seed phrase into any browser.");
       return;
     }
     setBusy(true); setError(""); setProof(""); setSignature("");
@@ -47,6 +61,9 @@ export default function TreasuryWalletProof() {
       if (!Array.isArray(accounts) || !accounts.some(a => typeof a === "string" && addr.test(a) && a.toLowerCase() === challenge.wallet.toLowerCase()))
         throw Error("The connected wallet does not match NOWWW's proposed receiving address.");
       const wallet = accounts.find(a => typeof a === "string" && a.toLowerCase() === challenge.wallet.toLowerCase()) as string;
+      if (connectedAddress && connectedAddress.toLowerCase() !== wallet.toLowerCase()) {
+        throw Error("Reown and the signing account disagree. Disconnect other accounts and reconnect the NOWWW wallet.");
+      }
       const signed = await ethereum.request({ method: "personal_sign", params: [challenge.message, wallet] });
       if (typeof signed !== "string" || !sig.test(signed)) throw Error("Wallet did not provide a valid message signature.");
       const response = await apiFetch("/api/admin/x402-mainnet/wallet-challenge", {
@@ -70,10 +87,13 @@ export default function TreasuryWalletProof() {
       <label htmlFor="wallet-ownership-message" className="text-sm font-semibold">Message to sign (read before approving)</label>
       <textarea id="wallet-ownership-message" readOnly rows={8} value={challenge.message}
         className="w-full rounded-xl border border-foreground/20 bg-transparent p-3 font-mono text-xs" />
+      {openConnect && <Button variant="outline" type="button" disabled={busy} onClick={() => void openConnect()}>
+        {connectedAddress ? "Change connected wallet" : "Connect Uniswap Wallet with WalletConnect"}
+      </Button>}
       <Button type="button" disabled={busy} onClick={() => void signAndVerify()}>
         {busy ? "Verifying signature…" : "Sign ownership message with connected wallet"}
       </Button>
-      <p className="text-xs text-muted">Uniswap Wallet uses WalletConnect v2. This screen currently supports injected wallets only; mobile Uniswap connection must be implemented and tested before signing. Never enter a recovery phrase or private key.</p>
+      <p className="text-xs text-muted">{appKitEnabled ? "WalletConnect v2 opens Uniswap Wallet on your phone or offers a QR code on desktop. Verify the account and Base Mainnet before signing. No funds move from this ownership signature." : "The Reown Project ID is not configured, so WalletConnect cannot sign yet. Never enter a recovery phrase or private key."}</p>
     </> : <p className="text-xs text-muted">Checking the business wallet challenge…</p>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {proof && <p role="status" className="text-sm font-semibold">{proof}</p>}

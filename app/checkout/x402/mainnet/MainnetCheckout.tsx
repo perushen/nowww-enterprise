@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { apiFetch, useSession } from "@/lib/store";
+import { appKitEnabled, useNowwwWallet, type NowwwWalletProvider } from "@/components/wallet/reown-appkit";
 const NETWORK = "eip155:8453", ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 type Attempt = {
  id:string; status:string; amountCents:number; amountAtomic:string; nonce:string;
@@ -40,7 +41,15 @@ const usd=(atomic:string)=>{
  const n=atomic.padStart(7,"0");
  return n.slice(0,-6)+"."+n.slice(-6);
 };
-export default function MainnetCheckout(){
+type WalletConnection = { walletProvider?: NowwwWalletProvider; connectedAddress?: string; openConnect?: () => void | Promise<unknown> };
+export default function MainnetCheckout() {
+  return appKitEnabled ? <AppKitMainnetCheckout /> : <MainnetCheckoutCore />;
+}
+function AppKitMainnetCheckout() {
+  const { walletProvider, connectedAddress, openConnect } = useNowwwWallet();
+  return <MainnetCheckoutCore walletProvider={walletProvider} connectedAddress={connectedAddress} openConnect={openConnect} />;
+}
+function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: WalletConnection) {
  const params=useSearchParams(), bookingId=params.get("bookingId")||"";
  const userId=useSession(s=>s.userId);
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
@@ -84,8 +93,8 @@ export default function MainnetCheckout(){
  async function approve(){
   const a=snapshot?.attempt;if(!a||working||uncertain||!snapshot?.available||a.status!=="PREPARED"||
     Date.parse(a.expiresAt)<=Date.now())return;
-  const wallet=(window as Window&{ethereum?:Wallet}).ethereum;
-  if(!wallet?.request){setError("Connect a Base-compatible wallet before approving.");return;}
+  const wallet=walletProvider||(window as Window&{ethereum?:Wallet}).ethereum;
+  if(!wallet?.request){if(openConnect){void openConnect();return;}setError("Connect a Base-compatible wallet before approving.");return;}
   once.current=true;setWorking(true);setError("");setNotice("Sign the exact USDC authorisation. No automatic wallet network switch will be made.");
   let signed=false;
   try{
@@ -95,6 +104,8 @@ export default function MainnetCheckout(){
    if(!Array.isArray(accounts)||typeof accounts[0]!=="string"||!ADDRESS.test(accounts[0]))throw Error("Valid wallet account required.");
    if(Date.parse(a.expiresAt)<=Date.now())throw Error("Quote expired. Do not sign.");
    const from=accounts[0];
+   if(connectedAddress&&connectedAddress.toLowerCase()!==from.toLowerCase())
+     throw Error("Connected wallet identity changed. No funds were submitted.");
    const authorization={from,to:a.receiver,value:a.amountAtomic,validAfter:"0",
       validBefore:String(Math.floor(Date.parse(a.expiresAt)/1000)),nonce:a.nonce};
    const message={
@@ -143,6 +154,7 @@ export default function MainnetCheckout(){
    {notice?<p role="status" className="text-sm">{notice}</p>:null}
    {a&&["UNKNOWN","SETTLING","VERIFYING","SETTLED"].includes(a.status)?<p role="status">The original payment is being reconciled. Do not authorise another payment.</p>:null}
    {a?.status==="PAID"?<p role="status">Original payment and booking ledger confirmed.</p>:null}
+   {snapshot?.available&&openConnect?<button type="button" disabled={working} onClick={()=>void openConnect()} className="rounded-lg border px-4 py-3"> {connectedAddress ? "Connected: "+connectedAddress.slice(0,6)+"…"+connectedAddress.slice(-4) : "Connect Uniswap Wallet"} </button>:null}
    {snapshot?.available&&!a?<button type="button" disabled={working||uncertain} onClick={prepare} className="rounded-lg border px-4 py-3 font-medium">Prepare payment review</button>:null}
    {snapshot?.available&&a?.status==="PREPARED"?<button type="button" disabled={working||uncertain||Date.parse(a.expiresAt)<=Date.now()} onClick={approve} className="rounded-lg border px-4 py-3 font-medium">Approve exact USDC transfer</button>:null}
    <div className="flex flex-wrap gap-3"><button type="button" disabled={working} onClick={()=>void refresh()} className="rounded-lg border px-4 py-3">Read original status</button>
