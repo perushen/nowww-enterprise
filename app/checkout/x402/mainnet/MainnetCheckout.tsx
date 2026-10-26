@@ -154,7 +154,11 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
  return <section className="card-surface mx-auto max-w-2xl space-y-5 p-5 sm:p-8" aria-label="Base mainnet checkout">
    <h1 className="text-2xl font-bold">Pay with USDC on Base</h1>
    <p className="text-sm text-muted">A signed transfer authorises real money. Review the amount and NOWWW recipient carefully. Never approve a second transfer while the original is being checked.</p>
-   {!userId?<p>Sign in before paying.</p>:null}
+   {!bookingId?<p role="alert">Open a specific NOWWW order to review its payment.</p>:null}
+   {bookingId&&!userId?<div className="space-y-3 rounded-xl border p-4">
+     <p className="text-sm">Sign in to NOWWW in this browser with the same account used to place the order. Your app sign-in does not automatically transfer to an external wallet browser.</p>
+     <Link className="inline-flex rounded-lg border px-4 py-3 font-medium" href={"/auth/sign-in?next="+encodeURIComponent("/checkout/x402/mainnet?bookingId="+encodeURIComponent(bookingId))}>Sign in and return to this order</Link>
+   </div>:null}
    {!snapshot?<p role="status">Reading private payment status…</p>:null}
    {snapshot&&!snapshot.available?<p role="status" className="rounded-lg border p-3">Live Base USDC checkout is not yet authorised. No wallet action is available.</p>:null}
    {a?<div className="rounded-lg border p-4 space-y-2 text-sm">
