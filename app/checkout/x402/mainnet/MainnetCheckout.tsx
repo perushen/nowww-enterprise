@@ -57,6 +57,11 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
  const [uncertain,setUncertain]=useState(false);
  const once=useRef(false), identity=useRef<string|null>(null);
  const stamp=userId+":"+bookingId;
+ // Never display an earlier account's order after the authenticated identity
+ // or booking changes while a network request or wallet interaction is pending.
+ const activeStamp=useRef(stamp);
+ activeStamp.current=stamp;
+ const scopeStillCurrent=()=>activeStamp.current===stamp;
  const endpoint="/api/checkout/x402/mainnet?bookingId="+encodeURIComponent(bookingId);
  const refresh=useCallback(async()=>{
   if(!userId||!bookingId||once.current)return;
@@ -65,6 +70,7 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
    const res=await apiFetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(15000)});
    const body:unknown=await res.json();
    if(!res.ok)throw Error("Original payment status unavailable. Do not retry the transfer.");
+   if(!scopeStillCurrent())return;
    const parsed=assertSnapshot(body,bookingId);
    if(identity.current && identity.current!==JSON.stringify(parsed.attempt&&[parsed.attempt.id,parsed.attempt.receiver,parsed.attempt.amountAtomic,parsed.attempt.nonce]))
      throw Error("Saved payment terms changed. Contact support before approving another payment.");
@@ -72,26 +78,31 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
    setSnapshot(parsed);
    if(parsed.attempt?.status==="PAID"||parsed.attempt?.status==="REJECTED")setUncertain(false);
    else if(parsed.attempt&&parsed.attempt.status!=="PREPARED")setUncertain(true);
-  }catch(e){setUncertain(true);setError(e instanceof Error?e.message:"Cannot verify payment. Do not retry.");}
-  finally{once.current=false;setWorking(false);}
- },[endpoint,bookingId,userId]);
+  }catch(e){if(scopeStillCurrent()){setUncertain(true);setError(e instanceof Error?e.message:"Cannot verify payment. Do not retry.");}}
+  finally{if(scopeStillCurrent()){once.current=false;setWorking(false);}}
+ },[endpoint,bookingId,userId,stamp]);
+ useEffect(()=>{
+   // Clear prior order state before launching the replacement scope's read.
+   once.current=false;identity.current=null;setSnapshot(null);
+   setUncertain(false);setError("");setNotice("");setWorking(false);
+ },[stamp]);
  useEffect(()=>{void refresh();},[refresh]);
- useEffect(()=>{identity.current=null;setSnapshot(null);setUncertain(false);},[stamp]);
  async function prepare(){
-  if(working||!bookingId||!snapshot?.available||snapshot.attempt||uncertain)return;
+  if(!scopeStillCurrent()||working||!bookingId||!snapshot?.available||snapshot.attempt||uncertain)return;
   once.current=true;setWorking(true);setError("");setNotice("");
   try{
    const res=await apiFetch("/api/checkout/x402/mainnet",{method:"POST",body:JSON.stringify({bookingId}),signal:AbortSignal.timeout(20000)});
    const raw:unknown=await res.json();
+   if(!scopeStillCurrent())return;
    if(res.status!==402&&!res.ok)throw Error("Mainnet checkout is unavailable. Check saved order.");
    const parsed=assertSnapshot(raw,bookingId);
    setSnapshot(parsed);identity.current=JSON.stringify(parsed.attempt&&[parsed.attempt.id,parsed.attempt.receiver,parsed.attempt.amountAtomic,parsed.attempt.nonce]);
    setNotice("Review the exact recipient, USDC amount, and network before signing.");
-  }catch(e){setUncertain(true);setError(e instanceof Error?e.message:"Payment review unavailable.");}
-  finally{once.current=false;setWorking(false);}
+  }catch(e){if(scopeStillCurrent()){setUncertain(true);setError(e instanceof Error?e.message:"Payment review unavailable.");}}
+  finally{if(scopeStillCurrent()){once.current=false;setWorking(false);}}
  }
  async function approve(){
-  const a=snapshot?.attempt;if(!a||working||uncertain||!snapshot?.available||a.status!=="PREPARED"||
+  const a=snapshot?.attempt;if(!scopeStillCurrent()||!a||working||uncertain||!snapshot?.available||a.status!=="PREPARED"||
     Date.parse(a.expiresAt)<=Date.now())return;
   const wallet=walletProvider||(window as Window&{ethereum?:Wallet}).ethereum;
   if(!wallet?.request){if(openConnect){void openConnect();return;}setError("Connect a Base-compatible wallet before approving.");return;}
@@ -99,8 +110,10 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
   let signed=false;
   try{
    const chain=await wallet.request({method:"eth_chainId"});
+   if(!scopeStillCurrent())return;
    if(chain!=="0x2105")throw Error("Wallet must already be on Base Mainnet (8453). No transaction was submitted.");
    const accounts=await wallet.request({method:"eth_requestAccounts"});
+   if(!scopeStillCurrent())return;
    if(!Array.isArray(accounts)||typeof accounts[0]!=="string"||!ADDRESS.test(accounts[0]))throw Error("Valid wallet account required.");
    if(Date.parse(a.expiresAt)<=Date.now())throw Error("Quote expired. Do not sign.");
    const from=accounts[0];
@@ -120,18 +133,22 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
     message:authorization,
    };
    const signature=await wallet.request({method:"eth_signTypedData_v4",params:[from,JSON.stringify(message)]});
+   // A user can sign out or select a different booking while the external
+   // wallet is open. An obsolete signature must never be posted by this UI.
+   if(!scopeStillCurrent())return;
    if(typeof signature!=="string"||!/^0x[0-9a-fA-F]{130}$/.test(signature))throw Error("Wallet did not return an EIP-3009 signature.");
    signed=true;setUncertain(true);
    const payload={x402Version:2,resource:a.required.resource,accepted:a.requirements,payload:{signature,authorization}};
    const encoded=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(payload))));
    const res=await apiFetch("/api/checkout/x402/mainnet",{method:"POST",body:JSON.stringify({bookingId}),headers:{"PAYMENT-SIGNATURE":encoded},signal:AbortSignal.timeout(35000)});
    const body:unknown=await res.json();
+   if(!scopeStillCurrent())return;
    if(!res.ok)throw Error("Signed transfer outcome uncertain; check the original order. Do not pay twice.");
    setSnapshot(assertSnapshot(body,bookingId));
    setNotice("Settlement status saved. Continue checking the original order.");
   }catch(e){
-   setError(signed?"Signed transfer outcome cannot be confirmed. Do not sign or pay again.":e instanceof Error?e.message:"Wallet authorization failed.");
-  }finally{once.current=false;setWorking(false);}
+   if(scopeStillCurrent())setError(signed?"Signed transfer outcome cannot be confirmed. Do not sign or pay again.":e instanceof Error?e.message:"Wallet authorization failed.");
+  }finally{if(scopeStillCurrent()){once.current=false;setWorking(false);}}
  }
  const a=snapshot?.attempt;
  return <section className="card-surface mx-auto max-w-2xl space-y-5 p-5 sm:p-8" aria-label="Base mainnet checkout">
