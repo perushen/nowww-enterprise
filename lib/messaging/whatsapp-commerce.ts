@@ -150,7 +150,7 @@ export async function whatsappCommerceTurn(input: { message: InboundMessage; thr
       await deps.receipt({ bookingId: state.bookingId!, userId: userId!, phone: message.from, timestamp: message.timestamp, testMode: deps.mode() === "test" });
       const result = await deps.payment(userId!, state.bookingId!);
       if (result.paid) { await deps.activate(state.bookingId!); return reply(`Payment already confirmed. Track your order: ${site}/track/${encodeURIComponent(state.bookingId!)}`, true); }
-      return reply(`${result.testMode ? "TEST CHECKOUT — no real money will be taken.\n" : ""}Your order is confirmed, awaiting payment. Pay securely here: ${result.url}\nCard details stay on the payment provider's page. I'll confirm the provider's result here while this WhatsApp service window remains open. Reply PAY to reopen this order's link or PAYMENT STATUS to check it.`, true);
+      return reply(`${result.testMode ? "TEST CHECKOUT — no real money will be taken.\n" : ""}Your order is confirmed, awaiting payment. Review the x402 USDC wallet checkout here: ${result.url}\nOnly approve a wallet signature after reviewing the amount and network. Cards, Apple Pay and Google Pay are not available. A payment is not complete until confirmed by the facilitator and ledger. Reply PAY to reopen this order's link or PAYMENT STATUS to check it.`, true);
     }
   } catch (error) {
     // Known commerce messages are written for customers; infrastructure/provider details are private.

@@ -23,3 +23,7 @@ Updated: 2026-10-26. This is the **smallest set of account/provider actions** th
 ## Founder release decision
 
 Approve a paid pilot only when the acceptance checklist in `NOWWW_IMPLEMENTATION_LEDGER.md` has objective supporting evidence. Until then, maintain a private/protected candidate and preserve all irreversible-action safeguards.
+
+## x402-only checkout — 26 October 2026
+
+Founder directed **x402-only new customer checkout** on web, Android/iOS and WhatsApp. Paystack, Stripe and demo must not start new charges. USDC x402 is not a card, Apple Pay, Google Pay or EFT method. Existing PSP histories, signed callbacks and refund reconciliation must remain available for outstanding legacy attempts, without allowing a second payment provider to claim the same booking. Paystack transfers are disabled. Revoke legacy credentials only after existing liabilities are reconciled and independently authorised. Base mainnet remains deliberately fail-closed until wallet/facilitator, compliance, settlement, refunds and production acceptance are complete. Changes are development-only pending tests and release approval.
