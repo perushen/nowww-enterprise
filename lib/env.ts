@@ -116,8 +116,10 @@ export function integrationFlags(): IntegrationFlags {
     database: hasDatabase(),
     ai: hasAi(),
     supabase: hasSupabase(),
-    stripe: hasStripe(),
-    paystack: hasPaystack(),
+    // Historical credentials may remain for refunds/reconciliation but are not
+    // active customer checkout integrations in the x402-only product.
+    stripe: false,
+    paystack: false,
     mapbox: hasMapbox(),
   };
 }
