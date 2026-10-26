@@ -86,3 +86,32 @@ export function nextWhatsAppRideTurn(
   const completed: WhatsAppRideDraft = prior.destination ? { ...prior, pickup: place } : { ...prior, destination: place };
   return continueDraft(completed, site);
 }
+
+
+/** WhatsApp pin coordinates are not geocoded, quoted, retained or sent in review links. */
+export function nextWhatsAppRideLocation(
+  location: { address?: string | null; name?: string | null },
+  prior: WhatsAppRideDraft | null | undefined,
+  site: string,
+): WhatsAppRideReply | null {
+  if (!prior) return null;
+  if (prior.pickup) {
+    return { draft: prior, reply: say(
+      prior,
+      "I received the pin, but your route hasn't changed. Tell me the destination in words, or ask for a new ride.",
+      "Ngiyitholile indawo oyithumele. Uhambo alushintshile. Ngitshele indawo oya kuyo ngamagama.",
+      "Ek het die ligging ontvang, maar die roete is nie verander nie. Tik jou bestemming of vra 'n nuwe rit.",
+    ) };
+  }
+  const address = typeof location.address === "string" ? location.address.trim() : "";
+  const name = typeof location.name === "string" ? location.name.trim() : "";
+  const meaningful = address || (!/^(?:my location|current location|live location)$/i.test(name) ? name : "");
+  const candidate = meaningful ? nextWhatsAppRideTurn(meaningful, prior, site) : null;
+  if (candidate) return candidate;
+  return { draft: prior, reply: say(
+    prior,
+    "I received your location pin, but I need a searchable street address or landmark before I can check a route. Where should I pick you up?",
+    "Ngiyitholile indawo oyithumele, kodwa ngicela ikheli lomgwaqo noma indawo eyaziwayo engingayisesha. Ngikulande kuphi?",
+    "Ek het jou ligging ontvang, maar ek het 'n soekbare straatadres of landmerk nodig. Waar moet ek jou oplaai?",
+  ) };
+}

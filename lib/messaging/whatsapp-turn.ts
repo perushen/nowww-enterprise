@@ -15,7 +15,7 @@ import { EMERGENCY_LINE } from "@/lib/safety-notice";
 import { callerForNumber } from "@/lib/messaging/whatsapp-identity";
 import { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction } from "@/lib/messaging/whatsapp-noah";
 import { welcomeLanguageFromMessage } from "@/lib/messaging/whatsapp-welcome-language";
-import { nextWhatsAppRideTurn, type WhatsAppRideDraft } from "@/lib/messaging/whatsapp-ride-draft";
+import { nextWhatsAppRideTurn, nextWhatsAppRideLocation, type WhatsAppRideDraft } from "@/lib/messaging/whatsapp-ride-draft";
 import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
 import { noahArea, noahHistory, NOAH_MESSAGE_LIMIT } from "@/lib/noah-context";
 import { createNoahReview, recentReviews, type NoahReview } from "@/lib/noah-review";
@@ -305,6 +305,12 @@ export async function handleWhatsAppTurn(
    */
   const firstContact = !thread;
   if (message.location && !text) {
+    const ridePin = nextWhatsAppRideLocation(message.location, state.rideDraft, site);
+    if (ridePin) {
+      await saveNoahState(message.from, { ...state, rideDraft: ridePin.draft ?? undefined, remaining: [] });
+      await remember(message, { clearPending: false });
+      return { text: ridePin.reply, acted: false };
+    }
     await remember(message, { clearPending: false });
     return { text: "Thanks. I only use a location while you're asking for help — reply SOS to ask a private responder.", acted: false };
   }
