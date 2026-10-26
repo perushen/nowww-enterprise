@@ -135,6 +135,16 @@ function reset() {
   };
 }
 
+/** Historical claim only; Paystack initiation is retired. */
+function seedHistoricalAttempt() {
+ const charged = Number(booking.totalCents)-Number(booking.creditAppliedCents);
+ booking.paymentProvider="paystack";
+ booking.paymentStatus="PENDING";
+ attempt={id:"attempt",bookingId:"booking",reference:transaction.reference,amountCents:charged,
+   currency:"ZAR",mode:"test",status:"PENDING",createdAt:new Date(Date.now()-120000),
+   transactionId:null,refundId:null,refundStatus:null,checkoutUrl:"https://checkout.paystack.com/historical"};
+}
+
 /** What the cancel route does to an unpaid order that had credit on it. */
 function cancelUnpaidWithCredit() {
   booking.status = "CANCELLED";
@@ -146,7 +156,7 @@ const refundPosts = () => calls.filter((c) => c.path === "/refund");
 test("paid after cancellation with credit applied: the amount paid is refunded, once", async () => {
   reset();
   booking.creditAppliedCents = 5_000;
-  await payments.createPaystackCheckout("booking");
+  seedHistoricalAttempt();
   assert.equal(attempt!.amountCents, 20_000, "checkout opened for total minus credit");
   cancelUnpaidWithCredit();
 
@@ -167,7 +177,7 @@ test("paid after cancellation with credit applied: the amount paid is refunded, 
 test("on a cancelled order, an amount other than the attempt's still goes to review", async () => {
   reset();
   booking.creditAppliedCents = 5_000;
-  await payments.createPaystackCheckout("booking");
+  seedHistoricalAttempt();
   cancelUnpaidWithCredit();
   transaction.amount = 25_000;
 
@@ -180,25 +190,19 @@ test("on a cancelled order, an amount other than the attempt's still goes to rev
 test("on an open order, the amount due is still what is checked", async () => {
   reset();
   booking.creditAppliedCents = 5_000;
-  await payments.createPaystackCheckout("booking");
+  seedHistoricalAttempt();
   // The relaxation is for cancelled orders only.
   booking.creditAppliedCents = 0;
   await assert.rejects(payments.confirmPaystackPayment(transaction.reference), /does not match/);
   assert.equal(booking.paymentStatus, "PENDING");
 });
 
-test("credit applied while checkout is opening fails the claim instead of overcharging", async () => {
+test("retired Paystack checkout ignores configuration and cannot initialize", async () => {
   reset();
-  // The checkout reads the order with no credit; the credit lands before the claim.
-  afterFirstRead = () => { booking.creditAppliedCents = 5_000; };
-
-  await assert.rejects(payments.createPaystackCheckout("booking"), /Order changed/);
-  assert.equal(calls.some((c) => c.path === "/transaction/initialize"), false, "the provider was not asked for the stale amount");
-  assert.equal(attempt, null);
-  assert.equal(booking.paymentStatus, "UNPAID");
-  assert.equal(booking.paymentProvider, null);
-
-  // Trying again asks for what is now due.
-  await payments.createPaystackCheckout("booking");
-  assert.equal(calls.find((c) => c.path === "/transaction/initialize")?.body?.amount, 20_000);
+  process.env.PAYSTACK_TRANSFERS_ENABLED="true";
+  await assert.rejects(payments.createPaystackCheckout("booking"),/retired/i);
+  assert.equal(calls.length,0);
+  assert.equal(attempt,null);
+  assert.equal(booking.paymentStatus,"UNPAID");
+  assert.equal(booking.paymentProvider,null);
 });
