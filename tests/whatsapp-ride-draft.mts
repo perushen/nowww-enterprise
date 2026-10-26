@@ -70,6 +70,12 @@ test("punctuation in address survives URL encoding", () => {
   assert.equal(response?.draft?.pickup, "12 O'Connor Road, Umkomaas");
   assert.match(response?.reply ?? "", /pickup=12\+O%27Connor/);
 });
+test("new unrelated intent interrupts location collection safely", () => {
+  const pending = { pickup: "", destination: "Scottburgh" };
+  for (const message of ["I need groceries", "Ngicela ukudla", "I want bread", "Need a refund"]) {
+    assert.equal(nextWhatsAppRideTurn(message, pending, SITE), null, message);
+  }
+});
 test("overlong or ambiguous locations are never stored", () => {
   const prior = { pickup: "", destination: "Scottburgh" };
   assert.equal(nextWhatsAppRideTurn("x".repeat(161), prior, SITE), null);

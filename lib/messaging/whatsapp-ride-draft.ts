@@ -48,9 +48,11 @@ export function nextWhatsAppRideTurn(
     const prepared = review(prior, site);
     return { ...prepared, reply: "I can't confirm a fare or book a General from this chat yet. Please use the secure review link to check live availability and approve a verified quote.\n" + prepared.reply.split("quote: ")[1] };
   }
-  const parsed = START.test(raw) ? parseRideIntent(raw) : null;
+  const newIntent = START.test(raw);
+  const parsed = newIntent ? parseRideIntent(raw) : null;
   if (parsed) return continueDraft(parsed, site);
-  if (!prior || (prior.pickup && prior.destination)) return null;
+  // A new request about shopping or another subject must not be mistaken for a location.
+  if (newIntent || !prior || (prior.pickup && prior.destination)) return null;
   const place = placeFollowUp(raw);
   if (!place) return null;
   const completed: WhatsAppRideDraft = prior.destination ? { ...prior, pickup: place } : { ...prior, destination: place };

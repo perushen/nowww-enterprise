@@ -314,7 +314,11 @@ export async function handleWhatsAppTurn(
     return { text: whatsappIntroduction(site, { controlRoom: controlRoomEnabled(), language: welcomeLanguage }), acted: false };
   }
 
-  if (BARE_ANSWER.test(text)) {
+  const state = rememberedState(thread);
+  // A ride draft's "confirm" must produce an honest review reminder, not a
+  // generic yes/no error. Existing checkout and approval gates run above.
+  const reviewingRide = Boolean(state.rideDraft?.pickup && state.rideDraft.destination);
+  if (BARE_ANSWER.test(text) && !(reviewingRide && /^confirm(?:ed)?[!.?]*$/i.test(text))) {
     await remember(message, { clearPending: false });
     return {
       text: "There's nothing waiting for a yes or no from you. Tell me what you need — for example \"bread and milk\" or \"a ride to the airport\".",
@@ -322,7 +326,6 @@ export async function handleWhatsAppTurn(
     };
   }
 
-  const state = rememberedState(thread);
   if (MORE.test(text)) {
     const page = takeWhatsAppPages(state.remaining ?? []);
     await saveNoahState(message.from, { ...state, remaining: page.remaining });
