@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { x402LoginRedirectForOrder } from "@/lib/x402-login-return";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock, Loader2, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
@@ -198,7 +199,7 @@ function OwnedCheckout({ bookingId, owner, userId }: { bookingId: string; owner:
   return <section className="card-surface mx-auto w-full max-w-2xl min-w-0 space-y-6 p-5 sm:p-8" aria-label="Test crypto payment">
     <div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck aria-hidden size={18} /> Base Sepolia · test payment</div>
     <div className="space-y-2"><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Review your test payment</h1><p className="text-sm text-muted">This checkout uses test USDC. It cannot take mainnet funds or confirm a live paid order.</p></div>
-    {!bookingId ? <p role="alert">Open a specific order to review its payment.</p> : !userId ? <div className="space-y-3"><p>Sign in to view this order’s payment.</p><Link href={`/auth/sign-in?next=${encodeURIComponent(`/checkout/x402?bookingId=${bookingId}`)}`} className={buttonClassName()}>Sign in</Link></div> : <>
+    {!bookingId ? <p role="alert">Open a specific order to review its payment.</p> : !userId ? <div className="space-y-3"><p>Sign in to view this order’s payment.</p><Link href={x402LoginRedirectForOrder(bookingId,"testnet")} className={buttonClassName()}>Sign in</Link></div> : <>
       {loading && <p role="status" className="flex items-center gap-2 text-sm"><Loader2 aria-hidden size={17} className="animate-spin" /> Reading saved payment…</p>}
       {snapshot && <dl className="space-y-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">Amount due</dt><dd className="font-semibold">{money(snapshot.amountCents)}</dd></div><div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">Accounting currency</dt><dd>South African rand</dd></div></dl>}
       {snapshot && !snapshot.available && <p role="status" className="rounded-2xl border border-foreground/15 p-4 text-sm">{snapshot.reason || "Test crypto checkout is not configured for this environment. Existing payment options remain separate."}</p>}

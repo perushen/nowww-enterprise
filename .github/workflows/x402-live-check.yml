@@ -3,6 +3,19 @@ on:
   push:
     branches:
       - feat/x402-live-checkout-gated-integration
+  pull_request:
+    paths:
+      - "lib/x402-*"
+      - "lib/checkout-url.ts"
+      - "app/api/checkout/**"
+      - "app/checkout/x402/**"
+      - "app/admin/x402-mainnet/**"
+      - "components/wallet/**"
+      - "mobile/app/checkout.tsx"
+      - "mobile/src/api-base.ts"
+      - "tests/x402-*"
+      - "prisma/**"
+      - ".github/workflows/x402-live-check.yml"
   workflow_dispatch:
 
 permissions:
@@ -52,6 +65,12 @@ jobs:
         run: npm run typecheck
       - name: Validate x402 isolation and wallet tests
         run: |
-          node --import tsx --test             tests/x402-mainnet-readiness.mts             tests/x402-mainnet-reconciliation.mts             tests/x402-mainnet-rpc.mts             tests/x402-mainnet-lifecycle.mts             tests/x402-mainnet-authorization.mts             tests/x402-mainnet-treasury.mts             tests/x402-mainnet-wallet-attestation.mts             tests/x402-mainnet-facilitator.mts tests/x402-mainnet-merchant-report.mts tests/pay-test-mode-payouts.mts
+          node --import tsx --test             tests/x402-mainnet-review.mts             tests/x402-mainnet-readiness.mts             tests/x402-mainnet-reconciliation.mts             tests/x402-mainnet-rpc.mts             tests/x402-mainnet-lifecycle.mts             tests/x402-mainnet-authorization.mts             tests/x402-mainnet-treasury.mts             tests/x402-mainnet-wallet-attestation.mts             tests/x402-mainnet-facilitator.mts tests/x402-mainnet-merchant-report.mts tests/pay-test-mode-payouts.mts
+      - name: Validate retired PSP and x402 order-bound navigation
+        run: node --import tsx --test tests/x402-only-checkout.mts tests/x402-login-return.mts tests/payment-provider-routing.mts
+      - name: Install native checkout dependencies
+        run: npm ci --prefix mobile
+      - name: Typecheck Android and iOS shared checkout
+        run: npm run typecheck:mobile
       - name: Build no-secrets candidate
         run: npm run build
