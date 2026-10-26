@@ -15,9 +15,9 @@
 | PostgreSQL | Existing disposable database integration suite and schema migrations located; candidate CI database job did not execute | Transactional acceptance outstanding |
 | Card/wallet payments | Provider authorization, webhook, settlement, refunds and reconciliation not independently verified against live services | External release blocker |
 | x402 mainnet | Explicitly gated in draft PR #59; wallet/provider/FX/reconciliation acceptance outstanding | Do not enable mainnet |
-| Vercel deployment | Preview creation refused on 2026-10-25 (daily deployment quota HTTP 402) | Latest candidate not published to preview |
+| Vercel deployment | On 2026-10-26, Vercel reports a `READY` preview for feature commit `09f47268` (`dpl_HKVFRNtRzmEmXnvvL8x941H7LXny`); private preview access and real browser/role acceptance are not verified. Earlier quota HTTP 402 was a prior observation. | Build-level preview exists; not release-certified |
 | GitHub Actions | Candidate run [40267344157](https://github.com/perushen/nowww-enterprise/actions/runs/40267344157): three jobs failed before a runner was assigned; no steps executed | CI infrastructure/account restriction or scheduler failure, **not proof of code failure** |
-| Production database | Neon quota restriction was previously reported; not rechecked in this session | Must verify before live acceptance |
+| Production database | Read-only `SELECT` against Neon `nowww` production branch was rejected on 2026-10-26 with HTTP 402: `Your account or project has exceeded the quota`. No SQL executed. | **Confirmed database-compute blocker** for live acceptance |
 
 ## Completed and verified on 2026-10-26
 
@@ -40,3 +40,11 @@
 ## Gates (fail closed)
 
 No migration to production, wallet settlement, customer charge, public pilot-ready claim or live production promotion until applicable independent checks pass. Never infer production readiness from a valid syntax export, passing isolated unit tests or a Vercel READY build.
+
+## Independent incremental verification — 26 October 2026 (isiZulu ride intent)
+
+- Changes isolated on branch `fix/noah-isizulu-ride-intents-20261026`, based on PR #59 head `09f47268`; this is **not** a production deployment.
+- The ride-intent parser now recognises the natural isiZulu directional forms `eya`, `iya` and origin `esuka`, retaining the user's original place spelling for review. Existing English and Afrikaans branches remain intact. This only prefills an unconfirmed journey: no driver, fare, location verification or charge is implied.
+- Source-equivalent standalone Node 22 type-stripping run of the ride-intent regression cases: **6 test cases passed, 0 failed**. This did not execute the repository's full `tsx` test runner, CI, database, browser or native build; all remain release gates.
+- Read-only Neon production query refused at provider quota HTTP 402; do not retry migrations or make live operational claims until legitimately restored.
+- Vercel now reports a READY preview for the prior development feature commit `09f47268`, distinct from this incremental branch; authenticated UI and end-to-end flows remain unverified.
