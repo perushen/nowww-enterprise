@@ -34,7 +34,8 @@ export function hasStripe() {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
 }
 
-export function paymentProvider(): "x402" | "x402-mainnet" {
+/** Return type includes historical labels for legacy status consumers, but runtime never selects them. */
+export function paymentProvider(): "x402" | "x402-mainnet" | "stripe" | "paystack" {
   return process.env.VERCEL_ENV === "production" ? "x402-mainnet" : "x402";
 }
 export function paystackMode(): "test" | "live" | "unset" {
