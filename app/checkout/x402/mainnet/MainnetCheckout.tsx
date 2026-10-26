@@ -61,7 +61,7 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
  // or booking changes while a network request or wallet interaction is pending.
  const activeStamp=useRef(stamp);
  activeStamp.current=stamp;
- const scopeStillCurrent=()=>activeStamp.current===stamp;
+ const scopeStillCurrent=useCallback(()=>activeStamp.current===stamp,[stamp]);
  const endpoint="/api/checkout/x402/mainnet?bookingId="+encodeURIComponent(bookingId);
  const refresh=useCallback(async()=>{
   if(!userId||!bookingId||once.current)return;
@@ -80,7 +80,7 @@ function MainnetCheckoutCore({ walletProvider, connectedAddress, openConnect }: 
    else if(parsed.attempt&&parsed.attempt.status!=="PREPARED")setUncertain(true);
   }catch(e){if(scopeStillCurrent()){setUncertain(true);setError(e instanceof Error?e.message:"Cannot verify payment. Do not retry.");}}
   finally{if(scopeStillCurrent()){once.current=false;setWorking(false);}}
- },[endpoint,bookingId,userId,stamp]);
+ },[endpoint,bookingId,userId,stamp,scopeStillCurrent]);
  useEffect(()=>{
    // Clear prior order state before launching the replacement scope's read.
    once.current=false;identity.current=null;setSnapshot(null);
