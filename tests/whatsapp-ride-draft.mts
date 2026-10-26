@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { nextWhatsAppRideTurn } from "../lib/messaging/whatsapp-ride-draft";
+
+const SITE = "https://nowww.co.za";
+test("English route produces review-only WhatsApp deep link", () => {
+  const r = nextWhatsAppRideTurn("Noah, get me a ride from Umkomaas to Scottburgh", null, SITE);
+  assert.ok(r);
+  assert.deepEqual(r.draft, { pickup: "Umkomaas", destination: "Scottburgh" });
+  assert.match(r.reply, /no ride or payment has been requested/i);
+  const href = r.reply.match(/https:\/\/nowww\.co\.za\/ride\?\S+/)?.[0];
+  assert.ok(href);
+  const url = new URL(href);
+  assert.equal(url.searchParams.get("source"), "whatsapp");
+  assert.equal(url.searchParams.get("pickup"), "Umkomaas");
+  assert.equal(url.searchParams.get("destination"), "Scottburgh");
+  assert.equal(url.searchParams.has("confirmed"), false);
+  assert.equal(url.searchParams.has("payment"), false);
+});
+test("isiZulu destination request asks only for pickup, remembers follow-up", () => {
+  const first = nextWhatsAppRideTurn("Ngicela itekisi eya eScottburgh", null, SITE);
+  assert.deepEqual(first?.draft, { pickup: "", destination: "eScottburgh" });
+  assert.match(first?.reply ?? "", /Where should I pick you up/);
+  const second = nextWhatsAppRideTurn("Craigieburn", first?.draft, SITE);
+  assert.deepEqual(second?.draft, { pickup: "Craigieburn", destination: "eScottburgh" });
+  assert.match(second?.reply ?? "", /No live fare/);
+});
+test("isiZulu full route retains locatives", () => {
+  const reply = nextWhatsAppRideTurn("Ngifuna itekisi esuka eDurban iya eUmkomaas", null, SITE);
+  assert.deepEqual(reply?.draft, { pickup: "eDurban", destination: "eUmkomaas" });
+});
+test("missing destination requires only destination", () => {
+  const first = nextWhatsAppRideTurn("Book a taxi from King Shaka Airport", null, SITE);
+  assert.deepEqual(first?.draft, { pickup: "King Shaka Airport", destination: "" });
+  assert.match(first?.reply ?? "", /Where would you like to go/);
+  assert.equal(nextWhatsAppRideTurn("Umhlanga", first?.draft, SITE)?.draft?.destination, "Umhlanga");
+});
+test("Afrikaans direct route is read-only", () => {
+  const reply = nextWhatsAppRideTurn("Neem my van Durban na Umkomaas", null, SITE);
+  assert.deepEqual(reply?.draft, { pickup: "Durban", destination: "Umkomaas" });
+  assert.match(reply?.reply ?? "", /No live fare/);
+});
+test("confirmation and price probes never create or claim a booking", () => {
+  const prior = { pickup: "Umkomaas", destination: "Scottburgh" };
+  for (const text of ["book it", "confirm", "cheapest one", "how much", "pay"]) {
+    const reply = nextWhatsAppRideTurn(text, prior, SITE);
+    assert.deepEqual(reply?.draft, prior);
+    assert.match(reply?.reply ?? "", /can't confirm a fare or book/i);
+    assert.doesNotMatch(reply?.reply ?? "", /^Done/);
+  }
+});
+test("cancel ride clears the draft without suggesting a previous booking", () => {
+  const reply = nextWhatsAppRideTurn("cancel ride", { pickup: "Durban", destination: "" }, SITE);
+  assert.equal(reply?.draft, null);
+  assert.match(reply?.reply ?? "", /No ride was booked or charged/);
+});
+test("unrelated shopping, greetings and bare agreement remain unhandled", () => {
+  for (const text of ["bread and milk please", "hi", "sure, a ride to the airport", "yes", "I don't want a ride"]) {
+    assert.equal(nextWhatsAppRideTurn(text, null, SITE), null, text);
+  }
+});
+test("follow-up does not turn commands or URLs into locations", () => {
+  const prior = { pickup: "", destination: "Scottburgh" };
+  for (const text of ["book it", "cheapest one", "https://untrusted.invalid", "pay please", "order bread", "Where's the driver?"]) {
+    assert.equal(nextWhatsAppRideTurn(text, prior, SITE), null, text);
+  }
+});
+test("punctuation in address survives URL encoding", () => {
+  const response = nextWhatsAppRideTurn("12 O'Connor Road, Umkomaas", { pickup: "", destination: "eScottburgh" }, SITE);
+  assert.equal(response?.draft?.pickup, "12 O'Connor Road, Umkomaas");
+  assert.match(response?.reply ?? "", /pickup=12\+O%27Connor/);
+});
+test("overlong or ambiguous locations are never stored", () => {
+  const prior = { pickup: "", destination: "Scottburgh" };
+  assert.equal(nextWhatsAppRideTurn("x".repeat(161), prior, SITE), null);
+  assert.equal(nextWhatsAppRideTurn("to", prior, SITE), null);
+  assert.equal(nextWhatsAppRideTurn("abc?confirmed=true", prior, SITE), null);
+});

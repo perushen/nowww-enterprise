@@ -15,6 +15,7 @@ import { EMERGENCY_LINE } from "@/lib/safety-notice";
 import { callerForNumber } from "@/lib/messaging/whatsapp-identity";
 import { noahForWhatsApp, safetyForWhatsApp, whatsappIntroduction } from "@/lib/messaging/whatsapp-noah";
 import { welcomeLanguageFromMessage } from "@/lib/messaging/whatsapp-welcome-language";
+import { nextWhatsAppRideTurn, type WhatsAppRideDraft } from "@/lib/messaging/whatsapp-ride-draft";
 import type { InboundMessage } from "@/lib/messaging/whatsapp-inbound";
 import { noahArea, noahHistory, NOAH_MESSAGE_LIMIT } from "@/lib/noah-context";
 import { createNoahReview, recentReviews, type NoahReview } from "@/lib/noah-review";
@@ -341,6 +342,14 @@ export async function handleWhatsAppTurn(
   // The website sends Noah the customer's earlier messages with each one; a
   // chat has to remember them. Without this, "make it for 10" after "bobotie
   // for 6" was searched for as products on its own.
+  const ridePlan = nextWhatsAppRideTurn(text, state.rideDraft, site);
+  if (ridePlan) {
+    // A read-only draft must never invoke booking or payment.
+    await saveNoahState(message.from, { ...state, rideDraft: ridePlan.draft ?? undefined, remaining: [] });
+    await remember(message, { clearPending: false });
+    return { text: ridePlan.reply, acted: false };
+  }
+
   const history = noahHistory(state.history ?? (state.said ? [state.said] : []));
   const area = noahArea(text) ?? state.area;
   const answer = await ask({ message: text, history, channel: "whatsapp", ...(area ? { area } : {}) });
@@ -371,7 +380,7 @@ function needsVerifying(): string {
 }
 
 /** The customer's last words to Noah, while they are recent enough to follow on from. */
-type NoahState = { said?: string; history?: string[]; area?: string; reviews?: NoahReview[]; remaining?: string[]; checkout?: WhatsAppCheckout };
+type NoahState = { said?: string; history?: string[]; area?: string; reviews?: NoahReview[]; remaining?: string[]; checkout?: WhatsAppCheckout; rideDraft?: WhatsAppRideDraft };
 function rememberedState(thread: { flow?: unknown; flowAt?: Date | null } | null): NoahState {
   const flow = thread?.flow as (NoahState & { kind?: unknown }) | null | undefined;
   if (flow?.kind !== "noah" || !thread?.flowAt) return {};
