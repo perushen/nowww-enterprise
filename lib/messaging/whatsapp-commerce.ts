@@ -82,7 +82,7 @@ export async function whatsappCommerceTurn(input: { message: InboundMessage; thr
       if (booking.paymentStatus === "PAID") {
         await deps.activate(booking.id);
         await save(undefined);
-        return reply(`Payment confirmed by the provider. Track your order: ${site}/track/${encodeURIComponent(booking.id)}${deps.mode() === "test" ? "\nThis is a test payment; no real money was taken." : ""}`);
+        return reply(`Payment confirmed by the provider. Track your order: ${site}/track/${encodeURIComponent(booking.id)}${booking.paymentProvider === "x402" || deps.mode() === "test" ? "\nThis is a test payment; no real money was taken." : ""}`);
       }
       if (!/^pay$/i.test(text)) return reply("Payment has not been confirmed by the provider yet. Reply PAY to reopen the same secure payment link, or PAYMENT STATUS to check again.");
       return await pay(checkout);
