@@ -35,7 +35,7 @@ export default function TreasuryWalletProof() {
     if (!challenge || busy) return;
     const ethereum = (window as Window & { ethereum?: Provider }).ethereum;
     if (!ethereum?.request) {
-      setError("No compatible wallet found. Open this page inside your wallet's built-in browser on your phone.");
+      setError("No injected wallet was found. Uniswap Wallet connects to websites using WalletConnect v2, which is not yet installed in this NOWWW preview. Do not import your seed phrase into a browser or approve any transfer.");
       return;
     }
     setBusy(true); setError(""); setProof(""); setSignature("");
@@ -73,7 +73,7 @@ export default function TreasuryWalletProof() {
       <Button type="button" disabled={busy} onClick={() => void signAndVerify()}>
         {busy ? "Verifying signature…" : "Sign ownership message with connected wallet"}
       </Button>
-      <p className="text-xs text-muted">On Android or iOS, open this exact page in a compatible wallet's built-in browser. Never enter a recovery phrase or private key.</p>
+      <p className="text-xs text-muted">Uniswap Wallet uses WalletConnect v2. This screen currently supports injected wallets only; mobile Uniswap connection must be implemented and tested before signing. Never enter a recovery phrase or private key.</p>
     </> : <p className="text-xs text-muted">Checking the business wallet challenge…</p>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {proof && <p role="status" className="text-sm font-semibold">{proof}</p>}
