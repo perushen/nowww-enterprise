@@ -1,75 +1,44 @@
 "use client";
-import { safeCheckoutUrl } from "@/lib/checkout-url";
 import { apiFetch, useSession } from "@/lib/store";
-import { useEffect, useRef, useState } from "react";
-import { CreditCard, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import type { CheckoutProvider } from "@/lib/payment-provider-routing";
+import { useEffect, useState } from "react";
+import { Wallet, Loader2 } from "lucide-react";
 
-type Props = { bookingId: string; className?: string; defaultProvider?: CheckoutProvider | "auto" };
-const CONNECTION_LOST = "Connection lost. Check this order’s payment status before trying again. Payment may still be processing.";
+type Props = { bookingId: string; className?: string; defaultProvider?: "auto" | "x402" | "x402-mainnet" };
 const identityKey = () => {
-  const session = useSession.getState();
-  return JSON.stringify([session.userId, session.email, session.role]);
+  const s = useSession.getState();
+  return JSON.stringify([s.userId, s.email, s.role]);
 };
-
-/** A new booking/account mounts fresh state; late replies cannot open its predecessor's checkout. */
 export function CheckoutButton(props: Props) {
   const userId = useSession(s => s.userId);
   const email = useSession(s => s.email);
   const role = useSession(s => s.role);
-  const owner = JSON.stringify([userId, email, role]);
+  const owner = JSON.stringify([userId,email,role]);
   return <OwnedCheckoutButton key={JSON.stringify([props.bookingId, owner])} {...props} owner={owner} />;
 }
-
-function OwnedCheckoutButton({ bookingId, className = "", defaultProvider, owner }: Props & { owner: string }) {
-  const [provider, setProvider] = useState<CheckoutProvider | null>(null);
-  const [checking, setChecking] = useState(true);
-  const [testCrypto, setTestCrypto] = useState(false);
-  const [cryptoOwned, setCryptoOwned] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const stillOwned = () => mounted.current && identityKey() === owner;
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    apiFetch(`/api/checkout?bookingId=${encodeURIComponent(bookingId)}`, { signal: controller.signal, cache: "no-store" })
-      .then(async res => { const data = await res.json(); if (!res.ok) throw new Error(data.error || "Payment options could not be loaded."); return data; })
-      .then(data => {
-        if (!active || identityKey() !== owner) return;
-        setTestCrypto(data.x402Available === true);
-        setCryptoOwned(data.x402Owned === true);
-        const providers: CheckoutProvider[] = Array.isArray(data.available) ? data.available.filter((p: unknown) => p === "stripe" || p === "paystack" || p === "demo") : [];
-        setProvider(defaultProvider && defaultProvider !== "auto" && providers.includes(defaultProvider) ? defaultProvider : providers[0] || null);
+/** Review-only x402 link: do not start legacy payments from a browser button. */
+function OwnedCheckoutButton({ bookingId, className = "", owner }: Props & { owner: string }) {
+  const [ready,setReady] = useState<"x402" | "x402-mainnet" | null>(null);
+  const [checking,setChecking] = useState(true);
+  const [notice,setNotice] = useState("");
+  useEffect(()=>{
+    let active=true;
+    const c=new AbortController();
+    apiFetch("/api/checkout?bookingId="+encodeURIComponent(bookingId),{signal:c.signal,cache:"no-store"})
+      .then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Checkout status unavailable.");return d;})
+      .then(d=>{
+        if(!active||identityKey()!==owner)return;
+        const a=Array.isArray(d.available)?d.available:[];
+        setReady(a.includes("x402")?"x402":a.includes("x402-mainnet")?"x402-mainnet":null);
+        setNotice(d.notice||"x402 wallet checkout is not available. Check Orders before retrying.");
       })
-      .catch(err => { if (active && identityKey() === owner) setError(err instanceof Error ? err.message : "Payment options could not be loaded. Please refresh to try again."); })
-      .finally(() => { if (active && identityKey() === owner) setChecking(false); });
-    return () => { active = false; controller.abort(); };
-  }, [bookingId, defaultProvider, owner]);
-  async function pay() {
-    if (!provider || loading || !stillOwned()) return;
-    setLoading(true);
-    setError("");
-    try {
-      let res: Response;
-      try { res = await apiFetch("/api/checkout", { method: "POST", body: JSON.stringify({ bookingId, provider }) }); }
-      catch { throw new Error(CONNECTION_LOST); }
-      let data;
-      try { data = await res.json(); }
-      catch { throw new Error(CONNECTION_LOST); }
-      if (!stillOwned()) return;
-      if (!res.ok || !data.url) throw new Error(data.error || "Checkout could not be opened.");
-      if (data.provider === "stripe" || data.provider === "paystack") window.location.assign(safeCheckoutUrl(data.url, data.provider));
-      else if (data.provider === "demo" && provider === "demo") {
-        const url = new URL(data.url, window.location.origin);
-        if (url.origin !== window.location.origin) throw new Error("Unexpected checkout address");
-        window.location.assign(url.href);
-      } else throw new Error("Unexpected payment provider. Check Orders before trying again.");
-    } catch (err) {
-      if (stillOwned()) { setError(err instanceof Error ? err.message : "Payment could not be checked. Check Orders before trying again."); setLoading(false); }
-    }
-  }
-  return <div className={`space-y-3 ${className}`}>{!cryptoOwned && <Button size="lg" className="w-full" onClick={() => void pay()} disabled={checking || loading || !provider}>{checking || loading ? <Loader2 className="animate-spin" size={17} /> : <CreditCard size={17} />}{checking ? "Checking payment options…" : loading ? "Opening secure checkout…" : provider === "stripe" || provider === "paystack" ? "Continue to secure payment" : provider === "demo" ? "Simulate payment (local demo)" : "Payment unavailable"}</Button>}{!checking && (testCrypto || cryptoOwned) && <a className="block rounded-xl border border-foreground/20 px-4 py-3 text-center text-sm focus-visible:outline-2 focus-visible:outline-offset-4" href={`/checkout/x402?bookingId=${encodeURIComponent(bookingId)}`}>{cryptoOwned ? "Check original test crypto payment" : "Review test crypto payment"}</a>}{!provider && !checking && !error && !cryptoOwned && !testCrypto && <p className="text-xs text-muted text-center">Payments are not available at the moment. Check this order’s payment status in Orders.</p>}{error && <p role="alert" className="text-sm text-danger">{error}</p>}</div>;
+      .catch(e=>{if(active&&identityKey()===owner)setNotice(e instanceof Error?e.message:"Could not check payment readiness.");})
+      .finally(()=>{if(active&&identityKey()===owner)setChecking(false);});
+    return ()=>{active=false;c.abort();};
+  },[bookingId,owner]);
+  const target=ready?"/checkout/x402"+(ready==="x402-mainnet"?"/mainnet":"")+"?bookingId="+encodeURIComponent(bookingId):null;
+  return <div className={"space-y-3 "+className}>
+    {checking?<p role="status" className="text-sm text-muted flex items-center justify-center gap-2"><Loader2 className="animate-spin" size={17}/>Checking x402…</p>
+      :target?<a className="action-primary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3" href={target}><Wallet size={17}/>{ready==="x402"?"Review x402 test wallet payment":"Review x402 USDC payment"}</a>
+      :<p className="text-xs text-muted text-center">{notice}</p>}
+  </div>;
 }
