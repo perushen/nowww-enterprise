@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluatePilotHealth } from "../lib/pilot-preflight";
+import { paystackWebhookReceiptScope } from "../lib/paystack-webhook-evidence";
 
 const NOW = Date.parse("2026-10-05T12:04:00Z");
 const clean = () => ({ db: "up", enterprise: {
   ready: true, blocking: [], adminLocked: true, emailSignInProven: true, emailSignInLastAt: "2026-10-05T12:00:00Z",
   paymentsConfigured: true, paymentProvider: "paystack", paymentMode: "live",
-  paystackWebhookProven: true, paystackWebhookLastAt: "2026-10-05T12:00:00Z",
+  paystackWebhookProven: true, paystackWebhookLastAt: "2026-10-05T12:00:00Z", paystackWebhookMode: "live",
 }, pilot: { recoverySweepConfigured: true, recoverySweep: { stalled: false, lastRanAt: "2026-10-05T12:00:00Z", minutesAgo: 4 } },
 push: { workerStalled: false, abandoned: 0, schedulerStalled: false, workerLastRanAt: "2026-10-05T12:00:00Z" },
 whatsapp: { configured: true, inboundConfigured: true, webhookLastAt: "2026-10-05T12:00:00Z", queue: {
@@ -73,3 +74,23 @@ test("an age on its own cannot certify a missing, negative or noninteger WhatsAp
   }
 });
 
+
+
+test("test or unscoped webhook evidence cannot clear live Paystack readiness", () => {
+  for (const paystackWebhookMode of ["test", null, undefined]) {
+    const value = clean();
+    const input = { ...value, enterprise: { ...value.enterprise, paystackWebhookMode } };
+    assert.equal(evaluatePilotHealth(input, options).checks.find(c => c.id === "payment_webhook")?.ok, false);
+  }
+});
+
+test("a test receipt can only qualify for test-mode transport evidence", () => {
+  const value = clean();
+  value.enterprise.paymentMode = "test";
+  value.enterprise.paystackWebhookMode = "test";
+  assert.equal(evaluatePilotHealth(value, { ...options, livePayments: false }).ok, true);
+  assert.equal(evaluatePilotHealth(value, options).checks.find(c => c.id === "live_payment_mode")?.ok, false);
+  assert.equal(paystackWebhookReceiptScope("test"), "paystack:test");
+  assert.equal(paystackWebhookReceiptScope("live"), "paystack:live");
+  assert.equal(paystackWebhookReceiptScope("unset"), null);
+});

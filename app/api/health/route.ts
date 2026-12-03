@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProvider, hasPayments, hasSupabase, validateEnv } from "@/lib/env";
+import { integrationFlags, milestoneReport, stripeMode, paymentMode, paymentProvider, paystackMode, hasPayments, hasSupabase, validateEnv } from "@/lib/env";
 import { credentialSource } from "@/lib/ai/vertex";
 import { isPublicAdminAllowed } from "@/lib/auth/admin";
 import { pilotConfig, chatConfig, chatAttachmentsEnabled } from "@/lib/pilot-config";
 import { rewardsConfig } from "@/lib/rewards/config";
 import { deliveryHealth } from "@/lib/push/queue";
 import { lastWebhookAt } from "@/lib/webhook-receipt";
+import { paystackWebhookReceiptScope } from "@/lib/paystack-webhook-evidence";
 import { lastEmailSignInAt } from "@/lib/auth/sign-in-receipt";
 import { notificationEvidence } from "@/lib/notification-receipt";
 import { otpChannelsAvailable } from "@/lib/messaging/otp-delivery";
@@ -83,8 +84,10 @@ export async function GET() {
   const webhookOverride = process.env.PAYSTACK_WEBHOOK_CONFIGURED === "true";
   let webhookProven = false;
   let webhookLastAt: string | null = null;
-  if (db === "up") {
-    const seen = await lastWebhookAt("paystack");
+  const configuredPaystackMode = paystackMode();
+  const paystackReceiptScope = paystackWebhookReceiptScope(configuredPaystackMode);
+  if (db === "up" && paystackReceiptScope) {
+    const seen = await lastWebhookAt(paystackReceiptScope);
     if (seen) { webhookProven = true; webhookLastAt = seen.toISOString(); }
   }
   const webhookConfigured = webhookProven || webhookOverride;
@@ -218,7 +221,7 @@ export async function GET() {
     ...(paymentProvider() === "paystack"
       ? hasPayments() && !webhookConfigured
         ? [
-            "No signed Paystack webhook has ever reached this deployment — a paid order or a completed transfer may never be confirmed. "
+            "No signed Paystack webhook is recorded for the configured mode — a paid order or a completed transfer may never be confirmed. "
               + "Set the webhook URL to /api/webhooks/paystack at the provider; this clears itself the moment one arrives. "
               + "PAYSTACK_WEBHOOK_CONFIGURED=true overrides it.",
           ]
@@ -289,6 +292,7 @@ export async function GET() {
     otpChannels,
     paystackWebhookProven: webhookProven,
     paystackWebhookLastAt: webhookLastAt,
+    paystackWebhookMode: webhookProven ? configuredPaystackMode : null,
     paystackWebhookConfigurationOverride: webhookOverride,
     emailSignInProven,
     emailSignInLastAt,
@@ -397,3 +401,4 @@ export async function GET() {
     time: new Date().toISOString(),
   });
 }
+

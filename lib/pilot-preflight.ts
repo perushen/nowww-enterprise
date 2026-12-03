@@ -35,8 +35,10 @@ export function evaluatePilotHealth(payload: unknown, options: { whatsapp: boole
     "Complete a new and existing account sign-in from a phone; a server receipt alone cannot prove both templates");
   check("payments", enterprise.paymentsConfigured === true, "Selected payment credentials must be configured");
   if (enterprise.paymentProvider === "paystack") {
-    check("payment_webhook", enterprise.paystackWebhookProven === true && observed(enterprise.paystackWebhookLastAt),
-      "A signed Paystack receipt is required; PAYSTACK_WEBHOOK_CONFIGURED is not proof. Verify it in the current test/live mode");
+    const mode = enterprise.paymentMode;
+    check("payment_webhook", (mode === "test" || mode === "live") && enterprise.paystackWebhookMode === mode &&
+      enterprise.paystackWebhookProven === true && observed(enterprise.paystackWebhookLastAt),
+      "Require a signed Paystack receipt recorded in this payment mode; an override or older unscoped receipt is not proof");
   } else {
     check("payment_provider", false, "The approved pilot uses Paystack; reconcile a different provider before launch");
   }
@@ -63,4 +65,5 @@ export function evaluatePilotHealth(payload: unknown, options: { whatsapp: boole
   return { checks, ok: checks.every((item) => item.ok),
     status: checks.every((item) => item.ok) ? "CHECKS_PASSED_UAT_REQUIRED" : "BLOCKED" };
 }
+
 
