@@ -213,6 +213,30 @@ async function rideFlow(width, theme) {
     await page.route("**/api/checkout", route => { checkoutCalls++; checkoutBookingIds.push(route.request().postDataJSON().bookingId); return json(route, { error: "Synthetic checkout unavailable; no money was collected" }, 503); });
     await page.goto(new URL("/ride", base).href);
     await page.waitForFunction(() => document.querySelector('input[placeholder="Choose a pickup address"]')?.value === "Synthetic pickup location");
+    // A rider edits the pickup while the device is still locating. Serve any
+    // reverse lookup locally and release the late fix before requesting a fare.
+    await page.evaluate(() => {
+      navigator.geolocation.getCurrentPosition = resolve => {
+        window.releasePickupFix = () => resolve({
+          coords: { latitude: -30.2, longitude: 30.8, accuracy: 10 },
+        });
+      };
+      const fetch = window.fetch.bind(window);
+      window.fetch = (...args) => String(args[0]).includes("/30.8,-30.2.json")
+        ? Promise.resolve(Response.json({ features: [{ place_name: "Synthetic late pickup" }] }))
+        : fetch(...args);
+    });
+    const pickup = page.getByRole("combobox", { name: "Pickup", exact: true });
+    await page.getByRole("button", { name: "Use my location", exact: true }).click();
+    await page.waitForFunction(() => typeof window.releasePickupFix === "function");
+    await pickup.fill("Manually edited pickup");
+    await page.evaluate(async () => {
+      window.releasePickupFix();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    assert.equal(await pickup.inputValue(), "Manually edited pickup");
+    assert.equal(await page.getByRole("button", { name: "Get route & fare", exact: true }).isDisabled(), true);
+    await page.reload();
     await Promise.all([
       page.waitForRequest(r => new URL(r.url()).pathname === "/api/transport/quote"),
       page.getByRole("button", { name: "Get route & fare", exact: true }).click(),
