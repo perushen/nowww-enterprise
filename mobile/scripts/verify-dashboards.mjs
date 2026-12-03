@@ -228,7 +228,12 @@ try {
         await waitFor(() => state.actionResponse, "Merchant action did not begin");
         assert.equal(await page.getByRole("checkbox").first().isEnabled(), false);
         await state.actionResponse(); await visible(page, "Synthetic action unavailable.");
-        assert.equal(await page.getByRole("checkbox").first().isEnabled(), true);
+        const item = page.getByRole("checkbox").first();
+        assert.equal(await item.isEnabled(), true);
+        assert.equal(await item.isChecked(), false);
+        assert.equal(await page.getByRole("button", { name: "Select prices to confirm" }).isEnabled(), false);
+        await item.click();
+        assert.equal(await page.getByRole("button", { name: "Confirm 1 price", exact: true }).isEnabled(), true);
       } finally { await context.close(); }
     });
     await check("general-pending-action-locks-code", theme, async () => {

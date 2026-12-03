@@ -404,10 +404,10 @@ export async function merchantDashboard(signal?: AbortSignal) {
 }
 
 /** The owner confirms the prices they have checked; those products are shown again. */
-export async function confirmPrices(ids: string[], signal?: AbortSignal) {
+export async function confirmPrices(items: { id: string; price: number }[], signal?: AbortSignal) {
   return request<{ confirmed: number }>("/api/vendors/products/confirm", {
     method: "POST",
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ items }),
     signal,
   });
 }
