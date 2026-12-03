@@ -47,3 +47,14 @@ test("zero is a coordinate when the caller supplies it explicitly", async () => 
   const query = new URLSearchParams({ ...route, pickupLng: "0", dropoffLng: "0.01" });
   assert.equal((await GET(new Request(endpoint + "?" + query))).status, 200);
 });
+
+test("routes outside the tariff range receive an actionable client error on both methods", async () => {
+  const get = await GET(new Request(endpoint + "?pickupLat=-34&pickupLng=18&dropoffLat=-26&dropoffLng=28"));
+  const post = await POST(new Request(endpoint, {
+    method: "POST", body: JSON.stringify({ pickup: { lat: -34, lng: 18 }, dropoff: { lat: -26, lng: 28 } }),
+  }));
+  for (const response of [get, post]) {
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /outside the supported fare range/);
+  }
+});

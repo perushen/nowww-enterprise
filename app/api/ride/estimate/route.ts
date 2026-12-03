@@ -1,3 +1,4 @@
+import { RouteDistanceError } from "@/lib/ride/tariffs";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { quoteAllProducts, quoteProduct } from "@/lib/ride/pricing";
 import { enforce } from "@/lib/rate-limit";
@@ -27,6 +28,13 @@ const PLANNING_ONLY = {
   notice:
     "Planning estimate only. Request a signed fare from /api/transport/quote before payment.",
 } as const;
+
+function estimateError(error: unknown) {
+  if (error instanceof RouteDistanceError) {
+    return jsonError("This trip is outside the supported fare range.", 400);
+  }
+  return jsonError(getErrorMessage(error, "Estimate failed"), 500);
+}
 
 export async function POST(req: Request) {
   // Public and anonymous, so counted by forwarded address. Nothing here calls
@@ -90,7 +98,7 @@ export async function POST(req: Request) {
       })),
     });
   } catch (err) {
-    return jsonError(getErrorMessage(err, "Estimate failed"), 500);
+    return estimateError(err);
   }
 }
 
@@ -111,6 +119,10 @@ export async function GET(req: Request) {
     return jsonError("Valid pickupLat, pickupLng, dropoffLat and dropoffLng required", 400);
   }
 
-  const { metrics, quotes } = quoteAllProducts(pickup, dropoff);
-  return jsonOk({ ...PLANNING_ONLY, metrics, quotes });
+  try {
+    const { metrics, quotes } = quoteAllProducts(pickup, dropoff);
+    return jsonOk({ ...PLANNING_ONLY, metrics, quotes });
+  } catch (error) {
+    return estimateError(error);
+  }
 }
