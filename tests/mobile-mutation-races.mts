@@ -28,7 +28,7 @@ type Service = {
   confirmRide: (token: string, signal: AbortSignal) => Promise<unknown>;
   acknowledgeOrder: (id: string, action: "prepare", signal: AbortSignal) => Promise<unknown>;
   renewCode: (id: string, stage: "pickup", signal: AbortSignal) => Promise<unknown>;
-  confirmPrices: (ids: string[], signal: AbortSignal) => Promise<unknown>;
+  confirmPrices: (items: { id: string; price: number }[], signal: AbortSignal) => Promise<unknown>;
   documentChecklist: (signal: AbortSignal) => Promise<unknown>;
   documentTarget: (input: typeof documentInput, signal: AbortSignal) => Promise<unknown>;
   reportDocument: (input: typeof documentReport, signal: AbortSignal) => Promise<unknown>;
@@ -56,8 +56,8 @@ const mutations: Array<{
     call: (client, signal) => client.acknowledgeOrder("synthetic-job", "prepare", signal) },
   { name: "merchant pickup code", path: "/api/bookings/synthetic-job/otp", body: { action: "resend", stage: "pickup" },
     call: (client, signal) => client.renewCode("synthetic-job", "pickup", signal) },
-  { name: "merchant prices", path: "/api/vendors/products/confirm", body: { ids: ["synthetic-product"] },
-    call: (client, signal) => client.confirmPrices(["synthetic-product"], signal) },
+  { name: "merchant prices", path: "/api/vendors/products/confirm", body: { items: [{ id: "synthetic-product", price: 12.5 }] },
+    call: (client, signal) => client.confirmPrices([{ id: "synthetic-product", price: 12.5 }], signal) },
   { name: "merchant conversation", path: "/api/chat", body: { bookingId: "synthetic-job", kind: "CUSTOMER_MERCHANT" },
     call: (client, signal) => client.chatApi.open("synthetic-job", "CUSTOMER_MERCHANT", signal) },
   { name: "document checklist", path: "/api/onboarding/documents", method: "GET", body: undefined,
