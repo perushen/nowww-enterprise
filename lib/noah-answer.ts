@@ -46,6 +46,7 @@ export const LIVE_INFO_NOTE = "A current source is needed to verify that informa
 const GENERAL_QUESTION = /^(what|what's|whats|how|why|who|when|tell me|explain|can you tell|do you know)\b|\b(recipe|joke|meaning of|history of)\b/i;
 const LIVE_QUESTION = /\b(weather|forecast|rain|news|traffic|load ?shedding|exchange rate|score|results?)\b/i;
 /** Asked how to cook something: answered with the dishes Noah can plan, not "I couldn't find a product". */
+const RIDE_DECLINED = /\b(?:no\s+(?:need for (?:a |the )?)?|skip\s+(?:(?:the|my|a)\s+)?|(?:don't|do not)\s+(?:book|plan|include)\s+(?:(?:a|the|my)\s+)?)(?:ride|taxi|cab)\b(?=\s*(?:[,.;!?]|$)|\s+(?:please|thanks|this time|for now)\b)/i;
 const RECIPE_QUESTION = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake))\b/i;
 
 async function catalogueAnswer(input: {
@@ -77,8 +78,10 @@ async function catalogueAnswer(input: {
   // Without the model, the sentence is still split into places where it cleanly
   // can be, and anything still carrying a time is dropped rather than put in an
   // address box.
-  const rideGuess = parseRideIntent(message);
-  if (/ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", pickupQuery: placeQuery(rideGuess?.pickup), destinationQuery: placeQuery(rideGuess?.destination), createBooking: false });
+  // Declining transport must not suppress the separate shopping draft.
+  const rideDeclined = RIDE_DECLINED.test(message);
+  const rideGuess = rideDeclined ? null : parseRideIntent(message);
+  if (!rideDeclined && /ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", pickupQuery: placeQuery(rideGuess?.pickup), destinationQuery: placeQuery(rideGuess?.destination), createBooking: false });
   if (/parcel|courier|deliver a package/i.test(message)) actions.push({ type: "DELIVERY", title: "Plan a parcel delivery", notes: "Parcel pricing and dispatch need to be arranged separately.", createBooking: false });
   try {
     const sourceCatalogue = await commerceCatalogue();
@@ -155,7 +158,7 @@ async function catalogueAnswer(input: {
       // decides what a suggestion is allowed to be. createBooking is set here,
       // never read from the model, because nothing Noah says may create a trip
       // or an order — the customer confirms those through the real quote flow.
-      const reasonedActions = reasoned.services.map((service) => ({
+      const reasonedActions = reasoned.services.filter(service => !rideDeclined || service.type !== "RIDE").map((service) => ({
         type: service.type,
         title: service.type==="RIDE"?"Plan your ride":"Plan a parcel delivery",
         notes: "Review the route and server-calculated fare before confirming. This option has not created a booking.",
