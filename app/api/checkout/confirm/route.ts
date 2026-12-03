@@ -34,6 +34,7 @@ const _get = async (req: Request) => {
     const booking = bookingId ? await prisma.booking.findUnique({ where: { id: bookingId } }) : null;
     if (!booking || booking.userId !== identity.userId) return NextResponse.json({ error: "Booking not found" }, { status: 404 });
 
+    let bookingStatus = booking.status;
     if (
       session.payment_status === "paid" &&
       bookingId
@@ -62,12 +63,13 @@ const _get = async (req: Request) => {
         throw err;
       }
 
-      await markBookingPaid({
+      const settled = await markBookingPaid({
         bookingId,
         stripeSessionId: session.id,
         stripePaymentIntentId: pi,
         mode: "stripe",
       });
+      bookingStatus = settled?.status ?? bookingStatus;
       // Settlement outside the webhook is still a settlement worth recording.
       await recordClientConfirmation({ ...receipt, status: "PROCESSED" });
     }
@@ -75,6 +77,7 @@ const _get = async (req: Request) => {
     return NextResponse.json({
       ok: true,
       bookingId,
+      bookingStatus,
       paymentStatus: session.payment_status,
       sessionStatus: session.status,
       testMode: !session.livemode,

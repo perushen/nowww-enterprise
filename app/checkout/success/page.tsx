@@ -12,6 +12,7 @@ const TITLE: Record<PaymentReturn["status"], string> = {
   paid: "Payment confirmed.",
   pending: "Your payment is pending.",
   failed: "Your payment did not go through.",
+  cancelled: "This request was cancelled.",
   unverified: "Payment not confirmed.",
   offline: "We could not check your payment.",
 };
@@ -23,6 +24,7 @@ const BODY: Record<PaymentReturn["status"], string> = {
   // The provider has answered that this attempt failed or was abandoned, so
   // there is nothing to wait for. Paying again uses the same checkout.
   failed: "The payment service told us this payment was not completed. Your order is still open, and you can try paying again.",
+  cancelled: "Do not pay again. Check your order for the latest payment status.",
   unverified: "We couldn’t verify a successful payment. Sign in and check your order before making another payment.",
   // Nothing is known, so nothing is claimed -- only that paying again now
   // could charge twice.
@@ -61,6 +63,9 @@ function Confirmation() {
   const testMode = "testMode" in result && result.testMode;
   const title = status === "paid" && testMode ? "Test payment confirmed." : TITLE[status];
   const canRetry = status === "offline" || status === "pending";
+  const body = result.status === "cancelled" && result.paymentObserved
+    ? "The payment service confirmed a payment on this cancelled request. Do not pay again. Check your order for refund updates."
+    : BODY[status];
 
   return (
     <AppShell>
@@ -70,13 +75,13 @@ function Confirmation() {
             {status === "checking" ? <Loader2 className="animate-spin" size={30} />
               : status === "paid" ? <Check size={30} />
               : status === "offline" ? <WifiOff size={30} />
-              : status === "failed" ? <XCircle size={30} />
+              : status === "failed" || status === "cancelled" ? <XCircle size={30} />
               : <Clock size={30} />}
           </span>
           <span className="eyebrow"><ShieldCheck size={14} /> PAYMENT STATUS</span>
           <h1 aria-live="polite">{title}</h1>
           {testMode && <p role="note">This was a test checkout. No real money was charged.</p>}
-          <p>{BODY[status]}</p>
+          <p>{body}</p>
           <div className="flex flex-wrap justify-center gap-3">
             {canRetry && (
               <button type="button" className="action-secondary" onClick={recheck}>

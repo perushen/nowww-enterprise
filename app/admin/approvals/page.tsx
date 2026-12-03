@@ -118,6 +118,75 @@ function Badge({ status }: { status: Approval }) {
   );
 }
 
+// Keep a stable component identity while the operator edits a controlled note.
+function Actions({ actor, id, status, busy, stop, note, onNote, act }: {
+  actor: "MERCHANT" | "DRIVER";
+  id: string;
+  status: Approval;
+  busy: string | null;
+  stop?: { message: string };
+  note: string;
+  onNote: (value: string) => void;
+  act: (actor: "MERCHANT" | "DRIVER", id: string, action: string, override?: boolean) => Promise<void>;
+}) {
+  const approved = status === "APPROVED";
+  return (
+    <div className="mt-4 space-y-2">
+      {stop && (
+        <div className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs" role="alert">
+          <p className="font-semibold text-danger">Not approved</p>
+          <p className="mt-1">{stop.message}</p>
+          <p className="mt-1 text-muted">
+            Ask the applicant to upload them, or approve anyway with a reason in the box below. The reason is
+            kept on the account and starts the note, so the next person to look will see it.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            disabled={busy !== null}
+            onClick={() => void act(actor, id, "approve", true)}
+          >
+            Approve without documents
+          </Button>
+        </div>
+      )}
+      <label className="sr-only" htmlFor={`note-${id}`}>
+        Reason or note
+      </label>
+      <input
+        id={`note-${id}`}
+        value={note}
+        onChange={(e) => onNote(e.target.value)}
+        placeholder="Reason — required to reject, suspend, or approve without documents"
+        className="w-full rounded-lg border border-foreground/10 bg-background/40 px-3 py-2 text-sm outline-none focus:border-primary/40"
+      />
+      <div className="flex flex-wrap gap-2">
+        {!approved && (
+          <Button size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "approve")}>
+            {busy === id + "approve" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+            Approve
+          </Button>
+        )}
+        {status !== "UNDER_REVIEW" && !approved && (
+          <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "review")}>
+            Start review
+          </Button>
+        )}
+        {approved ? (
+          <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "suspend")}>
+            Suspend
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "reject")}>
+            Reject
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminApprovalsPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -232,71 +301,11 @@ export default function AdminApprovalsPage() {
     }
   }
 
-  function Actions({ actor, id, status }: { actor: "MERCHANT" | "DRIVER"; id: string; status: Approval }) {
-    const approved = status === "APPROVED";
-    const stop = blocked[id];
-    return (
-      <div className="mt-4 space-y-2">
-        {stop && (
-          <div className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs" role="alert">
-            <p className="font-semibold text-danger">Not approved</p>
-            <p className="mt-1">{stop.message}</p>
-            <p className="mt-1 text-muted">
-              Ask the applicant to upload them, or approve anyway with a reason in the box below. The reason is
-              kept on the account and starts the note, so the next person to look will see it.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-2"
-              disabled={busy !== null}
-              onClick={() => void act(actor, id, "approve", true)}
-            >
-              Approve without documents
-            </Button>
-          </div>
-        )}
-        <label className="sr-only" htmlFor={`note-${id}`}>
-          Reason or note
-        </label>
-        <input
-          id={`note-${id}`}
-          value={notes[id] ?? ""}
-          onChange={(e) => setNotes((n) => ({ ...n, [id]: e.target.value }))}
-          placeholder="Reason — required to reject, suspend, or approve without documents"
-          className="w-full rounded-lg border border-foreground/10 bg-background/40 px-3 py-2 text-sm outline-none focus:border-primary/40"
-        />
-        <div className="flex flex-wrap gap-2">
-          {!approved && (
-            <Button size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "approve")}>
-              {busy === id + "approve" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-              Approve
-            </Button>
-          )}
-          {status !== "UNDER_REVIEW" && !approved && (
-            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "review")}>
-              Start review
-            </Button>
-          )}
-          {approved ? (
-            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "suspend")}>
-              Suspend
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void act(actor, id, "reject")}>
-              Reject
-            </Button>
-          )}
-        </div>
-      </div>
-    );
-  }
 
   // Live stores whose pickup pin nobody has confirmed at the door. Generals are
   // sent to that pin, so these come first on the screen, each linking to its card.
-  const unconfirmedPickups = merchants.filter(
-    (m) => !m.proposalOnly && m.approvalStatus === "APPROVED" && m.pickupVerified === false,
-  );
+  const liveMerchants = merchants.filter((m) => m.proposalOnly === false && m.approvalStatus === "APPROVED");
+  const unconfirmedPickups = liveMerchants.filter((m) => m.pickupVerified !== true);
 
   return (
     <div className="space-y-6">
@@ -328,14 +337,16 @@ export default function AdminApprovalsPage() {
 
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
-      {!loading && (
+      {!loading && !error && (
         <section
           id="unconfirmed-pickups"
           className={`scroll-mt-20 rounded-2xl border p-4 text-sm ${unconfirmedPickups.length ? "border-warning/40 bg-warning/10" : "border-foreground/10 bg-foreground/[0.03]"}`}
           aria-label="Live stores with an unconfirmed pickup point"
         >
           <p className="font-semibold">
-            {unconfirmedPickups.length === 0
+            {liveMerchants.length === 0
+              ? "No approved stores are trading in this queue."
+              : unconfirmedPickups.length === 0
               ? "Every live store's pickup point has been confirmed at the door."
               : `${unconfirmedPickups.length} live store${unconfirmedPickups.length === 1 ? " has" : "s have"} a pickup point nobody has confirmed at the door.`}
           </p>
@@ -388,7 +399,8 @@ export default function AdminApprovalsPage() {
                       </div>
                     )}
                     {m.proposalOnly && <GoLivePanel vendorId={m.id} businessName={m.businessName} onDone={() => void load()} />}
-                    <Actions actor="MERCHANT" id={m.id} status={m.approvalStatus} />
+                    <Actions actor="MERCHANT" id={m.id} status={m.approvalStatus} busy={busy} stop={blocked[m.id]}
+                      note={notes[m.id] ?? ""} onNote={(note) => setNotes((n) => ({ ...n, [m.id]: note }))} act={act} />
                   </article>
                 ))}
               </div>
@@ -437,7 +449,8 @@ export default function AdminApprovalsPage() {
                     {d.approvalNote && <p className="mt-2 text-sm text-muted">Note: {d.approvalNote}</p>}
                     <Declared declarations={d.declarations} notice={notice} />
                     <ApplicationDocuments actor="DRIVER" id={d.id} uploads={d.uploads} />
-                    <Actions actor="DRIVER" id={d.id} status={d.approvalStatus} />
+                    <Actions actor="DRIVER" id={d.id} status={d.approvalStatus} busy={busy} stop={blocked[d.id]}
+                      note={notes[d.id] ?? ""} onNote={(note) => setNotes((n) => ({ ...n, [d.id]: note }))} act={act} />
                   </article>
                 ))}
               </div>

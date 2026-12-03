@@ -46,7 +46,7 @@ export function readNoahConstraints(message: string): NoahConstraints {
   // Explicit exclusion lists, bounded to allergen words. Do not scan unrelated
   // positive ingredients later in the sentence as if they were exclusions.
   const allergenWords = Object.keys(allergens).sort((a, b) => b.length - a.length).join("|");
-  const lists = new RegExp(`\\b(?:no|without|avoid|allergic to)\\s+(?:any\\s+)?((?:${allergenWords})(?:\\s*(?:,|and|or|&)\\s*(?:${allergenWords}))*)\\b`, "gi");
+  const lists = new RegExp(`\\b(?:no|without|avoid|allergic to)\\s+(?:any\\s+)?((?:${allergenWords})(?:\\s*(?:,\\s*(?:(?:and|or)\\b\\s*)?|(?:and|or)\\b|&)\\s*(?:${allergenWords}))*)\\b`, "gi");
   for (const list of message.matchAll(lists)) {
     for (const word of list[1].toLowerCase().split(/\s*(?:,|\band\b|\bor\b|&)\s*/)) if (allergens[word]) avoid.add(allergens[word]);
   }

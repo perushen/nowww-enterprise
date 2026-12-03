@@ -145,6 +145,7 @@ test("paid after cancellation with credit applied: the amount paid is refunded, 
   cancelUnpaidWithCredit();
 
   const result = await payments.confirmPaystackPayment(transaction.reference);
+  assert.equal(result.bookingStatus, "CANCELLED");
   assert.equal(result.paymentStatus, "paid");
   assert.equal(refundPosts().length, 1);
   assert.equal(refundPosts()[0].body?.amount, 20_000, "exactly what the customer paid goes back");
