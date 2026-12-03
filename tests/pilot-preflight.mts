@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluatePilotHealth } from "../lib/pilot-preflight";
 
+const NOW = Date.parse("2026-10-05T12:04:00Z");
 const clean = () => ({ db: "up", enterprise: {
   ready: true, blocking: [], adminLocked: true, emailSignInProven: true, emailSignInLastAt: "2026-10-05T12:00:00Z",
   paymentsConfigured: true, paymentProvider: "paystack", paymentMode: "live",
@@ -11,7 +12,7 @@ push: { workerStalled: false, abandoned: 0, schedulerStalled: false, workerLastR
 whatsapp: { configured: true, inboundConfigured: true, webhookLastAt: "2026-10-05T12:00:00Z", queue: {
   workerStalled: false, workerLastRanAt: "2026-10-05T12:00:00Z", pending: 0, failed: 0, reviewRequired: 0,
 } } });
-const options = { whatsapp: true, livePayments: true };
+const options = { whatsapp: true, livePayments: true, nowMs: NOW };
 test("passing automated evidence still requires customer UAT", () => {
   const result = evaluatePilotHealth(clean(), options);
   assert.equal(result.ok, true); assert.equal(result.status, "CHECKS_PASSED_UAT_REQUIRED");
@@ -31,7 +32,7 @@ test("empty queues cannot hide a scheduler that never ran", () => {
 });
 test("WhatsApp is optional for a narrower website-only pilot", () => {
   const value = clean(); value.whatsapp.configured = false;
-  assert.equal(evaluatePilotHealth(value, { whatsapp: false, livePayments: true }).ok, true);
+  assert.equal(evaluatePilotHealth(value, { whatsapp: false, livePayments: true, nowMs: NOW }).ok, true);
   assert.equal(evaluatePilotHealth(value, options).ok, false);
 });
 test("test payments and unresolved WhatsApp actions fail the live pilot check", () => {
@@ -43,3 +44,32 @@ test("test payments and unresolved WhatsApp actions fail the live pilot check", 
 test("missing or malformed evidence fails closed", () => {
   for (const value of [null, {}, { enterprise: { ready: true } }]) assert.equal(evaluatePilotHealth(value, options).ok, false);
 });
+
+test("stalled flags and a claimed age cannot mask stale, future or malformed heartbeats", () => {
+  for (const timestamp of ["2026-10-05T11:48:59.999Z", "2026-10-05T12:04:00.001Z", "invalid"]) {
+    const value = clean();
+    value.pilot.recoverySweep.lastRanAt = timestamp;
+    value.push.workerLastRanAt = timestamp;
+    value.whatsapp.queue.workerLastRanAt = timestamp;
+    const result = evaluatePilotHealth(value, options);
+    assert.deepEqual(result.checks.filter(c => !c.ok).map(c => c.id), ["recovery", "push", "whatsapp_worker"]);
+  }
+});
+
+test("heartbeat cutoff includes the exact 15-minute boundary; claimed age must be nonnegative", () => {
+  const value = clean();
+  value.pilot.recoverySweep.lastRanAt = "2026-10-05T11:49:00Z";
+  value.pilot.recoverySweep.minutesAgo = 15;
+  assert.equal(evaluatePilotHealth(value, options).ok, true);
+  value.pilot.recoverySweep.minutesAgo = -1;
+  assert.equal(evaluatePilotHealth(value, options).checks.find(c => c.id === "recovery")?.ok, false);
+});
+
+test("an age on its own cannot certify a missing, negative or noninteger WhatsApp backlog", () => {
+  for (const pending of [undefined, -1, 0.5]) {
+    const value = clean();
+    const input = { ...value, whatsapp: { ...value.whatsapp, queue: { ...value.whatsapp.queue, pending, oldestPendingAgeSeconds: 10 } } };
+    assert.equal(evaluatePilotHealth(input, options).checks.find(c => c.id === "whatsapp_queue")?.ok, false);
+  }
+});
+
