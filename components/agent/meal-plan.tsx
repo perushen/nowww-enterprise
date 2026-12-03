@@ -87,6 +87,7 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
                     <small>For {item.for.toLowerCase()} · you need {/\d\s*(kg|g|litres?)$/.test(item.need) ? "about " : ""}{item.need}{item.halaalNamed ? " · named halaal by the store" : ""}{!item.sized ? " · check pack size" : ""}{item.indicative ? " · price not confirmed" : ""}</small>
                   </div>
                   <label>
+                    <span className="meal-plan-qty-label" aria-hidden="true">Qty</span>
                     <span className="sr-only">Quantity of {item.name}</span>
                     <input type="number" min={0} max={20} inputMode="numeric" className="input-field"
                       value={quantities[item.productId] ?? 0}

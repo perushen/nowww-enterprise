@@ -41,7 +41,8 @@ export function AgentOrder() {
   const [budget, setBudget] = useState("");
   const [preferences, setPreferences] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
-  const suggestion = useRotatingSuggestion(composerFocused || input.length > 0 || noah.loading);
+  const inConversation = noah.messages.length > 0;
+  const suggestion = useRotatingSuggestion(inConversation || composerFocused || input.length > 0 || noah.loading);
   const { scrollRef, onScroll, unread, latest } = useNoahScroll(noah.messages);
   const minute = useSyncExternalStore(noSubscription, minuteKey, serverKey);
   const welcome = minute ? noahWelcome(new Date(Number(minute) * 60_000)) : null;
@@ -84,7 +85,7 @@ export function AgentOrder() {
 
       </div>
       {unread && <button type="button" className={styles.latest} onClick={latest}>Read Noah’s latest reply</button>}
-      <form className={"conversation-composer " + styles.composer} onSubmit={(e) => { e.preventDefault(); send(); }}>{preferences && <a className="preferences-button" href="/profile#noah-preferences">Review Noah’s saved preferences</a>}{preferences && <label className="budget-field">Budget (optional, ZAR)<input type="number" min="1" max="100000" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 350" /></label>}<label htmlFor="noah-input" className="sr-only">Message Noah</label><textarea ref={inputRef} id="noah-input" placeholder={suggestion} onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)} rows={2} value={input} onChange={(e) => setInput(e.target.value)} maxLength={2000} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} /><div className="composer-actions"><button className="preferences-button" type="button" onClick={() => setPreferences(!preferences)} aria-expanded={preferences}><SlidersHorizontal size={16} /> Preferences{budget ? ` · R${budget}` : ""}</button><NoahSendControl loading={noah.loading} disabled={!input.trim()} onStop={noah.stop} /></div></form><p className="conversation-disclaimer">Review your basket and confirm before any order is created. Payment opens separately.</p>
+      <form className={"conversation-composer " + styles.composer} onSubmit={(e) => { e.preventDefault(); send(); }}>{preferences && <a className="preferences-button" href="/profile#noah-preferences">Review Noah’s saved preferences</a>}{preferences && <label className="budget-field">Budget (optional, ZAR)<input type="number" min="1" max="100000" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 350" /></label>}<label htmlFor="noah-input" className="sr-only">Message Noah</label><textarea ref={inputRef} id="noah-input" placeholder={inConversation ? "Ask a follow-up…" : suggestion} onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)} rows={2} value={input} onChange={(e) => setInput(e.target.value)} maxLength={2000} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} /><div className="composer-actions"><button className="preferences-button" type="button" onClick={() => setPreferences(!preferences)} aria-expanded={preferences}><SlidersHorizontal size={16} /> Preferences{budget ? ` · R${budget}` : ""}</button><NoahSendControl loading={noah.loading} disabled={!input.trim()} onStop={noah.stop} /></div></form><p className="conversation-disclaimer">Review your basket and confirm before any order is created. Payment opens separately.</p>
     </section></main></AppShell>;
 }
 
