@@ -1,3 +1,4 @@
+import { RouteDistanceError } from "@/lib/ride/tariffs";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { quoteAllProducts, quoteProduct } from "@/lib/ride/pricing";
 import { enforce } from "@/lib/rate-limit";
@@ -27,6 +28,13 @@ const PLANNING_ONLY = {
   notice:
     "Planning estimate only. Request a signed fare from /api/transport/quote before payment.",
 } as const;
+
+function estimateError(error: unknown) {
+  if (error instanceof RouteDistanceError) {
+    return jsonError("This trip is outside the supported fare range.", 400);
+  }
+  return jsonError(getErrorMessage(error, "Estimate failed"), 500);
+}
 
 export async function POST(req: Request) {
   // Public and anonymous, so counted by forwarded address. Nothing here calls
@@ -90,7 +98,7 @@ export async function POST(req: Request) {
       })),
     });
   } catch (err) {
-    return jsonError(getErrorMessage(err, "Estimate failed"), 500);
+    return estimateError(err);
   }
 }
 
@@ -100,22 +108,21 @@ export async function GET(req: Request) {
   const limited = enforce(req, "publicRead");
   if (limited) return limited;
 
-  const url = new URL(req.url);
-  const plat = Number(url.searchParams.get("pickupLat"));
-  const plng = Number(url.searchParams.get("pickupLng"));
-  const dlat = Number(url.searchParams.get("dropoffLat"));
-  const dlng = Number(url.searchParams.get("dropoffLng"));
-
-  if (![plat, plng, dlat, dlng].every(Number.isFinite)) {
-    return jsonError(
-      "Query: pickupLat, pickupLng, dropoffLat, dropoffLng required",
-      400,
-    );
+  const params = new URL(req.url).searchParams;
+  function coordinate(name: string): number {
+    const value = params.get(name)?.trim();
+    return value ? Number(value) : NaN;
+  }
+  const pickup = { lat: coordinate("pickupLat"), lng: coordinate("pickupLng") };
+  const dropoff = { lat: coordinate("dropoffLat"), lng: coordinate("dropoffLng") };
+  if (!validCoord(pickup) || !validCoord(dropoff)) {
+    return jsonError("Valid pickupLat, pickupLng, dropoffLat and dropoffLng required", 400);
   }
 
-  const { metrics, quotes } = quoteAllProducts(
-    { lat: plat, lng: plng },
-    { lat: dlat, lng: dlng },
-  );
-  return jsonOk({ ...PLANNING_ONLY, metrics, quotes });
+  try {
+    const { metrics, quotes } = quoteAllProducts(pickup, dropoff);
+    return jsonOk({ ...PLANNING_ONLY, metrics, quotes });
+  } catch (error) {
+    return estimateError(error);
+  }
 }
