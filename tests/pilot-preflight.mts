@@ -10,7 +10,7 @@ const clean = () => ({ db: "up", enterprise: {
   paystackWebhookProven: true, paystackWebhookLastAt: "2026-10-05T12:00:00Z", paystackWebhookMode: "live",
 }, pilot: { recoverySweepConfigured: true, recoverySweep: { stalled: false, lastRanAt: "2026-10-05T12:00:00Z", minutesAgo: 4 } },
 push: { workerStalled: false, abandoned: 0, schedulerStalled: false, workerLastRanAt: "2026-10-05T12:00:00Z" },
-whatsapp: { configured: true, inboundConfigured: true, webhookLastAt: "2026-10-05T12:00:00Z", queue: {
+whatsapp: { configured: true, inboundConfigured: true, webhookLastAt: "2026-10-05T12:00:00Z", customerInboundLastAt: "2026-10-05T12:00:00Z", queue: {
   workerStalled: false, workerLastRanAt: "2026-10-05T12:00:00Z", pending: 0, failed: 0, reviewRequired: 0,
 } } });
 const options = { whatsapp: true, livePayments: true, nowMs: NOW };
@@ -93,4 +93,14 @@ test("a test receipt can only qualify for test-mode transport evidence", () => {
   assert.equal(paystackWebhookReceiptScope("test"), "paystack:test");
   assert.equal(paystackWebhookReceiptScope("live"), "paystack:live");
   assert.equal(paystackWebhookReceiptScope("unset"), null);
+});
+
+
+test("WhatsApp status callbacks cannot clear customer-inbound readiness", () => {
+  const value = clean();
+  const input = { ...value, whatsapp: { ...value.whatsapp, customerInboundLastAt: null } };
+  const result = evaluatePilotHealth(input, options);
+  assert.equal(result.checks.find(c => c.id === "whatsapp_webhook")?.ok, true);
+  assert.equal(result.checks.find(c => c.id === "whatsapp_customer_inbound")?.ok, false);
+  assert.equal(evaluatePilotHealth(input, { ...options, whatsapp: false }).ok, true);
 });

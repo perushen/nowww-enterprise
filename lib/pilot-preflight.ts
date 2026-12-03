@@ -56,6 +56,8 @@ export function evaluatePilotHealth(payload: unknown, options: { whatsapp: boole
     check("whatsapp_config", channel.configured === true && channel.inboundConfigured === true,
       "Configure the Meta app secret, verification token, access token and number ID");
     check("whatsapp_webhook", observed(channel.webhookLastAt), "Require a signed delivery routed to this number");
+    check("whatsapp_customer_inbound", observed(channel.customerInboundLastAt),
+      "Require a newly stored customer message; signed status or duplicate deliveries do not qualify");
     check("whatsapp_worker", queue.workerStalled === false && recent(queue.workerLastRanAt),
       "The scheduler must call /api/cron/whatsapp; a fast-path response is not recovery evidence");
     check("whatsapp_queue", queue.failed === 0 && queue.reviewRequired === 0 && count(queue.pending) &&
