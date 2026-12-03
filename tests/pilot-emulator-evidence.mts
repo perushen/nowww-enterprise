@@ -72,8 +72,8 @@ test("current pilot nodes must include every expected label and can use Android 
 
 test("transient UIAutomator errors cannot reuse or read an old snapshot", async () => {
   for (const status of ["ERROR: could not get idle state", "ERROR: couldn't get idle state", "ERROR: null root node"]) {
-    const seen = [];
-    assert.equal(await readWindow(async args => {
+    const seen: string[] = [];
+    assert.equal(await readWindow(async (args: string[]) => {
       seen.push(args[1]);
       return args[1] === "uiautomator" ? status : "";
     }), "");
