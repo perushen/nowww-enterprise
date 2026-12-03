@@ -79,6 +79,8 @@ export async function createPaystackCheckout(bookingId: string) {
       if (attempt.checkoutUrl) return { url: paystackCheckoutUrl(attempt.checkoutUrl), reference: attempt.reference, reused: true, testMode: mode === "test" };
     }
   }
+  // Do not pin a channel: the provider-hosted page offers dashboard-enabled
+  // methods (including eligible wallets) for this session and device.
   const checkout = await paystackRequest<{authorization_url:string;reference:string}>("/transaction/initialize", {
     email: booking.user.email, amount: total, currency: "ZAR", reference: attempt.reference,
     callback_url: `${appUrl()}/checkout/success?provider=paystack`,

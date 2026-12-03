@@ -358,6 +358,10 @@ export async function GET() {
     gaps: [...blocking, ...advisory],
   };
 
+  const [whatsappDeliveryAt, whatsappCustomerInboundAt] = db === "up"
+    ? await Promise.all([lastWebhookAt("whatsapp"), lastWebhookAt("whatsapp:customer-inbound")])
+    : [null, null];
+
   return NextResponse.json({
     ok: db === "up",
     service: "nowww-enterprise",
@@ -384,7 +388,8 @@ export async function GET() {
     push: { ...push, workerLastRanAt: pushWorkerLastRanAt, schedulerStalled: pushSchedulerStalled },
     whatsapp: { configured: whatsappConfigured(),
       inboundConfigured: whatsappInboundConfigured() && Boolean(process.env.WHATSAPP_VERIFY_TOKEN?.trim()),
-      webhookLastAt: db === "up" ? (await lastWebhookAt("whatsapp"))?.toISOString() ?? null : null,
+      webhookLastAt: whatsappDeliveryAt?.toISOString() ?? null,
+      customerInboundLastAt: whatsappCustomerInboundAt?.toISOString() ?? null,
       queue: whatsapp },
     env: {
       ok: env.ok,

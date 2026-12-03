@@ -7,6 +7,7 @@ import { colors, fonts } from "../src/theme";
 import { ApiError } from "../src/request";
 import { checkout, getBooking, verifyPayment, type CheckoutOpened, type CustomerBooking } from "../src/api";
 import { customerOrderLine } from "../src/customer-order-status";
+import { nativeHostedCheckoutUrl } from "../../lib/checkout-url";
 
 /**
  * Paying for an order.
@@ -78,13 +79,14 @@ export default function CheckoutScreen() {
       // The same order reopens the same provider attempt and reference, so a
       // second press after a decline or a dropped page cannot charge twice.
       const result = await checkout(bookingId);
+      const hostedUrl = nativeHostedCheckoutUrl(result);
       setOpened(result);
       openedRef.current = result;
       setAttempt(null);
       // The local demo provider settles on the server before it answers, and
       // its link is the website's receipt page, so there is nothing to open.
-      if (result.url && result.mode !== "demo") {
-        await Linking.openURL(result.url);
+      if (hostedUrl) {
+        await Linking.openURL(hostedUrl);
       } else {
         await load();
       }
@@ -209,9 +211,8 @@ export default function CheckoutScreen() {
             </Pressable>
             {opened?.url && opened.mode !== "demo" ? (
               <Text style={styles.note}>
-                Payment opened in your browser. Come back here when you are done and
-                this will check whether it went through — it is not marked paid until
-                the provider confirms it.
+                Choose from the payment methods offered in your browser. Return here when done;
+                we only mark it paid after the provider confirms it.
               </Text>
             ) : null}
           </>
