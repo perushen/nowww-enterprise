@@ -68,7 +68,7 @@ test("manual workflow defaults to check, source schedule excludes money recovery
   assert.match(source, /if: github.event_name == 'workflow_dispatch' && inputs.mode == 'check'/);
   assert.match(source, /if: github.event_name == 'schedule' \|\| inputs.mode == 'run'/);
   assert.match(source, /vars.NOWWW_GITHUB_SCHEDULER_ENABLED != 'false'/);
-  assert.match(source, /NOWWW_SCHEDULED_WORKERS:.*github.event_name == 'schedule' && 'operations push' \|\| inputs.workers/);
+  assert.match(source, /NOWWW_SCHEDULED_WORKERS:.*github.event_name == 'schedule' && 'operations push whatsapp' \|\| inputs.workers/);
   assert.match(source, /timeout-minutes: 8/);
 });
 
