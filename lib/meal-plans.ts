@@ -263,15 +263,16 @@ function adjustMeal(message: string, previous: MealRequest | null): MealRequest 
   const changes = readNoahConstraints(message);
   const pantry = pantryStatement(message.replace(/[’']/g, "'"));
   const exclusions = mealExclusions(pantry.remainder);
-  const keptSide = /\bkeep (?:the )?(rice|bread|bunny(?: chow)?)\b/i.exec(exclusions.remainder)?.[1].toLowerCase();
-  const text = withoutConstraintClauses(exclusions.remainder).toLowerCase().replace(/\bkeep (?:the )?(?:rice|bread|bunny(?: chow)?)\b/g, " ").replace(/\bin the basket(?: please)?\b/g, " ").replace(/\bchange (?:the )?servings? to\b/g, "for");
+  const sideOnly = /^\s*(?:(?:actually|please)\s+)?(?:with|keep(?:\s+the)?)\s+(rice|bread|bunny(?:\s+chow)?)(?:\s+(?:please|instead))?[.!\s]*$/i.exec(exclusions.remainder);
+  const keptSide = (sideOnly?.[1] ?? /\bkeep (?:the )?(rice|bread|bunny(?: chow)?)\b/i.exec(exclusions.remainder)?.[1])?.toLowerCase();
+  const text = withoutConstraintClauses(sideOnly ? "" : exclusions.remainder).toLowerCase().replace(/\bkeep (?:the )?(?:rice|bread|bunny(?: chow)?)\b/g, " ").replace(/\bin the basket(?: please)?\b/g, " ").replace(/\bchange (?:the )?servings? to\b/g, "for");
   const words = text.replace(/[.,!?]/g, " ").split(/\s+/).filter(Boolean);
   const explicitCountIssue = servingIssue(text, namedPeople(text));
   if (explicitCountIssue && /^\s*(?:(?:actually|please|now|but|and)\s+)*(?:make it|change it|for)\b/.test(text)) {
     const requested = namedPeople(text);
     return { ...previous, ...(requested !== undefined && Number.isFinite(requested) ? { people: requested } : {}), servingIssue: explicitCountIssue };
   }
-  if ((!words.length && !Object.keys(changes).length && !pantry.owned.length && !exclusions.excluded.length) || words.length > 10 || !words.every((w) => /^-?\d+$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
+  if ((!words.length && !Object.keys(changes).length && !pantry.owned.length && !exclusions.excluded.length && !keptSide) || words.length > 10 || !words.every((w) => /^-?\d+$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
   const people = namedPeople(text) ?? namedPeople("for " + text.trim());
   const halaal = /\bhal+a+l\b/.test(text);
   const dessert = /\b(dessert|pudding|something sweet)\b/.test(text);
@@ -615,7 +616,7 @@ function compare(a: PlanProduct, b: PlanProduct, line: Line, halaal: boolean, pe
  */
 function chooseStores(lines: Line[], candidates: Map<Line, PlanProduct[]>, pool: (p: PlanProduct) => boolean, chosen: string[]) {
   const remaining = new Set(lines.filter((l) =>
-    candidates.get(l)!.some(pool) && !candidates.get(l)!.some((p) => chosen.includes(p.vendorId))));
+    candidates.get(l)!.some(pool) && !candidates.get(l)!.some((p) => pool(p) && chosen.includes(p.vendorId))));
   while (remaining.size && chosen.length < MAX_STORES) {
     const counts = new Map<string, number>();
     for (const line of remaining) {
@@ -624,7 +625,7 @@ function chooseStores(lines: Line[], candidates: Map<Line, PlanProduct[]>, pool:
     const best = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
     if (!best) break;
     chosen.push(best[0]);
-    for (const line of [...remaining]) if (candidates.get(line)!.some((p) => p.vendorId === best[0])) remaining.delete(line);
+    for (const line of [...remaining]) if (candidates.get(line)!.some((p) => pool(p) && p.vendorId === best[0])) remaining.delete(line);
   }
 }
 
@@ -641,11 +642,14 @@ function planLines(lines: Line[], people: number, catalogue: PlanProduct[], hala
     candidates.set(line, found);
   }
 
-  // Stores that can take an order first. A proposal storefront fills only what
-  // no live store lists, so it never displaces one that can be paid.
+  // Confirmed prices drive coverage. A store with only an indicative match
+  // must not suppress a payable match at a different store.
+  const payable = (p: PlanProduct) => !p.proposalOnly && p.priceConfirmed;
   const chosen: string[] = [];
-  chooseStores(lines, candidates, (p) => !p.proposalOnly, chosen);
-  chooseStores(lines, candidates, (p) => p.proposalOnly, chosen);
+  chooseStores(lines, candidates, payable, chosen);
+  const hasSelectedMatch = (line: Line) => candidates.get(line)!.some((p) => chosen.includes(p.vendorId));
+  chooseStores(lines.filter((line) => !hasSelectedMatch(line)), candidates, (p) => !p.proposalOnly, chosen);
+  chooseStores(lines.filter((line) => !hasSelectedMatch(line)), candidates, (p) => p.proposalOnly, chosen);
 
   const stores = new Map<string, MealPlan["stores"][number]>();
   const missing: MealPlan["missing"] = [];
@@ -653,8 +657,8 @@ function planLines(lines: Line[], people: number, catalogue: PlanProduct[], hala
     // Never the same product for two lines: the next candidate, or say it's missing.
     const used = new Set([...stores.values()].flatMap((st) => st.items.map((i) => i.productId)));
     const options = candidates.get(line)!.filter((p) => chosen.includes(p.vendorId) && !used.has(p.id));
-    // Within the chosen stores, a live one before a proposal.
-    const pick = options.find((p) => !p.proposalOnly) ?? options[0];
+    // Preserve a reviewed price before giving space to indicative matches.
+    const pick = options.find(payable) ?? options.find((p) => !p.proposalOnly) ?? options[0];
     if (!pick) {
       const halaalBlocked = halaal && catalogue.some((p) => matchRank(p, line, false) >= 0 && (line.meat ? !evidenceCovers(p, ["halal"]) : Boolean(productConstraintIssue(p, { dietary: { halal: true } }))));
       const dietaryBlocked = catalogue.some(p => matchRank(p, line, false) >= 0 && productConstraintIssue(p, constraints ?? {}));

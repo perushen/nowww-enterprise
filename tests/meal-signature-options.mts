@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildMealPlan, mealPantryIngredients, readMealRequest, type MealRequest, type PlanProduct } from "../lib/meal-plans";
+import { buildMealPlan, mealPantryIngredients, readMealFollowUp, readMealRequest, type MealRequest, type PlanProduct } from "../lib/meal-plans";
 import type { RecipeOptions } from "../lib/recipes";
 
 // Entirely synthetic catalogue: prices/stock are fixture values, not supplier
@@ -148,4 +148,37 @@ test("product punctuation normalisation does not weaken processed-food exclusion
   const plan = buildMealPlan(request("mutton curry for 8"), catalogue.filter(row => !row.name.startsWith("Tomatoes")).concat(product("Sun-dried tomatoes 500g")));
   assert.ok(plan.missing.some(item => item.item === "Tomatoes"));
   assert.ok(!items(plan).some(item => /Sun-dried/.test(item.name)));
+});
+
+test("Umkomaas curry for 33 keeps its serving count on a rice follow-up and chooses confirmed capacity", () => {
+  const history = ["Plan mutton curry for 33 people in Umkomaas."];
+  const revised = readMealFollowUp("With rice please.", history);
+  assert.ok(revised);
+  assert.equal(revised.people, 33);
+  const unconfirmed = { ...product("White rice 1kg", 20), priceConfirmed: false };
+  const short = { ...product("White rice 1kg", 30), stockRemaining: 2 };
+  const payable = { ...product("White rice 2kg", 2000), vendorId: "verified_rice_shop", merchant: "Synthetic Rice Shop", stockRemaining: 2 };
+  const matching = catalogue.filter((row) => !/^White rice/.test(row.name));
+  const plan = buildMealPlan(revised, [...matching, unconfirmed, short, payable]);
+  assert.equal(plan.people, 33);
+  assert.equal(plan.recipes[0].serves, 33);
+  assert.equal(requirement(plan, "Mutton, cubed on the bone")?.quantity, 9);
+  assert.equal(requirement(plan, "Rice")?.productId, payable.id);
+  assert.equal(requirement(plan, "Rice")?.need, "2,6 kg");
+  assert.equal(requirement(plan, "Rice")?.quantity, 2);
+  assert.equal(requirement(plan, "Rice")?.indicative, undefined);
+
+  const indicative = buildMealPlan(revised, [...matching, unconfirmed, short]);
+  assert.equal(requirement(indicative, "Rice")?.indicative, true);
+  assert.match(indicative.notes.join(" "), /prices haven't been confirmed/);
+  const unavailable = buildMealPlan(revised, [...matching, short]);
+  assert.equal(unavailable.missing.find((item) => item.item === "Rice")?.reason, "quantity_unavailable");
+});
+
+test("an indicative match at a fully stocked first store does not hide a confirmed pack elsewhere", () => {
+  const selected = request("mutton curry for 33 people in Umkomaas");
+  const matching = catalogue.filter((row) => !/^White rice/.test(row.name));
+  const indicative = { ...product("White rice 1kg", 25), priceConfirmed: false };
+  const confirmed = { ...product("White rice 2kg", 2000), vendorId: "verified_rice_shop", merchant: "Synthetic Rice Shop" };
+  assert.equal(requirement(buildMealPlan(selected, [...matching, indicative, confirmed]), "Rice")?.productId, confirmed.id);
 });
