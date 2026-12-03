@@ -10,6 +10,26 @@ const execute = promisify(execFile);
 const packageId = "co.za.nowww.app.pilot";
 const palettes = { light: [246, 247, 249], dark: [16, 20, 24] };
 let stage = "inputs";
+const uiDump = "/data/local/tmp/nowww-pilot-window.xml";
+
+export function runtimePhase() {
+  return stage;
+}
+
+// UIAutomator can exit successfully before producing a window hierarchy on a
+// cold emulator. Remove the prior snapshot so it cannot satisfy a new screen.
+export async function readWindow(command) {
+  await command(["shell", "rm", "-f", uiDump]);
+  try {
+    const status = await command(["shell", "uiautomator", "dump", uiDump]);
+    if (/could not get idle state|null root node/i.test(status)) return "";
+    return await command(["shell", "cat", uiDump]);
+  } catch (error) {
+    const diagnostic = [error.stdout, error.stderr].join(" ");
+    if (/no such file or directory|could not get idle state|null root node/i.test(diagnostic)) return "";
+    throw error;
+  }
+}
 
 export function screenReady(xml, required) {
   const labels = [...xml.matchAll(/\b(?:text|content-desc)="([^"]*)"/g)].map(match => match[1]);
@@ -51,8 +71,7 @@ export async function main() {
   async function waitFor(required) {
     const deadline = Date.now() + 120000;
     do {
-      await command(["shell", "uiautomator", "dump", "/sdcard/nowww-anonymous-ui.xml"]);
-      const xml = await command(["shell", "cat", "/sdcard/nowww-anonymous-ui.xml"]);
+      const xml = await readWindow(command);
       if (screenReady(xml, required)) return xml;
       assert.equal(nativeCrash(await command(["logcat", "-d", "-s", "AndroidRuntime:E", "ReactNativeJS:E"])), false, "Native runtime error");
       await new Promise(resolve => setTimeout(resolve, 2000));
@@ -81,7 +100,7 @@ export async function main() {
       ["account", ["Sign in", "Email", "Password"]],
       ["merchant", ["Sign in to see your shop"]],
       ["driver", ["General sign in"]],
-      ["ride", ["Pickup", "Dropoff", "Choose a ride", "Get a fare"]],
+      ["ride", ["Pickup", "Dropoff", "Choose a ride", "Find pickup"]],
     ];
     for (const [route, labels] of routes) {
       stage = `${route}_${scheme}`;
@@ -102,7 +121,7 @@ export async function main() {
     assert.equal(nativeCrash(await command(["logcat", "-d", "-s", "AndroidRuntime:E", "ReactNativeJS:E"])), false, "Native runtime error");
     observations.push({ scheme, palettePixels: matching, homeRendered: true, anonymousRoutes: routes.map(([route]) => route), trackingLinkGuards: ["warm", "cold"] });
   }
-  await command(["shell", "rm", "-f", "/sdcard/nowww-anonymous-ui.xml"]);
+  await command(["shell", "rm", "-f", uiDump]);
   await command(["shell", "am", "force-stop", packageId]);
   await writeFile(evidencePath, JSON.stringify({ ...evidence, emulatorVerified: true, emulatorApiLevel: 36, anonymousRuntime: observations }, null, 2));
   console.log("::notice title=Android pilot runtime::APK installed and launched; light/dark palettes and anonymous account/merchant/driver/ride screens verified. Handset, signed-in journeys and native push remain unverified.");

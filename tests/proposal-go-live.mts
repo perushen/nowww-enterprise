@@ -34,8 +34,9 @@ function reset() {
 }
 reset();
 
-const matches = (p: Product, where: Record<string, unknown>) =>
+const matches = (p: Product, where: Record<string, unknown>): boolean =>
   Object.entries(where).every(([k, v]) => {
+    if (k === "OR" && Array.isArray(v)) return v.some((entry) => matches(p, entry));
     const value = (p as Record<string, unknown>)[k];
     if (v && typeof v === "object" && Array.isArray((v as { in?: unknown[] }).in)) return (v as { in: unknown[] }).in.includes(value);
     return value === v;
@@ -226,4 +227,18 @@ test("confirming prices needs the store's owner and a list", async () => {
   assert.equal((await confirmAs("owner", [])).status, 400);
   assert.equal((await confirmAs("owner", "p2")).status, 400);
   assert.equal(products[1].priceConfirmed, false);
+});
+
+test("confirm only the displayed amount when a shelf price changes during review", async () => {
+  reset();
+  const post = (items: unknown) => confirm_api.POST(new Request("https://nowww.invalid/api/vendors/products/confirm", {
+    method: "POST", headers: { "content-type": "application/json", "x-nowww-user-id": "owner" },
+    body: JSON.stringify({ items }),
+  }));
+  const res = await post([{ id: "p2", price: 139.99 }, { id: "p3", price: 10 }]);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).confirmed, 1);
+  assert.equal(products[1].priceConfirmed, false);
+  assert.equal(products[2].priceConfirmed, true);
+  assert.equal((await post([{ id: "p2" }])).status, 400);
 });

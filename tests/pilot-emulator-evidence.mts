@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { screenReady, palettePixels, nativeCrash } from "../mobile/scripts/verify-pilot-emulator.mjs";
+import { screenReady, palettePixels, nativeCrash, readWindow } from "../mobile/scripts/verify-pilot-emulator.mjs";
 import { authReason } from "../scripts/report-scheduler-response.mjs";
 
 test("native launch evidence requires visible nodes rather than a process or hidden string", () => {
@@ -28,4 +28,19 @@ test("scheduler authentication evidence reveals only its fixed enum", () => {
     assert.equal(authReason(JSON.stringify({ cronAuth: { reason, hint: "private", expected: { fingerprint: "private" } }, error: "private" })), reason);
   }
   for (const raw of ['{"cronAuth":{"reason":"private"}}', "private", "null", '{}']) assert.equal(authReason(raw), "unrecognized_response");
+});
+
+test("window capture waits for a fresh hierarchy and propagates device errors", async () => {
+  const commands: string[] = [];
+  const capture = async (args: string[]) => {
+    commands.push(args[1]);
+    if (args[1] === "cat") throw Object.assign(new Error("adb"), { stdout: "No such file or directory" });
+    return "";
+  };
+  assert.equal(await readWindow(capture), "");
+  assert.deepEqual(commands, ["rm", "uiautomator", "cat"]);
+  await assert.rejects(readWindow(async (args: string[]) => {
+    if (args[1] === "uiautomator") throw Object.assign(new Error("device offline"), { stderr: "device offline" });
+    return "";
+  }), /device offline/);
 });

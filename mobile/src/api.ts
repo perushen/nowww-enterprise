@@ -7,6 +7,24 @@ import { detectSafety, safetyResponse, type SafetyResponse } from "./safety-chec
 
 export { API_BASE } from "./api-base";
 
+/** Authenticated, server-side address search needs no device GPS permission. */
+export type RidePlace = { id: string; address: string; lat: number; lng: number };
+
+export async function searchRidePlaces(query: string, signal?: AbortSignal): Promise<RidePlace[]> {
+  const typed = query.trim();
+  if (typed.length < 3 || typed.length > 200) throw new Error("Enter an address or landmark (3–200 characters).");
+  const data = await request<{ places: RidePlace[] }>(
+    `/api/ride/places?query=${encodeURIComponent(typed)}`,
+    { signal, cache: "no-store" },
+  );
+  if (!Array.isArray(data.places)) throw new Error("Address search returned an invalid response.");
+  return data.places.filter((place) =>
+    place && typeof place.id === "string" && typeof place.address === "string" &&
+    Number.isFinite(place.lat) && Math.abs(place.lat) <= 90 &&
+    Number.isFinite(place.lng) && Math.abs(place.lng) <= 180
+  );
+}
+
 /**
  * Anything below that belongs to a person goes through `request`, which
  * attaches the session token. These calls used to use `fetch` directly and
@@ -404,10 +422,10 @@ export async function merchantDashboard(signal?: AbortSignal) {
 }
 
 /** The owner confirms the prices they have checked; those products are shown again. */
-export async function confirmPrices(ids: string[], signal?: AbortSignal) {
+export async function confirmPrices(items: { id: string; price: number }[], signal?: AbortSignal) {
   return request<{ confirmed: number }>("/api/vendors/products/confirm", {
     method: "POST",
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ items }),
     signal,
   });
 }

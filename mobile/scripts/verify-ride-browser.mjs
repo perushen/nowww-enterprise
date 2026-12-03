@@ -33,7 +33,7 @@ export const supabase = { auth: { onAuthStateChange(callback) {
   return { data: { subscription: { unsubscribe() { f.accountListeners = f.accountListeners.filter(x => x !== callback); } } } };
 } } };
 export const Accuracy = { High: 4 };
-export async function requestForegroundPermissionsAsync() { return { granted: true }; }
+export async function requestForegroundPermissionsAsync() { f.permissionRequests++; return { granted: f.allowLocation }; }
 export async function geocodeAsync() { return [{ latitude: -30.21, longitude: 30.8 }]; }
 export async function getCurrentPositionAsync() {
   if (f.holdLocation) await new Promise(resolve => { f.releaseLocation = resolve; });
@@ -41,6 +41,11 @@ export async function getCurrentPositionAsync() {
 }
 export async function reverseGeocodeAsync() { return [{ streetNumber: "1", street: "Synthetic Road", city: "Synthetic Town" }]; }
 export async function request(path, init) {
+  if (path.startsWith("/api/ride/places?")) {
+    const query = new URL(path, "https://fixture.invalid").searchParams.get("query");
+    if (f.holdSearch) await new Promise(resolve => { f.releaseSearch = resolve; });
+    return { places: [{ id: "synthetic-place", address: query, lat: -30.21, lng: query.includes("pickup") ? 30.80 : 30.81 }] };
+  }
   const input = JSON.parse(init.body);
   if (path === "/api/transport/quote") {
     f.quotes.push({ input, aborted: false });
@@ -72,7 +77,7 @@ window.fixture.unmount = () => root.unmount();
 root.render(React.createElement(RideScreen));
 `;
 // The fixture must exist before imported modules evaluate.
-const fixtureInitial = `window.fixture = { quotes: [], confirms: [], navigation: [], accountListeners: [], account: "synthetic-rider-a", drivers: 1, expiry: 600000 };`;
+const fixtureInitial = `window.fixture = { permissionRequests: 0, allowLocation: true, quotes: [], confirms: [], navigation: [], accountListeners: [], account: "synthetic-rider-a", drivers: 1, expiry: 600000 };`;
 const result = await build({
   stdin: { contents: entry, resolveDir: mobile, loader: "tsx" },
   bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
@@ -106,9 +111,18 @@ const browser = await chromium.launch({ executablePath: process.env.SMOKE_CHROMI
 const results = [];
 await mkdir(output, { recursive: true });
 
-async function fillRoute(page) {
+async function typeRoute(page) {
   await page.getByRole("textbox", { name: "Pickup", exact: true }).fill("Synthetic pickup");
   await page.getByRole("textbox", { name: "Dropoff", exact: true }).fill("Synthetic destination");
+}
+async function chooseAddress(page, field, address) {
+  await page.getByRole("button", { name: field === "pickup" ? "Find pickup" : "Find destination", exact: true }).click();
+  await page.getByRole("button", { name: address, exact: true }).click();
+}
+async function fillRoute(page) {
+  await typeRoute(page);
+  await chooseAddress(page, "pickup", "Synthetic pickup");
+  await chooseAddress(page, "dropoff", "Synthetic destination");
 }
 async function fare(page) {
   await fillRoute(page);
@@ -120,11 +134,30 @@ async function approve(page) {
   if (await checkbox.count()) await checkbox.click();
 }
 const cases = [
+  ["a rider can price two selected addresses with GPS denied", async page => {
+    await page.evaluate(() => { window.fixture.allowLocation = false; });
+    await page.getByRole("button", { name: "Use my location as the pickup" }).click();
+    await page.getByRole("alert").waitFor();
+    await fare(page);
+    assert.equal(await page.evaluate(() => window.fixture.permissionRequests), 1);
+    assert.deepEqual(await page.evaluate(() => window.fixture.quotes.map(q => [q.input.pickup.lng, q.input.dropoff.lng])), [[30.80, 30.81]]);
+  }],
+  ["an old address search cannot replace a rider's edit", async page => {
+    await typeRoute(page);
+    await page.evaluate(() => { window.fixture.holdSearch = true; });
+    await page.getByRole("button", { name: "Find pickup", exact: true }).click();
+    await page.waitForFunction(() => Boolean(window.fixture.releaseSearch));
+    await page.getByRole("textbox", { name: "Pickup", exact: true }).fill("Edited pickup");
+    await page.evaluate(() => window.fixture.releaseSearch());
+    await page.waitForTimeout(80);
+    assert.equal(await page.getByRole("button", { name: "Synthetic pickup", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("textbox", { name: "Pickup", exact: true }).inputValue(), "Edited pickup");
+  }],
   ["session initialization is bounded and leaves the form usable", async page => {
-    await fillRoute(page);
-    assert.equal(await page.getByRole("button", { name: "Get a fare", exact: true }).isDisabled(), true);
+    await typeRoute(page);
+    assert.equal(await page.getByRole("button", { name: "Find pickup", exact: true }).isDisabled(), true);
     await page.clock.runFor(15001);
-    assert.equal(await page.getByRole("button", { name: "Get a fare", exact: true }).isDisabled(), false);
+    assert.equal(await page.getByRole("button", { name: "Find pickup", exact: true }).isDisabled(), false);
     assert.equal(await page.getByRole("textbox", { name: "Pickup", exact: true }).inputValue(), "Synthetic pickup");
   }, async page => {
     await page.addInitScript(() => { window.holdSession = true; });
@@ -134,7 +167,7 @@ const cases = [
     await fare(page);
     await page.getByRole("textbox", { name: "Dropoff", exact: true }).fill("Different synthetic destination");
     assert.equal(await page.getByText("Your fare", { exact: true }).count(), 0);
-    await page.getByRole("button", { name: "Get a fare", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Find destination", exact: true }).waitFor();
   }],
   ["slow quote cannot restore a fare after editing", async page => {
     await fillRoute(page);
@@ -163,6 +196,7 @@ const cases = [
     await page.waitForFunction(() => Boolean(window.fixture.releaseQuote));
     await page.evaluate(() => { window.fixture.releaseOldQuote = window.fixture.releaseQuote; });
     await page.getByRole("textbox", { name: "Dropoff", exact: true }).fill("New synthetic destination");
+    await chooseAddress(page, "dropoff", "New synthetic destination");
     await page.getByRole("button", { name: "Get a fare", exact: true }).click();
     await page.waitForFunction(() => window.fixture.quotes.length === 2);
     await page.evaluate(() => window.fixture.releaseOldQuote());

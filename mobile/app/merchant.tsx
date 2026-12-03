@@ -65,7 +65,7 @@ export default function MerchantScreen() {
   const [metrics, setMetrics] = useState<{ weekDemand: number; weekGmvPaid: number } | null>(null);
   const [alerts, setAlerts] = useState<InboxNotification[]>([]);
   const [payouts, setPayouts] = useState<MerchantPayouts | null>(null);
-  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Map<string, number>>(new Map());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -78,7 +78,7 @@ export default function MerchantScreen() {
 
   const resetAccount = useCallback(() => {
     setShop(null); setOrders([]); setMetrics(null); setAlerts([]); setPayouts(null);
-    setSkipped(new Set()); setBusyId(null); setError(null); setNotice(null);
+    setSelected(new Map()); setBusyId(null); setError(null); setNotice(null);
     setSyncError(null); setNoShop(null); setLoading(true); setRefreshing(false);
     pushAsked.current = false;
   }, []);
@@ -96,7 +96,7 @@ export default function MerchantScreen() {
         if (e.status === 401 || e.status === 403) {
           // Auth/role failures always clear private orders, codes and payouts.
           setShop(null); setOrders([]); setMetrics(null); setAlerts([]); setPayouts(null);
-          setError(null); setNotice(null); setSyncError(null); setSkipped(new Set());
+          setError(null); setNotice(null); setSyncError(null); setSelected(new Map());
           setNoShop(e.status === 401 ? "signed-out" : "not-a-store");
           setLoading(false);
           return;
@@ -183,19 +183,20 @@ export default function MerchantScreen() {
   }
 
   const unconfirmed = (shop?.products ?? []).filter((p) => p.priceConfirmed === false);
-  const chosen = unconfirmed.filter((p) => !skipped.has(p.id));
+  const chosen = unconfirmed.filter((p) => selected.get(p.id) === p.price);
 
   async function confirmChecked() {
+    if (!chosen.length) return;
     const actionVersion = sync.beginAction();
     if (actionVersion === null) return;
     setBusyId("prices");
     setError(null);
     setNotice(null);
     try {
-      const { confirmed } = await confirmPrices(chosen.map((p) => p.id), sync.capture().signal);
+      const { confirmed } = await confirmPrices(chosen.map(({ id, price }) => ({ id, price })), sync.capture().signal);
       if (!sync.isCurrent(actionVersion)) return;
-      setNotice(`${confirmed} ${confirmed === 1 ? "price" : "prices"} confirmed. Those products are shown to customers.`);
-      setSkipped(new Set());
+      setNotice(confirmed === chosen.length ? `${confirmed} ${confirmed === 1 ? "price" : "prices"} confirmed.` : `${confirmed} of ${chosen.length} prices confirmed. Review the updated catalogue.`);
+      setSelected(new Map());
     } catch (e) {
       if (sync.isCurrent(actionVersion)) setError(e instanceof Error ? e.message : "Prices could not be confirmed");
     } finally {
@@ -310,17 +311,17 @@ export default function MerchantScreen() {
               <Text style={styles.cardTitle}>Confirm your prices</Text>
               <Text style={styles.muted}>
                 These prices were entered for you and have not been confirmed by your store, so customers cannot order them yet.
-                Check each one. Untick any that is wrong and fix it on nowww.co.za.
+                Select each price you have checked against your shelf. You can correct prices in the web merchant portal.
               </Text>
               {unconfirmed.map((p) => {
-                const on = !skipped.has(p.id);
+                const on = selected.get(p.id) === p.price;
                 return (
                   <Pressable
                     key={p.id}
                     style={styles.priceRow}
-                    onPress={() => setSkipped((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(p.id)) next.delete(p.id); else next.add(p.id);
+                    onPress={() => setSelected((prev) => {
+                      const next = new Map(prev);
+                      if (next.get(p.id) === p.price) next.delete(p.id); else next.set(p.id, p.price);
                       return next;
                     })}
                     disabled={Boolean(busyId)}
@@ -340,7 +341,7 @@ export default function MerchantScreen() {
                 accessibilityRole="button"
               >
                 <Text style={styles.buttonLabel}>
-                  {busyId === "prices" ? "Confirming…" : `These ${chosen.length} ${chosen.length === 1 ? "price is" : "prices are"} right — confirm and show`}
+                  {busyId === "prices" ? "Confirming…" : chosen.length ? `Confirm ${chosen.length} ${chosen.length === 1 ? "price" : "prices"}` : "Select prices to confirm"}
                 </Text>
               </Pressable>
             </View>
