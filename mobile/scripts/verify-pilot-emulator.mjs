@@ -10,11 +10,61 @@ const execute = promisify(execFile);
 const packageId = "co.za.nowww.app.pilot";
 const palettes = { light: [246, 247, 249], dark: [16, 20, 24] };
 let stage = "inputs";
+let failedScreen = null;
+const uiDump = "/data/local/tmp/nowww-pilot-window.xml";
+
+export function runtimePhase() {
+  return stage;
+}
+
+export function runtimeScreenFailure() {
+  return failedScreen && { ...failedScreen };
+}
+
+// UIAutomator can exit successfully before producing a window hierarchy on a
+// cold emulator. Remove the prior snapshot so it cannot satisfy a new screen.
+export async function readWindow(command) {
+  await command(["shell", "rm", "-f", uiDump]);
+  try {
+    const status = await command(["shell", "uiautomator", "dump", uiDump]);
+    if (/could(?: not|n't) get idle state|null root node/i.test(status)) return "";
+    return await command(["shell", "cat", uiDump]);
+  } catch (error) {
+    const diagnostic = [error.stdout, error.stderr].join(" ");
+    if (/no such file or directory|could(?: not|n't) get idle state|null root node/i.test(diagnostic)) return "";
+    throw error;
+  }
+}
+
+// UIAutomator emits flat, double-quoted attributes on each node. Keep the
+// package check on each node so a system overlay cannot satisfy app assertions.
+export function screenObservation(xml, required) {
+  if (!/<hierarchy\b[^>]*>[\s\S]*<\/hierarchy>\s*$/.test(xml)) {
+    return { state: "hierarchy_unavailable", matched: 0, required: required.length };
+  }
+  const appLabels = [];
+  let appNodes = 0;
+  for (const [node] of xml.matchAll(/<node\b[^>]*>/g)) {
+    const attributes = new Map([...node.matchAll(/\s([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value]));
+    if (attributes.get("package") !== packageId) continue;
+    appNodes++;
+    for (const field of ["text", "content-desc"]) {
+      const raw = attributes.get(field);
+      if (raw) appLabels.push(raw.replace(/&(amp|apos|quot|lt|gt);/g, (_, entity) => ({
+        amp: "&", apos: "'", quot: '"', lt: "<", gt: ">",
+      })[entity]));
+    }
+  }
+  if (!appNodes) return { state: "pilot_package_absent", matched: 0, required: required.length };
+  // React Navigation adds the tab role/position to an accessibility label.
+  const matched = required.filter(text =>
+    appLabels.some(label => label === text || label.startsWith(text + ", tab"))
+  ).length;
+  return { state: matched === required.length ? "ready" : "pilot_labels_missing", matched, required: required.length };
+}
 
 export function screenReady(xml, required) {
-  const labels = [...xml.matchAll(/\b(?:text|content-desc)="([^"]*)"/g)].map(match => match[1]);
-  // React Navigation adds the tab role/position to an accessibility label.
-  return required.every(text => labels.some(label => label === text || label.startsWith(`${text}, tab`)));
+  return screenObservation(xml, required).state === "ready";
 }
 
 export function palettePixels(data, channels, scheme) {
@@ -50,13 +100,20 @@ export async function main() {
   }
   async function waitFor(required) {
     const deadline = Date.now() + 120000;
+    let bestObservation = { state: "hierarchy_unavailable", matched: 0, required: required.length };
+    const rank = { hierarchy_unavailable: 0, pilot_package_absent: 1, pilot_labels_missing: 2 };
+    failedScreen = null;
     do {
-      await command(["shell", "uiautomator", "dump", "/sdcard/nowww-anonymous-ui.xml"]);
-      const xml = await command(["shell", "cat", "/sdcard/nowww-anonymous-ui.xml"]);
-      if (screenReady(xml, required)) return xml;
+      const xml = await readWindow(command);
+      const observation = screenObservation(xml, required);
+      if (observation.state === "ready") return xml;
+      if (rank[observation.state] > rank[bestObservation.state] || observation.matched > bestObservation.matched) {
+        bestObservation = observation;
+      }
       assert.equal(nativeCrash(await command(["logcat", "-d", "-s", "AndroidRuntime:E", "ReactNativeJS:E"])), false, "Native runtime error");
       await new Promise(resolve => setTimeout(resolve, 2000));
     } while (Date.now() < deadline);
+    failedScreen = bestObservation;
     throw new Error("Expected anonymous screen did not render");
   }
   await command(["install", "-r", path.join(output, "nowww-pilot.apk")]);
@@ -81,7 +138,7 @@ export async function main() {
       ["account", ["Sign in", "Email", "Password"]],
       ["merchant", ["Sign in to see your shop"]],
       ["driver", ["General sign in"]],
-      ["ride", ["Pickup", "Dropoff", "Choose a ride", "Get a fare"]],
+      ["ride", ["Pickup", "Dropoff", "Choose a ride", "Find pickup"]],
     ];
     for (const [route, labels] of routes) {
       stage = `${route}_${scheme}`;
@@ -102,7 +159,7 @@ export async function main() {
     assert.equal(nativeCrash(await command(["logcat", "-d", "-s", "AndroidRuntime:E", "ReactNativeJS:E"])), false, "Native runtime error");
     observations.push({ scheme, palettePixels: matching, homeRendered: true, anonymousRoutes: routes.map(([route]) => route), trackingLinkGuards: ["warm", "cold"] });
   }
-  await command(["shell", "rm", "-f", "/sdcard/nowww-anonymous-ui.xml"]);
+  await command(["shell", "rm", "-f", uiDump]);
   await command(["shell", "am", "force-stop", packageId]);
   await writeFile(evidencePath, JSON.stringify({ ...evidence, emulatorVerified: true, emulatorApiLevel: 36, anonymousRuntime: observations }, null, 2));
   console.log("::notice title=Android pilot runtime::APK installed and launched; light/dark palettes and anonymous account/merchant/driver/ride screens verified. Handset, signed-in journeys and native push remain unverified.");

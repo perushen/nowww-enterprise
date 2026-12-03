@@ -55,6 +55,15 @@ In Meta → WhatsApp → Configuration:
 3. Verify the challenge and subscribe to the `messages` field.
 4. Test only with authorised recipients who initiate the conversation.
 
+For reactivation, an authorized operator must confirm the exact app on the
+exact WABA subscription and the intended phone number's registration state in
+Meta WhatsApp Manager. The protected read-only endpoint
+`/api/cron/whatsapp/diagnostic` checks token and phone resource access; a passing
+check does not prove registered delivery, the `messages` subscription, or
+outbound messaging. Keep the public chat pause in place until the intended
+environment passes the authorized handset test below. An internal demo must not
+activate production commerce or send old queued receipts as a connectivity test.
+
 The signature is verified against the raw request. Incoming entries must carry
 the configured phone-number ID; the optional WABA ID is also checked. Another
 number subscribed to the same app is ignored and does not create a receipt.
@@ -124,7 +133,13 @@ Record redacted outcomes with date, environment and deployed commit:
 4. Follow the website link. The current handoff opens the shop/agent; it does
    not preload the WhatsApp selection. Choose/review the items on the website.
 5. Send a voice note/photo: the honest typed-message fallback appears.
-6. Confirm a signed delivery receipt and a separate scheduled recovery heartbeat.
+6. Capture the test handset's actual reply, plus the newly advancing
+   `whatsapp.customerInboundLastAt` and separately advancing
+   `whatsapp.queue.workerLastRanAt` from `/api/health`. The
+   `whatsapp.webhookLastAt` receipt can advance on a signed status callback or
+   duplicate delivery; it does not show a new message or a Noah reply.
+   The customer-inbound receipt is written only after a new message is stored;
+   older receipt timestamps are not backfilled as customer evidence.
 7. In an isolated test environment inject a provider outage, duplicate webhook,
    worker stop and overlapping workers. Inspect bounded retries and ordering.
    The PostgreSQL integration suite exercises these guarantees without real Meta.

@@ -39,6 +39,14 @@ try {
   const phase = runtime?.runtimePhase?.();
   const safePhase = typeof phase === "string" && /^[a-z_]{1,48}$/.test(phase) ? phase : "unknown";
   const failure = adbDiagnostics?.failure();
+  // Archived assertions may not expose this function; never log raw XML or labels.
+  const observed = reason === "screen_not_rendered" ? runtime?.runtimeScreenFailure?.() : null;
+  const allowedScreenStates = new Set(["hierarchy_unavailable", "pilot_package_absent", "pilot_labels_missing"]);
+  const screen = observed && allowedScreenStates.has(observed.state) &&
+    Number.isInteger(observed.matched) && Number.isInteger(observed.required) &&
+    observed.matched >= 0 && observed.matched < observed.required && observed.required <= 10
+    ? ` screenObservation=${observed.state} expectedLabelsSeen=${observed.matched}/${observed.required}`
+    : "";
   let crashCheck = "unavailable";
   if (runtimeSdk && typeof runtime?.nativeCrash === "function") {
     try {
@@ -51,7 +59,7 @@ try {
   const command = failure
     ? ` adbCommand=${failure.command} commandReason=${failure.reason} exitCode=${failure.exitCode ?? "none"} commandSignal=${failure.signal ?? "none"}`
     : " adbCommand=unavailable";
-  console.error(`::error title=Android pilot runtime::reason=${reason} phase=${safePhase} source=${existing ? "archived_apk" : "current_apk"}${command} nativeCrash=${crashCheck}; no raw logs or screen contents were exported`);
+  console.error(`::error title=Android pilot runtime::reason=${reason} phase=${safePhase} source=${existing ? "archived_apk" : "current_apk"}${command}${screen} nativeCrash=${crashCheck}; no raw logs or screen contents were exported`);
   process.exitCode = 1;
 } finally {
   adbDiagnostics?.dispose();

@@ -84,6 +84,7 @@ test("Paystack live checkout stays disabled until explicitly activated",()=>{
 test("checkout initializes exact stored ZAR cents once; retries reuse the persisted reference",async()=>{
  const first=await payments.createPaystackCheckout("booking");
  assert.equal(first.testMode,true);assert.equal(calls[0].body?.amount,17000);assert.equal(calls[0].body?.currency,"ZAR");
+ assert.equal(Object.hasOwn(calls[0].body!, "channels"), false, "hosted checkout must not restrict eligible wallet methods");
  assert.equal(booking.paymentStatus,"PENDING");transaction.status="pending";
  const second=await payments.createPaystackCheckout("booking");assert.equal(second.reference,first.reference);assert.equal(second.reused,true);
  assert.equal(calls.filter(c=>c.path==="/transaction/initialize").length,1);

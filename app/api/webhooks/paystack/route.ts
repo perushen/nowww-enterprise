@@ -5,6 +5,8 @@ import { handlePaystackWebhook } from "@/lib/paystack-payments";
 import { PaymentMismatchError } from "@/lib/payments";
 import { observed } from "@/lib/observed-route";
 import { recordWebhookReceipt } from "@/lib/webhook-receipt";
+import { paystackMode } from "@/lib/env";
+import { paystackWebhookReceiptScope } from "@/lib/paystack-webhook-evidence";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const _post = async (request: Request) => {
@@ -24,7 +26,10 @@ const _post = async (request: Request) => {
    * webhook that was never set up, and a flag set too early silenced the
    * question entirely.
    */
-  await recordWebhookReceipt("paystack", String(event.event));
+  // Use the mode of the configured signing key, not a field from the event.
+  // An old test receipt must never be accepted as proof of live delivery.
+  const receiptScope = paystackWebhookReceiptScope(paystackMode());
+  if (receiptScope) await recordWebhookReceipt(receiptScope, String(event.event));
   try { await handlePaystackWebhook(event); scheduleWhatsAppPaymentDelivery(); return NextResponse.json({received:true}); }
   catch (error) {
     // Permanent mismatches are already in the operator review queue.
@@ -34,3 +39,4 @@ const _post = async (request: Request) => {
 }
 
 export const POST = observed("/api/webhooks/paystack", _post);
+

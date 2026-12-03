@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { screenReady, palettePixels, nativeCrash } from "../mobile/scripts/verify-pilot-emulator.mjs";
+import { screenReady, palettePixels, nativeCrash, readWindow, screenObservation } from "../mobile/scripts/verify-pilot-emulator.mjs";
 import { authReason } from "../scripts/report-scheduler-response.mjs";
 
+const pilot = "co.za.nowww.app.pilot";
+const hierarchy = (...nodes: string[]) => '<hierarchy rotation="0">' + nodes.join("") + "</hierarchy>";
+const node = (label: string, target = pilot) => '<node text="" content-desc="' + label + '" package="' + target + '" />';
+
 test("native launch evidence requires visible nodes rather than a process or hidden string", () => {
-  assert.equal(screenReady('<node text="Meet Noah"/><node content-desc="Explore"/>', ["Meet Noah", "Explore"]), true);
-  assert.equal(screenReady('<node content-desc="Home, tab, 1 of 5"/>', ["Home"]), true);
-  assert.equal(screenReady('<node text="Meet Noah"/>Explore', ["Meet Noah", "Explore"]), false);
-  assert.equal(screenReady('<node text="Explore"/>', ["Meet Noah", "Explore"]), false);
+  assert.equal(screenReady(hierarchy(node("Meet Noah"), node("Explore")), ["Meet Noah", "Explore"]), true);
+  assert.equal(screenReady(hierarchy(node("Home, tab, 1 of 5")), ["Home"]), true);
+  assert.equal(screenReady(hierarchy(node("Meet Noah"), "Explore"), ["Meet Noah", "Explore"]), false);
+  assert.equal(screenReady(hierarchy(node("Explore")), ["Meet Noah", "Explore"]), false);
 });
 
 test("emulator evidence distinguishes the installed app's two background palettes", () => {
@@ -29,3 +33,51 @@ test("scheduler authentication evidence reveals only its fixed enum", () => {
   }
   for (const raw of ['{"cronAuth":{"reason":"private"}}', "private", "null", '{}']) assert.equal(authReason(raw), "unrecognized_response");
 });
+
+test("window capture waits for a fresh hierarchy and propagates device errors", async () => {
+  const commands: string[] = [];
+  const capture = async (args: string[]) => {
+    commands.push(args[1]);
+    if (args[1] === "cat") throw Object.assign(new Error("adb"), { stdout: "No such file or directory" });
+    return "";
+  };
+  assert.equal(await readWindow(capture), "");
+  assert.deepEqual(commands, ["rm", "uiautomator", "cat"]);
+  await assert.rejects(readWindow(async (args: string[]) => {
+    if (args[1] === "uiautomator") throw Object.assign(new Error("device offline"), { stderr: "device offline" });
+    return "";
+  }), /device offline/);
+});
+
+test("missing or truncated UIAutomator snapshots cannot pass", () => {
+  for (const xml of ["", "ERROR: null root node", '<hierarchy>' + node("Home")]) {
+    assert.deepEqual(screenObservation(xml, ["Home"]), { state: "hierarchy_unavailable", matched: 0, required: 1 });
+    assert.equal(screenReady(xml, ["Home"]), false);
+  }
+});
+
+test("system or launcher labels cannot satisfy pilot app assertions", () => {
+  const launcher = node("Home", "com.android.launcher3");
+  assert.deepEqual(screenObservation(hierarchy(launcher), ["Home"]), { state: "pilot_package_absent", matched: 0, required: 1 });
+  assert.deepEqual(screenObservation(hierarchy(launcher, node("Explore, tab, 2 of 5")), ["Home", "Explore"]), {
+    state: "pilot_labels_missing", matched: 1, required: 2,
+  });
+});
+
+test("current pilot nodes must include every expected label and can use Android tab descriptions", () => {
+  const xml = hierarchy(node("Home, tab, 1 of 5"), node("Explore"), node("Meet Noah"), node("Pick up &amp; go"));
+  assert.equal(screenReady(xml, ["Home", "Explore", "Meet Noah", "Pick up & go"]), true);
+  assert.equal(screenReady(xml, ["Home", "Explore", "Meet No"]), false);
+});
+
+test("transient UIAutomator errors cannot reuse or read an old snapshot", async () => {
+  for (const status of ["ERROR: could not get idle state", "ERROR: couldn't get idle state", "ERROR: null root node"]) {
+    const seen: string[] = [];
+    assert.equal(await readWindow(async (args: string[]) => {
+      seen.push(args[1]);
+      return args[1] === "uiautomator" ? status : "";
+    }), "");
+    assert.deepEqual(seen, ["rm", "uiautomator"]);
+  }
+});
+

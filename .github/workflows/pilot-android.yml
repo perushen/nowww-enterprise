@@ -1,6 +1,9 @@
 name: Internal Android pilot APK
 
 on:
+  push:
+    branches:
+      - "release/android-pilot/**"
   workflow_dispatch:
     inputs:
       artifact_run_id:

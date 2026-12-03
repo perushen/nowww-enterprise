@@ -38,6 +38,7 @@ export default function RideScreen() {
   const [destination, setDestination] = useState<Point | null>(null);
   const [matches, setMatches] = useState<{ field: Field; places: RidePlace[] } | null>(null);
   const [locating, setLocating] = useState(false);
+  const [pickupNotice, setPickupNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [quote, setQuote] = useState<RideQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export default function RideScreen() {
     inFlight.current?.controller.abort();
     inFlight.current = null;
     setLoading(false); setLocating(false); setConfirming(false);
-    setQuote(null); setApproved(false); setMatches(null);
+    setQuote(null); setApproved(false); setMatches(null); setPickupNotice(null);
   }, []);
 
   function start(kind: "location" | "places" | "quote" | "confirm") {
@@ -129,7 +130,7 @@ export default function RideScreen() {
   async function findPlaces(field: Field) {
     const work = start("places");
     if (!work) return;
-    setLoading(true); setError(null); setMatches(null);
+    setLoading(true); setError(null); setMatches(null); setPickupNotice(null);
     try {
       const places = await searchRidePlaces(field === "pickup" ? pickup : dropoff, work.signal);
       if (!work.current()) return;
@@ -150,33 +151,49 @@ export default function RideScreen() {
   /** Fill the pickup from the phone's own position, as an address a driver can read. */
   async function locateMe() {
     const work = start("location"); if (!work) return;
-    setLocating(true); setMatches(null);
+    setLocating(true); setMatches(null); setPickupNotice(null);
     setError(null);
     setQuote(null);
+    let deadline: ReturnType<typeof requestSignal> | undefined;
     try {
+      // Keep the OS permission prompt outside the GPS deadline.
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!work.current()) return;
       if (!permission.granted) {
-        throw new Error("Location permission is needed to use where you are as the pickup.");
+        setPickupNotice("Location is off. Type your pickup instead.");
+        return;
       }
-      const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      // Expo's native calls keep running after the screen stops waiting.
+      // Bound both calls together, and discard their late results.
+      deadline = requestSignal(work.signal);
+      const fix = await awaitWithSignal(
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), deadline.signal,
+      );
       if (!work.current()) return;
       const { latitude, longitude } = fix.coords;
-      const [found] = await Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []);
+      const [found] = await awaitWithSignal(
+        Location.reverseGeocodeAsync({ latitude, longitude }).catch(() => []), deadline.signal,
+      );
       if (!work.current()) return;
       const street = [found?.streetNumber, found?.street].filter(Boolean).join(" ") || found?.name;
       const parts = [street, found?.district, found?.city ?? found?.subregion].filter(
         (part, i, all): part is string => Boolean(part) && all.indexOf(part) === i,
       );
-      if (!parts.length) throw new Error("Could not find an address for where you are. Type the pickup instead.");
+      if (!parts.length) {
+        setPickupNotice("No pickup address was found here. Type your pickup instead.");
+        return;
+      }
       const address = parts.join(", ").slice(0, 200);
       setHere({ address, lat: latitude, lng: longitude });
       setPickup(address);
       setOptions([]); setApproved(false);
-    } catch (e) {
+    } catch {
       if (!work.current()) return;
-      setError(e instanceof Error ? e.message : "Could not find where you are");
+      setPickupNotice(deadline?.signal.aborted
+        ? "Finding your location took too long. Type your pickup instead."
+        : "Could not use your location. Type your pickup instead.");
     } finally {
+      deadline?.dispose();
       work.finish();
     }
   }
@@ -242,14 +259,11 @@ export default function RideScreen() {
           onPress={() => void locateMe()}
           disabled={locating || loading}
           accessibilityRole="button"
-          accessibilityLabel="Use my location as the pickup"
+          accessibilityLabel={locating ? "Finding your pickup location" : "Use my location as the pickup"}
+          accessibilityState={{ disabled: locating || loading, busy: locating }}
           hitSlop={12}
         >
-          {locating ? (
-            <ActivityIndicator size="small" color={colors.primary} />
-          ) : (
-            <Text style={styles.locate}>Use my location</Text>
-          )}
+          <Text style={styles.locate}>{locating ? "Finding pickup…" : "Use my location"}</Text>
         </Pressable>
       </View>
       <TextInput
@@ -262,6 +276,11 @@ export default function RideScreen() {
         placeholderTextColor={colors.muted}
         accessibilityLabel="Pickup"
       />
+      {pickupNotice ? (
+        <Text style={styles.pickupNotice} accessibilityLiveRegion="assertive" accessibilityRole="alert">
+          {pickupNotice}
+        </Text>
+      ) : null}
       <Text style={styles.label}>Dropoff</Text>
       <TextInput
         style={styles.input}
@@ -352,6 +371,7 @@ const styles = StyleSheet.create({
   approval: { paddingVertical: 12, minHeight: 48, justifyContent: "center" },
   approvalText: { color: colors.text, fontSize: 14, fontFamily: fonts.regular },
   error: { color: colors.danger, fontSize: 14, marginTop: 12, fontFamily: fonts.regular },
+  pickupNotice: { color: colors.danger, fontSize: 14, marginTop: -6, marginBottom: 14, fontFamily: fonts.regular },
   fareDetail: { color: colors.muted, fontSize: 13, marginTop: 4, fontFamily: fonts.regular },
   change: { alignItems: "center", paddingVertical: 14, minHeight: 48, justifyContent: "center" },
   changeText: { color: colors.muted, fontSize: 15, fontFamily: fonts.regular },

@@ -7,7 +7,9 @@ links. Each fresh build creates a new test certificate; installing an update
 with a different certificate requires removing the previous pilot installation.
 Production and store builds keep their existing package, account and signing.
 
-Run **Actions → Internal Android pilot APK** after the reviewed mobile bootstrap
+Push the reviewed candidate to a `release/android-pilot/<candidate>` branch to build and test that exact revision. The output is an internal APK under the pilot package ID. No store submission is triggered.
+
+Alternatively, run **Actions → Internal Android pilot APK** after the reviewed mobile bootstrap
 is deployed to `https://nowww.co.za`. The workflow installs both lockfiles,
 uses the official Android SDK and Gradle distribution with its published
 checksum, then builds ARM64 and emulator-compatible x86-64 Android. It requires no Expo login or production
