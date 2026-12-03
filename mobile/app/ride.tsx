@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { colors, fonts } from "../src/theme";
-import { confirmRide, quoteRide, type RideQuote } from "../src/api";
+import { confirmRide, quoteRide, searchRidePlaces, type RidePlace, type RideQuote } from "../src/api";
 import * as Location from "expo-location";
 import { currentSession, supabase } from "../src/session";
 import { awaitWithSignal, requestSignal } from "../src/request-signal";
@@ -24,16 +24,8 @@ const PRODUCTS = [
   { id: "moto", name: "nowww Moto", capacity: 1 },
 ];
 
-/**
- * Bare place names resolve against the whole world -- "Main Beach" alone can
- * land anywhere -- so a name that does not say where it is gets the province
- * the pilot runs in. One that names a province or the country is left alone.
- */
-const NAMES_A_REGION =
-  /\b(kwazulu|kzn|natal|gauteng|limpopo|mpumalanga|free state|north west|(northern|eastern|western) cape|south africa)\b/i;
-function localised(address: string) {
-  return NAMES_A_REGION.test(address) ? address : `${address}, KwaZulu-Natal, South Africa`;
-}
+type Field = "pickup" | "dropoff";
+type Point = { address: string; lat: number; lng: number };
 
 export default function RideScreen() {
   // Empty, not an example trip: a prefilled pickup is a pickup somebody
@@ -42,7 +34,9 @@ export default function RideScreen() {
   const [dropoff, setDropoff] = useState("");
   // The fix behind "Use my location", kept so the pickup is priced from where
   // the phone actually is rather than from its address geocoded back again.
-  const [here, setHere] = useState<{ address: string; lat: number; lng: number } | null>(null);
+  const [here, setHere] = useState<Point | null>(null);
+  const [destination, setDestination] = useState<Point | null>(null);
+  const [matches, setMatches] = useState<{ field: Field; places: RidePlace[] } | null>(null);
   const [locating, setLocating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [quote, setQuote] = useState<RideQuote | null>(null);
@@ -55,17 +49,17 @@ export default function RideScreen() {
   const [now, setNow] = useState(() => Date.now());
   // Native geocoding cannot be aborted. The same identity guard protects it
   // and HTTP replies, including errors and finally blocks from older work.
-  const inFlight = useRef<{ kind: "location" | "quote" | "confirm"; controller: AbortController } | null>(null);
+  const inFlight = useRef<{ kind: "location" | "places" | "quote" | "confirm"; controller: AbortController } | null>(null);
   const account = useRef<string | null | undefined>(undefined);
 
   const invalidate = useCallback(() => {
     inFlight.current?.controller.abort();
     inFlight.current = null;
     setLoading(false); setLocating(false); setConfirming(false);
-    setQuote(null); setApproved(false);
+    setQuote(null); setApproved(false); setMatches(null);
   }, []);
 
-  function start(kind: "location" | "quote" | "confirm") {
+  function start(kind: "location" | "places" | "quote" | "confirm") {
     if (inFlight.current) return null;
     const work = { kind, controller: new AbortController() };
     inFlight.current = work;
@@ -79,7 +73,7 @@ export default function RideScreen() {
     const changeAccount = (id: string | null) => {
       if (cancelled) return;
       if (account.current !== undefined && account.current !== id) {
-        invalidate(); setPickup(""); setDropoff(""); setHere(null); setOptions([]); setError(null);
+        invalidate(); setPickup(""); setDropoff(""); setHere(null); setDestination(null); setOptions([]); setError(null);
       }
       account.current = id;
       setIdentityReady(true);
@@ -118,7 +112,7 @@ export default function RideScreen() {
     const timer = setTimeout(() => {
       if (inFlight.current?.kind === "confirm") return;
       seen.current = suggested;
-      invalidate(); setOptions([]); setHere(null); setError(null);
+      invalidate(); setOptions([]); setHere(null); setDestination(null); setError(null);
       if (typeof params.pickup === "string" && params.pickup.trim()) setPickup(params.pickup.slice(0, 200));
       if (typeof params.destination === "string" && params.destination.trim()) setDropoff(params.destination.slice(0, 200));
     }, 0);
@@ -129,24 +123,34 @@ export default function RideScreen() {
     if (inFlight.current?.kind === "confirm") return;
     invalidate(); setOptions([]); setError(null);
     if (field === "pickup") { setPickup(value); setHere(null); }
-    else setDropoff(value);
+    else { setDropoff(value); setDestination(null); }
   }
 
-  /**
-   * Addresses become coordinates on the device, because the fare is priced
-   * from a real road route and a route needs points rather than words.
-   */
-  async function coordsFor(address: string) {
-    if (here && here.address === address) return here;
-    const [hit] = await Location.geocodeAsync(localised(address));
-    if (!hit) throw new Error(`Could not find "${address}". Try a more specific address.`);
-    return { address, lat: hit.latitude, lng: hit.longitude };
+  async function findPlaces(field: Field) {
+    const work = start("places");
+    if (!work) return;
+    setLoading(true); setError(null); setMatches(null);
+    try {
+      const places = await searchRidePlaces(field === "pickup" ? pickup : dropoff, work.signal);
+      if (!work.current()) return;
+      if (places.length) setMatches({ field, places });
+      else setError("No matching address. Try a street or landmark and town.");
+    } catch (e) {
+      if (work.current()) setError(e instanceof Error ? e.message : "Address search unavailable.");
+    } finally { work.finish(); }
+  }
+
+  function selectPlace(field: Field, place: RidePlace) {
+    if (inFlight.current || matches?.field !== field) return;
+    invalidate(); setOptions([]); setError(null);
+    if (field === "pickup") { setHere(place); setPickup(place.address); }
+    else { setDestination(place); setDropoff(place.address); }
   }
 
   /** Fill the pickup from the phone's own position, as an address a driver can read. */
   async function locateMe() {
     const work = start("location"); if (!work) return;
-    setLocating(true);
+    setLocating(true); setMatches(null);
     setError(null);
     setQuote(null);
     try {
@@ -178,20 +182,14 @@ export default function RideScreen() {
   }
 
   async function getQuote() {
+    if (!here || !destination) return;
     const work = start("quote"); if (!work) return;
     setLoading(true);
     setError(null);
     setQuote(null);
     setApproved(false);
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (!work.current()) return;
-      if (!permission.granted) {
-        throw new Error("Location permission is needed to work out the fare for this trip.");
-      }
-      const [from, to] = await Promise.all([coordsFor(pickup), coordsFor(dropoff)]);
-      if (!work.current()) return;
-      const priced = await quoteRide({ pickup: from, dropoff: to, productId: product }, work.signal);
+      const priced = await quoteRide({ pickup: here, dropoff: destination, productId: product }, work.signal);
       if (!work.current()) return;
       setQuote(priced); setOptions(priced.options); setNow(Date.now());
     } catch (e) {
@@ -227,7 +225,10 @@ export default function RideScreen() {
     }
   }
 
-  const ready = identityReady && !loading && !locating && Boolean(pickup.trim()) && Boolean(dropoff.trim());
+  const missingPoint: Field | null = !here ? "pickup" : !destination ? "dropoff" : null;
+  const query = missingPoint === "pickup" ? pickup : dropoff;
+  const ready = identityReady && !loading && !locating && (!missingPoint || query.trim().length >= 3);
+  const findLabel = missingPoint === "pickup" ? "Find pickup" : "Find destination";
   const expired = Boolean(quote && quote.expiresAt <= now);
   const canConfirm = Boolean(quote && !expired && quote.availableDrivers > 0);
   const enabled = ready && (!canConfirm || approved);
@@ -307,16 +308,28 @@ export default function RideScreen() {
         </View>
       ) : null}
 
+      {matches && (
+        <View style={styles.products}>
+          <Text style={styles.label}>Choose your {matches.field === "pickup" ? "pickup" : "destination"}</Text>
+          {matches.places.map(place => (
+            <Pressable key={place.id} accessibilityRole="button" style={styles.product}
+              onPress={() => selectPlace(matches.field, place)}>
+              <Text style={styles.productName}>{place.address}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
       <Pressable
         style={[styles.btn, !enabled && styles.btnDisabled]}
-        onPress={() => void (canConfirm ? book() : getQuote())}
+        onPress={() => void (missingPoint ? findPlaces(missingPoint) : canConfirm ? book() : getQuote())}
         disabled={!enabled}
         accessibilityRole="button"
       >
         {loading ? (
           <ActivityIndicator color={colors.onPrimary} />
         ) : (
-          <Text style={styles.btnText}>{canConfirm ? "Confirm ride" : quote ? "Refresh fare" : "Get a fare"}</Text>
+          <Text style={styles.btnText}>{missingPoint ? findLabel : canConfirm ? "Confirm ride" : quote ? "Refresh fare" : "Get a fare"}</Text>
         )}
       </Pressable>
 
