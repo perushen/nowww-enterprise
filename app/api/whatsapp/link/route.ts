@@ -1,3 +1,4 @@
+import { publicWhatsAppNumber } from "@/lib/messaging/whatsapp-business-number";
 import { jsonError, jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { observed } from "@/lib/observed-route";
@@ -31,7 +32,7 @@ const _post = async (req: Request) => {
   if (limited) return limited;
   const issued = await issueLinkCode(identity.userId);
   // The business number is public -- it is the number customers message.
-  const business = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/[^\d]/g, "");
+  const business = await publicWhatsAppNumber();
   return jsonOk({
     message: issued.message,
     expiresAt: issued.expiresAt,
