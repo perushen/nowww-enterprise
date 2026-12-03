@@ -8,6 +8,7 @@ export type NoahConstraints = {
 
 const AMOUNT = "(?:\\d{1,3}(?:[ ,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)";
 const BUDGET = new RegExp(`\\b(under|below|less than|at most|up to|no more than|budget(?: is| of)?|maximum(?: of)?)\\s*(?:R|ZAR\\s*)?\\s*(${AMOUNT})(?!\\d|[.,]\\d)`, "gi");
+const RAND_CORRECTION = new RegExp(`\\b((?:R|ZAR)\\s*${AMOUNT})(?!\\d|[.,]\\d)\\s*,?\\s+not\\s+(?:R|ZAR)\\s*${AMOUNT}(?!\\d|[.,]\\d)`, "gi");
 const RAND_AMOUNT = new RegExp(`\\b(R|ZAR)\\s*(${AMOUNT})(?!\\d|[.,]\\d)`, "gi");
 // Kosher certification is not supported by this catalogue evidence schema.
 // Never silently convert that request into an unrestricted product selection.
@@ -30,9 +31,9 @@ function randCents(value: string): number | null {
 }
 
 export function readNoahConstraints(message: string): NoahConstraints {
-  // A transcription correction names the positive amount first; the rejected
+  // A correction may name the positive amount first; the rejected
   // amount is never a later spending instruction.
-  message = message.replace(/\b(i said\s+(?:R|ZAR)\s*[\d., ]+)\s*,?\s+not\s+(?:R|ZAR)\s*[\d., ]+/gi, "$1");
+  message = message.replace(RAND_CORRECTION, "$1");
   const result: NoahConstraints = {};
   const dietary: NonNullable<NoahConstraints["dietary"]> = {};
   if (/\bhal+a+l\b/i.test(message)) dietary.halal = true;
