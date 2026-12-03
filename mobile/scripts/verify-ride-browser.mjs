@@ -39,7 +39,10 @@ export async function getCurrentPositionAsync() {
   if (f.holdLocation) await new Promise(resolve => { f.releaseLocation = resolve; });
   return { coords: { latitude: -30.21, longitude: 30.8 } };
 }
-export async function reverseGeocodeAsync() { return [{ streetNumber: "1", street: "Synthetic Road", city: "Synthetic Town" }]; }
+export async function reverseGeocodeAsync() {
+  if (f.holdReverseGeocode) await new Promise(resolve => { f.releaseReverseGeocode = resolve; });
+  return [{ streetNumber: "1", street: "Synthetic Road", city: "Synthetic Town" }];
+}
 export async function request(path, init) {
   if (path.startsWith("/api/ride/places?")) {
     const query = new URL(path, "https://fixture.invalid").searchParams.get("query");
@@ -180,6 +183,24 @@ const cases = [
     assert.equal(await page.getByText("Your fare", { exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => window.fixture.quotes[0].aborted), true);
   }],
+  ...[["GPS fix", "holdLocation", "releaseLocation"], ["address lookup", "holdReverseGeocode", "releaseReverseGeocode"]]
+    .map(([stage, hold, release]) => [`stalled ${stage} restores manual pickup without losing typed fields`, async page => {
+      await typeRoute(page);
+      await page.evaluate(key => { window.fixture[key] = true; }, hold);
+      await page.getByRole("button", { name: "Use my location as the pickup" }).click();
+      await page.waitForFunction(key => Boolean(window.fixture[key]), release);
+      assert.equal(await page.getByRole("button", { name: "Find pickup", exact: true }).isDisabled(), true);
+      await page.clock.runFor(15001);
+      await page.getByRole("alert").filter({ hasText: "Type your pickup instead." }).waitFor();
+      assert.equal(await page.getByRole("textbox", { name: "Pickup", exact: true }).inputValue(), "Synthetic pickup");
+      assert.equal(await page.getByRole("textbox", { name: "Dropoff", exact: true }).inputValue(), "Synthetic destination");
+      await chooseAddress(page, "pickup", "Synthetic pickup");
+      await chooseAddress(page, "dropoff", "Synthetic destination");
+      await page.evaluate(key => window.fixture[key](), release);
+      await page.getByRole("button", { name: "Get a fare", exact: true }).click();
+      await page.getByText("Your fare", { exact: true }).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.fixture.quotes.map(q => [q.input.pickup.address, q.input.dropoff.address])), [["Synthetic pickup", "Synthetic destination"]]);
+    }, async page => { await page.clock.install(); }]),
   ["slow location cannot replace a typed pickup", async page => {
     await page.evaluate(() => { window.fixture.holdLocation = true; });
     await page.getByRole("button", { name: "Use my location as the pickup", exact: true }).click();

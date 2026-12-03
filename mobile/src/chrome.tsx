@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Image, Pressable, Text, View, StyleSheet } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { Link } from "expo-router";
 import { colors, fonts, material } from "./theme";
@@ -54,7 +55,7 @@ export function Tile({ children, size = 35, radius = 12, active = false }: { chi
 /** The site's floating header: wordmark left, actions right, in a rounded bar. */
 export function AppHeader({ title, right }: { title?: string; right?: ReactNode }) {
   return (
-    <View style={styles.headerWrap}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.headerWrap}>
       <View style={styles.header}>
         {title ? <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text> : <Logo height={30} />}
         <View style={styles.headerActions}>
@@ -73,7 +74,7 @@ export function AppHeader({ title, right }: { title?: string; right?: ReactNode 
           </Link>
         </View>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
