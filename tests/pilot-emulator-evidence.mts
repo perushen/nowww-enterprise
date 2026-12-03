@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { screenReady, palettePixels, nativeCrash, readWindow, screenObservation } from "../mobile/scripts/verify-pilot-emulator.mjs";
+import { screenReady, palettePixels, nativeCrash, readWindow, screenObservation, verifyRidePickupAction } from "../mobile/scripts/verify-pilot-emulator.mjs";
 import { authReason } from "../scripts/report-scheduler-response.mjs";
 
 const pilot = "co.za.nowww.app.pilot";
@@ -81,3 +81,34 @@ test("transient UIAutomator errors cannot reuse or read an old snapshot", async 
   }
 });
 
+
+test("ride pickup action requires a newly revealed pilot node on a compact screen", async () => {
+  const top = hierarchy(node("Pickup"), node("Dropoff"), node("Choose a ride"));
+  const expected = ["Pickup", "Dropoff", "Choose a ride", "Find pickup"];
+  assert.equal(screenObservation(top, expected).matched, 3);
+  const calls: string[][] = [];
+  await verifyRidePickupAction(top, { width: 1080, height: 1920 }, async (args: string[]) => {
+    calls.push(args);
+    return args[1] === "cat" ? hierarchy(node("Find pickup")) : "";
+  }, async () => assert.fail("the fresh post-scroll snapshot should satisfy the CTA"));
+  assert.deepEqual(calls[0], ["shell", "input", "swipe", "540", "1478", "540", "595", "350"]);
+  assert.deepEqual(calls.slice(1).map(args => args[1]), ["rm", "uiautomator", "cat"]);
+});
+
+test("ride capture does not scroll if the manual action is already visible", async () => {
+  await verifyRidePickupAction(hierarchy(node("Find pickup")), { width: 1080, height: 1920 },
+    async () => assert.fail("unexpected gesture"), async () => assert.fail("unexpected second assertion"));
+});
+
+test("ride capture fails closed when two scrolls never expose the pilot action", async () => {
+  let gestures = 0;
+  await assert.rejects(verifyRidePickupAction(hierarchy(node("Pickup")), { width: 1080, height: 1920 },
+    async (args: string[]) => {
+      if (args[1] === "input") gestures++;
+      return args[1] === "cat" ? hierarchy(node("Find pickup", "com.android.launcher3")) : "";
+    }, async (required: string[]) => {
+      assert.deepEqual(required, ["Find pickup"]);
+      throw new Error("Expected anonymous screen did not render");
+    }), /Expected anonymous screen did not render/);
+  assert.equal(gestures, 2);
+});

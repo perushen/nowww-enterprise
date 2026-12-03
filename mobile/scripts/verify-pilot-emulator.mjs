@@ -67,6 +67,25 @@ export function screenReady(xml, required) {
   return screenObservation(xml, required).state === "ready";
 }
 
+// UIAutomator only describes nodes exposed in its current viewport. On the
+// compact pilot phone the ride products can push the manual action below it.
+export async function verifyRidePickupAction(initialXml, { width, height }, command, waitFor) {
+  const required = ["Find pickup"];
+  if (screenReady(initialXml, required)) return;
+  assert.ok(Number.isSafeInteger(width) && Number.isSafeInteger(height) && width > 100 && height > 100,
+    "Expected usable emulator dimensions from the verified screenshot");
+  const x = String(Math.round(width * .5));
+  const fromY = String(Math.round(height * .77));
+  const toY = String(Math.round(height * .31));
+  // The action is inspected, never pressed: this remains a signed-out smoke.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await command(["shell", "input", "swipe", x, fromY, x, toY, "350"]);
+    if (screenReady(await readWindow(command), required)) return;
+  }
+  // Preserve the strict package-scoped assertion and phase diagnostics.
+  await waitFor(required);
+}
+
 export function palettePixels(data, channels, scheme) {
   assert.ok(Object.hasOwn(palettes, scheme), "Unknown theme");
   const expected = palettes[scheme];
@@ -138,13 +157,17 @@ export async function main() {
       ["account", ["Sign in", "Email", "Password"]],
       ["merchant", ["Sign in to see your shop"]],
       ["driver", ["General sign in"]],
-      ["ride", ["Pickup", "Dropoff", "Choose a ride", "Find pickup"]],
+      ["ride", ["Pickup", "Dropoff", "Choose a ride"]],
     ];
     for (const [route, labels] of routes) {
       stage = `${route}_${scheme}`;
       await command(["shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", `nowww-pilot://${route}`, packageId]);
       const xml = await waitFor(labels);
       assert.equal(xml.includes("This build has no Supabase keys"), false, "Public sign-in bindings must be available");
+      if (route === "ride") {
+        stage = `ride_pickup_action_${scheme}`;
+        await verifyRidePickupAction(xml, info, command, waitFor);
+      }
     }
     // A deliberately nonexistent reference, with no session or fixture write:
     // the native screen must demand authorization before looking up the order.
