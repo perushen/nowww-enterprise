@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -104,7 +104,6 @@ export default function TrackPage() {
   const [cancelling, setCancelling] = useState(false);
   const [otpBusy, setOtpBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const lastStatus = useRef("");
   const [updated, setUpdated] = useState("");
   /**
    * True while polls are failing to reach the server at all. The last booking
@@ -113,7 +112,6 @@ export default function TrackPage() {
    * the whole order and tell the customer to sign in with another account.
    */
   const [offline, setOffline] = useState(false);
-  const [outsideBanner, setOutsideBanner] = useState(false);
   const ended = booking ? ["COMPLETED", "CANCELLED"].includes(booking.status) : false;
 
   useEffect(() => {
@@ -137,8 +135,6 @@ export default function TrackPage() {
         if (!res.ok) throw new Error(data.error || "Not found");
         if (!cancelled) {
           const b = data.booking as Booking;
-          if (lastStatus.current && lastStatus.current !== "ARRIVED" && b.status === "ARRIVED") setOutsideBanner(true);
-          lastStatus.current = b.status;
           setBooking(b); setError(null); setUpdated(new Date().toLocaleTimeString("en-ZA", {hour:"2-digit",minute:"2-digit"}));
         }
       } catch {
@@ -333,10 +329,10 @@ export default function TrackPage() {
 
         {booking && (
           <div className="space-y-5">
-            {!isCollection && (isOutside || outsideBanner) && (
-              <div className="rounded-2xl border border-violet-400/40 bg-violet-500/15 px-4 py-3 text-sm text-violet-100">
+            {isOutside && (
+              <div role="status" className="rounded-2xl border border-violet-400/40 bg-violet-500/15 px-4 py-3 text-sm text-foreground">
                 <p className="font-semibold">General is outside</p>
-                <p className="mt-1 text-violet-200/80">
+                <p className="mt-1">
                   Your General marked arrival. Share your code only when
                   you meet them face-to-face.
                 </p>
