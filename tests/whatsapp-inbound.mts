@@ -155,6 +155,12 @@ test("a shared location pin is read, because it is the fastest answer to 'where 
   assert.equal(pin({ latitude: 0, longitude: 0 }).length, 0, "a zero pin (a failed fix) was taken as a place");
   assert.equal(pin({ latitude: 200, longitude: 31 }).length, 0, "an impossible latitude was accepted");
   assert.equal(pin({ latitude: "x", longitude: 31 }).length, 0);
+  for (const missing of [null, undefined, "", "  ", false, true, [], [30], {}]) {
+    assert.equal(pin({ latitude: missing, longitude: 31 }).length, 0);
+    assert.equal(pin({ latitude: -30, longitude: missing }).length, 0);
+  }
+  assert.equal(pin({ latitude: "0", longitude: "31.012" })[0].location?.lat, 0);
+  assert.equal(pin({ latitude: -30.2, longitude: 0 })[0].location?.lng, 0);
 });
 
 test("a voice note, photo, video or document is kept and marked, so the sender is not met with silence", () => {

@@ -20,6 +20,8 @@ export function AddressSearch({label,value,onChange,onSelect,placeholder,searchO
  const id=useId(),selected=useRef("");
  /** Tried once per mount, whatever the answer was. */
  const autoTried=useRef(false);
+ const field = useRef<HTMLInputElement>(null);
+ const locationRevision = useRef(0);
  const [suggestions,setSuggestions]=useState<Suggestion[]>([]),[focused,setFocused]=useState(false),[active,setActive]=useState(-1),[status,setStatus]=useState("");
  const [locating,setLocating]=useState(false);
  /**
@@ -29,18 +31,33 @@ export function AddressSearch({label,value,onChange,onSelect,placeholder,searchO
   * a ride pickup, a merchant pinning their own door. A ride DESTINATION turns
   * it off, because where you are standing is where you are leaving from.
   */
+ function cancelLocation() {
+   locationRevision.current++;
+   setLocating(false);
+ }
+
  async function pinCurrentLocation(){
+   const revision = ++locationRevision.current;
+   const initialValue = field.current?.value;
+   const current = () => revision === locationRevision.current && field.current !== null &&
+     field.current.value === initialValue && !field.current.matches(":disabled");
    setLocating(true);setStatus("Asking your device for its location…");setSuggestions([]);
    try{
      const found=await locateDevice();
+     if (!current()) return;
      selected.current=found.address;onChange(found.address);onSelect?.({address:found.address,lat:found.lat,lng:found.lng});
      // Said plainly: a two kilometre fix will send a driver to the wrong street.
      setStatus(found.accuracy&&found.accuracy>COARSE_FIX_METRES
        ? "Located to within about "+Math.round(found.accuracy)+"m, which may not be your door. Check the address and edit it if needed."
        : "Using your current location. Edit the address if this is not the right spot.");
    }catch(e){
-     setStatus(e instanceof LocateError?e.message:locateMessage("unavailable"));
-   }finally{setLocating(false);}
+     if (current()) setStatus(e instanceof LocateError?e.message:locateMessage("unavailable"));
+   }finally{
+     if (revision === locationRevision.current && field.current) {
+       setLocating(false);
+       if (field.current.value !== initialValue && selected.current !== field.current.value) setStatus("");
+     }
+   }
  }
 
 
@@ -77,10 +94,12 @@ export function AddressSearch({label,value,onChange,onSelect,placeholder,searchO
    if(!autoLocate||!allowCurrentLocation||autoTried.current)return;
    if(value.trim()||selected.current||locating)return;
    autoTried.current=true;
+   const revision = locationRevision.current;
    void (async()=>{
      try{
        const permission=await navigator.permissions?.query({name:"geolocation" as PermissionName});
-       if(permission?.state!=="granted")return;
+       if(permission?.state!=="granted" || revision !== locationRevision.current ||
+          !field.current || field.current.value.trim() || field.current.matches(":disabled")) return;
      }catch{return;/* Permissions unsupported: leave it to the press. */}
      await pinCurrentLocation();
    })();
@@ -107,9 +126,9 @@ export function AddressSearch({label,value,onChange,onSelect,placeholder,searchO
    return()=>{clearTimeout(timer);controller.abort();};
  },[value,focused,searchOnLoad,locating]);
 
- function choose(s:Suggestion){selected.current=s.place_name;onChange(s.place_name);onSelect?.({address:s.place_name,lng:s.center[0],lat:s.center[1]});setSuggestions([]);setActive(-1);setStatus("");}
+ function choose(s:Suggestion){cancelLocation();selected.current=s.place_name;onChange(s.place_name);onSelect?.({address:s.place_name,lng:s.center[0],lat:s.center[1]});setSuggestions([]);setActive(-1);setStatus("");}
  const visible=suggestions.length>0;
- return <div className="relative space-y-2 text-sm"><div className="flex items-center justify-between gap-3"><label htmlFor={id} className="block text-muted">{label}</label>{allowCurrentLocation&&<button type="button" className="location-chip" onClick={()=>void pinCurrentLocation()} disabled={locating}><Crosshair size={13} aria-hidden />{locating?"Locating…":"Use my location"}</button>}</div><input id={id} className="input-field" value={value} placeholder={placeholder} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={visible} aria-controls={id+"-options"} aria-activedescendant={active>=0?id+"-option-"+active:undefined} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onChange={e=>{selected.current="";setSuggestions([]);setActive(-1);setStatus("");onChange(e.target.value);}} onKeyDown={e=>{if(e.key==="Escape"){setSuggestions([]);setActive(-1);}if(visible&&e.key==="ArrowDown"){e.preventDefault();setActive(a=>(a+1)%suggestions.length);}if(visible&&e.key==="ArrowUp"){e.preventDefault();setActive(a=>(a-1+suggestions.length)%suggestions.length);}if(visible&&active>=0&&e.key==="Enter"){e.preventDefault();choose(suggestions[active]);}}}/>
+ return <div className="relative space-y-2 text-sm"><div className="flex items-center justify-between gap-3"><label htmlFor={id} className="block text-muted">{label}</label>{allowCurrentLocation&&<button type="button" className="location-chip" onClick={()=>void pinCurrentLocation()} disabled={locating}><Crosshair size={13} aria-hidden />{locating?"Locating…":"Use my location"}</button>}</div><input ref={field} id={id} className="input-field" value={value} placeholder={placeholder} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={visible} aria-controls={id+"-options"} aria-activedescendant={active>=0?id+"-option-"+active:undefined} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onChange={e=>{cancelLocation();selected.current="";setSuggestions([]);setActive(-1);setStatus("");onChange(e.target.value);}} onKeyDown={e=>{if(e.key==="Escape"){setSuggestions([]);setActive(-1);}if(visible&&e.key==="ArrowDown"){e.preventDefault();setActive(a=>(a+1)%suggestions.length);}if(visible&&e.key==="ArrowUp"){e.preventDefault();setActive(a=>(a-1+suggestions.length)%suggestions.length);}if(visible&&active>=0&&e.key==="Enter"){e.preventDefault();choose(suggestions[active]);}}}/>
  {visible&&<ul id={id+"-options"} role="listbox" aria-label={label+" matches"} className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-foreground/15 bg-bg p-1 shadow-xl">{suggestions.map((s,i)=><li key={s.id} id={id+"-option-"+i} role="option" aria-selected={active===i}><button type="button" className="w-full rounded-lg px-3 py-3 text-left hover:bg-primary/10" onMouseDown={e=>e.preventDefault()} onClick={()=>choose(s)}>{s.place_name}</button></li>)}</ul>}
  {status&&<p role="status" className="text-xs text-muted">{status}</p>}{!isMapboxConfigured()&&!status&&<p className="text-xs text-muted">Address suggestions are currently unavailable.</p>}
  </div>;

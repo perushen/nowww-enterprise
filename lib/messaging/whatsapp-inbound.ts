@@ -93,6 +93,14 @@ function record(value: unknown): Record<string, unknown> | null {
     ? value as Record<string, unknown> : null;
 }
 
+// Some integrations serialize coordinates as strings. Empty values are missing
+// data, while numeric zero is valid on the equator or prime meridian.
+function coordinate(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim()) return Number(value);
+  return NaN;
+}
+
 /** Parse only messages for this deployment's number, even when an app owns several. */
 function messageChanges(payload: unknown, routing?: WhatsAppRouting): Array<Record<string, unknown>> {
   const body = record(payload);
@@ -142,8 +150,8 @@ export function readInboundMessages(payload: unknown, routing?: WhatsAppRouting)
           (typeof message.interactive?.button_reply?.title === "string" && message.interactive.button_reply.title) ||
           (typeof message.interactive?.list_reply?.title === "string" && message.interactive.list_reply.title) ||
           "";
-        const lat = Number(message.location?.latitude);
-        const lng = Number(message.location?.longitude);
+        const lat = coordinate(message.location?.latitude);
+        const lng = coordinate(message.location?.longitude);
         const location = message.type === "location" && Number.isFinite(lat) && Number.isFinite(lng) &&
           Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0)
           ? {

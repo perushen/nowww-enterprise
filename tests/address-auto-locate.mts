@@ -24,6 +24,7 @@ type Run = {
   queried: number;
   changed: string[];
   selected: Array<{ address: string; lat: number; lng: number }>;
+  input: { value: string; matches: () => boolean };
   runEffects: () => void;
 };
 
@@ -32,7 +33,8 @@ function mount(
   permission: "granted" | "prompt" | "denied" | "throws",
 ): Run {
   const effects: Array<() => unknown> = [];
-  const run: Run = { located: 0, queried: 0, changed: [], selected: [], runEffects: () => effects.forEach((e) => e()) };
+  const input = { value: String(props.value ?? ""), matches: () => false };
+  const run: Run = { input, located: 0, queried: 0, changed: [], selected: [], runEffects: () => effects.forEach((e) => e()) };
 
   const output = { exports: {} as { AddressSearch: (props: object) => void } };
   const sandbox = {
@@ -57,7 +59,14 @@ function mount(
         useState: (initial: unknown) => [initial, () => {}],
         useEffect: (fn: () => unknown) => effects.push(fn),
       };
-      if (name === "react/jsx-runtime") return { jsx: () => null, jsxs: () => null, Fragment: null };
+      if (name === "react/jsx-runtime") {
+        // Attach the input ref before flushing effects, as a DOM mount does.
+        const render = (tag: unknown, attributes: { ref?: { current: unknown } }) => {
+          if (tag === "input" && attributes.ref) attributes.ref.current = input;
+          return null;
+        };
+        return { jsx: render, jsxs: render, Fragment: null };
+      }
       if (name === "lucide-react") return { Crosshair: () => null };
       if (name.includes("geolocate")) return {
         COARSE_FIX_METRES: 200,
@@ -158,4 +167,14 @@ test("it is tried once, however often the effect re-runs", async () => {
   await settle();
   assert.equal(run.located, 1, `the device was read ${run.located} times`);
   assert.equal(run.queried, 1);
+});
+
+test("an address restored while permission is pending wins over automatic GPS", async () => {
+  const run = mount({ autoLocate: true }, "granted");
+  run.runEffects();
+  run.input.value = "Restored pickup";
+  await settle();
+  assert.equal(run.queried, 1);
+  assert.equal(run.located, 0);
+  assert.deepEqual(run.changed, []);
 });
