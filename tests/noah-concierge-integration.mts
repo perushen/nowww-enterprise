@@ -8,7 +8,7 @@ delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 let reads = 0;
 const branch = (id: string, address: unknown, proposalOnly = true) => ({ id, businessName: "Synthetic pilot branch", proposalOnly, approvalStatus: "APPROVED", user: { address }, products: [{ priceConfirmed: false }] });
-Object.assign(globalThis, { prisma: { vendor: { findMany: async (args: { select: Record<string, unknown>; where: { approvalStatus: string } }) => {
+Object.assign(globalThis, { prisma: { product: { findMany: async () => [] }, vendor: { findMany: async (args: { select: Record<string, unknown>; where: { approvalStatus: string } }) => {
   reads++;
   assert.equal(args.where.approvalStatus, "APPROVED");
   assert.deepEqual(args.select.user, { select: { address: true } });
@@ -74,4 +74,18 @@ test("byte bound applies to declared and chunked bodies before JSON parsing", as
   const streamed = new Request("https://nowww.invalid", { method: "POST", body: JSON.stringify({ message: "Hello", history: ["x".repeat(NOAH_REQUEST_BYTES)] }) });
   await assert.rejects(readNoahRequest(streamed), (error: unknown) => error instanceof NoahRequestError && error.status === 413);
   assert.equal((await POST(request([]))).status, 400);
+});
+
+test("declining transport keeps the curry plan without a new ride draft", async () => {
+  const history = ["Plan chicken curry for 33 in Umkomaas and a ride to Scottburgh."];
+  const active = await answerFromCatalogue({ message: history[0], history: [] });
+  assert.ok(active.actions.some(action => action.type === "RIDE" && action.createBooking === false));
+  const corrected = await answerFromCatalogue({
+    message: "Keep chicken curry for 33 in Umkomaas, but no ride please.",
+    history,
+  });
+  assert.equal(corrected.plan?.people, 33);
+  assert.equal(corrected.bookingId, null);
+  assert.ok(!corrected.actions.some(action => action.type === "RIDE"));
+  assert.ok(!corrected.taskState.draftActions.some(action => action.kind === "ride"));
 });

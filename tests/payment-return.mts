@@ -50,7 +50,7 @@ test("paid and pending are read from each route's own shape", async () => {
     await checkPayment(demo, json({ booking: { id: "b2", paymentStatus: "PAID", aiAgentLog: { testMode: true } } })),
     { status: "paid", id: "b2", testMode: true });
   // A booking route answer is never mistaken for a provider one, or vice versa.
-  assert.equal((await checkPayment(demo, json({ paymentStatus: "paid" }))).status, "pending");
+  assert.equal((await checkPayment(demo, json({ paymentStatus: "paid" }))).status, "unverified");
 });
 
 test("each return lands on the check for its provider, with the reference escaped", () => {
@@ -90,8 +90,8 @@ test("a payment the provider says failed is 'failed', not left pending", async (
   const demo = returnParams(new URLSearchParams("booking_id=b2&demo=1&provider=demo"));
   assert.equal((await checkPayment(demo, json({ booking: { id: "b2", paymentStatus: "FAILED" } }))).status, "failed");
   // Only a provider answer in the provider's shape counts.
-  assert.equal((await checkPayment(demo, json({ paymentStatus: "failed" }))).status, "pending");
-  assert.equal((await checkPayment(paystack, json({ booking: { paymentStatus: "FAILED" } }))).status, "pending");
+  assert.equal((await checkPayment(demo, json({ paymentStatus: "failed" }))).status, "unverified");
+  assert.equal((await checkPayment(paystack, json({ booking: { paymentStatus: "FAILED" } }))).status, "unverified");
 });
 
 test("the failed page says so plainly and offers to pay again on the order", async () => {
@@ -125,4 +125,17 @@ test("a checkout return for a cancelled booking never asks the customer to pay a
   assert.match(page, /cancelled: "Do not pay again/);
   assert.match(page, /result.status === "cancelled" && result.paymentObserved[\s\S]*?Check your order for refund updates/);
   assert.match(page, /status === "failed" && id \?/);
+});
+
+test("a successful HTTP response does not imply that a payment is pending", async () => {
+  const stripe = returnParams(new URLSearchParams("session_id=cs_1&provider=stripe"));
+  const booking = returnParams(new URLSearchParams("booking_id=b1"));
+  for (const body of [{}, [], { error: "unknown" }, { paymentStatus: "future_state" }]) {
+    for (const params of [paystack, stripe, booking]) {
+      assert.deepEqual(await checkPayment(params, json(body)), { status: "unverified" });
+    }
+  }
+  assert.deepEqual(await checkPayment(paystack, json({ paymentStatus: "unpaid" })), { status: "unverified" });
+  assert.equal((await checkPayment(stripe, json({ bookingId: "b1", paymentStatus: "unpaid" }))).status, "pending");
+  assert.equal((await checkPayment(booking, json({ booking: { id: "b1", paymentStatus: "PENDING" } }))).status, "pending");
 });
