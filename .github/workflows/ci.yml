@@ -287,6 +287,12 @@ jobs:
           CI: "1"
           EXPO_NO_TELEMETRY: "1"
           EXPO_PUBLIC_API_URL: "http://127.0.0.1:59999"
+      - name: Compile iOS with Metro and Hermes
+        run: npx expo export --platform ios --output-dir /tmp/native-ios-export
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_API_URL: "http://127.0.0.1:59999"
       # Typecheck passed for months while the app could not start at all:
       # tsc reads types, and what was broken was a package resolution Metro
       # only discovers when it bundles. A bundle proves the app can start; the
