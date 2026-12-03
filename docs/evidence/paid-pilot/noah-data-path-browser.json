@@ -1,0 +1,1140 @@
+{
+  "complete": true,
+  "startedAt": "2026-10-19T07:02:30.616Z",
+  "finishedAt": "2026-10-19T07:02:38.504Z",
+  "target": "http://127.0.0.1:3031",
+  "database": "nowww_web_20261023",
+  "scope": "actual rendered web UI + actual Next request + actual Prisma/PostgreSQL; synthetic proposal data; no answer spoofing",
+  "mockedBoundaries": [
+    "profile unauthenticated response",
+    "notification shell responses",
+    "all other unconfigured APIs blocked"
+  ],
+  "externalBrowserRequestsBlocked": true,
+  "publicResearchProvider": "disabled (verified in each actual response)",
+  "liveProviderVerified": false,
+  "expectedChecks": 2,
+  "sourceManifest": {
+    "app/api/agent/order/route.ts": "36996a5484cfaee93454554f05cb33adc2891c4076c643a7126adc2012819ac3",
+    "lib/noah-answer.ts": "23cd7589b909cb973d97e11db78a5490fbcdc18c6f0617e00d1c452004b29255",
+    "lib/noah/branches.ts": "d71d017ed2827e8444af87e94e3d16968b8691ae1e2af92c8c346f984ee4f7a7",
+    "lib/noah/research.ts": "13ae118e77cfb79feb224c5a42a6d9b58198920d430f06b053842c2a7aa1879f",
+    "lib/noah/opening-hours.ts": "0a79e0d9a044aecd9f19b6badc35645c7a6934ef90650bbdfb3b1303e4307549",
+    "lib/noah/capabilities.ts": "341f1a24a74fbe9f628657368ac05c29b9a9c459c5d81b0ecd3099d83ffff06b",
+    "lib/noah/task-state.ts": "962c18c7bf3e7858f6528963012e33c778ee71d3d91fbf22e2deffea20821e52",
+    "lib/noah/privacy.ts": "1dbae14efbefcff0977a6b1c6885dbb5c0bfa3cacff70b5ace9049e367a77165",
+    "lib/noah-context.ts": "9b181e540f4b26a464522871d037fb64592c5f736c6a191775dff8b58f07a350",
+    "components/agent/agent-order.tsx": "f84787a0f9d77598b046706ec15eac9fffe5a506fff54e5841b9b93ba663dd70",
+    "components/agent/use-noah.ts": "8b6f9718be4fb9774684c6e0a2263b15ed1ae359f43d0c3a0629b62f25e5317a",
+    "components/agent/noah-thread.tsx": "eb4668f5b1456310ad025d7f00c0d3fc553b16c4b174005c10313c5151e01234",
+    "components/agent/noah-response-cards.tsx": "f8b7274b527b02afb4535699dddcd6bd4f80f7819cffb5d8b0f0cfad3e626596",
+    "components/agent/noah-conversation.module.css": "bdb604eb0e45b0702f84169fe5d962f0a11bd9227b42a4ed3587921f6f6df4bb",
+    "scripts/browser-fixtures.mjs": "d75080f56d976ec28c9e5cb4924b7e27a675a7800de1c02ff76e685682c560e8",
+    "scripts/verify-noah-data-path-browser.mjs": "0464f41eb9b8dc92edaf4264df7646520aa002fda19c7d2247911df8789ab805"
+  },
+  "results": [
+    {
+      "test": "actual UI → Next order route → persisted Prisma branch; missing location, unknown hours, proposal unavailable and listing handoff",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "test": "actual UI → Next order route → persisted Prisma branch; missing location, unknown hours, proposal unavailable and listing handoff",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    }
+  ],
+  "exchanges": [
+    {
+      "theme": "light",
+      "request": {
+        "message": "What's open now?",
+        "history": [],
+        "conversation": []
+      },
+      "status": 200,
+      "answer": {
+        "reply": "Which town or suburb should I use?",
+        "products": [],
+        "actions": [],
+        "agent": "Noah",
+        "bookingId": null,
+        "bookingIds": [],
+        "bookings": [],
+        "model": "grounded-research",
+        "needsClarification": true,
+        "catalogueAvailable": false,
+        "research": {
+          "kind": "open_now",
+          "cards": [],
+          "sources": [],
+          "providerState": "disabled",
+          "checked": false,
+          "status": "needs_location",
+          "reply": "Which town or suburb should I use?",
+          "question": "Which town or suburb should I use?"
+        },
+        "constraints": {},
+        "taskState": {
+          "version": 1,
+          "revision": 1,
+          "intent": "research",
+          "language": "en",
+          "status": "waiting_input",
+          "summary": "What's open now?",
+          "constraints": {},
+          "location": {},
+          "items": [],
+          "pantry": [],
+          "excludedIngredients": [],
+          "unresolvedInputs": [
+            {
+              "key": "area",
+              "prompt": "Which town or area should I check?"
+            }
+          ],
+          "draftActions": [],
+          "approvals": [],
+          "results": []
+        },
+        "capabilities": [
+          {
+            "id": "answer",
+            "availability": "available",
+            "permission": "plan_only",
+            "requiredInputs": [
+              "question or goal"
+            ],
+            "eligibility": [],
+            "bindings": [
+              "answerFromCatalogue"
+            ],
+            "limits": [
+              "Changing facts require retrieved evidence."
+            ]
+          },
+          {
+            "id": "catalogue",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "product or merchant query"
+            ],
+            "eligibility": [
+              "server-approved merchant",
+              "pilot visibility filter",
+              "available product flag",
+              "supported commerce category"
+            ],
+            "bindings": [
+              "search_catalogue"
+            ],
+            "limits": [
+              "Listings may be pilot proposals.",
+              "Product availability flags do not reserve or count stock.",
+              "No verified branch-hours or dietary-certification fields exist in the catalogue."
+            ]
+          },
+          {
+            "id": "basket_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "real product IDs",
+              "quantities",
+              "one merchant",
+              "destination for delivery"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "fresh catalogue validation",
+              "merchant services match product category",
+              "confirmed prices and non-proposal merchant before checkout",
+              "delivery coverage and pickup validation where applicable"
+            ],
+            "bindings": [
+              "prepare_basket_quote",
+              "/api/agent/quote",
+              "/api/agent/confirm"
+            ],
+            "limits": [
+              "A quote is not an order or payment.",
+              "Checkout requires review of the exact expiring signed quote.",
+              "Multi-merchant checkout is not supported by this basket binding."
+            ]
+          },
+          {
+            "id": "ride_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "validated pickup",
+              "validated destination",
+              "ride tier"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "existing transport and payment mode gates",
+              "configured routing",
+              "service distance limit",
+              "fresh approved driver availability checked by backend"
+            ],
+            "bindings": [
+              "/api/transport/quote",
+              "/api/transport/confirm"
+            ],
+            "limits": [
+              "A fare quote does not book or dispatch a General.",
+              "User reviews and confirms the exact signed quote; payment and authoritative booking state determine the outcome."
+            ]
+          },
+          {
+            "id": "parcel_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "validated pickup",
+              "validated destination"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "existing transport and payment mode gates",
+              "configured routing",
+              "service distance limit",
+              "fresh approved driver availability checked by backend"
+            ],
+            "bindings": [
+              "/api/transport/quote",
+              "/api/transport/confirm"
+            ],
+            "limits": [
+              "A fare quote does not book or dispatch a General.",
+              "User reviews and confirms the exact signed quote; payment and authoritative booking state determine the outcome."
+            ]
+          },
+          {
+            "id": "order_status",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "own booking ID, or recent orders request"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "booking belongs to caller"
+            ],
+            "bindings": [
+              "list_my_orders",
+              "order_status"
+            ],
+            "limits": [
+              "Status comes from the caller's own booking record.",
+              "No handover codes or third-party personal data are exposed."
+            ]
+          },
+          {
+            "id": "support",
+            "availability": "unavailable",
+            "permission": "write_with_confirmation",
+            "requiredInputs": [
+              "supported category",
+              "subject",
+              "problem description",
+              "own booking ID if applicable",
+              "explicit confirmation"
+            ],
+            "eligibility": [
+              "verified USER, VENDOR or DRIVER session",
+              "resource access verified by support backend"
+            ],
+            "bindings": [
+              "open_support_case"
+            ],
+            "limits": [
+              "Opening a support case does not itself cancel, refund or resolve an order.",
+              "No emergency dispatch can be claimed."
+            ]
+          },
+          {
+            "id": "public_research",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "public question",
+              "coarse chosen area for local questions"
+            ],
+            "eligibility": [
+              "existing external-AI authorization and no explicit research opt-out",
+              "existing Vertex authentication and supported model",
+              "no private account details in provider query",
+              "provider search suggestions rendered in an isolated presentation"
+            ],
+            "bindings": [
+              "researchNoah"
+            ],
+            "limits": [
+              "Public listings cannot create a merchant partnership, stock or transactional eligibility.",
+              "Configured model access does not prove Google Search permission or a successful retrieval.",
+              "Retrieved text has no tool permissions.",
+              "Google Search grounding can incur existing-provider usage charges."
+            ]
+          },
+          {
+            "id": "other_services",
+            "availability": "unavailable",
+            "permission": "plan_only",
+            "requiredInputs": [
+              "goal"
+            ],
+            "eligibility": [],
+            "bindings": [],
+            "limits": [
+              "Navigation labels and service enums do not establish a concierge fulfilment workflow.",
+              "Explain or plan unsupported services without claiming a booking."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "theme": "light",
+      "request": {
+        "message": "What's open now in Umkomaas?",
+        "history": [
+          {
+            "role": "user",
+            "content": "What's open now?"
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "What's open now?"
+          },
+          {
+            "role": "assistant",
+            "content": "Which town or suburb should I use?"
+          }
+        ]
+      },
+      "status": 200,
+      "answer": {
+        "reply": "These listings have unverified opening hours, so I can't tell which are open now. Public search is not enabled for this deployment. Tell me a specific branch and I can help you find its official contact or listing. Opening hours do not confirm NOWWW ordering availability.",
+        "products": [],
+        "actions": [],
+        "agent": "Noah",
+        "bookingId": null,
+        "bookingIds": [],
+        "bookings": [],
+        "model": "grounded-research",
+        "needsClarification": false,
+        "catalogueAvailable": false,
+        "research": {
+          "kind": "open_now",
+          "cards": [
+            {
+              "id": "vendor_foodlovers_proposal",
+              "kind": "branch",
+              "title": "Synthetic database proposal branch",
+              "branch": "Synthetic database proposal branch",
+              "area": "Umkomaas",
+              "text": "Hours unknown",
+              "openingHours": {
+                "status": "unknown",
+                "reason": "missing",
+                "localDate": "2026-10-19",
+                "timeZone": "Africa/Johannesburg",
+                "uncertainty": [
+                  "Verified branch hours are unavailable."
+                ]
+              },
+              "orderEligibility": {
+                "status": "unavailable",
+                "reason": "Pilot proposal; ordering is unavailable."
+              },
+              "sourceUrl": null,
+              "retrievedAt": null,
+              "asOf": null,
+              "uncertainty": [
+                "Verified branch hours are unavailable."
+              ],
+              "nextAction": {
+                "label": "View listing",
+                "url": "/merchants/vendor_foodlovers_proposal"
+              }
+            }
+          ],
+          "sources": [],
+          "providerState": "disabled",
+          "checked": false,
+          "status": "partial",
+          "reply": "These listings have unverified opening hours, so I can't tell which are open now. Public search is not enabled for this deployment. Tell me a specific branch and I can help you find its official contact or listing. Opening hours do not confirm NOWWW ordering availability."
+        },
+        "constraints": {},
+        "taskState": {
+          "version": 1,
+          "revision": 1,
+          "intent": "research",
+          "language": "en",
+          "status": "waiting_input",
+          "summary": "What's open now in Umkomaas?",
+          "constraints": {},
+          "location": {
+            "area": "Umkomaas"
+          },
+          "items": [],
+          "pantry": [],
+          "excludedIngredients": [],
+          "unresolvedInputs": [],
+          "draftActions": [],
+          "approvals": [],
+          "results": []
+        },
+        "capabilities": [
+          {
+            "id": "answer",
+            "availability": "available",
+            "permission": "plan_only",
+            "requiredInputs": [
+              "question or goal"
+            ],
+            "eligibility": [],
+            "bindings": [
+              "answerFromCatalogue"
+            ],
+            "limits": [
+              "Changing facts require retrieved evidence."
+            ]
+          },
+          {
+            "id": "catalogue",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "product or merchant query"
+            ],
+            "eligibility": [
+              "server-approved merchant",
+              "pilot visibility filter",
+              "available product flag",
+              "supported commerce category"
+            ],
+            "bindings": [
+              "search_catalogue"
+            ],
+            "limits": [
+              "Listings may be pilot proposals.",
+              "Product availability flags do not reserve or count stock.",
+              "No verified branch-hours or dietary-certification fields exist in the catalogue."
+            ]
+          },
+          {
+            "id": "basket_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "real product IDs",
+              "quantities",
+              "one merchant",
+              "destination for delivery"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "fresh catalogue validation",
+              "merchant services match product category",
+              "confirmed prices and non-proposal merchant before checkout",
+              "delivery coverage and pickup validation where applicable"
+            ],
+            "bindings": [
+              "prepare_basket_quote",
+              "/api/agent/quote",
+              "/api/agent/confirm"
+            ],
+            "limits": [
+              "A quote is not an order or payment.",
+              "Checkout requires review of the exact expiring signed quote.",
+              "Multi-merchant checkout is not supported by this basket binding."
+            ]
+          },
+          {
+            "id": "ride_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "validated pickup",
+              "validated destination",
+              "ride tier"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "existing transport and payment mode gates",
+              "configured routing",
+              "service distance limit",
+              "fresh approved driver availability checked by backend"
+            ],
+            "bindings": [
+              "/api/transport/quote",
+              "/api/transport/confirm"
+            ],
+            "limits": [
+              "A fare quote does not book or dispatch a General.",
+              "User reviews and confirms the exact signed quote; payment and authoritative booking state determine the outcome."
+            ]
+          },
+          {
+            "id": "parcel_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "validated pickup",
+              "validated destination"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "existing transport and payment mode gates",
+              "configured routing",
+              "service distance limit",
+              "fresh approved driver availability checked by backend"
+            ],
+            "bindings": [
+              "/api/transport/quote",
+              "/api/transport/confirm"
+            ],
+            "limits": [
+              "A fare quote does not book or dispatch a General.",
+              "User reviews and confirms the exact signed quote; payment and authoritative booking state determine the outcome."
+            ]
+          },
+          {
+            "id": "order_status",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "own booking ID, or recent orders request"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "booking belongs to caller"
+            ],
+            "bindings": [
+              "list_my_orders",
+              "order_status"
+            ],
+            "limits": [
+              "Status comes from the caller's own booking record.",
+              "No handover codes or third-party personal data are exposed."
+            ]
+          },
+          {
+            "id": "support",
+            "availability": "unavailable",
+            "permission": "write_with_confirmation",
+            "requiredInputs": [
+              "supported category",
+              "subject",
+              "problem description",
+              "own booking ID if applicable",
+              "explicit confirmation"
+            ],
+            "eligibility": [
+              "verified USER, VENDOR or DRIVER session",
+              "resource access verified by support backend"
+            ],
+            "bindings": [
+              "open_support_case"
+            ],
+            "limits": [
+              "Opening a support case does not itself cancel, refund or resolve an order.",
+              "No emergency dispatch can be claimed."
+            ]
+          },
+          {
+            "id": "public_research",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "public question",
+              "coarse chosen area for local questions"
+            ],
+            "eligibility": [
+              "existing external-AI authorization and no explicit research opt-out",
+              "existing Vertex authentication and supported model",
+              "no private account details in provider query",
+              "provider search suggestions rendered in an isolated presentation"
+            ],
+            "bindings": [
+              "researchNoah"
+            ],
+            "limits": [
+              "Public listings cannot create a merchant partnership, stock or transactional eligibility.",
+              "Configured model access does not prove Google Search permission or a successful retrieval.",
+              "Retrieved text has no tool permissions.",
+              "Google Search grounding can incur existing-provider usage charges."
+            ]
+          },
+          {
+            "id": "other_services",
+            "availability": "unavailable",
+            "permission": "plan_only",
+            "requiredInputs": [
+              "goal"
+            ],
+            "eligibility": [],
+            "bindings": [],
+            "limits": [
+              "Navigation labels and service enums do not establish a concierge fulfilment workflow.",
+              "Explain or plan unsupported services without claiming a booking."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "theme": "dark",
+      "request": {
+        "message": "What's open now?",
+        "history": [],
+        "conversation": []
+      },
+      "status": 200,
+      "answer": {
+        "reply": "Which town or suburb should I use?",
+        "products": [],
+        "actions": [],
+        "agent": "Noah",
+        "bookingId": null,
+        "bookingIds": [],
+        "bookings": [],
+        "model": "grounded-research",
+        "needsClarification": true,
+        "catalogueAvailable": false,
+        "research": {
+          "kind": "open_now",
+          "cards": [],
+          "sources": [],
+          "providerState": "disabled",
+          "checked": false,
+          "status": "needs_location",
+          "reply": "Which town or suburb should I use?",
+          "question": "Which town or suburb should I use?"
+        },
+        "constraints": {},
+        "taskState": {
+          "version": 1,
+          "revision": 1,
+          "intent": "research",
+          "language": "en",
+          "status": "waiting_input",
+          "summary": "What's open now?",
+          "constraints": {},
+          "location": {},
+          "items": [],
+          "pantry": [],
+          "excludedIngredients": [],
+          "unresolvedInputs": [
+            {
+              "key": "area",
+              "prompt": "Which town or area should I check?"
+            }
+          ],
+          "draftActions": [],
+          "approvals": [],
+          "results": []
+        },
+        "capabilities": [
+          {
+            "id": "answer",
+            "availability": "available",
+            "permission": "plan_only",
+            "requiredInputs": [
+              "question or goal"
+            ],
+            "eligibility": [],
+            "bindings": [
+              "answerFromCatalogue"
+            ],
+            "limits": [
+              "Changing facts require retrieved evidence."
+            ]
+          },
+          {
+            "id": "catalogue",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "product or merchant query"
+            ],
+            "eligibility": [
+              "server-approved merchant",
+              "pilot visibility filter",
+              "available product flag",
+              "supported commerce category"
+            ],
+            "bindings": [
+              "search_catalogue"
+            ],
+            "limits": [
+              "Listings may be pilot proposals.",
+              "Product availability flags do not reserve or count stock.",
+              "No verified branch-hours or dietary-certification fields exist in the catalogue."
+            ]
+          },
+          {
+            "id": "basket_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "real product IDs",
+              "quantities",
+              "one merchant",
+              "destination for delivery"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "fresh catalogue validation",
+              "merchant services match product category",
+              "confirmed prices and non-proposal merchant before checkout",
+              "delivery coverage and pickup validation where applicable"
+            ],
+            "bindings": [
+              "prepare_basket_quote",
+              "/api/agent/quote",
+              "/api/agent/confirm"
+            ],
+            "limits": [
+              "A quote is not an order or payment.",
+              "Checkout requires review of the exact expiring signed quote.",
+              "Multi-merchant checkout is not supported by this basket binding."
+            ]
+          },
+          {
+            "id": "ride_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "validated pickup",
+              "validated destination",
+              "ride tier"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "existing transport and payment mode gates",
+              "configured routing",
+              "service distance limit",
+              "fresh approved driver availability checked by backend"
+            ],
+            "bindings": [
+              "/api/transport/quote",
+              "/api/transport/confirm"
+            ],
+            "limits": [
+              "A fare quote does not book or dispatch a General.",
+              "User reviews and confirms the exact signed quote; payment and authoritative booking state determine the outcome."
+            ]
+          },
+          {
+            "id": "parcel_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "validated pickup",
+              "validated destination"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "existing transport and payment mode gates",
+              "configured routing",
+              "service distance limit",
+              "fresh approved driver availability checked by backend"
+            ],
+            "bindings": [
+              "/api/transport/quote",
+              "/api/transport/confirm"
+            ],
+            "limits": [
+              "A fare quote does not book or dispatch a General.",
+              "User reviews and confirms the exact signed quote; payment and authoritative booking state determine the outcome."
+            ]
+          },
+          {
+            "id": "order_status",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "own booking ID, or recent orders request"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "booking belongs to caller"
+            ],
+            "bindings": [
+              "list_my_orders",
+              "order_status"
+            ],
+            "limits": [
+              "Status comes from the caller's own booking record.",
+              "No handover codes or third-party personal data are exposed."
+            ]
+          },
+          {
+            "id": "support",
+            "availability": "unavailable",
+            "permission": "write_with_confirmation",
+            "requiredInputs": [
+              "supported category",
+              "subject",
+              "problem description",
+              "own booking ID if applicable",
+              "explicit confirmation"
+            ],
+            "eligibility": [
+              "verified USER, VENDOR or DRIVER session",
+              "resource access verified by support backend"
+            ],
+            "bindings": [
+              "open_support_case"
+            ],
+            "limits": [
+              "Opening a support case does not itself cancel, refund or resolve an order.",
+              "No emergency dispatch can be claimed."
+            ]
+          },
+          {
+            "id": "public_research",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "public question",
+              "coarse chosen area for local questions"
+            ],
+            "eligibility": [
+              "existing external-AI authorization and no explicit research opt-out",
+              "existing Vertex authentication and supported model",
+              "no private account details in provider query",
+              "provider search suggestions rendered in an isolated presentation"
+            ],
+            "bindings": [
+              "researchNoah"
+            ],
+            "limits": [
+              "Public listings cannot create a merchant partnership, stock or transactional eligibility.",
+              "Configured model access does not prove Google Search permission or a successful retrieval.",
+              "Retrieved text has no tool permissions.",
+              "Google Search grounding can incur existing-provider usage charges."
+            ]
+          },
+          {
+            "id": "other_services",
+            "availability": "unavailable",
+            "permission": "plan_only",
+            "requiredInputs": [
+              "goal"
+            ],
+            "eligibility": [],
+            "bindings": [],
+            "limits": [
+              "Navigation labels and service enums do not establish a concierge fulfilment workflow.",
+              "Explain or plan unsupported services without claiming a booking."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "theme": "dark",
+      "request": {
+        "message": "What's open now in Umkomaas?",
+        "history": [
+          {
+            "role": "user",
+            "content": "What's open now?"
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "What's open now?"
+          },
+          {
+            "role": "assistant",
+            "content": "Which town or suburb should I use?"
+          }
+        ]
+      },
+      "status": 200,
+      "answer": {
+        "reply": "These listings have unverified opening hours, so I can't tell which are open now. Public search is not enabled for this deployment. Tell me a specific branch and I can help you find its official contact or listing. Opening hours do not confirm NOWWW ordering availability.",
+        "products": [],
+        "actions": [],
+        "agent": "Noah",
+        "bookingId": null,
+        "bookingIds": [],
+        "bookings": [],
+        "model": "grounded-research",
+        "needsClarification": false,
+        "catalogueAvailable": false,
+        "research": {
+          "kind": "open_now",
+          "cards": [
+            {
+              "id": "vendor_foodlovers_proposal",
+              "kind": "branch",
+              "title": "Synthetic database proposal branch",
+              "branch": "Synthetic database proposal branch",
+              "area": "Umkomaas",
+              "text": "Hours unknown",
+              "openingHours": {
+                "status": "unknown",
+                "reason": "missing",
+                "localDate": "2026-10-19",
+                "timeZone": "Africa/Johannesburg",
+                "uncertainty": [
+                  "Verified branch hours are unavailable."
+                ]
+              },
+              "orderEligibility": {
+                "status": "unavailable",
+                "reason": "Pilot proposal; ordering is unavailable."
+              },
+              "sourceUrl": null,
+              "retrievedAt": null,
+              "asOf": null,
+              "uncertainty": [
+                "Verified branch hours are unavailable."
+              ],
+              "nextAction": {
+                "label": "View listing",
+                "url": "/merchants/vendor_foodlovers_proposal"
+              }
+            }
+          ],
+          "sources": [],
+          "providerState": "disabled",
+          "checked": false,
+          "status": "partial",
+          "reply": "These listings have unverified opening hours, so I can't tell which are open now. Public search is not enabled for this deployment. Tell me a specific branch and I can help you find its official contact or listing. Opening hours do not confirm NOWWW ordering availability."
+        },
+        "constraints": {},
+        "taskState": {
+          "version": 1,
+          "revision": 1,
+          "intent": "research",
+          "language": "en",
+          "status": "waiting_input",
+          "summary": "What's open now in Umkomaas?",
+          "constraints": {},
+          "location": {
+            "area": "Umkomaas"
+          },
+          "items": [],
+          "pantry": [],
+          "excludedIngredients": [],
+          "unresolvedInputs": [],
+          "draftActions": [],
+          "approvals": [],
+          "results": []
+        },
+        "capabilities": [
+          {
+            "id": "answer",
+            "availability": "available",
+            "permission": "plan_only",
+            "requiredInputs": [
+              "question or goal"
+            ],
+            "eligibility": [],
+            "bindings": [
+              "answerFromCatalogue"
+            ],
+            "limits": [
+              "Changing facts require retrieved evidence."
+            ]
+          },
+          {
+            "id": "catalogue",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "product or merchant query"
+            ],
+            "eligibility": [
+              "server-approved merchant",
+              "pilot visibility filter",
+              "available product flag",
+              "supported commerce category"
+            ],
+            "bindings": [
+              "search_catalogue"
+            ],
+            "limits": [
+              "Listings may be pilot proposals.",
+              "Product availability flags do not reserve or count stock.",
+              "No verified branch-hours or dietary-certification fields exist in the catalogue."
+            ]
+          },
+          {
+            "id": "basket_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "real product IDs",
+              "quantities",
+              "one merchant",
+              "destination for delivery"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "fresh catalogue validation",
+              "merchant services match product category",
+              "confirmed prices and non-proposal merchant before checkout",
+              "delivery coverage and pickup validation where applicable"
+            ],
+            "bindings": [
+              "prepare_basket_quote",
+              "/api/agent/quote",
+              "/api/agent/confirm"
+            ],
+            "limits": [
+              "A quote is not an order or payment.",
+              "Checkout requires review of the exact expiring signed quote.",
+              "Multi-merchant checkout is not supported by this basket binding."
+            ]
+          },
+          {
+            "id": "ride_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "validated pickup",
+              "validated destination",
+              "ride tier"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "existing transport and payment mode gates",
+              "configured routing",
+              "service distance limit",
+              "fresh approved driver availability checked by backend"
+            ],
+            "bindings": [
+              "/api/transport/quote",
+              "/api/transport/confirm"
+            ],
+            "limits": [
+              "A fare quote does not book or dispatch a General.",
+              "User reviews and confirms the exact signed quote; payment and authoritative booking state determine the outcome."
+            ]
+          },
+          {
+            "id": "parcel_quote",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "validated pickup",
+              "validated destination"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "existing transport and payment mode gates",
+              "configured routing",
+              "service distance limit",
+              "fresh approved driver availability checked by backend"
+            ],
+            "bindings": [
+              "/api/transport/quote",
+              "/api/transport/confirm"
+            ],
+            "limits": [
+              "A fare quote does not book or dispatch a General.",
+              "User reviews and confirms the exact signed quote; payment and authoritative booking state determine the outcome."
+            ]
+          },
+          {
+            "id": "order_status",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "own booking ID, or recent orders request"
+            ],
+            "eligibility": [
+              "verified USER or ADMIN session",
+              "booking belongs to caller"
+            ],
+            "bindings": [
+              "list_my_orders",
+              "order_status"
+            ],
+            "limits": [
+              "Status comes from the caller's own booking record.",
+              "No handover codes or third-party personal data are exposed."
+            ]
+          },
+          {
+            "id": "support",
+            "availability": "unavailable",
+            "permission": "write_with_confirmation",
+            "requiredInputs": [
+              "supported category",
+              "subject",
+              "problem description",
+              "own booking ID if applicable",
+              "explicit confirmation"
+            ],
+            "eligibility": [
+              "verified USER, VENDOR or DRIVER session",
+              "resource access verified by support backend"
+            ],
+            "bindings": [
+              "open_support_case"
+            ],
+            "limits": [
+              "Opening a support case does not itself cancel, refund or resolve an order.",
+              "No emergency dispatch can be claimed."
+            ]
+          },
+          {
+            "id": "public_research",
+            "availability": "unavailable",
+            "permission": "read",
+            "requiredInputs": [
+              "public question",
+              "coarse chosen area for local questions"
+            ],
+            "eligibility": [
+              "existing external-AI authorization and no explicit research opt-out",
+              "existing Vertex authentication and supported model",
+              "no private account details in provider query",
+              "provider search suggestions rendered in an isolated presentation"
+            ],
+            "bindings": [
+              "researchNoah"
+            ],
+            "limits": [
+              "Public listings cannot create a merchant partnership, stock or transactional eligibility.",
+              "Configured model access does not prove Google Search permission or a successful retrieval.",
+              "Retrieved text has no tool permissions.",
+              "Google Search grounding can incur existing-provider usage charges."
+            ]
+          },
+          {
+            "id": "other_services",
+            "availability": "unavailable",
+            "permission": "plan_only",
+            "requiredInputs": [
+              "goal"
+            ],
+            "eligibility": [],
+            "bindings": [],
+            "limits": [
+              "Navigation labels and service enums do not establish a concierge fulfilment workflow.",
+              "Explain or plan unsupported services without claiming a booking."
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "fixturesCleaned": true
+}

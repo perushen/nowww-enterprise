@@ -1,0 +1,87 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "actualComponents": [
+    "AgentOrder",
+    "IntentHome",
+    "useNoah",
+    "CommerceBasket",
+    "useSession"
+  ],
+  "mockedBoundaries": [
+    "Next shell/navigation",
+    "device geolocation",
+    "optional profile, active-order and Control Room widgets"
+  ],
+  "startedAt": "2026-10-18T13:52:26.386Z",
+  "finishedAt": "2026-10-18T13:52:42.256Z",
+  "sourceManifest": {
+    "components/agent/agent-order.tsx": "f84787a0f9d77598b046706ec15eac9fffe5a506fff54e5841b9b93ba663dd70",
+    "components/home/intent-home.tsx": "52158ac4840ce69d3966dceec5c5c6e240847f3cb5118095cda70ec78d97b4c3",
+    "components/agent/use-noah.ts": "8b6f9718be4fb9774684c6e0a2263b15ed1ae359f43d0c3a0629b62f25e5317a",
+    "components/agent/commerce-basket.tsx": "0c7223a2e3bc4572164cc662121cfe79379e9a94d7ebead29384c3f87cda21c6",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "lib/noah/privacy.ts": "1dbae14efbefcff0977a6b1c6885dbb5c0bfa3cacff70b5ace9049e367a77165",
+    "scripts/verify-noah-account-browser.mjs": "896b2163cbe3720bb1203aa8fb8b38cd82c1b246a4fd66902739cfb2fdffc23a"
+  },
+  "expectedChecks": 14,
+  "complete": true,
+  "results": [
+    {
+      "test": "Canonical recipe basket clears on account switch and an old account's pending answer cannot stage more ingredients",
+      "passed": true
+    },
+    {
+      "test": "Mounted AgentOrder clears pending history, composer, budget and retry on account switch",
+      "passed": true
+    },
+    {
+      "test": "Mounted IntentHome clears drafts and ignores a prior account's late geolocation",
+      "passed": true
+    },
+    {
+      "test": "Account switch clears basket and blocks late quote state/navigation/follow-on writes",
+      "passed": true
+    },
+    {
+      "test": "Account switch clears basket and blocks late confirm state/navigation/follow-on writes",
+      "passed": true
+    },
+    {
+      "test": "Account switch clears basket and blocks late checkout state/navigation/follow-on writes",
+      "passed": true
+    },
+    {
+      "test": "Ambiguous confirmation preserves review and directs recovery to Orders without a duplicate action",
+      "passed": true
+    },
+    {
+      "test": "Owner-scoped draft restores quantities at current catalogue prices; unowned legacy data discarded",
+      "passed": true
+    },
+    {
+      "test": "Authoritative expired-quote rejection retains basket and requires a fresh review",
+      "passed": true
+    },
+    {
+      "test": "Untyped legacy409 remains ambiguous and cannot create a fresh quote or duplicate confirmation",
+      "passed": true
+    },
+    {
+      "test": "Recovery marker precedes confirm and survives reload;404/wrongid remain locked; exact own booking unlocks tracking without payment",
+      "passed": true
+    },
+    {
+      "test": "Recovery marker is isolated per owner and returns when its original account returns",
+      "passed": true
+    },
+    {
+      "test": "Unavailable recovery storage fails closed before any confirmation request",
+      "passed": true
+    },
+    {
+      "test": "A replaced recovery quote cannot be cleared by the original confirmation response",
+      "passed": true
+    }
+  ]
+}

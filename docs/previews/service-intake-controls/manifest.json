@@ -1,0 +1,47 @@
+{
+  "sourceBase": "0f57d5116ea79c85a2a759acc34cc26be0430a48",
+  "buildId": "KJkrxtyoJqWJD82MMV-3q",
+  "synthetic": true,
+  "files": [
+    {
+      "file": "intake-unreviewed-390-light.png",
+      "sha256": "c6ff610197f254af3aab7210285aeea6126afb2b953e44396273cd89d3685784",
+      "evidence": "Actual source component/store/theme with controlled identity/HTTP/Next navigation and final compiled CSS; no hosted authentication or DB write."
+    },
+    {
+      "file": "intake-layout-global-stop-320-light.png",
+      "sha256": "da74e7568b1bb56687a871c161b914111f86c0db14c36511e8e880d0fc511bc2",
+      "evidence": "Actual source component/store/theme with controlled identity/HTTP/Next navigation and final compiled CSS; no hosted authentication or DB write."
+    },
+    {
+      "file": "intake-layout-global-stop-1280-dark.png",
+      "sha256": "ce3dd1a8f42ab328303b420f0e5b49d35ec95b23163b26ee2c658fac2fb698ef",
+      "evidence": "Actual source component/store/theme with controlled identity/HTTP/Next navigation and final compiled CSS; no hosted authentication or DB write."
+    },
+    {
+      "file": "intake-known-390-light.png",
+      "sha256": "15cf618f0f1f1f42fa3190e542c4f6aa51c95c6bd699169a7a97e97d592d889b",
+      "evidence": "Actual source component/store/theme with controlled identity/HTTP/Next navigation and final compiled CSS; no hosted authentication or DB write."
+    },
+    {
+      "file": "intake-unknown-mutation-390-dark.png",
+      "sha256": "68960edffcd50546a55e8b18bdb06c95652bbac02f3bd85bbf2e05c971ea69e9",
+      "evidence": "Actual source component/store/theme with controlled identity/HTTP/Next navigation and final compiled CSS; no hosted authentication or DB write."
+    },
+    {
+      "file": "intake-global-paused-320-light.png",
+      "sha256": "6e3693c16f4e7b4bb3beacb032bb16121213822bcebc7a31c029a476eba141c3",
+      "evidence": "Actual storefront source/theme with controlled API, final compiled CSS; synthetic store/stock. Paused delivery screenshot is after explicit collection choice."
+    },
+    {
+      "file": "intake-timeout-320-dark.png",
+      "sha256": "b634ff5eb468aed5b58de0aba5f7d7debff9366733fef2b07867343a5666e400",
+      "evidence": "Actual storefront source/theme with controlled API, final compiled CSS; synthetic store/stock. Paused delivery screenshot is after explicit collection choice."
+    },
+    {
+      "file": "intake-delivery-paused-320-light.png",
+      "sha256": "627a0b30dd8a9a7c833eada96506d430f7ded9eec998e86d561104e1e0015c6e",
+      "evidence": "Actual storefront source/theme with controlled API, final compiled CSS; synthetic store/stock. Paused delivery screenshot is after explicit collection choice."
+    }
+  ]
+}

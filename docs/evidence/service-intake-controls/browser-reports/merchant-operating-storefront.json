@@ -1,0 +1,252 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "expectedChecks": 34,
+  "complete": true,
+  "results": [
+    {
+      "test": "current availability, browse/search and draft/new-order controls",
+      "state": "PAUSED",
+      "allowed": false,
+      "width": 320,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "current availability, browse/search and draft/new-order controls",
+      "state": "CLOSED",
+      "allowed": false,
+      "width": 320,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "current availability, browse/search and draft/new-order controls",
+      "state": "AT_CAPACITY",
+      "allowed": false,
+      "width": 320,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "current availability, browse/search and draft/new-order controls",
+      "state": "UNKNOWN",
+      "allowed": false,
+      "width": 320,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "current availability, browse/search and draft/new-order controls",
+      "state": "UNKNOWN",
+      "allowed": true,
+      "width": 320,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "open or older DTO retains legitimate draft basket with honest status",
+      "legacy": false,
+      "theme": "light",
+      "width": 1280,
+      "passed": true
+    },
+    {
+      "test": "open or older DTO retains legitimate draft basket with honest status",
+      "legacy": true,
+      "theme": "light",
+      "width": 1280,
+      "passed": true
+    },
+    {
+      "test": "freshness failure retains browsing, disables actions, and recovers on explicit recheck",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "test": "hung availability read times out, retains basket/browsing and disables new requests",
+      "theme": "light",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "global-paused",
+      "theme": "light",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "delivery-paused",
+      "theme": "light",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "collection-paused",
+      "theme": "light",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "missing",
+      "theme": "light",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "malformed",
+      "theme": "light",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "recovery",
+      "theme": "light",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "proposal inventory, brand and original ordering-unavailable copy preserved",
+      "merchant": "vendor_freshstop_umkomaas",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "test": "proposal inventory, brand and original ordering-unavailable copy preserved",
+      "merchant": "vendor_foodlovers_proposal",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "test": "current availability, browse/search and draft/new-order controls",
+      "state": "PAUSED",
+      "allowed": false,
+      "width": 320,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "current availability, browse/search and draft/new-order controls",
+      "state": "CLOSED",
+      "allowed": false,
+      "width": 320,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "current availability, browse/search and draft/new-order controls",
+      "state": "AT_CAPACITY",
+      "allowed": false,
+      "width": 320,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "current availability, browse/search and draft/new-order controls",
+      "state": "UNKNOWN",
+      "allowed": false,
+      "width": 320,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "current availability, browse/search and draft/new-order controls",
+      "state": "UNKNOWN",
+      "allowed": true,
+      "width": 320,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "open or older DTO retains legitimate draft basket with honest status",
+      "legacy": false,
+      "theme": "dark",
+      "width": 1280,
+      "passed": true
+    },
+    {
+      "test": "open or older DTO retains legitimate draft basket with honest status",
+      "legacy": true,
+      "theme": "dark",
+      "width": 1280,
+      "passed": true
+    },
+    {
+      "test": "freshness failure retains browsing, disables actions, and recovers on explicit recheck",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "test": "hung availability read times out, retains basket/browsing and disables new requests",
+      "theme": "dark",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "global-paused",
+      "theme": "dark",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "delivery-paused",
+      "theme": "dark",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "collection-paused",
+      "theme": "dark",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "missing",
+      "theme": "dark",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "malformed",
+      "theme": "dark",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "service intake, explicit fulfillment choice and no automatic switch",
+      "scenario": "recovery",
+      "theme": "dark",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "test": "proposal inventory, brand and original ordering-unavailable copy preserved",
+      "merchant": "vendor_freshstop_umkomaas",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "test": "proposal inventory, brand and original ordering-unavailable copy preserved",
+      "merchant": "vendor_foodlovers_proposal",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    }
+  ]
+}

@@ -10,27 +10,28 @@ import { launchFixtures, fixtureContext, json, base } from "./browser-fixtures.m
 const fixtures = await launchFixtures("noah-account-browser");
 const results = [];
 const startedAt = new Date().toISOString();
-const sourceManifest = Object.fromEntries(["components/agent/agent-order.tsx", "components/home/intent-home.tsx", "components/agent/use-noah.ts", "components/agent/commerce-basket.tsx", "lib/store.ts", "lib/noah/privacy.ts", "scripts/verify-noah-account-browser.mjs"].map(path => [path, createHash("sha256").update(readFileSync(new URL("../" + path, import.meta.url))).digest("hex")]));
+const sourceManifest = Object.fromEntries(["components/agent/agent-order.tsx", "components/home/intent-home.tsx", "components/agent/use-noah.ts", "components/agent/commerce-basket.tsx", "app/order/page.tsx", "lib/store.ts", "lib/noah/privacy.ts", "scripts/verify-noah-account-browser.mjs"].map(path => [path, createHash("sha256").update(readFileSync(new URL("../" + path, import.meta.url))).digest("hex")]));
 const root = fileURLToPath(new URL("../", import.meta.url));
 const product = { id: "synthetic-product", name: "Synthetic rice", priceCents: 2500, vendorId: "synthetic-merchant", merchant: "Synthetic merchant", category: "grocery", proposalOnly: false, servedHot: false, priceConfirmed: true };
 const compiled = await build({
   stdin: { resolveDir: root, sourcefile: "noah-account-fixture.tsx", loader: "tsx", contents: `
     import React from 'react'; import {createRoot} from 'react-dom/client';
     import {AgentOrder} from './components/agent/agent-order'; import {IntentHome} from './components/home/intent-home';
-    import {CommerceBasket} from './components/agent/commerce-basket'; import {useSession} from './lib/store';
+    import OrderPage from './app/order/page'; import {CommerceBasket} from './components/agent/commerce-basket'; import {useSession} from './lib/store';
     const root=createRoot(document.getElementById('root')); let surface=window.__fixtureSurface||'agent'; const product=${JSON.stringify(product)};
-    const render=()=>root.render(surface==='home'?<IntentHome/>:surface==='basket'?<CommerceBasket products={[product]}/>:<AgentOrder/>);
+    const render=()=>root.render(surface==='order'?<OrderPage/>:surface==='home'?<IntentHome/>:surface==='basket'?<CommerceBasket products={[product]}/>:<AgentOrder/>);
     window.fixture={render:(next)=>{surface=next;render();},account:id=>useSession.getState().setProfile({userId:id,role:'USER',name:'Synthetic '+id,email:id+'@example.test',city:'',location:null}),session:()=>useSession.getState(),locate:()=>new Promise(resolve=>window.fixture.resolveLocation=resolve)};
-    window.fixture.account('synthetic-a');render();` },
+    window.fixture.account('synthetic-a');if(surface==='order')useSession.setState({cart:[{...product,quantity:1}]});render();` },
   bundle: true, write: false, platform: "browser", format: "iife", outfile: `${fixtures.output}/fixture.js`, jsx: "automatic", logLevel: "silent",
   define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_MAPBOX_TOKEN": '""' },
   plugins: [{ name: "synthetic-browser-boundaries", setup(builder) {
-    builder.onResolve({ filter: /^(next\/link|next\/navigation)$|^@\/components\/(site\/app-shell|home\/active-order|agent\/noah-customer-profile|control-room\/control-room-entry)$|^@\/lib\/geolocate$/ }, args => ({ path: args.path, namespace: "fixture" }));
+    builder.onResolve({ filter: /^(next\/link|next\/navigation)$|^@\/components\/(site\/app-shell|marketplace\/catalogue|home\/active-order|agent\/noah-customer-profile|control-room\/control-room-entry)$|^@\/lib\/geolocate$/ }, args => ({ path: args.path, namespace: "fixture" }));
     builder.onResolve({ filter: /^\.\/noah-customer-profile$/ }, () => ({ path: "@/components/agent/noah-customer-profile", namespace: "fixture" }));
     builder.onLoad({ filter: /.*/, namespace: "fixture" }, args => ({ loader: "jsx", resolveDir: root, contents:
       args.path === "next/link" ? `import React from 'react';export default function Link({href,prefetch,...props}){return <a href={href} {...props}/>}`
       : args.path === "next/navigation" ? `export const useSearchParams=()=>new URLSearchParams(location.search);`
       : args.path.endsWith("app-shell") ? `import React from 'react';export const AppShell=({children})=><div>{children}</div>;`
+      : args.path.endsWith("catalogue") ? `export const CartSummary=()=>null;`
       : args.path.endsWith("active-order") ? `export const ActiveOrder=()=>null;`
       : args.path.endsWith("noah-customer-profile") ? `export const NoahCustomerProfile=()=>null;`
       : args.path.endsWith("control-room-entry") ? `export const ControlRoomEntry=()=>null;`
@@ -45,9 +46,9 @@ async function openFixture(surface = "agent", storage = {}, local = {}) {
   const fixture = await fixtureContext(fixtures.browser, 390, "light");
   const { page } = fixture;
   await page.route("**/__noah-fixture.js", route => route.fulfill({ contentType: "text/javascript", body: javascript }));
-  await page.route("**/__noah-isolation-fixture", route => route.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="en"><head><style>${css}</style></head><body><div id="root"></div><script src="/__noah-fixture.js"></script></body></html>` }));
+  await page.route("**/__noah-isolation-fixture*", route => route.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="en"><head><style>${css}</style></head><body><div id="root"></div><script src="/__noah-fixture.js"></script></body></html>` }));
   await fixture.context.addInitScript(({ surface, storage, local }) => { window.__fixtureSurface = surface; for (const [key, value] of Object.entries(storage)) sessionStorage.setItem(key, JSON.stringify(value)); for (const [key, value] of Object.entries(local)) localStorage.setItem(key, JSON.stringify(value)); }, { surface, storage, local });
-  await page.goto(new URL("/__noah-isolation-fixture", base).href);
+  await page.goto(new URL("/__noah-isolation-fixture" + (surface === "order" ? "?fulfillment=collection" : ""), base).href);
   await page.waitForFunction(() => !!window.fixture);
   return fixture;
 }
@@ -67,6 +68,32 @@ async function reviewBasket(page) {
   assert.equal(await pay.isEnabled(), true);
 }
 try {
+  {
+    const { context, page, errors } = await openFixture();
+    try {
+      let release, started, calls = 0;
+      const pending = new Promise(resolve => started = resolve);
+      await page.route("**/api/agent/order", async route => {
+        if (++calls === 2) { started(); await new Promise(resolve => release = resolve); }
+        return json(route, { reply: "Synthetic ingredient matches prepared.", products: [product], actions: [], basketIntent: "add", basketItems: [{ productId: product.id, quantity: 2 }] }).catch(() => {});
+      });
+      await page.getByLabel("Message Noah", { exact: true }).fill("Add rice to my basket");
+      await page.getByRole("button", { name: "Send message", exact: true }).click();
+      await page.getByRole("region", { name: "Recipe basket review", exact: true }).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.fixture.session().cart.map(line => [line.id, line.qty])), [[product.id, 2]]);
+      await page.getByLabel("Message Noah", { exact: true }).fill("Add more rice to my basket");
+      await page.getByRole("button", { name: "Send message", exact: true }).click();
+      await pending;
+      await switchAccount(page);
+      assert.deepEqual(await page.evaluate(() => window.fixture.session().cart), []);
+      release();
+      await page.waitForFunction(() => document.querySelectorAll("[data-noah-message]").length === 0);
+      assert.deepEqual(await page.evaluate(() => window.fixture.session().cart), [], "An old account's late answer must not stage ingredients for its replacement");
+      assert.equal(await page.getByRole("region", { name: "Recipe basket review", exact: true }).count(), 0);
+      assert.deepEqual(errors, []);
+      results.push({ test: "Canonical recipe basket clears on account switch and an old account's pending answer cannot stage more ingredients", passed: true });
+    } finally { await context.close(); }
+  }
   {
     const { context, page, errors } = await openFixture();
     try {
@@ -121,7 +148,7 @@ try {
       await page.route("**/api/agent/confirm", async route => {
         calls.push({ path: "confirm", owner: route.request().headers()["x-nowww-user-id"], body: route.request().postDataJSON() });
         if (stage === "confirm") { started(); await new Promise(resolve => release = resolve); }
-        await json(route, { bookingId: "synthetic-booking", paymentStatus: stage === "confirm" ? "PAID" : "UNPAID" }).catch(() => {});
+        await json(route, { bookingId: "noah_synthetic-quote", paymentStatus: stage === "confirm" ? "PAID" : "UNPAID" }).catch(() => {});
       });
       await page.route("**/api/checkout", async route => {
         calls.push({ path: "checkout", owner: route.request().headers()["x-nowww-user-id"] });
@@ -177,21 +204,65 @@ try {
       results.push({ test: "Owner-scoped draft restores quantities at current catalogue prices; unowned legacy data discarded", passed: true });
     } finally { await context.close(); }
   }
-  {
+  for (const surface of ["basket", "order"]) {
+    const { context, page, errors } = await openFixture(surface);
+    try {
+      let confirmations = 0, payments = 0;
+      const key = "noah-order-recovery:synthetic-a";
+      await page.route("**/api/agent/quote", route => json(route, quote));
+      await page.route("**/api/agent/confirm", route => { confirmations++; return json(route, { bookingId: "noah_another-quote", paymentStatus: "PAID" }); });
+      await page.route("**/api/checkout", route => { payments++; return json(route, {}, 503); });
+      if (surface === "basket") { await reviewBasket(page); await page.getByRole("button", { name: /^Place order and pay/ }).click(); }
+      else { await page.getByRole("button", { name: "Review the price", exact: true }).click(); await page.getByRole("button", { name: /^Confirm request/ }).click(); }
+      await page.getByText(/We couldn’t verify whether the order was created/).waitFor();
+      assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), { quoteId: quote.quote.id });
+      assert.equal(confirmations, 1); assert.equal(payments, 0);
+      assert.ok(new URL(page.url()).pathname === "/__noah-isolation-fixture", "Mismatched paid booking must not navigate");
+      assert.deepEqual(errors, []);
+      results.push({ test: `${surface} mismatched successful confirmation retains original reference without checkout or navigation`, passed: true });
+    } finally { await context.close(); }
+  }
+  for (const status of [409, 401, 403]) {
     const { context, page, errors } = await openFixture("basket");
     try {
-      let confirmations = 0;
-      await page.route("**/api/agent/quote", route => json(route, quote));
-      await page.route("**/api/agent/confirm", route => { confirmations++; return json(route, { error: "Synthetic quote expired; review current prices again.", code: "confirmation_rejected" }, 409); });
+      let confirmations = 0, quotes = 0;
+      const key = "noah-order-recovery:synthetic-a";
+      await page.route("**/api/agent/quote", route => { quotes++; return json(route, quote); });
+      await page.route("**/api/agent/confirm", route => { confirmations++; return json(route, { error: "Synthetic rejection after an earlier confirmation may have committed.", code: "confirmation_rejected" }, status); });
       await reviewBasket(page);
       await page.getByRole("button", { name: /^Place order and pay/ }).click();
-      await page.getByText("Synthetic quote expired; review current prices again.", { exact: true }).waitFor();
-      assert.equal(await page.getByRole("heading", { name: "Review before checkout", exact: true }).count(), 0);
-      assert.equal(await page.getByRole("button", { name: "Review order", exact: true }).isEnabled(), true);
-      assert.equal(await page.getByLabel("Quantity for Synthetic rice").inputValue(), "1");
-      assert.equal(confirmations, 1);
+      await page.getByText("We couldn’t verify whether the order was created. Check Orders before trying again.", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Review order", exact: true }).isDisabled(), true);
+      assert.equal(await page.getByRole("button", { name: /^Place order and pay/ }).isDisabled(), true);
+      assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), { quoteId: quote.quote.id });
+      await page.reload();
+      await page.getByRole("button", { name: "Check original order", exact: true }).waitFor();
+      assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), { quoteId: quote.quote.id });
+      assert.equal(confirmations, 1); assert.equal(quotes, 1);
       assert.deepEqual(errors, []);
-      results.push({ test: "Authoritative expired-quote rejection retains basket and requires a fresh review", passed: true });
+      results.push({ test: `Basket ${status} rejection retains original confirmation across reload; no fresh quote or duplicate write`, passed: true });
+    } finally { await context.close(); }
+  }
+  for (const status of [409, 401, 403]) {
+    const { context, page, errors } = await openFixture("order");
+    try {
+      let confirmations = 0, quotes = 0, payments = 0;
+      const key = "noah-order-recovery:synthetic-a";
+      await page.route("**/api/agent/quote", route => { quotes++; return json(route, quote); });
+      await page.route("**/api/agent/confirm", route => { confirmations++; return json(route, { error: "Synthetic rejected retry", code: "confirmation_rejected" }, status); });
+      await page.route("**/api/checkout", route => { payments++; return json(route, {}, 503); });
+      await page.getByRole("button", { name: "Review the price", exact: true }).click();
+      await page.getByRole("button", { name: /^Confirm request/ }).click();
+      await page.getByText("We couldn’t verify whether the order was created. Check the original order before trying again.", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Change something", exact: true }).isDisabled(), true);
+      assert.equal(await page.getByRole("button", { name: /^Confirm request/ }).isDisabled(), true);
+      assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), { quoteId: quote.quote.id });
+      await page.reload();
+      await page.getByRole("button", { name: "Check original order", exact: true }).waitFor();
+      assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), { quoteId: quote.quote.id });
+      assert.equal(confirmations, 1); assert.equal(quotes, 1); assert.equal(payments, 0);
+      assert.deepEqual(errors, []);
+      results.push({ test: `Order page ${status} rejection retains original confirmation across reload; no new quote, booking or checkout`, passed: true });
     } finally { await context.close(); }
   }
   {
@@ -295,7 +366,7 @@ try {
       });
       await reviewBasket(page);
       await page.getByRole("button", { name: /^Place order and pay/ }).click();
-      await page.getByText("Check Orders before trying again; the recovery reference could not be cleared.", { exact: true }).waitFor();
+      await page.getByText("We couldn’t verify whether the order was created. Check Orders before trying again.", { exact: true }).waitFor();
       assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), { quoteId: "synthetic-replacement-quote" });
       assert.equal(await page.getByRole("button", { name: /^Place order and pay/ }).isDisabled(), true);
       assert.equal(await page.getByRole("button", { name: "Review order", exact: true }).isDisabled(), true);
@@ -306,7 +377,7 @@ try {
   }
 } finally {
   await fixtures.browser.close();
-  writeFileSync(`${fixtures.output}/report.json`, JSON.stringify({ synthetic: true, liveProvidersVerified: false, actualComponents: ["AgentOrder", "IntentHome", "useNoah", "CommerceBasket", "useSession"], mockedBoundaries: ["Next shell/navigation", "device geolocation", "optional profile, active-order and Control Room widgets"], startedAt, finishedAt: new Date().toISOString(), sourceManifest, expectedChecks: 13, complete: results.length === 13, results }, null, 2));
+  writeFileSync(`${fixtures.output}/report.json`, JSON.stringify({ synthetic: true, liveProvidersVerified: false, actualComponents: ["AgentOrder", "IntentHome", "useNoah", "CommerceBasket", "OrderPage", "useSession"], mockedBoundaries: ["Next shell/navigation", "cart summary", "device geolocation", "optional profile, active-order and Control Room widgets"], startedAt, finishedAt: new Date().toISOString(), sourceManifest, expectedChecks: 21, complete: results.length === 21, results }, null, 2));
 }
-assert.equal(results.length, 13);
+assert.equal(results.length, 21);
 console.log(`PASS ${results.length} mounted Noah account-isolation browser groups; evidence ${fixtures.output}`);

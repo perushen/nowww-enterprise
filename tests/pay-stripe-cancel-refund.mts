@@ -35,6 +35,7 @@ let paymentEvents: Map<string, Row>;
 let trail: string[];
 let refundCalls: Row[];
 let expired: string[];
+let ledgerEntries: Row[];
 let refundOutcome: "succeeded" | "pending" | "throw";
 /** Runs inside sessions.create, i.e. while the provider round trip is in flight. */
 let duringCreate: (() => void) | null;
@@ -54,6 +55,7 @@ function reset() {
   trail = [];
   refundCalls = [];
   expired = [];
+  ledgerEntries = [];
   refundOutcome = "succeeded";
   duringCreate = null;
   afterFirstRead = null;
@@ -91,7 +93,7 @@ const db = {
   },
   bookingEvent: {
     create: async ({ data }: { data: Row }) => { events.push(data); trail.push(`event:${data.event}`); return data; },
-    findFirst: async () => null,
+    findFirst: async ({ where }: { where: Row }) => events.find(e => matches(e, where)) ?? null,
   },
   paymentEvent: {
     create: async ({ data }: { data: Row }) => {
@@ -107,13 +109,21 @@ const db = {
       return row;
     },
   },
-  ledgerEntry: { createMany: async () => ({ count: 0 }), findMany: async () => [] },
+  ledgerEntry: {
+    createMany: async ({ data }: { data: Row[] }) => { const rows = data.filter(row => !ledgerEntries.some(existing => existing.reference === row.reference)); ledgerEntries.push(...rows); return { count: rows.length }; },
+    findUnique: async ({ where }: { where: Row }) => ledgerEntries.find(row => matches(row, where)) ?? null,
+    findMany: async ({ where }: { where: Row }) => ledgerEntries.filter(row => (!where.account || row.account === where.account) && (!where.entryType || row.entryType === where.entryType) && (typeof (where.reference as { contains?: string } | undefined)?.contains === "string" ? String(row.reference).includes((where.reference as { contains: string }).contains) : !String(row.reference).endsWith(":reversal"))),
+  },
+  rewardEntry: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
+  inventoryReservation: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
+  partialAdjustment: { findFirst: async () => null, findMany: async () => [] },
   vendor: { findUnique: async () => null },
   driver: { findMany: async () => [] },
-  notification: { create: async () => ({}), createMany: async () => ({ count: 0 }) },
+  notification: { create: async () => ({}), upsert: async ({ create }: { create: Row }) => create, createMany: async () => ({ count: 0 }) },
   pushDevice: { findMany: async () => [] },
   user: { findMany: async () => [] },
 };
+Object.assign(db, { $queryRaw: async () => [], $transaction: async (work: (tx: typeof db) => Promise<unknown>) => work(db) });
 Object.assign(globalThis, { prisma: db });
 
 Object.assign(globalThis, {
@@ -138,8 +148,9 @@ Object.assign(globalThis, {
         trail.push("provider:refund.create");
         refundCalls.push({ ...params, idempotencyKey: options?.idempotencyKey });
         if (refundOutcome === "throw") throw new Error("Provider unavailable");
-        return { id: "re_1", status: refundOutcome };
+        return { id: "re_1", status: refundOutcome, amount: 25_000, currency: "zar", payment_intent: params.payment_intent };
       },
+      retrieve: async () => ({ id: "re_1", status: refundOutcome, amount: 25_000, currency: "zar", payment_intent: "pi_paid" }),
     },
   },
 });
@@ -155,6 +166,7 @@ const completed = (id: string) => ({ id, type: "checkout.session.completed", dat
 test("a session paid after the order was cancelled is refunded exactly once", async () => {
   reset();
   Object.assign(booking, { status: "CANCELLED", paymentStatus: "PENDING", paymentProvider: "stripe", stripeSessionId: "cs_new" });
+  events.push({ bookingId: "booking", event: "PAYMENT_INITIATED", actorType: "CUSTOMER", actorId: "customer", metadata: { sessionId: "cs_new", amountCents: 25_000, currency: "zar" } });
 
   const outcome = await payments.receiveStripeEvent(completed("evt_1"));
   assert.equal(outcome.status, "PROCESSED");
@@ -182,6 +194,7 @@ test("if the provider refuses the refund, the request is left where the sweep re
   reset();
   refundOutcome = "throw";
   Object.assign(booking, { status: "CANCELLED", paymentStatus: "PENDING", paymentProvider: "stripe", stripeSessionId: "cs_new" });
+  events.push({ bookingId: "booking", event: "PAYMENT_INITIATED", actorType: "CUSTOMER", actorId: "customer", metadata: { sessionId: "cs_new", amountCents: 25_000, currency: "zar" } });
 
   await payments.receiveStripeEvent(completed("evt_3"));
   assert.equal(refundCalls.length, 1);

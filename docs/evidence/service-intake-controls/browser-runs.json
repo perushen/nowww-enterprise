@@ -1,0 +1,142 @@
+[
+  {
+    "script": "verify-onboarding-browser.mjs",
+    "startedAt": "2026-10-20T09:10:09.220740+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-onboarding-browser.mjs.log",
+    "logSha256": "a1ced592845be4b543736db9806a4d2a1e945a9bfaa2a7892a1368ff13224ea4"
+  },
+  {
+    "script": "verify-storefront-browser.mjs",
+    "startedAt": "2026-10-20T09:10:22.148883+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-storefront-browser.mjs.log",
+    "logSha256": "eeee4ac879be82a62a05ba42d41695f7ff1a64f06b9478ec1b41f307ef9aaac0"
+  },
+  {
+    "script": "verify-pilot-browser.mjs",
+    "startedAt": "2026-10-20T09:10:48.900422+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-pilot-browser.mjs.log",
+    "logSha256": "35018e55335292b1140f8e4892fd9a9f1b8a9f45f29af1b23d2732afb6c3070c"
+  },
+  {
+    "script": "verify-chat-recovery-browser.mjs",
+    "startedAt": "2026-10-20T09:13:39.537271+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-chat-recovery-browser.mjs.log",
+    "logSha256": "38ab774f668dfb5f52c607a12bba1935f3f07f4136524d7ddbc52fd0568e05be"
+  },
+  {
+    "script": "verify-noah-support-browser.mjs",
+    "startedAt": "2026-10-20T09:13:44.174766+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-noah-support-browser.mjs.log",
+    "logSha256": "0180c20d414653aa99bf99d7cd0332d40d68bb2350c8d982285313073f30f58c"
+  },
+  {
+    "script": "verify-transport-recovery-browser.mjs",
+    "startedAt": "2026-10-20T09:13:50.000223+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-transport-recovery-browser.mjs.log",
+    "logSha256": "98d991af7713812ddd28360ab1ec8df9155406be4e7f447bd8a05ad4e926b496"
+  },
+  {
+    "script": "verify-web-completion-browser.mjs",
+    "startedAt": "2026-10-20T09:13:59.903312+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-web-completion-browser.mjs.log",
+    "logSha256": "dbd1778d9beeb470c047793ecdd0854b047efbb59291bef0945583f5b8f9488f"
+  },
+  {
+    "script": "verify-noah-conversation-browser.mjs",
+    "startedAt": "2026-10-20T09:14:27.636662+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-noah-conversation-browser.mjs.log",
+    "logSha256": "d1946b0cbdbbc7f69db584286e29955c30429fa73538b29624074d04bf194e02"
+  },
+  {
+    "script": "verify-noah-recipe-basket-browser.mjs",
+    "startedAt": "2026-10-20T09:14:51.510869+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-noah-recipe-basket-browser.mjs.log",
+    "logSha256": "898e75e146350c0f20b909d4464f1ed0037b2b011f766343492a511a877f86eb"
+  },
+  {
+    "script": "verify-noah-account-browser.mjs",
+    "startedAt": "2026-10-20T09:14:58.851863+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-noah-account-browser.mjs.log",
+    "logSha256": "a2ca4208ffea427804e1f3b6b0f72d66f180f229b3768eba1c39e8e6d4700a41"
+  },
+  {
+    "script": "verify-document-expiry-browser.mjs",
+    "startedAt": "2026-10-20T09:15:07.628294+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-document-expiry-browser.mjs.log",
+    "logSha256": "37eba2bed5e4c5705df32032ee7d54d7b1615efbe2a31f548919ed8ffe977985"
+  },
+  {
+    "script": "verify-operations-account-browser.mjs",
+    "startedAt": "2026-10-20T09:16:05.661513+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-operations-account-browser.mjs.log",
+    "logSha256": "9f6ce582d08284ae6ea87bfe34eb9843074730ae2ae435cf69498e361ae55edc"
+  },
+  {
+    "script": "verify-checkout-recovery-browser.mjs",
+    "startedAt": "2026-10-20T09:16:11.720427+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-checkout-recovery-browser.mjs.log",
+    "logSha256": "e716b357a021a6e4a1666fc8093cd68c439595642ee003992023aa9b7928fd66"
+  },
+  {
+    "script": "verify-admin-worker-health-browser.mjs",
+    "startedAt": "2026-10-20T09:16:20.760523+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-admin-worker-health-browser.mjs.log",
+    "logSha256": "bb3c2240aded0f77131f3a871aa2ae36f0061c6267c7ab6901775f6def7509b6"
+  },
+  {
+    "script": "verify-merchant-operating-storefront-browser.mjs",
+    "startedAt": "2026-10-20T09:16:24.618467+00:00",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/verify-merchant-operating-storefront-browser.mjs.log",
+    "logSha256": "74e69a9b257996e57d251572df890c5f27532b9c76b8d3153dc58638691ec8ca"
+  },
+  {
+    "script": "verify-pilot-experience-browser.mjs",
+    "mode": "RECOVERY_ONLY",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/pilot-experience-RECOVERY_ONLY.log",
+    "logSha256": "42b6740f5bb953df8a296af91f8ed07af9ec831778e8751a51efe855bfd45c44"
+  },
+  {
+    "script": "verify-pilot-experience-browser.mjs",
+    "mode": "POLISH_ONLY",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/pilot-experience-POLISH_ONLY.log",
+    "logSha256": "eceb98608d0e5a13ed5dbe7469d977408de53ae63c660270e48b938584636357"
+  },
+  {
+    "script": "verify-pilot-experience-browser.mjs",
+    "mode": "COMPILED_ORDER_ONLY",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/pilot-experience-COMPILED_ORDER_ONLY.log",
+    "logSha256": "87badd98edb48d3523091824fe0d9e8f4852a7fe37101126ba09c3ee6fa9bf01"
+  },
+  {
+    "script": "verify-merchant-operating-browser.mjs",
+    "mode": "COMPONENT",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/merchant-operating-COMPONENT.log",
+    "logSha256": "73f6d506a79ba1d0e2ac6107360c45251b04bf4176243dc9992361162171698c"
+  },
+  {
+    "script": "verify-merchant-operating-browser.mjs",
+    "mode": "COMPILED",
+    "exitCode": 0,
+    "log": "/workspace/.nowww-cloud/service-intake/final-browsers/merchant-operating-COMPILED.log",
+    "logSha256": "79c65cfebb18ad22ed287219cb184d467d1f0f891b84a6cb605f742c3f684dc4"
+  }
+]

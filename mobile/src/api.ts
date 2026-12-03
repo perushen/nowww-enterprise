@@ -1,7 +1,7 @@
 import { ApiError, publicFetch, request } from "./request";
 import { accessToken } from "./session";
 import { awaitWithSignal, requestSignal, throwIfCancelled } from "./request-signal";
-import { NOAH_HISTORY_LIMIT } from "../../lib/noah-context";
+import { noahDialogue, type NoahDialogueTurn, NOAH_HISTORY_LIMIT } from "../../lib/noah-context";
 import { redactNoahPrompt } from "../../lib/noah/privacy";
 import { detectSafety, safetyResponse, type SafetyResponse } from "./safety-check";
 
@@ -25,6 +25,8 @@ export { API_BASE } from "./api-base";
  * which is why it cannot be edited between the two calls.
  */
 export type RideQuote = {
+  /** Opaque server reference used to recover this exact confirmation. */
+  id: string;
   token: string;
   totalCents: number;
   distanceKm: number;
@@ -42,7 +44,7 @@ export async function quoteRide(input: {
 }, signal?: AbortSignal): Promise<RideQuote> {
   const data = await request<{
     token: string;
-    quote: { totalCents: number; productId: string; availableDrivers: number; expiresAt: number; route: { distanceKm: number; durationMin: number } };
+    quote: { id: string; totalCents: number; productId: string; availableDrivers: number; expiresAt: number; route: { distanceKm: number; durationMin: number } };
     options?: Array<{ productId: string; totalCents: number }>;
   }>("/api/transport/quote", {
     method: "POST",
@@ -55,6 +57,7 @@ export async function quoteRide(input: {
     }),
   });
   return {
+    id: data.quote.id,
     token: data.token,
     totalCents: data.quote.totalCents,
     distanceKm: data.quote.route.distanceKm,
@@ -75,6 +78,60 @@ export async function confirmRide(token: string, signal?: AbortSignal) {
   });
 }
 
+/** Read only the authenticated owner's original ride. A 404 does not prove
+ * that a confirmation still running on the server will never commit. */
+export async function readRideConfirmation(quoteId: string, signal?: AbortSignal) {
+  if (!/^[a-z0-9-]{1,100}$/i.test(quoteId)) throw new Error("The original ride reference is unavailable. Check your orders.");
+  const id = `trip_${quoteId}`;
+  try {
+    const data = await request<{ booking: { id: string; type: string; status: string; paymentStatus?: string } }>(`/api/bookings/${encodeURIComponent(id)}`, { signal });
+    if (data?.booking?.id !== id || data.booking.type !== "RIDE" || !["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "COMPLETED", "CANCELLED"].includes(data.booking.status)) throw new Error("The original ride status could not be verified.");
+    return data.booking;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export type RideRecoveryReview =
+  | { quoteId: string; state: "NOT_REQUESTED" | "PENDING_REVIEW"; checkedAt: string; requestId?: string }
+  | { quoteId: string; state: "BOOKED"; checkedAt: string; booking: { id: string; type: "RIDE"; status: string; paymentStatus: string } }
+  | { quoteId: string; state: "DEFINITIVELY_NOT_CREATED"; checkedAt: string; requestId: string; resolutionId: string; resolvedAt: string };
+
+function rideRecoveryResult(raw: unknown, quoteId: string): RideRecoveryReview {
+  const unavailable = () => { throw new Error("The original ride review could not be verified. Check again before starting another request."); };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return unavailable();
+  const result = raw as Record<string, unknown>;
+  const reference = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9_-]{1,200}$/i.test(value);
+  const date = (value: unknown): value is string => typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value));
+  if (result.quoteId !== quoteId || !date(result.checkedAt)) return unavailable();
+  if (result.state === "DEFINITIVELY_NOT_CREATED") {
+    if (!reference(result.requestId) || !reference(result.resolutionId) || !date(result.resolvedAt)) return unavailable();
+    return { quoteId, state: result.state, checkedAt: result.checkedAt, requestId: result.requestId, resolutionId: result.resolutionId, resolvedAt: result.resolvedAt };
+  }
+  if (result.state === "BOOKED") {
+    const booking = result.booking as Record<string, unknown> | undefined;
+    if (!booking || typeof booking !== "object" || Array.isArray(booking) || booking.id !== `trip_${quoteId}` || booking.type !== "RIDE" || typeof booking.status !== "string" || !["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "COMPLETED", "CANCELLED"].includes(booking.status) || typeof booking.paymentStatus !== "string" || !["UNPAID", "PENDING", "FAILED", "PAID", "REFUNDED"].includes(booking.paymentStatus)) return unavailable();
+    return { quoteId, state: result.state, checkedAt: result.checkedAt, booking: { id: booking.id as string, type: "RIDE", status: booking.status, paymentStatus: booking.paymentStatus } };
+  }
+  if (result.state !== "NOT_REQUESTED" && result.state !== "PENDING_REVIEW" || result.requestId !== undefined && !reference(result.requestId)) return unavailable();
+  if (result.state === "PENDING_REVIEW" && !reference(result.requestId)) return unavailable();
+  return { quoteId, state: result.state, checkedAt: result.checkedAt, ...(typeof result.requestId === "string" ? { requestId: result.requestId } : {}) };
+}
+
+/** The owner-scoped recovery endpoint checks the real booking or a durable
+ * operator fence. A 404, rejection or pending review never releases a marker. */
+export async function readRideRecoveryReview(quoteId: string, signal?: AbortSignal) {
+  if (!/^[a-z0-9-]{1,100}$/i.test(quoteId)) throw new Error("The original ride reference is unavailable. Check your orders.");
+  return rideRecoveryResult(await request<unknown>(`/api/transport/recovery?quoteId=${encodeURIComponent(quoteId)}`, { signal, cache: "no-store" }), quoteId);
+}
+
+/** Explicitly request human review; this neither cancels nor creates a ride. */
+export async function requestRideRecoveryReview(quoteId: string, signal?: AbortSignal) {
+  if (!/^[a-z0-9-]{1,100}$/i.test(quoteId)) throw new Error("The original ride reference is unavailable. Check your orders.");
+  return rideRecoveryResult(await request<unknown>("/api/transport/recovery", { method: "POST", body: JSON.stringify({ quoteId }), signal }), quoteId);
+}
+
 /**
  * A customer's order, as /api/bookings and /api/bookings/[id] send it to the
  * person who placed it. Only the fields the app reads are named.
@@ -90,6 +147,11 @@ export type CustomerBooking = {
   type: string;
   status: string;
   total: number;
+  /** Authoritative server amounts; older responses may omit these fields. */
+  totalCents?: number | null;
+  creditAppliedCents?: number;
+  currency?: string;
+  paymentProvider?: string | null;
   paymentStatus?: string;
   merchantStatus?: string | null;
   fulfillment?: string | null;
@@ -112,8 +174,8 @@ export async function listBookings() {
   return data.bookings ?? [];
 }
 
-export async function getBooking(id: string) {
-  const data = await request<{ booking: CustomerBooking }>(`/api/bookings/${encodeURIComponent(id)}`);
+export async function getBooking(id: string, signal?: AbortSignal) {
+  const data = await request<{ booking: CustomerBooking }>(`/api/bookings/${encodeURIComponent(id)}`, { signal });
   return data.booking;
 }
 
@@ -124,10 +186,10 @@ export async function getBooking(id: string) {
  * confirmed: it is still cancelled, and the customer is told it is being
  * followed up rather than shown an error that reads as "not cancelled".
  */
-export async function cancelBooking(id: string) {
+export async function cancelBooking(id: string, signal?: AbortSignal) {
   return request<{ booking: Partial<CustomerBooking> | null; message?: string }>(
     `/api/bookings/${encodeURIComponent(id)}/cancel`,
-    { method: "POST" },
+    { method: "POST", signal },
   );
 }
 
@@ -143,11 +205,14 @@ export async function renewCode(bookingId: string, stage: "delivery" | "pickup",
   );
 }
 
-/** The customer says they have the collection order in hand, which completes it. */
-export async function confirmCollected(bookingId: string) {
+/** Legacy acknowledgement only: the store must verify the customer handover
+ * code to complete collection. This succeeds only for an already verified,
+ * completed order; it cannot let the customer complete their own collection. */
+export async function confirmCollected(bookingId: string, signal?: AbortSignal) {
   return request<{ ok: true }>("/api/agent/collected", {
     method: "POST",
     body: JSON.stringify({ bookingId, confirmed: true }),
+    signal,
   });
 }
 
@@ -468,7 +533,8 @@ export type NoahResearchCard = {
 };
 export type NoahResearchResult = {
   status: "needs_location" | "complete" | "partial" | "unavailable" | "cancelled";
-  kind: "open_now" | "weather" | "local" | "current"; reply: string; question?: string;
+  kind: "open_now" | "weather" | "local" | "current" | "web";
+  searchSuggestionsHtml?: string; reply: string; question?: string;
   cards: NoahResearchCard[]; sources: NoahResearchSource[]; providerState: string; checked: boolean;
 };
 
@@ -485,7 +551,13 @@ export type NoahProduct = {
   priceConfirmed?: boolean;
 };
 
+export type NoahRecipe = {
+  title: string; servings: number;
+  ingredients: Array<{ name: string; amount: number | null; unit: string }>;
+  steps: string[]; missingIngredients: string[];
+};
 export type NoahProposal = {
+  recipe?: NoahRecipe;
   taskState?: NoahTaskState;
   research?: NoahResearchResult;
   reply: string;
@@ -551,7 +623,7 @@ export type NoahPlan = {
  * first, so "and for 8 people" means something. Only their own words are sent;
  * the shared bounded history contract also applies on the server.
  */
-export async function askNoah(message: string, history: string[] = [], signal?: AbortSignal): Promise<NoahProposal> {
+export async function askNoah(message: string, history: string[] = [], signal?: AbortSignal, conversation: NoahDialogueTurn[] = []): Promise<NoahProposal> {
   message = redactNoahPrompt(message);
   history = history.map(redactNoahPrompt);
   throwIfCancelled(signal);
@@ -564,11 +636,17 @@ export async function askNoah(message: string, history: string[] = [], signal?: 
   try {
     const token = await awaitWithSignal(accessToken(), deadline.signal);
     throwIfCancelled(deadline.signal);
+    const payload = { message, conversation: noahDialogue(conversation), history: history.slice(-NOAH_HISTORY_LIMIT).map((content) => ({ role: "user", content: content.slice(0, 2000) })) };
+    const encoder = new TextEncoder();
+    const oversized = () => encoder.encode(JSON.stringify(payload)).byteLength > 60_000;
+    while (payload.conversation.length > 2 && oversized()) payload.conversation.shift();
+    while (payload.history.length && oversized()) payload.history.shift();
+    while (payload.conversation.length && oversized()) payload.conversation.shift();
     const res = await publicFetch("/api/agent/order", {
       signal: deadline.signal,
       method: "POST",
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ message, history: history.slice(-NOAH_HISTORY_LIMIT).map((content) => ({ role: "user", content: content.slice(0, 2000) })) }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json().catch(() => null);
     throwIfCancelled(deadline.signal);
@@ -584,7 +662,9 @@ export async function askNoah(message: string, history: string[] = [], signal?: 
 /** Redact conversational fields; catalogue IDs, picks and signed quote tokens stay intact. */
 function privateNoahProposal(proposal: NoahProposal): NoahProposal {
   const r = redactNoahPrompt;
-  return { ...proposal, reply: r(proposal.reply), knowledge: proposal.knowledge ? r(proposal.knowledge) : undefined,
+  return { ...proposal,
+    recipe: proposal.recipe ? { ...proposal.recipe, title: r(proposal.recipe.title), ingredients: proposal.recipe.ingredients.map(item => ({ ...item, name: r(item.name), unit: r(item.unit) })), steps: proposal.recipe.steps.map(r), missingIngredients: proposal.recipe.missingIngredients.map(r) } : undefined,
+    reply: r(proposal.reply), knowledge: proposal.knowledge ? r(proposal.knowledge) : undefined,
     taskState: proposal.taskState ? { ...proposal.taskState, summary: r(proposal.taskState.summary), unresolvedInputs: proposal.taskState.unresolvedInputs.map(item => ({ ...item, prompt: r(item.prompt) })), draftActions: proposal.taskState.draftActions.map(action => ({ ...action, title: r(action.title) })) } : undefined,
     research: proposal.research ? { ...proposal.research, reply: r(proposal.research.reply), question: proposal.research.question ? r(proposal.research.question) : undefined, cards: proposal.research.cards.map(card => ({ ...card, title: r(card.title), text: r(card.text), branch: card.branch ? r(card.branch) : undefined, area: card.area ? r(card.area) : undefined, uncertainty: card.uncertainty.map(r), orderEligibility: { ...card.orderEligibility, reason: r(card.orderEligibility.reason) } })), sources: proposal.research.sources.map(source => ({ ...source, title: r(source.title), uncertainty: source.uncertainty.map(r) })) } : undefined,
     plan: proposal.plan ? { ...proposal.plan, title: r(proposal.plan.title), notes: proposal.plan.notes.map(r), missing: proposal.plan.missing.map(item => ({ ...item, item: r(item.item), need: r(item.need), reason: r(item.reason) })), recipes: proposal.plan.recipes?.map(recipe => ({ ...recipe, title: r(recipe.title), steps: recipe.steps.map(r) })) } : undefined,

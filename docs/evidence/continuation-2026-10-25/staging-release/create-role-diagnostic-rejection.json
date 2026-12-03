@@ -1,0 +1,14 @@
+{
+  "provenance": "Sanitized API response observed in same-session tool output; no raw SQL or verifier retained",
+  "phase": "create-role",
+  "attemptStartedAtUtc": "2026-10-25T00:33:05.422269+00:00",
+  "responseAtUtc": "2026-10-25T00:33:10.599748+00:00",
+  "projectRef": "zrjnxfwehbitqwzerwli",
+  "status": 400,
+  "safeError": {
+    "sqlstate": "42501",
+    "message": "Failed to run sql query: ERROR:  42501: permission denied to change default privileges"
+  },
+  "resolution": "Removed unnecessary cross-role ALTER DEFAULT PRIVILEGES from otherwise unchanged role-creation transaction; successful result recorded separately",
+  "schemaMigrationsAppliedByRejectedAttempt": false
+}

@@ -1,0 +1,86 @@
+[
+  {
+    "script": "verify-onboarding-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:02:17.182801+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-onboarding-browser.mjs.log"
+  },
+  {
+    "script": "verify-storefront-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:02:40.785216+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-storefront-browser.mjs.log"
+  },
+  {
+    "script": "verify-pilot-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:03:12.091681+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-pilot-browser.mjs.log"
+  },
+  {
+    "script": "verify-chat-recovery-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:06:02.599937+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-chat-recovery-browser.mjs.log"
+  },
+  {
+    "script": "verify-noah-support-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:06:07.357672+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-noah-support-browser.mjs.log"
+  },
+  {
+    "script": "verify-transport-recovery-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:06:13.803421+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-transport-recovery-browser.mjs.log"
+  },
+  {
+    "script": "verify-web-completion-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:06:23.858717+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-web-completion-browser.mjs.log"
+  },
+  {
+    "script": "verify-noah-conversation-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:06:50.710413+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-noah-conversation-browser.mjs.log"
+  },
+  {
+    "script": "verify-noah-recipe-basket-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:07:15.601498+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-noah-recipe-basket-browser.mjs.log"
+  },
+  {
+    "script": "verify-noah-account-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:07:23.150490+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-noah-account-browser.mjs.log"
+  },
+  {
+    "script": "verify-document-expiry-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:07:31.924109+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-document-expiry-browser.mjs.log"
+  },
+  {
+    "script": "verify-operations-account-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:08:29.848946+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-operations-account-browser.mjs.log"
+  },
+  {
+    "script": "verify-checkout-recovery-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:08:35.710310+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-checkout-recovery-browser.mjs.log"
+  },
+  {
+    "script": "verify-admin-worker-health-browser.mjs",
+    "exitCode": 0,
+    "startedAt": "2026-10-19T07:08:44.386453+00:00",
+    "log": "/workspace/.nowww-cloud/paid-pilot/candidate-verify-admin-worker-health-browser.mjs.log"
+  }
+]

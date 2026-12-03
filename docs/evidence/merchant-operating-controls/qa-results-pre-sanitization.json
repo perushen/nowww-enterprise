@@ -1,0 +1,132 @@
+{
+  "recordedAt": "2026-10-19T08:25:59.094710+00:00",
+  "baseCommit": "fc1acff460641ddc7611022089f9d6a44c54060f",
+  "branch": "codex/merchant-operating-controls",
+  "sourceBefore": "source-before.json",
+  "sourceAfter": "source-after.json",
+  "sourceComparison": {
+    "unchanged": true,
+    "changes": [],
+    "files": 938
+  },
+  "unit": {
+    "tests": 1918,
+    "pass": 1918,
+    "fail": 0,
+    "skipped": 0
+  },
+  "postgresIntegration": {
+    "tests": 172,
+    "pass": 172,
+    "fail": 0,
+    "skipped": 0
+  },
+  "newPostgresCases": 16,
+  "newAuthorizationCases": 9,
+  "legacyDatabase": {
+    "db": {
+      "passed": 107,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "rls": {
+      "passed": 42,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "onboarding": {
+      "passed": 32,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "lifecycle": {
+      "passed": 22,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "ratelimit": {
+      "passed": 14,
+      "failed": 0,
+      "exitCode": 0
+    }
+  },
+  "migrationCount": 39,
+  "publicTables": 40,
+  "restore": {
+    "passed": 4,
+    "failed": 0,
+    "report": "restore/backup-restore.json",
+    "targetDatabaseAbsentVerified": true,
+    "restoreAndOperatingFixtureUsersAbsentVerified": true
+  },
+  "upgrade": {
+    "owner": "root",
+    "notRepeatedByQA": true,
+    "sourceVersions": "38\u219239",
+    "reportedPassingChecks": 6,
+    "requiredParentEvidence": "Use root upgrade report, not this record, as primary evidence."
+  },
+  "commands": {
+    "unit": "npm test",
+    "integration": "NODE_ENV=test NOWWW_INTEGRATION_TEST=1 NOWWW_INTEGRATION_DATABASE_NAME=nowww_web_20261025 npm run test:integration",
+    "legacy": "NODE_ENV=test ALLOW_MOCK_DATA=true npm run verify:{db,rls,onboarding,lifecycle,ratelimit} on separate newly created UUID database with39migrations; removed afterward",
+    "restore": "NODE_ENV=test NOWWW_INTEGRATION_TEST=1 NOWWW_INTEGRATION_DATABASE_NAME=nowww_web_20261025 NOWWW_RESTORE_DRILL=1 NOWWW_ACCEPTANCE_ARTIFACTS=/workspace/.nowww-cloud/merchant-controls-final/restore node --import tsx scripts/verify-backup-restore.mts"
+  },
+  "independentReview": {
+    "blockingDefectsFound": [],
+    "proven": [
+      "Atomic independent-quote capacity race permits exactly one new booking at capacity1",
+      "Duplicate original confirmations recover while paused/full/afterhours without duplicate rows",
+      "Post-preflight pause/limit and owner-rebind changes reject with rollback",
+      "Unpaid and refunded nonterminal obligations count across the full cohort beyond recent-row samples",
+      "Actual customer cancellation and verified paid collection completion release capacity",
+      "Merchant pause/resume is own-branch scoped, audited and cannot approve a closed policy",
+      "Reasoned operatorCAS has exactly one winner/audit; audit persistence failure rolls settings and revision back",
+      "Authorized targeted admin audit summaries do not appear in other tenant, merchant or bulk responses",
+      "Direct browser roles cannot read/write audit; RLS survives accidentalCRUDgrants",
+      "SA midnight/weekend/holiday overrides and invalid schedules are enforced",
+      "Malformed strict-enforcement flag fails closed and hosted demo identity headers fail authentication"
+    ],
+    "limits": [
+      "No provider activation or genuine payment/money movement",
+      "No hosted auth/storage/account or physical handset/fulfilment acceptance",
+      "Root owns final build/types/lint and browser verification separately",
+      "Source commit during execution was base plus uncommitted candidate; containing commit must match these manifests"
+    ]
+  },
+  "preservedFailures": [
+    {
+      "log": "../merchant-controls-unit-initial.log",
+      "result": {
+        "tests": 1906,
+        "pass": 1885,
+        "fail": 21,
+        "skipped": 0
+      },
+      "cause": "Five old isolated mocks lacked newly required fresh vendor, operating facts, count and owner-lock response; fixture data/models updated only, all assertions retained."
+    },
+    {
+      "log": "../merchant-controls-fixtures-first.log",
+      "result": {
+        "tests": 65,
+        "pass": 37,
+        "fail": 28,
+        "skipped": 0
+      },
+      "cause": "Direct focused invocation omitted npm test runner fixture scope all; rerun supplied the runner-defined scope and65passed."
+    },
+    {
+      "log": "../merchant-controls-policy-initial.log",
+      "result": {
+        "tests": 15,
+        "pass": 14,
+        "fail": 1,
+        "skipped": 0
+      },
+      "cause": "All14businesscases passed; afterhook failed Conversation FK cleanup. Added deletion of own conversations before bookings and removed exact5own synthetic actors, then clean reruns passed."
+    }
+  ],
+  "existingRaceFixtureCorrection": "Merchant pin mutation hook moved after initial lookup but before UserSHARE lock. Rejection/booking/reservation assertions unchanged; separate test still observes actual concurrent profile edit blocked on PostgreSQL until confirmation commits.",
+  "legacyAssertionsTotal": 217,
+  "legacyDatabaseRemoved": true
+}

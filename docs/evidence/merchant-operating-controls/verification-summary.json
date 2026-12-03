@@ -1,0 +1,226 @@
+{
+  "recordedAt": "2026-10-19T08:45:37.201733+00:00",
+  "sourceBase": "fc1acff460641ddc7611022089f9d6a44c54060f",
+  "testedWorkingBranch": "codex/merchant-operating-controls",
+  "reviewBranch": "codex/paid-pilot-experience",
+  "sourceProvenance": "Tests ran against uncommitted candidate files on sourceBase. The containing commit must match application-source.json and verification-source.json; no later application edits occurred.",
+  "environment": "Synthetic owned loopback PostgreSQL17, Node22.23.3, Next16.2.10, Prisma7.8, Chromium",
+  "buildId": "ldqbv22dtYuwLAtIwvgMG",
+  "localPort": 3033,
+  "database": "nowww_web_20261025",
+  "databaseIdentifierIsNotExecutionDate": true,
+  "migrations": 39,
+  "publicTables": 40,
+  "unit": {
+    "tests": 1919,
+    "pass": 1919,
+    "fail": 0,
+    "skipped": 0
+  },
+  "postgresIntegration": {
+    "tests": 172,
+    "pass": 172,
+    "fail": 0,
+    "skipped": 0
+  },
+  "applicationHashesUnchanged": 938,
+  "legacyDatabase": {
+    "passed": 217,
+    "provenance": "Retained earlier run on unchanged domain/schema/verifier files; not rerun after catalogue-only error sanitization.",
+    "details": "qa-results.json"
+  },
+  "backupRestore": {
+    "passed": 4,
+    "provenance": "Retained earlier39-migration/40-table drill; unchanged schema/script.",
+    "report": "backup-restore.json"
+  },
+  "upgrade38To39": {
+    "passed": 6,
+    "report": "upgrade38-to39.json",
+    "ownedTargetRemoved": true
+  },
+  "build": {
+    "passed": true,
+    "webTypes": true,
+    "mobileTypes": true,
+    "fullLint": true
+  },
+  "controlledWebBrowser": {
+    "passed": 229,
+    "suites": [
+      {
+        "suite": "onboarding",
+        "passed": 6,
+        "report": "browser-reports/onboarding.json",
+        "reportSha256": "dbc7319864ae80a4b871623082a04b989d00422963b0b93d69f1d5d99178e92e"
+      },
+      {
+        "suite": "storefront",
+        "passed": 8,
+        "report": "browser-reports/storefront.json",
+        "reportSha256": "5007cbf57510faed53624a79d79855f13093df608da1534831f4e9fc216c5a6e"
+      },
+      {
+        "suite": "pilot",
+        "passed": 17,
+        "report": "browser-reports/pilot.json",
+        "reportSha256": "5c9c494f7ac9c68614b32a3726cd8014947550d61dd94ff1ccf5e5f2c05890b5"
+      },
+      {
+        "suite": "chat-recovery",
+        "passed": 12,
+        "report": "browser-reports/chat-recovery.json",
+        "reportSha256": "2c04e2fe2e68f9ee35d48ac08a7f331d1c1fc3f2fd234a710ce9904315c9e470"
+      },
+      {
+        "suite": "noah-support",
+        "passed": 9,
+        "report": "browser-reports/noah-support.json",
+        "reportSha256": "17cfe667a5347c0e7f44af00460796b5a0c035255f812a4bf62411d107973695"
+      },
+      {
+        "suite": "transport-recovery",
+        "passed": 2,
+        "report": "browser-reports/transport-recovery.json",
+        "reportSha256": "d72ea5d365ef6f33ef86def525f50453efd8e9e5e54b4373146ce36e5608f2fa"
+      },
+      {
+        "suite": "web-completion",
+        "passed": 10,
+        "report": "browser-reports/web-completion.json",
+        "reportSha256": "dfe88aff7d16b4e5b10f3492223321f97b87ddf99b883683e24e8a75e8fe6cf2"
+      },
+      {
+        "suite": "noah-conversation",
+        "passed": 14,
+        "report": "browser-reports/noah-conversation.json",
+        "reportSha256": "2da9c638d4c520f3c752312be93799727eb6c1aab7df9953d2abbb52f2c44e84"
+      },
+      {
+        "suite": "noah-recipe-basket",
+        "passed": 8,
+        "report": "browser-reports/noah-recipe-basket.json",
+        "reportSha256": "aa827ed6fc9793fb09f6f8b264b399f4c4f77869f8d0263ca44323b79d9bc934"
+      },
+      {
+        "suite": "noah-account",
+        "passed": 14,
+        "report": "browser-reports/noah-account.json",
+        "reportSha256": "588d9c18e6e5f445a04c8a6b8ce761ea1907340b0bde0ca1dac1c4d5dba9c4b7"
+      },
+      {
+        "suite": "document-expiry",
+        "passed": 22,
+        "report": "browser-reports/document-expiry.json",
+        "reportSha256": "257d3537d5e8212213569429eeff26ff447847167ac2122d6770281edcf14b29"
+      },
+      {
+        "suite": "operations-account",
+        "passed": 10,
+        "report": "browser-reports/operations-account.json",
+        "reportSha256": "23655c9bc74d4945052fb1e5009369a4e27e6e4234a00dafc15e88b42fd6aa03"
+      },
+      {
+        "suite": "checkout-recovery",
+        "passed": 14,
+        "report": "browser-reports/checkout-recovery.json",
+        "reportSha256": "822ad7d86036d13267a0c2806bcab77a7e8305d812d7bf0e89c1ef5dc12dbe91"
+      },
+      {
+        "suite": "admin-worker-health",
+        "passed": 5,
+        "report": "browser-reports/admin-worker-health.json",
+        "reportSha256": "ee2cd1cb65a5ba88274d619b8078205764cf2449396589229eaaf193846ead8f"
+      },
+      {
+        "suite": "merchant-operating-storefront",
+        "passed": 20,
+        "report": "browser-reports/merchant-operating-storefront.json",
+        "reportSha256": "aaabb2878579c01a98829c819f003062884c67c409ef63203af4069c389f3bb0"
+      },
+      {
+        "suite": "order-recovery",
+        "passed": 6,
+        "report": "browser-reports/order-recovery.json",
+        "reportSha256": "d28656cd653eb2de3761f6c6fb6b8426b0585245205b245d354da5dd40ee72ab"
+      },
+      {
+        "suite": "polish",
+        "passed": 8,
+        "report": "browser-reports/polish.json",
+        "reportSha256": "4bd391b000a29189bfb1c157d623fc57843d4f5383fbc91455db98f5002297a7"
+      },
+      {
+        "suite": "order-compiled-recovery",
+        "passed": 4,
+        "report": "browser-reports/order-compiled-recovery.json",
+        "reportSha256": "5b421eac5b19b1c2e4342e26b3db1a1b9eef42e32cf562f3cc240dff9cc79439"
+      },
+      {
+        "suite": "merchant-component",
+        "passed": 32,
+        "report": "browser-reports/merchant-component.json",
+        "reportSha256": "b5c96166524b6be1e0b27117375204ef7326666c0af20d1930c12368aa291258"
+      },
+      {
+        "suite": "merchant-compiled",
+        "passed": 8,
+        "report": "browser-reports/merchant-compiled.json",
+        "reportSha256": "0e05b95544f58c93297f8ce03e28aa0c4cca0f84d71e8de5c94ec0db4d94597e"
+      }
+    ],
+    "syntheticIdentityAndHttp": true
+  },
+  "nativeSourceBrowser": {
+    "passed": 26,
+    "report": "browser-reports/native-ride.json",
+    "physicalDevice": false
+  },
+  "actualNextPrismaBrowser": {
+    "passed": 2,
+    "report": "browser-reports/noah-data-path.json",
+    "syntheticProposalData": true,
+    "assistantResponseSpoofed": false
+  },
+  "localLogHashes": {
+    "/workspace/.nowww-cloud/merchant-controls/post-sanitization-native-ride-browser.log": {
+      "sha256": "0c96e117bdedcef89daabc405cfb22986fa7db87ff8e1554af966a3bb8be8255",
+      "bytes": 2125
+    },
+    "/workspace/.nowww-cloud/merchant-controls/post-sanitization-server.log": {
+      "sha256": "fd5eb14dd7fa7c35bb67fdd4e7b0ccf62b9e0689471ea74441a246275b756724",
+      "bytes": 295
+    },
+    "/workspace/.nowww-cloud/merchant-controls/post-sanitization-lint.log": {
+      "sha256": "50d0cd17854450e1444d0d2fd71c21885d1612d1bd3213cbc93836e4c5174dc4",
+      "bytes": 401
+    },
+    "/workspace/.nowww-cloud/merchant-controls/post-sanitization-types.log": {
+      "sha256": "5d435ea32a38b7b4a7b8ea2eabb4a2e9765a4f0342b91c4ec98ed5e6facfe615",
+      "bytes": 231
+    },
+    "/workspace/.nowww-cloud/merchant-controls/post-sanitization-build.log": {
+      "sha256": "d5932224d043781b2aea99304a269e1424c2f128c4eaeaf1f01c77c71e23f634",
+      "bytes": 6984
+    },
+    "/workspace/.nowww-cloud/merchant-controls/post-sanitization-noah-data-path-browser.log": {
+      "sha256": "48f827eb22c50098495ca22134c25a48e67946455dc497f06ef87f3660383c48",
+      "bytes": 279
+    },
+    "/workspace/.nowww-cloud/merchant-controls/post-sanitization-mobile-types.log": {
+      "sha256": "6d1f1aa4d1923ed64659fa84ea67cff57f339e14717c9ccecd40afe49dfd81cd",
+      "bytes": 476
+    }
+  },
+  "preview": "../../previews/merchant-operating-controls/README.md",
+  "limits": [
+    "No hosted migration39 or authenticated hosted role journey; Vercel Ready alone does not prove schema compatibility.",
+    "No Payfast activation/verification/funds-flow or individual card/wallet/crypto acceptance; registration succeeded.",
+    "No merchant branch/hours/capacity/settlement policy or participants agreed; no live policy seeded.",
+    "No official WhatsApp role/voice parity, physical handset/background push/fulfilment or bank settlement claim.",
+    "Read-only production observation remains blocked by stale/missing workers; no worker invocation or token repair.",
+    "Ride/parcel/global commitment-stopping controls remain a separate incomplete increment.",
+    "No production publication, money movement or arbitrary TRL claim."
+  ],
+  "preservedFailures": "qa-results.json, upgrade38-to39.json; public catalogue privacy red case fixed to generic503/no-store; previous1918unit and first229browser pass retained outside Git, superseded by this final run."
+}

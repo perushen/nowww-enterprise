@@ -1,0 +1,202 @@
+{
+  "sourceHashes": {
+    "mobile/app/checkout.tsx": "f96ad620f5ae493cbe93800bac068f038a41f5256b519e57a8c0942ff9041c00",
+    "mobile/src/api.ts": "de3e8ace94d3c6b48d42604c6de2eb6b0db9f4869c7c54001875dc4e17b1a209",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "lib/checkout-url.ts": "ef0f0a01ef7dbf24f8f9fcf4fc070e378db514c4be4cd8eb47f3de316a22294c",
+    "mobile/scripts/verify-checkout-recovery.mjs": "f4977bcf398f5589ac0805e793e4fd89ce234a98abefb2e751a9102adf990960"
+  },
+  "sourceHashesAfter": {
+    "mobile/app/checkout.tsx": "f96ad620f5ae493cbe93800bac068f038a41f5256b519e57a8c0942ff9041c00",
+    "mobile/src/api.ts": "de3e8ace94d3c6b48d42604c6de2eb6b0db9f4869c7c54001875dc4e17b1a209",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "lib/checkout-url.ts": "ef0f0a01ef7dbf24f8f9fcf4fc070e378db514c4be4cd8eb47f3de316a22294c",
+    "mobile/scripts/verify-checkout-recovery.mjs": "f4977bcf398f5589ac0805e793e4fd89ce234a98abefb2e751a9102adf990960"
+  },
+  "sourcesUnchanged": true,
+  "synthetic": true,
+  "handsetOrProvidersVerified": false,
+  "complete": true,
+  "cases": [
+    {
+      "name": "late checkout cannot open a previous account payment",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "account switching clears an already displayed private order",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late order read cannot populate a different account",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "leaving checkout suppresses a pending external browser handoff",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "booking changes retire pending payment and old totals",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unknown checkout requires status reads before any repeat POST",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unknown payment with no provider ownership remains blocked",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "untrusted provider redirect cannot open the browser",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "read errors retire previously displayed order and actions",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "matching provider URL opens once after explicit payment action",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "paid order recovery never creates another checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "wrong booking response is refused rather than shown",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unsupported original provider is never replaced by native checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unavailable payment options never enable checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "app resume checks the original payment without creating checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late provider verification cannot populate the next account",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "HTTP provider URL cannot open the browser",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "same-account token refresh does not retire its active checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late checkout cannot open a previous account payment",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "account switching clears an already displayed private order",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late order read cannot populate a different account",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "leaving checkout suppresses a pending external browser handoff",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "booking changes retire pending payment and old totals",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unknown checkout requires status reads before any repeat POST",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unknown payment with no provider ownership remains blocked",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "untrusted provider redirect cannot open the browser",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "read errors retire previously displayed order and actions",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "matching provider URL opens once after explicit payment action",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "paid order recovery never creates another checkout",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "wrong booking response is refused rather than shown",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unsupported original provider is never replaced by native checkout",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unavailable payment options never enable checkout",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "app resume checks the original payment without creating checkout",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late provider verification cannot populate the next account",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "HTTP provider URL cannot open the browser",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "same-account token refresh does not retire its active checkout",
+      "scheme": "dark",
+      "passed": true
+    }
+  ]
+}

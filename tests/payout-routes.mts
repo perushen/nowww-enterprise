@@ -131,6 +131,7 @@ Object.assign(globalThis, {
       count: async ({ where }: { where: Row }) =>
         payouts.filter((p) => (!where.status || p.status === where.status) && (!where.vendorId || p.vendorId === where.vendorId)).length,
     },
+    paymentEvent: { upsert: async ({ create }: { create: Row }) => create },
     payoutRecipient: {
       findFirst: async ({ where }: { where: Row }) =>
         recipients.find((r) => (where.vendorId ? r.vendorId === where.vendorId : r.driverId === where.driverId)) ?? null,
@@ -153,6 +154,12 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const body = init?.body ? (JSON.parse(String(init.body)) as Row) : null;
     sent.push({ path, body });
     const answer = providerReply(path, body);
+    // Legacy fixtures used "r" as a placeholder. A provider echoes the exact
+    // reference we sent; explicit foreign references remain unchanged for tests.
+    const data = (answer.payload as { data?: Row })?.data;
+    if (data?.reference === "r" && path.startsWith("/transfer")) {
+      data.reference = body?.reference ?? payouts.find(row => row.transferCode === body?.transfer_code)?.reference ?? (path.startsWith("/transfer/verify/") ? decodeURIComponent(path.slice("/transfer/verify/".length)) : undefined);
+    }
     return new Response(JSON.stringify(answer.payload), {
       status: answer.status ?? 200, headers: { "content-type": "application/json" },
     });
@@ -925,3 +932,23 @@ test("a store sees its own payout balance and payouts, and nobody else's", async
   assert.equal((await asStore("nosy")).status, 403, "a customer sees no store's money");
   assert.equal((await asStore()).status, 401);
 });
+
+
+for (const fault of ["reference", "amount", "currency"] as const) {
+  test(`foreign transfer ${fault} cannot settle or save a handle on this payout`, async () => {
+    reset();
+    withRecipient();
+    providerReply = (path, body) => ({ payload: { status: true, data: {
+      transfer_code: "TRF_foreign", status: "success",
+      reference: fault === "reference" ? "foreign-reference" : body?.reference ?? decodeURIComponent(path.slice("/transfer/verify/".length)),
+      amount: fault === "amount" ? 9999 : 10000,
+      currency: fault === "currency" ? "NGN" : "ZAR",
+    } } });
+    const response = await route.POST(post("/api/admin/payouts", { actor: "MERCHANT", id: "ven1", amountCents: 10000, rail: "TRANSFER" }));
+    assert.equal(response.status, 502);
+    assert.equal(payouts.length, 1);
+    assert.equal(payouts[0].status, "PENDING", "Unknown money stays reserved for operator reconciliation");
+    assert.equal(payouts[0].transferCode, undefined, "A foreign handle must never overwrite the owned payout");
+    assert.equal(sent.filter(request => request.path === "/transfer").length, 1);
+  });
+}

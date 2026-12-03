@@ -1,0 +1,28 @@
+{
+  "observedAtUtc": "2026-10-25T01:09:41.363Z",
+  "origin": "https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app",
+  "sourceCommit": "5e1e418865de45b2e72da4dc86dd1b55cff4af05",
+  "boundary": "Actual unauthenticated hosted Chromium through configured proxy. No provider or signed-in journey. TLS verification retained.",
+  "results": [
+    {
+      "theme": "light",
+      "width": 390,
+      "error": "page.goto: net::ERR_CERT_AUTHORITY_INVALID at https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app/\nCall log:\n\u001b[2m  - navigating to \"https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app/\", waiting until \"networkidle\"\u001b[22m\n"
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "error": "page.goto: net::ERR_CERT_AUTHORITY_INVALID at https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app/\nCall log:\n\u001b[2m  - navigating to \"https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app/\", waiting until \"networkidle\"\u001b[22m\n"
+    },
+    {
+      "theme": "light",
+      "width": 1280,
+      "error": "page.goto: net::ERR_CERT_AUTHORITY_INVALID at https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app/\nCall log:\n\u001b[2m  - navigating to \"https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app/\", waiting until \"networkidle\"\u001b[22m\n"
+    },
+    {
+      "theme": "dark",
+      "width": 1280,
+      "error": "page.goto: net::ERR_CERT_AUTHORITY_INVALID at https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app/\nCall log:\n\u001b[2m  - navigating to \"https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app/\", waiting until \"networkidle\"\u001b[22m\n"
+    }
+  ]
+}

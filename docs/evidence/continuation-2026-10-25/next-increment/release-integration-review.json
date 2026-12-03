@@ -1,0 +1,47 @@
+{
+  "applicationCommit": "670127ea1dd00b77a4fedc5f331e0bcb4f592048",
+  "codeChangeFromInitialCandidate": "One explicit Prisma relation constraint map; no migrations or application UI/handler behaviour changed",
+  "manifestInputs": 1004,
+  "allCurrentInputsMatch": true,
+  "browserSourceBindings": {
+    "web-catalogue.json": {
+      "manifestInputs": 8,
+      "currentSourceMatches": true
+    },
+    "native-ride.json": {
+      "manifestInputs": 5,
+      "currentSourceMatches": true
+    },
+    "native-noah.json": {
+      "manifestInputs": 14,
+      "currentSourceMatches": true
+    },
+    "web-transport.json": {
+      "manifestInputs": 4,
+      "currentSourceMatches": true
+    },
+    "web-operator.json": {
+      "manifestInputs": 3,
+      "currentSourceMatches": true
+    }
+  },
+  "noProductionPublication": true,
+  "financialTransferPerformed": false,
+  "remainingIndependentEngineering": [
+    "Catalogue definitive no-creation recovery",
+    "Native GPS-denied typed-address fare flow"
+  ],
+  "remainingAcceptance": [
+    "Hosted real role-account journeys",
+    "Real phones, push and background recovery",
+    "Funded Base Sepolia settlement",
+    "Approved live-provider and pilot operations"
+  ],
+  "ci": {
+    "run": 40175844033,
+    "result": "SUCCESS",
+    "applicationCommit": "670127ea1dd00b77a4fedc5f331e0bcb4f592048"
+  },
+  "hostedEvidence": "release/README.md",
+  "productionMainFinalObserved": "d83a013ee21f0e2354f6c9cba1acfd394172a3a3"
+}

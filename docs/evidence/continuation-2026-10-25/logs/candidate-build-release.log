@@ -1,0 +1,223 @@
+(node:45017) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▲ Next.js 16.2.10 (Turbopack)
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead. Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+(node:45017) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:45037) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:45053) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✓ Compiled successfully in 14.8s
+  Running TypeScript ...
+(node:45076) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  Finished TypeScript in 37.7s ...
+  Collecting page data using 4 workers ...
+(node:46672) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:46673) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:46690) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:46686) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  Generating static pages using 4 workers (0/73) ...
+  Generating static pages using 4 workers (18/73) 
+  Generating static pages using 4 workers (36/73) 
+  Generating static pages using 4 workers (54/73) 
+✓ Generating static pages using 4 workers (73/73) in 1248ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /.well-known/assetlinks.json
+├ ○ /admin
+├ ○ /admin/analytics
+├ ○ /admin/approvals
+├ ○ /admin/audit
+├ ○ /admin/chat
+├ ○ /admin/control-room
+├ ○ /admin/merchant-operations
+├ ○ /admin/milestones
+├ ○ /admin/operations
+├ ○ /admin/orders
+├ ○ /admin/payments
+├ ○ /admin/payouts
+├ ○ /admin/rewards
+├ ○ /admin/service-intake
+├ ○ /admin/settings
+├ ○ /admin/support
+├ ○ /admin/tech-brief
+├ ○ /admin/users
+├ ○ /admin/vendors
+├ ○ /agent
+├ ƒ /agent/review
+├ ƒ /api/admin/analytics
+├ ƒ /api/admin/approvals
+├ ƒ /api/admin/approvals/documents
+├ ƒ /api/admin/audit
+├ ƒ /api/admin/chat
+├ ƒ /api/admin/chat/[id]
+├ ƒ /api/admin/control-room
+├ ƒ /api/admin/document-access
+├ ƒ /api/admin/go-live
+├ ƒ /api/admin/go-live/link
+├ ƒ /api/admin/go-live/pickup
+├ ƒ /api/admin/merchant-operations
+├ ƒ /api/admin/operations
+├ ƒ /api/admin/payments
+├ ƒ /api/admin/payouts
+├ ƒ /api/admin/payouts/banks
+├ ƒ /api/admin/payouts/finalize
+├ ƒ /api/admin/payouts/recipients
+├ ƒ /api/admin/payouts/reverse
+├ ƒ /api/admin/rewards
+├ ƒ /api/admin/service-intake
+├ ƒ /api/admin/support
+├ ƒ /api/admin/system-health
+├ ƒ /api/agent/collected
+├ ƒ /api/agent/confirm
+├ ƒ /api/agent/order
+├ ƒ /api/agent/quote
+├ ƒ /api/agent/support
+├ ƒ /api/agent/tools
+├ ƒ /api/ai/recommend
+├ ƒ /api/auth/callback
+├ ƒ /api/auth/config
+├ ƒ /api/auth/email
+├ ƒ /api/auth/email-return
+├ ƒ /api/auth/oauth
+├ ƒ /api/auth/register
+├ ƒ /api/auth/sync
+├ ƒ /api/bookings
+├ ƒ /api/bookings/[id]
+├ ƒ /api/bookings/[id]/cancel
+├ ƒ /api/bookings/[id]/otp
+├ ƒ /api/bookings/[id]/parcel-issue
+├ ƒ /api/bookings/[id]/partial-fulfilment
+├ ƒ /api/bookings/[id]/rating
+├ ƒ /api/bookings/[id]/receipt
+├ ƒ /api/bookings/[id]/substitutions
+├ ƒ /api/chat
+├ ƒ /api/chat/[id]
+├ ƒ /api/chat/[id]/report
+├ ƒ /api/checkout
+├ ƒ /api/checkout/confirm
+├ ƒ /api/checkout/paystack/confirm
+├ ƒ /api/checkout/x402
+├ ƒ /api/control-room
+├ ƒ /api/control-room/cases
+├ ƒ /api/control-room/cases/[id]
+├ ƒ /api/control-room/cases/[id]/call
+├ ƒ /api/control-room/cases/[id]/cancel
+├ ƒ /api/control-room/quote
+├ ƒ /api/control-room/terms
+├ ƒ /api/cron/operations
+├ ƒ /api/cron/push
+├ ƒ /api/cron/recovery
+├ ƒ /api/cron/whatsapp
+├ ƒ /api/cron/whatsapp/diagnostic
+├ ƒ /api/customer/bookings
+├ ƒ /api/devices
+├ ƒ /api/drivers/earnings
+├ ƒ /api/drivers/jobs
+├ ƒ /api/drivers/live
+├ ƒ /api/drivers/me
+├ ƒ /api/health
+├ ƒ /api/me
+├ ƒ /api/mobile/config
+├ ƒ /api/noah/preferences
+├ ƒ /api/notifications
+├ ƒ /api/onboarding/documents
+├ ƒ /api/onboarding/documents/target
+├ ƒ /api/parcel/policy
+├ ƒ /api/profile
+├ ƒ /api/responder/cases/[id]
+├ ƒ /api/responder/cases/[id]/accept
+├ ƒ /api/responder/cases/[id]/call
+├ ƒ /api/responder/queue
+├ ƒ /api/rewards
+├ ƒ /api/rewards/redeem
+├ ƒ /api/rewards/referral
+├ ƒ /api/ride/directions
+├ ƒ /api/ride/estimate
+├ ƒ /api/ride/places
+├ ƒ /api/stats
+├ ƒ /api/support
+├ ƒ /api/transport/confirm
+├ ƒ /api/transport/quote
+├ ƒ /api/users
+├ ƒ /api/vendors
+├ ƒ /api/vendors/catalog
+├ ƒ /api/vendors/me
+├ ƒ /api/vendors/operations
+├ ƒ /api/vendors/orders/ack
+├ ƒ /api/vendors/orders/collect
+├ ƒ /api/vendors/payouts
+├ ƒ /api/vendors/products
+├ ƒ /api/vendors/products/confirm
+├ ƒ /api/vendors/products/image
+├ ƒ /api/vendors/products/image/target
+├ ƒ /api/vendors/products/import
+├ ƒ /api/vendors/products/stock
+├ ƒ /api/webhooks/paystack
+├ ƒ /api/webhooks/stripe
+├ ƒ /api/webhooks/whatsapp
+├ ƒ /api/whatsapp/link
+├ ○ /apple-icon.png
+├ ○ /auth/complete
+├ ○ /auth/confirm
+├ ○ /auth/sign-in
+├ ƒ /category/[type]
+├ ○ /chat
+├ ƒ /chat/[id]
+├ ○ /checkout/success
+├ ○ /checkout/x402
+├ ○ /customer
+├ ○ /data-deletion
+├ ○ /delivery
+├ ○ /driver
+├ ○ /driver/documents
+├ ○ /explore
+├ ƒ /explore/[slug]
+├ ○ /feed
+├ ○ /help
+├ ƒ /help/[id]
+├ ○ /help/verify
+├ ○ /icon.png
+├ ○ /join
+├ ○ /licensed
+├ ○ /merchant
+├ ○ /merchant/documents
+├ ƒ /merchants/[id]
+├ ○ /offers
+├ ○ /onboard/customer
+├ ○ /onboard/driver
+├ ○ /onboard/merchant
+├ ○ /order
+├ ○ /orders
+├ ○ /privacy
+├ ○ /profile
+├ ƒ /push-worker.js
+├ ƒ /receipt/[id]
+├ ƒ /refresh
+├ ○ /responder
+├ ○ /rewards
+├ ○ /ride
+├ ƒ /service-worker.js
+├ ○ /support
+├ ƒ /sw.js
+├ ○ /tech-brief
+├ ƒ /track/[id]
+└ ○ /whatsapp
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

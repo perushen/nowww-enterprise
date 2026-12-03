@@ -1,0 +1,153 @@
+{
+  "atUtc": "2026-10-25T01:07:06.988830+00:00",
+  "projectRef": "zrjnxfwehbitqwzerwli",
+  "method": "documented Management POST database/migrations",
+  "productionChanged": false,
+  "files": [
+    {
+      "file": "supabase/migrations/001_profiles_rls.sql",
+      "sha256": "915822089c4a3e4706e4d54048ee29ce4f77d0ebe458e821679df3fccde33ad3",
+      "name": "nowww_001_profiles_rls",
+      "result": "APPLIED"
+    },
+    {
+      "file": "supabase/migrations/002_profiles_rls_recursion_fix.sql",
+      "sha256": "cbdb948024f60906d1df6f5fac66f36e1f254b83def43866e9e4cc2c0987940d",
+      "name": "nowww_002_profiles_rls_recursion_fix",
+      "result": "APPLIED"
+    },
+    {
+      "file": "supabase/migrations/003_revoke_anon_execute.sql",
+      "sha256": "72c403e930cf76a44f5324a81e60407562409c571ae2047f309d5357212dffcd",
+      "name": "nowww_003_revoke_anon_execute",
+      "result": "APPLIED"
+    },
+    {
+      "file": "supabase/migrations/004_onboarding_documents_storage.sql",
+      "sha256": "b259133652648e5b4ebd57d1660df18305d2da0cd9d26210c08be8e8491c7baa",
+      "name": "nowww_004_onboarding_documents_storage",
+      "result": "APPLIED"
+    },
+    {
+      "file": "supabase/migrations/005_product_images_storage.sql",
+      "sha256": "da8e537e17fc2b02d1ef3cf86f76b6b4fdcffd9bd8a0cc2133e24a017a2723af",
+      "name": "nowww_005_product_images_storage",
+      "result": "APPLIED"
+    }
+  ],
+  "before": {
+    "auth_users": 0,
+    "storage_objects": 0,
+    "has_profiles": false
+  },
+  "historyBefore": [],
+  "historyAfter": [
+    {
+      "version": "20261025010710",
+      "name": "nowww_001_profiles_rls"
+    },
+    {
+      "version": "20261025010712",
+      "name": "nowww_002_profiles_rls_recursion_fix"
+    },
+    {
+      "version": "20261025010714",
+      "name": "nowww_003_revoke_anon_execute"
+    },
+    {
+      "version": "20261025010715",
+      "name": "nowww_004_onboarding_documents_storage"
+    },
+    {
+      "version": "20261025010717",
+      "name": "nowww_005_product_images_storage"
+    }
+  ],
+  "profiles": [
+    {
+      "relname": "profiles",
+      "owner": "postgres",
+      "rls": true
+    }
+  ],
+  "helperPrivileges": [
+    {
+      "proname": "is_admin",
+      "anon_execute": false,
+      "authenticated_execute": true
+    },
+    {
+      "proname": "my_role",
+      "anon_execute": false,
+      "authenticated_execute": true
+    }
+  ],
+  "buckets": [
+    {
+      "id": "onboarding-docs",
+      "public": false,
+      "file_size_limit": 10485760,
+      "allowed_mime_types": [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/heic",
+        "image/heif",
+        "application/pdf"
+      ]
+    },
+    {
+      "id": "product-images",
+      "public": true,
+      "file_size_limit": 5242880,
+      "allowed_mime_types": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ]
+    }
+  ],
+  "storagePolicies": [
+    {
+      "policyname": "onboarding_docs_insert_own",
+      "cmd": "INSERT",
+      "roles": "{authenticated}"
+    },
+    {
+      "policyname": "onboarding_docs_operator_removes",
+      "cmd": "DELETE",
+      "roles": "{authenticated}"
+    },
+    {
+      "policyname": "onboarding_docs_read_operator",
+      "cmd": "SELECT",
+      "roles": "{authenticated}"
+    },
+    {
+      "policyname": "onboarding_docs_read_own",
+      "cmd": "SELECT",
+      "roles": "{authenticated}"
+    },
+    {
+      "policyname": "product_images_delete_own",
+      "cmd": "DELETE",
+      "roles": "{authenticated}"
+    },
+    {
+      "policyname": "product_images_insert_own",
+      "cmd": "INSERT",
+      "roles": "{authenticated}"
+    },
+    {
+      "policyname": "product_images_operator_removes",
+      "cmd": "DELETE",
+      "roles": "{authenticated}"
+    },
+    {
+      "policyname": "product_images_read",
+      "cmd": "SELECT",
+      "roles": "{anon,authenticated}"
+    }
+  ],
+  "result": "PASS"
+}

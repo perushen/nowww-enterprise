@@ -97,7 +97,7 @@ export function IntentHome() {
 
         {working && (
           <div className="intent-thread" style={{ maxHeight: "min(55dvh, 560px)", overflowY: "auto" }} ref={scrollRef} onScroll={onScroll} tabIndex={0} role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversation with Noah">
-            <NoahThread messages={noah.messages} loading={noah.loading} thinking={noah.thinking} error={noah.error} notice={noah.notice} onRetry={noah.retry} />
+            <NoahThread messages={noah.messages} loading={noah.loading} thinking={noah.thinking} error={noah.error} notice={noah.notice} onRetry={noah.retry} onRequest={text => void noah.send(text)} />
 
           </div>
         )}

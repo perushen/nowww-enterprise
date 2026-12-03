@@ -64,7 +64,7 @@ export async function request(path, init) {
   throw new Error("Unexpected fixture call " + path);
 }`;
 const result = await build({
-  stdin: { contents: `import React from "react"; import { createRoot } from "react-dom/client"; import NoahScreen from ${JSON.stringify(resolve(mobile, "app/noah.tsx"))}; import HomeScreen from ${JSON.stringify(resolve(mobile, "app/index.tsx"))}; let root; const mount = () => { root = createRoot(document.getElementById("root")); root.render(React.createElement(location.pathname === "/home" ? HomeScreen : NoahScreen)); }; window.fixture.remount = () => { root.unmount(); mount(); }; mount();`, resolveDir: mobile, loader: "tsx" },
+  stdin: { contents: `import React from "react"; import { createRoot } from "react-dom/client"; import { askNoah } from ${JSON.stringify(resolve(mobile, "src/api.ts"))}; window.fixture.askDirect = askNoah; import NoahScreen from ${JSON.stringify(resolve(mobile, "app/noah.tsx"))}; import HomeScreen from ${JSON.stringify(resolve(mobile, "app/index.tsx"))}; let root; const mount = () => { root = createRoot(document.getElementById("root")); root.render(React.createElement(location.pathname === "/home" ? HomeScreen : NoahScreen)); }; window.fixture.remount = () => { root.unmount(); mount(); }; mount();`, resolveDir: mobile, loader: "tsx" },
   bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
   alias: { "react-native": dirname(require.resolve("react-native-web/package.json")), react: dirname(require.resolve("react/package.json")), "react-dom": dirname(require.resolve("react-dom/package.json")) },
   define: { "process.env.NODE_ENV": '"test"', "process.env.EXPO_PUBLIC_API_URL": '"http://127.0.0.1:59999"', __DEV__: "false" },
@@ -222,21 +222,26 @@ const cases = [
     await page.getByRole("button", { name: "Send message", exact: true }).click();
     await page.getByText("Fixture response", { exact: true }).waitFor();
   }],
-  ["typed expired-quote rejection enables a fresh explicit review without retry", async page => {
+  ...[409, 401, 403].map(status => [`${status} confirmation rejection preserves the original request until owned recovery`, async page => {
     await send(page); await page.getByRole("button", { name: "Price this basket", exact: true }).click();
-    await page.evaluate(() => { window.fixture.confirmStatus = 409; window.fixture.confirmCode = "confirmation_rejected"; });
+    await page.evaluate(status => { window.fixture.confirmStatus = status; window.fixture.confirmCode = "confirmation_rejected"; }, status);
     await page.getByRole("button", { name: "Place this order", exact: true }).click();
-    await page.getByText(/Quote expired. Price the basket again and review/).waitFor();
+    await page.getByText(/We could not verify confirmation/).waitFor();
     assert.equal(await page.evaluate(() => window.fixture.confirms.length), 1);
     assert.equal(await page.evaluate(() => window.fixture.quotes.length), 1);
-    assert.equal(await page.getByRole("button", { name: "Check original request", exact: true }).count(), 0);
-    assert.equal(await page.getByRole("button", { name: "Place this order", exact: true }).count(), 0);
-    assert.equal(await page.evaluate(() => localStorage.getItem("noah.pending.account-a")), null);
+    await page.getByRole("button", { name: "Check original request", exact: true }).waitFor();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("noah.pending.account-a"))), { quoteId: "fixture-quote" });
     await page.getByRole("button", { name: "Price this basket", exact: true }).click();
-    await page.getByRole("button", { name: "Place this order", exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => window.fixture.quotes.length), 2);
+    assert.equal(await page.evaluate(() => window.fixture.quotes.length), 1);
+    await page.getByRole("button", { name: "Check original request", exact: true }).click();
+    await page.getByText(/The original order is not visible yet/).waitFor();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("noah.pending.account-a"))), { quoteId: "fixture-quote" });
+    await page.evaluate(() => { window.fixture.recovery = "found"; });
+    await page.getByRole("button", { name: "Check original request", exact: true }).click();
+    await page.waitForFunction(() => window.fixture.navigation.length === 1);
+    assert.equal(await page.evaluate(() => localStorage.getItem("noah.pending.account-a")), null);
     assert.equal(await page.evaluate(() => window.fixture.confirms.length), 1);
-  }],
+  }]),
   ["untyped 409 confirmation stays ambiguous without another quote or write", async page => {
     await page.evaluate(() => { window.fixture.confirmStatus = 409; }); await uncertainOrder(page);
     await page.getByRole("button", { name: "Price this basket", exact: true }).click();
@@ -367,6 +372,35 @@ const cases = [
     await page.waitForFunction(() => window.fixture.navigation.length === 1);
     assert.deepEqual(await page.evaluate(() => window.fixture.confirms), [{ token: "synthetic-signed-quote", confirmed: true }]);
     assert.equal(await page.evaluate(() => window.fixture.navigation[0].pathname), "/checkout");
+  }],
+  ["Unicode dialogue stays within the real HTTP request body limit", async page => {
+    await page.evaluate(async () => {
+      const history = Array.from({ length: 24 }, () => "漢".repeat(2000));
+      const conversation = Array.from({ length: 12 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: "漢".repeat(2000) }));
+      await window.fixture.askDirect("Continue the meal plan", history, undefined, conversation);
+    });
+    const payload = await page.evaluate(() => window.fixture.asks[0].body);
+    assert.ok(new TextEncoder().encode(JSON.stringify(payload)).byteLength <= 60000);
+    assert.ok(payload.history.length > 0);
+    assert.ok(payload.conversation.length >= 2);
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 0);
+  }],
+  ["structured recipe context and editable basket quantities", async page => {
+    await page.evaluate(() => {
+      window.fixture.answer.recipe = { title: "Synthetic bread supper", servings: 4, ingredients: [{ name: "Bread", amount: 2, unit: "loaves" }], steps: ["Slice and serve."], missingIngredients: [] };
+    });
+    await send(page, "A bread supper recipe for four");
+    await page.getByText("Synthetic bread supper", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Increase Fixture bread", exact: true }).click();
+    await page.getByRole("button", { name: "Price this basket", exact: true }).click();
+    assert.equal(await page.evaluate(() => window.fixture.quotes.at(-1).items[0].quantity), 3);
+    assert.equal(await page.evaluate(() => window.fixture.confirms.length), 0);
+    await send(page, "Add those ingredients for eight instead");
+    await page.waitForFunction(() => window.fixture.asks.length === 2);
+    const conversation = await page.evaluate(() => window.fixture.asks[1].body.conversation);
+    assert.equal(conversation[1].role, "assistant");
+    assert.match(conversation[1].content, /Synthetic bread supper/);
+    assert.match(conversation[1].content, /servings.*4/);
   }],
   ["follow-up history and account-bound authentication", async page => {
     await send(page, "Curry for eight"); await page.getByText("Fixture response", { exact: true }).waitFor();

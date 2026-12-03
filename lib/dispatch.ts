@@ -1,6 +1,7 @@
 import { pilotConfig } from "@/lib/pilot-config";
 type PilotConfig = ReturnType<typeof pilotConfig>;
 import { haversineKm } from "@/lib/ride/geo";
+import type { DriverDocumentExpirySummary } from "@/lib/document-expiry-contract";
  type DriverPosition = {currentLat:number|null;currentLng:number|null;locationUpdatedAt:Date|null;locationAccuracy:number|null};
 export function freshLocation(d:DriverPosition,now=Date.now(),config=pilotConfig()) {
  const age=d.locationUpdatedAt?now-d.locationUpdatedAt.getTime():Infinity;
@@ -11,7 +12,7 @@ export function nearPickup(d:DriverPosition,p:{lat:number;lng:number},radius=pil
 export type DispatchVisibility = {
   /** Whether a job offered right now could reach this driver at all. */
   visible: boolean;
-  reason: "visible" | "not_approved" | "offline" | "on_job" | "no_location" | "stale_location" | "imprecise_location";
+  reason: "visible" | "not_approved" | "documents_ineligible" | "offline" | "on_job" | "no_location" | "stale_location" | "imprecise_location";
   /** Seconds since the device last reported, or null if it never has. */
   locationAgeSeconds: number | null;
   /** How old a position may be before dispatch stops seeing the driver. */
@@ -39,6 +40,7 @@ function visibilityMessage(reason: DispatchVisibility["reason"], age: number | n
     case "on_job": return "On a job. New offers start again when it is finished.";
     case "offline": return "You are offline. Go online to receive offers.";
     case "not_approved": return "Offers start once NOWWW approves your account.";
+    case "documents_ineligible": return "Not receiving offers: required driving document expiry dates need review.";
   }
 }
 
@@ -56,7 +58,7 @@ function visibilityMessage(reason: DispatchVisibility["reason"], age: number | n
  * the job, and says nothing about whether their app is doing its part.
  */
 export function dispatchVisibility(
-  d: DriverPosition & { approvalStatus: string; status: string; activeJobs: number },
+  d: DriverPosition & { approvalStatus: string; status: string; activeJobs: number; documentExpiry?: Pick<DriverDocumentExpirySummary, "canReceiveNewJobs" | "reason"> },
   now = Date.now(),
   config = pilotConfig(),
 ): DispatchVisibility {
@@ -64,11 +66,12 @@ export function dispatchVisibility(
   const base = { locationAgeSeconds: age, freshnessSeconds: config.locationFreshnessSeconds };
   const reason: DispatchVisibility["reason"] =
     d.approvalStatus !== "APPROVED" ? "not_approved"
-      : d.status === "OFFLINE" ? "offline"
-        : d.status === "BUSY" || d.activeJobs > 0 ? "on_job"
+      : d.status === "BUSY" || d.activeJobs > 0 ? "on_job"
+        : d.documentExpiry && !d.documentExpiry.canReceiveNewJobs ? "documents_ineligible"
+          : d.status === "OFFLINE" ? "offline"
           : age === null || d.currentLat === null || d.currentLng === null ? "no_location"
             : age >= config.locationFreshnessSeconds ? "stale_location"
               : !freshLocation(d, now, config) ? "imprecise_location"
                 : "visible";
-  return { visible: reason === "visible", reason, ...base, message: visibilityMessage(reason, age, config) };
+  return { visible: reason === "visible", reason, ...base, message: reason === "documents_ineligible" ? `Not receiving offers: ${d.documentExpiry!.reason}` : visibilityMessage(reason, age, config) };
 }

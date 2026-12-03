@@ -1,0 +1,16 @@
+{
+  "recordedAt": "2026-10-19T08:24:55.731874+00:00",
+  "directiveAttachmentSha256": "6032488e958287c25808c0084d05bea199d702b8364bcaefdb1d241c7a7942cc",
+  "attachmentMatchesPreviousDirective": true,
+  "baseCommit": "fc1acff460641ddc7611022089f9d6a44c54060f",
+  "payfast": {
+    "evidence": "Founder supplied registration-success screenshot. Provider screen instructs account activation and document verification.",
+    "registration": "CONFIRMED",
+    "activation": "UNVERIFIED",
+    "verification": "UNVERIFIED",
+    "fundsFlowEligibility": "UNVERIFIED",
+    "cardAndWalletEnablement": "UNVERIFIED"
+  },
+  "freshStop": "Intended pilot; actual agreed branch/staff/operating values unconfirmed.",
+  "noProviderSpecificIntegrationOrActivation": true
+}

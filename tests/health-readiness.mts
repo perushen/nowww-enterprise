@@ -27,18 +27,21 @@ let heartbeat: { name: string; ranAt: Date; detail: unknown } | null =
   { name: "recovery", ranAt: new Date(), detail: null };
 /** Proof a signed provider webhook reached this deployment. */
 let webhookReceipt: { name: string; ranAt: Date; detail: unknown } | null = null;
+let boundaryReceipts: Map<string, { name: string; ranAt: Date; detail: unknown }> | null = null;
 
 Object.assign(globalThis, {
   prisma: {
     $queryRaw: async () => [{ one: 1 }],
     opsHeartbeat: {
       findUnique: async ({ where }: { where: { name: string } }) =>
-        where.name === "recovery" ? heartbeat : webhookReceipt,
+        boundaryReceipts ? boundaryReceipts.get(where.name) ?? null : where.name === "recovery" ? heartbeat : webhookReceipt,
+      findMany: async () => boundaryReceipts ? [...boundaryReceipts.values()] : [heartbeat, webhookReceipt].filter(Boolean),
     },
   },
 });
 
 const health = await import("../app/api/health/route");
+const { systemHealth } = await import("../app/api/admin/_lib/system-health");
 
 type Health = {
   enterprise: {
@@ -93,6 +96,9 @@ const CLEAN = {
   PAYSTACK_LIVE_ENABLED: "true",
   PAYSTACK_WEBHOOK_CONFIGURED: "true",
   NOWWW_LIVE_TRANSPORT: "true",
+  // Fictional geometry only in this isolated no-network configuration test.
+  NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON:JSON.stringify({type:"Polygon",coordinates:[[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]]]}),
+  NOWWW_TRANSPORT_SERVICE_AREA_APPROVED:"true",
   CRON_SECRET: "cron-secret",
   NOAH_QUOTE_SECRET: "a-quote-signing-secret-of-at-least-32-chars",
   ENTERPRISE_DEMO: undefined,
@@ -106,6 +112,12 @@ test("no payment credential at all is blocking, which it never used to be", asyn
   assert.equal(e.ready, false);
   assert.ok(e.blocking.some((g) => /no paystack payment credential/i.test(g)), e.blocking.join(" | "));
   assert.match(e.readinessStatus, /BLOCKED/);
+});
+
+test("live health cannot certify transport with an unapproved or malformed boundary",async()=>{
+ for(const override of [{NOWWW_TRANSPORT_SERVICE_AREA_APPROVED:"false"},{NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON:"not-json"},{NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON:undefined}]){
+  const result=await read({...CLEAN,...override});assert.equal(result.ready,false);assert.ok(result.blocking.some(message=>message.includes("service-area Polygon")));
+ }
 });
 
 test("a clean deployment is ready, and says the release is still unverified", async () => {
@@ -364,3 +376,40 @@ test("a missing quote-signing secret is blocking: no basket can be priced withou
   const ok = await read(CLEAN);
   assert.equal(ok.blocking.some((g) => /NOAH_QUOTE_SECRET/.test(g)), false);
 });
+
+for (const [worker, cutoffMinutes] of [["operations", 15], ["push-recovery", 15], ["recovery", 120]] as const) {
+  test(`${worker}: public route and admin agree on missing, future, invalid, exact cutoff and one millisecond stale receipts`, async (t) => {
+    const now = Date.parse("2026-10-19T12:00:00Z");
+    t.mock.method(Date, "now", () => now);
+    const oldProvider = process.env.PAYMENT_PROVIDER;
+    process.env.PAYMENT_PROVIDER = "paystack";
+    try {
+      for (const [label, timestamp, stalled] of [
+        ["missing", null, true], ["future", now + 1, true], ["invalid", NaN, true],
+        ["exact cutoff", now - cutoffMinutes * 60_000, false],
+        ["one millisecond stale", now - cutoffMinutes * 60_000 - 1, true],
+      ] as const) {
+        boundaryReceipts = new Map(["operations", "push-recovery", "recovery"].map(name => [name, { name, ranAt: new Date(now), detail: { errors: [], failed: 0, paymentRecoveryDeferred: 0 } }]));
+        if (timestamp === null) boundaryReceipts.delete(worker);
+        else boundaryReceipts.get(worker)!.ranAt = new Date(timestamp);
+        const body = await readFull(CLEAN);
+        const pilot = body.pilot as { operationsSweep: { stalled: boolean; lastRanAt: string | null }; recoverySweep: { stalled: boolean; lastRanAt: string | null } };
+        const push = body.push as { schedulerStalled: boolean; workerLastRanAt: string | null };
+        const admin = await systemHealth(now);
+        const actualPublic = worker === "operations" ? pilot.operationsSweep.stalled : worker === "push-recovery" ? push.schedulerStalled : pilot.recoverySweep.stalled;
+        const actualAdmin = worker === "operations" ? admin.operations!.stalled : worker === "push-recovery" ? admin.pushScheduler!.stalled : admin.sweep.stalled;
+        assert.equal(actualPublic, stalled, `public ${worker}: ${label}`);
+        assert.equal(actualAdmin, stalled, `admin ${worker}: ${label}`);
+        assert.equal(actualPublic, actualAdmin, `${worker}: ${label}`);
+        if (label === "future" || label === "invalid") {
+          const publicTime = worker === "operations" ? pilot.operationsSweep.lastRanAt : worker === "push-recovery" ? push.workerLastRanAt : pilot.recoverySweep.lastRanAt;
+          assert.equal(publicTime, null, "Untrusted timestamps are not published as a valid receipt");
+        }
+      }
+    } finally {
+      boundaryReceipts = null;
+      if (oldProvider === undefined) delete process.env.PAYMENT_PROVIDER;
+      else process.env.PAYMENT_PROVIDER = oldProvider;
+    }
+  });
+}

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 // Isolated: no database. Proves that the audit trail is written on real
-// lifecycle moves, that a failure to write history never undoes the thing that
-// happened, and that secrets never reach the trail.
+// lifecycle moves, that required history commits with the move, and that
+// secrets never reach the trail.
 Object.assign(process.env, { NODE_ENV: "test", ENTERPRISE_DEMO: "true" });
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -44,6 +44,9 @@ Object.assign(globalThis, {
       findUnique: async () => structuredClone(booking),
       updateMany: async ({ data }: { data: Row }) => { Object.assign(booking, data); return { count: 1 }; },
     },
+    inventoryReservation: { findMany: async () => [], updateMany: async () => ({count:0}) },
+    substitutionOffer: { findMany: async () => [] },
+    partialAdjustment: { findMany: async () => [] },
     bookingEvent: {
       create: async ({ data }: { data: Row }) => {
         if (failEventWrites) throw new Error("Audit table unavailable");
@@ -54,10 +57,19 @@ Object.assign(globalThis, {
     driver: { findMany: async () => [] },
     notification: {
       create: async ({ data }: { data: Row }) => data,
+      upsert: async ({ create }: { create: Row }) => create,
       createMany: async ({ data }: { data: Row[] }) => ({ count: data.length }),
     },
   },
 });
+
+const auditDb = (globalThis as unknown as { prisma: Record<string, unknown> }).prisma;
+auditDb.$queryRaw = async () => [];
+auditDb.$transaction = async (work: (tx: unknown) => Promise<unknown>) => {
+  const snapshot = structuredClone({ booking, events });
+  try { return await work(auditDb); }
+  catch (error) { booking = snapshot.booking; events = snapshot.events; throw error; }
+};
 
 const ack = await import("../app/api/vendors/orders/ack/route");
 
@@ -111,13 +123,29 @@ test("preparation cannot be rewound once ready", async () => {
   assert.equal(booking.merchantStatus, "READY");
 });
 
-test("an audit failure never undoes the move it was recording", async () => {
+test("a required audit failure rolls back merchant preparation", async () => {
   reset();
   failEventWrites = true;
   const res = await ack.POST(req("merchant", { bookingId: "order" }));
-  assert.equal(res.status, 200, "the merchant action still succeeds");
+  assert.equal(res.status, 409, "the merchant action can be safely retried");
+  assert.equal(booking.merchantStatus, "PENDING");
+  assert.deepEqual(events, [], "neither the move nor partial history survives");
+  failEventWrites = false;
+  assert.equal((await ack.POST(req("merchant", { bookingId: "order" }))).status, 200);
+  assert.deepEqual(names(), ["MERCHANT_PREPARING"], "retry commits exactly one preparation event");
+});
+
+test("a required readiness audit failure keeps dispatch closed and preserves prior history", async () => {
+  reset();
+  assert.equal((await ack.POST(req("merchant", { bookingId: "order" }))).status, 200);
+  failEventWrites = true;
+  assert.equal((await ack.POST(req("merchant", { bookingId: "order", action: "ready" }))).status, 409);
   assert.equal(booking.merchantStatus, "PREPARING");
-  assert.deepEqual(events, [], "and the gap is left for reconciliation to report");
+  assert.equal(booking.dispatchReady, false);
+  assert.deepEqual(names(), ["MERCHANT_PREPARING"]);
+  failEventWrites = false;
+  assert.equal((await ack.POST(req("merchant", { bookingId: "order", action: "ready" }))).status, 200);
+  assert.deepEqual(names(), ["MERCHANT_PREPARING", "MERCHANT_READY", "DISPATCH_OPENED"]);
 });
 
 test("the trail carries no handover codes or payment secrets", async () => {

@@ -1,0 +1,20 @@
+{
+  "atUtc": "2026-10-25T01:08:13.299840+00:00",
+  "deployment": {
+    "id": "dpl_CbY8dpSZceA8rEVDx2tFhUQ6o2Ua",
+    "url": "nowww-enterprise-1muchk1du-om3gaholdings-projects.vercel.app",
+    "readyState": "READY",
+    "status": "READY",
+    "target": null,
+    "createdAt": 1792890243305,
+    "errorCode": null,
+    "gitSource": {
+      "type": "github",
+      "repoId": 1341357607,
+      "ref": "codex/paid-pilot-experience",
+      "sha": "5e1e418865de45b2e72da4dc86dd1b55cff4af05"
+    },
+    "commitSha": "5e1e418865de45b2e72da4dc86dd1b55cff4af05",
+    "commitRef": "codex/paid-pilot-experience"
+  }
+}

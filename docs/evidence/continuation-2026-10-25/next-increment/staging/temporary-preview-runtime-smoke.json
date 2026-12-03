@@ -1,0 +1,80 @@
+{
+  "atUtc": "2026-10-25T04:33:04.702729+00:00",
+  "alias": "nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app",
+  "deployment": "dpl_Ex83p1v8ERQiERJ92FoyJSkCDmwt",
+  "sourceCommit": "91449778d5d574558f64f4378b0da6ff2bc17392",
+  "scope": "temporary single-preview-alias share token",
+  "ttlSeconds": 600,
+  "requests": [
+    {
+      "path": "/api/health",
+      "status": 200,
+      "contentType": "application/json",
+      "bytes": 5751,
+      "latencyMs": 8119,
+      "health": {
+        "ok": true,
+        "db": "up",
+        "service": "nowww-enterprise",
+        "paymentProvider": "stripe",
+        "paymentMode": "unset",
+        "readinessStatus": "BLOCKED",
+        "blocking": [
+          "No stripe payment credential is configured \u2014 checkout is disabled, so nothing can be bought",
+          "The recovery sweep has never run \u2014 nothing is calling /api/cron/recovery, so lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered",
+          "STRIPE_WEBHOOK_SECRET missing \u2014 card payments may not auto-confirm"
+        ]
+      }
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 53879,
+      "latencyMs": 1519,
+      "hasBrand": true
+    },
+    {
+      "path": "/agent",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 17589,
+      "latencyMs": 2572,
+      "hasBrand": true
+    },
+    {
+      "path": "/explore/grocery",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 55149,
+      "latencyMs": 3439,
+      "hasBrand": true
+    },
+    {
+      "path": "/api/vendors",
+      "status": 401,
+      "latencyMs": 923
+    },
+    {
+      "path": "/api/admin/system-health",
+      "status": 401,
+      "latencyMs": 1251
+    }
+  ],
+  "deploymentReady": true,
+  "stableAliasMatchesSource": true,
+  "branchBindingCount": 14,
+  "sensitiveSigningBindings": [
+    "NOAH_QUOTE_SECRET",
+    "CRON_SECRET"
+  ],
+  "deploymentEnvironmentContainsAll14BindingNames": true,
+  "createdEntries": 1,
+  "transport": "alias share link query with in-memory cookie jar",
+  "projectProtectionUnchanged": true,
+  "quoteAndCronMissingBlockersAbsent": true,
+  "result": "PASS",
+  "ownedEntryRevoked": true,
+  "finalAliasEntryCount": 0,
+  "finishedAtUtc": "2026-10-25T04:33:25.846574+00:00"
+}

@@ -1,0 +1,48 @@
+(node:56735) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:56742) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:56742) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:56742) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:56770) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:56770) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:56770) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: isolated pilot layout actually resolves a copied mobile consumer and transitive sibling library
+ok 1 - isolated pilot layout actually resolves a copied mobile consumer and transitive sibling library
+  ---
+  duration_ms: 305.215384
+  type: 'test'
+  ...
+# Subtest: pilot preparation omits environment, credentials, signing material and generated native trees
+ok 2 - pilot preparation omits environment, credentials, signing material and generated native trees
+  ---
+  duration_ms: 34.555796
+  type: 'test'
+  ...
+# Subtest: a shared-client symlink cannot copy material outside the allowed source and partial workspace is removed
+ok 3 - a shared-client symlink cannot copy material outside the allowed source and partial workspace is removed
+  ---
+  duration_ms: 13.340689
+  type: 'test'
+  ...
+# Subtest: mobile source symlinks are rejected rather than silently escaping the isolated copy
+ok 4 - mobile source symlinks are rejected rather than silently escaping the isolated copy
+  ---
+  duration_ms: 13.231412
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 708.544671

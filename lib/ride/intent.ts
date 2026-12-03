@@ -20,4 +20,14 @@ export function parseRideIntent(input:string):RideIntent|null {
 export function rideIntentHref(intent:RideIntent){
  const params=new URLSearchParams();if(intent.pickup)params.set("pickup",intent.pickup);if(intent.destination)params.set("destination",intent.destination);params.set("source","omnibar");return "/ride?"+params.toString();
 }
-export function promptHref(prompt:string){const ride=parseRideIntent(prompt);return ride?rideIntentHref(ride):"/agent?prompt="+encodeURIComponent(prompt.trim());}
+export function parseParcelIntent(input:string):RideIntent|null {
+ const text=input.trim().slice(0,2000);
+ if(!/\b(parcel|package|courier|pakkie|iphasela)\b/i.test(text)||/\b(cancel|refund|history|don't|do not|groceries|sushi|toy)\b/i.test(text))return null;
+ const route=/\b(?:from|van|vanaf|kusuka)\s+(.+?)\s+(?:to|na|kuya)\s+(.+)$/i.exec(text);
+ if(route)return {pickup:tidy(route[1]),destination:tidy(route[2])};
+ const to=/\b(?:to|na|kuya)\s+(.+)$/i.exec(text);
+ const from=/\b(?:from|van|vanaf|kusuka)\s+(.+)$/i.exec(text);
+ return {pickup:from?tidy(from[1]):"",destination:to?tidy(to[1]):""};
+}
+export function parcelIntentHref(intent:RideIntent){const params=new URLSearchParams();if(intent.pickup)params.set("pickup",intent.pickup);if(intent.destination)params.set("destination",intent.destination);params.set("source","omnibar");return "/delivery?"+params.toString();}
+export function promptHref(prompt:string){const parcel=parseParcelIntent(prompt);if(parcel)return parcelIntentHref(parcel);const ride=parseRideIntent(prompt);return ride?rideIntentHref(ride):"/agent?prompt="+encodeURIComponent(prompt.trim());}

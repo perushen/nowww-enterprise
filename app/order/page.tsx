@@ -1,6 +1,6 @@
 "use client";
 import { safeCheckoutUrl } from "@/lib/checkout-url";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Loader2, ShieldCheck } from "lucide-react";
@@ -30,7 +30,7 @@ import { PILOT_PROPOSAL } from "@/lib/pilot-proposal";
 
 const money = (cents: number) => formatZar(cents / 100);
 
-function ReviewRequest() {
+function ReviewRequest({ owner, ownerRole }: { owner: string; ownerRole: string }) {
   const search = useSearchParams();
   const cart = useSession((s) => s.cart);
   const clearCart = useSession((s) => s.clearCart);
@@ -51,6 +51,42 @@ function ReviewRequest() {
   const [error, setError] = useState("");
   const [signIn, setSignIn] = useState(false);
   const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+  const [bookingId, setBookingId] = useState("");
+  const [recoveryId, setRecoveryId] = useState<string | null>(null);
+  const [recoveryReady, setRecoveryReady] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const [recovered, setRecovered] = useState(false);
+  // Share Noah's opaque owner-scoped recovery reference: changing channels or
+  // reloading must not turn an interrupted confirmation into another order.
+  const recoveryKey = `noah-order-recovery:${owner || "guest"}`;
+  const active = useRef(true), busyRef = useRef(false), pending = useRef<AbortController | null>(null);
+  const current = () => active.current && useSession.getState().userId === owner && useSession.getState().role === ownerRole;
+  useEffect(() => {
+    active.current = true;
+    const restore = () => {
+      if (!active.current) return;
+      try {
+        const raw = localStorage.getItem(recoveryKey);
+        const saved = raw ? JSON.parse(raw) : null;
+        if (raw && (!saved || Object.keys(saved).length !== 1 || typeof saved.quoteId !== "string" || !/^[a-zA-Z0-9_-]{1,160}$/.test(saved.quoteId))) throw new Error("Invalid order reference");
+        setRecoveryId(saved?.quoteId ?? null); setUncertain(Boolean(saved)); setRecoveryReady(true);
+      } catch { setUncertain(true); setRecoveryReady(false); setError("Order recovery storage is unavailable. Check Orders before trying checkout on this browser."); }
+    };
+    const storage = (event: StorageEvent) => {
+      if (event.key !== recoveryKey) return;
+      pending.current?.abort(); busyRef.current = false; setBusy(false); setReview(null); setBookingId(""); setRecovered(false); restore();
+    };
+    queueMicrotask(restore); window.addEventListener("storage", storage);
+    return () => { active.current = false; pending.current?.abort(); window.removeEventListener("storage", storage); };
+  }, [recoveryKey]);
+  function clearRecovery(quoteId: string) {
+    const saved = JSON.parse(localStorage.getItem(recoveryKey) || "null");
+    if (!saved || saved.quoteId !== quoteId || Object.keys(saved).length !== 1) throw new Error("The order reference changed");
+    localStorage.removeItem(recoveryKey);
+    if (localStorage.getItem(recoveryKey)) throw new Error("The order reference could not be cleared");
+    setRecoveryId(null); setUncertain(false);
+  }
+  const locked = !recoveryReady || Boolean(recoveryId || bookingId || recovered);
 
   const items = cart.map((line) => ({ productId: line.id, quantity: line.qty }));
   const ownSubtotal = cart.reduce((sum, line) => sum + line.price * line.qty, 0);
@@ -63,54 +99,94 @@ function ReviewRequest() {
   const fresh = review && review.signature === signature ? review : null;
 
   async function quote() {
-    setBusy(true); setError(""); setSignIn(false);
+    if (!current() || busyRef.current || locked || uncertain) return;
+    busyRef.current = true; setBusy(true); setError(""); setSignIn(false);
+    const controller = new AbortController(); pending.current = controller;
     try {
       const res = await apiFetch("/api/agent/quote", {
-        method: "POST",
+        method: "POST", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items, fulfillment, destination: fulfillment === "delivery" ? destination : undefined }),
       });
       const data = await res.json();
+      if (!current() || controller.signal.aborted) return;
       if (res.status === 401) { setSignIn(true); return; }
       if (!res.ok) throw new Error(data.error || "Could not price this basket");
       setReview({ quote: data.quote, token: data.token, signature });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not price this basket");
-    } finally { setBusy(false); }
+    } catch (e) { if (current() && !controller.signal.aborted) setError(e instanceof Error ? e.message : "Could not price this basket"); }
+    finally { if (current() && !controller.signal.aborted) { busyRef.current = false; setBusy(false); } }
   }
 
   async function placeAndPay() {
-    if (!fresh || fresh.quote.proposalOnly) return;
-    setBusy(true); setError("");
+    if (!current() || busyRef.current || !recoveryReady || uncertain || !fresh || fresh.quote.proposalOnly) return;
+    busyRef.current = true; setBusy(true); setError("");
+    const controller = new AbortController(); pending.current = controller;
+    const isCurrent = () => current() && !controller.signal.aborted;
+    let confirming = false;
     try {
-      const confirmRes = await apiFetch("/api/agent/confirm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: fresh.token, confirmed: true }),
-      });
-      const confirmed = await confirmRes.json();
-      if (!confirmRes.ok) throw new Error(confirmed.error || "Could not place this order");
-
-      const payRes = await apiFetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId: confirmed.bookingId }),
-      });
-      const payment = await payRes.json();
-      if (!payRes.ok) throw new Error(payment.error || "Payment could not be opened");
-
-      // Defensive handling if a merchant becomes proposal-only after quotation.
-      // A demonstration response is never presented as a placed live order.
-      if (payment.mode === "proposal") {
-        setPreviewNotice(payment.notice || "This merchant is a pilot proposal. No card was charged and nothing will be delivered.");
-        return;
+      let originalId = bookingId;
+      if (!originalId) {
+        // A safe marker is required before the consequential request. Never
+        // persist the signed token, basket, address or payment credentials.
+        const existing = localStorage.getItem(recoveryKey);
+        if (existing) { setUncertain(true); setError("An original order still needs checking before another confirmation. Check Orders."); return; }
+        if (!/^[a-zA-Z0-9_-]{1,160}$/.test(fresh.quote.id)) throw new Error("The order reference could not be saved. Check Orders before trying again.");
+        const marker = JSON.stringify({ quoteId: fresh.quote.id });
+        localStorage.setItem(recoveryKey, marker);
+        if (localStorage.getItem(recoveryKey) !== marker) throw new Error("Checkout has not started: this browser could not save the order reference.");
+        setRecoveryId(fresh.quote.id); confirming = true;
+        const confirmRes = await apiFetch("/api/agent/confirm", {
+          method: "POST", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]),
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: fresh.token, confirmed: true }),
+        });
+        const confirmed = await confirmRes.json();
+        if (!isCurrent()) return;
+        if (!confirmRes.ok) {
+          // Even a typed rejection cannot prove an earlier confirmation did
+          // not commit. Retain the original reference for read-only recovery.
+          if (confirmRes.status === 401) setSignIn(true);
+          throw new Error(confirmed.error || "Could not place this order");
+        }
+        if (confirmed.bookingId !== `noah_${fresh.quote.id}`) throw new Error("The original order could not be verified.");
+        originalId = confirmed.bookingId; setBookingId(originalId); confirming = false;
+        if (confirmed.paymentStatus === "PAID") { window.location.assign("/track/" + encodeURIComponent(originalId)); return; }
       }
-      if (typeof payment.url !== "string" || !payment.url) throw new Error("Payment could not be opened");
-      clearCart();
-      window.location.href = safeCheckoutUrl(payment.url, payment.provider);
+      let payRes: Response, payment;
+      try {
+        payRes = await apiFetch("/api/checkout", {
+          method: "POST", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]),
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingId: originalId, provider: "auto" }),
+        });
+        payment = await payRes.json();
+      } catch { throw new Error("Checkout was interrupted. Your original order is saved. Check its payment status before trying again."); }
+      if (!isCurrent()) return;
+      if (!payRes.ok) throw new Error(payment.error || "Payment could not be opened. Check the original request status.");
+      if (payment.mode === "proposal") {
+        setPreviewNotice(payment.notice || "This merchant is a pilot proposal. No card was charged and nothing will be delivered."); return;
+      }
+      const url = safeCheckoutUrl(payment.url, payment.provider);
+      clearCart(); window.location.assign(url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not place this order");
-    } finally { setBusy(false); }
+      if (isCurrent()) {
+        if (confirming) { setUncertain(true); setError("We couldn’t verify whether the order was created. Check the original order before trying again."); }
+        else setError(e instanceof Error ? e.message : "Checkout could not open. Check the original request status.");
+      }
+    } finally { if (isCurrent()) { busyRef.current = false; setBusy(false); } }
+  }
+
+  async function checkOriginalOrder() {
+    if (!current() || busyRef.current || !recoveryReady || !recoveryId) return;
+    busyRef.current = true; setBusy(true); setError("");
+    const controller = new AbortController(); pending.current = controller;
+    const expected = "noah_" + recoveryId;
+    try {
+      const res = await apiFetch("/api/bookings/" + encodeURIComponent(expected), { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
+      const data = await res.json();
+      if (!current() || controller.signal.aborted) return;
+      if (!res.ok || data.booking?.id !== expected || data.booking?.userId !== owner || !["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "COMPLETED", "CANCELLED"].includes(data.booking?.status)) throw new Error("Original order not verified");
+      clearRecovery(recoveryId); setBookingId(expected); setRecovered(true); setReview(null);
+    } catch { if (current() && !controller.signal.aborted) setError("The original order could not be verified yet. Check Orders or try this check again. No new confirmation was sent."); }
+    finally { if (current() && !controller.signal.aborted) { busyRef.current = false; setBusy(false); } }
   }
 
   const canQuote = cart.length > 0 && (fulfillment === "collection" || Boolean(destination));
@@ -137,16 +213,18 @@ function ReviewRequest() {
         <div className="review-steps"><span>01 Choose</span><strong>02 Review</strong>{fresh?.quote.proposalOnly ? <span>{PILOT_PROPOSAL}</span> : <><span>03 Approve</span><span>04 Track</span></>}</div>
       </div>
 
+      {uncertain && <div role="status" className="status-note"><div><p>An original order needs checking before another confirmation. This reference stays here if you reload.</p>{recoveryId && <button type="button" className="action-secondary mt-3" disabled={busy || !recoveryReady} onClick={() => void checkOriginalOrder()}>Check original order</button>} <Link className="text-link" href="/orders">Check Orders</Link></div></div>}
+      {bookingId && <p role="status" className="status-note">{recovered ? "Your original order was found. No new payment has been started." : "Your order is saved. Check its payment status before starting another order."} <Link className="text-link" href={"/track/" + encodeURIComponent(bookingId)}>View your request and payment status</Link></p>}
       <div className="review-layout">
         <div className="space-y-6">
           <section className="card-surface p-6">
             <h2 className="text-xl mb-5">How would you like it?</h2>
             <div className="fulfilment-toggle mb-4" role="group" aria-label="Delivery or collection">
-              <button type="button" aria-pressed={fulfillment === "delivery"} onClick={() => setFulfillment("delivery")}>Delivery</button>
-              <button type="button" aria-pressed={fulfillment === "collection"} onClick={() => setFulfillment("collection")}>Collection</button>
+              <button type="button" aria-pressed={fulfillment === "delivery"} disabled={busy || locked} onClick={() => setFulfillment("delivery")}>Delivery</button>
+              <button type="button" aria-pressed={fulfillment === "collection"} disabled={busy || locked} onClick={() => setFulfillment("collection")}>Collection</button>
             </div>
             {fulfillment === "delivery" ? (
-              <AddressSearch
+              <fieldset disabled={busy || locked} className="min-w-0"><AddressSearch
                 label="Delivery address"
                 value={address}
                 onChange={(value) => setDeliveryDraft({ address: value, destination: null })}
@@ -155,7 +233,7 @@ function ReviewRequest() {
                   setProfile({ location: { label: place.address, lat: place.lat, lng: place.lng } });
                 }}
                 placeholder="Choose your delivery address"
-              />
+              /></fieldset>
             ) : (
               <p className="text-sm text-muted">You will collect from the merchant. Confirm their hours before you travel.</p>
             )}
@@ -187,7 +265,7 @@ function ReviewRequest() {
                     Your basket adds up to {formatZar(ownSubtotal)} at the listed prices. We check the current catalogue and your fulfillment details before showing a quote. Delivery uses a road route; the quoted total can differ.
                   </span>
                 </div>
-                <button className="action-primary w-full mt-4" disabled={busy || !canQuote} onClick={() => void quote()}>
+                <button className="action-primary w-full mt-4" disabled={busy || !canQuote || locked || uncertain} onClick={() => void quote()}>
                   {busy ? <><Loader2 size={17} className="animate-spin" /> Pricing your basket…</> : "Review the price"}
                 </button>
                 {fulfillment === "delivery" && !destination && (
@@ -224,12 +302,12 @@ function ReviewRequest() {
                 ) : (
                   <>
                     {fresh.quote.testMode === true && <p className="text-sm mt-4" role="note">Pilot test checkout. Use test payment details; this is not a live purchase.</p>}
-                    <button className="action-primary w-full mt-4" disabled={busy} onClick={() => void placeAndPay()}>
-                      {busy ? <><Loader2 size={17} className="animate-spin" /> Opening checkout…</> : fresh.quote.testMode === true ? `Continue to test checkout · ${money(fresh.quote.totalCents)}` : `Confirm request · ${money(fresh.quote.totalCents)}`}
+                    <button className="action-primary w-full mt-4" disabled={busy || uncertain || !recoveryReady} onClick={() => void placeAndPay()}>
+                      {busy ? <><Loader2 size={17} className="animate-spin" /> Opening checkout…</> : bookingId ? "Retry payment" : fresh.quote.testMode === true ? `Continue to test checkout · ${money(fresh.quote.totalCents)}` : `Confirm request · ${money(fresh.quote.totalCents)}`}
                     </button>
                   </>
                 )}
-                <button className="action-secondary w-full mt-2" disabled={busy} onClick={() => setReview(null)}>Change something</button>
+                <button className="action-secondary w-full mt-2" disabled={busy || locked || uncertain} onClick={() => setReview(null)}>Change something</button>
               </>
             )}
 
@@ -246,17 +324,18 @@ function ReviewRequest() {
             <Link href="/agent" className="text-link">Refine this with Noah <ArrowUpRight size={15} /></Link>
           </div>
         </div>
-        <CartSummary reviewLink={false} />
+        <fieldset className="min-w-0" disabled={busy || locked || uncertain}><CartSummary reviewLink={false} /></fieldset>
       </div>
     </main>
   );
 }
 
 export default function OrderPage() {
+  const owner = useSession(s => s.userId), ownerRole = useSession(s => s.role);
   return (
     <AppShell>
       <Suspense fallback={<div className="loading-page">Loading your basket…</div>}>
-        <ReviewRequest />
+        <ReviewRequest key={`${owner}:${ownerRole}`} owner={owner} ownerRole={ownerRole} />
       </Suspense>
     </AppShell>
   );

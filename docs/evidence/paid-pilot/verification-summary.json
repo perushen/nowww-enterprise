@@ -1,0 +1,200 @@
+{
+  "recordedAt": "2026-10-19T07:10:00.619882+00:00",
+  "branch": "codex/paid-pilot-experience",
+  "baseCommit": "1f83006bfb5b70646fd3dddfd15c88f36f9e3c67",
+  "testedSource": "Application/verification file SHA256 manifests in this directory; HEAD during execution is the base while the candidate was uncommitted. The containing candidate commit preserves these exact tested source files.",
+  "buildId": "jk_2Owv2KmcdCv4vO9peY",
+  "environment": {
+    "node": "22.23.3",
+    "next": "16.2.10",
+    "prisma": "7.8.0",
+    "postgresql": "17",
+    "database": "nowww_web_20261023",
+    "executionDate": "2026-10-19 UTC",
+    "databaseIdentifierIsNotExecutionDate": true,
+    "http": "loopback3031, not hosted",
+    "identityAndProviders": "controlled where noted; no hosted role/provider acceptance"
+  },
+  "checks": {
+    "unit": {
+      "tests": 1873,
+      "pass": 1873,
+      "fail": 0,
+      "skipped": 0
+    },
+    "postgresIntegration": {
+      "tests": 156,
+      "pass": 156,
+      "fail": 0,
+      "skipped": 0
+    },
+    "legacyDatabaseAssertions": 217,
+    "backupRestore": 4,
+    "migrations": 38,
+    "publicTables": 39,
+    "productionBuild": {
+      "command": "npm run build",
+      "exitCode": 0
+    },
+    "webTypes": {
+      "command": "npm run typecheck",
+      "exitCode": 0
+    },
+    "mobileTypes": {
+      "command": "npm run typecheck:mobile",
+      "exitCode": 0
+    },
+    "lint": {
+      "command": "npm run lint",
+      "exitCode": 0
+    },
+    "workflowSyntax": {
+      "runStepsParsed": 28,
+      "exitCode": 0
+    },
+    "controlledWebBrowserGroups": 169,
+    "nativeSourceComponentBrowserGroups": 26,
+    "actualNextPrismaBrowserGroups": 2
+  },
+  "browserSuites": [
+    {
+      "suite": "onboarding-browser",
+      "passed": 6,
+      "evidence": "onboarding-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "storefront-browser",
+      "passed": 8,
+      "evidence": "storefront-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "pilot-browser",
+      "passed": 17,
+      "evidence": "pilot-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "chat-recovery-browser",
+      "passed": 12,
+      "evidence": "chat-recovery-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "noah-support-browser",
+      "passed": 9,
+      "evidence": "noah-support-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "transport-recovery-browser",
+      "passed": 2,
+      "evidence": "transport-recovery-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "web-completion-browser",
+      "passed": 10,
+      "evidence": "web-completion-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "noah-conversation-browser",
+      "passed": 14,
+      "evidence": "noah-conversation-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "noah-recipe-basket-browser",
+      "passed": 8,
+      "evidence": "noah-recipe-basket-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "noah-account-browser",
+      "passed": 14,
+      "evidence": "noah-account-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "document-expiry-browser",
+      "passed": 22,
+      "evidence": "document-expiry-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "operations-account-browser",
+      "passed": 10,
+      "evidence": "operations-account-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "checkout-recovery-browser",
+      "passed": 14,
+      "evidence": "checkout-recovery-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "admin-worker-health-browser",
+      "passed": 5,
+      "evidence": "admin-worker-health-browser.json",
+      "boundary": "controlled local compiled/component UI and identity/HTTP; no provider/hosted/device proof"
+    },
+    {
+      "suite": "pilot-experience-polish",
+      "passed": 8,
+      "evidence": "candidate-polish-report.json",
+      "boundary": "actual compiled Next page with controlled identity/HTTP"
+    },
+    {
+      "suite": "pilot-experience-order-recovery",
+      "passed": 6,
+      "evidence": "candidate-order-recovery-report.json",
+      "boundary": "source component/store/theme with controlled Next shell and HTTP"
+    },
+    {
+      "suite": "pilot-experience-order-compiled-recovery",
+      "passed": 4,
+      "evidence": "candidate-order-compiled-recovery-report.json",
+      "boundary": "actual compiled Next page with controlled identity/HTTP"
+    }
+  ],
+  "sourceImmutability": {
+    "applicationAndTestsComparedBeforeAfter": true,
+    "changes": [],
+    "verificationScriptsChangedAfterQaFreeze": [
+      "scripts/verify-lifecycle.mts synthetic fixture metadata only",
+      "scripts/verify-pilot-experience-browser.mjs compiled-route coverage",
+      "CI commands/artifact paths"
+    ]
+  },
+  "commands": {
+    "browser": "SMOKE_BASE_URL=http://127.0.0.1:3031 node --import tsx scripts/verify-*-browser.mjs (exact executed list in browser-runs.json); candidate experience modes POLISH_ONLY, RECOVERY_ONLY and COMPILED_ORDER_ONLY with PILOT_EXPERIENCE_OUTPUT=candidate",
+    "native": "npm run verify:native:ride:browser",
+    "actualDatabaseBrowser": "NODE_ENV=test NOWWW_INTEGRATION_TEST=1 NOWWW_INTEGRATION_DATABASE_NAME=nowww_web_20261023 SMOKE_BASE_URL=http://127.0.0.1:3031 node scripts/verify-noah-data-path-browser.mjs"
+  },
+  "localHealth": {
+    "http": 200,
+    "ok": true,
+    "db": "up",
+    "readinessNotImplied": true
+  },
+  "readiness": {
+    "engineeringIncrement": "local implementation verified for listed changes",
+    "fullDemo": "NOT READY",
+    "fullRequestedPaidPilot": "BLOCKED",
+    "productionPublished": false,
+    "paymentProviderActivated": false,
+    "spendingOrOutreach": false
+  },
+  "limits": [
+    "No genuine Payfast/card/Apple Pay/Google Pay/crypto acceptance.",
+    "No official WhatsApp delivery, actual role-account/storage, supported physical-phone/background or physical fulfilment/settlement acceptance.",
+    "Existing production cron authentication remains broken and needs protected-settings owner.",
+    "Merchant pause/hours/capacity, ordinary WhatsApp role/voice/support and service kill controls remain incomplete.",
+    "No substantial redesign, live financial recovery, account agreement, hosted migration or production publication.",
+    "Source-commit CI is pending at packaging; verify containing commit check result and PR, never reuse baseline CI.",
+    "Full local logs are outside Git; hashes and current reports are retained."
+  ]
+}

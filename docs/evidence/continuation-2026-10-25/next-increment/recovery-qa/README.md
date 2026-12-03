@@ -1,0 +1,13 @@
+# Independent transport-recovery acceptance
+
+The uncommitted candidate identified by `summary.json` passed **24 actual PostgreSQL/handler tests** on the explicitly selected disposable database `nowww_web_20261031`. Canonical migrations 42 and 43 applied successfully. The current run is `postgres-with-guard.log`; `postgres.log` retains the earlier 17-case run before the legacy-writer guard. Raw current-run evidence and source SHA-256 hashes are alongside this report.
+
+Coverage includes owner isolation, idempotent review requests, wrong-owner fence poisoning, preserving existing paid/cancelled/completed bookings, both real advisory-lock race orders, origin/role/confirmation enforcement, authority revocation while a request waits, audit/fence rollback, immutable SQL audit and fence guards, RLS/browser ACLs, damaged-audit fail-closed behavior, paused-intake recovery and the per-owner open-review quota. Test cleanup deletes only this run's synthetic rows and restores the named guards before committing.
+
+The initial schema review found audit rows lacked database immutability. The backend added explicit guards before this passing run. The first test attempt also reached the real durable rate limit because cases reused synthetic actors. Fixture setup now clears only this run's counter keys between cases; application rate limits and assertions remain unchanged.
+
+This evidence does not verify staging sign-in, real payment or settlement, hosted Chrome, real-device push, or operational pilot readiness. Test identity uses the repository's explicitly enabled local-only test mechanism. Outbound fetch is forbidden by the test harness.
+
+Final release review identified a P1 rolling-deployment/rollback bypass: an older application writer did not consult the new fence. Migration 43 now enforces the same owner-scoped fence at Booking INSERT and identity-changing UPDATE, under the same PostgreSQL advisory lock. Seven added regressions passed, including both actual legacy-insert race orders, type/identity bypass rejection and unchanged ordinary lifecycle updates. Retain both migrations, audits and guards during rollback; dropping the guard is not a safe rollback. See `final-review.json` for the reviewed source hashes and remaining catalogue/native-GPS/hosted/device acceptance gaps.
+
+A final TypeScript check caught an invalid `ORDER` booking enum in one guard-bypass fixture: the generic rejection assertion had passed before reaching SQL. The corrected fixture uses valid `GROCERY`, and every database-guard rejection now asserts SQLSTATE `23514` plus the exact guard message. The current 24-case run and `tsc --noEmit` both passed after correction; current logs and source hashes replace that incomplete evidence.

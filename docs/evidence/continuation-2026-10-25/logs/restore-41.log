@@ -1,0 +1,30 @@
+(node:38224) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:38224) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS restore target absent before creation
+(node:38224) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS real preparation persists an unsigned, unpaid test attempt
+PASS restore retains the exact nonce, conversion and immutable signing review
+PASS restore retains ownership and does not fabricate payment
+PASS restore retains one durable initiation event
+PASS unsigned restore fixture has no charge or payable
+PASS private attempt RLS survives restoration
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: foreign key and all six consistency checks survive restoration
+    at check (/workspace/nowww-noah-concierge/scripts/verify-x402-restore.mts:29:63)
+    at <anonymous> (/workspace/nowww-noah-concierge/scripts/verify-x402-restore.mts:65:5)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.23.3

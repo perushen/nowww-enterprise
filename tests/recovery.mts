@@ -27,6 +27,7 @@ let conversations: Row[];
 let rewardLots: Row[];
 let heartbeat: Row | null;
 let payouts: Row[];
+let ledgerRows: Row[];
 /** Every transfer verification the sweep made, by reference. */
 let verified: string[];
 let verifyReply: (reference: string) => { status?: number; payload: unknown };
@@ -45,6 +46,7 @@ function reset() {
   refundCalls = [];
   refundOutcome = "succeeded";
   payouts = [];
+  ledgerRows = [];
   heartbeat = null;
   verified = [];
   verifyReply = () => ({ status: 404, payload: { status: false, message: "Transfer not found" } });
@@ -64,11 +66,16 @@ function pendingTransfer(overrides: Row = {}): Row {
 }
 
 function stuckBooking(overrides: Row = {}): Row {
+  // A settled provider booking owns both a frozen checkout and its accounting.
+  ledgerRows.push(
+    { bookingId: "stuck", account: "CUSTOMER", entryType: "CHARGE", amountCents: 12000, currency: "zar", reference: "stuck:charge" },
+    { bookingId: "stuck", account: "PLATFORM", entryType: "TRANSPORT", amountCents: -12000, currency: "zar", reference: "stuck:transport-hold" },
+  );
   return {
     id: "stuck", userId: "customer", type: "GROCERY", status: "PENDING",
     paymentStatus: "PAID", dispatchReady: true, driverId: null,
     fulfillment: "delivery", pickup: { lat: -29.85, lng: 31.02 },
-    aiAgentLog: null, total: 120, totalCents: 12000,
+    aiAgentLog: { stripeCheckout: { claimId: "owned-checkout", userId: "customer", totalCents: 12000, amountCents: 12000, creditCents: 0, currency: "zar", sessionId: "cs_stuck" } }, total: 120, totalCents: 12000, currency: "zar", creditAppliedCents: 0, paymentProvider: "stripe", stripeSessionId: "cs_stuck",
     dispatchOpenedAt: HOUR_AGO(), dispatchWave: 3,
     stripePaymentIntentId: "pi_stuck", paidAt: HOUR_AGO(),
     lifecycleUpdatedAt: HOUR_AGO(), vendorId: null, merchantStatus: "NOT_REQUIRED",
@@ -174,6 +181,7 @@ Object.assign(globalThis, {
       findUnique: async () => heartbeat,
     },
     payout: {
+      findUnique: async ({ where }: { where: Row }) => structuredClone(payouts.find(p => p.reference === where.reference) ?? null),
       findMany: async ({ where }: { where: Row }) => structuredClone(payouts.filter((p) => matches(p, where))),
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
         const hit = payouts.filter((p) => matches(p, where));
@@ -181,7 +189,16 @@ Object.assign(globalThis, {
         return { count: hit.length };
       },
     },
-    ledgerEntry: { createMany: async () => ({ count: 0 }), findMany: async () => [] },
+    partialAdjustment: { findFirst: async () => null, findMany: async () => [] },
+    ledgerEntry: {
+      createMany: async ({ data }: { data: Row[] }) => { const fresh = data.filter(row => !ledgerRows.some(entry => entry.reference === row.reference)); ledgerRows.push(...fresh); return { count: fresh.length }; },
+      findUnique: async ({ where }: { where: Row }) => ledgerRows.find(entry => entry.reference === where.reference) ?? null,
+      findMany: async ({ where }: { where?: Row } = {}) => ledgerRows.filter(entry => {
+        if (where?.account && entry.account !== where.account || where?.entryType && entry.entryType !== where.entryType) return false;
+        const ref = where?.reference as { contains?: string; not?: { endsWith?: string } } | undefined;
+        return (!ref?.contains || String(entry.reference).includes(ref.contains)) && (!ref?.not?.endsWith || !String(entry.reference).endsWith(ref.not.endsWith));
+      }),
+    },
     // Push has its own suite. Inert stubs here keep this one isolated to the
     // dispatch and refund behaviour it is actually asserting.
     pushDevice: { findMany: async () => [], count: async () => 0 },
@@ -198,15 +215,20 @@ Object.assign(globalThis, {
   },
 });
 
-// A stubbed provider: no network, no money, but the same call shape.
+const recoveryDb = (globalThis as unknown as { prisma: Record<string, unknown> }).prisma;
+recoveryDb.$queryRaw = async () => [];
+recoveryDb.$transaction = async (work: (tx: typeof recoveryDb) => Promise<unknown>) => work(recoveryDb);
+
+// A stubbed provider: no network, no money, but the same verified facts.
 Object.assign(globalThis, {
   stripe: {
     refunds: {
       create: async (params: { payment_intent: string }, options?: { idempotencyKey?: string }) => {
         refundCalls.push({ paymentIntent: params.payment_intent, idempotencyKey: options?.idempotencyKey });
         if (refundOutcome === "throw") throw new Error("Provider unavailable");
-        return { id: "re_1", status: refundOutcome };
+        return { id: "re_1", status: refundOutcome, amount: 12000, currency: "zar", payment_intent: params.payment_intent };
       },
+      retrieve: async () => ({ id: "re_1", status: refundOutcome, amount: 12000, currency: "zar", payment_intent: "pi_stuck" }),
     },
   },
 });
@@ -242,7 +264,7 @@ test("an order nobody took is cancelled, the customer told, and the money return
   assert.equal(refundCalls.length, 1);
   assert.equal(refundCalls[0].idempotencyKey, "recovery:stuck");
   assert.equal(notifications.some((n) => n.type === "DISPATCH_FAILED"), true);
-  assert.deepEqual(eventNames("stuck"), ["CANCELLED", "REFUND_REQUESTED", "REFUND_SUCCEEDED"]);
+  assert.deepEqual(eventNames("stuck"), ["CANCELLED", "REFUND_REQUESTED", "REFUND_PROVIDER_CONFIRMED", "REFUND_SUCCEEDED"]);
 });
 
 test("a booking still inside its dispatch budget is left alone", async () => {

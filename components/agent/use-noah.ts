@@ -8,7 +8,8 @@ import { apiFetch, useSession } from "@/lib/store";
 import type { NoahTaskState } from "@/lib/noah/task-state";
 import type { NoahResearchResult } from "@/lib/noah/research";
 import { coarseNoahArea, redactNoahPrompt } from "@/lib/noah/privacy";
-import { NOAH_MESSAGE_LIMIT, webNoahHistory } from "@/lib/noah-context";
+import { NOAH_MESSAGE_LIMIT, noahDialogue, webNoahHistory } from "@/lib/noah-context";
+import type { NoahSupportDraft } from "@/lib/noah/support-action-contract";
 
 /**
  * One conversation with Noah, usable anywhere.
@@ -31,6 +32,7 @@ export type NoahMessage = {
   role: "user" | "agent";
   preferenceSuggestion?: ProfileLearningCandidate;
   content: string;
+  supportDraft?: NoahSupportDraft;
   actions?: NoahAction[];
   products?: CommerceProduct[];
   safety?: SafetyResponse;
@@ -41,7 +43,26 @@ export type NoahMessage = {
   plan?: MealPlan;
   taskState?: NoahTaskState;
   research?: NoahResearchResult;
+  recipe?: NoahRecipe;
+  basketUpdate?: { status: "added" | "blocked"; message: string };
 };
+
+export type NoahRecipe = {
+  title: string;
+  servings: number;
+  ingredients: Array<{ name: string; amount: number | null; unit: string }>;
+  steps: string[];
+  missingIngredients: string[];
+};
+
+function readRecipe(value: unknown): NoahRecipe | undefined {
+  if (!value || typeof value !== "object") return;
+  const recipe = value as NoahRecipe;
+  if (typeof recipe.title !== "string" || !Number.isInteger(recipe.servings) || recipe.servings < 1 || recipe.servings > 60 || !Array.isArray(recipe.ingredients) || !Array.isArray(recipe.steps)) return;
+  const ingredients = recipe.ingredients.slice(0, 30).filter(item => item && typeof item.name === "string" && typeof item.unit === "string" && (item.amount === null || Number.isFinite(item.amount) && item.amount > 0));
+  if (!ingredients.length) return;
+  return { title: recipe.title.slice(0, 140), servings: recipe.servings, ingredients, steps: recipe.steps.filter(step => typeof step === "string").slice(0, 20), missingIngredients: Array.isArray(recipe.missingIngredients) ? recipe.missingIngredients.filter(item => typeof item === "string").slice(0, 30) : [] };
+}
 
 /**
  * What Noah is doing while it works, said in plain words.
@@ -58,7 +79,9 @@ export function useNoah({ city }: { city?: string } = {}) {
   const step = 0;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const lastAttempt = useRef<{ text: string; options: { budget?: string; context?: string } } | null>(null);
+  const lastAttempt = useRef<{ text: string; options: { budget?: string; context?: string }; operation: number } | null>(null);
+  const nextBasketOperation = useRef(0);
+  const appliedBasketOperations = useRef(new Set<number>());
   const inFlight = useRef(false);
   const pending = useRef<AbortController | null>(null);
   const generation = useRef(0);
@@ -93,7 +116,8 @@ export function useNoah({ city }: { city?: string } = {}) {
       pending.current = controller;
       // Snapshot the request, including the discovery context and budget. A
       // transient failure must not turn retry into a different shopping request.
-      lastAttempt.current = { text: value, options: { budget: options.budget ? redactNoahPrompt(options.budget) : undefined, context: options.context ? redactNoahPrompt(options.context) : undefined } };
+      const basketOperation = options.retry && lastAttempt.current ? lastAttempt.current.operation : ++nextBasketOperation.current;
+      lastAttempt.current = { text: value, options: { budget: options.budget ? redactNoahPrompt(options.budget) : undefined, context: options.context ? redactNoahPrompt(options.context) : undefined }, operation: basketOperation };
       setError("");
       setNotice("");
       setLoading(true);
@@ -108,11 +132,17 @@ export function useNoah({ city }: { city?: string } = {}) {
       // message rather than being shown back to them in the conversation.
       const message = redactNoahPrompt(rawMessage).slice(0, NOAH_MESSAGE_LIMIT);
       const requestHistory = webNoahHistory(history).map((content) => ({ role: "user", content: redactNoahPrompt(content).slice(0, NOAH_MESSAGE_LIMIT) }));
-      // UTF-8 text can take several bytes per character. Reserve room for the
-      // current message and envelope under the server's 64 KiB body limit.
+      const conversation = noahDialogue(history.map(turn => ({ role: turn.role, content: redactNoahPrompt((turn.recipe ? "Recipe: " + JSON.stringify(turn.recipe) + "\n" : "") + turn.content) })));
+      // Bound the actual UTF-8 request, including both histories and the
+      // current message. Trim duplicated dialogue before losing independent
+      // user constraints; retain the latest reply for references like "those".
       const encoder = new TextEncoder();
-      while (requestHistory.length && encoder.encode(JSON.stringify(requestHistory)).byteLength > 48_000) requestHistory.shift();
       const area = coarseNoahArea(city);
+      const requestBody = { message, location: area ? { city: area } : undefined, history: requestHistory, conversation };
+      const bodyBytes = () => encoder.encode(JSON.stringify(requestBody)).byteLength;
+      while (conversation.length > 2 && bodyBytes() > 60_000) conversation.shift();
+      while (requestHistory.length && bodyBytes() > 60_000) requestHistory.shift();
+      while (conversation.length && bodyBytes() > 60_000) conversation.shift();
 
       try {
         // The server runs this same check first and only answers; it records
@@ -129,11 +159,7 @@ export function useNoah({ city }: { city?: string } = {}) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: AbortSignal.any([AbortSignal.timeout(45000), controller.signal]),
-          body: JSON.stringify({
-            message,
-            location: area ? { city: area } : undefined,
-            history: requestHistory,
-          }),
+          body: JSON.stringify(requestBody),
         });
         const data = await res.json();
         if (requestOwner !== useSession.getState().userId || requestGeneration !== generation.current) return;
@@ -141,6 +167,24 @@ export function useNoah({ city }: { city?: string } = {}) {
         const actions = Array.isArray(data.actions)
           ? data.actions.filter((a: NoahAction) => a && typeof a.title === "string" && a.type !== "CANNABIS")
           : [];
+        let basketUpdate: NoahMessage["basketUpdate"];
+        if (data.basketIntent === "add" && Array.isArray(data.basketItems) && !appliedBasketOperations.current.has(basketOperation)) {
+          const products = Array.isArray(data.products) ? data.products as CommerceProduct[] : [];
+          const lines = data.basketItems as Array<{ productId: string; quantity: number }>;
+          const selected = lines.map(line => ({ line, product: line && products.find(product => product?.id === line.productId) }));
+          if (!lines.length || lines.length > 20 || selected.some(({ line, product }) => !line || !product || product.proposalOnly || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 20)) {
+            basketUpdate = { status: "blocked", message: "These ingredients could not be added as an orderable basket. Review the listed matches and missing ingredients below." };
+          } else {
+            // Synchronous, all-or-nothing local staging only. Checkout still
+            // validates the catalogue, price and availability on the server.
+            const result = useSession.getState().addCartItems(selected.map(({ line, product }) => ({ id: product!.id, name: product!.name, price: product!.priceCents / 100, vendor: product!.merchant, vendorId: product!.vendorId, category: product!.category, qty: line.quantity })));
+            if (result.ok) {
+              appliedBasketOperations.current.add(basketOperation);
+              basketUpdate = { status: "added", message: `Added ${lines.length} ${lines.length === 1 ? "ingredient match" : "ingredient matches"} to your basket. Check quantities and anything missing before checkout.` };
+            } else basketUpdate = { status: "blocked", message: result.message + " No ingredients from this request were added." };
+          }
+        }
+        const recipe = readRecipe(data.recipe);
         commit([
           ...messagesRef.current,
           {
@@ -148,6 +192,9 @@ export function useNoah({ city }: { city?: string } = {}) {
             content: data.reply || "Tell me a little more about what you need.",
             actions,
             products: Array.isArray(data.products) ? data.products : [],
+            ...(data.supportDraft?.kind === "support" && typeof data.supportDraft.token === "string" && typeof data.supportDraft.operationId === "string" ? { supportDraft: data.supportDraft as NoahSupportDraft } : {}),
+            ...(recipe ? { recipe } : {}),
+            ...(basketUpdate ? { basketUpdate } : {}),
             ...(data.preferenceSuggestion && typeof data.preferenceSuggestion.prompt === "string" && data.preferenceSuggestion.prompt.length <= 250 && readProfileOperation({ op: "update", answers: { [data.preferenceSuggestion.questionId]: data.preferenceSuggestion.value } }) ? { preferenceSuggestion: data.preferenceSuggestion as ProfileLearningCandidate } : {}),
             safety: data.mode === "safety" && data.safety ? data.safety : undefined,
             ...(data.plan && Array.isArray(data.plan.stores) ? { plan: data.plan as MealPlan } : {}),

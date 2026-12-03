@@ -1,0 +1,64 @@
+{
+  "recordedAt": "2026-10-19T06:48:22.968139+00:00",
+  "base": "1f83006",
+  "sourceState": "uncommitted shared candidate, owned-file hashes only; root final regression still required",
+  "scope": "merchant delivery approved-area enforcement including quote/confirmation/offer/claim/fanout/delayed push",
+  "database": {
+    "name": "nowww_web_20261020",
+    "identifierIsNotRunDate": true,
+    "beforeDropMigrationUserBookingCounts": "38|0|0",
+    "remainingDatabaseCount": "0"
+  },
+  "checks": {
+    "focusedUnits": {
+      "passed": 129,
+      "failed": 0,
+      "log": "zone-notification-unit.log"
+    },
+    "postgresAcceptanceAndRegression": {
+      "newAreaTests": 14,
+      "allPassed": 36,
+      "failed": 0,
+      "log": "zone-postgres-final.log"
+    },
+    "webTypecheck": {
+      "exitCode": 0,
+      "log": "zone-notification-types.log"
+    },
+    "scopedEslint": {
+      "exitCode": 0,
+      "log": "zone-notification-final-lint.log"
+    },
+    "diffCheck": {
+      "exitCode": 0
+    }
+  },
+  "failureHistory": [
+    "First direct focused unit run omitted the unit runner merchant-scope=all setting and failed13 unrelated catalogue fixture checks. That initial log was inadvertently overwritten by corrected47-pass log; do not claim it was retained. No source assertion was changed for that harness correction.",
+    "The broader mid-edit capture zone-full-unit.log is retained:1866tests/1859pass/7fail. Five failures were concurrently incomplete root health-strip changes; two privacy-feed fixtures needed explicit synthetic testMode. These failures are not current final results."
+  ],
+  "files": {
+    "lib/delivery-service-area.ts": "bf504c27159fd8d02e989423257f1abf1a7d6c7fccfdb475b5434cf6d8446931",
+    "lib/agent-commerce.ts": "4a00a355bceb157efb7bdbb7cdc25298cb1ce59e9f82702c621521a79d3259af",
+    "lib/dispatch-offers.ts": "44e21b43ee9e0d7edbf7f194211e87c32793a2a5c55bd5d697b2a9b7095be025",
+    "app/api/drivers/jobs/route.ts": "52f2317d7c3391bbaed0b0bbdaa9e540149bd34af208e946ae20c9e8ec65e961",
+    "lib/notifications.ts": "9c8187b14845c78515b5b4d6841ce63e17dabc08890d88681c45377a2433d8a4",
+    "lib/push/queue.ts": "3ed0d3eda8434d34dc5d8958d0f85d06c73131d6b87d077085d7d0b35e574918",
+    "tests/merchant-delivery-service-area.mts": "e32bfbc19d9e576fbbe18f4a24ee84b1b8b587661c514f6e479a4ee8688ae0b5",
+    "tests/integration/merchant-delivery-area-postgres.mts": "41d4f7c745ff1d06351a616f8813933451630a32cfed3342e2416f8e2b248c32",
+    "tests/dispatch-offers.mts": "8d2708f092d79f0dfe7a3317899eebfa7193888edcb568e4c4885165a7d736ae",
+    "tests/driver-feed-privacy.mts": "1d7026ff1f42fdc63c40afd282aa70094a6136e9b00434bef30c9172beaf6f7e",
+    "tests/notification-scope.mts": "1a0e0f634c320bb029b09978da4eaa2f229d2f9b2828608ea587715c4de4af57",
+    "tests/dispatch-policy.mts": "476420faf55a00a4d6b0b7ce0cae6f23eefd4202e414afedeefe128030938677",
+    "tests/actor-approval.mts": "5749e8e5adc886b8f225cba678c58efbf918d65a8ded2d37a7650142366b8824",
+    "tests/push-delivery.mts": "71e6fb0c596c5b5df84566b21dafb257bf1ae7836033a02da409e4835b181415"
+  },
+  "limits": [
+    "Synthetic loopback PostgreSQL and intercepted Mapbox boundary; no hosted provider/device/payment evidence.",
+    "No zone/policy/geographic values chosen for operating pilot.",
+    "No production database/config/provider mutation.",
+    "Legacy paid unsupported-area obligations remain paid/pending/operator-visible; no automatic cancellation/refund.",
+    "Existing 50km road distance policy unchanged.",
+    "Existing worker credential mismatch needs owner account settings access; no workers invoked."
+  ]
+}

@@ -12,6 +12,8 @@ import { actionHref } from "@/lib/noah-links";
 import type { SafetyResponse } from "@/lib/safety";
 import type { NoahMessage } from "@/components/agent/use-noah";
 import { NoahResearchCards, NoahTaskSummary } from "./noah-response-cards";
+import { NoahBasketReview, NoahRecipeCard } from "./noah-recipe-card";
+import { NoahSupportAction, NoahSupportRecovery } from "./noah-support-action";
 import styles from "./noah-conversation.module.css";
 
 /**
@@ -107,6 +109,7 @@ export function NoahThread({
   error,
   notice = "",
   onRetry,
+  onRequest,
 }: {
   messages: NoahMessage[];
   loading: boolean;
@@ -114,6 +117,7 @@ export function NoahThread({
   error: string;
   notice?: string;
   onRetry: () => void;
+  onRequest?: (text: string) => void;
 }) {
   return (
     <div className={styles.thread}>
@@ -122,7 +126,7 @@ export function NoahThread({
           <span className="message-label">{message.role === "user" ? "YOU" : "NOAH"}</span>
           {/* Knowledge first, then what NOWWW has for it: a recipe, then its ingredients. */}
           {/* A meal plan shows its own method, step by step, so the same text is not shown twice. */}
-          {message.knowledge && !message.plan?.recipes?.length && (
+          {message.knowledge && !message.plan?.recipes?.length && !message.recipe && (
             <details className="noah-knowledge meal-plan-recipe">
               <summary>Read Noah’s guide</summary>
               <p className="noah-knowledge-note">{message.knowledgeNote || "From Noah’s general knowledge — not a NOWWW listing."}</p>
@@ -130,6 +134,8 @@ export function NoahThread({
             </details>
           )}
           <ReadableReply content={message.content} urgent={message.role === "user" || !!message.safety} />
+          {message.supportDraft && <NoahSupportAction draft={message.supportDraft} />}
+          {message.recipe && <NoahRecipeCard recipe={message.recipe} onRequest={onRequest} disabled={loading} />}
           {message.research && <NoahResearchCards research={message.research} />}
           {message.taskState && <NoahTaskSummary task={message.taskState} />}
           {message.plan && <>
@@ -158,7 +164,9 @@ export function NoahThread({
         </div>
       ))}
       {messages.some(message => message.role === "agent" && /\b(?:optional memory|saved preference|memory controls)\b/i.test(message.content)) && <NoahMemoryControls />}
-      <CommerceBasket products={messages.flatMap((m) => m.products || [])} />
+      <NoahSupportRecovery />
+      <NoahBasketReview messages={messages} />
+      {!messages.some(message => message.basketUpdate) && <CommerceBasket products={messages.flatMap((m) => m.products || [])} />}
       {loading && (
         <div className="noah-thinking" role="status" aria-live="polite">
           <span className="noah-thinking-dot" aria-hidden />

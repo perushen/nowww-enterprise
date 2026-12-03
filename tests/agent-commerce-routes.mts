@@ -1,3 +1,4 @@
+import { openServiceIntakeFixture } from "./helpers/service-intake-fixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -38,6 +39,7 @@ const dbError = Object.assign(
 function database(products: () => Promise<unknown>) {
   Object.assign(globalThis, {
     prisma: {
+    serviceIntakeControl: openServiceIntakeFixture,
       user: { findUnique: async () => IDENTITY },
       product: { findMany: products },
       booking: { findUnique: async () => null },
@@ -117,7 +119,7 @@ test("an expired quote is told so, rather than told to try again later", async (
   assert.equal(res.status, 409);
   const result = await res.json();
   assert.match(result.error, /Quote expired/);
-  assert.equal(result.code, "confirmation_rejected", "only an explicit rejection may permit a fresh review");
+  assert.equal(result.code, "confirmation_rejected", "rejection describes this attempt; it does not prove an earlier attempt created no booking");
 });
 
 test("both routes refuse a field they do not read", async () => {

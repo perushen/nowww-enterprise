@@ -1,0 +1,17 @@
+{
+  "recordedAt": "2026-10-25T08:12:29.429124+00:00",
+  "sourceBaseCommit": "a5b8d5f8b3161668c52f1dc5412d0d07121f2086",
+  "environment": "Synthetic loopback PostgreSQL17 nowww_web_20261032",
+  "command": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
+  "initialResult": {
+    "exitCode": 2,
+    "difference": "TransportRecoveryDecision_request_owner_fkey would be renamed to TransportRecoveryDecision_requestId_userId_quoteId_fkey"
+  },
+  "correction": "Explicit relation map in Prisma schema preserves the canonical migration42 foreign-key name. No applied migration was changed.",
+  "verifiedResult": {
+    "exitCode": 0,
+    "output": "No difference detected."
+  },
+  "schemaSha256": "e68bac34b2f4b15d2d30e919af910312a057866a77ce9fdfc0eaf6c4caf2eee2",
+  "limitation": "The earlier fresh-deploy/restoration drill validated migration checksum and restored behavior but omitted Prisma schema agreement; CI caught the missing relation map."
+}

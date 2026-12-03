@@ -1,0 +1,240 @@
+(node:16083) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:16090) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:16090) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: ride confirmation cannot begin HTTP after its account/focus retires during token lookup
+ok 1 - ride confirmation cannot begin HTTP after its account/focus retires during token lookup
+  ---
+  duration_ms: 3.081139
+  type: 'test'
+  ...
+# Subtest: ride confirmation aborts HTTP when its account/focus retires after token lookup
+ok 2 - ride confirmation aborts HTTP when its account/focus retires after token lookup
+  ---
+  duration_ms: 1.384015
+  type: 'test'
+  ...
+# Subtest: ride confirmation retains its authenticated request contract while current
+ok 3 - ride confirmation retains its authenticated request contract while current
+  ---
+  duration_ms: 3.019064
+  type: 'test'
+  ...
+# Subtest: General pickup cannot begin HTTP after its account/focus retires during token lookup
+ok 4 - General pickup cannot begin HTTP after its account/focus retires during token lookup
+  ---
+  duration_ms: 0.380577
+  type: 'test'
+  ...
+# Subtest: General pickup aborts HTTP when its account/focus retires after token lookup
+ok 5 - General pickup aborts HTTP when its account/focus retires after token lookup
+  ---
+  duration_ms: 0.3133
+  type: 'test'
+  ...
+# Subtest: General pickup retains its authenticated request contract while current
+ok 6 - General pickup retains its authenticated request contract while current
+  ---
+  duration_ms: 0.43375
+  type: 'test'
+  ...
+# Subtest: merchant preparing cannot begin HTTP after its account/focus retires during token lookup
+ok 7 - merchant preparing cannot begin HTTP after its account/focus retires during token lookup
+  ---
+  duration_ms: 0.437911
+  type: 'test'
+  ...
+# Subtest: merchant preparing aborts HTTP when its account/focus retires after token lookup
+ok 8 - merchant preparing aborts HTTP when its account/focus retires after token lookup
+  ---
+  duration_ms: 0.223722
+  type: 'test'
+  ...
+# Subtest: merchant preparing retains its authenticated request contract while current
+ok 9 - merchant preparing retains its authenticated request contract while current
+  ---
+  duration_ms: 2.312791
+  type: 'test'
+  ...
+# Subtest: merchant pickup code cannot begin HTTP after its account/focus retires during token lookup
+ok 10 - merchant pickup code cannot begin HTTP after its account/focus retires during token lookup
+  ---
+  duration_ms: 3.359159
+  type: 'test'
+  ...
+# Subtest: merchant pickup code aborts HTTP when its account/focus retires after token lookup
+ok 11 - merchant pickup code aborts HTTP when its account/focus retires after token lookup
+  ---
+  duration_ms: 0.470591
+  type: 'test'
+  ...
+# Subtest: merchant pickup code retains its authenticated request contract while current
+ok 12 - merchant pickup code retains its authenticated request contract while current
+  ---
+  duration_ms: 0.639648
+  type: 'test'
+  ...
+# Subtest: merchant prices cannot begin HTTP after its account/focus retires during token lookup
+ok 13 - merchant prices cannot begin HTTP after its account/focus retires during token lookup
+  ---
+  duration_ms: 0.662527
+  type: 'test'
+  ...
+# Subtest: merchant prices aborts HTTP when its account/focus retires after token lookup
+ok 14 - merchant prices aborts HTTP when its account/focus retires after token lookup
+  ---
+  duration_ms: 0.339164
+  type: 'test'
+  ...
+# Subtest: merchant prices retains its authenticated request contract while current
+ok 15 - merchant prices retains its authenticated request contract while current
+  ---
+  duration_ms: 0.796836
+  type: 'test'
+  ...
+# Subtest: merchant conversation cannot begin HTTP after its account/focus retires during token lookup
+ok 16 - merchant conversation cannot begin HTTP after its account/focus retires during token lookup
+  ---
+  duration_ms: 0.391913
+  type: 'test'
+  ...
+# Subtest: merchant conversation aborts HTTP when its account/focus retires after token lookup
+ok 17 - merchant conversation aborts HTTP when its account/focus retires after token lookup
+  ---
+  duration_ms: 0.348716
+  type: 'test'
+  ...
+# Subtest: merchant conversation retains its authenticated request contract while current
+ok 18 - merchant conversation retains its authenticated request contract while current
+  ---
+  duration_ms: 0.491439
+  type: 'test'
+  ...
+# Subtest: document checklist cannot begin HTTP after its account/focus retires during token lookup
+ok 19 - document checklist cannot begin HTTP after its account/focus retires during token lookup
+  ---
+  duration_ms: 0.556383
+  type: 'test'
+  ...
+# Subtest: document checklist aborts HTTP when its account/focus retires after token lookup
+ok 20 - document checklist aborts HTTP when its account/focus retires after token lookup
+  ---
+  duration_ms: 1.126603
+  type: 'test'
+  ...
+# Subtest: document checklist retains its authenticated request contract while current
+ok 21 - document checklist retains its authenticated request contract while current
+  ---
+  duration_ms: 0.458486
+  type: 'test'
+  ...
+# Subtest: document target cannot begin HTTP after its account/focus retires during token lookup
+ok 22 - document target cannot begin HTTP after its account/focus retires during token lookup
+  ---
+  duration_ms: 0.323219
+  type: 'test'
+  ...
+# Subtest: document target aborts HTTP when its account/focus retires after token lookup
+ok 23 - document target aborts HTTP when its account/focus retires after token lookup
+  ---
+  duration_ms: 0.187233
+  type: 'test'
+  ...
+# Subtest: document target retains its authenticated request contract while current
+ok 24 - document target retains its authenticated request contract while current
+  ---
+  duration_ms: 0.554245
+  type: 'test'
+  ...
+# Subtest: document submission cannot begin HTTP after its account/focus retires during token lookup
+ok 25 - document submission cannot begin HTTP after its account/focus retires during token lookup
+  ---
+  duration_ms: 0.387334
+  type: 'test'
+  ...
+# Subtest: document submission aborts HTTP when its account/focus retires after token lookup
+ok 26 - document submission aborts HTTP when its account/focus retires after token lookup
+  ---
+  duration_ms: 0.395803
+  type: 'test'
+  ...
+# Subtest: document submission retains its authenticated request contract while current
+ok 27 - document submission retains its authenticated request contract while current
+  ---
+  duration_ms: 1.49421
+  type: 'test'
+  ...
+# (node:16091) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:16091) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: public native fetch retains its deadline after headers while the real HTTP body stalls
+ok 28 - public native fetch retains its deadline after headers while the real HTTP body stalls
+  ---
+  duration_ms: 341.942577
+  type: 'test'
+  ...
+# Subtest: native authenticated request bounds a stalled token lookup before HTTP can start
+ok 29 - native authenticated request bounds a stalled token lookup before HTTP can start
+  ---
+  duration_ms: 301.657311
+  type: 'test'
+  ...
+# Subtest: caller cancellation during native token lookup remains cancellation rather than an action failure
+ok 30 - caller cancellation during native token lookup remains cancellation rather than an action failure
+  ---
+  duration_ms: 0.747861
+  type: 'test'
+  ...
+# (node:16092) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:16092) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: native recovery stores only the opaque reference and isolates signed-in owners
+ok 31 - native recovery stores only the opaque reference and isolates signed-in owners
+  ---
+  duration_ms: 3.914848
+  type: 'test'
+  ...
+# Subtest: concurrent native confirmations preserve the first unresolved request
+ok 32 - concurrent native confirmations preserve the first unresolved request
+  ---
+  duration_ms: 2.364143
+  type: 'test'
+  ...
+# Subtest: corrupt native recovery cannot be overwritten or adopted
+ok 33 - corrupt native recovery cannot be overwritten or adopted
+  ---
+  duration_ms: 2.233271
+  type: 'test'
+  ...
+# Subtest: silent keystore writes and deletes cannot report durable success
+ok 34 - silent keystore writes and deletes cannot report durable success
+  ---
+  duration_ms: 0.961369
+  type: 'test'
+  ...
+# Subtest: a timed-out native write keeps its owner queue until the actual write settles
+ok 35 - a timed-out native write keeps its owner queue until the actual write settles
+  ---
+  duration_ms: 52.741098
+  type: 'test'
+  ...
+# Subtest: successful recovery clears only its exact reference and permits the next request
+ok 36 - successful recovery clears only its exact reference and permits the next request
+  ---
+  duration_ms: 0.631553
+  type: 'test'
+  ...
+1..36
+# tests 36
+# suites 0
+# pass 36
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 997.502876

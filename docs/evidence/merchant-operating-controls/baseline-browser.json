@@ -1,0 +1,75 @@
+{
+  "complete": true,
+  "expectedChecks": 8,
+  "buildId": "jk_2Owv2KmcdCv4vO9peY",
+  "capturedAt": "2026-10-19T08:10:21.873Z",
+  "synthetic": true,
+  "hostedAuthenticationVerified": false,
+  "sourceHash": "3f4865c0c59b8a01200f48cb949ec818cb5e35a4ab46ce7e21fafbddc6fa0b66",
+  "results": [
+    {
+      "screen": "baseline-merchant",
+      "width": 320,
+      "theme": "light",
+      "acceptTop": 562,
+      "passed": true,
+      "evidence": "compiled local merchant UI; controlled persisted identity and HTTP"
+    },
+    {
+      "screen": "baseline-merchant",
+      "width": 320,
+      "theme": "dark",
+      "acceptTop": 562,
+      "passed": true,
+      "evidence": "compiled local merchant UI; controlled persisted identity and HTTP"
+    },
+    {
+      "screen": "baseline-merchant",
+      "width": 390,
+      "theme": "light",
+      "acceptTop": 542,
+      "passed": true,
+      "evidence": "compiled local merchant UI; controlled persisted identity and HTTP"
+    },
+    {
+      "screen": "baseline-merchant",
+      "width": 390,
+      "theme": "dark",
+      "acceptTop": 542,
+      "passed": true,
+      "evidence": "compiled local merchant UI; controlled persisted identity and HTTP"
+    },
+    {
+      "screen": "baseline-merchant",
+      "width": 430,
+      "theme": "light",
+      "acceptTop": 522,
+      "passed": true,
+      "evidence": "compiled local merchant UI; controlled persisted identity and HTTP"
+    },
+    {
+      "screen": "baseline-merchant",
+      "width": 430,
+      "theme": "dark",
+      "acceptTop": 522,
+      "passed": true,
+      "evidence": "compiled local merchant UI; controlled persisted identity and HTTP"
+    },
+    {
+      "screen": "baseline-merchant",
+      "width": 1280,
+      "theme": "light",
+      "acceptTop": 434,
+      "passed": true,
+      "evidence": "compiled local merchant UI; controlled persisted identity and HTTP"
+    },
+    {
+      "screen": "baseline-merchant",
+      "width": 1280,
+      "theme": "dark",
+      "acceptTop": 434,
+      "passed": true,
+      "evidence": "compiled local merchant UI; controlled persisted identity and HTTP"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "recordedAt": "2026-10-20T09:01:27.612813+00:00",
+  "sourceBase": "0f57d5116ea79c85a2a759acc34cc26be0430a48",
+  "ownedSourceHashes": {
+    "app/api/vendors/catalog/route.ts": "f0ed6378ce2c1e082278f6607d9eb841052518259cf5e9c480eee427541cd7db",
+    "components/marketplace/storefront.tsx": "27c9020e5f2a35c8fb54fc205482a04e53f9d1acde72357e38ca404f9b0b2fe5",
+    "tests/merchant-operating-catalog.mts": "27b0c233fe568ac9e03dca02898ec59b61e952ce7ddfb7c0da7fa855f2fd11f5",
+    "tests/service-intake-catalog.mts": "4cf5ea969b732ab1f101ba3db57eb2e1eae23402d4607de02a59efd0c453691c",
+    "scripts/verify-merchant-operating-storefront-browser.mjs": "1011bb722fc5d28c8b2d2d5d8b65d62de89b657e90bf1977f82b9186ceec3080"
+  },
+  "focusedUnit": {
+    "tests": 19,
+    "passed": 19,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "Actual catalogue route handler with controlled Prisma projection/reads; no real database writes or providers"
+  },
+  "browser": {
+    "groups": 34,
+    "passed": 34,
+    "report": "coverage/merchant-operating-storefront-browser/report.json",
+    "manifest": "coverage/merchant-operating-storefront-browser/source-manifest.json",
+    "scope": "Actual current storefront/cart/session/theme components via esbuild, controlled HTTP/identity/routing, prior compiled buildCSS ldqbv22dtYuwLAtIwvgMG served3033; not hosted or full compiled-page acceptance",
+    "includes": "320/390/1280 light/dark, global/scopedpause, explicitfulfillmentchoice, noautoswitch, missing/malformedreads, stale-readfailure/recovery and real15s hungreadtimeout pertheme"
+  },
+  "scopedEslint": true,
+  "diffCheck": true,
+  "visuallyInspected": [
+    "intake-global-paused-320-light.png",
+    "intake-timeout-320-dark.png"
+  ],
+  "preservedInitialFailure": {
+    "tests": 18,
+    "passed": 17,
+    "failed": 1,
+    "log": "/workspace/.nowww-cloud/service-intake-public-unit.log",
+    "cause": "Initial expectation allowed the unaffected scope after another malformed row. Core intentionally distrusts the entire malformed result; assertion strengthened to require bothUNKNOWN. Missing service rows remain scope-isolated. No production guard weakened."
+  },
+  "externalVerification": false,
+  "databaseWrites": false
+}

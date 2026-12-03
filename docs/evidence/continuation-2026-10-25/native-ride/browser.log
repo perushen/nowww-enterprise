@@ -1,0 +1,42 @@
+(node:46244) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS light: session initialization is bounded and leaves the form usable
+PASS light: address edit removes the old signed fare
+PASS light: slow quote cannot restore a fare after editing
+PASS light: slow location cannot replace a typed pickup
+PASS light: old quote completion cannot end a newer pending quote
+PASS light: confirmation locks the reviewed route
+PASS light: unknown confirmation permits only original-reference reads, not a second booking
+PASS light: explicit typed rejection clears the marker and requires a newly reviewed fare
+PASS light: reload restores an expired original reference without replaying confirmation
+PASS light: offline, denied and wrong-reference recovery preserve the obligation
+PASS light: pending recovery is isolated by account and stale reads cannot navigate
+PASS light: unreadable recovery storage blocks writes and can be retried
+PASS light: storage failure prevents confirmation until recovery can be checked
+PASS light: quote without its opaque reference cannot be confirmed
+PASS light: account switch drops signed fare and old fields
+PASS light: account switch prevents an older confirmation from navigating
+PASS light: leaving the screen suppresses a pending confirmation response
+PASS light: no available General cannot be confirmed
+PASS light: expired quote asks for a new fare without confirmation
+PASS light: ride tier uses server comparison fare then requests its own signed quote
+PASS dark: session initialization is bounded and leaves the form usable
+PASS dark: address edit removes the old signed fare
+PASS dark: slow quote cannot restore a fare after editing
+PASS dark: slow location cannot replace a typed pickup
+PASS dark: old quote completion cannot end a newer pending quote
+PASS dark: confirmation locks the reviewed route
+PASS dark: unknown confirmation permits only original-reference reads, not a second booking
+PASS dark: explicit typed rejection clears the marker and requires a newly reviewed fare
+PASS dark: reload restores an expired original reference without replaying confirmation
+PASS dark: offline, denied and wrong-reference recovery preserve the obligation
+PASS dark: pending recovery is isolated by account and stale reads cannot navigate
+PASS dark: unreadable recovery storage blocks writes and can be retried
+PASS dark: storage failure prevents confirmation until recovery can be checked
+PASS dark: quote without its opaque reference cannot be confirmed
+PASS dark: account switch drops signed fare and old fields
+PASS dark: account switch prevents an older confirmation from navigating
+PASS dark: leaving the screen suppresses a pending confirmation response
+PASS dark: no available General cannot be confirmed
+PASS dark: expired quote asks for a new fare without confirmation
+PASS dark: ride tier uses server comparison fare then requests its own signed quote

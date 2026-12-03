@@ -1,0 +1,46 @@
+{
+  "atUtc": "2026-10-25T01:13:15.172797+00:00",
+  "alias": "nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app",
+  "deployment": "dpl_CbY8dpSZceA8rEVDx2tFhUQ6o2Ua",
+  "sourceCommit": "5e1e418865de45b2e72da4dc86dd1b55cff4af05",
+  "scope": "temporary single-preview-alias share token",
+  "ttlSeconds": 600,
+  "requests": [
+    {
+      "path": "/api/health",
+      "status": 401,
+      "latencyMs": 343
+    },
+    {
+      "path": "/",
+      "error": "URLError",
+      "latencyMs": 339
+    },
+    {
+      "path": "/noah",
+      "error": "URLError",
+      "latencyMs": 319
+    },
+    {
+      "path": "/explore/grocery",
+      "error": "URLError",
+      "latencyMs": 361
+    },
+    {
+      "path": "/api/vendors",
+      "status": 401,
+      "latencyMs": 332
+    },
+    {
+      "path": "/api/admin/system-health",
+      "status": 401,
+      "latencyMs": 312
+    }
+  ],
+  "createdEntries": 1,
+  "projectProtectionUnchanged": true,
+  "result": "RUNTIME_NOT_VERIFIED",
+  "ownedEntryRevoked": true,
+  "finalAliasEntryCount": 0,
+  "finishedAtUtc": "2026-10-25T01:13:20.879122+00:00"
+}

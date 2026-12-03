@@ -57,11 +57,14 @@ jobs:
           npm --prefix mobile exec -- playwright-core install --with-deps chromium
 
       - name: Native ride quote, account and retry regressions in light and dark
-        run: npm run verify:native:ride:browser
+        run: |
+          npm run verify:native:ride:browser
+          node mobile/scripts/verify-tracking-browser.mjs
+          node mobile/scripts/verify-checkout-recovery.mjs
 
       # Actual production components with controlled duplicate-contact and
       # unavailable-service responses. No account or payment is created.
-      - name: Onboarding review, correction and retry in Chromium
+      - name: Web role journeys, Noah and recovery in Chromium
         run: |
           set -euo pipefail
           node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/onboarding-web.log 2>&1 &
@@ -72,9 +75,48 @@ jobs:
             sleep 1
           done
           curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3000/onboard/customer
+          # Keep actionable failures in GitHub's annotations as well as its
+          # storage-backed logs/artifacts. Some cloud clients cannot reach the
+          # signed artifact storage host. All suites below use synthetic data.
+          run_browser() {
+            local script="$1"
+            local logfile="/tmp/$(basename "$script").log"
+            if node "$script" > "$logfile" 2>&1; then
+              cat "$logfile"
+            else
+              cat "$logfile"
+              python3 - "$logfile" "$script" <<'PY'
+          import pathlib, sys
+          detail = pathlib.Path(sys.argv[1]).read_text(errors="replace")[-6000:]
+          detail = detail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title={sys.argv[2]}::{detail}")
+          PY
+              return 1
+            fi
+          }
           npm run verify:onboarding:browser
           npm run verify:storefront:browser
           npm run verify:pilot:browser
+          run_browser scripts/verify-chat-recovery-browser.mjs
+          run_browser scripts/verify-noah-support-browser.mjs
+          run_browser scripts/verify-transport-recovery-browser.mjs
+          run_browser scripts/verify-transport-review-browser.mjs
+          run_browser scripts/verify-web-completion-browser.mjs
+          run_browser scripts/verify-noah-conversation-browser.mjs
+          run_browser scripts/verify-noah-recipe-basket-browser.mjs
+          run_browser scripts/verify-noah-account-browser.mjs
+          run_browser scripts/verify-document-expiry-browser.mjs
+          run_browser scripts/verify-operations-account-browser.mjs
+          run_browser scripts/verify-checkout-recovery-browser.mjs
+          run_browser scripts/verify-admin-worker-health-browser.mjs
+          PILOT_EXPERIENCE_OUTPUT=candidate PILOT_EXPERIENCE_RECOVERY_ONLY=1 run_browser scripts/verify-pilot-experience-browser.mjs
+          PILOT_EXPERIENCE_OUTPUT=candidate PILOT_EXPERIENCE_POLISH_ONLY=1 run_browser scripts/verify-pilot-experience-browser.mjs
+          PILOT_EXPERIENCE_OUTPUT=candidate PILOT_EXPERIENCE_COMPILED_ORDER_ONLY=1 run_browser scripts/verify-pilot-experience-browser.mjs
+          run_browser scripts/verify-merchant-operating-browser.mjs
+          MERCHANT_OPERATING_COMPILED_ONLY=1 run_browser scripts/verify-merchant-operating-browser.mjs
+          run_browser scripts/verify-merchant-operating-storefront-browser.mjs
+          run_browser scripts/verify-service-intake-browser.mjs
+          run_browser scripts/verify-x402-browser.mjs
 
       - name: Onboarding server log on failure
         if: failure()
@@ -110,8 +152,36 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: native-ride-browser-evidence
-          path: coverage/native-ride-browser/
+          path: |
+            coverage/native-ride-browser/
+            coverage/native-tracking-browser/
+            coverage/native-checkout-browser/
           if-no-files-found: ignore
+
+      - name: Retain web operations and recovery browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-operations-browser-evidence
+          path: |
+            coverage/chat-recovery-browser/
+            coverage/noah-support-browser/
+            coverage/transport-recovery-browser/
+            coverage/transport-review-browser/
+            coverage/web-completion-browser/
+            coverage/noah-conversation-browser/
+            coverage/noah-recipe-basket-browser/
+            coverage/noah-account-browser/
+            coverage/document-expiry-browser/
+            coverage/operations-account-browser/
+            coverage/checkout-recovery-browser/
+            coverage/admin-worker-health-browser/
+            coverage/pilot-experience-candidate-browser/
+            coverage/merchant-operating-browser/
+            coverage/merchant-operating-storefront-browser/
+            coverage/service-intake-browser/
+            coverage/x402-browser/
+          if-no-files-found: error
 
   database:
     name: Database migrations and transactional invariants

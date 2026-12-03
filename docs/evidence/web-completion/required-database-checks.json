@@ -1,0 +1,112 @@
+{
+  "runAt": "2026-10-18T13:55:55.619797+00:00",
+  "commit": "f7bb1e30fd392234587fa4fba99890c5339c67b1",
+  "environment": "New unique disposable loopback PostgreSQL17 only",
+  "database": "nowww_web_checks_20261018_7b92ebec1b9d",
+  "migrations": 36,
+  "databaseRemoved": true,
+  "exitCode": 0,
+  "results": [
+    {
+      "script": "verify-db",
+      "exitCode": 0,
+      "passed": 107,
+      "failed": 0,
+      "log": "/workspace/.nowww-cloud/web-completion/required-db-checks-7b92ebec1b9d/verify-db.log",
+      "logSha256": "bb316304e3ad7f7a46224d0ac378f2e8878a77f583058f69e2f1f1863901671d"
+    },
+    {
+      "script": "verify-lifecycle",
+      "exitCode": 0,
+      "passed": 22,
+      "failed": 0,
+      "log": "/workspace/.nowww-cloud/web-completion/required-db-checks-7b92ebec1b9d/verify-lifecycle.log",
+      "logSha256": "10dcab8f26fa1841a08191877ffe230a49ebf5bd751454f30a9b99639aae28bc"
+    },
+    {
+      "script": "verify-onboarding",
+      "exitCode": 0,
+      "passed": 32,
+      "failed": 0,
+      "log": "/workspace/.nowww-cloud/web-completion/required-db-checks-7b92ebec1b9d/verify-onboarding.log",
+      "logSha256": "6e9f61c1c8c3c730fda8fe3c269c9535b75cdb709bb4b7850fe86261cdef8e49"
+    },
+    {
+      "script": "verify-ratelimit",
+      "exitCode": 0,
+      "passed": 14,
+      "failed": 0,
+      "log": "/workspace/.nowww-cloud/web-completion/required-db-checks-7b92ebec1b9d/verify-ratelimit.log",
+      "logSha256": "a3dcadc6dcf3e36d208828df462762409a84dca6670eca11d491f05c5416c137"
+    },
+    {
+      "script": "verify-rls",
+      "exitCode": 0,
+      "passed": 42,
+      "failed": 0,
+      "log": "/workspace/.nowww-cloud/web-completion/required-db-checks-7b92ebec1b9d/verify-rls.log",
+      "logSha256": "9beb9c982cf36f72afbd6a02e27f988745ec6b0e42e152e8901fd079c3f6c7bc"
+    }
+  ],
+  "scope": "Real local PostgreSQL; synthetic fixtures, stubbed storage and demo settlement, no live provider demonstration.",
+  "initialAttempt": {
+    "runAt": "2026-10-18T13:55:02.421911+00:00",
+    "commit": "f7bb1e30fd392234587fa4fba99890c5339c67b1",
+    "environment": "New unique disposable loopback PostgreSQL17 only",
+    "database": "nowww_web_checks_20261018_a98294fe6ec2",
+    "migrations": 36,
+    "databaseRemoved": true,
+    "exitCode": 1,
+    "results": [
+      {
+        "script": "verify-db",
+        "exitCode": 0,
+        "passed": 107,
+        "failed": 0,
+        "log": "/workspace/.nowww-cloud/web-completion/required-db-checks-a98294fe6ec2/verify-db.log",
+        "logSha256": "be8422a936f4a746d11858b0ef335fff9caaab03942059eb66db887af5eac022"
+      },
+      {
+        "script": "verify-lifecycle",
+        "exitCode": 1,
+        "passed": 21,
+        "failed": 1,
+        "log": "/workspace/.nowww-cloud/web-completion/required-db-checks-a98294fe6ec2/verify-lifecycle.log",
+        "logSha256": "b1303af18dd885e036c52c4b648d98b17a9d63c8eebbcae3a2b894f9af1b52a0"
+      },
+      {
+        "script": "verify-onboarding",
+        "exitCode": 0,
+        "passed": 32,
+        "failed": 0,
+        "log": "/workspace/.nowww-cloud/web-completion/required-db-checks-a98294fe6ec2/verify-onboarding.log",
+        "logSha256": "c83d31bf29bdcb4b1d8cc5742d14c6f7a43d50bb7ce41343f641a8152fa942b3"
+      },
+      {
+        "script": "verify-ratelimit",
+        "exitCode": 0,
+        "passed": 14,
+        "failed": 0,
+        "log": "/workspace/.nowww-cloud/web-completion/required-db-checks-a98294fe6ec2/verify-ratelimit.log",
+        "logSha256": "21e2908d6a05362058c100c4aac73134b799f96e9fdebd39c230c24c4ef69b62"
+      },
+      {
+        "script": "verify-rls",
+        "exitCode": 0,
+        "passed": 42,
+        "failed": 0,
+        "log": "/workspace/.nowww-cloud/web-completion/required-db-checks-a98294fe6ec2/verify-rls.log",
+        "logSha256": "ee6b0fba14fb8cb03919d1fd7360ec10a686098fb4fa11563f612b303a554dd1"
+      }
+    ],
+    "scope": "Real local PostgreSQL; synthetic fixtures, stubbed storage and demo settlement, no live provider demonstration."
+  },
+  "lifecycleFixtureCorrection": {
+    "cause": "Legacy manually-created synthetic RIDE omitted testMode metadata; server correctly declined live dispatch without approved service area.",
+    "change": "Added explicit synthetic source,testMode:true,productId:go to the isolated fixture, matching real test transport quote contract. Dispatch assertions retained.",
+    "sourceFile": "scripts/verify-lifecycle.mts",
+    "sha256": "855af919924d5ff2846e5111829e71f24d46a8f22a9eed4de9f0676a19a72a35",
+    "lint": "exit0,zero warnings/errors; verify-lifecycle-resume-lint.log"
+  },
+  "totalChecksPassed": 217
+}

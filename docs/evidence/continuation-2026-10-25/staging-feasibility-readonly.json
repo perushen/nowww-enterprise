@@ -1,0 +1,563 @@
+{
+  "observedAtUtc": "2026-10-24T23:52:25.705307+00:00",
+  "readOnly": true,
+  "organization": "nlmkzkipaevxizoodfze",
+  "stagingProject": "zrjnxfwehbitqwzerwli",
+  "officialSchema": "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/spec/api_v1_openapi.json",
+  "results": [
+    {
+      "path": "/v1/organizations/nlmkzkipaevxizoodfze",
+      "httpStatus": 200,
+      "responseFieldNames": [
+        "id",
+        "name",
+        "plan",
+        "opt_in_tags",
+        "allowed_release_channels"
+      ],
+      "organization": {
+        "id": "nlmkzkipaevxizoodfze",
+        "name": "om3gaholdings",
+        "plan": "free"
+      }
+    },
+    {
+      "path": "/v1/organizations/nlmkzkipaevxizoodfze/entitlements",
+      "httpStatus": 200,
+      "responseFieldNames": [
+        "entitlements"
+      ],
+      "entitlements": [
+        {
+          "feature": "instances.compute_update_available_sizes",
+          "hasAccess": false,
+          "config": {
+            "enabled": false,
+            "set": []
+          }
+        },
+        {
+          "feature": "branching_persistent",
+          "hasAccess": false,
+          "config": {
+            "enabled": false
+          }
+        },
+        {
+          "feature": "branching_limit",
+          "hasAccess": false,
+          "config": {
+            "enabled": false,
+            "value": 0,
+            "unlimited": false,
+            "unit": "branches"
+          }
+        },
+        {
+          "feature": "backup.retention_days",
+          "hasAccess": false,
+          "config": {
+            "enabled": false,
+            "value": 0,
+            "unlimited": false,
+            "unit": "days"
+          }
+        },
+        {
+          "feature": "backup.restore_to_new_project",
+          "hasAccess": false,
+          "config": {
+            "enabled": false
+          }
+        },
+        {
+          "feature": "project_pausing",
+          "hasAccess": true,
+          "config": {
+            "enabled": true
+          }
+        },
+        {
+          "feature": "project_restore_after_expiry",
+          "hasAccess": false,
+          "config": {
+            "enabled": false
+          }
+        }
+      ]
+    },
+    {
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/billing/addons",
+      "httpStatus": 200,
+      "responseFieldNames": [
+        "selected_addons",
+        "available_addons"
+      ],
+      "selectedAddons": [],
+      "paidComputeVariantsWereAvailableButNotSelected": true
+    },
+    {
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/restore",
+      "httpStatus": 200,
+      "responseFieldNames": [
+        "available_versions"
+      ],
+      "availableVersions": [
+        {
+          "version": "supabase-postgres-17.11.0.003",
+          "release_channel": "ga",
+          "postgres_engine": "17"
+        }
+      ]
+    },
+    {
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/migrations",
+      "httpStatus": 544,
+      "responseFieldNames": [
+        "message"
+      ]
+    }
+  ],
+  "visibleProjectSummary": {
+    "activeHealthyCount": 1,
+    "nowwwProduction": {
+      "ref": "aqqpyfntmpjvonyfaimy",
+      "status": "ACTIVE_HEALTHY"
+    },
+    "nowwwStaging": {
+      "ref": "zrjnxfwehbitqwzerwli",
+      "name": "nowww-staging",
+      "status": "INACTIVE",
+      "createdAt": "2026-10-09T19:32:21.94276Z"
+    }
+  },
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/free-project-pausing.mdx",
+      "sha256": "6b6638750ec33715cba8b29734474bb43172bc7a36818eeacdf72e713ab23f0b"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/billing-on-supabase.mdx",
+      "sha256": "e31b40311d8057bb7c6db1e1b51d1b3d999b59abad598d1968739cce358239cb"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/billing-faq.mdx",
+      "sha256": "a62d3ba82824b055600af373dc154b7c5fabd674dbd96fa143d42e158e326beb"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/compute-and-disk.mdx",
+      "sha256": "dba1bbad124e4f8b4609f2a824ad555267dff20cddc58bf8c1d79158f337b8d9"
+    }
+  ],
+  "costAssessment": {
+    "actualOrganizationPlan": "free",
+    "selectedPaidAddons": 0,
+    "documentedFreeNanoHourlyUsd": 0,
+    "documentedFreeNanoMonthlyUsd": 0,
+    "documentedActiveFreeProjectLimit": 2,
+    "visibleActiveProjects": 1,
+    "freeLimitAcrossAllOwnerAdministratorMembershipsVerified": false,
+    "explicitRestoreFeeObserved": false,
+    "conclusion": "Existing free-plan/default-Nano/no-addon resumption has no evidenced incremental spend; preserve plan and addons and stop on any provider upgrade/payment requirement. Do not infer unlimited future capacity or guaranteed restore authorization."
+  },
+  "isolationAssessment": "A distinct existing staging project ref is present; its actual data/schema/identity separation remains unverified while paused. Separate project naming does not authorize fixture replay or prove an empty database.",
+  "postRestoreReadOnlyObservations": [
+    {
+      "observedAtUtc": "2026-10-24T23:58:38.174808+00:00",
+      "readOnly": true,
+      "results": [
+        {
+          "path": "/v1/projects/zrjnxfwehbitqwzerwli",
+          "httpStatus": 200,
+          "project": {
+            "id": "zrjnxfwehbitqwzerwli",
+            "ref": "zrjnxfwehbitqwzerwli",
+            "name": "nowww-staging",
+            "status": "RESTORING",
+            "region": "eu-central-1",
+            "organization_id": "nlmkzkipaevxizoodfze",
+            "organization_slug": "nlmkzkipaevxizoodfze"
+          },
+          "databaseEngine": {
+            "version": "17.11.0.003",
+            "postgres_engine": "17",
+            "release_channel": "ga"
+          }
+        },
+        {
+          "path": "/v1/projects/zrjnxfwehbitqwzerwli/billing/addons",
+          "httpStatus": 200,
+          "selectedAddons": []
+        },
+        {
+          "path": "/v1/organizations/nlmkzkipaevxizoodfze",
+          "httpStatus": 200,
+          "organization": {
+            "id": "nlmkzkipaevxizoodfze",
+            "name": "om3gaholdings",
+            "plan": "free"
+          }
+        },
+        {
+          "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/migrations",
+          "httpStatus": 400
+        }
+      ]
+    },
+    {
+      "observedAtUtc": "2026-10-25T00:01:53.152305+00:00",
+      "project": "zrjnxfwehbitqwzerwli",
+      "endpoint": "/database/query",
+      "method": "POST",
+      "queryKind": "SELECT metadata only",
+      "read_only": true,
+      "httpStatus": 201,
+      "metadata": [
+        {
+          "metadata": {
+            "role_posture": [
+              {
+                "role": "anon",
+                "canLogin": false,
+                "bypassRls": false,
+                "superuser": false
+              },
+              {
+                "role": "authenticated",
+                "canLogin": false,
+                "bypassRls": false,
+                "superuser": false
+              },
+              {
+                "role": "authenticator",
+                "canLogin": true,
+                "bypassRls": false,
+                "superuser": false
+              },
+              {
+                "role": "postgres",
+                "canLogin": true,
+                "bypassRls": true,
+                "superuser": false
+              },
+              {
+                "role": "service_role",
+                "canLogin": false,
+                "bypassRls": true,
+                "superuser": false
+              },
+              {
+                "role": "supabase_admin",
+                "canLogin": true,
+                "bypassRls": true,
+                "superuser": true
+              },
+              {
+                "role": "supabase_read_only_user",
+                "canLogin": true,
+                "bypassRls": true,
+                "superuser": false
+              }
+            ],
+            "database_role": "supabase_read_only_user",
+            "public_tables": [],
+            "public_table_posture": [],
+            "transaction_read_only": "on",
+            "prisma_history_present": false,
+            "supabase_history_present": false
+          }
+        }
+      ]
+    },
+    {
+      "observedAtUtc": "2026-10-25T00:02:20.563156+00:00",
+      "readOnly": true,
+      "results": [
+        {
+          "path": "/v1/projects/zrjnxfwehbitqwzerwli",
+          "httpStatus": 200,
+          "project": {
+            "id": "zrjnxfwehbitqwzerwli",
+            "ref": "zrjnxfwehbitqwzerwli",
+            "name": "nowww-staging",
+            "status": "ACTIVE_HEALTHY",
+            "region": "eu-central-1",
+            "organization_id": "nlmkzkipaevxizoodfze",
+            "organization_slug": "nlmkzkipaevxizoodfze"
+          }
+        },
+        {
+          "path": "/v1/projects/zrjnxfwehbitqwzerwli/billing/addons",
+          "httpStatus": 200,
+          "selectedAddons": []
+        },
+        {
+          "path": "/v1/organizations/nlmkzkipaevxizoodfze",
+          "httpStatus": 200,
+          "organization": {
+            "id": "nlmkzkipaevxizoodfze",
+            "name": "om3gaholdings",
+            "plan": "free"
+          }
+        },
+        {
+          "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/migrations",
+          "httpStatus": 200,
+          "migrationCount": 0,
+          "migrations": []
+        },
+        {
+          "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/query",
+          "httpStatus": 201,
+          "read_only": true,
+          "metadata": [
+            {
+              "metadata": {
+                "database_role": "supabase_read_only_user",
+                "auth_user_count": 0,
+                "storage_bucket_count": 0,
+                "storage_object_count": 0,
+                "transaction_read_only": "on",
+                "application_user_table_present": false,
+                "non_system_schema_table_counts": [
+                  {
+                    "schema": "auth",
+                    "tables": 27
+                  },
+                  {
+                    "schema": "realtime",
+                    "tables": 3
+                  },
+                  {
+                    "schema": "storage",
+                    "tables": 8
+                  },
+                  {
+                    "schema": "vault",
+                    "tables": 1
+                  }
+                ],
+                "application_booking_table_present": false
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "postRestoreCurrentConclusion": "Staging ACTIVE_HEALTHY, Free plan and zero selected addons. Explicit read_only SELECT under supabase_read_only_user with transaction_read_only=on finds no public tables or Prisma/Supabase migration histories; auth users/storage buckets/storage objects each zero. Application User/Booking tables absent, not asserted zero-row existing tables. Fresh 41-migration candidate setup and exact preview binding remain separate authorized engineering actions; no SQL writes performed.",
+  "localExpectedPrismaHistory": {
+    "sourceCommit": "e32e71b0707afb4550a05272777639c79fa57964",
+    "migrationCount": 41,
+    "migrations": [
+      {
+        "name": "0_init",
+        "sha256": "247123cd4788d0e811973ba00b3ff81105178e8d928e325ad8ff30c9f4d94518"
+      },
+      {
+        "name": "20260906_transport_lifecycle",
+        "sha256": "3bd210382ab77d53890b30e31a9f43c74e2dfc0f83f29117722fc884390e113c"
+      },
+      {
+        "name": "20260908_actor_approval",
+        "sha256": "9cd29e4412f912ee059fc61af35f5351b70fa50a88a92c15e3d71c47eff1f7f1"
+      },
+      {
+        "name": "20260908_baseline_repair",
+        "sha256": "681594183bb126b798575b3b61e49670c80266c3777cac2bc73b951b834146ac"
+      },
+      {
+        "name": "20260908_booking_events",
+        "sha256": "386f84342734f6044591e768bd484c991b77ded85bb897a0ab052e8fb7f41502"
+      },
+      {
+        "name": "20260908_order_lines_ledger",
+        "sha256": "bbabe6b45b86dfdb07985f983ff87fe84b5f3b26f7e75f63bb8d35d765ff1830"
+      },
+      {
+        "name": "20260908_payment_events",
+        "sha256": "ef51a39873171c3af751b8a202c012dcdec978e47b906f5c5e6b4ec66f95c601"
+      },
+      {
+        "name": "20260909_dispatch_offers",
+        "sha256": "17f31cc99bde047d9f7eaa8dffd5206b85e4461303a8c6b90e5102e57e0a26b2"
+      },
+      {
+        "name": "20260909_push_devices",
+        "sha256": "df91d849429f14a2357bfa3447a2f32463ef2881b27c4af9cfe170d4c1216a6c"
+      },
+      {
+        "name": "20260909_support_cases",
+        "sha256": "df128bec15add2bc7724bcb6d5bc08b1ea420b42055f4c2a965f4fa270a8ac0d"
+      },
+      {
+        "name": "20260910_pickup_verified",
+        "sha256": "9d36c0ae050636a18c820e84db2775d3f72ec9a8469314b303c5b6354c0d078c"
+      },
+      {
+        "name": "20260910_product_aisle",
+        "sha256": "e8e73017084544a8863d3cf099ba24a4b40b8d8f1aa5ef4a5df146ead1f7d911"
+      },
+      {
+        "name": "20260910_product_media",
+        "sha256": "a1a71e3b4e0d9839939098f46987c50562220e7c57ee388c585c1d60010756d5"
+      },
+      {
+        "name": "20260910_proposal_stores",
+        "sha256": "9af6b7f84931a3132a423bcbe15fbf7ac3708ba459bea900b4a345b7d01e20ee"
+      },
+      {
+        "name": "20260910_vendor_featured",
+        "sha256": "89fc16de6108d061765ee1acec752cfa38e7fc9e11a8a31f30d7a0df91069d9b"
+      },
+      {
+        "name": "20260913_paystack_attempts",
+        "sha256": "57802473d8d9708730ed79429d49bee64ed0c4b161ff71dc3f461847ddc7bee3"
+      },
+      {
+        "name": "20260913_vendor_logo",
+        "sha256": "4496e853b2136c52669210d6b0c18a68dadd461837aa3221f2d08af4a3c94dd1"
+      },
+      {
+        "name": "20260920_chat",
+        "sha256": "c843ae6fd5ace56b8b247ad31b25967b37a1f25ea00d2ab1c63ab7407460fabb"
+      },
+      {
+        "name": "20260920_chat_reports",
+        "sha256": "5d6634c4db6111b387554a44fe9d6b014fff5288d6aa0f43294f3737b08be9e1"
+      },
+      {
+        "name": "20260920_push_delivery_unique",
+        "sha256": "7e1c1db5bb7579f96d77235c188cd79c6cc9e6a8c2e764a5290cd40f2842e593"
+      },
+      {
+        "name": "20260920_reward_ledger",
+        "sha256": "55590cfdd1d9ef67fd3db3682d226e51376a97c9b7be8a086251c209261019fc"
+      },
+      {
+        "name": "20260920_unify_chat_and_rewards",
+        "sha256": "c522f9e65ec0ed708e68c9c76c5587b4ee9f657c336be8ca9286e7a7a7037322"
+      },
+      {
+        "name": "20260921_driver_vehicle_identity",
+        "sha256": "35df6d7346e64e6b4d0cb283008022f2498abbc75eb673c9dce8a6af7d812c05"
+      },
+      {
+        "name": "20260921_onboarding_documents",
+        "sha256": "e1d42a495c02c3a23ca77f695ae2397667ecc57a6d16144aff478703b1983be4"
+      },
+      {
+        "name": "20260921_payouts",
+        "sha256": "2c96f183c892520cd1e1913a0b609629921972aac90cf59d38efcc7e2e448d3c"
+      },
+      {
+        "name": "20260921_rate_limit_counter",
+        "sha256": "a542fa0a3f0bb4af8d51c8240671225b182c61962bdb2ae898ad514da19c364c"
+      },
+      {
+        "name": "20260922_payout_in_flight_key",
+        "sha256": "8876f37f29703716d7737db5b724c8fa1e151c5d66e2ed7bdcbc6e090e85b75c"
+      },
+      {
+        "name": "20260922_payout_recipients",
+        "sha256": "900fa78f8815135d955cc953618396c98b7ce88deab148d63c5fd56b541b88b3"
+      },
+      {
+        "name": "20260923_ops_heartbeat",
+        "sha256": "7a2dbe61a69faba769855d2a1380bfcf9041e0a4d0a1978f87411663a7289dde"
+      },
+      {
+        "name": "20260924_whatsapp_thread",
+        "sha256": "3c85f54a9661c50e373045cb93dd02b75ce34aa4d6bd40be1fb1fbdbcad8576c"
+      },
+      {
+        "name": "20260925_control_room",
+        "sha256": "44eecc921d197bda8bd52dc26bf558a0efba3d3365d34669c130a9fb09a68747"
+      },
+      {
+        "name": "20260926_whatsapp_link",
+        "sha256": "01671e2573bf435d975e62e70e1c18b0b7d1808f093e5b5e2f60435f0b06dd08"
+      },
+      {
+        "name": "20261005_whatsapp_inbox",
+        "sha256": "d8a46ec8a932510b0e5a1108812c1ea8385d4b69db0e3938cbf312a0ecb3890b"
+      },
+      {
+        "name": "20261014_inventory_reservations",
+        "sha256": "a27e7d3ac8beea603801a6adb1d274439745689295411dd7b240c477e88d7466"
+      },
+      {
+        "name": "20261014_partial_adjustments",
+        "sha256": "dee43148c036076d4b08b68d8dff7593b8fdf29df090331a24c821acba9148b4"
+      },
+      {
+        "name": "20261014_substitution_offers",
+        "sha256": "8b2c03e9f78a892743dc00769314aa756e05fa629c95e6aef90d37005127b066"
+      },
+      {
+        "name": "20261018_driver_document_expiry",
+        "sha256": "e72a86ac84769e5c7d0571e0267ffcfc7f01f1edf20496f8104e45e6918ac9e7"
+      },
+      {
+        "name": "20261018_onboarding_document_privacy",
+        "sha256": "5b9e592dc10bcaad869f7061ebcfb851626aa1794c7f07227c7e4e490c5bb4f5"
+      },
+      {
+        "name": "20261019_merchant_operating_controls",
+        "sha256": "3ee16aaa48e8db76de854739fe0cbd9b85b5ea5e23900ad3aae6c08b1579cf03"
+      },
+      {
+        "name": "20261019_service_intake_controls",
+        "sha256": "4b0b8ce3acef95c2971348791f5dcc649b23bc536a371f438eca15078d299468"
+      },
+      {
+        "name": "20261025_x402_test_attempts",
+        "sha256": "1cc4f4b957426464f296c017507c5b3e06753993ef069d79c4a5d375dd884ea6"
+      }
+    ],
+    "remoteComparisonPerformed": true,
+    "remoteResult": {
+      "prismaHistoryTablePresent": false,
+      "supabaseHistoryTablePresent": false,
+      "publicTables": 0,
+      "matchingAppliedPrismaMigrations": 0,
+      "checksumComparison": "No remote Prisma records exist; no baseline or divergent history is inferred",
+      "rolloutShape": "Fresh application schema installation required, not an upgrade of existing application records"
+    }
+  },
+  "initialAssessmentActionsNotPerformed": [
+    "restore",
+    "createProject",
+    "changePlan",
+    "selectAddon",
+    "changeCompute",
+    "fetchApiKeys",
+    "fetchDatabasePassword",
+    "databaseSql",
+    "changeVercelBindings",
+    "seedFixtures",
+    "productionProjectOperation"
+  ],
+  "currentActionsNotPerformed": [
+    "restoreByThisReviewer",
+    "createProject",
+    "changePlan",
+    "selectAddon",
+    "changeCompute",
+    "fetchApiKeys",
+    "fetchDatabasePassword",
+    "sqlWrites",
+    "changeVercelBindings",
+    "seedFixtures",
+    "productionProjectOperation"
+  ],
+  "runtimeRoleAssessment": {
+    "observedMetadataQueryRole": "supabase_read_only_user",
+    "transactionReadOnly": "on",
+    "queryRoleBypassesRls": true,
+    "postgresRoleCanLogin": true,
+    "postgresRoleBypassesRls": true,
+    "applicationTablesPresent": false,
+    "futureDeployedApplicationRoleVerified": false
+  }
+}

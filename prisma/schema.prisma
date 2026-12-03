@@ -65,6 +65,12 @@ model Vendor {
   /// False until a person has confirmed the pickup point is the shop door.
   /// A geocode nobody has stood at is a guess, however precise it looks.
   pickupVerified    Boolean        @default(false)
+  /// Legacy-compatible intake switch; existing obligations are never cancelled by it.
+  acceptingOrders   Boolean        @default(true)
+  /// Operator-approved hours and intake limits; null is explicitly unverified.
+  operatingPolicy   Json?
+  operatingRevision Int           @default(0)
+  operatingAudits   MerchantOperatingAudit[]
   /// The brand's own published logo, referenced rather than copied.
   logoUrl           String?
   /// True when the logo is published in white and needs a dark tile.
@@ -78,6 +84,81 @@ model Vendor {
   @@index([featured])
 }
 
+/// Server-managed append-only settings decisions, private to authorized operators.
+model MerchantOperatingAudit {
+  id String @id @default(cuid())
+  vendorId String
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  actorId String
+  actorRole String
+  reason String
+  revision Int
+  previous Json
+  next Json
+  at DateTime @default(now())
+
+  @@unique([vendorId, revision])
+  @@index([at])
+}
+
+/// Server-owned new-commitment switches. Revision zero preserves compatibility,
+/// never an operator approval of service eligibility or commercial policy.
+model ServiceIntakeControl {
+  scope String @id
+  accepting Boolean @default(true)
+  revision Int @default(0)
+  decisions ServiceIntakeDecision[]
+}
+
+/// Append-only operator decision history. No browser role receives table access.
+model ServiceIntakeDecision {
+  id String @id @default(cuid())
+  scope String
+  control ServiceIntakeControl @relation(fields: [scope], references: [scope], onDelete: Restrict)
+  actorId String
+  reason String
+  revision Int
+  previousAccepting Boolean
+  accepting Boolean
+  at DateTime @default(now())
+
+  @@unique([scope, revision])
+  @@index([at])
+}
+
+/// An owner-authenticated request to investigate an opaque original transport
+/// reference. It is a claim, not evidence that a quote was issued or paid.
+model TransportRecoveryRequest {
+  id String @id @default(cuid())
+  userId String
+  quoteId String
+  status String @default("OPEN")
+  requestedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  decision TransportRecoveryDecision?
+
+  @@unique([userId, quoteId])
+  @@unique([id, userId, quoteId])
+  @@index([status, requestedAt, id])
+}
+
+/// One immutable, reasoned operator decision. Database triggers reject update/delete.
+/// Owner and quote are also bound by the compound foreign key.
+model TransportRecoveryDecision {
+  id String @id @default(cuid())
+  requestId String @unique
+  userId String
+  quoteId String
+  actorId String
+  reason String
+  outcome String
+  at DateTime @default(now())
+  request TransportRecoveryRequest @relation(fields: [requestId, userId, quoteId], references: [id, userId, quoteId], onDelete: Restrict, map: "TransportRecoveryDecision_request_owner_fkey")
+
+  @@unique([requestId, userId, quoteId])
+  @@index([at])
+}
+
 model Product {
   id             String  @id @default(cuid())
   vendorId       String
@@ -85,6 +166,10 @@ model Product {
   price          Float
   category       String
   available      Boolean @default(true)
+  /// Available units for new orders; null means merchant-managed availability.
+  stockRemaining Int?
+  /// Each variant is a separate priced SKU identified by this product ID.
+  variantLabel   String?
   /// Handed over hot, so the customer is told the trip time rather than sold a
   /// warm meal as though distance did not matter.
   servedHot      Boolean @default(false)
@@ -98,6 +183,8 @@ model Product {
   /// basket is and must stay one of the commerce types.
   aisle          String?
   vendor         Vendor  @relation(fields: [vendorId], references: [id])
+  inventoryReservations InventoryReservation[]
+  substitutionOffers SubstitutionOffer[]
 
   @@index([aisle])
 }
@@ -198,6 +285,7 @@ model Booking {
   driver                Driver?          @relation(fields: [driverId], references: [id])
   paymentEvents         PaymentEvent[]
   paystackAttempt       PaystackAttempt?
+  x402Attempt           X402Attempt?
   /// When this booking first became claimable. Dispatch is given a budget from
   /// here, after which the platform stops pretending a driver is coming.
   dispatchOpenedAt      DateTime?
@@ -206,6 +294,9 @@ model Booking {
   /// When the customer's money was confirmed, which starts the merchant clock.
   paidAt                DateTime?
   orderLines            OrderLine[]
+  inventoryReservations InventoryReservation[]
+  substitutionOffers    SubstitutionOffer[]
+  partialAdjustments    PartialAdjustment[]
   ledgerEntries         LedgerEntry[]
   events                BookingEvent[]
   offers                DispatchOffer[]
@@ -316,13 +407,84 @@ model OrderLine {
   vendorId         String?
   nameSnapshot     String
   categorySnapshot String?
+  variantSnapshot  String?
   unitCents        Int
   quantity         Int
   lineTotalCents   Int
   createdAt        DateTime @default(now())
+  substitutionOffers SubstitutionOffer[]
+  partialAdjustments PartialAdjustment[]
 
   @@index([bookingId])
   @@index([vendorId, createdAt])
+}
+
+/// Finite SKU units held with an unpaid order, then consumed or released once.
+model InventoryReservation {
+  id        String   @id
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  state     String   @default("HELD")
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([bookingId, productId])
+  @@index([state, expiresAt])
+}
+
+/// A separately reviewed replacement; the customer's paid OrderLine stays immutable.
+model SubstitutionOffer {
+  id                 String    @id @default(cuid())
+  bookingId          String
+  booking            Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  orderLineId        String
+  orderLine          OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
+  replacementProductId String
+  replacementProduct Product   @relation(fields: [replacementProductId], references: [id])
+  nameSnapshot       String
+  variantSnapshot    String?
+  unitCents          Int
+  quantity           Int
+  currency           String
+  reason             String
+  state              String    @default("PENDING")
+  expiresAt          DateTime
+  decidedAt          DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([bookingId, createdAt])
+  @@index([orderLineId])
+}
+
+/// Customer-approved omitted goods; original paid lines and delivery fees stay unchanged.
+model PartialAdjustment {
+  id               String    @id @default(cuid())
+  bookingId        String
+  booking          Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  vendorId         String
+  orderLineId      String
+  orderLine        OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
+  quantity         Int
+  unitCents        Int
+  amountCents      Int
+  currency         String
+  reason           String
+  status           String    @default("PROPOSED")
+  expiresAt        DateTime
+  approvedAt       DateTime?
+  approvedById     String?
+  provider         String?
+  providerRefundId String?
+  providerStatus   String?
+  stockReleasedAt  DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@unique([provider, providerRefundId])
+  @@index([bookingId, createdAt])
+  @@index([orderLineId])
 }
 
 /// One side of an auditable money movement, in signed minor units.
@@ -748,9 +910,8 @@ enum PayoutStatus {
 ///
 /// The file itself lives in private object storage. This table exists so the
 /// approval queue can list what was supplied without enumerating a bucket, and
-/// so that an operator having LOOKED at something is recordable -- which is the
-/// step that turns "declared" into "seen", and the only honest basis for the
-/// word verified ever appearing anywhere.
+/// so signed URL issuance and explicit expiry reviews remain separate facts.
+/// A URL being issued never verifies the document or its expiry date.
 model OnboardingDocument {
   id           String    @id @default(cuid())
   userId       String
@@ -767,12 +928,37 @@ model OnboardingDocument {
   /// to build a path.
   originalName String?
   uploadedAt   DateTime  @default(now())
-  /// Set when an operator has actually opened it. Null means nobody has looked.
+  /// Set when a signed read URL is issued. This is not expiry verification.
   reviewedAt   DateTime?
   reviewedById String?
+  /// Applicant-declared printed date; never operator verification.
+  declaredExpiryDate DateTime? @db.Date
+  verifiedExpiryDate DateTime? @db.Date
+  expiryDecision String?
+  expiryReviewedAt DateTime?
+  expiryReviewedById String?
+  expiryReviewVersion Int @default(0)
+  expiryReviews DocumentExpiryReview[]
 
   @@index([userId, kind])
   @@index([reviewedAt])
+}
+
+/// Append-only review history. Account deletion cascades through its private document.
+model DocumentExpiryReview {
+  id String @id @default(cuid())
+  documentId String
+  document OnboardingDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  actorId String
+  decision String
+  previousDate DateTime? @db.Date
+  nextDate DateTime? @db.Date
+  reason String
+  version Int
+  at DateTime @default(now())
+
+  @@unique([documentId, version])
+  @@index([at])
 }
 
 enum LedgerEntryType {
@@ -881,6 +1067,33 @@ model PaystackAttempt {
   refundStatus  String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+/// Private, immutable review and durable settlement recovery. Test tokens only.
+model X402Attempt {
+  id String @id @default(cuid())
+  bookingId String @unique
+  booking Booking @relation(fields: [bookingId], references: [id])
+  userId String
+  mode String @default("test")
+  status String @default("PREPARED")
+  amountCents Int
+  totalCents Int
+  creditCents Int
+  currency String @default("ZAR")
+  nonce String @unique
+  terms Json
+  termsDigest String
+  proofDigest String? @unique
+  payer String?
+  transaction String? @unique
+  receipt Json?
+  detail String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, updatedAt])
 }
 
 /// A thread that exists because a booking created a real relationship.

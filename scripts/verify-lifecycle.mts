@@ -149,6 +149,9 @@ try {
       // Matching lib/transport.ts, which is what really creates a ride.
       fulfillment: "delivery",
       dispatchReady: true,
+      // Match the test-only transport quote contract. This local fabricated
+      // journey is not an approved live-service-area or physical-trip claim.
+      aiAgentLog: { source: "synthetic-lifecycle-verification-only", testMode: true, productId: "go" },
       pickup: { address: "Braamfontein", lat: -26.1929, lng: 28.0305 },
       dropoff: { address: "Rosebank", lat: -26.1467, lng: 28.0436 },
     },
@@ -213,6 +216,9 @@ try {
       vendorId: vendor.id,
       fulfillment: "delivery",
       merchantStatus: "AWAITING_PAYMENT",
+      // This fabricated loopback-only journey is a declared rehearsal, just
+      // like the ride above; its coordinates are not approved live coverage.
+      aiAgentLog: { source: "synthetic-lifecycle-verification-only", testMode: true },
       pickup: { address: `${tag} Store`, lat: -26.2041, lng: 28.0473 },
       dropoff: { address: "Melville", lat: -26.1750, lng: 28.0100 },
     },

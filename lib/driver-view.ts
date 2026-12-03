@@ -1,5 +1,7 @@
 import { haversineKm } from "@/lib/ride/geo";
 import { driverEarnCents } from "@/lib/ledger";
+import { handoverCodeValidity } from "@/lib/otp";
+import { projectParcel } from "@/lib/parcel";
 
 /**
  * What a General is shown about a booking, before and after taking it.
@@ -16,7 +18,7 @@ import { driverEarnCents } from "@/lib/ledger";
  * payment is theirs to see at any point.
  */
 
-type Place = { address?: string; lat?: number; lng?: number } | null | undefined;
+type Place = { address?: string; lat?: number; lng?: number; instructions?: string } | null | undefined;
 
 function asPlace(value: unknown): Place {
   return value && typeof value === "object" ? (value as Place) : null;
@@ -51,6 +53,7 @@ type FeedBooking = {
   totalCents?: number | null;
   orderLines?: Array<{ lineTotalCents: number }>;
   vendor?: { businessName: string } | null;
+  aiAgentLog?:unknown;
 };
 
 /** An unaccepted job, as any General in range may see it. */
@@ -60,6 +63,7 @@ export function openJobForDriver(booking: FeedBooking) {
   // A store's door is a business address and is where the General goes; a
   // ride's pickup is a person's own location, so only its area is shown.
   const fromStore = Boolean(booking.vendor);
+  const log=booking.aiAgentLog&&typeof booking.aiAgentLog==="object"&&!Array.isArray(booking.aiAgentLog)?booking.aiAgentLog as Record<string,unknown>:{};
   return {
     id: booking.id,
     type: booking.type,
@@ -70,6 +74,7 @@ export function openJobForDriver(booking: FeedBooking) {
     dropoffArea: areaOf(dropoff?.address ?? undefined),
     tripKm: roundedKm(pickup, dropoff),
     earnCents: driverEarnCents(booking),
+    parcel:projectParcel(log.parcel,"feed"),
   };
 }
 
@@ -79,6 +84,8 @@ type AssignedBooking = FeedBooking & {
   pickupVerified?: boolean | null;
   lifecycleUpdatedAt?: Date | string | null;
   user?: { name: string; phone?: string | null } | null;
+  aiAgentLog?:unknown;
+  paidAt?:Date|string|null;
 };
 
 /**
@@ -89,6 +96,11 @@ type AssignedBooking = FeedBooking & {
 export function assignedJobForDriver(booking: AssignedBooking) {
   const pickup = asPlace(booking.pickup);
   const dropoff = asPlace(booking.dropoff);
+  const log=booking.aiAgentLog&&typeof booking.aiAgentLog==="object"&&!Array.isArray(booking.aiAgentLog)?booking.aiAgentLog as Record<string,unknown>:{};
+  const identity=log.vehicleIdentity&&typeof log.vehicleIdentity==="object"&&!Array.isArray(log.vehicleIdentity)?log.vehicleIdentity as Record<string,unknown>:null;
+  const vehicleIdentity=identity?Object.fromEntries(["vehicle","vehicleMake","vehicleModel","vehicleColour","plate"].map(key=>[key,typeof identity[key]==="string"?identity[key]:null])):null;
+  const active=["ASSIGNED","IN_PROGRESS","ARRIVED"].includes(booking.status);
+  const projectedPlace=(place:Place,store=false)=>!place?null:active?{address:place.address,lat:place.lat,lng:place.lng,...(place.instructions?{instructions:place.instructions}:{})}:{address:store?place.address:areaOf(place.address)};
   return {
     id: booking.id,
     type: booking.type,
@@ -100,9 +112,14 @@ export function assignedJobForDriver(booking: AssignedBooking) {
     otpVerified: Boolean(booking.otpVerified),
     pickupVerified: booking.pickupVerified ?? undefined,
     store: booking.vendor?.businessName ?? null,
-    pickup: pickup ? { address: pickup.address, lat: pickup.lat, lng: pickup.lng } : null,
-    dropoff: dropoff ? { address: dropoff.address, lat: dropoff.lat, lng: dropoff.lng } : null,
-    user: booking.user ? { name: booking.user.name, phone: booking.user.phone ?? null } : null,
+    pickup: projectedPlace(pickup,Boolean(booking.vendor)),
+    dropoff: projectedPlace(dropoff),
+    // Assignment grants access to this job, not permission to disclose the
+    // customer's login/contact number. Scoped chat is the default channel.
+    user: booking.user ? { name: booking.user.name, phone: null } : null,
     earnCents: driverEarnCents(booking),
+    vehicleIdentity,
+    parcel:active?projectParcel(log.parcel,"assigned-driver"):null,
+    ...(active?{handover:{pickup:handoverCodeValidity(booking,"pickup"),delivery:handoverCodeValidity(booking,"delivery")}}:{}),
   };
 }

@@ -1,0 +1,32 @@
+(node:45101) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS light: repro: retired owner's delayed read cannot reveal pickup or handover code
+PASS light: account switch immediately clears an already loaded private snapshot
+PASS light: blur aborts a held read and refocus cannot adopt its stale response
+PASS light: changing booking reference retires the older read
+PASS light: late chat response cannot navigate the replacement account
+PASS light: late renewed code cannot overwrite the replacement account's code
+PASS light: late cancellation cannot show the former account's result or notice
+PASS light: revoked session clears private snapshot and offers sign-in
+PASS light: polling retains stale data only for its current owner and 401 clears it
+PASS light: collection exposes customer handover code without a false self-complete action
+PASS light: same-owner token refresh does not clear or replay an active operation
+PASS light: cancelled x402 PAID shows test-token review without a bank-refund claim
+PASS light: cancelled x402 REFUNDED shows test-token review without a bank-refund claim
+PASS light: x402 cancellation review explains operator review without promising a card refund
+PASS light: x402 delayed merchant copy does not promise an automatic refund
+PASS dark: repro: retired owner's delayed read cannot reveal pickup or handover code
+PASS dark: account switch immediately clears an already loaded private snapshot
+PASS dark: blur aborts a held read and refocus cannot adopt its stale response
+PASS dark: changing booking reference retires the older read
+PASS dark: late chat response cannot navigate the replacement account
+PASS dark: late renewed code cannot overwrite the replacement account's code
+PASS dark: late cancellation cannot show the former account's result or notice
+PASS dark: revoked session clears private snapshot and offers sign-in
+PASS dark: polling retains stale data only for its current owner and 401 clears it
+PASS dark: collection exposes customer handover code without a false self-complete action
+PASS dark: same-owner token refresh does not clear or replay an active operation
+PASS dark: cancelled x402 PAID shows test-token review without a bank-refund claim
+PASS dark: cancelled x402 REFUNDED shows test-token review without a bank-refund claim
+PASS dark: x402 cancellation review explains operator review without promising a card refund
+PASS dark: x402 delayed merchant copy does not promise an automatic refund

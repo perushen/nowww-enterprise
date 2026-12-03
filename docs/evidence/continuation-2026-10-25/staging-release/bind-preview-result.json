@@ -1,0 +1,195 @@
+{
+  "phase": "bind-preview",
+  "startedAtUtc": "2026-10-25T00:35:37.130766+00:00",
+  "targetProjectRef": "zrjnxfwehbitqwzerwli",
+  "branch": "codex/paid-pilot-experience",
+  "productionChanged": false,
+  "globalProjectSettingsChanged": false,
+  "newPaidInfrastructure": false,
+  "scope": {
+    "projectStatus": "ACTIVE_HEALTHY",
+    "organizationPlan": "free",
+    "selectedAddons": [],
+    "poolerHost": "aws-1-eu-central-1.pooler.supabase.com",
+    "sessionPort": 5432
+  },
+  "bindings": [
+    {
+      "id": "hYvP8DmvHoYakRbf",
+      "key": "DATABASE_URL",
+      "type": "sensitive",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "qE5iGcEhQWWgjJoO",
+      "key": "NEXT_PUBLIC_SUPABASE_URL",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "qnfkoFmENzkW9n4l",
+      "key": "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "0NA6TiLXAzrmZ11m",
+      "key": "NEXT_PUBLIC_APP_URL",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "8zG5g6okmjNvI5ft",
+      "key": "APP_URL",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "pIqxcijfVSnqIkJn",
+      "key": "NOWWW_STAGING_SUPABASE_PROJECT_REF",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "qGDM0ASc1qvpvI3W",
+      "key": "NOWWW_PREVIEW_MIGRATE",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "NgAmRBYH1yfpowQt",
+      "key": "ADMIN_REQUIRE_AUTH",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "xJA7w7KKGU9gZEbg",
+      "key": "PAYSTACK_LIVE_ENABLED",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "ak80tNrQRCJU0Wlq",
+      "key": "PAYSTACK_TRANSFERS_ENABLED",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "fhOWJWWJUeWoTGF7",
+      "key": "NOWWW_TRANSPORT_SERVICE_AREA_APPROVED",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    },
+    {
+      "id": "bY8EcYmAcbV5DSBk",
+      "key": "NOWWW_PARCEL_ENABLED",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "codex/paid-pilot-experience"
+    }
+  ],
+  "unrelatedBindingsUnchanged": true,
+  "projectBuildCommandUnchanged": true,
+  "result": "PASS",
+  "events": [
+    {
+      "service": "supabase",
+      "method": "GET",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli",
+      "status": 200,
+      "at": "2026-10-25T00:35:37.304148+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "GET",
+      "path": "/v1/organizations/nlmkzkipaevxizoodfze",
+      "status": 200,
+      "at": "2026-10-25T00:35:37.448275+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "GET",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/billing/addons",
+      "status": 200,
+      "at": "2026-10-25T00:35:39.024328+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "GET",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/config/database/pooler",
+      "status": 200,
+      "at": "2026-10-25T00:35:39.213251+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "POST",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/query",
+      "status": 201,
+      "at": "2026-10-25T00:35:40.477402+00:00"
+    },
+    {
+      "service": "vercel",
+      "method": "GET",
+      "path": "/v9/projects/prj_T61z7R4Cknn3v7conSB8jUG0m4A1/env",
+      "status": 200,
+      "at": "2026-10-25T00:35:40.905410+00:00"
+    },
+    {
+      "service": "vercel",
+      "method": "GET",
+      "path": "/v9/projects/prj_T61z7R4Cknn3v7conSB8jUG0m4A1",
+      "status": 200,
+      "at": "2026-10-25T00:35:41.662654+00:00"
+    },
+    {
+      "service": "vercel",
+      "method": "POST",
+      "path": "/v10/projects/prj_T61z7R4Cknn3v7conSB8jUG0m4A1/env",
+      "status": 201,
+      "at": "2026-10-25T00:35:42.483173+00:00"
+    },
+    {
+      "service": "vercel",
+      "method": "GET",
+      "path": "/v9/projects/prj_T61z7R4Cknn3v7conSB8jUG0m4A1/env",
+      "status": 200,
+      "at": "2026-10-25T00:35:42.730129+00:00"
+    }
+  ],
+  "finishedAtUtc": "2026-10-25T00:35:42.730884+00:00"
+}

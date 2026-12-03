@@ -1,0 +1,85 @@
+{
+  "sourceCommit": "1f83006bfb5b70646fd3dddfd15c88f36f9e3c67",
+  "sourceLocation": "/workspace/.nowww-cloud/paid-pilot/baseline-1f83006",
+  "sourceManifest": "baseline-1f83006/source-sha256.txt",
+  "runRecordedAt": "2026-10-19T06:40:14.008121+00:00",
+  "environment": "isolated Git archive with shared unchanged installed dependencies; loopback PostgreSQL5433",
+  "commands": {
+    "unit": "NOAH_EVALUATION_BASE_SHA=1f83006bfb5b70646fd3dddfd15c88f36f9e3c67 npm test",
+    "webTypes": "npm run typecheck",
+    "mobileTypes": "npm run typecheck:mobile",
+    "lint": "npm run lint",
+    "migration": "npx prisma migrate deploy",
+    "integration": "NODE_ENV=test NOWWW_INTEGRATION_TEST=1 NOWWW_INTEGRATION_DATABASE_NAME=nowww_web_20261019 npm run test:integration",
+    "legacy": "NODE_ENV=test ALLOW_MOCK_DATA=true npm run verify:{db,rls,onboarding,lifecycle,ratelimit}"
+  },
+  "unit": {
+    "tests": 1828,
+    "pass": 1828,
+    "fail": 0,
+    "skipped": 0
+  },
+  "integration": {
+    "tests": 131,
+    "pass": 131,
+    "fail": 0,
+    "skipped": 0
+  },
+  "webTypes": {
+    "exitCode": 0
+  },
+  "mobileTypes": {
+    "exitCode": 0
+  },
+  "lint": {
+    "exitCode": 0
+  },
+  "migration": {
+    "applied": 38,
+    "publicTables": 39,
+    "database": "nowww_web_20261019",
+    "exitCode": 0
+  },
+  "legacy": {
+    "db": {
+      "passed": 107,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "rls": {
+      "passed": 42,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "onboarding": {
+      "passed": 32,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "lifecycle": {
+      "passed": 22,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "ratelimit": {
+      "passed": 14,
+      "failed": 0,
+      "exitCode": 0
+    }
+  },
+  "initialArchiveUnitFailure": {
+    "result": {
+      "tests": 1828,
+      "pass": 1827,
+      "fail": 1,
+      "skipped": 0
+    },
+    "reason": "Evaluator invokes git rev-parse in an archive without .git; documented source-SHA override supplied on complete fresh rerun. No source or assertion changes."
+  },
+  "limits": [
+    "No build or browser claim in this baseline run",
+    "No hosted auth/provider/device/physical fulfilment evidence",
+    "Retained candidate18 untouched; own dated19 DB retained for candidate verification; own UUID legacy DB dropped"
+  ],
+  "legacyTotal": 217
+}

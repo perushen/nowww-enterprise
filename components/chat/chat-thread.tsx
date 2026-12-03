@@ -1,6 +1,7 @@
 "use client";
 
-import { apiFetch } from "@/lib/store";
+import { apiFetch, useSession } from "@/lib/store";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Bell, BellOff, Loader2, Send, ShieldAlert } from "lucide-react";
@@ -31,7 +32,7 @@ type Thread = {
     id: string; bookingId: string; kind: string; status: string;
     closesAt: string | null; canPost: boolean; reason?: string; flagged: boolean;
   };
-  me: { actorType: string; displayName: string; muted: boolean };
+  me: { actorType: string; displayName: string; muted: boolean; historyFrom?: string };
   counterpart: { displayName: string; actorType: string; presence: string; typing: boolean } | null;
   booking: { id: string; type: string; status: string; fulfillment: string };
   messages: Message[];
@@ -60,6 +61,27 @@ const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" });
 
 export function ChatThread({ conversationId }: { conversationId: string }) {
+  const userId = useSession(state => state.userId);
+  const subject = useRef<string | null | undefined>(isSupabaseConfigured() ? undefined : "local");
+  const [authSubject, setAuthSubject] = useState<string | null | undefined>(() => isSupabaseConfigured() ? undefined : "local");
+  const currentOwner = useCallback(() => JSON.stringify([useSession.getState().userId, subject.current]), []);
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    let active = true; let revision = 0;
+    const auth = createClient().auth;
+    const update = (id: string | null) => { subject.current = id; setAuthSubject(id); };
+    const subscription = auth.onAuthStateChange((_event, session) => { revision++; if (active) update(session?.user.id ?? null); });
+    const initialRevision = revision;
+    void auth.getSession().then(({ data }) => { if (active && revision === initialRevision) update(data.session?.user.id ?? null); })
+      .catch(() => { if (active && revision === initialRevision) update(null); });
+    return () => { active = false; subscription.data.subscription.unsubscribe(); };
+  }, []);
+  if (authSubject === undefined) return <div className="p-6 text-sm text-muted">Loading this chat…</div>;
+  const owner = JSON.stringify([userId, authSubject]);
+  return <ChatThreadAccount key={`${conversationId}:${owner}`} conversationId={conversationId} owner={owner} currentOwner={currentOwner} />;
+}
+
+function ChatThreadAccount({ conversationId, owner, currentOwner }: { conversationId: string; owner: string; currentOwner: () => string }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [older, setOlder] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,134 +100,179 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
   const typedAt = useRef(0);
   const readUpTo = useRef<string | null>(null);
 
-  const load = useCallback(async () => {
-    const res = await apiFetch(`/api/chat/${conversationId}`, { cache: "no-store" });
-    if (res.status === 401) { setSignedOut(true); return; }
-    if (res.status === 404) { setMissing(true); return; }
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Could not load this chat");
-    setThread(data as Thread);
-    setSignedOut(false);
-    setMissing(false);
-    setOffline(false);
-  }, [conversationId]);
+  const mounted = useRef(true);
+  const reads = useRef<AbortController | null>(null);
+  const requests = useRef(new Set<AbortController>());
+  const posting = useRef(false);
+  const historyFrom = useRef<string | undefined>(undefined);
+  const pendingSend = useRef<{ fingerprint: string; clientMessageId: string } | null>(null);
+  const current = useCallback(() => mounted.current && currentOwner() === owner, [currentOwner, owner]);
+  const capture = useCallback(() => {
+    const controller = new AbortController(); requests.current.add(controller);
+    return { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]), current: () => current() && !controller.signal.aborted,
+      done: () => requests.current.delete(controller) };
+  }, [current]);
 
-  // Polling, not realtime. The inbox is the authority and push is only a
-  // wake-up, so a missed notification never loses a message.
-  useEffect(() => {
-    let cancelled = false;
-    const tick = async () => {
-      try {
-        await load();
-      } catch (e) {
-        if (!cancelled) {
-          setOffline(true);
-          setError(e instanceof Error ? e.message : "Could not load this chat");
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+  const load = useCallback(async () => {
+    if (!current() || document.visibilityState === "hidden") return;
+    reads.current?.abort();
+    const controller = new AbortController(); reads.current = controller;
+    const valid = () => current() && !controller.signal.aborted;
+    try {
+      const res = await apiFetch(`/api/chat/${conversationId}`, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) });
+      if (!valid()) return;
+      if (res.status === 401 || res.status === 404) {
+        setSignedOut(res.status === 401); setMissing(res.status === 404);
+        setThread(null); setOlder([]); setDraft(""); pendingSend.current = null; return;
       }
+      const data = await res.json() as Thread & { error?: string };
+      if (!valid()) return;
+      if (!res.ok) throw new Error(data.error || "Could not load this chat");
+      const changedWindow = historyFrom.current !== undefined && historyFrom.current !== data.me.historyFrom;
+      historyFrom.current = data.me.historyFrom;
+      if (changedWindow) {
+        setOlder([]); setDraft(""); pendingSend.current = null;
+      }
+      // Polls must not discard a message at the edge of the newest page or
+      // reopen pagination after the reader already reached the beginning.
+      setThread(previous => previous && !changedWindow ? {
+        ...data,
+        messages: [...new Map([...previous.messages, ...data.messages].map(message => [message.id, message])).values()]
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
+        nextBefore: previous.nextBefore, hasMore: previous.hasMore,
+      } : data);
+      setSignedOut(false); setMissing(false); setOffline(false);
+      if (!pendingSend.current) setError(null);
+    } catch (error) {
+      if (valid()) { setOffline(true); setError(error instanceof Error ? error.message : "Could not load this chat"); }
+    } finally { if (valid()) setLoading(false); }
+  }, [conversationId, current]);
+
+  useEffect(() => {
+    mounted.current = true;
+    void Promise.resolve().then(load);
+    const timer = setInterval(() => { if (!posting.current) void load(); }, 6000);
+    const refresh = () => { if (!posting.current) void load(); };
+    window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh);
+    const controllers = requests.current;
+    return () => {
+      mounted.current = false; clearInterval(timer); reads.current?.abort();
+      controllers.forEach(controller => controller.abort()); controllers.clear();
+      window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh);
     };
-    void tick();
-    const timer = setInterval(() => void tick(), 6000);
-    return () => { cancelled = true; clearInterval(timer); };
   }, [load]);
 
-  const messages = useMemo(() => [...older, ...(thread?.messages ?? [])], [older, thread]);
+  const messages = useMemo(() => [...new Map([...older, ...(thread?.messages ?? [])].map(message => [message.id, message])).values()], [older, thread]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [thread?.messages.length]);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [thread?.messages.length]);
-
-  // Marking as read is an explicit act, done once the newest message is on
-  // screen — a background poll must not claim someone saw it.
   useEffect(() => {
     const newest = thread?.messages.at(-1);
-    if (!newest || newest.mine || readUpTo.current === newest.id) return;
-    readUpTo.current = newest.id;
+    if (!current() || offline || document.visibilityState === "hidden" || !newest || newest.mine || readUpTo.current === newest.id) return;
+    const scope = capture(); readUpTo.current = newest.id;
     void apiFetch(`/api/chat/${conversationId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      method: "PATCH", headers: { "Content-Type": "application/json" }, signal: scope.signal,
       body: JSON.stringify({ action: "read" }),
-    }).then((res) => { if (!res.ok) throw new Error(); }).catch(() => {
-      // Not marked, so let the next poll try again rather than believing it was.
-      if (readUpTo.current === newest.id) readUpTo.current = null;
-    });
-  }, [conversationId, thread?.messages]);
+    }).then(res => { if (!res.ok) throw new Error(); }).catch(() => {
+      if (scope.current() && readUpTo.current === newest.id) readUpTo.current = null;
+    }).finally(scope.done);
+  }, [conversationId, thread?.messages, capture, current, offline]);
 
   async function loadOlder() {
-    if (!thread?.nextBefore) return;
-    const res = await apiFetch(`/api/chat/${conversationId}?before=${encodeURIComponent(thread.nextBefore)}`, { cache: "no-store" });
-    const data = await res.json();
-    if (!res.ok) { setError(data.error || "Could not load earlier messages"); return; }
-    setOlder((current) => [...(data.messages as Message[]), ...current]);
-    setThread((current) => (current ? { ...current, nextBefore: data.nextBefore, hasMore: data.hasMore } : current));
+    if (!current() || offline || !thread?.nextBefore) return;
+    const scope = capture();
+    try {
+      const res = await apiFetch(`/api/chat/${conversationId}?before=${encodeURIComponent(thread.nextBefore)}`, { cache: "no-store", signal: scope.signal });
+      const data = await res.json();
+      if (!scope.current()) return;
+      if (!res.ok) throw new Error(data.error || "Could not load earlier messages");
+      setOlder(previous => [...new Map([...(data.messages as Message[]), ...previous].map(message => [message.id, message])).values()]);
+      setThread(previous => previous ? { ...previous, nextBefore: data.nextBefore, hasMore: data.hasMore } : previous);
+    } catch (error) { if (scope.current()) setError(error instanceof Error ? error.message : "Could not load earlier messages"); }
+    finally { scope.done(); }
   }
 
-  async function post(payload: Record<string, unknown>) {
-    setSending(true);
-    setError(null);
-    setNotice(null);
+  async function post(payload: { body?: string; cannedId?: string }) {
+    if (!current() || offline || posting.current) return;
+    posting.current = true; reads.current?.abort();
+    const scope = capture();
+    const fingerprint = JSON.stringify(payload);
+    const pending = pendingSend.current?.fingerprint === fingerprint ? pendingSend.current : { fingerprint, clientMessageId: crypto.randomUUID() };
+    pendingSend.current = pending;
+    setSending(true); setError(null); setNotice(null);
     try {
       const res = await apiFetch(`/api/chat/${conversationId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: scope.signal,
+        body: JSON.stringify({ ...payload, clientMessageId: pending.clientMessageId }),
       });
       const data = await res.json();
+      if (!scope.current()) return;
       if (!res.ok) throw new Error(data.error || "Could not send that message");
+      pendingSend.current = null;
       if (data.notice) setNotice(data.notice as string);
-      setDraft("");
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not send that message");
-    } finally {
-      setSending(false);
+      if (typeof payload.body === "string") {
+        setDraft(previous => previous === payload.body ? "" : previous);
+      }
+    } catch (error) { if (scope.current()) setError(error instanceof Error ? error.message : "Could not send that message"); }
+    finally {
+      scope.done();
+      if (current()) { posting.current = false; setSending(false); await load(); }
     }
   }
 
   function onType(value: string) {
+    if (!current()) return;
     setDraft(value);
     // Throttled hard: one call every few seconds, never one per keystroke.
     const now = Date.now();
     if (now - typedAt.current < 4000) return;
     typedAt.current = now;
+    const scope = capture();
     // Best effort: a missed "typing" is harmless, and not worth an error.
     void apiFetch(`/api/chat/${conversationId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
+      signal: scope.signal,
       body: JSON.stringify({ action: "typing" }),
-    }).catch(() => {});
+    }).catch(() => {}).finally(scope.done);
   }
 
   async function setMuted(muted: boolean) {
-    await apiFetch(`/api/chat/${conversationId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: muted ? "mute" : "unmute" }),
-    });
-    await load();
+    if (!current() || offline) return;
+    const scope = capture();
+    try {
+      const response = await apiFetch(`/api/chat/${conversationId}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, signal: scope.signal,
+        body: JSON.stringify({ action: muted ? "mute" : "unmute" }),
+      });
+      if (!response.ok) throw new Error("Could not update chat notifications");
+      if (scope.current()) await load();
+    } catch (error) { if (scope.current()) setError(error instanceof Error ? error.message : "Could not update chat notifications"); }
+    finally { scope.done(); }
   }
 
   async function submitReport() {
+    if (!current() || offline) return;
+    const scope = capture();
     setSending(true);
     setError(null);
     try {
       const res = await apiFetch(`/api/chat/${conversationId}/report`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: scope.signal,
         body: JSON.stringify({ category: reportSafety ? "SAFETY" : "OTHER", reason: reportReason }),
       });
       const data = await res.json();
+      if (!scope.current()) return;
       if (!res.ok) throw new Error(data.error || "Could not send that report");
       setReporting(false);
       setReportReason("");
       setNotice(`Report sent. Reference ${data.case?.reference ?? ""}. An operator will follow up in support.`);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not send that report");
+      if (scope.current()) setError(e instanceof Error ? e.message : "Could not send that report");
     } finally {
-      setSending(false);
+      scope.done(); if (current()) setSending(false);
     }
   }
 
@@ -332,7 +399,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
                 <button
                   key={item.id}
                   type="button"
-                  disabled={sending}
+                  disabled={sending || offline}
                   onClick={() => void post({ cannedId: item.id })}
                   className="shrink-0 rounded-full border border-foreground/12 bg-foreground/[0.04] px-3 py-1.5 text-xs whitespace-nowrap hover:border-primary/40 disabled:opacity-50"
                 >
@@ -355,7 +422,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
               placeholder="Message"
               className="min-h-11 flex-1 resize-none rounded-2xl border border-foreground/12 bg-background/60 px-3.5 py-2.5 text-sm outline-none focus:border-primary/40"
             />
-            <Button type="submit" size="icon" disabled={sending || !draft.trim()} aria-label="Send">
+            <Button type="submit" size="icon" disabled={sending || offline || !draft.trim()} aria-label="Send">
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
           </form>

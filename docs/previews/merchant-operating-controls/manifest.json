@@ -1,0 +1,47 @@
+{
+  "recordedAt": "2026-10-19T08:40:39.973874+00:00",
+  "baselineBuildId": "jk_2Owv2KmcdCv4vO9peY",
+  "candidateBuildId": "ldqbv22dtYuwLAtIwvgMG",
+  "images": [
+    {
+      "path": "before-merchant-390-light.png",
+      "source": "coverage/merchant-operating-browser/baseline-merchant-390-light.png",
+      "sha256": "917b1691a448cc214497e2c7aa48c401c72f76bb69ed6ec97aeec5ec130c68cd",
+      "evidence": "compiled controlled-identity merchant route"
+    },
+    {
+      "path": "after-merchant-390-light.png",
+      "source": "coverage/merchant-operating-browser/compiled-merchant-operating-390-light.png",
+      "sha256": "57eb1cf58346beb7999f91cde11c1f5d60c7e4672cdd4077a8f1b36bc2a0a850",
+      "evidence": "compiled controlled-identity merchant route"
+    },
+    {
+      "path": "unknown-update-390-dark.png",
+      "source": "coverage/merchant-operating-browser/merchant-unknown-mutation-390-dark.png",
+      "sha256": "83a4583275c8867c9ddde2b8861e606b9dd677f837d7ea842a705789c999a1af",
+      "evidence": "actual source components with controlled identity/HTTP/Next links; generated candidate CSS"
+    },
+    {
+      "path": "operator-320-light.png",
+      "source": "coverage/merchant-operating-browser/admin-layout-320-light.png",
+      "sha256": "04d1aece17de7aa4fb3f2706e0b3c94ce7f29cd93246b037b279a43d891de77b",
+      "evidence": "actual source components with controlled identity/HTTP/Next links; generated candidate CSS"
+    },
+    {
+      "path": "operator-1280-dark.png",
+      "source": "coverage/merchant-operating-browser/admin-layout-1280-dark.png",
+      "sha256": "e5bc628eebca8dcde399874c8629cb7158d720c0bc58bf94f8037ac089e65e7e",
+      "evidence": "actual source components with controlled identity/HTTP/Next links; generated candidate CSS"
+    },
+    {
+      "path": "operator-audit-390-light.png",
+      "source": "coverage/merchant-operating-browser/admin-policy-review-and-clear-390-light.png",
+      "sha256": "c3b1f108d0c72c4186be702cd8a47d84e38168d91feccbc4090e4ae63e0e9d72",
+      "evidence": "actual source components with controlled identity/HTTP/Next links; generated candidate CSS"
+    }
+  ],
+  "limits": [
+    "No real merchant agreement, hours/capacity values, provider acceptance or hosted role authentication.",
+    "Operator images use component harness; actual protected admin route returned503."
+  ]
+}

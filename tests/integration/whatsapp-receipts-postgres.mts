@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { after, test } from "node:test";
-const database = new URL(process.env.DATABASE_URL ?? "postgresql://localhost/missing");
-assert.equal(process.env.NOWWW_INTEGRATION_TEST, "1");
-assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(database.hostname));
-assert.equal(database.pathname, "/nowww_ci");
+import { assertIntegrationDatabaseTarget } from "../helpers/database-target";
+assertIntegrationDatabaseTarget();
 Object.assign(process.env, { WHATSAPP_PHONE_NUMBER_ID: "100200300", WHATSAPP_ACCESS_TOKEN: "ci-only-token", NEXT_PUBLIC_APP_URL: "https://nowww.co.za" });
 const { prisma } = await import("../../lib/prisma");
 const { prepareWhatsAppReceipt, activateWhatsAppReceipt, recoverWhatsAppReceipts } = await import("../../lib/messaging/whatsapp-receipts");

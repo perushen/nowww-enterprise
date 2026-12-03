@@ -3,10 +3,8 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import type { Prisma } from "@prisma/client";
 
-const destination = new URL(process.env.DATABASE_URL || "postgresql://localhost/missing");
-assert.equal(process.env.NOWWW_INTEGRATION_TEST, "1");
-assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(destination.hostname));
-assert.equal(destination.pathname, "/nowww_ci");
+import { assertIntegrationDatabaseTarget } from "../helpers/database-target";
+assertIntegrationDatabaseTarget();
 const { prisma } = await import("../../lib/prisma");
 const { runOperationsRecovery } = await import("../../lib/operations-recovery");
 after(() => prisma.$disconnect());
@@ -36,6 +34,7 @@ test("PostgreSQL operational dispatch advances an eligible job beyond 60 deferre
         findUnique: tx.booking.findUnique.bind(tx.booking),
       },
       dispatchOffer: { updateMany: (args: Prisma.DispatchOfferUpdateManyArgs) => tx.dispatchOffer.updateMany({ ...args, where: { ...args.where, booking: { userId: user.id } } }), findMany: tx.dispatchOffer.findMany.bind(tx.dispatchOffer) },
+      inventoryReservation: { findMany: (args: Prisma.InventoryReservationFindManyArgs) => tx.inventoryReservation.findMany({ ...args, where: { ...args.where, booking: { userId: user.id } } }) },
       driver: { findMany: async () => [] },
       opsHeartbeat: tx.opsHeartbeat,
       $transaction: (work: (transaction: Prisma.TransactionClient) => unknown) => work(tx),

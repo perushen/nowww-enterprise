@@ -1,0 +1,9 @@
+(node:43085) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> nowww-enterprise@0.1.0 typecheck:mobile
+> npm --prefix mobile exec -- tsc --noEmit --project mobile/tsconfig.json
+
+(node:43098) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+mobile/app/track.tsx(15,35): error TS2307: Cannot find module '../../lib/payment-refund-copy' or its corresponding type declarations.

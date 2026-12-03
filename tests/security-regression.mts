@@ -29,6 +29,10 @@ const fake = {
     findFirst: async () => booking,
   },
 };
+Object.assign(fake, {
+  $queryRaw: async () => [],
+  $transaction: async (work: (tx: typeof fake) => Promise<unknown>) => work(fake),
+});
 Object.assign(globalThis, { prisma: fake });
 const { isLocalDemoAllowed } = await import('../lib/auth/demo-policy');
 const { resolveIdentity } = await import('../lib/auth/identity');

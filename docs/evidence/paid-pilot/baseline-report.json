@@ -1,0 +1,5772 @@
+{
+  "sourceCommit": "1f83006bfb5b70646fd3dddfd15c88f36f9e3c67",
+  "buildId": "n75PClLzyMyJRTplXBo6I",
+  "capturedAt": "2026-10-19T06:39:16.526Z",
+  "hostedVerified": false,
+  "actualAuthenticationVerified": false,
+  "paymentProviderVerified": false,
+  "synthetic": true,
+  "sourceHash": "ebeb4e39dcd56321f6b3dc8e3af76be83a32e14b0f4ebf092d289d3ac5763aa0",
+  "results": [
+    {
+      "screen": "checkout-review",
+      "width": 320,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 230,
+            "height": 66
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 230,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-provider-error",
+      "width": 320,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 230,
+            "height": 66
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 230,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Synthetic provider unavailable; payment status must be checked."
+        ]
+      },
+      "observedConfirmCalls": 1,
+      "observedCheckoutCalls": 1
+    },
+    {
+      "screen": "checkout-review",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 230,
+            "height": 66
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 230,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-provider-error",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 230,
+            "height": 66
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 230,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Synthetic provider unavailable; payment status must be checked."
+        ]
+      },
+      "observedConfirmCalls": 1,
+      "observedCheckoutCalls": 1
+    },
+    {
+      "screen": "checkout-review",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-provider-error",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Synthetic provider unavailable; payment status must be checked."
+        ]
+      },
+      "observedConfirmCalls": 1,
+      "observedCheckoutCalls": 1
+    },
+    {
+      "screen": "checkout-review",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-provider-error",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Synthetic provider unavailable; payment status must be checked."
+        ]
+      },
+      "observedConfirmCalls": 1,
+      "observedCheckoutCalls": 1
+    },
+    {
+      "screen": "checkout-review",
+      "width": 430,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 340,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 340,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-provider-error",
+      "width": 430,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 340,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 340,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Synthetic provider unavailable; payment status must be checked."
+        ]
+      },
+      "observedConfirmCalls": 1,
+      "observedCheckoutCalls": 1
+    },
+    {
+      "screen": "checkout-review",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 340,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 340,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-provider-error",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 340,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 340,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Synthetic provider unavailable; payment status must be checked."
+        ]
+      },
+      "observedConfirmCalls": 1,
+      "observedCheckoutCalls": 1
+    },
+    {
+      "screen": "checkout-review",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 622,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 622,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-provider-error",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 622,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 622,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Synthetic provider unavailable; payment status must be checked."
+        ]
+      },
+      "observedConfirmCalls": 1,
+      "observedCheckoutCalls": 1
+    },
+    {
+      "screen": "checkout-review",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 622,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 622,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-provider-error",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Continue to test checkout · R 40.00",
+            "disabled": false,
+            "width": 622,
+            "height": 46
+          },
+          {
+            "text": "Change something",
+            "disabled": false,
+            "width": 622,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Synthetic provider unavailable; payment status must be checked."
+        ]
+      },
+      "observedConfirmCalls": 1,
+      "observedCheckoutCalls": 1
+    },
+    {
+      "screen": "home",
+      "width": 320,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [
+          {
+            "name": "Tell Noah what you need",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Set your location",
+            "disabled": false,
+            "width": 156,
+            "height": 44
+          },
+          {
+            "text": "Start planning with Noah",
+            "disabled": true,
+            "width": 46,
+            "height": 46
+          },
+          {
+            "text": "Coffee near me",
+            "disabled": false,
+            "width": 238,
+            "height": 48
+          },
+          {
+            "text": "Order breakfast",
+            "disabled": false,
+            "width": 238,
+            "height": 48
+          },
+          {
+            "text": "Get a ride",
+            "disabled": false,
+            "width": 238,
+            "height": 48
+          },
+          {
+            "text": "Groceries for the week",
+            "disabled": false,
+            "width": 238,
+            "height": 48
+          },
+          {
+            "text": "What's open now?",
+            "disabled": false,
+            "width": 238,
+            "height": 48
+          }
+        ],
+        "headings": [
+          "What do you needdone?",
+          "A world of possibilities.",
+          "From “I need” to delivered."
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "ride-entry",
+      "width": 320,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 331,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 261,
+            "height": 100
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 124
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 100
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 124
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 100
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": true,
+            "width": 261,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": true,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": true,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-empty",
+      "width": 320,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [
+          {
+            "name": "Delivery address",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "customer-empty",
+      "width": 320,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "merchant-empty",
+      "width": 320,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": false,
+            "width": 246,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Synthetic FreshStop pilot fixture",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically."
+        ]
+      }
+    },
+    {
+      "screen": "general-empty",
+      "width": 320,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates."
+        ]
+      }
+    },
+    {
+      "screen": "operations-protected-route",
+      "width": 320,
+      "theme": "light",
+      "evidence": "local compiled admin route; cookie authentication not supplied; protected outcome recorded, not an authorized operator audit",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [],
+        "headings": [],
+        "status": []
+      }
+    },
+    {
+      "screen": "home",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [
+          {
+            "name": "Tell Noah what you need",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Set your location",
+            "disabled": false,
+            "width": 156,
+            "height": 44
+          },
+          {
+            "text": "Start planning with Noah",
+            "disabled": true,
+            "width": 46,
+            "height": 46
+          },
+          {
+            "text": "Coffee near me",
+            "disabled": false,
+            "width": 238,
+            "height": 48
+          },
+          {
+            "text": "Order breakfast",
+            "disabled": false,
+            "width": 238,
+            "height": 48
+          },
+          {
+            "text": "Get a ride",
+            "disabled": false,
+            "width": 238,
+            "height": 48
+          },
+          {
+            "text": "Groceries for the week",
+            "disabled": false,
+            "width": 238,
+            "height": 48
+          },
+          {
+            "text": "What's open now?",
+            "disabled": false,
+            "width": 238,
+            "height": 48
+          }
+        ],
+        "headings": [
+          "What do you needdone?",
+          "A world of possibilities.",
+          "From “I need” to delivered."
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "ride-entry",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 331,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 261,
+            "height": 100
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 124
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 100
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 124
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 100
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": true,
+            "width": 261,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": true,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": true,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-empty",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [
+          {
+            "name": "Delivery address",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 108,
+            "height": 42
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "customer-empty",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "merchant-empty",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": false,
+            "width": 246,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Synthetic FreshStop pilot fixture",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically."
+        ]
+      }
+    },
+    {
+      "screen": "general-empty",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates."
+        ]
+      }
+    },
+    {
+      "screen": "operations-protected-route",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "local compiled admin route; cookie authentication not supplied; protected outcome recorded, not an authorized operator audit",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [],
+        "buttons": [],
+        "headings": [],
+        "status": []
+      }
+    },
+    {
+      "screen": "home",
+      "width": 390,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Tell Noah what you need",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Set your location",
+            "disabled": false,
+            "width": 156,
+            "height": 44
+          },
+          {
+            "text": "Start planning with Noah",
+            "disabled": true,
+            "width": 46,
+            "height": 46
+          },
+          {
+            "text": "Coffee near me",
+            "disabled": false,
+            "width": 308,
+            "height": 48
+          },
+          {
+            "text": "Order breakfast",
+            "disabled": false,
+            "width": 308,
+            "height": 48
+          },
+          {
+            "text": "Get a ride",
+            "disabled": false,
+            "width": 308,
+            "height": 48
+          },
+          {
+            "text": "Groceries for the week",
+            "disabled": false,
+            "width": 308,
+            "height": 48
+          },
+          {
+            "text": "What's open now?",
+            "disabled": false,
+            "width": 308,
+            "height": 48
+          }
+        ],
+        "headings": [
+          "What do you needdone?",
+          "A world of possibilities.",
+          "From “I need” to delivered."
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "ride-entry",
+      "width": 390,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 300,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 300,
+            "height": 124
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 300,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 300,
+            "height": 124
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 300,
+            "height": 100
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": true,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": true,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": true,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-empty",
+      "width": 390,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Delivery address",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "customer-empty",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "merchant-empty",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": false,
+            "width": 316,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Synthetic FreshStop pilot fixture",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically."
+        ]
+      }
+    },
+    {
+      "screen": "general-empty",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates."
+        ]
+      }
+    },
+    {
+      "screen": "operations-protected-route",
+      "width": 390,
+      "theme": "light",
+      "evidence": "local compiled admin route; cookie authentication not supplied; protected outcome recorded, not an authorized operator audit",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [],
+        "headings": [],
+        "status": []
+      }
+    },
+    {
+      "screen": "home",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Tell Noah what you need",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Set your location",
+            "disabled": false,
+            "width": 156,
+            "height": 44
+          },
+          {
+            "text": "Start planning with Noah",
+            "disabled": true,
+            "width": 46,
+            "height": 46
+          },
+          {
+            "text": "Coffee near me",
+            "disabled": false,
+            "width": 308,
+            "height": 48
+          },
+          {
+            "text": "Order breakfast",
+            "disabled": false,
+            "width": 308,
+            "height": 48
+          },
+          {
+            "text": "Get a ride",
+            "disabled": false,
+            "width": 308,
+            "height": 48
+          },
+          {
+            "text": "Groceries for the week",
+            "disabled": false,
+            "width": 308,
+            "height": 48
+          },
+          {
+            "text": "What's open now?",
+            "disabled": false,
+            "width": 308,
+            "height": 48
+          }
+        ],
+        "headings": [
+          "What do you needdone?",
+          "A world of possibilities.",
+          "From “I need” to delivered."
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "ride-entry",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 300,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 300,
+            "height": 124
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 300,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 300,
+            "height": 124
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 300,
+            "height": 100
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": true,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": true,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": true,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-empty",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Delivery address",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "customer-empty",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "merchant-empty",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": false,
+            "width": 316,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Synthetic FreshStop pilot fixture",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically."
+        ]
+      }
+    },
+    {
+      "screen": "general-empty",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates."
+        ]
+      }
+    },
+    {
+      "screen": "operations-protected-route",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "local compiled admin route; cookie authentication not supplied; protected outcome recorded, not an authorized operator audit",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [],
+        "headings": [],
+        "status": []
+      }
+    },
+    {
+      "screen": "home",
+      "width": 430,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [
+          {
+            "name": "Tell Noah what you need",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Set your location",
+            "disabled": false,
+            "width": 156,
+            "height": 44
+          },
+          {
+            "text": "Start planning with Noah",
+            "disabled": true,
+            "width": 46,
+            "height": 46
+          },
+          {
+            "text": "Coffee near me",
+            "disabled": false,
+            "width": 348,
+            "height": 48
+          },
+          {
+            "text": "Order breakfast",
+            "disabled": false,
+            "width": 348,
+            "height": 48
+          },
+          {
+            "text": "Get a ride",
+            "disabled": false,
+            "width": 348,
+            "height": 48
+          },
+          {
+            "text": "Groceries for the week",
+            "disabled": false,
+            "width": 348,
+            "height": 48
+          },
+          {
+            "text": "What's open now?",
+            "disabled": false,
+            "width": 348,
+            "height": 48
+          }
+        ],
+        "headings": [
+          "What do you needdone?",
+          "A world of possibilities.",
+          "From “I need” to delivered."
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "ride-entry",
+      "width": 430,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 340,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 340,
+            "height": 124
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 340,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 340,
+            "height": 100
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 340,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": true,
+            "width": 340,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": true,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": true,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-empty",
+      "width": 430,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [
+          {
+            "name": "Delivery address",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "customer-empty",
+      "width": 430,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "merchant-empty",
+      "width": 430,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": false,
+            "width": 356,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Synthetic FreshStop pilot fixture",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically."
+        ]
+      }
+    },
+    {
+      "screen": "general-empty",
+      "width": 430,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates."
+        ]
+      }
+    },
+    {
+      "screen": "operations-protected-route",
+      "width": 430,
+      "theme": "light",
+      "evidence": "local compiled admin route; cookie authentication not supplied; protected outcome recorded, not an authorized operator audit",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [],
+        "headings": [],
+        "status": []
+      }
+    },
+    {
+      "screen": "home",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [
+          {
+            "name": "Tell Noah what you need",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Set your location",
+            "disabled": false,
+            "width": 156,
+            "height": 44
+          },
+          {
+            "text": "Start planning with Noah",
+            "disabled": true,
+            "width": 46,
+            "height": 46
+          },
+          {
+            "text": "Coffee near me",
+            "disabled": false,
+            "width": 348,
+            "height": 48
+          },
+          {
+            "text": "Order breakfast",
+            "disabled": false,
+            "width": 348,
+            "height": 48
+          },
+          {
+            "text": "Get a ride",
+            "disabled": false,
+            "width": 348,
+            "height": 48
+          },
+          {
+            "text": "Groceries for the week",
+            "disabled": false,
+            "width": 348,
+            "height": 48
+          },
+          {
+            "text": "What's open now?",
+            "disabled": false,
+            "width": 348,
+            "height": 48
+          }
+        ],
+        "headings": [
+          "What do you needdone?",
+          "A world of possibilities.",
+          "From “I need” to delivered."
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "ride-entry",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 340,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 340,
+            "height": 124
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 340,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 340,
+            "height": 100
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 340,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": true,
+            "width": 340,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": true,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": true,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-empty",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [
+          {
+            "name": "Delivery address",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 163,
+            "height": 42
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "customer-empty",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "merchant-empty",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": false,
+            "width": 356,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Synthetic FreshStop pilot fixture",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically."
+        ]
+      }
+    },
+    {
+      "screen": "general-empty",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates."
+        ]
+      }
+    },
+    {
+      "screen": "operations-protected-route",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "local compiled admin route; cookie authentication not supplied; protected outcome recorded, not an authorized operator audit",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [],
+        "buttons": [],
+        "headings": [],
+        "status": []
+      }
+    },
+    {
+      "screen": "home",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [
+          {
+            "name": "Tell Noah what you need",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Set your location",
+            "disabled": false,
+            "width": 173,
+            "height": 44
+          },
+          {
+            "text": "Start planning with Noah",
+            "disabled": true,
+            "width": 46,
+            "height": 46
+          },
+          {
+            "text": "Coffee near me",
+            "disabled": false,
+            "width": 388,
+            "height": 52
+          },
+          {
+            "text": "Order breakfast",
+            "disabled": false,
+            "width": 388,
+            "height": 52
+          },
+          {
+            "text": "Get a ride",
+            "disabled": false,
+            "width": 388,
+            "height": 52
+          },
+          {
+            "text": "Groceries for the week",
+            "disabled": false,
+            "width": 388,
+            "height": 52
+          },
+          {
+            "text": "What's open now?",
+            "disabled": false,
+            "width": 388,
+            "height": 52
+          }
+        ],
+        "headings": [
+          "What do you needdone?",
+          "A world of possibilities.",
+          "From “I need” to delivered."
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "ride-entry",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 100
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 100
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": true,
+            "width": 498,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": true,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": true,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-empty",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [
+          {
+            "name": "Delivery address",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "customer-empty",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "merchant-empty",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": false,
+            "width": 434,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Synthetic FreshStop pilot fixture",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically."
+        ]
+      }
+    },
+    {
+      "screen": "general-empty",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates."
+        ]
+      }
+    },
+    {
+      "screen": "operations-protected-route",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "local compiled admin route; cookie authentication not supplied; protected outcome recorded, not an authorized operator audit",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [],
+        "headings": [],
+        "status": []
+      }
+    },
+    {
+      "screen": "home",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [
+          {
+            "name": "Tell Noah what you need",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Set your location",
+            "disabled": false,
+            "width": 173,
+            "height": 44
+          },
+          {
+            "text": "Start planning with Noah",
+            "disabled": true,
+            "width": 46,
+            "height": 46
+          },
+          {
+            "text": "Coffee near me",
+            "disabled": false,
+            "width": 388,
+            "height": 52
+          },
+          {
+            "text": "Order breakfast",
+            "disabled": false,
+            "width": 388,
+            "height": 52
+          },
+          {
+            "text": "Get a ride",
+            "disabled": false,
+            "width": 388,
+            "height": 52
+          },
+          {
+            "text": "Groceries for the week",
+            "disabled": false,
+            "width": 388,
+            "height": 52
+          },
+          {
+            "text": "What's open now?",
+            "disabled": false,
+            "width": 388,
+            "height": 52
+          }
+        ],
+        "headings": [
+          "What do you needdone?",
+          "A world of possibilities.",
+          "From “I need” to delivered."
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "ride-entry",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 100
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 100
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": true,
+            "width": 498,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": true,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": true,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "checkout-empty",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "public compiled local UI; external requests blocked, no authenticated account",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [
+          {
+            "name": "Delivery address",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": false,
+            "width": 304,
+            "height": 42
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "customer-empty",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": []
+      }
+    },
+    {
+      "screen": "merchant-empty",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": false,
+            "width": 434,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Synthetic FreshStop pilot fixture",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically."
+        ]
+      }
+    },
+    {
+      "screen": "general-empty",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates."
+        ]
+      }
+    },
+    {
+      "screen": "operations-protected-route",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "local compiled admin route; cookie authentication not supplied; protected outcome recorded, not an authorized operator audit",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [],
+        "buttons": [],
+        "headings": [],
+        "status": []
+      }
+    },
+    {
+      "screen": "customer-loading",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": [
+          "Loading your bookings…"
+        ]
+      }
+    },
+    {
+      "screen": "merchant-loading",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": true,
+            "width": 316,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Your store",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Loading your dashboard…"
+        ]
+      }
+    },
+    {
+      "screen": "customer-error",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": [
+          "Connection interrupted. Displayed bookings may be out of date. Please refresh.",
+          "Bookings are unavailable until connection is restored."
+        ]
+      }
+    },
+    {
+      "screen": "merchant-error",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Retry updates",
+            "disabled": false,
+            "width": 127,
+            "height": 46
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": true,
+            "width": 316,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Your store",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Synthetic store updates interruptedInformation may be incomplete until the connection recovers.Retry updates"
+        ]
+      }
+    },
+    {
+      "screen": "customer-loading",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": [
+          "Loading your bookings…"
+        ]
+      }
+    },
+    {
+      "screen": "merchant-loading",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": true,
+            "width": 316,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Your store",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Loading your dashboard…"
+        ]
+      }
+    },
+    {
+      "screen": "customer-error",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Refresh",
+            "disabled": false,
+            "width": 70,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Hi Synthetic",
+          "My bookings"
+        ],
+        "status": [
+          "Connection interrupted. Displayed bookings may be out of date. Please refresh.",
+          "Bookings are unavailable until connection is restored."
+        ]
+      }
+    },
+    {
+      "screen": "merchant-error",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Retry updates",
+            "disabled": false,
+            "width": 127,
+            "height": 46
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": true,
+            "width": 316,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "Your store",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Synthetic store updates interruptedInformation may be incomplete until the connection recovers.Retry updates"
+        ]
+      }
+    },
+    {
+      "screen": "general-permission-denied",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates.",
+          "Allow location access to go online."
+        ]
+      }
+    },
+    {
+      "screen": "general-error",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Retry updates",
+            "disabled": false,
+            "width": 127,
+            "height": 46
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Synthetic nearby requests interruptedInformation may be incomplete until the connection recovers.Retry updates",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates."
+        ]
+      }
+    },
+    {
+      "screen": "general-permission-denied",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates.",
+          "Allow location access to go online."
+        ]
+      }
+    },
+    {
+      "screen": "general-error",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Retry updates",
+            "disabled": false,
+            "width": 127,
+            "height": 46
+          },
+          {
+            "text": "Go online",
+            "disabled": false,
+            "width": 97,
+            "height": 44
+          },
+          {
+            "text": "Go offline",
+            "disabled": false,
+            "width": 102,
+            "height": 44
+          }
+        ],
+        "headings": [
+          "General",
+          "Your payouts",
+          "Active trip",
+          "Nearby requests"
+        ],
+        "status": [
+          "Synthetic nearby requests interruptedInformation may be incomplete until the connection recovers.Retry updates",
+          "Documents: required documents missingSynthetic legacy expiry dates unverified.Review or replace your documents",
+          "Location sharing is off. Keep this page open during your trip; background browser tracking is not guaranteed.",
+          "Payout balances could not be refreshed. Contact support or retry updates."
+        ]
+      }
+    }
+  ]
+}

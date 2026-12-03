@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { prisma } from '/workspace/nowww-noah-concierge/lib/prisma.ts';
+import { readTransportRecovery, assertTransportNotFenced, lockTransportOriginal, TransportConfirmationFencedError } from '/workspace/nowww-noah-concierge/lib/transport-recovery.ts';
+const url = new URL(process.env.DATABASE_URL!);
+assert.equal(url.hostname, '127.0.0.1'); assert.equal(url.port, '5433'); assert.equal(url.pathname, '/nowww_web_20261034');
+const result = await readTransportRecovery('restore-customer','restore-quote-20261025');
+assert.equal(result.state,'DEFINITIVELY_NOT_CREATED'); assert.equal(result.resolutionId,'restore-decision-20261025');
+assert.equal((await readTransportRecovery('other-owner','restore-quote-20261025')).state,'NOT_REQUESTED');
+await assert.rejects(prisma.$transaction(async tx => { await lockTransportOriginal(tx,'restore-quote-20261025'); await assertTransportNotFenced(tx,'restore-customer','restore-quote-20261025'); }), TransportConfirmationFencedError);
+const mutations = [
+  'UPDATE "TransportRecoveryDecision" SET "reason" = \'Attempt to rewrite restored audit\'',
+  'DELETE FROM "TransportRecoveryDecision"',
+  'UPDATE "TransportRecoveryRequest" SET "status" = \'OPEN\'',
+  'DELETE FROM "TransportRecoveryRequest"',
+  'UPDATE "TransportRecoveryRequest" SET "userId" = \'other-owner\''
+];
+for (const sql of mutations) await assert.rejects(prisma.$executeRawUnsafe(sql), /immutable|must be retained/);
+const migrations = await prisma.$queryRawUnsafe<Array<{migration_name:string;checksum:string}>>('SELECT migration_name, checksum FROM "_prisma_migrations" WHERE finished_at IS NOT NULL ORDER BY migration_name');
+assert.equal(migrations.length,42);
+for (const row of migrations) assert.equal(row.checksum,createHash('sha256').update(readFileSync(`prisma/migrations/${row.migration_name}/migration.sql`)).digest('hex'));
+const tables = await prisma.$queryRawUnsafe<Array<{relname:string;relrowsecurity:boolean}>>(`SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('TransportRecoveryRequest','TransportRecoveryDecision')`);
+assert.equal(tables.length,2); assert.ok(tables.every(row=>row.relrowsecurity));
+const grants = await prisma.$queryRawUnsafe<Array<{grantee:string;privilege_type:string}>>(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_schema='public' AND table_name IN ('TransportRecoveryRequest','TransportRecoveryDecision') AND grantee IN ('PUBLIC','anon','authenticated')`);
+assert.equal(grants.length,0);
+const triggers = await prisma.$queryRawUnsafe<Array<{tgname:string;tgenabled:string}>>(`SELECT tgname, tgenabled::text AS tgenabled FROM pg_trigger WHERE tgname IN ('transport_recovery_request_durable','transport_recovery_decision_immutable')`);
+assert.equal(triggers.length,2); assert.ok(triggers.every(row=>row.tgenabled==='O'));
+const evidence = {
+  recordedAt:new Date().toISOString(), environment:'Synthetic loopback PostgreSQL17 only',
+  sourceBaseCommit:'91449778d5d574558f64f4378b0da6ff2bc17392',
+  sourceFiles:Object.fromEntries(['lib/transport.ts','lib/transport-recovery.ts','prisma/migrations/20261025_transport_recovery_resolution/migration.sql'].map(path=>[path,createHash('sha256').update(readFileSync(path)).digest('hex')])),
+  freshDatabase:'nowww_web_20261033',restoredDatabase:'nowww_web_20261034',freshMigrations:42,restoredMigrations:42,allChecksumsMatch:true,
+  backupFormat:'pg_dump custom, retained ACL, --no-owner; pg_restore --clean --if-exists --no-owner --exit-on-error into isolated empty target',
+  databaseContents:'Canonical seed configuration plus one synthetic recovery request and decision; no customer or provider data',
+  restoredCustomerResolution:result.state,otherOwnerState:'NOT_REQUESTED',lateConfirmationFence:'TransportConfirmationFencedError',
+  blockedMutations:['audit rewrite','audit delete','fence reopen','fence delete','owner reassignment'],
+  rlsTables:tables,triggers,browserRoleGrants:grants,providerCalls:0,productionChanges:false,
+  limits:'Local restoration evidence only. Does not establish remote backup schedule, point-in-time recovery, production role restoration, RPO/RTO or device acceptance.'
+};
+writeFileSync('docs/evidence/continuation-2026-10-25/next-increment/migration/restore-verification.json',JSON.stringify(evidence,null,2)+'\n');
+await prisma.$disconnect(); console.log('PASS:42 migrations, restored owner-bound fence,5 mutation guards, RLS and private ACL');

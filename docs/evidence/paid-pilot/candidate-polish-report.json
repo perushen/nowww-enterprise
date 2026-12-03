@@ -1,0 +1,968 @@
+{
+  "complete": true,
+  "expectedChecks": 8,
+  "reportMode": "polish",
+  "sourceCommit": "1f83006bfb5b70646fd3dddfd15c88f36f9e3c67",
+  "buildId": "jk_2Owv2KmcdCv4vO9peY",
+  "sourceManifest": {
+    "app/order/page.tsx": "0a58749f5e9a5f836c10f69c39c014b7ec334ad0047aa53991774342541cb8fa",
+    "components/ride/transport-request.tsx": "e1051169d853d2ff225c677b1d2106e8816f33369be00cd83f0791634049fa6b",
+    "app/admin/operations/page.tsx": "427f8fe02fff9fba90062ca6347fe2a811960af06c8f6d06b62a8dc4d78b5f9f",
+    "components/admin/system-health-strip.tsx": "801dcead8704b878c1cdcca15db749e8f62eeab44386309c89c379c642d5cffd",
+    "app/globals.css": "a7ed9eb766c23b7a9433f1feb4a0fc371fbba0d59d72f408c1c4c52c8f4dbe67",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "scripts/verify-pilot-experience-browser.mjs": "b46bd7c34309cd8dda406a608febab4924c979c22a2bfe39154ba94daf37ea3a"
+  },
+  "capturedAt": "2026-10-19T07:02:28.679Z",
+  "hostedVerified": false,
+  "actualAuthenticationVerified": false,
+  "paymentProviderVerified": false,
+  "synthetic": true,
+  "sourceHash": "b46bd7c34309cd8dda406a608febab4924c979c22a2bfe39154ba94daf37ea3a",
+  "results": [
+    {
+      "screen": "ride-polished",
+      "width": 320,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)Synthetic landmark",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 261,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 100
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 100
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": false,
+            "width": 238,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": false,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": false,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      },
+      "passed": true,
+      "keyboardDisclosure": true,
+      "reducedMotion": true,
+      "contrast": {
+        "text": "Get route & fare",
+        "ratio": 4.875826684199776
+      },
+      "focus": {
+        "top": 477.21875,
+        "bottom": 523.21875,
+        "viewportHeight": 900,
+        "navTop": 812,
+        "visibleAtCenter": true
+      }
+    },
+    {
+      "screen": "ride-polished",
+      "width": 320,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 320,
+        "documentWidth": 320,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)Synthetic landmark",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 261,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 100
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 100
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 261,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": false,
+            "width": 238,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": false,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": false,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      },
+      "passed": true,
+      "keyboardDisclosure": true,
+      "reducedMotion": true,
+      "contrast": {
+        "text": "Get route & fare",
+        "ratio": 9.41296081630023
+      },
+      "focus": {
+        "top": 477.21875,
+        "bottom": 523.21875,
+        "viewportHeight": 900,
+        "navTop": 812,
+        "visibleAtCenter": true
+      }
+    },
+    {
+      "screen": "ride-polished",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)Synthetic landmark",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 308,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 308,
+            "height": 76
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 308,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 308,
+            "height": 76
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 308,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": false,
+            "width": 308,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": false,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": false,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      },
+      "passed": true,
+      "keyboardDisclosure": true,
+      "reducedMotion": true,
+      "contrast": {
+        "text": "Get route & fare",
+        "ratio": 4.875826684199776
+      },
+      "focus": {
+        "top": 477.21875,
+        "bottom": 523.21875,
+        "viewportHeight": 900,
+        "navTop": 812,
+        "visibleAtCenter": true
+      }
+    },
+    {
+      "screen": "ride-polished",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)Synthetic landmark",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 308,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 308,
+            "height": 76
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 308,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 308,
+            "height": 76
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 308,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": false,
+            "width": 308,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": false,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": false,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      },
+      "passed": true,
+      "keyboardDisclosure": true,
+      "reducedMotion": true,
+      "contrast": {
+        "text": "Get route & fare",
+        "ratio": 9.41296081630023
+      },
+      "focus": {
+        "top": 477.21875,
+        "bottom": 523.21875,
+        "viewportHeight": 900,
+        "navTop": 812,
+        "visibleAtCenter": true
+      }
+    },
+    {
+      "screen": "ride-polished",
+      "width": 430,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)Synthetic landmark",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 348,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 348,
+            "height": 76
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 348,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 348,
+            "height": 76
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 348,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": false,
+            "width": 348,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": false,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": false,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      },
+      "passed": true,
+      "keyboardDisclosure": true,
+      "reducedMotion": true,
+      "contrast": {
+        "text": "Get route & fare",
+        "ratio": 4.875826684199776
+      },
+      "focus": {
+        "top": 477.125,
+        "bottom": 523.125,
+        "viewportHeight": 900,
+        "navTop": 812,
+        "visibleAtCenter": true
+      }
+    },
+    {
+      "screen": "ride-polished",
+      "width": 430,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 430,
+        "documentWidth": 430,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)Synthetic landmark",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 348,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 348,
+            "height": 76
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 348,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 348,
+            "height": 76
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 348,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": false,
+            "width": 348,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": false,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": false,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      },
+      "passed": true,
+      "keyboardDisclosure": true,
+      "reducedMotion": true,
+      "contrast": {
+        "text": "Get route & fare",
+        "ratio": 9.41296081630023
+      },
+      "focus": {
+        "top": 477.125,
+        "bottom": 523.125,
+        "viewportHeight": 900,
+        "navTop": 812,
+        "visibleAtCenter": true
+      }
+    },
+    {
+      "screen": "ride-polished",
+      "width": 1280,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)Synthetic landmark",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": false,
+            "width": 498,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": false,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": false,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      },
+      "passed": true,
+      "keyboardDisclosure": true,
+      "reducedMotion": true,
+      "contrast": {
+        "text": "Get route & fare",
+        "ratio": 4.875826684199776
+      },
+      "focus": {
+        "top": 724.75,
+        "bottom": 770.75,
+        "viewportHeight": 900,
+        "navTop": 0,
+        "visibleAtCenter": true
+      }
+    },
+    {
+      "screen": "ride-polished",
+      "width": 1280,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 1280,
+        "documentWidth": 1280,
+        "fields": [
+          {
+            "name": "Pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Destination",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Pickup landmark or directions (optional)",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Destination directions (optional)Synthetic landmark",
+            "type": "textarea",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Search platform",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "nowww GoAffordable everyday rides 4 seatsGet a fare",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww ComfortPopularNewer cars, extra legroom 4 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww XLVans for up to 6 6 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww BlackPremiumPremium black cars 4 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "nowww MotoFast bikes for one 1 seats",
+            "disabled": false,
+            "width": 498,
+            "height": 76
+          },
+          {
+            "text": "Get route & fare",
+            "disabled": false,
+            "width": 498,
+            "height": 46
+          },
+          {
+            "text": "Pin pickup",
+            "disabled": false,
+            "width": 104,
+            "height": 46
+          },
+          {
+            "text": "Pin destination",
+            "disabled": false,
+            "width": 133,
+            "height": 46
+          }
+        ],
+        "headings": [
+          "Where to next?"
+        ],
+        "status": []
+      },
+      "passed": true,
+      "keyboardDisclosure": true,
+      "reducedMotion": true,
+      "contrast": {
+        "text": "Get route & fare",
+        "ratio": 9.41296081630023
+      },
+      "focus": {
+        "top": 724.75,
+        "bottom": 770.75,
+        "viewportHeight": 900,
+        "navTop": 0,
+        "visibleAtCenter": true
+      }
+    }
+  ]
+}

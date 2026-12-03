@@ -1,0 +1,34 @@
+{
+  "recordedAt": "2026-10-19T08:18:55.674879+00:00",
+  "sourceBase": "fc1acff460641ddc7611022089f9d6a44c54060f",
+  "database": "nowww_web_20261026",
+  "identifierIsNotExecutionDate": true,
+  "controlledLoopbackOnly": true,
+  "checks": [
+    {
+      "name": "38 historical migration checksums preserved",
+      "passed": true
+    },
+    {
+      "name": "39 finished migrations and40 public tables",
+      "passed": true
+    },
+    {
+      "name": "Legacy merchant unchanged with safe additive staged defaults",
+      "passed": true
+    },
+    {
+      "name": "New audit table hasRLS",
+      "passed": true
+    },
+    {
+      "name": "Prisma schema diff exitszero",
+      "passed": true
+    },
+    {
+      "name": "Owned upgrade actors removed",
+      "passed": true
+    }
+  ],
+  "initialHarnessFailure": "Archive safety guard initially rejected the prisma root directory. Corrected to allow that exact root; first migration attempt failed before applying schema. Owned empty target verified before successful run. No source/assertion change."
+}

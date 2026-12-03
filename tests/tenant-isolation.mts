@@ -81,6 +81,7 @@ function matches(row: Row, where: Row): boolean {
 }
 
 const db = {
+  $queryRaw: async () => [],
   user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
   vendor: {
     findUnique: async ({ where }: { where: Row }) =>
@@ -138,6 +139,9 @@ const db = {
       return row;
     },
   },
+  inventoryReservation: { findMany: async () => [], updateMany: async () => ({count:0}) },
+  substitutionOffer: { findMany: async () => [] },
+  partialAdjustment: { findMany: async () => [] },
   bookingEvent: { create: async () => null, findFirst: async () => null },
   ledgerEntry: { createMany: async () => ({ count: 0 }), findMany: async () => [] },
   dispatchOffer: { findMany: async () => [], createMany: async () => ({ count: 0 }), updateMany: async () => ({ count: 0 }) },
@@ -145,6 +149,7 @@ const db = {
   notificationDelivery: { createMany: async () => ({ count: 0 }) },
   notification: {
     create: async ({ data }: { data: Row }) => data,
+    upsert: async ({ create }: { create: Row }) => create,
     createMany: async ({ data }: { data: Row[] }) => ({ count: data.length }),
   },
 };
@@ -198,6 +203,7 @@ test("a customer only ever lists their own orders", async () => {
 
 test("a merchant cannot act on another merchant's order", async () => {
   reset();
+  Object.assign(booking(), { status: "PENDING", driverId: null, dispatchReady: false });
   const foreign = await vendorAck.POST(req("merchantB", { bookingId: "orderA" }));
   assert.equal(foreign.status, 404);
   assert.equal(booking().merchantStatus, "PENDING");

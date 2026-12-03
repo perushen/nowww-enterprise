@@ -1,0 +1,334 @@
+{
+  "sourceHashes": {
+    "mobile/app/ride.tsx": "e80dcd79c7fcc3b872bee4032d2b4cd51a5b16cec2e9e122d38adea5b5933d3c",
+    "mobile/src/api.ts": "20069ea05757e2c024a677bdb21448fc4f435a15d95acdf1bcb1d0986c86b416",
+    "mobile/src/ride-recovery.ts": "0f813eaa93726cdd58dce28e901899d39cb8249930045645d01d4a28113b4eff",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "mobile/scripts/verify-ride-browser.mjs": "432ef85227c5f3942688cf7a790e993cf29407265256d55011b9d796b1191d16"
+  },
+  "synthetic": true,
+  "handsetOrProvidersVerified": false,
+  "complete": true,
+  "cases": [
+    {
+      "name": "session initialization is bounded and leaves the form usable",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "address edit removes the old signed fare",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "slow quote cannot restore a fare after editing",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "slow location cannot replace a typed pickup",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "old quote completion cannot end a newer pending quote",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "confirmation locks the reviewed route",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unknown confirmation permits only original-reference reads, not a second booking",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "typed rejection retains the original reference until a durable resolution",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "reload restores an expired original reference without replaying confirmation",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "offline, denied and wrong-reference recovery preserve the obligation",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "pending recovery is isolated by account and stale reads cannot navigate",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unreadable recovery storage blocks writes and can be retried",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "storage failure prevents confirmation until recovery can be checked",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "quote without its opaque reference cannot be confirmed",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "support review is explicit, owner-scoped and leaves the ride blocked while pending",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "reload recovers pending review with reads rather than submitting another review",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "a wrong reference or missing durable resolution proof cannot release the marker",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "local clear failure retains a durably resolved reference until exact cleanup succeeds",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late definitive resolution cannot clear another account's pending reference",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late review acknowledgement is retired on account change",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "lost support acknowledgement requires GET recovery rather than another review POST",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "recovery endpoint 404 never means the original ride cannot be created",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "booked resolution requires the original ride ID and service type",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "HTTP 401 confirmation refusal cannot release an older possible request",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "HTTP 403 confirmation refusal cannot release an older possible request",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "quote expiry while a confirmation is withheld cannot turn a 409 into proof of absence",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "account switch drops signed fare and old fields",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "account switch prevents an older confirmation from navigating",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "leaving the screen suppresses a pending confirmation response",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "no available General cannot be confirmed",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "expired quote asks for a new fare without confirmation",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "ride tier uses server comparison fare then requests its own signed quote",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "session initialization is bounded and leaves the form usable",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "address edit removes the old signed fare",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "slow quote cannot restore a fare after editing",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "slow location cannot replace a typed pickup",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "old quote completion cannot end a newer pending quote",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "confirmation locks the reviewed route",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unknown confirmation permits only original-reference reads, not a second booking",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "typed rejection retains the original reference until a durable resolution",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "reload restores an expired original reference without replaying confirmation",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "offline, denied and wrong-reference recovery preserve the obligation",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "pending recovery is isolated by account and stale reads cannot navigate",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unreadable recovery storage blocks writes and can be retried",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "storage failure prevents confirmation until recovery can be checked",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "quote without its opaque reference cannot be confirmed",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "support review is explicit, owner-scoped and leaves the ride blocked while pending",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "reload recovers pending review with reads rather than submitting another review",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "a wrong reference or missing durable resolution proof cannot release the marker",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "local clear failure retains a durably resolved reference until exact cleanup succeeds",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late definitive resolution cannot clear another account's pending reference",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late review acknowledgement is retired on account change",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "lost support acknowledgement requires GET recovery rather than another review POST",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "recovery endpoint 404 never means the original ride cannot be created",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "booked resolution requires the original ride ID and service type",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "HTTP 401 confirmation refusal cannot release an older possible request",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "HTTP 403 confirmation refusal cannot release an older possible request",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "quote expiry while a confirmation is withheld cannot turn a 409 into proof of absence",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "account switch drops signed fare and old fields",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "account switch prevents an older confirmation from navigating",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "leaving the screen suppresses a pending confirmation response",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "no available General cannot be confirmed",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "expired quote asks for a new fare without confirmation",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "ride tier uses server comparison fare then requests its own signed quote",
+      "scheme": "dark",
+      "passed": true
+    }
+  ]
+}

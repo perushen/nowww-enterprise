@@ -1,0 +1,282 @@
+{
+  "sourceHashes": {
+    "mobile/app/checkout.tsx": "7fbcb520dd8a9f058bc112cfa5190caeaf7172e96a69c7ef176c5c27351f90d2",
+    "mobile/src/api.ts": "6d8e0beff7d59dae762bc034c5cb1a55b00ed40bd4baae11a40a5ac115ffa5e1",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "lib/checkout-url.ts": "ef0f0a01ef7dbf24f8f9fcf4fc070e378db514c4be4cd8eb47f3de316a22294c",
+    "mobile/scripts/verify-checkout-recovery.mjs": "3264605bb0f3571dfc340c52bffa6f11d2f7c544d2b73ad9c7c22ffd9b1191ab"
+  },
+  "sourceHashesAfter": {
+    "mobile/app/checkout.tsx": "7fbcb520dd8a9f058bc112cfa5190caeaf7172e96a69c7ef176c5c27351f90d2",
+    "mobile/src/api.ts": "6d8e0beff7d59dae762bc034c5cb1a55b00ed40bd4baae11a40a5ac115ffa5e1",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "lib/checkout-url.ts": "ef0f0a01ef7dbf24f8f9fcf4fc070e378db514c4be4cd8eb47f3de316a22294c",
+    "mobile/scripts/verify-checkout-recovery.mjs": "3264605bb0f3571dfc340c52bffa6f11d2f7c544d2b73ad9c7c22ffd9b1191ab"
+  },
+  "sourcesUnchanged": true,
+  "synthetic": true,
+  "handsetOrProvidersVerified": false,
+  "complete": true,
+  "cases": [
+    {
+      "name": "late checkout cannot open a previous account payment",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "account switching clears an already displayed private order",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late order read cannot populate a different account",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "leaving checkout suppresses a pending external browser handoff",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "booking changes retire pending payment and old totals",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unknown checkout requires status reads before any repeat POST",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unknown payment with no provider ownership remains blocked",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "untrusted provider redirect cannot open the browser",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "read errors retire previously displayed order and actions",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "matching provider URL opens once after explicit payment action",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "paid order recovery never creates another checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "wrong booking response is refused rather than shown",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unsupported original provider is never replaced by native checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unavailable payment options never enable checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "app resume checks the original payment without creating checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late provider verification cannot populate the next account",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "HTTP provider URL cannot open the browser",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "same-account token refresh does not retire its active checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "server minor units distinguish order credit and amount due without client pricing",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "credit exceeding the order total blocks checkout and requests refresh",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "non-integer authoritative total is never rounded into a payable amount",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "string authoritative total is refused rather than coerced",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "legacy float is labelled order total without an invented amount due",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "fully credited order never opens a redundant provider charge",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "incomplete credit snapshot cannot imply zero credit",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "unsupported currency cannot be presented as a rand charge",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "late checkout cannot open a previous account payment",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "account switching clears an already displayed private order",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late order read cannot populate a different account",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "leaving checkout suppresses a pending external browser handoff",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "booking changes retire pending payment and old totals",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unknown checkout requires status reads before any repeat POST",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unknown payment with no provider ownership remains blocked",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "untrusted provider redirect cannot open the browser",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "read errors retire previously displayed order and actions",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "matching provider URL opens once after explicit payment action",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "paid order recovery never creates another checkout",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "wrong booking response is refused rather than shown",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unsupported original provider is never replaced by native checkout",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unavailable payment options never enable checkout",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "app resume checks the original payment without creating checkout",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "late provider verification cannot populate the next account",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "HTTP provider URL cannot open the browser",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "same-account token refresh does not retire its active checkout",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "server minor units distinguish order credit and amount due without client pricing",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "credit exceeding the order total blocks checkout and requests refresh",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "non-integer authoritative total is never rounded into a payable amount",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "string authoritative total is refused rather than coerced",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "legacy float is labelled order total without an invented amount due",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "fully credited order never opens a redundant provider charge",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "incomplete credit snapshot cannot imply zero credit",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "unsupported currency cannot be presented as a rand charge",
+      "scheme": "dark",
+      "passed": true
+    }
+  ]
+}

@@ -26,6 +26,11 @@ import { cn } from "@/lib/utils";
 import { apiFetch, useSession } from "@/lib/store";
 import { GENERAL_MEANS } from "@/lib/terms";
 import { customerOrderLine } from "@/lib/customer-order-status";
+import { JourneyRating } from "@/components/ride/journey-rating";
+import { PartialFulfilmentReview } from "@/components/merchant/partial-review";
+import { CustomerSubstitutionReview } from "@/components/merchant/substitution-review";
+import { ParcelIssuePanel } from "@/components/ride/parcel-issue-panel";
+import { paymentRefundCopy } from "@/lib/payment-refund-copy";
 
 type Booking = {
   id: string;
@@ -33,6 +38,7 @@ type Booking = {
   status: string;
   total: number;
   paymentStatus?: string;
+  paymentProvider?: string | null;
   createdAt: string;
   pickup?: unknown;
   dropoff?: unknown;
@@ -42,8 +48,10 @@ type Booking = {
   fulfillment?: string | null;
   /** Derived by the server: paid, the store has not started, and its window has passed. */
   merchantOverdue?: boolean;
+  dispatch?:{searching:boolean;exhausted:boolean;waitingSeconds:number|null;maxSeconds:number};
   aiAgentLog?:{route?:{geometry?:{coordinates:[number,number][]}}};
   otpVerified?: boolean;
+  pickupVerified?:boolean;
   driver?: {
     vehicle?: string;
     user?: { name?: string; phone?: string };
@@ -71,6 +79,7 @@ const COLLECTION_TIMELINE = [
   { key: "ARRIVED", label: "Ready to collect" },
   { key: "COMPLETED", label: "Collected" },
 ] as const;
+const RIDE_TIMELINE=[{key:"PENDING",label:"Request received"},{key:"ASSIGNED",label:"General assigned"},{key:"IN_PROGRESS",label:"On your way"},{key:"ARRIVED",label:"At your destination"},{key:"COMPLETED",label:"Ride complete"}] as const;
 
 function timelineIndex(status: string, steps: readonly { key: string }[]) {
   if (status === "CANCELLED") return -1;
@@ -86,7 +95,7 @@ function trackingLabel(type: string) {
 /** Where an action's error is shown: beside the control that caused it. */
 type ActionSpot = "delivery" | "pickup" | "cancel" | "collected";
 
-export default function TrackPage() {
+function TrackPageContent() {
   const params = useParams();
   const router = useRouter();
   const session = useSession();
@@ -102,6 +111,7 @@ export default function TrackPage() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelPolicy,setCancelPolicy]=useState<{eligible:boolean;confirmation:string;reason:string|null}|null>(null);
   const [otpBusy, setOtpBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const lastStatus = useRef("");
@@ -195,28 +205,16 @@ export default function TrackPage() {
     }
   }
 
-  /**
-   * The customer confirms they have their collection order. This was only on
-   * /orders, so a customer on this page -- the one the "ready to collect"
-   * notification opens -- had no way to finish the order, and the store's
-   * money stayed unpayable until they found it.
-   */
-  const [collecting, setCollecting] = useState(false);
-  async function confirmCollected() {
-    if (!booking) return;
-    setCollecting(true);
-    setActionError(null);
-    setActionNotice(null);
-    try {
-      const res = await apiFetch("/api/agent/collected", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingId: booking.id, confirmed: true }) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Collection could not be confirmed");
-      setBooking((b) => (b ? { ...b, status: "COMPLETED" } : b));
-    } catch (e) {
-      setActionError({ at: "collected", message: e instanceof Error ? e.message : "Collection could not be confirmed" });
-    } finally {
-      setCollecting(false);
-    }
+  async function reviewCancellation(){
+    if(!booking||cancelling)return;
+    setCancelling(true);setActionError(null);
+    try{
+      const response=await apiFetch(`/api/bookings/${booking.id}/cancel`,{cache:"no-store"});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||"Cancellation policy is unavailable. Please retry.");
+      setCancelPolicy(data.policy);
+    }catch(e){setActionError({at:"cancel",message:e instanceof Error?e.message:"Cancellation policy is unavailable."});}
+    finally{setCancelling(false);}
   }
 
   async function resendOtp(stage: "delivery" | "pickup" = "delivery") {
@@ -262,7 +260,7 @@ export default function TrackPage() {
   const pickup = asPlace(booking?.pickup);
   const dropoff = asPlace(booking?.dropoff);
   const isCollection = booking?.fulfillment === "collection";
-  const steps = isCollection ? COLLECTION_TIMELINE : TIMELINE;
+  const steps = isCollection ? COLLECTION_TIMELINE : booking?.type==="RIDE"?RIDE_TIMELINE:TIMELINE;
   const step = booking ? timelineIndex(booking.status, steps) : 0;
   // The same states the cancel route accepts. Offering the button later only
   // led to "Contact support for a trip or handover already in progress".
@@ -279,16 +277,16 @@ export default function TrackPage() {
   const canPay = booking && !ended && (unpaid || booking.paymentStatus === "PENDING");
   // The code completes a handover, so it is shown only once the order is paid
   // for: an unpaid order must not be handed over.
-  // Nor on a collection, which the customer confirms themselves at the store:
-  // there is no General to show it to.
+  // Store staff verify a collection code; a General verifies delivery/ride codes.
   const showOtp =
     booking?.otpCode &&
     booking.paymentStatus === "PAID" &&
-    !isCollection &&
     !booking.otpVerified &&
+    !(booking.type==="RIDE"&&booking.pickupVerified) &&
     !ended;
-  const isOutside = booking?.status === "ARRIVED" && !isCollection;
+  const isOutside = booking?.status === "ARRIVED" && !isCollection && booking.type!=="RIDE";
   const paidThenCancelled = booking?.status === "CANCELLED" && (booking.paymentStatus === "PAID" || booking.paymentStatus === "REFUNDED");
+  const refundCopy = paymentRefundCopy(booking?.paymentProvider, booking?.paymentStatus);
 
   return (
     <AppShell>
@@ -333,10 +331,10 @@ export default function TrackPage() {
 
         {booking && (
           <div className="space-y-5">
-            {!isCollection && (isOutside || outsideBanner) && (
-              <div className="rounded-2xl border border-violet-400/40 bg-violet-500/15 px-4 py-3 text-sm text-violet-100">
+            {!isCollection && booking.type!=="RIDE" && (isOutside || outsideBanner) && (
+              <div className="rounded-2xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm text-foreground">
                 <p className="font-semibold">General is outside</p>
-                <p className="mt-1 text-violet-200/80">
+                <p className="mt-1 text-muted">
                   Your General marked arrival. Share your code only when
                   you meet them face-to-face.
                 </p>
@@ -346,7 +344,7 @@ export default function TrackPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 {isCollection && booking.status === "ARRIVED" ? (
-                  <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/20">
+                  <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 [[data-theme=dark]_&]:text-emerald-300 ring-1 ring-emerald-500/20">
                     Ready for collection
                   </span>
                 ) : (
@@ -356,7 +354,7 @@ export default function TrackPage() {
                   <StatusBadge status={booking.paymentStatus} />
                 )}
                 {booking.otpVerified && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/20">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 [[data-theme=dark]_&]:text-emerald-300 ring-1 ring-emerald-500/20">
                     <ShieldCheck className="h-3 w-3" />
                     OTP verified
                   </span>
@@ -370,13 +368,15 @@ export default function TrackPage() {
                 <Money amount={Number(booking.total)} size="sm" /> ·{" "}
                 {formatRelative(booking.createdAt)}
               </p>
+              {booking.paymentProvider === "x402" && <p role="status" className="mt-2 text-sm text-muted">Test crypto payment — no real money.</p>}
             </div>
 
             {booking.merchantOverdue && !ended && (
               <div className="card-surface border border-amber-400/30 p-4 text-sm">
                 The store is taking longer than usual. We&apos;ve asked them and
-                are following up. You can cancel for a refund while it
-                hasn&apos;t started.
+                are following up. {booking.paymentProvider === "x402"
+                  ? "You can cancel while it hasn't started. A separate test-token refund needs review."
+                  : "You can cancel for a refund while it hasn't started."}
               </div>
             )}
 
@@ -391,11 +391,10 @@ export default function TrackPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                      Handover OTP
+                      {isCollection?"Collection code":booking.type==="RIDE"?"Passenger pickup code":"Handover OTP"}
                     </p>
                     <p className="mt-1 text-sm text-muted">
-                      Show this code to your General when they arrive - never
-                      share in chat with strangers.
+                      {isCollection?"Share this code with store staff only when they hand over your order.":booking.type==="RIDE"?"Check your General and vehicle before sharing this code at pickup.":"Share this code face to face only when you receive your delivery."} Never share it with strangers in chat.
                     </p>
                   </div>
                   <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
@@ -441,6 +440,10 @@ export default function TrackPage() {
                 its old fallback said "Awaiting payment" for any state it did
                 not know, including on paid orders. */}
             {booking.vendorId && booking.status === "PENDING" && booking.paymentStatus === "PAID" && <div className="card-surface p-5"><h2>Merchant preparation</h2><p>{booking.merchantStatus==="PREPARING"?"Preparing your order":booking.merchantStatus==="READY"?(isCollection?"Ready to collect":"Ready for the General to collect"):"Awaiting merchant acceptance"}</p></div>}{booking.type==="DELIVERY"&&!booking.vendorId&&booking.pickupCode&&<div className="card-surface p-5"><h2>Sender pickup code</h2><p className="font-mono text-2xl">{booking.pickupCode}</p><p>Share with the General only when the parcel is collected. The recipient uses the separate handover code.</p><button className="text-link" onClick={()=>void resendOtp("pickup")}>Refresh pickup code</button>{actionError?.at==="pickup"&&<p role="alert" className="mt-2 text-sm text-danger">{actionError.message}</p>}</div>}
+            {booking.dispatch?.searching&&<p role="status" className="card-surface p-5 text-sm">Searching for an available General. Assignment is confirmed when a General accepts. You have been waiting {booking.dispatch.waitingSeconds??0} seconds.</p>}
+            {booking.dispatch?.exhausted&&<div role="status" className="card-surface p-5 text-sm"><p>No General accepted within the search window. No driver is assigned.</p><Link className="text-link" href={`/support?bookingId=${encodeURIComponent(booking.id)}&category=NO_DRIVER`}>Get help with this request</Link></div>}
+            {booking.vendorId&&!ended&&booking.paymentStatus==="PAID"&&<><CustomerSubstitutionReview bookingId={booking.id}/><PartialFulfilmentReview bookingId={booking.id}/></>}
+            {booking.type==="DELIVERY"&&!booking.vendorId&&!ended&&booking.paymentStatus==="PAID"&&<ParcelIssuePanel bookingId={booking.id} status={booking.status} pickupVerified={Boolean(booking.pickupVerified)} otpVerified={Boolean(booking.otpVerified)}/>}
 {/* Trip status timeline */}
             <div className="card-surface p-5">
               {booking.status === "CANCELLED" ? (
@@ -451,10 +454,10 @@ export default function TrackPage() {
                   {paidThenCancelled && (
                     <div className="mt-3 text-sm">
                       <p className="font-medium">
-                        {booking.paymentStatus === "REFUNDED" ? "Refund sent to your bank" : "We're arranging your refund"}
+                        {refundCopy.title}
                       </p>
                       <p className="mt-1 text-muted">
-                        Your bank decides when it shows on your statement; this can take several business days.
+                        {refundCopy.body}
                       </p>
                     </div>
                   )}
@@ -498,11 +501,8 @@ export default function TrackPage() {
 
             {isCollection && booking.status === "ARRIVED" && booking.paymentStatus === "PAID" && (
               <div className="card-surface p-5">
-                <Button className="w-full" disabled={collecting} onClick={() => void confirmCollected()}>
-                  {collecting ? <Loader2 className="h-4 w-4 animate-spin" /> : null} I have collected my order
-                </Button>
-                <p className="mt-2 text-xs text-muted">Tap this once the store has handed it to you.</p>
-                {actionError?.at === "collected" && <p role="alert" className="mt-2 text-sm text-danger">{actionError.message}</p>}
+                <h2 className="text-xl">Collect at the store</h2>
+                <p className="mt-2 text-sm text-muted">Show your collection code to authorized store staff only when they hand over your order. The store verifies the code to complete collection.</p>
               </div>
             )}
 
@@ -541,6 +541,7 @@ export default function TrackPage() {
                     <span>
                       <span className="text-muted">From </span>
                       {pickup?.address ?? "-"}
+                      {pickup?.instructions&&<span className="block text-muted">{pickup.instructions}</span>}
                     </span>
                   </p>
                   <p className="flex gap-2">
@@ -548,6 +549,7 @@ export default function TrackPage() {
                     <span>
                       <span className="text-muted">To </span>
                       {dropoff?.address ?? "-"}
+                      {dropoff?.instructions&&<span className="block text-muted">{dropoff.instructions}</span>}
                     </span>
                   </p>
                 </>
@@ -603,20 +605,21 @@ export default function TrackPage() {
 
             {booking.status === "COMPLETED" && (
               <p className="text-sm">
-                <Link className="text-primary underline" href="/rewards">See your rewards</Link>
+                <Link className="text-primary underline" href={`/receipt/${encodeURIComponent(booking.id)}`}>View your receipt</Link>
               </p>
             )}
+            {booking.status==="COMPLETED"&&<JourneyRating bookingId={booking.id}/>}
 
             {actionError?.at === "cancel" && (
               <p role="alert" className="text-sm text-danger">{actionError.message}</p>
             )}
 
-            {canCancel ? (
+            {canCancel && cancelPolicy ? <div className="card-surface space-y-3 p-5 text-sm"><p>{cancelPolicy.eligible?cancelPolicy.confirmation:cancelPolicy.reason}</p>{cancelPolicy.eligible&&<Button disabled={cancelling} onClick={()=>void cancelBooking()}>{cancelling?"Cancelling…":"Confirm cancellation"}</Button>}<Button variant="outline" disabled={cancelling} onClick={()=>setCancelPolicy(null)}>Keep booking</Button></div> : canCancel ? (
               <Button
                 variant="outline"
                 className="w-full"
                 disabled={cancelling}
-                onClick={() => void cancelBooking()}
+                onClick={() => void reviewCancellation()}
               >
                 {cancelling ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -625,7 +628,7 @@ export default function TrackPage() {
               </Button>
             ) : (
               <p className="text-sm">
-                <Link className="text-primary underline" href="/support">Problem with this order? Contact support</Link>
+                <Link className="text-primary underline" href={`/support?bookingId=${encodeURIComponent(booking.id)}`}>Problem with this order? Contact support</Link>
               </p>
             )}
           </div>
@@ -634,4 +637,13 @@ export default function TrackPage() {
       </div>
     </AppShell>
   );
+}
+
+export default function TrackPage(){
+ const userId=useSession(s=>s.userId);
+ const role=useSession(s=>s.role);
+ const params=useParams();
+ // Remount private panels immediately when identity changes, including when
+ // the previous booking was terminal and its polling had already stopped.
+ return <TrackPageContent key={`${String(params.id||"")}:${userId}:${role}`}/>;
 }

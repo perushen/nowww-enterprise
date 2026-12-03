@@ -26,6 +26,9 @@ const specific: Record<string, Row> = {
     findUnique: async () => ({ ...booking }),
     updateMany: async () => { cancelled++; return { count: 1 }; },
   },
+  notification: { create: async ({data}:{data:Row}) => ({id:`notice-${cancelled}`,...data}), createMany: async ({data}:{data:Row[]}) => ({count:data.length}) },
+  pushDevice: { findMany: async () => [] },
+  inventoryReservation: { findMany: async () => [] },
   driver: { findUnique: async () => null, update: async () => ({}) },
 };
 const harmless = new Proxy({}, { get: (_t, key: string) => async () => (key === "findMany" ? [] : key === "updateMany" || key === "createMany" ? { count: 0 } : null) });

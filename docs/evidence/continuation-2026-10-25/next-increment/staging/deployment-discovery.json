@@ -1,0 +1,17 @@
+{
+  "atUtc": "2026-10-25T04:31:44.581290+00:00",
+  "requestedSha": "91449778d5d574558f64f4378b0da6ff2bc17392",
+  "deployments": [
+    {
+      "uid": "dpl_Ex83p1v8ERQiERJ92FoyJSkCDmwt",
+      "url": "nowww-enterprise-1f6corhzz-om3gaholdings-projects.vercel.app",
+      "state": "READY",
+      "target": null,
+      "created": 1792891571555,
+      "git": {
+        "githubCommitRef": "codex/paid-pilot-experience",
+        "githubCommitSha": "91449778d5d574558f64f4378b0da6ff2bc17392"
+      }
+    }
+  ]
+}

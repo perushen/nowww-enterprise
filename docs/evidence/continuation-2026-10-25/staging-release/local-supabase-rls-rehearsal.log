@@ -1,0 +1,53 @@
+
+Applying the real migration files to a disposable schema (rlscheck_d3c61f8d).
+
+  ok  001 as committed makes an ordinary profile read fail with infinite recursion
+  ok  a signed-in person can read their own profile
+  ok  and sees exactly themselves, not the table
+  ok  a signed-in person cannot read someone else's profile
+  ok  an operator can read every profile
+  ok  a signed-in person cannot promote themselves to ADMIN
+  ok  but can still edit their own name
+  ok  and cannot edit anybody else's
+  ok  the admin helper is not callable before sign-in
+  ok  the dashboard file applies to a database that never saw 001
+  ok  and applying it a second time changes nothing and raises nothing
+  ok  the paste's trigger gives a new sign-up a profile
+  ok  and a non-admin can then read their own profile
+  ok  both helpers exist after the single paste
+  ok  and neither is callable before sign-in
+  ok  while a signed-in caller can call both
+  ok  the shared verification query ran at all
+  ok  and reports no problem against correctly applied policies
+  ok  the query detects the recursion when 001's policies are restored
+  ok  the query notices if the documents bucket is made public
+  ok  and names a storage policy that has gone missing
+  ok  and goes quiet about storage once both are put right
+  ok  the query notices if the photos bucket is made private
+  ok  and names a photo policy that has gone missing
+  ok  and goes quiet about photos once 005 is re-applied
+  ok  the documents bucket exists
+  ok  and is private, so a guessed path is not a download
+  ok  an applicant can upload into their own folder
+  ok  and cannot upload into somebody else's
+  ok  an applicant can see their own document
+  ok  and cannot see anybody else's
+  ok  an operator can read every document, which is the point of the queue
+  ok  an applicant cannot delete a document they have uploaded
+  ok  the photos bucket exists
+  ok  and is public, because customers read photos without signing in
+  ok  a merchant can add a photo under their own folder
+  ok  and cannot add one under somebody else's
+  ok  nor at the top of the bucket, outside any folder
+  ok  a merchant can remove their own photo
+  ok  and cannot remove somebody else's
+  ok  a photo is readable before sign-in
+  ok  while identity documents stay invisible before sign-in
+
+42 checks passed, 0 failed
+The migration files were applied and the policies behaved. Fixtures were removed.
+
+(node:62954) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:62954) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)

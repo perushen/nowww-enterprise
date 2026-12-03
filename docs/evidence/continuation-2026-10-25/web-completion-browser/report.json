@@ -1,0 +1,124 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "delayedCompletedDashboardReadMs": 800,
+  "delayedRefreshPurpose": "Verify form retirement after the authoritative dashboard read, independently of the earlier collection acknowledgement notice",
+  "sourceManifest": {
+    "app/track/[id]/page.tsx": "e784e8480fae36aad2f9e28c4b4c26891c393481cbbdfafbe0e9ca15b18a9da0",
+    "app/merchant/page.tsx": "aed3b6f48d3edac44904244b6c29f700997fcf73913692d9fe16863572fdc4cf",
+    "app/receipt/[id]/page.tsx": "8ad1cbd7b88379cc470cf126186ec4d132d0c2fd78499035f6ed1bc916d312dd",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "lib/payment-refund-copy.ts": "91ab9f053e449fbff7e30001b3eb1ca3acaaaf9693c049214c76b52d596fb4bd",
+    "scripts/verify-web-completion-browser.mjs": "b66a3ac3f27b03156920771d82d68ece37c8a60d4241edf88bf62dc0da18fc6d"
+  },
+  "expectedChecks": 16,
+  "complete": true,
+  "results": [
+    {
+      "test": "customer-only code → merchant rejects incorrect code → merchant verifies collection → customer sees completion without self-completion or driver timeline",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "confirmationAttempts": 2,
+      "driverUiRequests": 0,
+      "readinessContrast": 6.195820364246344,
+      "verifiedContrast": 6.195820364246344
+    },
+    {
+      "test": "customer-only code → merchant rejects incorrect code → merchant verifies collection → customer sees completion without self-completion or driver timeline",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "confirmationAttempts": 2,
+      "driverUiRequests": 0,
+      "readinessContrast": 9.694732718451505,
+      "verifiedContrast": 9.694732718451505
+    },
+    {
+      "test": "customer-only code → merchant rejects incorrect code → merchant verifies collection → customer sees completion without self-completion or driver timeline",
+      "width": 1280,
+      "theme": "light",
+      "passed": true,
+      "confirmationAttempts": 2,
+      "driverUiRequests": 0,
+      "readinessContrast": 6.195820364246344,
+      "verifiedContrast": 6.195820364246344
+    },
+    {
+      "test": "customer-only code → merchant rejects incorrect code → merchant verifies collection → customer sees completion without self-completion or driver timeline",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true,
+      "confirmationAttempts": 2,
+      "driverUiRequests": 0,
+      "readinessContrast": 9.694732718451505,
+      "verifiedContrast": 9.694732718451505
+    },
+    {
+      "test": "receipt retains paid snapshots, approved replacement and separate confirmed/failed goods refunds",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "receipt retains paid snapshots, approved replacement and separate confirmed/failed goods refunds",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "receipt retains paid snapshots, approved replacement and separate confirmed/failed goods refunds",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "receipt retains paid snapshots, approved replacement and separate confirmed/failed goods refunds",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "actual receipt page retires previous-account private data immediately and ignores delayed previous-owner response",
+      "theme": "light",
+      "passed": true,
+      "harness": "actual page + Zustand; Next navigation and AppShell boundaries isolated"
+    },
+    {
+      "test": "actual receipt page retires previous-account private data immediately and ignores delayed previous-owner response",
+      "theme": "dark",
+      "passed": true,
+      "harness": "actual page + Zustand; Next navigation and AppShell boundaries isolated"
+    },
+    {
+      "test": "test-token PAID tracking cannot promise a bank refund or completed return transfer",
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "test-token REFUNDED tracking cannot promise a bank refund or completed return transfer",
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "test-token merchant delay tracking cannot promise a bank refund or completed return transfer",
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "test-token PAID tracking cannot promise a bank refund or completed return transfer",
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "test-token REFUNDED tracking cannot promise a bank refund or completed return transfer",
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "test-token merchant delay tracking cannot promise a bank refund or completed return transfer",
+      "theme": "dark",
+      "passed": true
+    }
+  ]
+}

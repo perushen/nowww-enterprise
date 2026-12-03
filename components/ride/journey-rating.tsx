@@ -1,0 +1,12 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { apiFetch } from "@/lib/store";
+
+export function JourneyRating({bookingId}:{bookingId:string}){
+ const [stars,setStars]=useState(5),[comment,setComment]=useState(""),[saved,setSaved]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const active=useRef(true);
+ useEffect(()=>{active.current=true;const controller=new AbortController();void(async()=>{try{const response=await apiFetch(`/api/bookings/${encodeURIComponent(bookingId)}/rating`,{signal:controller.signal,cache:"no-store"});const data=await response.json();if(!controller.signal.aborted&&response.ok&&data.rating)setSaved(true);}catch{/* The save remains authoritative and idempotent if this optional read fails. */}})();return()=>{active.current=false;controller.abort();};},[bookingId]);
+ async function save(){if(busy)return;setBusy(true);setError("");try{const response=await apiFetch(`/api/bookings/${encodeURIComponent(bookingId)}/rating`,{method:"POST",body:JSON.stringify({stars,...(comment.trim()?{comment:comment.trim()}:{})})});const data=await response.json();if(!active.current)return;if(!response.ok)throw new Error(data.error||"Feedback could not be saved.");setSaved(true);}catch(e){if(active.current)setError(e instanceof Error?e.message:"Feedback could not be saved.");}finally{if(active.current)setBusy(false);}}
+ return <section className="card-surface space-y-3 p-5"><h2 className="text-xl">How was your journey?</h2>{saved?<p role="status" className="text-sm">Your feedback is recorded. Thank you.</p>:<><label className="block text-sm">Rating<select className="input-field mt-2" value={stars} disabled={busy} onChange={e=>setStars(Number(e.target.value))}>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} out of 5</option>)}</select></label><label className="block text-sm">Feedback (optional)<textarea className="input-field mt-2" maxLength={500} value={comment} disabled={busy} onChange={e=>setComment(e.target.value)}/></label><button className="action-primary" disabled={busy} onClick={()=>void save()}>{busy?"Saving…":"Submit rating"}</button>{error&&<p role="alert" className="text-sm text-danger">{error}</p>}</>}<p className="text-xs text-muted">Feedback is shared with authorized operations staff. <Link className="text-link" href={`/support?bookingId=${encodeURIComponent(bookingId)}`}>Contact support about a problem</Link>.</p></section>;
+}

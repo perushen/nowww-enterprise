@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import { chatConfig } from "@/lib/pilot-config";
-import type { ActorType, ConversationKind, MessageKind } from "@prisma/client";
+import { chatAttachmentsEnabled, chatConfig } from "@/lib/pilot-config";
+import { createHash } from "node:crypto";
+import { createNotification, scheduleNotificationDelivery } from "@/lib/notifications";
+import { recordBookingEvent } from "@/lib/booking-events";
+import type { ActorType, ConversationKind, MessageKind, Prisma } from "@prisma/client";
 
 /**
  * Role-scoped conversations.
@@ -280,40 +283,37 @@ export function isTyping(typingUntil: Date | null, now = Date.now()) {
  * having left rather than deleted, because they wrote some of the history.
  */
 export async function ensureConversation(booking: ChatBooking, kind: ConversationKind) {
-  const pair = participantsFor(booking, kind);
-  if (!pair) return null;
-
-  const existing = await prisma.conversation.findUnique({
-    where: { bookingId_kind: { bookingId: booking.id, kind } },
-    include: { participants: true },
-  });
-
-  if (existing) {
-    await syncParticipants(existing.id, existing.participants, pair, existing.lastMessageAt);
-    return existing;
-  }
-
-  try {
-    return await prisma.conversation.create({
-      data: {
-        bookingId: booking.id,
-        kind,
-        participants: { create: pair },
+  return prisma.$transaction(async db => {
+    // Callers may have loaded this booking before a driver was replaced. Never
+    // let that stale snapshot restore a departed participant's private window.
+    await db.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${booking.id} FOR UPDATE`;
+    const current = await db.booking.findUnique({
+      where: { id: booking.id },
+      include: {
+        user: { select: { name: true } },
+        vendor: { select: { userId: true, businessName: true } },
+        driver: { select: { userId: true, user: { select: { name: true } } } },
       },
-      include: { participants: true },
     });
-  } catch (err) {
-    // Lost the race. The other writer created the same thread, which is the
-    // outcome we wanted anyway.
-    const duplicate = typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
-    if (!duplicate) throw err;
-    const winner = await prisma.conversation.findUnique({
+    if (!current) return null;
+    const pair = participantsFor(current, kind);
+    if (!pair) return null;
+    const existing = await db.conversation.findUnique({
       where: { bookingId_kind: { bookingId: booking.id, kind } },
       include: { participants: true },
     });
-    if (winner) await syncParticipants(winner.id, winner.participants, pair, winner.lastMessageAt);
-    return winner;
-  }
+    if (existing) {
+      await db.$queryRaw`SELECT "id" FROM "Conversation" WHERE "id" = ${existing.id} FOR UPDATE`;
+      await syncParticipants(existing.id, existing.participants, pair, existing.lastMessageAt, db);
+      return existing;
+    }
+    // The booking lock serializes all openers for this booking, including two
+    // first requests, so a uniqueness violation cannot poison the transaction.
+    return db.conversation.create({
+      data: { bookingId: booking.id, kind, participants: { create: pair } },
+      include: { participants: true },
+    });
+  });
 }
 
 type PairMember = { userId: string; actorType: ActorType; displayName: string };
@@ -341,24 +341,32 @@ async function syncParticipants(
   current: { id: string; userId: string; leftAt: Date | null }[],
   pair: PairMember[],
   lastMessageAt: Date | null = null,
+  db: Prisma.TransactionClient = prisma,
 ) {
   const wanted = new Set(pair.map((p) => p.userId));
 
   for (const member of pair) {
     const row = current.find((c) => c.userId === member.userId);
     if (!row) {
-      await prisma.conversationParticipant.create({
+      await db.conversationParticipant.create({
         data: { conversationId, ...member, joinedAt: joinFloor(lastMessageAt) },
       });
     } else if (row.leftAt) {
-      // Reassigned back to the same person: they are party to it again.
-      await prisma.conversationParticipant.update({ where: { id: row.id }, data: { leftAt: null } });
+      // A returning General starts a new private window. Their original floor
+      // would expose what the customer said while another General held the job.
+      await db.conversationParticipant.update({
+        where: { id: row.id },
+        data: {
+          leftAt: null, joinedAt: joinFloor(lastMessageAt),
+          lastReadAt: null, lastSeenAt: null, typingUntil: null,
+        },
+      });
     }
   }
 
   for (const row of current) {
     if (!wanted.has(row.userId) && !row.leftAt) {
-      await prisma.conversationParticipant.update({
+      await db.conversationParticipant.update({
         where: { id: row.id },
         data: { leftAt: new Date() },
       });
@@ -367,11 +375,11 @@ async function syncParticipants(
 }
 
 /** Write a message the platform authored. Never redacted; it is our own text. */
-export async function postSystemMessage(conversationId: string, body: string) {
-  const created = await prisma.message.create({
+export async function postSystemMessage(conversationId: string, body: string, db: Prisma.TransactionClient = prisma) {
+  const created = await db.message.create({
     data: { conversationId, senderType: "SYSTEM", kind: "SYSTEM", body },
   });
-  await prisma.conversation.update({
+  await db.conversation.update({
     where: { id: conversationId },
     data: { lastMessageAt: created.createdAt },
   });
@@ -438,6 +446,7 @@ export function projectMessage(
 }
 
  type MessageInput = {
+  id?: string;
   conversationId: string;
   senderId: string;
   senderType: ActorType;
@@ -447,9 +456,10 @@ export function projectMessage(
 };
 
 /** Persist a message and move the thread's ordering key with it. */
-export async function appendMessage(input: MessageInput) {
-  const created = await prisma.message.create({
+export async function appendMessage(input: MessageInput, db: Prisma.TransactionClient = prisma) {
+  const created = await db.message.create({
     data: {
+      ...(input.id ? { id: input.id } : {}),
       conversationId: input.conversationId,
       senderId: input.senderId,
       senderType: input.senderType,
@@ -458,10 +468,101 @@ export async function appendMessage(input: MessageInput) {
       redacted: input.redacted,
     },
   });
-  await prisma.conversation.update({
-    where: { id: input.conversationId },
+  await db.conversation.updateMany({
+    where: { id: input.conversationId, OR: [{ lastMessageAt: null }, { lastMessageAt: { lt: created.createdAt } }] },
     data: { lastMessageAt: created.createdAt },
   });
   return created;
+}
+
+export class ChatSendError extends Error {
+  constructor(message: string, public status: number) { super(message); this.name = "ChatSendError"; }
+}
+
+export type ChatSendInput = { body?: unknown; cannedId?: unknown; attachment?: unknown; clientMessageId?: unknown };
+
+/** Existing primary-key uniqueness provides retry safety without a migration. */
+export function chatMessageId(conversationId: string, senderId: string, clientMessageId: string) {
+  return `chat_${createHash("sha256").update(JSON.stringify([conversationId, senderId, clientMessageId])).digest("hex")}`;
+}
+
+/**
+ * A send commits its message, audit and inbox/outbox together. The booking lock
+ * serializes authorization with reassignment; conversation/participant locks
+ * serialize closing and blocking before the current relationship is read.
+ */
+export async function sendChatMessage(conversationId: string, senderId: string, input: ChatSendInput) {
+  if (input.clientMessageId !== undefined &&
+    (typeof input.clientMessageId !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(input.clientMessageId))) {
+    throw new ChatSendError("Invalid message retry key", 400);
+  }
+  const result = await prisma.$transaction(async tx => {
+    const reference = await tx.conversation.findUnique({ where: { id: conversationId }, select: { bookingId: true } });
+    if (!reference) throw new ChatSendError("Conversation not found", 404);
+    await tx.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${reference.bookingId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "Conversation" WHERE "id" = ${conversationId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "ConversationParticipant" WHERE "conversationId" = ${conversationId} ORDER BY "id" FOR UPDATE`;
+    const conversation = await tx.conversation.findUnique({
+      where: { id: conversationId },
+      include: {
+        participants: true,
+        booking: { include: {
+          user: { select: { name: true } }, vendor: { select: { userId: true, businessName: true } },
+          driver: { select: { userId: true, user: { select: { name: true } } } },
+        } },
+      },
+    });
+    if (!conversation) throw new ChatSendError("Conversation not found", 404);
+    const actorType = actorOnBooking(conversation.booking, senderId, conversation.kind);
+    const mine = conversation.participants.find(p => p.userId === senderId && !p.leftAt);
+    if (!actorType || !mine) throw new ChatSendError("Conversation not found", 404);
+    const counterpart = conversation.participants.find(p => p.userId !== senderId && !p.leftAt && actorOnBooking(conversation.booking, p.userId, conversation.kind));
+    if (input.attachment !== undefined && !chatAttachmentsEnabled()) {
+      throw new ChatSendError("Attachments are turned off. Describe the problem in words, or open a support case with a photo.", 415);
+    }
+    let body: string;
+    let kind: MessageKind;
+    let redacted = false;
+    if (typeof input.cannedId === "string" && input.cannedId) {
+      const canned = cannedFor(actorType, input.cannedId);
+      if (!canned) throw new ChatSendError("Unknown quick message", 400);
+      body = canned.body; kind = "CANNED";
+    } else {
+      const typed = typeof input.body === "string" ? input.body.trim() : "";
+      if (!typed) throw new ChatSendError("Write a message first", 400);
+      if (typed.length > chatConfig().messageMaxLength) throw new ChatSendError(`Keep it under ${chatConfig().messageMaxLength} characters`, 400);
+      const clean = redactContactDetails(typed);
+      body = clean.body; redacted = clean.redacted; kind = "TEXT";
+    }
+    const id = typeof input.clientMessageId === "string" ? chatMessageId(conversationId, senderId, input.clientMessageId.toLowerCase()) : undefined;
+    const existing = id ? await tx.message.findUnique({ where: { id } }) : null;
+    if (existing) {
+      // A returning participant must not lift their new history floor through
+      // the retry endpoint, even when they remember an old client key.
+      if (existing.createdAt < mine.joinedAt) throw new ChatSendError("Message no longer available", 404);
+      if (existing.body !== body || existing.kind !== kind || existing.redacted !== redacted) {
+        throw new ChatSendError("This retry key belongs to a different message", 409);
+      }
+      return { message: projectMessage(existing, senderId, counterpart?.lastReadAt ?? null), redacted: existing.redacted, replayed: true };
+    }
+    const eligible = conversationEligibility(conversation.booking, conversation.kind);
+    if (!eligible.ok) throw new ChatSendError(eligible.reason, eligible.status);
+    const posting = postingState(conversation);
+    if (!posting.ok) throw new ChatSendError(posting.reason, posting.status);
+    if (mine.blockedAt || counterpart?.blockedAt) throw new ChatSendError("This chat is closed. Open a support case if you need help.", 409);
+    const message = await appendMessage({ id, conversationId, senderId, senderType: actorType, kind, body, redacted }, tx);
+    if (redacted) await recordBookingEvent({
+      bookingId: conversation.bookingId, event: "CHAT_REDACTED", actorType, actorId: senderId,
+      metadata: { kind: conversation.kind, messageId: message.id },
+    }, tx);
+    if (counterpart && !counterpart.muted && !counterpart.blockedAt) await createNotification({
+      userId: counterpart.userId, title: "New message", body: `${mine.displayName} sent a message about your NOWWW order.`,
+      type: "CHAT_MESSAGE", idempotencyKey: `CHAT_MESSAGE:${message.id}`,
+      data: { conversationId, bookingId: conversation.bookingId, href: `/chat/${conversationId}` },
+    }, tx);
+    return { message: projectMessage(message, senderId, counterpart?.lastReadAt ?? null), redacted, replayed: false };
+  });
+  if (!result.replayed) scheduleNotificationDelivery();
+  return result;
 }
 

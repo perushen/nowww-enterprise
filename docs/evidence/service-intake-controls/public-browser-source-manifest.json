@@ -1,0 +1,14 @@
+{
+  "synthetic": true,
+  "liveMerchantVerified": false,
+  "sourceManifest": {
+    "app/api/vendors/catalog/route.ts": "f0ed6378ce2c1e082278f6607d9eb841052518259cf5e9c480eee427541cd7db",
+    "components/marketplace/storefront.tsx": "27c9020e5f2a35c8fb54fc205482a04e53f9d1acde72357e38ca404f9b0b2fe5",
+    "components/marketplace/catalogue.tsx": "e60c8795babb96a5bb8a2de2f260c0113d4308fe807479e1a09f86000bb79e6d",
+    "lib/merchant-operating-policy.ts": "47de9e66dcae0353961ecea3b8d37ea244fd0b4bd238e863a55b7e2df947c127",
+    "lib/merchant-operating-store.ts": "66e25800654764d46797d5a9321f18295c068c04d1443f6afce3291f791f12e2",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "lib/service-intake-policy.ts": "7919a17a8b3c8973a929af5597532c699db933ffee226567c187144c9bf7b135",
+    "scripts/verify-merchant-operating-storefront-browser.mjs": "1011bb722fc5d28c8b2d2d5d8b65d62de89b657e90bf1977f82b9186ceec3080"
+  }
+}

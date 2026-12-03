@@ -1,0 +1,71 @@
+{
+  "observedAt": "2026-10-19T07:05:31.963357+00:00",
+  "source": "https://nowww.co.za/api/health",
+  "mainCommitReadViaGitHub": "d83a013ee21f0e2354f6c9cba1acfd394172a3a3",
+  "observationOnly": true,
+  "workersInvoked": false,
+  "db": "up",
+  "enterprise": {
+    "ready": false,
+    "readinessStatus": "BLOCKED",
+    "paymentProvider": "paystack",
+    "paymentMode": "test",
+    "paystackWebhookProven": false,
+    "paystackWebhookLastAt": null
+  },
+  "push": {
+    "activeDevices": 0,
+    "pending": 0,
+    "failed": 0,
+    "abandoned": 0,
+    "sentLast24h": 0,
+    "workerLastRanAt": "2026-10-19T02:49:43.920Z",
+    "workerStalled": false,
+    "schedulerStalled": true
+  },
+  "whatsapp": {
+    "configured": true,
+    "webhookLastAt": "2026-10-17T09:48:46.691Z",
+    "queue": {
+      "workerLastRanAt": "2026-10-19T07:05:06.380Z",
+      "workerStalled": false,
+      "pending": 0,
+      "failed": 0,
+      "reviewRequired": 0
+    }
+  },
+  "scheduledRun": {
+    "id": 39213075665,
+    "createdAt": "2026-10-19T06:58:52Z",
+    "conclusion": "failure",
+    "headSha": "d83a013ee21f0e2354f6c9cba1acfd394172a3a3",
+    "url": "https://github.com/perushen/nowww-enterprise/actions/runs/39213075665",
+    "failureAnnotations": [
+      "operations status 401",
+      "push status 401",
+      "Scheduler authentication: token_mismatch"
+    ]
+  },
+  "limits": [
+    "Main is not the new candidate.",
+    "WhatsApp heartbeat is not current participant/channel receipt evidence.",
+    "No bound secret or provider credential is recorded here."
+  ],
+  "pilot": {
+    "maxTripKm": 50,
+    "recoverySweepConfigured": true,
+    "recoverySweep": {
+      "lastRanAt": "2026-10-19T02:30:12.911Z",
+      "minutesAgo": 275,
+      "stalled": true
+    },
+    "operationsSweepConfigured": true,
+    "operationsSweep": {
+      "lastRanAt": null,
+      "minutesAgo": null,
+      "stalled": true,
+      "errorCount": null,
+      "paymentRecoveryDeferred": null
+    }
+  }
+}

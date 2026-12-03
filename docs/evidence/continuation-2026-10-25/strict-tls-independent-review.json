@@ -1,0 +1,89 @@
+{
+  "observedAtUtc": "2026-10-25T00:59:54.209499+00:00",
+  "baseCommit": "141f9bfaeb79d4e473714d9f3626e14bbc447fc3",
+  "workingTreeTlsChangesReviewed": true,
+  "tests": {
+    "files": [
+      "tests/preview-database-migration.mts",
+      "tests/staging-database-tls.mts"
+    ],
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0,
+    "exitCode": 0
+  },
+  "additionalIndependentProbes": {
+    "runtimeDenyCases": 10,
+    "unrelatedPublicRootRejected": true,
+    "pinnedExpectedHashCorruptionRejectedInMemoryOnly": true,
+    "hostedConnectionsOpened": 0
+  },
+  "sourceManifest": [
+    {
+      "path": "lib/prisma.ts",
+      "sha256": "07461ce4a7766135dd34b57508a9539be090d07564f30487c745e86c4cbe13f3"
+    },
+    {
+      "path": "lib/staging-database-target.mjs",
+      "sha256": "51cc9578645176bc949ca48bafde57ef7f110c4eb163f23e5a457fb777c3b444"
+    },
+    {
+      "path": "lib/staging-database-ca.server.mjs",
+      "sha256": "59a31f8e67ae78df76c63735c2035bbbaca05473a6f8ecb7f6d2e489f531216d"
+    },
+    {
+      "path": "lib/staging-database-tls.mjs",
+      "sha256": "7f0e5f5e912d000b64d367416eafa20c25f02e412265467005c1b214ce173882"
+    },
+    {
+      "path": "scripts/prepare-preview-database.mjs",
+      "sha256": "e3492b21bca4523d831713679eea19cbd2543bc1db960ebf223f8868ad002e64"
+    },
+    {
+      "path": "scripts/inspect-preview-database-tls.mjs",
+      "sha256": "0d4e90a54c7bfc3de6a570221a98231f5bc480c53dc18a4fde522ebd6de767f7"
+    },
+    {
+      "path": "tests/preview-database-migration.mts",
+      "sha256": "41db7bcbd8c51cc5c38cbd4180f6c74133a14f3ffcf18eb3a7adeaa2e62b4df0"
+    },
+    {
+      "path": "tests/staging-database-tls.mts",
+      "sha256": "a54cd174b631850bae1d823d8899e470a467829aea259c915ce435199a58d319"
+    },
+    {
+      "path": "package.json",
+      "sha256": "3d61eeff1dbfb021b52ac60c5a24842e12bfc2a41b4a56aba9ae030a77f515f3"
+    }
+  ],
+  "changedDuringFinalRun": [],
+  "artifacts": [
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/strict-tls-independent.log",
+      "sha256": "9a8965cf4bb3723e3c6b2890c4c5e98c43e7d61bdbbd4d71c994bc798ee1d312"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/strict-tls-independent-final.log",
+      "sha256": "ef69881548397dc9308cdc17190e42275417e77635f2b69a07fbadab6c66fb2e"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/strict-tls-independent-probes.log",
+      "sha256": "6eb6ea6a7a3a358d54323e9bdfde0e3a951da223aee8b048c3dfefa2333d5b6c"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/strict-tls-independent-source-before.json",
+      "sha256": "e5c6ae6dd0cac29308fb69eaec98c4e4d6690b696ba7e22bf8a0a3c44593b121"
+    },
+    {
+      "path": "/workspace/.nowww-cloud/continuation-2026-10-25/strict-tls-independent-source-final-before.json",
+      "sha256": "d89a12e00d94c98ec489db62460c78a6914b825af7ba8b7e577956f487a1e316"
+    }
+  ],
+  "actualInstalledPgParserVerified": true,
+  "actualHostedTlsHandshakeVerifiedByReviewer": false,
+  "actualHostedPrismaMigrationVerifiedByReviewer": false,
+  "productionConnectionBehaviorUnchanged": true,
+  "globalTrustChanged": false,
+  "tlsVerificationDisabled": false,
+  "sourceCertificateRefetchedByReviewer": false
+}

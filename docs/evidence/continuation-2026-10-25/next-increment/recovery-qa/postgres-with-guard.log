@@ -1,0 +1,170 @@
+(node:111611) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:111618) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:111618) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# {"level":"warn","event":"request","at":"2026-10-25T08:02:48.149Z","requestId":"c2d3c2df-b3d5-4483-898e-51c009b6062a","route":"/api/transport/confirm","method":"POST","status":409,"ms":32}
+# {"level":"warn","event":"request","at":"2026-10-25T08:02:48.163Z","requestId":"09242351-c450-46c6-9dc6-995eb825aab9","route":"/api/transport/confirm","method":"POST","status":409,"ms":14}
+# Subtest: owner-bound requests are idempotent and expose neither another owner's request nor operator audit
+ok 1 - owner-bound requests are idempotent and expose neither another owner's request nor operator audit
+  ---
+  duration_ms: 268.527364
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T08:02:48.223Z","requestId":"3091d657-1e2f-4524-be81-a1c5b09597de","route":"/api/transport/confirm","method":"POST","status":200,"ms":26}
+# Subtest: a different customer's fence cannot poison the signed owner's booking
+ok 2 - a different customer's fence cannot poison the signed owner's booking
+  ---
+  duration_ms: 71.114113
+  type: 'test'
+  ...
+# Subtest: existing PENDING booking and payment are preserved by operator review
+ok 3 - existing PENDING booking and payment are preserved by operator review
+  ---
+  duration_ms: 38.803159
+  type: 'test'
+  ...
+# Subtest: existing CANCELLED booking and payment are preserved by operator review
+ok 4 - existing CANCELLED booking and payment are preserved by operator review
+  ---
+  duration_ms: 39.13558
+  type: 'test'
+  ...
+# Subtest: existing COMPLETED booking and payment are preserved by operator review
+ok 5 - existing COMPLETED booking and payment are preserved by operator review
+  ---
+  duration_ms: 31.361493
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T08:02:48.409Z","requestId":"332f3878-8e67-4cc4-9812-16d006fd1f05","route":"/api/transport/confirm","method":"POST","status":200,"ms":47}
+# Subtest: real concurrent confirmation wins the original-reference lock with no contradictory outcome
+ok 6 - real concurrent confirmation wins the original-reference lock with no contradictory outcome
+  ---
+  duration_ms: 75.869764
+  type: 'test'
+  ...
+# {"level":"warn","event":"request","at":"2026-10-25T08:02:48.471Z","requestId":"49c29deb-a870-4c3d-ba40-56eebf689fa6","route":"/api/transport/confirm","method":"POST","status":409,"ms":22}
+# Subtest: real concurrent resolution wins the original-reference lock with no contradictory outcome
+ok 7 - real concurrent resolution wins the original-reference lock with no contradictory outcome
+  ---
+  duration_ms: 50.594422
+  type: 'test'
+  ...
+# Subtest: unauthenticated, wrong-role and cross-origin actions cannot create or resolve claims
+ok 8 - unauthenticated, wrong-role and cross-origin actions cannot create or resolve claims
+  ---
+  duration_ms: 29.48345
+  type: 'test'
+  ...
+# Subtest: operator authority is rechecked after obtaining the contested original-reference lock
+ok 9 - operator authority is rechecked after obtaining the contested original-reference lock
+  ---
+  duration_ms: 36.02178
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T08:02:48.574Z","requestId":"c1757b65-d5ed-46a1-9b1f-7beee6462043","route":"/api/transport/confirm","method":"POST","status":200,"ms":14}
+# Subtest: failure after audit insertion rolls back both audit and fence
+ok 10 - failure after audit insertion rolls back both audit and fence
+  ---
+  duration_ms: 35.524609
+  type: 'test'
+  ...
+# Subtest: replay returns the same audit; changed reason, direct audit mutation and fence reopening are rejected
+ok 11 - replay returns the same audit; changed reason, direct audit mutation and fence reopening are rejected
+  ---
+  duration_ms: 107.334165
+  type: 'test'
+  ...
+# Subtest: new recovery tables enable RLS and expose no browser-role privileges
+ok 12 - new recovery tables enable RLS and expose no browser-role privileges
+  ---
+  duration_ms: 7.783299
+  type: 'test'
+  ...
+# {"level":"warn","event":"request","at":"2026-10-25T08:02:48.741Z","requestId":"9a94a1d4-030b-414c-927a-840e91386d2a","route":"/api/transport/confirm","method":"POST","status":409,"ms":8}
+# Subtest: damaged missing-audit state never unlocks or silently rewrites an original decision
+ok 13 - damaged missing-audit state never unlocks or silently rewrites an original decision
+  ---
+  duration_ms: 52.797562
+  type: 'test'
+  ...
+# {"level":"warn","event":"request","at":"2026-10-25T08:02:48.795Z","requestId":"45a3b70d-83b4-42d4-a0a6-29661fb1497b","route":"/api/transport/confirm","method":"POST","status":409,"ms":9}
+# Subtest: damaged open-with-decision state never unlocks or silently rewrites an original decision
+ok 14 - damaged open-with-decision state never unlocks or silently rewrites an original decision
+  ---
+  duration_ms: 53.823717
+  type: 'test'
+  ...
+# {"level":"warn","event":"request","at":"2026-10-25T08:02:48.834Z","requestId":"a866e9fb-b7a3-434f-8318-a8fca517c348","route":"/api/transport/confirm","method":"POST","status":409,"ms":11}
+# Subtest: damaged booked-without-booking state never unlocks or silently rewrites an original decision
+ok 15 - damaged booked-without-booking state never unlocks or silently rewrites an original decision
+  ---
+  duration_ms: 39.1239
+  type: 'test'
+  ...
+# {"level":"warn","event":"request","at":"2026-10-25T08:02:48.873Z","requestId":"efb98b3e-b6d5-452a-9ebc-40120bfde001","route":"/api/transport/confirm","method":"POST","status":409,"ms":7}
+# Subtest: paused service intake does not prevent recovering or safely fencing an original request
+ok 16 - paused service intake does not prevent recovering or safely fencing an original request
+  ---
+  duration_ms: 40.138961
+  type: 'test'
+  ...
+# Subtest: legacy app writer cannot create an original trip after a durable operator fence
+ok 17 - legacy app writer cannot create an original trip after a durable operator fence
+  ---
+  duration_ms: 37.818314
+  type: 'test'
+  ...
+# Subtest: database fence remains owner-bound for a legacy app writer
+ok 18 - database fence remains owner-bound for a legacy app writer
+  ---
+  duration_ms: 31.543233
+  type: 'test'
+  ...
+# Subtest: database guard serializes concurrent legacy-insert first without an old-version bypass
+ok 19 - database guard serializes concurrent legacy-insert first without an old-version bypass
+  ---
+  duration_ms: 46.535121
+  type: 'test'
+  ...
+# Subtest: database guard serializes concurrent resolution first without an old-version bypass
+ok 20 - database guard serializes concurrent resolution first without an old-version bypass
+  ---
+  duration_ms: 45.202283
+  type: 'test'
+  ...
+# Subtest: a damaged resolved reference cannot be bypassed by a legacy app insert
+ok 21 - a damaged resolved reference cannot be bypassed by a legacy app insert
+  ---
+  duration_ms: 22.962342
+  type: 'test'
+  ...
+# Subtest: booking type or identity-changing updates cannot bypass the durable database fence
+ok 22 - booking type or identity-changing updates cannot bypass the durable database fence
+  ---
+  duration_ms: 68.952803
+  type: 'test'
+  ...
+# Subtest: database guard preserves ordinary status and payment updates on an existing resolved booking
+ok 23 - database guard preserves ordinary status and payment updates on an existing resolved booking
+  ---
+  duration_ms: 50.315884
+  type: 'test'
+  ...
+# Subtest: open-review quota is owner-scoped, bounded and does not reject idempotent existing requests
+ok 24 - open-review quota is owner-scoped, bounded and does not reject idempotent existing requests
+  ---
+  duration_ms: 41.253249
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2015.758756

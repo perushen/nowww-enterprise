@@ -31,6 +31,7 @@ let transaction: Row & { reference: string };
 let calls: Array<{ path: string; body?: Row }>;
 let paymentEvents: Row[];
 let events: Row[];
+let ledgerRows: Row[] = [];
 let afterFirstRead: (() => void) | null;
 
 function matches(row: Row, where: Row): boolean {
@@ -85,13 +86,17 @@ const db: Row = {
     },
     updateMany: async () => ({ count: 0 }),
   },
-  bookingEvent: { create: async ({ data }: { data: Row }) => { events.push(data); return data; } },
-  ledgerEntry: { findMany: async () => [], createMany: async () => ({ count: 0 }) },
+  bookingEvent: { create: async ({ data }: { data: Row }) => { events.push(data); return data; }, findFirst: async ({where}:{where:Row}) => events.find(e => e.event === where.event) ?? null },
+  ledgerEntry: { findMany: async ({where}:{where:Row}) => ledgerRows.filter(row => (!where.account || row.account===where.account) && (!where.entryType || row.entryType===where.entryType) && ((where.reference as {contains?:string})?.contains ? String(row.reference).includes((where.reference as {contains:string}).contains) : !String(row.reference).endsWith(":reversal"))), findUnique: async ({where}:{where:Row}) => ledgerRows.find(row=>row.reference===where.reference)??null, createMany: async ({data}:{data:Row[]}) => { const fresh=data.filter(row=>!ledgerRows.some(old=>old.reference===row.reference)); ledgerRows.push(...fresh);return {count:fresh.length}; } },
+  rewardEntry: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
+  inventoryReservation: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
+  partialAdjustment: { findFirst: async () => null, findMany: async () => [] },
   vendor: { findUnique: async () => null },
-  notification: { create: async () => ({}), createMany: async () => ({ count: 0 }) },
+  notification: { create: async () => ({}), upsert: async ({ create }: { create: Row }) => create, createMany: async () => ({ count: 0 }) },
   pushDevice: { findMany: async () => [] },
   driver: { findMany: async () => [] },
 };
+db.$queryRaw = async () => [];
 db.$transaction = async (fn: (tx: Row) => unknown) => fn(db);
 Object.assign(globalThis, { prisma: db });
 
@@ -112,6 +117,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 const payments = await import("../lib/paystack-payments");
 
 function reset() {
+  ledgerRows = [];
   booking = {
     id: "booking", userId: "customer", type: "GROCERY", status: "PENDING", paymentStatus: "UNPAID",
     paymentProvider: null, stripeSessionId: null, stripePaymentIntentId: null, total: 250, totalCents: 25_000,

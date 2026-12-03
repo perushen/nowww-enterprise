@@ -5,7 +5,6 @@ import { NOAH_HISTORY_LIMIT } from "../../lib/noah-context";
 import { redactNoahPrompt } from "../../lib/noah/privacy";
 import { currentSession, supabase } from "./session";
 import { loadNoahRecovery, saveNoahRecovery, clearNoahRecovery } from "./noah-recovery";
-import { ApiError } from "./request";
 import { awaitWithSignal, requestSignal } from "./request-signal";
 
 export type Turn = { role: "user"; text: string } | { role: "noah"; proposal: NoahProposal };
@@ -104,7 +103,10 @@ export function useNoah(options: { onPlaced?: () => void } = {}) {
     review(null);
     try {
       const history = before.flatMap(t => t.role === "user" ? [t.text] : []).slice(-NOAH_HISTORY_LIMIT);
-      const proposal = await askNoah(text, history, work.signal);
+      const conversation = before.map(t => t.role === "user"
+        ? { role: "user" as const, content: t.text }
+        : { role: "assistant" as const, content: [t.proposal.recipe ? JSON.stringify(t.proposal.recipe) : null, t.proposal.reply, t.proposal.recipe ? null : t.proposal.knowledge, t.proposal.recipe ? null : JSON.stringify(t.proposal.plan ?? null)].filter(Boolean).join("\n") });
+      const proposal = await askNoah(text, history, work.signal, conversation);
       if (work.current()) commit([...current.current, { role: "noah", proposal }]);
     } catch (e) { if (work.current()) setError(e instanceof Error ? e.message : "Noah could not answer that"); }
     finally { finish(work); }
@@ -168,24 +170,13 @@ export function useNoah(options: { onPlaced?: () => void } = {}) {
       setOriginalQuoteId(null); commit([]); review(null); options.onPlaced?.();
       router.push({ pathname: "/checkout", params: { bookingId: result.bookingId } });
       return true;
-    } catch (error) {
+    } catch {
       if (work.current()) {
         review(null);
-        // Only an explicit server rejection establishes that this attempt did
-        // not create an order. An old untyped 409 remains ambiguous.
-        if (error instanceof ApiError && ((error.status === 409 && error.code === "confirmation_rejected") || error.status === 401 || error.status === 403)) {
-          try { await awaitWithSignal(clearNoahRecovery(owner, quoteId), work.signal); }
-          catch {
-            if (work.current()) { uncertain.current = true; setRequiresOrderCheck(true); setError("Confirmation was rejected, but the saved recovery reference could not be cleared. Check the original request before continuing."); }
-            return false;
-          }
-          if (!work.current()) return false;
-          uncertain.current = false; setRequiresOrderCheck(false); setOriginalQuoteId(null);
-          setError(error.status === 401 || error.status === 403 ? "Sign in again before reviewing this basket." : `${redactNoahPrompt(error.message)} Price the basket again and review the new quote before confirming.`);
-        } else {
-          uncertain.current = true; setRequiresOrderCheck(true);
-          setError("We could not verify confirmation. Check your orders before starting another basket. Payment is not confirmed here.");
-        }
+        // Any rejected retry can race an earlier confirmation still committing.
+        // Only the owned original booking can release this catalogue reference.
+        uncertain.current = true; setRequiresOrderCheck(true);
+        setError("We could not verify confirmation. Check your orders before starting another basket. Payment is not confirmed here.");
       }
       return false;
     } finally { finish(work); }

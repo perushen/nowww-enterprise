@@ -1,0 +1,51 @@
+{
+  "recordedAt": "2026-10-25T07:56:26.954Z",
+  "environment": "Synthetic loopback PostgreSQL17 only",
+  "sourceBaseCommit": "91449778d5d574558f64f4378b0da6ff2bc17392",
+  "sourceFiles": {
+    "lib/transport.ts": "b106ec2172c352c08983c491bc3cb87049828c07f11de9e638f387ac3e569d47",
+    "lib/transport-recovery.ts": "40b742a1e940c0af28d6037646523fb318fc4e7f385f898e7c1fdfbf05129040",
+    "prisma/migrations/20261025_transport_recovery_resolution/migration.sql": "04a5ac9cca68024924f6fae2d22ba7dc2af118e2fa730a43e1ad85356f6ef3dd"
+  },
+  "freshDatabase": "nowww_web_20261033",
+  "restoredDatabase": "nowww_web_20261034",
+  "freshMigrations": 42,
+  "restoredMigrations": 42,
+  "allChecksumsMatch": true,
+  "backupFormat": "pg_dump custom, retained ACL, --no-owner; pg_restore --clean --if-exists --no-owner --exit-on-error into isolated empty target",
+  "databaseContents": "Canonical seed configuration plus one synthetic recovery request and decision; no customer or provider data",
+  "restoredCustomerResolution": "DEFINITIVELY_NOT_CREATED",
+  "otherOwnerState": "NOT_REQUESTED",
+  "lateConfirmationFence": "TransportConfirmationFencedError",
+  "blockedMutations": [
+    "audit rewrite",
+    "audit delete",
+    "fence reopen",
+    "fence delete",
+    "owner reassignment"
+  ],
+  "rlsTables": [
+    {
+      "relname": "TransportRecoveryDecision",
+      "relrowsecurity": true
+    },
+    {
+      "relname": "TransportRecoveryRequest",
+      "relrowsecurity": true
+    }
+  ],
+  "triggers": [
+    {
+      "tgname": "transport_recovery_decision_immutable",
+      "tgenabled": "O"
+    },
+    {
+      "tgname": "transport_recovery_request_durable",
+      "tgenabled": "O"
+    }
+  ],
+  "browserRoleGrants": [],
+  "providerCalls": 0,
+  "productionChanges": false,
+  "limits": "Local restoration evidence only. Does not establish remote backup schedule, point-in-time recovery, production role restoration, RPO/RTO or device acceptance."
+}

@@ -1,0 +1,79 @@
+{
+  "reviewedAtUtc": "2026-10-24T23:26:32.266349+00:00",
+  "reviewType": "Independent final source/report inspection; browser executions by specialists/integration lead",
+  "closures": [
+    "post-wallet-expiry-proof-not-submitted",
+    "provider-specific-refund-truth",
+    "native-integer-credit-review"
+  ],
+  "evidence": [
+    {
+      "name": "x402",
+      "reportPath": "coverage/x402-browser/report.json",
+      "reportSha256": "4c5dbeb95edfb5b58e98a5db762605219bf96812c7aa592a97b8ad6c0d895113",
+      "passed": 28,
+      "total": 28,
+      "allManifestedSourcesMatchCurrent": true,
+      "sourceManifest": {
+        "app/checkout/x402/page.tsx": "0addaa516b8a171bc30d40c621432da64a07b913769e47bab413488f3e64c613",
+        "app/checkout/x402/X402Checkout.tsx": "e04b571fc4800e3d0b73bda646f6d4d0552a260cdb29521cbd420acfe4958872",
+        "scripts/verify-x402-browser.mjs": "f497ec44fc01656fe6fe477df44dc2a75f6b2eb5e6ebbf6bf9cb6848e6036027"
+      },
+      "manifestPath": "coverage/x402-browser/source-manifest.json",
+      "manifestSha256": "a8003dc5959ad927a4b2780f5fa2f4ec7a254bbb1a2495c470a9b1600614f0fc",
+      "stylesVerified": true,
+      "stylesheetBuildId": "ro-bT_GiuSPJsKDc9Jt0z"
+    },
+    {
+      "name": "webTracking",
+      "reportPath": "coverage/web-completion-browser/report.json",
+      "reportSha256": "931409701d5eb0f6342ab0aab50385a3cd700c53197fd9b42699b486c8ca01de",
+      "passed": 16,
+      "total": 16,
+      "allManifestedSourcesMatchCurrent": true,
+      "sourceManifest": {
+        "app/track/[id]/page.tsx": "e784e8480fae36aad2f9e28c4b4c26891c393481cbbdfafbe0e9ca15b18a9da0",
+        "app/merchant/page.tsx": "aed3b6f48d3edac44904244b6c29f700997fcf73913692d9fe16863572fdc4cf",
+        "app/receipt/[id]/page.tsx": "8ad1cbd7b88379cc470cf126186ec4d132d0c2fd78499035f6ed1bc916d312dd",
+        "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+        "lib/payment-refund-copy.ts": "91ab9f053e449fbff7e30001b3eb1ca3acaaaf9693c049214c76b52d596fb4bd",
+        "scripts/verify-web-completion-browser.mjs": "b66a3ac3f27b03156920771d82d68ece37c8a60d4241edf88bf62dc0da18fc6d"
+      }
+    },
+    {
+      "name": "nativeTracking",
+      "reportPath": "docs/evidence/continuation-2026-10-25/native-tracking/browser-report.json",
+      "reportSha256": "a11034d8cb34c96e608ac3c1b9ee36759bc91cd4832c0170d6fb6607ef771597",
+      "passed": 30,
+      "total": 30,
+      "allManifestedSourcesMatchCurrent": true,
+      "sourceManifest": {
+        "mobile/app/track.tsx": "72011715427878d6c555e517344c1b4f888f65a08e85166c3bccc452355144f2",
+        "mobile/src/api.ts": "3ca78679a51a54a89f0266df0f3863c329b7a978d6109c08fc44cd1acd8d53cd",
+        "mobile/src/chat-api.ts": "7f33464c4ad0b5e67ad4c7608daa6d819981e5aa95f4d1e1a9d6c7cc77f1de89",
+        "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+        "lib/payment-refund-copy.ts": "91ab9f053e449fbff7e30001b3eb1ca3acaaaf9693c049214c76b52d596fb4bd",
+        "mobile/scripts/verify-tracking-browser.mjs": "1ea70c9e809fba3d6f906e30585232123b452f6bd0a9f512fac120aefe84c790"
+      }
+    },
+    {
+      "name": "nativeCheckout",
+      "reportPath": "docs/evidence/continuation-2026-10-25/native-checkout/final-report.json",
+      "reportSha256": "297576a3d837b7fcbf57209b8826bc5505aea38e6a2985adfcbbf2ace2639c54",
+      "passed": 52,
+      "total": 52,
+      "allManifestedSourcesMatchCurrent": true,
+      "sourceManifest": {
+        "mobile/app/checkout.tsx": "004dc0dd1b61f850d9ffc0c45a66fcfa6c9f41702763a7b77d81d70c6c0d0e4d",
+        "mobile/src/api.ts": "3ca78679a51a54a89f0266df0f3863c329b7a978d6109c08fc44cd1acd8d53cd",
+        "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+        "lib/checkout-url.ts": "ef0f0a01ef7dbf24f8f9fcf4fc070e378db514c4be4cd8eb47f3de316a22294c",
+        "mobile/scripts/verify-checkout-recovery.mjs": "3264605bb0f3571dfc340c52bffa6f11d2f7c544d2b73ad9c7c22ffd9b1191ab"
+      }
+    }
+  ],
+  "realHandsetAcceptance": false,
+  "realWalletOrFacilitatorAcceptance": false,
+  "hostedRoleAcceptance": false,
+  "liveFundsMovement": false
+}

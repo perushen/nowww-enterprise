@@ -1,0 +1,15 @@
+{
+  "atUtc": "2026-10-25T08:10:40.611215+00:00",
+  "sourceCommit": "a5b8d5f8b3161668c52f1dc5412d0d07121f2086",
+  "workflowRuns": [
+    {
+      "id": 40175537173,
+      "name": "CI",
+      "head_sha": "a5b8d5f8b3161668c52f1dc5412d0d07121f2086",
+      "head_branch": "codex/paid-pilot-experience",
+      "status": "in_progress",
+      "conclusion": null,
+      "html_url": "https://github.com/perushen/nowww-enterprise/actions/runs/40175537173"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "reviewedAtUtc": "2026-10-25T08:03:43.019669+00:00",
+  "baseCommit": "91449778d5d574558f64f4378b0da6ff2bc17392",
+  "scope": "Independent final diff review plus seven added PostgreSQL guard regressions; complete 24-case recovery suite rerun after migration43",
+  "result": "REVIEW_PASS_WITH_REMAINING_ACCEPTANCE_GATES",
+  "newP1Finding": {
+    "id": "legacy-confirmation-fence-bypass",
+    "status": "RESOLVED_AND_POSTGRES_VERIFIED",
+    "detail": "Migration42 protects request and audit rows but old app writers do not consult the new fence before Booking INSERT. An old deployment or app rollback can recreate the original trip after FENCED unless a database booking guard is added or writers are fully quiesced and rollback constrained.",
+    "resolution": "Additive migration43 uses transport_recovery_booking_fence BEFORE INSERT or identity-changing UPDATE on Booking. It acquires the exact original trip advisory lock and rejects closed owner-bound references, regardless of claimed booking type. Both real legacy-insert contention orders and identity bypass cases passed."
+  },
+  "reviewedCriteria": {
+    "webAndNativeClear": "Exact owner-scoped booking or matching definitive quote plus audit identifiers/date; server rejections and malformed/unknown/pending outcomes retain recovery markers. Account-current guards protect callbacks.",
+    "catalogueClear": "Rejected confirmation does not establish absence; markers retained and exact original booking ID enforced.",
+    "migrationShape": "Additive private tables/indexes/guards, no destructive existing column or enum change. Apply migrations 42 and 43 before enabling operator review. Preserve both migrations and guard data on app rollback; never drop fence tables/triggers or reopen resolved references. The SQL guard protects pre-change application writers; old UI still lacks the new review workflow.",
+    "ci": "New admin review browser script and artifact wired; PostgreSQL glob includes independent recovery tests."
+  },
+  "unresolvedGaps": [
+    "Catalogue confirmations without a booking still lack an equivalent durable operator resolution workflow; customers remain blocked pending investigation.",
+    "Native ride fare entry still requires GPS permission even when addresses were typed; manual denied-GPS alternative remains incomplete.",
+    "Authenticated hosted staging browser and real-device journeys remain unverified; environment publication and Chrome trust limitations remain external gates.",
+    "Provider settlement, real payments, refunds and paid pilot operations are not established by local tests."
+  ],
+  "sourceSha256": {
+    "components/ride/transport-request.tsx": "e7adb697e2ac48f44189aed40bec29575edb62a2db4010e58de63014f955658a",
+    "mobile/app/ride.tsx": "e80dcd79c7fcc3b872bee4032d2b4cd51a5b16cec2e9e122d38adea5b5933d3c",
+    "mobile/src/api.ts": "20069ea05757e2c024a677bdb21448fc4f435a15d95acdf1bcb1d0986c86b416",
+    "components/agent/commerce-basket.tsx": "70607b5bdaf671f345a2407297956ebb65a64fc8c03a38572285ceb9c986d7ec",
+    "app/order/page.tsx": "2b3c9c733a647d692e83a0141de594db3ccb4be711a2003cf7249f4dee5cb1e0",
+    "mobile/src/useNoah.ts": "7a65ea5d64517e62bbc7032451cfb830b75fc2e7c53b02e8e830df23b449bdd9",
+    "app/admin/transport-recovery/page.tsx": "56eab39670b17fa53184cffa63f0fd6f38fda348edb5e8db015163e9c717564c",
+    ".github/workflows/ci.yml": "3d53fcaab981326d83e11ce23f8c5f39b2fc897d48186bc301c29e67cf7885bb",
+    "lib/transport-recovery.ts": "40b742a1e940c0af28d6037646523fb318fc4e7f385f898e7c1fdfbf05129040",
+    "prisma/migrations/20261025_transport_recovery_resolution/migration.sql": "04a5ac9cca68024924f6fae2d22ba7dc2af118e2fa730a43e1ad85356f6ef3dd",
+    "prisma/migrations/20261025_transport_recovery_resolution_guard/migration.sql": "9fce0c924ba008ee5ab69604d3a65454c3cd6967829c71e4564fa0080bc54192",
+    "tests/integration/transport-resolution-independent.mts": "366062f1b50606463b24c07fbf345732748384fce608ab6ebc499be49a333b54"
+  },
+  "independentCurrentRun": {
+    "tests": 24,
+    "passed": 24,
+    "failed": 0,
+    "evidence": "postgres-with-guard.log",
+    "database": "nowww_web_20261031 (isolated loopback)"
+  },
+  "qaTestCorrection": "Typecheck exposed an invalid ORDER enum in one bypass fixture, which made a generic rejection assertion pass before SQL. The fixture now uses valid GROCERY. Every guard rejection checks SQLSTATE23514 and its exact database guard message; all24tests and tsc --noEmit passed after correction.",
+  "typecheck": {
+    "result": "PASS",
+    "command": "npm run typecheck",
+    "evidence": "typecheck.log"
+  }
+}

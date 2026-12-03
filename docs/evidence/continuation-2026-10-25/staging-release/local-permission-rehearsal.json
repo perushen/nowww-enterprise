@@ -1,0 +1,68 @@
+{
+  "startedAtUtc": "2026-10-25T00:14:43.399988+00:00",
+  "localOnly": true,
+  "host": "127.0.0.1",
+  "port": 5433,
+  "database": "nowww_stage_rehearsal_b1aa05dde893",
+  "role": "nowww_stage_rehearsal_b1aa05dde893",
+  "productionTouched": false,
+  "prismaMigrateExitCode": 0,
+  "migrationCount": 41,
+  "checksumsMatchCanonical": true,
+  "roleCapabilities": {
+    "rolsuper": false,
+    "rolcreatedb": false,
+    "rolcreaterole": false,
+    "rolbypassrls": false,
+    "rolcanlogin": true
+  },
+  "privateTables": [
+    {
+      "relname": "DocumentExpiryReview",
+      "relrowsecurity": true,
+      "owner": "nowww_stage_rehearsal_b1aa05dde893",
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "relname": "MerchantOperatingAudit",
+      "relrowsecurity": true,
+      "owner": "nowww_stage_rehearsal_b1aa05dde893",
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "relname": "OnboardingDocument",
+      "relrowsecurity": true,
+      "owner": "nowww_stage_rehearsal_b1aa05dde893",
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "relname": "ServiceIntakeControl",
+      "relrowsecurity": true,
+      "owner": "nowww_stage_rehearsal_b1aa05dde893",
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "relname": "ServiceIntakeDecision",
+      "relrowsecurity": true,
+      "owner": "nowww_stage_rehearsal_b1aa05dde893",
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "relname": "X402Attempt",
+      "relrowsecurity": true,
+      "owner": "nowww_stage_rehearsal_b1aa05dde893",
+      "anon_select": false,
+      "authenticated_select": false
+    }
+  ],
+  "privateOwnerReadWorks": true,
+  "canonicalSupabasePolicyVerifierExitCode": 0,
+  "result": "PASS",
+  "ownedResourcesRemoved": true,
+  "finishedAtUtc": "2026-10-25T00:14:45.455977+00:00"
+}

@@ -1,0 +1,1495 @@
+(node:73615) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> nowww-enterprise@0.1.0 test:integration
+> node --import tsx --test --test-concurrency=1 tests/integration/*.mts
+
+(node:73644) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:73653) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:73653) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: actual disposable PostgreSQL denies all Prisma app tables to unprivileged API-like roles and any installed anon/authenticated grants
+ok 1 - actual disposable PostgreSQL denies all Prisma app tables to unprivileged API-like roles and any installed anon/authenticated grants
+  ---
+  duration_ms: 153.69348
+  type: 'test'
+  ...
+# (node:73706) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:73706) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:73706) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# Subtest: PostgreSQL concurrent retries commit one message, redaction audit, inbox and outbox
+ok 2 - PostgreSQL concurrent retries commit one message, redaction audit, inbox and outbox
+  ---
+  duration_ms: 579.111955
+  type: 'test'
+  ...
+# Subtest: PostgreSQL outbox constraint failure rolls back the message, audit, inbox and ordering
+ok 3 - PostgreSQL outbox constraint failure rolls back the message, audit, inbox and ordering
+  ---
+  duration_ms: 236.239458
+  type: 'test'
+  ...
+# Subtest: PostgreSQL send waits for reassignment, then denies the revoked General and protects absence history
+ok 4 - PostgreSQL send waits for reassignment, then denies the revoked General and protects absence history
+  ---
+  duration_ms: 304.042377
+  type: 'test'
+  ...
+# [chat.report] PrismaClientKnownRequestError
+# Subtest: actual chat report handler rolls back case, flag, audit and inbox when PostgreSQL outbox insert fails
+ok 5 - actual chat report handler rolls back case, flag, audit and inbox when PostgreSQL outbox insert fails
+  ---
+  duration_ms: 126.079849
+  type: 'test'
+  ...
+# Subtest: replacement General cannot quote a message from before joining into a support report
+ok 6 - replacement General cannot quote a message from before joining into a support report
+  ---
+  duration_ms: 186.324838
+  type: 'test'
+  ...
+# (node:73893) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:73893) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: checkout rechecks merchant service eligibility inside commit with finite stock
+ok 7 - checkout rechecks merchant service eligibility inside commit with finite stock
+  ---
+  duration_ms: 393.934911
+  type: 'test'
+  ...
+# Subtest: checkout rechecks merchant service eligibility inside commit with merchant-managed stock
+ok 8 - checkout rechecks merchant service eligibility inside commit with merchant-managed stock
+  ---
+  duration_ms: 30.245621
+  type: 'test'
+  ...
+# Subtest: checkout rejects a SKU moved into a different service category after signed-quote preflight
+ok 9 - checkout rejects a SKU moved into a different service category after signed-quote preflight
+  ---
+  duration_ms: 107.656899
+  type: 'test'
+  ...
+# (node:73980) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:73980) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: of many responders pressing Accept at once, exactly one gets the case
+ok 10 - of many responders pressing Accept at once, exactly one gets the case
+  ---
+  duration_ms: 491.647148
+  type: 'test'
+  ...
+# Subtest: an unverified customer is refused on the server, and told the official numbers
+ok 11 - an unverified customer is refused on the server, and told the official numbers
+  ---
+  duration_ms: 22.69034
+  type: 'test'
+  ...
+# Subtest: a request at a price the customer did not see is refused
+ok 12 - a request at a price the customer did not see is refused
+  ---
+  duration_ms: 24.008734
+  type: 'test'
+  ...
+# Subtest: one open request at a time
+ok 13 - one open request at a time
+  ---
+  duration_ms: 67.78678
+  type: 'test'
+  ...
+# Subtest: a responder cannot take a case outside their area, and cannot see it in their queue
+ok 14 - a responder cannot take a case outside their area, and cannot see it in their queue
+  ---
+  duration_ms: 51.492893
+  type: 'test'
+  ...
+# Subtest: before accepting, a queue shows the area; after, only the accepting organisation sees the pin, and every look is logged
+ok 15 - before accepting, a queue shows the area; after, only the accepting organisation sees the pin, and every look is logged
+  ---
+  duration_ms: 79.167551
+  type: 'test'
+  ...
+# Subtest: the customer's status only says help is coming once a responder has acted, and someone else's case does not exist
+ok 16 - the customer's status only says help is coming once a responder has acted, and someone else's case does not exist
+  ---
+  duration_ms: 107.205859
+  type: 'test'
+  ...
+# Subtest: a customer can call off a false alarm, and a responder cannot then take it
+ok 17 - a customer can call off a false alarm, and a responder cannot then take it
+  ---
+  duration_ms: 22.041289
+  type: 'test'
+  ...
+# Subtest: a suspended organisation's members lose the queue at once
+ok 18 - a suspended organisation's members lose the queue at once
+  ---
+  duration_ms: 29.278276
+  type: 'test'
+  ...
+# Subtest: an identity is confirmed only after both documents were uploaded and opened
+ok 19 - an identity is confirmed only after both documents were uploaded and opened
+  ---
+  duration_ms: 31.182047
+  type: 'test'
+  ...
+# Subtest: an organisation cannot be created without a fee for every service, or security without PSIRA
+ok 20 - an organisation cannot be created without a fee for every service, or security without PSIRA
+  ---
+  duration_ms: 11.201094
+  type: 'test'
+  ...
+# Subtest: a driver's account cannot answer cases, and nobody answers for two organisations
+ok 21 - a driver's account cannot answer cases, and nobody answers for two organisations
+  ---
+  duration_ms: 22.628775
+  type: 'test'
+  ...
+# Subtest: an operator can end a stuck case with a reason on the timeline, but not cancel one already arrived at
+ok 22 - an operator can end a stuck case with a reason on the timeline, but not cancel one already arrived at
+  ---
+  duration_ms: 62.785296
+  type: 'test'
+  ...
+# Subtest: calls: nobody to call before acceptance, never to a customer who said it is unsafe, never by a stranger, and no number on the timeline
+ok 23 - calls: nobody to call before acceptance, never to a customer who said it is unsafe, never by a stranger, and no number on the timeline
+  ---
+  duration_ms: 115.265189
+  type: 'test'
+  ...
+# (node:74111) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74111) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: actual address-search handler needs auth, validates before I/O, bounds provider data and uses shared PostgreSQL rate limiting
+ok 24 - actual address-search handler needs auth, validates before I/O, bounds provider data and uses shared PostgreSQL rate limiting
+  ---
+  duration_ms: 369.566265
+  type: 'test'
+  ...
+# Subtest: actual tracking handler suppresses future, poor-accuracy and configured-stale ETA, retains honest last-known coordinates and degrades on provider failure
+ok 25 - actual tracking handler suppresses future, poor-accuracy and configured-stale ETA, retains honest last-known coordinates and degrades on provider failure
+  ---
+  duration_ms: 182.265502
+  type: 'test'
+  ...
+# Subtest: actual cancellation preview is private, fee-zero, state-aware and read-only without refund/provider actions
+ok 26 - actual cancellation preview is private, fee-zero, state-aware and read-only without refund/provider actions
+  ---
+  duration_ms: 199.972614
+  type: 'test'
+  ...
+# (node:74215) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74215) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: real PostgreSQL sync is idempotent, preserves published menu and withdraws only demo rows
+ok 27 - real PostgreSQL sync is idempotent, preserves published menu and withdraws only demo rows
+  ---
+  duration_ms: 675.963773
+  type: 'test'
+  ...
+# Subtest: confirmed price on either target rolls back the complete two-store update
+ok 28 - confirmed price on either target rolls back the complete two-store update
+  ---
+  duration_ms: 231.735994
+  type: 'test'
+  ...
+# (node:74346) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74346) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:03.640Z","requestId":"14a369c3-e5cd-4baf-aa61-62a90be8b315","route":"/api/admin/approvals/documents","method":"POST","status":401,"ms":7}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:03.718Z","requestId":"e512c603-721b-4898-a38f-9b94ebc71a41","route":"/api/admin/approvals/documents","method":"POST","status":404,"ms":77}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:03.736Z","requestId":"828d08e4-fb66-4f59-a4d6-034c0f08e90b","route":"/api/admin/approvals/documents","method":"POST","status":400,"ms":17}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:03.748Z","requestId":"e2ee5f5d-2c43-4927-99b2-1698c49e6ffc","route":"/api/admin/approvals/documents","method":"POST","status":400,"ms":12}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:03.858Z","requestId":"d1fb359a-e688-495e-beeb-c77db600e6bd","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":109}
+# Subtest: PostgreSQL operator review is exact-owner, role-scoped, versioned and reasoned
+ok 29 - PostgreSQL operator review is exact-owner, role-scoped, versioned and reasoned
+  ---
+  duration_ms: 392.103291
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:04.000Z","requestId":"79cce781-c304-475d-896b-de3f06f349f7","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":48}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:04.005Z","requestId":"71bbbedd-6ebd-421e-a9cb-3ce4ab24db9c","route":"/api/admin/approvals/documents","method":"POST","status":409,"ms":53}
+# Subtest: PostgreSQL concurrent stale operator reviews commit exactly one version and one audit
+ok 30 - PostgreSQL concurrent stale operator reviews commit exactly one version and one audit
+  ---
+  duration_ms: 125.195439
+  type: 'test'
+  ...
+# {"level":"error","event":"request_failed","at":"2026-10-25T01:02:04.090Z","requestId":"7815d5b5-5181-4ba6-aa06-ac1ffc246da5","route":"/api/admin/approvals/documents","method":"POST","status":500,"ms":42,"reason":"Injected isolated document expiry audit failure"}
+# Subtest: PostgreSQL audit persistence failure rolls back the operator decision and version
+ok 31 - PostgreSQL audit persistence failure rolls back the operator decision and version
+  ---
+  duration_ms: 86.980992
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:04.147Z","requestId":"f50dccc8-3e50-471d-ba3b-bca23f607c31","route":"/api/admin/approvals/documents","method":"GET","status":200,"ms":25}
+# Subtest: PostgreSQL signing a document link does not verify its expiry
+ok 32 - PostgreSQL signing a document link does not verify its expiry
+  ---
+  duration_ms: 56.321636
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:04.215Z","requestId":"200c10c0-ae95-4c15-a0e6-45bd6e084fc5","route":"/api/onboarding/documents","method":"POST","status":201,"ms":31}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:04.232Z","requestId":"1bf78951-8443-4ffc-9e03-0d0b359593ca","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":13}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:04.238Z","requestId":"1156c961-4312-4fbd-9de0-a8cab6f7573c","route":"/api/onboarding/documents","method":"POST","status":200,"ms":5}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:04.257Z","requestId":"1a9100be-5cfc-4b19-a8d1-55c8831bc25b","route":"/api/onboarding/documents","method":"POST","status":201,"ms":18}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:04.261Z","requestId":"f9a98b67-08a4-4bb7-8f8a-cdbd502f7dde","route":"/api/onboarding/documents","method":"GET","status":200,"ms":3}
+# Subtest: PostgreSQL upload cannot self-verify and replay cannot overwrite reviewed expiry metadata
+ok 33 - PostgreSQL upload cannot self-verify and replay cannot overwrite reviewed expiry metadata
+  ---
+  duration_ms: 108.960231
+  type: 'test'
+  ...
+# (node:74346) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# Subtest: PostgreSQL strict unknown blocks online and claim; legacy state stays explicit rather than CURRENT
+ok 34 - PostgreSQL strict unknown blocks online and claim; legacy state stays explicit rather than CURRENT
+  ---
+  duration_ms: 257.989243
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:04.613Z","requestId":"cbd56d3b-2cb0-4a68-a901-70610ab2f1b3","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":38}
+# Subtest: PostgreSQL acceptance waits for a concurrent adverse review then rejects without assigning
+ok 35 - PostgreSQL acceptance waits for a concurrent adverse review then rejects without assigning
+  ---
+  duration_ms: 99.909199
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:04.690Z","requestId":"d2700554-387e-45a0-b0a1-717024e32088","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":47}
+# Subtest: PostgreSQL online waits for a concurrent adverse review and rereads canonical expiry
+ok 36 - PostgreSQL online waits for a concurrent adverse review and rereads canonical expiry
+  ---
+  duration_ms: 79.027087
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:04.841Z","requestId":"c0efd5cc-3aa6-48d7-a7d2-b8d14160316d","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":23}
+# Subtest: PostgreSQL expiry during an active ride preserves its stages and earnings but finishes offline
+ok 37 - PostgreSQL expiry during an active ride preserves its stages and earnings but finishes offline
+  ---
+  duration_ms: 269.386993
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:05.039Z","requestId":"33910893-d4fa-40ab-9953-0e092dd47420","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":32}
+# Subtest: PostgreSQL operator approval and reinstatement cannot override a known required expiry
+ok 38 - PostgreSQL operator approval and reinstatement cannot override a known required expiry
+  ---
+  duration_ms: 129.313676
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:05.159Z","requestId":"d60881c8-6177-4202-baa3-0587e04ef638","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":32}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:05.234Z","requestId":"4d0c7223-5a05-4894-9963-dc4540d97668","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":27}
+# Subtest: PostgreSQL approval and reinstatement wait for an adverse review then reject the canonical expiry
+ok 39 - PostgreSQL approval and reinstatement wait for an adverse review then reject the canonical expiry
+  ---
+  duration_ms: 144.830999
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:05.305Z","requestId":"610c5915-41b0-441e-9f3e-e85f40e93a0c","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":16}
+# Subtest: PostgreSQL expiry alerts are durable, private and idempotent across repeated sweeps
+ok 40 - PostgreSQL expiry alerts are durable, private and idempotent across repeated sweeps
+  ---
+  duration_ms: 152.187274
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:05.477Z","requestId":"6bc00fbe-30e9-49b5-829b-9ea6c4cbe54d","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":37}
+# Subtest: PostgreSQL expiry outbox failure rolls back notification and cursor and the next sweep repairs both
+ok 41 - PostgreSQL expiry outbox failure rolls back notification and cursor and the next sweep repairs both
+  ---
+  duration_ms: 118.875096
+  type: 'test'
+  ...
+# Subtest: PostgreSQL bounded expiry sweeps rotate beyond fifty approved drivers without starvation
+ok 42 - PostgreSQL bounded expiry sweeps rotate beyond fifty approved drivers without starvation
+  ---
+  duration_ms: 497.189919
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:06.076Z","requestId":"52c71324-1907-4ef4-b124-c611eab8f3b3","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":38}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:06.088Z","requestId":"b2206544-7cdb-4e1a-bb39-a9300d6fce21","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":10}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:06.099Z","requestId":"2e03da83-a942-4256-a2c5-a79979f0a3fa","route":"/api/admin/approvals/documents","method":"POST","status":200,"ms":9}
+# Subtest: PostgreSQL a newer explicit renewal review suppresses obsolete expired-document alerts
+ok 43 - PostgreSQL a newer explicit renewal review suppresses obsolete expired-document alerts
+  ---
+  duration_ms: 94.874799
+  type: 'test'
+  ...
+# Subtest: PostgreSQL a targeted approval link reaches a General beyond the first hundred without leaking private documents
+ok 44 - PostgreSQL a targeted approval link reaches a General beyond the first hundred without leaking private documents
+  ---
+  duration_ms: 110.92844
+  type: 'test'
+  ...
+# (node:74540) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74540) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: PostgreSQL authenticated re-onboarding cannot change car, category or profile during any active assignment even when ONLINE
+ok 45 - PostgreSQL authenticated re-onboarding cannot change car, category or profile during any active assignment even when ONLINE
+  ---
+  duration_ms: 257.326886
+  type: 'test'
+  ...
+# (node:74540) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# [chat.open] CUSTOMER_DRIVER cmvn4hnx80003ikpgpc6dy438 PrismaClientKnownRequestError P2002 
+# Invalid `db.conversation.create()` invocation in
+# /workspace/nowww-noah-concierge/lib/chat.ts:312:[number] }
+#   310 // The booking lock serializes all openers for this booking, including two
+#   311 // first requests, so a uniqueness violation cannot poison the transaction.
+# → 312 return db.conversation…
+# Subtest: PostgreSQL registration waits for a concurrent claim, then rolls back the attempted car and profile change
+ok 46 - PostgreSQL registration waits for a concurrent claim, then rolls back the attempted car and profile change
+  ---
+  duration_ms: 1200.09409
+  type: 'test'
+  ...
+# Subtest: PostgreSQL a new application remains offline and submitted, while an idle changed approved car returns to review
+ok 47 - PostgreSQL a new application remains offline and submitted, while an idle changed approved car returns to review
+  ---
+  duration_ms: 42.168166
+  type: 'test'
+  ...
+# (node:74558) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74558) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: actual PostgreSQL SKU lock wait cannot authorize a substitution after its review deadline
+ok 48 - actual PostgreSQL SKU lock wait cannot authorize a substitution after its review deadline
+  ---
+  duration_ms: 1316.992782
+  type: 'test'
+  ...
+# Subtest: confirmed omitted goods after an approved replacement restore the replacement SKU once without restocking the original again
+ok 49 - confirmed omitted goods after an approved replacement restore the replacement SKU once without restocking the original again
+  ---
+  duration_ms: 116.160571
+  type: 'test'
+  ...
+# (node:74573) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74573) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.445Z","requestId":"9f078274-c698-406f-a04e-1dd005332395","route":"/api/agent/quote","method":"POST","status":200,"ms":43}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.446Z","requestId":"d766a5d1-2daf-4d2a-af11-a60ab831a3ed","route":"/api/agent/quote","method":"POST","status":200,"ms":45}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.507Z","requestId":"8bc08ac9-c039-45bd-9f87-925d96e01926","route":"/api/agent/confirm","method":"POST","status":200,"ms":60}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:11.532Z","requestId":"ff1777ab-f23a-42f6-b6dd-f56285ba44e7","route":"/api/agent/confirm","method":"POST","status":409,"ms":85}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.552Z","requestId":"f00f5093-c3f2-470b-9866-03ea0d1a5b1d","route":"/api/agent/confirm","method":"POST","status":200,"ms":13}
+# Subtest: actual finite SKU checkouts compete for the last unit without oversell or duplicate reservations
+ok 50 - actual finite SKU checkouts compete for the last unit without oversell or duplicate reservations
+  ---
+  duration_ms: 389.256978
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.621Z","requestId":"4b8f9828-2719-4515-af45-0636029da53d","route":"/api/agent/quote","method":"POST","status":200,"ms":9}
+# {"level":"error","event":"agent_confirm_failed","at":"2026-10-25T01:02:11.650Z","requestId":"364287d3-30e7-44c2-ac9e-5e05c92649ce","route":"/api/agent/confirm","reason":"Injected inventory orderLine rollback"}
+# {"level":"error","event":"request","at":"2026-10-25T01:02:11.651Z","requestId":"364287d3-30e7-44c2-ac9e-5e05c92649ce","route":"/api/agent/confirm","method":"POST","status":503,"ms":30}
+# {"level":"error","event":"agent_confirm_failed","at":"2026-10-25T01:02:11.702Z","requestId":"d127e25e-8247-489b-9288-a4dd9c5bb821","route":"/api/agent/confirm","reason":"Injected inventory bookingEvent rollback"}
+# {"level":"error","event":"request","at":"2026-10-25T01:02:11.703Z","requestId":"d127e25e-8247-489b-9288-a4dd9c5bb821","route":"/api/agent/confirm","method":"POST","status":503,"ms":47}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.824Z","requestId":"be652fdf-7a8f-4372-b7db-19a8b3ba2430","route":"/api/agent/confirm","method":"POST","status":200,"ms":117}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.828Z","requestId":"38355aa6-ce87-4f51-b7e6-12e473d67d3d","route":"/api/agent/confirm","method":"POST","status":200,"ms":121}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.831Z","requestId":"da9645bd-2b86-4cbd-9ef6-d5addfdcd78d","route":"/api/agent/confirm","method":"POST","status":200,"ms":124}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.834Z","requestId":"d4b76d42-40ca-4c40-b59d-cc2a2a4b74b3","route":"/api/agent/confirm","method":"POST","status":200,"ms":127}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.836Z","requestId":"24fe9a67-b5e2-451d-9c8f-a9c2a07a78d8","route":"/api/agent/confirm","method":"POST","status":200,"ms":129}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.839Z","requestId":"0ed39d4c-1f36-404c-a608-8e06f4587ee8","route":"/api/agent/confirm","method":"POST","status":200,"ms":132}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.842Z","requestId":"f3c67e92-4ad1-471f-a5b7-6bd23f7cda88","route":"/api/agent/confirm","method":"POST","status":200,"ms":135}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.845Z","requestId":"042367f7-7e63-40d4-97da-8e4b1e67582f","route":"/api/agent/confirm","method":"POST","status":200,"ms":137}
+# Subtest: a snapshot or required creation-audit failure rolls back booking, stock, reservation and history
+ok 51 - a snapshot or required creation-audit failure rolls back booking, stock, reservation and history
+  ---
+  duration_ms: 275.395668
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.896Z","requestId":"fc0740b9-85c2-4e2a-ad44-dee893c4a673","route":"/api/agent/quote","method":"POST","status":200,"ms":8}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:11.932Z","requestId":"22937720-3d81-4ac0-b647-da195b48ec66","route":"/api/agent/confirm","method":"POST","status":200,"ms":36}
+# Subtest: expired pending checkout releases once atomically; late payment stays cancelled and held solely for return
+ok 52 - expired pending checkout releases once atomically; late payment stays cancelled and held solely for return
+  ---
+  duration_ms: 210.73299
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:12.104Z","requestId":"feaef030-6b28-460d-ad17-fbef6dea553c","route":"/api/agent/quote","method":"POST","status":200,"ms":8}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:12.142Z","requestId":"7eea7ab3-b676-4595-8f65-d7c8df2729a1","route":"/api/agent/confirm","method":"POST","status":200,"ms":38}
+# (node:74573) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# {"level":"info","event":"request","at":"2026-10-25T01:02:12.361Z","requestId":"089b6d65-d68e-4d95-9b28-aff3ac4b79d6","route":"/api/agent/quote","method":"POST","status":200,"ms":15}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:12.395Z","requestId":"0c27dc8b-b71a-4ebe-95a0-2d97e53b17cb","route":"/api/agent/confirm","method":"POST","status":200,"ms":34}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:12.505Z","requestId":"b6920038-24ce-403d-a9b6-859358bf16fe","route":"/api/agent/collected","method":"POST","status":409,"ms":5}
+# Subtest: payment commits finite holds, pre-handover merchant rejection restores them, completed goods never auto-restock
+ok 53 - payment commits finite holds, pre-handover merchant rejection restores them, completed goods never auto-restock
+  ---
+  duration_ms: 491.597658
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:12.619Z","requestId":"527868c4-dc7c-4b60-add4-961318b19dea","route":"/api/agent/quote","method":"POST","status":200,"ms":9}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:12.666Z","requestId":"bbad71b4-bb8f-43f5-8101-8796d91701e1","route":"/api/agent/confirm","method":"POST","status":200,"ms":47}
+# Subtest: merchant-managed availability remains explicitly unknown and stock/variant updates stay tenant-scoped
+ok 54 - merchant-managed availability remains explicitly unknown and stock/variant updates stay tenant-scoped
+  ---
+  duration_ms: 87.010318
+  type: 'test'
+  ...
+# (node:74626) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74626) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: concurrent settlement, completion, and refund retries retain one balanced set of entries
+ok 55 - concurrent settlement, completion, and refund retries retain one balanced set of entries
+  ---
+  duration_ms: 585.47469
+  type: 'test'
+  ...
+# Subtest: Postgres rolls back booking and ledger writes together on a failed transaction
+ok 56 - Postgres rolls back booking and ledger writes together on a failed transaction
+  ---
+  duration_ms: 21.258111
+  type: 'test'
+  ...
+# (node:74649) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74649) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: live merchant quotes reject missing, unapproved and outside coverage before routing or persistence
+ok 57 - live merchant quotes reject missing, unapproved and outside coverage before routing or persistence
+  ---
+  duration_ms: 272.202685
+  type: 'test'
+  ...
+# Subtest: collection quote and confirmation remain available without transport coverage
+ok 58 - collection quote and confirmation remain available without transport coverage
+  ---
+  duration_ms: 94.769499
+  type: 'test'
+  ...
+# Subtest: food collection quotes and legacy DELIVERY collections never require GPS, coverage or General dispatch
+ok 59 - food collection quotes and legacy DELIVERY collections never require GPS, coverage or General dispatch
+  ---
+  duration_ms: 115.415002
+  type: 'test'
+  ...
+# Subtest: signed live delivery is rechecked when coverage changes before confirmation
+ok 60 - signed live delivery is rechecked when coverage changes before confirmation
+  ---
+  duration_ms: 64.716174
+  type: 'test'
+  ...
+# Subtest: locked confirmation rolls back booking, stock and lines if coverage changes during persistence
+ok 61 - locked confirmation rolls back booking, stock and lines if coverage changes during persistence
+  ---
+  duration_ms: 130.057604
+  type: 'test'
+  ...
+# Subtest: merchant confirmation requires an eligible General inside the approved zone
+ok 62 - merchant confirmation requires an eligible General inside the approved zone
+  ---
+  duration_ms: 52.935688
+  type: 'test'
+  ...
+# Subtest: locked confirmation rereads a merchant pickup moved after the initial lookup
+ok 63 - locked confirmation rereads a merchant pickup moved after the initial lookup
+  ---
+  duration_ms: 125.581638
+  type: 'test'
+  ...
+# Subtest: a merchant pin edit waits for the validated delivery confirmation to commit
+ok 64 - a merchant pin edit waits for the validated delivery confirmation to commit
+  ---
+  duration_ms: 140.927042
+  type: 'test'
+  ...
+# Subtest: GROCERY delivery outside coverage cannot be offered, listed or accepted; paid obligation remains visible
+ok 65 - GROCERY delivery outside coverage cannot be offered, listed or accepted; paid obligation remains visible
+  ---
+  duration_ms: 109.964349
+  type: 'test'
+  ...
+# Subtest: BEAUTY delivery outside coverage cannot be offered, listed or accepted; paid obligation remains visible
+ok 66 - BEAUTY delivery outside coverage cannot be offered, listed or accepted; paid obligation remains visible
+  ---
+  duration_ms: 112.97257
+  type: 'test'
+  ...
+# Subtest: FASHION delivery outside coverage cannot be offered, listed or accepted; paid obligation remains visible
+ok 67 - FASHION delivery outside coverage cannot be offered, listed or accepted; paid obligation remains visible
+  ---
+  duration_ms: 52.237813
+  type: 'test'
+  ...
+# Subtest: out-of-area General cannot receive or claim an otherwise covered merchant delivery
+ok 68 - out-of-area General cannot receive or claim an otherwise covered merchant delivery
+  ---
+  duration_ms: 74.077639
+  type: 'test'
+  ...
+# Subtest: locked merchant delivery claim rechecks coverage and rolls back assignment and General BUSY state
+ok 69 - locked merchant delivery claim rechecks coverage and rolls back assignment and General BUSY state
+  ---
+  duration_ms: 77.293897
+  type: 'test'
+  ...
+# (node:74649) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# Subtest: covered live merchant delivery succeeds and a subsequent zone closure preserves the assigned journey
+ok 70 - covered live merchant delivery succeeds and a subsequent zone closure preserves the assigned journey
+  ---
+  duration_ms: 289.669667
+  type: 'test'
+  ...
+# Subtest: explicit test-mode merchant delivery retains its declared rehearsal boundary
+ok 71 - explicit test-mode merchant delivery retains its declared rehearsal boundary
+  ---
+  duration_ms: 99.062919
+  type: 'test'
+  ...
+# (node:74665) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74665) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# {"level":"info","event":"request","at":"2026-10-25T01:02:18.902Z","requestId":"a2af541a-13f5-484f-9138-c9b4a1a645a4","route":"/api/agent/quote","method":"POST","status":200,"ms":93}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:18.986Z","requestId":"a51939e9-2aec-4489-a2b0-39f8332e59c2","route":"/api/agent/confirm","method":"POST","status":200,"ms":79}
+# (node:74665) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:19.574Z","requestId":"2306ac95-b757-4fb8-a5a5-bddd7bc40949","route":"/api/agent/collected","method":"POST","status":404,"ms":28}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:19.586Z","requestId":"308e46dd-7939-49c8-ae72-94aa7b5e2e3a","route":"/api/agent/collected","method":"POST","status":409,"ms":11}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:19.699Z","requestId":"bd15fe6e-43ec-4c6c-9837-e91474e6b5da","route":"/api/agent/collected","method":"POST","status":200,"ms":12}
+# Subtest: actual collection quote/payment/merchant/receipt handlers preserve snapshots and never dispatch a driver
+ok 72 - actual collection quote/payment/merchant/receipt handlers preserve snapshots and never dispatch a driver
+  ---
+  duration_ms: 1221.186204
+  type: 'test'
+  ...
+# Subtest: collection completion rolls back the handover, audit and settlement when required audit or outbox fails
+ok 73 - collection completion rolls back the handover, audit and settlement when required audit or outbox fails
+  ---
+  duration_ms: 164.739088
+  type: 'test'
+  ...
+# Subtest: paid delivery waits for merchant readiness then uses distinct pickup and delivery verification
+ok 74 - paid delivery waits for merchant readiness then uses distinct pickup and delivery verification
+  ---
+  duration_ms: 764.254948
+  type: 'test'
+  ...
+# Subtest: reasoned merchant rejection is atomic, retry-safe and never claims an unverified refund
+ok 75 - reasoned merchant rejection is atomic, retry-safe and never claims an unverified refund
+  ---
+  duration_ms: 305.127749
+  type: 'test'
+  ...
+# Subtest: merchant timeout is visible and escalated once without deciding cancellation or inventing refund success
+ok 76 - merchant timeout is visible and escalated once without deciding cancellation or inventing refund success
+  ---
+  duration_ms: 141.468683
+  type: 'test'
+  ...
+# Subtest: merchant readiness and its audit/outbox roll back together before dispatch opens
+ok 77 - merchant readiness and its audit/outbox roll back together before dispatch opens
+  ---
+  duration_ms: 132.151928
+  type: 'test'
+  ...
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:21.425Z","requestId":"756efc2e-6bd6-436d-b47e-84be9a9843f9","route":"/api/agent/collected","method":"POST","status":409,"ms":7}
+# Subtest: approved merchant may reject a preparing collection, while proposals and suspended accounts cannot act
+ok 78 - approved merchant may reject a preparing collection, while proposals and suspended accounts cannot act
+  ---
+  duration_ms: 201.221617
+  type: 'test'
+  ...
+# Subtest: collection wrong-attempt budget and expired code fail closed until customer renewal, with no driver assignment
+ok 79 - collection wrong-attempt budget and expired code fail closed until customer renewal, with no driver assignment
+  ---
+  duration_ms: 241.284986
+  type: 'test'
+  ...
+# (node:74761) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74761) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: two independently reviewed quotes race for capacity one: one booking, line and stock reservation commit
+ok 80 - two independently reviewed quotes race for capacity one: one booking, line and stock reservation commit
+  ---
+  duration_ms: 349.069792
+  type: 'test'
+  ...
+# Subtest: duplicate confirmations recover the exact original obligation while full, paused and after hours
+ok 81 - duplicate confirmations recover the exact original obligation while full, paused and after hours
+  ---
+  duration_ms: 77.911454
+  type: 'test'
+  ...
+# Subtest: pause committed after quote preflight blocks the new commitment atomically
+ok 82 - pause committed after quote preflight blocks the new commitment atomically
+  ---
+  duration_ms: 41.093658
+  type: 'test'
+  ...
+# Subtest: a changed approved amount limit is rechecked after preflight under the merchant lock
+ok 83 - a changed approved amount limit is rechecked after preflight under the merchant lock
+  ---
+  duration_ms: 34.876299
+  type: 'test'
+  ...
+# Subtest: merchant owner rebinding while confirmation waits cannot use an unlocked replacement owner
+ok 84 - merchant owner rebinding while confirmation waits cannot use an unlocked replacement owner
+  ---
+  duration_ms: 40.014208
+  type: 'test'
+  ...
+# Subtest: capacity counts the full cohort, unpaid and refunded nonterminal orders, with terminal release
+ok 85 - capacity counts the full cohort, unpaid and refunded nonterminal orders, with terminal release
+  ---
+  duration_ms: 172.030623
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:23.465Z","requestId":"dfe61056-8d6b-4387-b6d6-cb8451ab9f0d","route":"/api/bookings/[id]/cancel","method":"POST","status":200,"ms":72}
+# Subtest: the total limit is inclusive and authorized customer cancellation releases admission capacity
+ok 86 - the total limit is inclusive and authorized customer cancellation releases admission capacity
+  ---
+  duration_ms: 142.413901
+  type: 'test'
+  ...
+# Subtest: South African local midnight, weekend schedules and explicit public-holiday overrides are authoritative
+ok 87 - South African local midnight, weekend schedules and explicit public-holiday overrides are authoritative
+  ---
+  duration_ms: 26.911168
+  type: 'test'
+  ...
+# Subtest: merchant settings cannot select another tenant, approve policy or bypass reason/version checks
+ok 88 - merchant settings cannot select another tenant, approve policy or bypass reason/version checks
+  ---
+  duration_ms: 31.580263
+  type: 'test'
+  ...
+# Subtest: concurrent reasoned operator decisions use CAS: one revision and one private audit
+ok 89 - concurrent reasoned operator decisions use CAS: one revision and one private audit
+  ---
+  duration_ms: 43.167682
+  type: 'test'
+  ...
+# Subtest: an audit persistence failure rolls settings and revision back in the same transaction
+ok 90 - an audit persistence failure rolls settings and revision back in the same transaction
+  ---
+  duration_ms: 45.133416
+  type: 'test'
+  ...
+# Subtest: overlapping intervals and impossible local override dates cannot enter approved settings
+ok 91 - overlapping intervals and impossible local override dates cannot enter approved settings
+  ---
+  duration_ms: 30.582245
+  type: 'test'
+  ...
+# (node:74761) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# Subtest: a paused merchant can prepare, verify and complete its already paid collection, releasing capacity
+ok 92 - a paused merchant can prepare, verify and complete its already paid collection, releasing capacity
+  ---
+  duration_ms: 249.874269
+  type: 'test'
+  ...
+# Subtest: operating audit denies direct browser grants and remains protected by RLS after accidental CRUD grants
+ok 93 - operating audit denies direct browser grants and remains protected by RLS after accidental CRUD grants
+  ---
+  duration_ms: 24.463193
+  type: 'test'
+  ...
+# Subtest: targeted operator history is tenant-scoped and absent from merchant and bulk summaries
+ok 94 - targeted operator history is tenant-scoped and absent from merchant and bulk summaries
+  ---
+  duration_ms: 67.009131
+  type: 'test'
+  ...
+# Subtest: merchant pause and resume are audited for its own branch and cannot approve a closed policy
+ok 95 - merchant pause and resume are audited for its own branch and cannot approve a closed policy
+  ---
+  duration_ms: 35.474612
+  type: 'test'
+  ...
+# (node:74778) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74778) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: PostgreSQL merchant acceptance observes committed-field shapes and every fixture rolls back
+ok 96 - PostgreSQL merchant acceptance observes committed-field shapes and every fixture rolls back
+  ---
+  duration_ms: 316.348857
+  type: 'test'
+  ...
+# (node:74793) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74793) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: PostgreSQL resolves each hashed proposal in the thread JSON array without exposing its history or identity
+ok 97 - PostgreSQL resolves each hashed proposal in the thread JSON array without exposing its history or identity
+  ---
+  duration_ms: 239.877278
+  type: 'test'
+  ...
+# (node:74807) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74807) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: real PostgreSQL: twelve exact confirmations create one case/message/audit and HTTP recovery remains owner-scoped
+ok 98 - real PostgreSQL: twelve exact confirmations create one case/message/audit and HTTP recovery remains owner-scoped
+  ---
+  duration_ms: 430.733521
+  type: 'test'
+  ...
+# Subtest: real PostgreSQL: a required booking-audit failure rolls back case and message; the same action can recover
+ok 99 - real PostgreSQL: a required booking-audit failure rolls back case and message; the same action can recover
+  ---
+  duration_ms: 72.428259
+  type: 'test'
+  ...
+# (node:74831) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74831) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: private onboarding documents deny browser grants, retain RLS defence, and remain writable by the privileged server
+ok 100 - private onboarding documents deny browser grants, retain RLS defence, and remain writable by the privileged server
+  ---
+  duration_ms: 30.741726
+  type: 'test'
+  ...
+# (node:74845) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74845) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: PostgreSQL operational dispatch advances an eligible job beyond 60 deferred jobs without financial writes
+ok 101 - PostgreSQL operational dispatch advances an eligible job beyond 60 deferred jobs without financial writes
+  ---
+  duration_ms: 338.20629
+  type: 'test'
+  ...
+# (node:74859) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74859) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# {"level":"info","event":"request","at":"2026-10-25T01:02:29.984Z","requestId":"fb0adaba-f0af-4bd2-a0d5-24d90af645a3","route":"/api/transport/quote","method":"POST","status":200,"ms":52}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:30.050Z","requestId":"34745098-ca01-4c89-af13-a6c3168903af","route":"/api/transport/confirm","method":"POST","status":200,"ms":66}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:30.075Z","requestId":"f921570a-a3be-4191-b33d-cbbe9600d955","route":"/api/transport/confirm","method":"POST","status":200,"ms":90}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:30.078Z","requestId":"fbaea212-c4a8-47dc-86ad-eefca4f86323","route":"/api/transport/confirm","method":"POST","status":200,"ms":93}
+# (node:74859) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# Subtest: actual PostgreSQL parcel handlers preserve signed details, consent and distinct pickup/delivery verification
+ok 102 - actual PostgreSQL parcel handlers preserve signed details, consent and distinct pickup/delivery verification
+  ---
+  duration_ms: 793.771043
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:30.629Z","requestId":"b4388941-9b49-4868-a40e-e4bc5d6e4816","route":"/api/transport/quote","method":"POST","status":200,"ms":10}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:30.654Z","requestId":"2777df61-db5d-40bb-87dd-59824705f2ef","route":"/api/transport/confirm","method":"POST","status":200,"ms":25}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:30.656Z","requestId":"7a4629a2-517d-4673-a512-773330a57423","route":"/api/transport/confirm","method":"POST","status":200,"ms":27}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:30.663Z","requestId":"8e8023af-2cb4-4671-be4f-c3d1f691d8e8","route":"/api/transport/confirm","method":"POST","status":200,"ms":34}
+# [parcel.issue] PrismaClientKnownRequestError P2003
+# Subtest: parcel issues are authorized, stage-specific, atomic, retryable and operator-visible without false completion
+ok 103 - parcel issues are authorized, stage-specific, atomic, retryable and operator-visible without false completion
+  ---
+  duration_ms: 603.209437
+  type: 'test'
+  ...
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:31.228Z","requestId":"03c72001-c49a-405c-a6b6-3c2b37cb2fad","route":"/api/transport/quote","method":"POST","status":400,"ms":10}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:31.231Z","requestId":"67047a3d-1c90-4f22-bbe4-c6b950315d90","route":"/api/transport/quote","method":"POST","status":400,"ms":3}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:31.233Z","requestId":"35a18116-b8e7-4187-a823-5f5e2e689ba9","route":"/api/transport/quote","method":"POST","status":400,"ms":2}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:31.236Z","requestId":"b91ed126-eeaa-4451-8e84-2a1109fed07e","route":"/api/transport/quote","method":"POST","status":400,"ms":2}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:31.239Z","requestId":"ce061b6e-525f-4218-b56a-bc26c6dcde97","route":"/api/transport/quote","method":"POST","status":400,"ms":2}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:31.248Z","requestId":"3f2ac2f7-d649-4b81-b753-37673610f5b8","route":"/api/transport/confirm","method":"POST","status":409,"ms":3}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:31.251Z","requestId":"158f2b7d-02f5-48c2-b927-d61a34cc5aa7","route":"/api/transport/quote","method":"POST","status":400,"ms":2}
+# Subtest: strict parcel policy and consent failures occur before road work and signed confirmation rejects stale policy
+ok 104 - strict parcel policy and consent failures occur before road work and signed confirmation rejects stale policy
+  ---
+  duration_ms: 33.926488
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:31.261Z","requestId":"c77a6359-5470-488b-b44b-1825749d862c","route":"/api/transport/quote","method":"POST","status":200,"ms":6}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:31.288Z","requestId":"dfb4257f-739f-4d36-8ab4-4bcae637da39","route":"/api/transport/confirm","method":"POST","status":200,"ms":26}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:31.288Z","requestId":"b61cdb82-b051-4d66-b860-c67e917848ef","route":"/api/transport/confirm","method":"POST","status":200,"ms":26}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:31.290Z","requestId":"1213e4b6-9898-44aa-961a-4bc4b9adc3e9","route":"/api/transport/confirm","method":"POST","status":200,"ms":28}
+# Subtest: an in-flight parcel issue rechecks assignment after an actual General release wins the booking lock
+ok 105 - an in-flight parcel issue rechecks assignment after an actual General release wins the booking lock
+  ---
+  duration_ms: 192.887056
+  type: 'test'
+  ...
+# (node:74878) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74878) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# [api/checkout] Controlled lost Stripe initialize response
+# {"level":"error","event":"request","at":"2026-10-25T01:02:32.453Z","requestId":"37c9c660-ea69-4afc-af98-c0fe2b3ab91c","route":"/api/checkout","method":"POST","status":502,"ms":52}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:32.506Z","requestId":"22adeb54-53ac-4b1f-b252-38073cddec8e","route":"/api/checkout","method":"POST","status":200,"ms":49}
+# Subtest: lost Stripe initialization persists claim; cutover retry uses same provider and idempotency key
+ok 106 - lost Stripe initialization persists claim; cutover retry uses same provider and idempotency key
+  ---
+  duration_ms: 205.065482
+  type: 'test'
+  ...
+# Subtest: WhatsApp retry after cutover reuses the same Stripe session and does not create checkout
+ok 107 - WhatsApp retry after cutover reuses the same Stripe session and does not create checkout
+  ---
+  duration_ms: 22.949581
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:32.577Z","requestId":"c07a2850-b246-4830-a270-38cb5ac4f861","route":"/api/checkout","method":"POST","status":200,"ms":19}
+# Subtest: legacy Paystack retry after Stripe cutover retains reference in web and WhatsApp
+ok 108 - legacy Paystack retry after Stripe cutover retains reference in web and WhatsApp
+  ---
+  duration_ms: 48.321866
+  type: 'test'
+  ...
+# Subtest: late original-provider success after cutover settles once with balanced accounting
+ok 109 - late original-provider success after cutover settles once with balanced accounting
+  ---
+  duration_ms: 122.603495
+  type: 'test'
+  ...
+# (node:74893) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74893) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: actual provider settlement rolls back ledger failure, records failure, and repairs on retry
+ok 110 - actual provider settlement rolls back ledger failure, records failure, and repairs on retry
+  ---
+  duration_ms: 402.629005
+  type: 'test'
+  ...
+# Subtest: actual provider settlement rolls back event failure, records failure, and repairs on retry
+ok 111 - actual provider settlement rolls back event failure, records failure, and repairs on retry
+  ---
+  duration_ms: 100.465676
+  type: 'test'
+  ...
+# Subtest: actual provider settlement rolls back outbox failure, records failure, and repairs on retry
+ok 112 - actual provider settlement rolls back outbox failure, records failure, and repairs on retry
+  ---
+  duration_ms: 104.831542
+  type: 'test'
+  ...
+# Subtest: actual provider settlement rolls back reward failure, records failure, and repairs on retry
+ok 113 - actual provider settlement rolls back reward failure, records failure, and repairs on retry
+  ---
+  duration_ms: 90.82787
+  type: 'test'
+  ...
+# Subtest: actual provider settlement rolls back inventory failure, records failure, and repairs on retry
+ok 114 - actual provider settlement rolls back inventory failure, records failure, and repairs on retry
+  ---
+  duration_ms: 80.457467
+  type: 'test'
+  ...
+# Subtest: concurrent distinct provider events and exact replays retain one complete settlement
+ok 115 - concurrent distinct provider events and exact replays retain one complete settlement
+  ---
+  duration_ms: 272.26614
+  type: 'test'
+  ...
+# Subtest: a legacy PAID row missing accounting is repaired once through the actual settlement path
+ok 116 - a legacy PAID row missing accounting is repaired once through the actual settlement path
+  ---
+  duration_ms: 85.300071
+  type: 'test'
+  ...
+# Subtest: a late paid event cannot resurrect or allocate a refunded booking
+ok 117 - a late paid event cannot resurrect or allocate a refunded booking
+  ---
+  duration_ms: 68.228957
+  type: 'test'
+  ...
+# Subtest: Paystack settlement atomically rolls back attempt and receipt on ledger failure
+ok 118 - Paystack settlement atomically rolls back attempt and receipt on ledger failure
+  ---
+  duration_ms: 115.847666
+  type: 'test'
+  ...
+# Subtest: Paystack settlement atomically rolls back attempt and receipt on event failure
+ok 119 - Paystack settlement atomically rolls back attempt and receipt on event failure
+  ---
+  duration_ms: 104.67158
+  type: 'test'
+  ...
+# Subtest: Paystack settlement atomically rolls back attempt and receipt on outbox failure
+ok 120 - Paystack settlement atomically rolls back attempt and receipt on outbox failure
+  ---
+  duration_ms: 92.073338
+  type: 'test'
+  ...
+# Subtest: Paystack settlement atomically rolls back attempt and receipt on inventory failure
+ok 121 - Paystack settlement atomically rolls back attempt and receipt on inventory failure
+  ---
+  duration_ms: 74.069
+  type: 'test'
+  ...
+# (node:74919) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74919) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74919) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# Subtest: PostgreSQL two-driver claims retain one assignment, one BUSY driver and settled offers
+ok 122 - PostgreSQL two-driver claims retain one assignment, one BUSY driver and settled offers
+  ---
+  duration_ms: 367.833976
+  type: 'test'
+  ...
+# Subtest: PostgreSQL assignment remains uncommitted during delayed offer settlement and release cannot create a competing wave
+ok 123 - PostgreSQL assignment remains uncommitted during delayed offer settlement and release cannot create a competing wave
+  ---
+  duration_ms: 214.233072
+  type: 'test'
+  ...
+# Subtest: PostgreSQL release while accept response is delayed preserves the new wave and payment
+ok 124 - PostgreSQL release while accept response is delayed preserves the new wave and payment
+  ---
+  duration_ms: 117.264022
+  type: 'test'
+  ...
+# [drivers.jobs] Error 
+# [drivers.jobs] Error 
+# Subtest: PostgreSQL completion ledger or outbox failure rolls back completion, availability, event and money
+ok 125 - PostgreSQL completion ledger or outbox failure rolls back completion, availability, event and money
+  ---
+  duration_ms: 224.102764
+  type: 'test'
+  ...
+# Subtest: PostgreSQL active assignments prevent car or category changes even when driver availability is out of sync
+ok 126 - PostgreSQL active assignments prevent car or category changes even when driver availability is out of sync
+  ---
+  duration_ms: 133.123593
+  type: 'test'
+  ...
+# Subtest: PostgreSQL widened waves reach untried drivers, honor database timestamps and stop repeating declined or expired offers
+ok 127 - PostgreSQL widened waves reach untried drivers, honor database timestamps and stop repeating declined or expired offers
+  ---
+  duration_ms: 146.33522
+  type: 'test'
+  ...
+# Subtest: PostgreSQL a failed offer outbox rolls back wave advancement, offers and dispatch history together
+ok 128 - PostgreSQL a failed offer outbox rolls back wave advancement, offers and dispatch history together
+  ---
+  duration_ms: 54.238148
+  type: 'test'
+  ...
+# Subtest: PostgreSQL ride and parcel handover codes enforce wrong-attempt lockout and expiry, then stage renewal permits legitimate progress
+ok 129 - PostgreSQL ride and parcel handover codes enforce wrong-attempt lockout and expiry, then stage renewal permits legitimate progress
+  ---
+  duration_ms: 468.500548
+  type: 'test'
+  ...
+# Subtest: PostgreSQL failed renewal outbox leaves the original code, timing and attempts unchanged
+ok 130 - PostgreSQL failed renewal outbox leaves the original code, timing and attempts unchanged
+  ---
+  duration_ms: 40.419734
+  type: 'test'
+  ...
+# Subtest: PostgreSQL expiry during the locked pickup transition rolls the stage back
+ok 131 - PostgreSQL expiry during the locked pickup transition rolls the stage back
+  ---
+  duration_ms: 1575.898062
+  type: 'test'
+  ...
+# Subtest: handover database failures return and log no raw code even when diagnostics quote it
+ok 132 - handover database failures return and log no raw code even when diagnostics quote it
+  ---
+  duration_ms: 105.706016
+  type: 'test'
+  ...
+# Subtest: PostgreSQL concurrent wrong guesses consume exactly five attempts under the booking lock
+ok 133 - PostgreSQL concurrent wrong guesses consume exactly five attempts under the booking lock
+  ---
+  duration_ms: 184.747762
+  type: 'test'
+  ...
+# Subtest: PostgreSQL a config write that reads ONLINE before a claim commits cannot change the assigned car
+ok 134 - PostgreSQL a config write that reads ONLINE before a claim commits cannot change the assigned car
+  ---
+  duration_ms: 101.671381
+  type: 'test'
+  ...
+# Subtest: PostgreSQL live claim fails closed without approved coverage and enforces both endpoints and driver position
+ok 135 - PostgreSQL live claim fails closed without approved coverage and enforces both endpoints and driver position
+  ---
+  duration_ms: 109.546887
+  type: 'test'
+  ...
+# (node:74953) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74953) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:40.396Z","requestId":"9d2c5085-d535-4b2c-b584-bb5c5be4b9ce","route":"/api/transport/quote","method":"POST","status":401,"ms":1}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:40.414Z","requestId":"9e127302-73de-4cdd-b827-1e9de3e4e5f8","route":"/api/transport/quote","method":"POST","status":400,"ms":17}
+# {"level":"error","event":"transport_quote_failed","at":"2026-10-25T01:02:40.426Z","requestId":"74f3ecc9-5e87-4547-86b1-6c17eb328591","route":"/api/transport/quote","reason":"Road routing is unavailable. Please try again."}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:40.427Z","requestId":"74f3ecc9-5e87-4547-86b1-6c17eb328591","route":"/api/transport/quote","method":"POST","status":400,"ms":12}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:40.462Z","requestId":"795e6c12-9190-4f6a-9012-a8a2ade68993","route":"/api/transport/quote","method":"POST","status":200,"ms":30}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:40.467Z","requestId":"693ef3cb-aef2-4039-960e-cdbe91eb6692","route":"/api/transport/confirm","method":"POST","status":400,"ms":4}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:40.476Z","requestId":"f5960492-3b22-4026-825a-5d35e1173328","route":"/api/transport/confirm","method":"POST","status":409,"ms":8}
+# {"level":"warn","event":"request","at":"2026-10-25T01:02:40.482Z","requestId":"a01e778e-e0a4-4226-ad03-415980b88b53","route":"/api/transport/confirm","method":"POST","status":409,"ms":6}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:40.536Z","requestId":"3fbf0643-a632-429a-ba3a-b6509d5aa656","route":"/api/transport/confirm","method":"POST","status":200,"ms":53}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:40.547Z","requestId":"c0635fef-5a87-4043-9f44-d234149ad960","route":"/api/transport/confirm","method":"POST","status":200,"ms":64}
+# {"level":"info","event":"request","at":"2026-10-25T01:02:40.550Z","requestId":"92050c56-dc78-4692-8aa9-e7c23cc6188e","route":"/api/transport/confirm","method":"POST","status":200,"ms":67}
+# (node:74953) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# [drivers.jobs] Error 
+# [drivers.jobs] Error 
+# Subtest: real PostgreSQL ride handlers compose quote, repeated confirmation, atomic payment, competing claims, verified trip, outbox and earnings
+ok 136 - real PostgreSQL ride handlers compose quote, repeated confirmation, atomic payment, competing claims, verified trip, outbox and earnings
+  ---
+  duration_ms: 1015.343487
+  type: 'test'
+  ...
+# [drivers.jobs] Error 
+# Subtest: actual completion handler rolls back an eligible synthetic reward failure, then grants once with the trip
+ok 137 - actual completion handler rolls back an eligible synthetic reward failure, then grants once with the trip
+  ---
+  duration_ms: 74.50843
+  type: 'test'
+  ...
+# Subtest: actual earnings aggregates include the full completed paid cohort beyond the 20-row history page and bound the week window
+ok 138 - actual earnings aggregates include the full completed paid cohort beyond the 20-row history page and bound the week window
+  ---
+  duration_ms: 330.994289
+  type: 'test'
+  ...
+# (node:74975) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74975) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: migration40 seeds compatibility switches without inventing reviewed operator decisions
+ok 139 - migration40 seeds compatibility switches without inventing reviewed operator decisions
+  ---
+  duration_ms: 144.382448
+  type: 'test'
+  ...
+# Subtest: GLOBAL pause blocks all four new-quote services before paid routing, including test mode
+ok 140 - GLOBAL pause blocks all four new-quote services before paid routing, including test mode
+  ---
+  duration_ms: 76.174663
+  type: 'test'
+  ...
+# Subtest: collection pause leaves delivery quote and its fee-preserving confirmation independent
+ok 141 - collection pause leaves delivery quote and its fee-preserving confirmation independent
+  ---
+  duration_ms: 160.288117
+  type: 'test'
+  ...
+# Subtest: merchant delivery pause leaves collection, ride and parcel requests independent
+ok 142 - merchant delivery pause leaves collection, ride and parcel requests independent
+  ---
+  duration_ms: 127.713388
+  type: 'test'
+  ...
+# Subtest: ride pause does not stop parcel or merchant collection and delivery
+ok 143 - ride pause does not stop parcel or merchant collection and delivery
+  ---
+  duration_ms: 132.343013
+  type: 'test'
+  ...
+# Subtest: parcel pause leaves rides independent without overriding the GLOBAL stop
+ok 144 - parcel pause leaves rides independent without overriding the GLOBAL stop
+  ---
+  duration_ms: 95.464706
+  type: 'test'
+  ...
+# Subtest: operator pause after four reviewed quotes rejects every new confirmation without partial persistence
+ok 145 - operator pause after four reviewed quotes rejects every new confirmation without partial persistence
+  ---
+  duration_ms: 80.347035
+  type: 'test'
+  ...
+# Subtest: a committing collection holds real shared control locks until the booking and snapshots commit before a GLOBAL pause
+ok 146 - a committing collection holds real shared control locks until the booking and snapshots commit before a GLOBAL pause
+  ---
+  duration_ms: 98.549558
+  type: 'test'
+  ...
+# Subtest: a GLOBAL pause holding its exclusive row lock wins before a waiting new collection inserts
+ok 147 - a GLOBAL pause holding its exclusive row lock wins before a waiting new collection inserts
+  ---
+  duration_ms: 62.493189
+  type: 'test'
+  ...
+# Subtest: a RIDE-only pause commits while an unrelated collection holds its control locks
+ok 148 - a RIDE-only pause commits while an unrelated collection holds its control locks
+  ---
+  duration_ms: 55.275498
+  type: 'test'
+  ...
+# Subtest: concurrent operator CAS decisions produce one winning revision and exactly one private decision
+ok 149 - concurrent operator CAS decisions produce one winning revision and exactly one private decision
+  ---
+  duration_ms: 29.059564
+  type: 'test'
+  ...
+# Subtest: failed private audit persistence rolls the control switch and revision back
+ok 150 - failed private audit persistence rolls the control switch and revision back
+  ---
+  duration_ms: 21.019434
+  type: 'test'
+  ...
+# Subtest: missing control rows fail closed for new quotes and cannot authorize operator resumption
+ok 151 - missing control rows fail closed for new quotes and cannot authorize operator resumption
+  ---
+  duration_ms: 29.471816
+  type: 'test'
+  ...
+# Subtest: exact owned ride, parcel, collection and delivery retry during pause retain one booking each and enforce ownership
+ok 152 - exact owned ride, parcel, collection and delivery retry during pause retain one booking each and enforce ownership
+  ---
+  duration_ms: 150.326519
+  type: 'test'
+  ...
+# (node:74975) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# {"level":"info","event":"request","at":"2026-10-25T01:02:43.959Z","requestId":"d862e93d-bc82-47c7-8a09-6473ca2b62c8","route":"/api/chat","method":"POST","status":200,"ms":12}
+# Subtest: GLOBAL stop preserves settlement replay, private chat, verified collection and balanced completion accounting
+ok 153 - GLOBAL stop preserves settlement replay, private chat, verified collection and balanced completion accounting
+  ---
+  duration_ms: 326.948908
+  type: 'test'
+  ...
+# Subtest: GLOBAL stop leaves an already paid ride dispatch, pickup, completion and driver earnings usable
+ok 154 - GLOBAL stop leaves an already paid ride dispatch, pickup, completion and driver earnings usable
+  ---
+  duration_ms: 209.764182
+  type: 'test'
+  ...
+# Subtest: both intake tables deny direct browser reads/writes even after accidental CRUD grants
+ok 155 - both intake tables deny direct browser reads/writes even after accidental CRUD grants
+  ---
+  duration_ms: 37.754868
+  type: 'test'
+  ...
+# Subtest: actual operator API denies customers, merchants and drivers without exposing private decisions
+ok 156 - actual operator API denies customers, merchants and drivers without exposing private decisions
+  ---
+  duration_ms: 36.460278
+  type: 'test'
+  ...
+# (node:74994) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:74994) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# {"level":"info","event":"request","at":"2026-10-25T01:02:45.420Z","requestId":"5d8b6794-7ae1-4d85-927b-d9d9879575d3","route":"/api/agent/confirm","method":"POST","status":200,"ms":66}
+# (node:74994) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+# Subtest: actual substitution handlers require explicit customer approval and atomically transfer stock once with immutable paid lines
+ok 157 - actual substitution handlers require explicit customer approval and atomically transfer stock once with immutable paid lines
+  ---
+  duration_ms: 573.775242
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:45.806Z","requestId":"a07d4282-09aa-4ced-8ab3-f0fbe61aa9aa","route":"/api/agent/confirm","method":"POST","status":200,"ms":36}
+# Subtest: offer expiry, decline, stock depletion and merchant/price changes never become implicit acceptance
+ok 158 - offer expiry, decline, stock depletion and merchant/price changes never become implicit acceptance
+  ---
+  duration_ms: 258.670294
+  type: 'test'
+  ...
+# {"level":"info","event":"request","at":"2026-10-25T01:02:46.062Z","requestId":"97a85770-29ee-436d-883d-3cb83b010bca","route":"/api/agent/confirm","method":"POST","status":200,"ms":29}
+# Subtest: a replacement already in the basket preserves every remaining SKU allocation
+ok 159 - a replacement already in the basket preserves every remaining SKU allocation
+  ---
+  duration_ms: 127.639427
+  type: 'test'
+  ...
+# (node:75014) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:75014) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: a number is linked only by a code from the signed-in account, once, and only while fresh
+ok 160 - a number is linked only by a code from the signed-in account, once, and only while fresh
+  ---
+  duration_ms: 215.063021
+  type: 'test'
+  ...
+# Subtest: guessing codes is cut off after five tries
+ok 161 - guessing codes is cut off after five tries
+  ---
+  duration_ms: 40.361242
+  type: 'test'
+  ...
+# Subtest: an unlinked number asking for help is given the official numbers and told how to link, and nothing is created
+ok 162 - an unlinked number asking for help is given the official numbers and told how to link, and nothing is created
+  ---
+  duration_ms: 14.187636
+  type: 'test'
+  ...
+# Subtest: a linked but unverified account is told what is missing
+ok 163 - a linked but unverified account is told what is missing
+  ---
+  duration_ms: 24.590916
+  type: 'test'
+  ...
+# Subtest: the whole request, one message at a time, with the official numbers on every prompt
+ok 164 - the whole request, one message at a time, with the official numbers on every prompt
+  ---
+  duration_ms: 200.79108
+  type: 'test'
+  ...
+# Subtest: STOP part-way through asks nothing of anyone
+ok 165 - STOP part-way through asks nothing of anyone
+  ---
+  duration_ms: 39.143304
+  type: 'test'
+  ...
+# Subtest: danger from a linked number gets the official numbers first, then the offer
+ok 166 - danger from a linked number gets the official numbers first, then the offer
+  ---
+  duration_ms: 17.082528
+  type: 'test'
+  ...
+# (node:75028) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:75028) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: real web route and native WhatsApp read the same owned PostgreSQL order after explicit account-code linking
+ok 167 - real web route and native WhatsApp read the same owned PostgreSQL order after explicit account-code linking
+  ---
+  duration_ms: 289.584425
+  type: 'test'
+  ...
+# Subtest: native recent-orders lookup never exposes a second customer's PostgreSQL row
+ok 168 - native recent-orders lookup never exposes a second customer's PostgreSQL row
+  ---
+  duration_ms: 79.946241
+  type: 'test'
+  ...
+# Subtest: durable duplicate inbound delivery composes and sends exactly once with real owner-scoped read
+ok 169 - durable duplicate inbound delivery composes and sends exactly once with real owner-scoped read
+  ---
+  duration_ms: 122.302697
+  type: 'test'
+  ...
+# Subtest: retrying an outbound order reply after unlink/rebind suppresses disclosure without rerunning the read
+ok 170 - retrying an outbound order reply after unlink/rebind suppresses disclosure without rerunning the read
+  ---
+  duration_ms: 145.898751
+  type: 'test'
+  ...
+# Subtest: same-owner outbound retry sends the saved result without another model, read turn or booking
+ok 171 - same-owner outbound retry sends the saved result without another model, read turn or booking
+  ---
+  duration_ms: 56.256504
+  type: 'test'
+  ...
+# Subtest: expired LINK and phone match alone cannot reveal orders; changed role is checked now
+ok 172 - expired LINK and phone match alone cannot reveal orders; changed role is checked now
+  ---
+  duration_ms: 46.478086
+  type: 'test'
+  ...
+# (node:75043) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:75043) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: simultaneous redelivery and overlapping workers produce one turn
+ok 173 - simultaneous redelivery and overlapping workers produce one turn
+  ---
+  duration_ms: 238.578894
+  type: 'test'
+  ...
+# Subtest: a stopped fast path leaves durable work for the scheduler
+ok 174 - a stopped fast path leaves durable work for the scheduler
+  ---
+  duration_ms: 31.227518
+  type: 'test'
+  ...
+# Subtest: a sender retry resumes the saved second part without rerunning the turn
+ok 175 - a sender retry resumes the saved second part without rerunning the turn
+  ---
+  duration_ms: 50.974698
+  type: 'test'
+  ...
+# Subtest: an anonymous discovery failure is retryable, not consumed forever
+ok 176 - an anonymous discovery failure is retryable, not consumed forever
+  ---
+  duration_ms: 45.265203
+  type: 'test'
+  ...
+# Subtest: an interrupted consequential turn is reviewed, never executed again
+ok 177 - an interrupted consequential turn is reviewed, never executed again
+  ---
+  duration_ms: 24.892709
+  type: 'test'
+  ...
+# Subtest: a consequential exception is not repeated even when it happened after the action
+ok 178 - a consequential exception is not repeated even when it happened after the action
+  ---
+  duration_ms: 33.207108
+  type: 'test'
+  ...
+# Subtest: later messages cannot overtake a leased or delayed predecessor on another instance
+ok 179 - later messages cannot overtake a leased or delayed predecessor on another instance
+  ---
+  duration_ms: 68.17783
+  type: 'test'
+  ...
+# Subtest: expired free-form replies are cleared without a provider send
+ok 180 - expired free-form replies are cleared without a provider send
+  ---
+  duration_ms: 9.273242
+  type: 'test'
+  ...
+# Subtest: retention cleanup still runs when the messaging token is disabled
+ok 181 - retention cleanup still runs when the messaging token is disabled
+  ---
+  duration_ms: 6.785774
+  type: 'test'
+  ...
+# Subtest: permanent provider failures stop retrying and purge personal payloads
+ok 182 - permanent provider failures stop retrying and purge personal payloads
+  ---
+  duration_ms: 19.614698
+  type: 'test'
+  ...
+# {"level":"error","event":"whatsapp_queue","at":"2026-10-25T01:02:50.303Z","requestId":"8d3ebdd0-ae6c-4b23-9ffa-44855fc2118d","outcome":"lease_or_database_failure"}
+# Subtest: a stale holder cannot send or overwrite a newer lease
+ok 183 - a stale holder cannot send or overwrite a newer lease
+  ---
+  duration_ms: 20.342157
+  type: 'test'
+  ...
+# Subtest: a fast-path heartbeat cannot impersonate the scheduled recovery worker
+ok 184 - a fast-path heartbeat cannot impersonate the scheduled recovery worker
+  ---
+  duration_ms: 36.094148
+  type: 'test'
+  ...
+# (node:75063) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:75063) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: PostgreSQL outbox stays dormant until verified PAID, then recovers once and delivers without another order turn
+ok 185 - PostgreSQL outbox stays dormant until verified PAID, then recovers once and delivers without another order turn
+  ---
+  duration_ms: 293.493098
+  type: 'test'
+  ...
+# Subtest: unlinking between activation and send suppresses a ready receipt and clears private payload
+ok 186 - unlinking between activation and send suppresses a ready receipt and clears private payload
+  ---
+  duration_ms: 34.149385
+  type: 'test'
+  ...
+# Subtest: expired payment windows clear PII; rebound accounts and cancelled payments cannot receive receipts
+ok 187 - expired payment windows clear PII; rebound accounts and cancelled payments cannot receive receipts
+  ---
+  duration_ms: 104.758482
+  type: 'test'
+  ...
+# Subtest: an ambiguous confirmed-checkout turn is not automatically replayed
+ok 188 - an ambiguous confirmed-checkout turn is not automatically replayed
+  ---
+  duration_ms: 37.224756
+  type: 'test'
+  ...
+# Subtest: a saved account-specific checkout reply cannot leak to an unlinked number on send retry
+ok 189 - a saved account-specific checkout reply cannot leak to an unlinked number on send retry
+  ---
+  duration_ms: 79.533259
+  type: 'test'
+  ...
+# Subtest: inactive checkout addresses and account quotes are removed after a day
+ok 190 - inactive checkout addresses and account quotes are removed after a day
+  ---
+  duration_ms: 19.426971
+  type: 'test'
+  ...
+# (node:75078) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:75078) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: independent: unauthenticated/cross-owner reads and browser payment claims cannot expose or settle
+ok 191 - independent: unauthenticated/cross-owner reads and browser payment claims cannot expose or settle
+  ---
+  duration_ms: 464.249147
+  type: 'test'
+  ...
+# Subtest: independent: legacy ownership and non-test obligations reject test-token takeover
+ok 192 - independent: legacy ownership and non-test obligations reject test-token takeover
+  ---
+  duration_ms: 75.683003
+  type: 'test'
+  ...
+# Subtest: independent: concurrent preparation returns one immutable review without transfer or settlement
+ok 193 - independent: concurrent preparation returns one immutable review without transfer or settlement
+  ---
+  duration_ms: 141.760343
+  type: 'test'
+  ...
+# Subtest: independent: wrong amount, recipient and copied other-order authorization never reach facilitator
+ok 194 - independent: wrong amount, recipient and copied other-order authorization never reach facilitator
+  ---
+  duration_ms: 164.987994
+  type: 'test'
+  ...
+# Subtest: independent: verification rejection never settles or creates paid accounting
+ok 195 - independent: verification rejection never settles or creates paid accounting
+  ---
+  duration_ms: 332.989772
+  type: 'test'
+  ...
+# Subtest: independent: lost settlement result remains UNKNOWN across GET and repeated signed submission
+ok 196 - independent: lost settlement result remains UNKNOWN across GET and repeated signed submission
+  ---
+  duration_ms: 97.459833
+  type: 'test'
+  ...
+# Subtest: independent: a malformed settlement amount cannot become a receipt or paid booking
+ok 197 - independent: a malformed settlement amount cannot become a receipt or paid booking
+  ---
+  duration_ms: 81.198735
+  type: 'test'
+  ...
+# Subtest: independent: concurrent valid proof settles once, balances exact original cents and excludes real payouts
+ok 198 - independent: concurrent valid proof settles once, balances exact original cents and excludes real payouts
+  ---
+  duration_ms: 369.458056
+  type: 'test'
+  ...
+# Subtest: independent: browser roles cannot read or mutate private signed-payment records
+ok 199 - independent: browser roles cannot read or mutate private signed-payment records
+  ---
+  duration_ms: 45.328432
+  type: 'test'
+  ...
+# Subtest: independent: a corrupted immutable review cannot finalize through generic paid helper
+ok 200 - independent: a corrupted immutable review cannot finalize through generic paid helper
+  ---
+  duration_ms: 42.99853
+  type: 'test'
+  ...
+# Subtest: independent: durable receipt survives real ledger failure; production cannot finalize; isolated recovery never settles twice
+ok 201 - independent: durable receipt survives real ledger failure; production cannot finalize; isolated recovery never settles twice
+  ---
+  duration_ms: 223.193322
+  type: 'test'
+  ...
+# Subtest: independent: changing an order after review refuses signed proof before external verification
+ok 202 - independent: changing an order after review refuses signed proof before external verification
+  ---
+  duration_ms: 153.440615
+  type: 'test'
+  ...
+# Subtest: independent: cancellation and credit release cannot rewrite the saved original payment amount
+ok 203 - independent: cancellation and credit release cannot rewrite the saved original payment amount
+  ---
+  duration_ms: 109.98507
+  type: 'test'
+  ...
+# Subtest: independent: cancellation preview states test-token review without promising a bank refund or transfer
+ok 204 - independent: cancellation preview states test-token review without promising a bank refund or transfer
+  ---
+  duration_ms: 168.078822
+  type: 'test'
+  ...
+# Subtest: independent: pending settlement retains its transaction hash without paid accounting or another broadcast
+ok 205 - independent: pending settlement retains its transaction hash without paid accounting or another broadcast
+  ---
+  duration_ms: 273.108655
+  type: 'test'
+  ...
+1..205
+# tests 205
+# suites 0
+# pass 205
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 65518.792961

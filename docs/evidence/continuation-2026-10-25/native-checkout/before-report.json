@@ -1,0 +1,154 @@
+{
+  "sourceHashes": {
+    "mobile/app/checkout.tsx": "5b036023efc91a5a0fc5884726179e0c79b4a79d1d6ec8dadeeb80793563e9b0",
+    "mobile/src/api.ts": "55e42f4323ffe05375223bc4cc930dc413989e244ff163868a085d7499b7f1ef",
+    "mobile/src/request-signal.ts": "ceb3375d7679d08c90f1a39288e65f923567bade060345eb33561af4ea04cd82",
+    "lib/checkout-url.ts": "ef0f0a01ef7dbf24f8f9fcf4fc070e378db514c4be4cd8eb47f3de316a22294c",
+    "mobile/scripts/verify-checkout-recovery.mjs": "6256369fc6789e69dca63df657887db207df96aef9b118254298e50ab47c48f0"
+  },
+  "synthetic": true,
+  "handsetOrProvidersVerified": false,
+  "complete": true,
+  "cases": [
+    {
+      "name": "late checkout cannot open a previous account payment",
+      "scheme": "light",
+      "passed": false,
+      "error": "Expected values to be strictly deep-equal:"
+    },
+    {
+      "name": "account switching clears an already displayed private order",
+      "scheme": "light",
+      "passed": false,
+      "error": "Expected values to be strictly equal:"
+    },
+    {
+      "name": "late order read cannot populate a different account",
+      "scheme": "light",
+      "passed": false,
+      "error": "Expected values to be strictly equal:"
+    },
+    {
+      "name": "leaving checkout suppresses a pending external browser handoff",
+      "scheme": "light",
+      "passed": false,
+      "error": "Expected values to be strictly deep-equal:"
+    },
+    {
+      "name": "booking changes retire pending payment and old totals",
+      "scheme": "light",
+      "passed": false,
+      "error": "Expected values to be strictly deep-equal:"
+    },
+    {
+      "name": "unknown checkout requires status reads before any repeat POST",
+      "scheme": "light",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 2000ms exceeded."
+    },
+    {
+      "name": "unknown payment with no provider ownership remains blocked",
+      "scheme": "light",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 2000ms exceeded."
+    },
+    {
+      "name": "untrusted provider redirect cannot open the browser",
+      "scheme": "light",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 2000ms exceeded."
+    },
+    {
+      "name": "read errors retire previously displayed order and actions",
+      "scheme": "light",
+      "passed": false,
+      "error": "locator.click: Timeout 2000ms exceeded."
+    },
+    {
+      "name": "matching provider URL opens once after explicit payment action",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "paid order recovery never creates another checkout",
+      "scheme": "light",
+      "passed": true
+    },
+    {
+      "name": "wrong booking response is refused rather than shown",
+      "scheme": "light",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 2000ms exceeded."
+    },
+    {
+      "name": "late checkout cannot open a previous account payment",
+      "scheme": "dark",
+      "passed": false,
+      "error": "Expected values to be strictly deep-equal:"
+    },
+    {
+      "name": "account switching clears an already displayed private order",
+      "scheme": "dark",
+      "passed": false,
+      "error": "Expected values to be strictly equal:"
+    },
+    {
+      "name": "late order read cannot populate a different account",
+      "scheme": "dark",
+      "passed": false,
+      "error": "Expected values to be strictly equal:"
+    },
+    {
+      "name": "leaving checkout suppresses a pending external browser handoff",
+      "scheme": "dark",
+      "passed": false,
+      "error": "Expected values to be strictly deep-equal:"
+    },
+    {
+      "name": "booking changes retire pending payment and old totals",
+      "scheme": "dark",
+      "passed": false,
+      "error": "Expected values to be strictly deep-equal:"
+    },
+    {
+      "name": "unknown checkout requires status reads before any repeat POST",
+      "scheme": "dark",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 2000ms exceeded."
+    },
+    {
+      "name": "unknown payment with no provider ownership remains blocked",
+      "scheme": "dark",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 2000ms exceeded."
+    },
+    {
+      "name": "untrusted provider redirect cannot open the browser",
+      "scheme": "dark",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 2000ms exceeded."
+    },
+    {
+      "name": "read errors retire previously displayed order and actions",
+      "scheme": "dark",
+      "passed": false,
+      "error": "locator.click: Timeout 2000ms exceeded."
+    },
+    {
+      "name": "matching provider URL opens once after explicit payment action",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "paid order recovery never creates another checkout",
+      "scheme": "dark",
+      "passed": true
+    },
+    {
+      "name": "wrong booking response is refused rather than shown",
+      "scheme": "dark",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 2000ms exceeded."
+    }
+  ]
+}

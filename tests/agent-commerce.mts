@@ -1,3 +1,4 @@
+import { openServiceIntakeFixture } from "./helpers/service-intake-fixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 Object.assign(process.env, { NODE_ENV: "test", ENTERPRISE_DEMO: "true", NOAH_QUOTE_SECRET: "isolated-test-secret-never-used-outside-tests" });
@@ -11,11 +12,16 @@ type Line = { id: string; bookingId: string; unitCents: number; quantity: number
 const lines = new Map<string, Line>();
 let proposalOnly = false;
 let priceConfirmed = true;
-const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, priceConfirmed, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", services: ["GROCERY"], proposalOnly } });
+const product = () => ({ id: "veg", name: "Weekly veg box", price, category: "Grocery", available, priceConfirmed, stockRemaining: null, variantLabel: null, vendorId: "merchant", vendor: { id: "merchant", businessName: "Test Market", approvalStatus: "APPROVED", services: ["GROCERY"], proposalOnly } });
 Object.assign(globalThis, { prisma: {
+    serviceIntakeControl: openServiceIntakeFixture,
   product: { findMany: async () => available ? [product()] : [] },
+  // Explicit legacy operating facts; capacity admission itself is proved against PostgreSQL.
+  vendor: { findUnique: async () => ({ ...product().vendor, userId: "merchant-owner", acceptingOrders: true, operatingPolicy: null, operatingRevision: 0 }) },
+  $queryRaw: async (sql: TemplateStringsArray, scope?: unknown) => sql.join("").includes('"ServiceIntakeControl"') ? [{ scope }] : [{ id: "merchant-owner" }],
   user: { findUnique: async ({where}: {where:{id:string}}) => where.id === "owner" ? {id:"owner",email:"owner@test.invalid",name:"Owner",phone:"1",role:"USER"} : null },
   booking: {
+    count: async () => 0,
     findUnique: async ({where}: {where:{id:string}}) => saved.get(where.id) || null,
     upsert: async ({where,create}: {where:{id:string};create:{id:string;userId:string}}) => { if (!saved.has(where.id)) { writes++; saved.set(where.id,{...create,status:"PENDING"}); } return saved.get(where.id); },
   },
@@ -31,7 +37,7 @@ Object.assign(globalThis, { prisma: {
 // are not asserting them, so they get inert stubs: without them the resilient
 // catch in the production code would fill the output with misleading errors.
 Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).prisma, {
-  bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
+  bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null, upsert: async ({create}: {create:Record<string,unknown>}) => create },
   ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
 });
 let failLineWrite = false;

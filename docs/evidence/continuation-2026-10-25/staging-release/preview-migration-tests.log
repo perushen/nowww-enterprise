@@ -1,0 +1,85 @@
+(node:63296) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:63303) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:63303) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: preview preparation is off by default and never even reads a database credential
+ok 1 - preview preparation is off by default and never even reads a database credential
+  ---
+  duration_ms: 1.394555
+  type: 'test'
+  ...
+# Subtest: only the reviewed preview branch, deployment environment and staging project can spawn migration
+ok 2 - only the reviewed preview branch, deployment environment and staging project can spawn migration
+  ---
+  duration_ms: 0.57889
+  type: 'test'
+  ...
+# Subtest: production, wrong role/project, pooled transaction port and ambiguous database URLs fail before spawning
+ok 3 - production, wrong role/project, pooled transaction port and ambiguous database URLs fail before spawning
+  ---
+  duration_ms: 0.326918
+  type: 'test'
+  ...
+# Subtest: runtime certificate verification is mandatory and cannot be weakened by query parameters
+ok 4 - runtime certificate verification is mandatory and cannot be weakened by query parameters
+  ---
+  duration_ms: 0.424826
+  type: 'test'
+  ...
+# Subtest: allowed preparation runs only the installed canonical Prisma CLI with child-only strict TLS
+not ok 5 - allowed preparation runs only the installed canonical Prisma CLI with child-only strict TLS
+  ---
+  duration_ms: 2.721233
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/preview-database-migration.mts:1:3017'
+  failureType: 'testCodeFailure'
+  error: "Cannot find module '/workspace/nowww-noah-concierge/node_modules/prisma/build/types.js'"
+  code: 'MODULE_NOT_FOUND'
+  stack: |-
+    createEsmNotFoundErr (node:internal/modules/cjs/loader:1466:15)
+    finalizeEsmResolution (node:internal/modules/cjs/loader:1455:15)
+    resolveExports (node:internal/modules/cjs/loader:664:14)
+    Function._findPath (node:internal/modules/cjs/loader:731:31)
+    node:internal/modules/cjs/loader:1415:27
+    T._resolveFilename (file:///workspace/nowww-noah-concierge/node_modules/tsx/dist/register-D5KIhaFJ.mjs:2:15244)
+    nextResolveSimple (/workspace/nowww-noah-concierge/node_modules/tsx/dist/register-BLUABhh3.cjs:10:1017)
+    /workspace/nowww-noah-concierge/node_modules/tsx/dist/register-BLUABhh3.cjs:9:4613
+    /workspace/nowww-noah-concierge/node_modules/tsx/dist/register-BLUABhh3.cjs:9:3894
+    resolveTsPaths (/workspace/nowww-noah-concierge/node_modules/tsx/dist/register-BLUABhh3.cjs:10:770)
+  ...
+# Subtest: migration failure, process signal and executor exceptions stop the build without retry or credential disclosure
+not ok 6 - migration failure, process signal and executor exceptions stop the build without retry or credential disclosure
+  ---
+  duration_ms: 2.547642
+  type: 'test'
+  location: '/workspace/nowww-noah-concierge/tests/preview-database-migration.mts:1:4035'
+  failureType: 'testCodeFailure'
+  error: |-
+    The validation function is expected to return "true". Received false
+    
+    Caught error:
+    
+    Error: Cannot find module '/workspace/nowww-noah-concierge/node_modules/prisma/build/types.js'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    TestContext.<anonymous> (/workspace/nowww-noah-concierge/tests/preview-database-migration.mts:62:12)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 4
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 271.637272

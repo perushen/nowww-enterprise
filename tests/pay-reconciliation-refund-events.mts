@@ -53,7 +53,7 @@ const models: Record<string, unknown> = {
     },
     findUnique: async ({ where }: { where: Row }) => structuredClone(bookings.find((b) => b.id === where.id) ?? null),
     updateMany: async ({ where, data }: { where: Row; data: Row }) => {
-      const hit = bookings.filter((b) => b.id === where.id && (!where.paymentStatus || b.paymentStatus === where.paymentStatus));
+      const hit = bookings.filter((b) => b.id === where.id && (!where.paymentStatus || (typeof where.paymentStatus === "string" ? b.paymentStatus === where.paymentStatus : (where.paymentStatus as {in:string[]}).in.includes(String(b.paymentStatus)))));
       hit.forEach((b) => Object.assign(b, data));
       return { count: hit.length };
     },
@@ -63,7 +63,7 @@ const models: Record<string, unknown> = {
     create: async ({ data }: { data: Row }) => { events.push({ ...data }); return data; },
     findFirst: async ({ where }: { where: Row }) => {
       const names = (where.event as { in?: string[] } | undefined)?.in;
-      const matching = events.filter((e) => e.bookingId === where.bookingId && (!names || names.includes(String(e.event))));
+      const matching = events.filter((e) => e.bookingId === where.bookingId && (typeof where.event === "string" ? e.event === where.event : !names || names.includes(String(e.event))));
       // Newest first. Stored as JSON, so key order is not preserved: reversed
       // here to prove the comparison does not depend on it.
       const last = matching.at(-1);
@@ -73,15 +73,26 @@ const models: Record<string, unknown> = {
     },
   },
 };
-Object.assign(globalThis, { prisma: new Proxy(models, { get: (t, k: string) => t[k] ?? inert }) });
+const refundDb = new Proxy(models, { get: (t, k: string) => t[k] ?? inert });
+models.$queryRaw = async () => [];
+models.$transaction = async (work: (tx: typeof refundDb) => Promise<unknown>) => work(refundDb);
+models.ledgerEntry = { ...inert, findUnique: async ({where}:{where:Row}) => { const row=bookings.find(b=>`${b.id}:charge`===where.reference);return row?{amountCents:row.totalCents}:null; } };
+Object.assign(globalThis, { prisma: refundDb });
 
 Object.assign(globalThis, {
   stripe: {
     refunds: {
-      create: async () => {
+      create: async (params: {payment_intent:string}) => {
         refundCalls++;
         if (refundOutcome === "throw") throw new Error("Provider unavailable");
-        return { id: "re_1", status: refundOutcome };
+        const booking=bookings.find(row=>row.stripePaymentIntentId===params.payment_intent)!;
+        return { id: "re_1", status: refundOutcome, amount: booking.totalCents, currency: booking.currency, payment_intent: params.payment_intent };
+      },
+      retrieve: async (id:string) => {
+        refundCalls++;
+        if(refundOutcome==="throw")throw new Error("Provider unavailable");
+        const booking=bookings.find(row=>(row.aiAgentLog as {refund?:{id?:string}}|null)?.refund?.id===id)!;
+        return {id,status:refundOutcome,amount:booking.totalCents,currency:booking.currency,payment_intent:booking.stripePaymentIntentId};
       },
     },
   },
@@ -118,7 +129,7 @@ test("a refund still pending at the provider is retried every sweep but recorded
   paidBookings = [];
   bookings = [{
     id: "owed", userId: "customer", status: "CANCELLED", paymentStatus: "PAID", paymentProvider: "stripe",
-    stripePaymentIntentId: "pi_owed", lifecycleUpdatedAt: new Date(),
+    stripePaymentIntentId: "pi_owed", lifecycleUpdatedAt: new Date(), total:120,totalCents:12000,currency:"zar",orderLines:[],
   }];
   events = [{ bookingId: "owed", event: "REFUND_REQUESTED", actorType: "CUSTOMER", metadata: { reason: "cancellation" } }];
   refundCalls = 0;
@@ -150,7 +161,7 @@ test("a refund still pending at the provider is retried every sweep but recorded
 test("a first refund request outside the sweep is still recorded in full", async () => {
   bookings = [{
     id: "fresh", userId: "customer", status: "CANCELLED", paymentStatus: "PAID", paymentProvider: "stripe",
-    stripePaymentIntentId: "pi_fresh", lifecycleUpdatedAt: new Date(),
+    stripePaymentIntentId: "pi_fresh", lifecycleUpdatedAt: new Date(), total:120,totalCents:12000,currency:"zar",orderLines:[],
   }];
   events = [];
   refundOutcome = "pending";

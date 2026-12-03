@@ -1,0 +1,106 @@
+{
+  "recordedAt": "2026-10-20T09:06:15.821894+00:00",
+  "sourceBase": "0f57d5116ea79c85a2a759acc34cc26be0430a48",
+  "branch": "codex/service-intake-controls",
+  "sourceProvenance": "Uncommitted candidate; containing commit must match these manifests.",
+  "sourceBefore": "qa-source-before.json",
+  "sourceAfter": "qa-source-after.json",
+  "verificationBefore": "qa-verification-before.json",
+  "verificationAfter": "qa-verification-after.json",
+  "sourceComparison": {
+    "unchanged": false,
+    "changes": [
+      "app/admin/service-intake/page.tsx"
+    ],
+    "files": 950
+  },
+  "verificationComparison": {
+    "unchanged": false,
+    "changes": [
+      "scripts/verify-service-intake-browser.mjs"
+    ],
+    "files": 91
+  },
+  "database": "nowww_web_20261027",
+  "results": {
+    "unit": {
+      "command": "npm test",
+      "startedAt": "2026-10-20T09:04:47.181697+00:00",
+      "finishedAt": "2026-10-20T09:05:37.802448+00:00",
+      "exitCode": 0,
+      "tests": 1975,
+      "pass": 1975,
+      "fail": 0,
+      "skipped": 0
+    },
+    "integration": {
+      "command": "npm run test:integration",
+      "startedAt": "2026-10-20T09:05:37.802705+00:00",
+      "finishedAt": "2026-10-20T09:06:15.774992+00:00",
+      "exitCode": 0,
+      "tests": 190,
+      "pass": 190,
+      "fail": 0,
+      "skipped": 0
+    }
+  },
+  "focusedProvenance": "qa-focused-results.json",
+  "hostedProviderDeviceAcceptance": false,
+  "runnerExitCode": 1,
+  "runnerExitReason": "Expected before/after provenance detection of a late UI-only cookie-admin compatibility fix. Both underlying full test commands exited0; do not relabel this runner exit as successful immutability.",
+  "testedServerDomainAndTestInputsComparison": {
+    "unchanged": true,
+    "changes": [],
+    "otherSourceFiles": 949
+  },
+  "uiDelta": {
+    "runtimeFile": "app/admin/service-intake/page.tsx",
+    "verificationFile": "scripts/verify-service-intake-browser.mjs",
+    "cause": "Do not locally deny a legitimate server-authorized ADMIN_EMAILS/cookie operator whose account profile role is USER.",
+    "testedByTheseUnitOrDatabaseSuites": false,
+    "acceptanceOwner": "Root performs new final build/types/lint plus fresh24 UI browser groups and current browser source manifests."
+  },
+  "cleanupAfterFullIntegration": {
+    "ownedIntakeUsers": 0,
+    "initialAcceptingRevision0Controls": 5,
+    "privateDecisions": 0,
+    "database27ReleasedToRootRestore": true
+  },
+  "initialFailures": {
+    "fullUnit": {
+      "tests": 1975,
+      "passed": 1938,
+      "failed": 37,
+      "skipped": 0,
+      "cause": "Seven existing isolated mocks lacked serviceIntakeControl facts. Explicit synthetic compatibility facts and raw lock response rows were added, with no assertions weakened.",
+      "correctedFocused": {
+        "passed": 82,
+        "failed": 0
+      }
+    },
+    "newPostgres": {
+      "tests": 18,
+      "passed": 16,
+      "failed": 2,
+      "skipped": 0,
+      "cause": "New fixture supplied a non-UUID chat clientMessageId and an invalid DRIVER_PAYABLE enum. Fixed fixture to existing UUID and DRIVER/driver ownership/negative earning constraints, preserving assertions.",
+      "correctedFocused": {
+        "passed": 18,
+        "failed": 0
+      }
+    }
+  },
+  "remainingLimits": [
+    "Root owns current final UI/build/browser verification, backup restoration and upgrade evidence.",
+    "No provider confirmation, hosted account/storage acceptance, physical device or real-money movement is established."
+  ],
+  "legacy217": {
+    "passed": 217,
+    "failed": 0,
+    "migrationCount": 40,
+    "publicTables": 42,
+    "freshUuidTarget": "nowww_intake_verify_e4992ade1b1341b395d46fa3fd00172b",
+    "targetRemoved": true,
+    "report": "legacy/results.json"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "runAt": "2026-10-18T13:40:16.173009+00:00",
+  "sourceCommit": "f7bb1e30fd392234587fa4fba99890c5339c67b1",
+  "workingTree": "Integration candidate with uncommitted authorized changes",
+  "environment": "Disposable loopback PostgreSQL17, nowww_web_20261017,36 migrations",
+  "command": "npm run test:integration (node --import tsx --test --test-concurrency=1 tests/integration/*.mts)",
+  "results": {
+    "tests": 114,
+    "pass": 114,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "log": "/workspace/.nowww-cloud/web-completion/integration-resume-final.log",
+  "logSha256": "038d3f2559fddf5d71ad00dfb4f22516416f53b796de3bf4a87157de5622e658",
+  "sourceFilesSha256": {
+    "lib/agent-commerce.ts": "c4ed3a8ddb3f6d19e853309d49341811708bd071cf1e6f59ad65aa140431a88b",
+    "lib/inventory.ts": "c0f8599a7d868a2fa19b1b88d06ce845fbde6c5e660a280705ce85ab8658c24a",
+    "lib/booking-events.ts": "b1b770871c25ac5eb1e4d08bd623f4fbc27a001eb1bc2270df038e79af568dd5",
+    "tests/integration/inventory-reservations.mts": "faa4bd71a6d585048fc629a6ea870bba70abeccbabd26ffb75b7de63c80f7dd2",
+    "tests/integration/ride-journey-acceptance.mts": "f5d19b720d88f2d9976e6813f148f3141c6784f2ca836055ef42e28cd46997a6",
+    "tests/integration/commerce-eligibility-race.mts": "b556932067f63fb30028b236b1ccb1f222df5d208798112238d0e0d9ff0abfcc",
+    "scripts/verify-backup-restore.mts": "83bf800aaf907a428fbf40cf99f16a9fbef2afbe665bfac9eff8f3491c2a0717"
+  },
+  "backupRestore": {
+    "runAt": "2026-10-18T13:37:41.041Z",
+    "environment": "Disposable loopback PostgreSQL only",
+    "source": "nowww_web_20261017",
+    "target": "nowww_web_restore_20261017",
+    "targetRemoved": true,
+    "providerAccess": false,
+    "results": [
+      {
+        "name": "Custom PostgreSQL backup created",
+        "passed": true,
+        "detail": {
+          "tables": 38,
+          "migrations": 36,
+          "sha256": "c91f4bca2d5572873015928b0a603a188256e3e008adf4fdf7ef2e90e57f264f"
+        }
+      },
+      {
+        "name": "Every public table and exact migration checksum restored",
+        "passed": true,
+        "detail": {
+          "tables": 38
+        }
+      },
+      {
+        "name": "Booking and balanced immutable ledger survive restoration",
+        "passed": true,
+        "detail": {
+          "entries": 2
+        }
+      },
+      {
+        "name": "Restored foreign-key integrity rejects an orphan booking",
+        "passed": true
+      }
+    ]
+  },
+  "externalProviderCalls": "Mocked or forbidden by synthetic acceptance fixtures; no live payment or device demonstration",
+  "fixtureChanges": "Injector now covers idempotent audit upsert; shared limiter isolated only by test-owned actor keys; exact receipt allowlist includes declared commerce fields with zero/empty ride assertions."
+}

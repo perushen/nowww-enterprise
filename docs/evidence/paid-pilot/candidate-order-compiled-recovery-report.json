@@ -1,0 +1,324 @@
+{
+  "complete": true,
+  "expectedChecks": 4,
+  "reportMode": "order-compiled-recovery",
+  "sourceCommit": "1f83006bfb5b70646fd3dddfd15c88f36f9e3c67",
+  "buildId": "jk_2Owv2KmcdCv4vO9peY",
+  "sourceManifest": {
+    "app/order/page.tsx": "0a58749f5e9a5f836c10f69c39c014b7ec334ad0047aa53991774342541cb8fa",
+    "components/ride/transport-request.tsx": "e1051169d853d2ff225c677b1d2106e8816f33369be00cd83f0791634049fa6b",
+    "app/admin/operations/page.tsx": "427f8fe02fff9fba90062ca6347fe2a811960af06c8f6d06b62a8dc4d78b5f9f",
+    "components/admin/system-health-strip.tsx": "801dcead8704b878c1cdcca15db749e8f62eeab44386309c89c379c642d5cffd",
+    "app/globals.css": "a7ed9eb766c23b7a9433f1feb4a0fc371fbba0d59d72f408c1c4c52c8f4dbe67",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "scripts/verify-pilot-experience-browser.mjs": "b46bd7c34309cd8dda406a608febab4924c979c22a2bfe39154ba94daf37ea3a"
+  },
+  "capturedAt": "2026-10-19T07:02:49.689Z",
+  "hostedVerified": false,
+  "actualAuthenticationVerified": false,
+  "paymentProviderVerified": false,
+  "synthetic": true,
+  "sourceHash": "b46bd7c34309cd8dda406a608febab4924c979c22a2bfe39154ba94daf37ea3a",
+  "results": [
+    {
+      "screen": "order-compiled-recovery-known",
+      "width": 390,
+      "theme": "light",
+      "evidence": "actual production compiled Next /order route and hydration; synthetic persisted identity and controlled HTTP, no hosted authentication or actual payment",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": true,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": true,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Review the price",
+            "disabled": true,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Your original order was found. No new payment has been started. View your request and payment status"
+        ]
+      },
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "checkouts": 3,
+      "reads": 3
+    },
+    {
+      "screen": "order-compiled-recovery-unknown",
+      "width": 390,
+      "theme": "light",
+      "evidence": "actual production compiled Next /order route and hydration; synthetic persisted identity and controlled HTTP, no hosted authentication or actual payment",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": true,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": true,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Review the price",
+            "disabled": true,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Your original order was found. No new payment has been started. View your request and payment status"
+        ]
+      },
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "checkouts": 0,
+      "reads": 3
+    },
+    {
+      "screen": "order-compiled-recovery-known",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "actual production compiled Next /order route and hydration; synthetic persisted identity and controlled HTTP, no hosted authentication or actual payment",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": true,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": true,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Review the price",
+            "disabled": true,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Your original order was found. No new payment has been started. View your request and payment status"
+        ]
+      },
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "checkouts": 3,
+      "reads": 3
+    },
+    {
+      "screen": "order-compiled-recovery-unknown",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "actual production compiled Next /order route and hydration; synthetic persisted identity and controlled HTTP, no hosted authentication or actual payment",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Open navigation",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Delivery",
+            "disabled": true,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Collection",
+            "disabled": true,
+            "width": 143,
+            "height": 42
+          },
+          {
+            "text": "Review the price",
+            "disabled": true,
+            "width": 300,
+            "height": 46
+          },
+          {
+            "text": "Remove one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Add one Synthetic rice pack",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Clear basket",
+            "disabled": false,
+            "width": 65,
+            "height": 40
+          }
+        ],
+        "headings": [
+          "A moment to make it yours.",
+          "How would you like it?",
+          "Price review",
+          "Your basket"
+        ],
+        "status": [
+          "Your original order was found. No new payment has been started. View your request and payment status"
+        ]
+      },
+      "passed": true,
+      "quotes": 1,
+      "confirms": 1,
+      "checkouts": 0,
+      "reads": 3
+    }
+  ]
+}

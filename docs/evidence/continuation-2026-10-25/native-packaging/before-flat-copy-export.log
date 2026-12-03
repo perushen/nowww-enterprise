@@ -1,0 +1,19 @@
+(node:55674) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Bytecode makes the app startup faster, disabling bytecode is highly discouraged and should only be used for debugging purposes.
+Starting Metro Bundler
+
+Failed to construct transformer:  Error: ENOENT: no such file or directory, stat '/tmp/lib'
+    at Object.statSync (node:fs:1746:25)
+    at verifyRootExists (/workspace/nowww-noah-concierge/mobile/node_modules/@expo/metro/node_modules/metro/src/DeltaBundler/Transformer.js:156:17)
+    at Array.forEach (<anonymous>)
+    at new Transformer (/workspace/nowww-noah-concierge/mobile/node_modules/@expo/metro/node_modules/metro/src/DeltaBundler/Transformer.js:24:31)
+    at /workspace/nowww-noah-concierge/mobile/node_modules/@expo/metro/node_modules/metro/src/Bundler.js:25:29 {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: '/tmp/lib'
+}
+Android Bundling failed 3ms ../../workspace/nowww-noah-concierge/mobile/node_modules/expo-router/entry.js (1 module)
+
+TypeError: Cannot read properties of undefined (reading 'transformFile')

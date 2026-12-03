@@ -1,0 +1,15 @@
+(node:38380) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:38380) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS restore target absent before creation
+PASS real preparation persists an unsigned, unpaid test attempt
+PASS restore retains the exact nonce, conversion and immutable signing review
+PASS restore retains ownership and does not fabricate payment
+PASS restore retains one durable initiation event
+PASS unsigned restore fixture has no charge or payable
+PASS private attempt RLS survives restoration
+PASS foreign key and all eight consistency checks survive restoration
+PASS attempt, booking, nonce, proof and transaction uniqueness survive restoration
+PASS all 41 applied migrations survive restoration
+{"passed":10,"failed":0,"boundary":"Owned loopback PostgreSQL dump/restore with an explicitly synthetic unsigned payment; no facilitator or wallet called."}

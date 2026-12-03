@@ -1,0 +1,53 @@
+{
+  "runAt": "2026-10-20T09:08:34.910Z",
+  "environment": "Disposable loopback PostgreSQL only",
+  "source": "nowww_web_20261027",
+  "target": "nowww_web_restore_20261027",
+  "targetRemoved": true,
+  "providerAccess": false,
+  "results": [
+    {
+      "name": "Custom PostgreSQL backup created",
+      "passed": true,
+      "detail": {
+        "tables": 42,
+        "migrations": 40,
+        "sha256": "a6ce76a0f01cce53070cbb0f4f69c4d35207819695dce372d3e50252a626120c"
+      }
+    },
+    {
+      "name": "Every public table and exact migration checksum restored",
+      "passed": true,
+      "detail": {
+        "tables": 42
+      }
+    },
+    {
+      "name": "Service intake switches and exact private decision history survive restoration",
+      "passed": true,
+      "detail": {
+        "controls": 5,
+        "decisions": 1
+      }
+    },
+    {
+      "name": "Restored intake tables retain private RLS without browser policies",
+      "passed": true
+    },
+    {
+      "name": "Booking and balanced immutable ledger survive restoration",
+      "passed": true,
+      "detail": {
+        "entries": 2
+      }
+    },
+    {
+      "name": "Restored foreign-key integrity rejects an orphan booking",
+      "passed": true
+    }
+  ],
+  "restoredSeededIntakeDecision": true,
+  "sourceControlsAndOwnedFixtureCleanupVerified": true,
+  "targetAbsenceVerified": true,
+  "recordedAt": "2026-10-20T09:08:44.380580+00:00"
+}

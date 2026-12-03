@@ -1,0 +1,138 @@
+(node:16600) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "nowww_web_20261030", schema "public" at "127.0.0.1:5433"
+
+41 migrations found in prisma/migrations
+
+Applying migration `0_init`
+Applying migration `20260906_transport_lifecycle`
+Applying migration `20260908_actor_approval`
+Applying migration `20260908_baseline_repair`
+Applying migration `20260908_booking_events`
+Applying migration `20260908_order_lines_ledger`
+Applying migration `20260908_payment_events`
+Applying migration `20260909_dispatch_offers`
+Applying migration `20260909_push_devices`
+Applying migration `20260909_support_cases`
+Applying migration `20260910_pickup_verified`
+Applying migration `20260910_product_aisle`
+Applying migration `20260910_product_media`
+Applying migration `20260910_proposal_stores`
+Applying migration `20260910_vendor_featured`
+Applying migration `20260913_paystack_attempts`
+Applying migration `20260913_vendor_logo`
+Applying migration `20260920_chat`
+Applying migration `20260920_chat_reports`
+Applying migration `20260920_push_delivery_unique`
+Applying migration `20260920_reward_ledger`
+Applying migration `20260920_unify_chat_and_rewards`
+Applying migration `20260921_driver_vehicle_identity`
+Applying migration `20260921_onboarding_documents`
+Applying migration `20260921_payouts`
+Applying migration `20260921_rate_limit_counter`
+Applying migration `20260922_payout_in_flight_key`
+Applying migration `20260922_payout_recipients`
+Applying migration `20260923_ops_heartbeat`
+Applying migration `20260924_whatsapp_thread`
+Applying migration `20260925_control_room`
+Applying migration `20260926_whatsapp_link`
+Applying migration `20261005_whatsapp_inbox`
+Applying migration `20261014_inventory_reservations`
+Applying migration `20261014_partial_adjustments`
+Applying migration `20261014_substitution_offers`
+Applying migration `20261018_driver_document_expiry`
+Applying migration `20261018_onboarding_document_privacy`
+Applying migration `20261019_merchant_operating_controls`
+Applying migration `20261019_service_intake_controls`
+Applying migration `20261025_x402_test_attempts`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 0_init/
+    └─ migration.sql
+  └─ 20260906_transport_lifecycle/
+    └─ migration.sql
+  └─ 20260908_actor_approval/
+    └─ migration.sql
+  └─ 20260908_baseline_repair/
+    └─ migration.sql
+  └─ 20260908_booking_events/
+    └─ migration.sql
+  └─ 20260908_order_lines_ledger/
+    └─ migration.sql
+  └─ 20260908_payment_events/
+    └─ migration.sql
+  └─ 20260909_dispatch_offers/
+    └─ migration.sql
+  └─ 20260909_push_devices/
+    └─ migration.sql
+  └─ 20260909_support_cases/
+    └─ migration.sql
+  └─ 20260910_pickup_verified/
+    └─ migration.sql
+  └─ 20260910_product_aisle/
+    └─ migration.sql
+  └─ 20260910_product_media/
+    └─ migration.sql
+  └─ 20260910_proposal_stores/
+    └─ migration.sql
+  └─ 20260910_vendor_featured/
+    └─ migration.sql
+  └─ 20260913_paystack_attempts/
+    └─ migration.sql
+  └─ 20260913_vendor_logo/
+    └─ migration.sql
+  └─ 20260920_chat/
+    └─ migration.sql
+  └─ 20260920_chat_reports/
+    └─ migration.sql
+  └─ 20260920_push_delivery_unique/
+    └─ migration.sql
+  └─ 20260920_reward_ledger/
+    └─ migration.sql
+  └─ 20260920_unify_chat_and_rewards/
+    └─ migration.sql
+  └─ 20260921_driver_vehicle_identity/
+    └─ migration.sql
+  └─ 20260921_onboarding_documents/
+    └─ migration.sql
+  └─ 20260921_payouts/
+    └─ migration.sql
+  └─ 20260921_rate_limit_counter/
+    └─ migration.sql
+  └─ 20260922_payout_in_flight_key/
+    └─ migration.sql
+  └─ 20260922_payout_recipients/
+    └─ migration.sql
+  └─ 20260923_ops_heartbeat/
+    └─ migration.sql
+  └─ 20260924_whatsapp_thread/
+    └─ migration.sql
+  └─ 20260925_control_room/
+    └─ migration.sql
+  └─ 20260926_whatsapp_link/
+    └─ migration.sql
+  └─ 20261005_whatsapp_inbox/
+    └─ migration.sql
+  └─ 20261014_inventory_reservations/
+    └─ migration.sql
+  └─ 20261014_partial_adjustments/
+    └─ migration.sql
+  └─ 20261014_substitution_offers/
+    └─ migration.sql
+  └─ 20261018_driver_document_expiry/
+    └─ migration.sql
+  └─ 20261018_onboarding_document_privacy/
+    └─ migration.sql
+  └─ 20261019_merchant_operating_controls/
+    └─ migration.sql
+  └─ 20261019_service_intake_controls/
+    └─ migration.sql
+  └─ 20261025_x402_test_attempts/
+    └─ migration.sql
+
+All migrations have been successfully applied.

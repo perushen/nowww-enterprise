@@ -10,11 +10,14 @@ import { Button } from "@/components/ui/button";
 import { ChatOpenButton } from "@/components/chat/chat-open-button";
 import { useSession, apiFetch } from "@/lib/store";
 import { ConfirmPrices } from "@/components/merchant/confirm-prices";
+import { MerchantOperatingControls } from "@/components/merchant/operating-controls";
 import { MerchantPayouts } from "@/components/merchant/payouts";
 import { ArrivalAlerts, useArrivalChime } from "@/components/portal/arrival-alerts";
 import { MERCHANT_CATEGORIES, MAX_DESCRIPTION } from "@/lib/merchant-validation";
 import { AISLES } from "@/lib/aisles";
 import { ProductPhoto } from "@/components/merchant/product-photo";
+import { MerchantSubstitutionReview } from "@/components/merchant/substitution-review";
+import { PartialFulfilmentReview } from "@/components/merchant/partial-review";
 import { formatZar } from "@/lib/utils";
 import { typeLabel } from "@/components/admin/labels";
 import { merchantOrderLabel, merchantTabTitle, placedAgo, waitingForMerchant } from "@/lib/merchant-orders";
@@ -37,6 +40,8 @@ type Product = {
   description?: string | null;
   aisle?: string | null;
   imageUrl?: string | null;
+  stockRemaining?: number | null;
+  variantLabel?: string | null;
 };
 
 type Notif = {
@@ -81,7 +86,7 @@ function MerchantDashboard() {
       total: number;
       status: string;
       paymentStatus?: string; merchantStatus?:string; fulfillment?:string; pickupCode?:string; createdAt?: string;
-      aiAgentLog?: { fulfillment?: string; items?: Array<{ name: string; quantity: number }> };
+      aiAgentLog?: { fulfillment?: string; items?: Array<{ name: string; quantity: number; variantLabel?: string; substitutedFrom?: string; omittedQuantity?: number }> };
     }>
   >([]);
   const [metrics, setMetrics] = useState<{
@@ -100,6 +105,11 @@ function MerchantDashboard() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [stockCount, setStockCount] = useState("");
+  const [variantLabel, setVariantLabel] = useState("");
+  const [collectionCodes, setCollectionCodes] = useState<Record<string, string>>({});
 
   const signedIn = Boolean(session.userId && session.role === "VENDOR");
 
@@ -187,7 +197,21 @@ function MerchantDashboard() {
     // unmatched value fell back to the first choice, quietly re-filing it as Food.
     setEditingId(p.id); setName(p.name); setPrice(String(p.price)); setCategory(allowedCategories.find((c) => c.toLowerCase() === p.category.toLowerCase()) ?? p.category); setAvailable(p.available);
     setDescription(p.description ?? ""); setAisle(p.aisle ?? "");
+    setStockCount(p.stockRemaining == null ? "" : String(p.stockRemaining)); setVariantLabel(p.variantLabel ?? "");
     document.getElementById("product-editor")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  async function saveInventory() {
+    if (!editingId) return;
+    setBusy(true); setError(null); setNotice("");
+    try {
+      const response = await apiFetch("/api/vendors/products/stock", { method: "PATCH", body: JSON.stringify({ productId: editingId, stockRemaining: stockCount.trim() ? Number(stockCount) : null, variantLabel }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save stock");
+      setNotice(data.availabilityMode === "finite" ? "Available units and SKU variant saved. Existing holds are excluded from this count." : "Merchant-managed availability saved. No finite stock count is claimed.");
+      await refresh();
+    } catch (error) { setError(error instanceof Error ? error.message : "Could not save stock"); }
+    finally { setBusy(false); }
   }
 
   /**
@@ -241,16 +265,32 @@ function MerchantDashboard() {
 
   async function savePickup(){if(!pickupPlace)return;setBusy(true);setError(null);try{const res=await apiFetch("/api/vendors/me",{method:"PATCH",body:JSON.stringify({pickup:pickupPlace})});const data=await res.json();if(!res.ok)throw new Error(data.error);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not save pickup");}finally{setBusy(false);}}
   async function renewPickup(bookingId:string){setBusy(true);setError(null);try{const r=await apiFetch("/api/bookings/"+bookingId+"/otp",{method:"POST",body:JSON.stringify({action:"resend",stage:"pickup"})});const d=await r.json();if(!r.ok)throw Error(d.error);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not renew pickup code");}finally{setBusy(false);}}
-  async function acceptOrder(bookingId: string, action = "prepare") {
+  async function verifyCollection(bookingId: string) {
+    setBusy(true); setError(null); setNotice("");
+    try {
+      const response = await apiFetch("/api/vendors/orders/collect", { method: "POST", body: JSON.stringify({ bookingId, code: collectionCodes[bookingId] || "" }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not verify collection");
+      setCollectionCodes(current => { const next = { ...current }; delete next[bookingId]; return next; });
+      setNotice("Collection verified. The customer receipt is ready.");
+      await refresh();
+    } catch (error) { setError(error instanceof Error ? error.message : "Could not verify collection"); }
+    finally { setBusy(false); }
+  }
+  async function acceptOrder(bookingId: string, action = "prepare", reason?: string) {
     setBusy(true);
     setError(null);
     try {
       const res = await apiFetch("/api/vendors/orders/ack", {
         method: "POST",
-        body: JSON.stringify({ bookingId, action }),
+        body: JSON.stringify({ bookingId, action, ...(reason ? { reason } : {}) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not accept order");
+      if (action === "reject") {
+        setRejectingId(null); setRejectionReason("");
+        setNotice(data.refundStatus === "verified" ? "Order rejected. The payment provider verified the refund." : "Order rejected. Your reason is with an operator; the refund still needs provider verification. Do not hand over this order.");
+      }
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed");
@@ -325,17 +365,28 @@ function MerchantDashboard() {
               {waiting.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-background/70 px-3 py-2.5">
                   <div className="min-w-0 text-sm">
-                    <p className="font-medium">{d.aiAgentLog?.items?.map((i) => `${i.quantity} × ${i.name}`).join(", ") || "Order"}</p>
+                    <p className="font-medium">{d.aiAgentLog?.items?.map((i) => `${i.quantity} × ${i.name}${i.variantLabel ? ` (${i.variantLabel})` : ""}`).join(", ") || "Order"}</p>
                     <p className="text-xs text-muted">
                       {formatZar(d.total)} · {d.fulfillment === "delivery" ? "Delivery" : "Collection"}{d.createdAt ? ` · placed ${placedAgo(d.createdAt)}` : ""}
                     </p>
                   </div>
-                  <Button size="sm" disabled={busy} onClick={() => void acceptOrder(d.id)}>Accept & prepare</Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" disabled={busy} onClick={() => void acceptOrder(d.id)}>Accept & prepare</Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => { setRejectingId(d.id); setRejectionReason(""); }}>Cannot fulfil</Button>
+                  </div>
                 </li>
               ))}
             </ul>
           </section>
         )}
+        {rejectingId && <form className="surface-panel space-y-3 p-5" onSubmit={event => { event.preventDefault(); void acceptOrder(rejectingId, "reject", rejectionReason.trim()); }}>
+          <h2 className="font-semibold">Cannot fulfil order {rejectingId.slice(-6).toUpperCase()}?</h2>
+          <p id="reject-order-help" className="text-sm text-muted">This cancels the whole order and requests a full refund. The refund remains unconfirmed until the provider verifies it. Your reason goes to an operator. Ready or assigned orders must be resolved through support.</p>
+          <label className="block text-sm" htmlFor="reject-order-reason">Reason for declining</label>
+          <textarea id="reject-order-reason" aria-describedby="reject-order-help" className="w-full rounded-lg border border-foreground/10 bg-background/40 p-3" minLength={10} maxLength={1000} required disabled={busy} value={rejectionReason} onChange={event => setRejectionReason(event.target.value)} />
+          <div className="flex gap-2"><Button type="submit" disabled={busy || rejectionReason.trim().length < 10}>Reject order & request refund</Button><Button type="button" variant="outline" disabled={busy} onClick={() => { setRejectingId(null); setRejectionReason(""); }}>Keep order</Button></div>
+        </form>}
+        <MerchantOperatingControls />
         {metrics && (
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <div className="card-surface p-4 text-center">
@@ -515,6 +566,14 @@ function MerchantDashboard() {
                 onChange={(e) => setDescription(e.target.value)}
               />
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />Make available to customers</label>
+              {editingId ? <div className="space-y-2 rounded-xl border border-foreground/10 p-3">
+                <label className="block text-sm" htmlFor="sku-variant">SKU variant (optional, e.g. size or flavour)</label>
+                <input id="sku-variant" className="input-field" value={variantLabel} maxLength={80} onChange={event => setVariantLabel(event.target.value)} />
+                <label className="block text-sm" htmlFor="sku-stock">Units available for new orders</label>
+                <input id="sku-stock" className="input-field" type="number" min={0} max={1000000} step={1} value={stockCount} onChange={event => setStockCount(event.target.value)} aria-describedby="sku-stock-help" />
+                <p id="sku-stock-help" className="text-xs text-muted">Exclude units already held by orders. Leave blank for merchant-managed availability; this does not claim a finite count. Each size or flavour uses a separate product and price.</p>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void saveInventory()}>Save stock & variant</Button>
+              </div> : <p className="text-xs text-muted">New products start with merchant-managed availability. After saving, choose Edit to record a finite count and a SKU variant.</p>}
               {editingId && <button type="button" className="text-sm underline" onClick={() => { setEditingId(null); setName(""); setPrice(""); setAvailable(false); setDescription(""); setAisle(""); }}>Cancel editing</button>}
               <Button type="submit" disabled={busy || !selectedCategory} className="w-full">
                 {editingId ? "Save changes" : "Save product"}
@@ -548,14 +607,16 @@ function MerchantDashboard() {
                     <p className="text-[11px] text-muted">
                       {d.fulfillment === "delivery" ? "Delivery" : "Collection"}{d.createdAt ? ` · placed ${placedAgo(d.createdAt)}` : ""} · Ref {d.id.slice(-6).toUpperCase()}
                       {d.fulfillment==="delivery" && d.merchantStatus==="READY" && d.pickupCode && <span className="block">Pickup code: {d.pickupCode}. Share only with your assigned General at handover. <button type="button" disabled={busy} className="underline" onClick={()=>void renewPickup(d.id)}>Refresh pickup code</button></span>}
-{d.aiAgentLog?.items?.map((item, i) => <span className="block" key={i}>{item.quantity} × {item.name}</span>)}
+{d.aiAgentLog?.items?.map((item, i) => <span className="block" key={i}>{item.quantity > 0 ? `${item.quantity} × ` : "Do not pack — "}{item.name}{item.variantLabel ? ` (${item.variantLabel})` : ""}{item.substitutedFrom ? ` — approved replacement for ${item.substitutedFrom}` : ""}{item.omittedQuantity ? ` · ${item.omittedQuantity} omitted with verified refund` : ""}</span>)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex max-w-full flex-wrap items-center gap-2">
                     {/* "We are out of the 2l, is 1l alright" — the question that
                         otherwise becomes a refund. */}
                     {d.paymentStatus === "PAID" && <ChatOpenButton bookingId={d.id} kind="CUSTOMER_MERCHANT" label="Message" variant="ghost" />}
-                    {d.merchantStatus === "PREPARING" && <Button size="sm" disabled={busy} onClick={() => void acceptOrder(d.id, "ready")}>Ready for pickup</Button>}
+                    {d.paymentStatus === "PAID" && d.merchantStatus === "PREPARING" && !["CANCELLED", "COMPLETED"].includes(d.status) && <Button size="sm" disabled={busy} onClick={() => void acceptOrder(d.id, "ready")}>Ready for pickup</Button>}
+                    {d.paymentStatus === "PAID" && ["PENDING", "PREPARING"].includes(d.merchantStatus || "") && ["PENDING", "IN_PROGRESS"].includes(d.status) && <Button size="sm" variant="outline" disabled={busy} onClick={() => { setRejectingId(d.id); setRejectionReason(""); }}>Cannot fulfil</Button>}
+                    {d.merchantStatus === "REJECTED" && <a className="text-primary underline" href={`/support?bookingId=${encodeURIComponent(d.id)}&category=MERCHANT_ISSUE`}>Refund follow-up</a>}
                     <span className="font-semibold text-primary">
                       {formatZar(d.total)}
                     </span>
@@ -569,8 +630,16 @@ function MerchantDashboard() {
                       </Button>
                     )}
                   </div>
+                  {d.fulfillment === "collection" && d.status === "ARRIVED" && d.merchantStatus === "READY" && d.paymentStatus === "PAID" && <form className="w-full space-y-2 rounded-xl border border-foreground/10 p-3" onSubmit={event => { event.preventDefault(); void verifyCollection(d.id); }}>
+                    <label className="block text-sm" htmlFor={`collection-${d.id}`}>Customer’s six-digit handover code</label>
+                    <p className="text-xs text-muted">Ask for the code when the customer receives this order. The code stays on their order screen.</p>
+                    <input id={`collection-${d.id}`} className="input-field" inputMode="numeric" autoComplete="off" maxLength={6} pattern="[0-9]{6}" value={collectionCodes[d.id] || ""} onChange={event => setCollectionCodes(current => ({ ...current, [d.id]: event.target.value.replace(/\D/g, "").slice(0, 6) }))} required disabled={busy} />
+                    <Button type="submit" size="sm" disabled={busy || !/^\d{6}$/.test(collectionCodes[d.id] || "")}>Verify collection & finish</Button>
+                  </form>}
                   {d.paymentStatus === "PAID" && (
                     <div className="w-full">
+                      {["PENDING", "PREPARING"].includes(d.merchantStatus || "") && ["PENDING", "IN_PROGRESS"].includes(d.status) && <MerchantSubstitutionReview bookingId={d.id} products={vendor?.products || []} />}
+                      {["PENDING", "PREPARING"].includes(d.merchantStatus || "") && ["PENDING", "IN_PROGRESS"].includes(d.status) && <PartialFulfilmentReview bookingId={d.id} merchant />}
                     </div>
                   )}
                 </li>
@@ -595,7 +664,7 @@ function MerchantDashboard() {
                   <div>
                     <p className="font-medium">{p.name}</p>
                     <p className="text-xs text-muted">
-                      {p.category}{p.aisle ? ` · ${p.aisle}` : ""} · {p.available ? "Available" : "Hidden"}
+                      {p.category}{p.aisle ? ` · ${p.aisle}` : ""} · {p.available ? "Available" : "Hidden"}{p.variantLabel ? ` · ${p.variantLabel}` : ""} · {p.stockRemaining == null ? "Merchant-managed availability" : `${p.stockRemaining} units available for new orders`}
                     </p>
                     {p.priceConfirmed === false && (
                       <p className="text-xs font-medium text-warning">Price not confirmed: Edit, check it and save to confirm it.</p>

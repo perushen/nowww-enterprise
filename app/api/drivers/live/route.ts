@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { cachedEta, etaCacheKey } from "@/lib/route-cache";
+import { freshLocation } from "@/lib/dispatch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +34,7 @@ export async function GET(req: Request) {
       Number.isFinite(driver.currentLat) && Number.isFinite(driver.currentLng) &&
       Math.abs(driver.currentLat) <= 90 && Math.abs(driver.currentLng) <= 180;
     const ageMs = driver?.locationUpdatedAt ? Date.now()-driver.locationUpdatedAt.getTime() : null;
+    const isFresh = Boolean(driver && freshLocation(driver));
     const drivers = active && driver && coordinatesValid ? [{
       id: driver.id, vehicle: driver.vehicle, status: driver.status,
       currentLat: driver.currentLat, currentLng: driver.currentLng, user: driver.user, locationUpdatedAt:driver.locationUpdatedAt, accuracy:driver.locationAccuracy,
@@ -43,7 +45,7 @@ export async function GET(req: Request) {
     let etaMin: number | null = null;
     let etaFresh: boolean | null = null;
     let etaAgeSeconds: number | null = null;
-    if (active && driver && coordinatesValid && ageMs != null && ageMs < 90000) {
+    if (active && driver && isFresh) {
       const { roadRoute, validPlace } = await import("@/lib/transport");
       const target = booking.status === "ASSIGNED" ? booking.pickup : booking.dropoff;
       if (validPlace(target)) {
@@ -62,7 +64,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       etaMin, etaFresh, etaAgeSeconds, drivers, booking: { id: booking.id, status: booking.status }, simulated: false,
       // A location timestamp is required before freshness can be established.
-      freshness: !active ? "inactive" : ageMs==null ? "unknown" : ageMs>90000 ? "stale" : "fresh", ageSeconds:ageMs==null?null:Math.floor(ageMs/1000),
+      freshness: !active ? "inactive" : ageMs==null || ageMs<0 || !coordinatesValid ? "unknown" : isFresh ? "fresh" : "stale", ageSeconds:ageMs==null || ageMs<0?null:Math.floor(ageMs/1000),
     });
   } catch {
     return NextResponse.json({ error: "Tracking unavailable" }, { status: 503 });

@@ -93,25 +93,28 @@ export async function openMerchantChat(bookingId: string) {
  */
 export async function driverLeftChat(bookingId: string) {
   try {
-    const conversation = await prisma.conversation.findUnique({
-      where: { bookingId_kind: { bookingId, kind: "CUSTOMER_DRIVER" } },
-      include: { participants: true },
-    });
-    if (!conversation) return;
-
-    const now = new Date();
-    for (const participant of conversation.participants) {
-      if (participant.actorType === "DRIVER" && !participant.leftAt) {
-        await prisma.conversationParticipant.update({
-          where: { id: participant.id },
-          data: { leftAt: now },
-        });
+    await prisma.$transaction(async db => {
+      // Release hooks run after commit. A replacement may already have accepted
+      // by then: only revoke people absent from the current assignment.
+      await db.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${bookingId} FOR UPDATE`;
+      const booking = await db.booking.findUnique({ where: { id: bookingId }, select: CHAT_BOOKING_SELECT });
+      const conversation = await db.conversation.findUnique({
+        where: { bookingId_kind: { bookingId, kind: "CUSTOMER_DRIVER" } },
+        include: { participants: true },
+      });
+      if (!conversation) return;
+      await db.$queryRaw`SELECT "id" FROM "Conversation" WHERE "id" = ${conversation.id} FOR UPDATE`;
+      const departing = conversation.participants.filter(participant => participant.actorType === "DRIVER" &&
+        !participant.leftAt && participant.userId !== booking?.driver?.userId);
+      if (!departing.length) return;
+      const now = new Date();
+      for (const participant of departing) {
+        await db.conversationParticipant.update({ where: { id: participant.id }, data: { leftAt: now } });
       }
-    }
-    await postSystemMessage(
-      conversation.id,
-      "This General released the job. We are finding another one — the new General will pick up the conversation from here.",
-    );
+      await postSystemMessage(conversation.id, booking?.driver
+        ? "The General on this job changed. Your current General can continue the conversation here."
+        : "This General released the job. We are finding another one — the new General will pick up the conversation from here.", db);
+    });
   } catch (e) {
     logError("[chat.driverLeft]", e, bookingId);
   }

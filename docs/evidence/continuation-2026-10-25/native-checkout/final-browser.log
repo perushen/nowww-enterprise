@@ -1,0 +1,54 @@
+(node:41833) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS light: late checkout cannot open a previous account payment
+PASS light: account switching clears an already displayed private order
+PASS light: late order read cannot populate a different account
+PASS light: leaving checkout suppresses a pending external browser handoff
+PASS light: booking changes retire pending payment and old totals
+PASS light: unknown checkout requires status reads before any repeat POST
+PASS light: unknown payment with no provider ownership remains blocked
+PASS light: untrusted provider redirect cannot open the browser
+PASS light: read errors retire previously displayed order and actions
+PASS light: matching provider URL opens once after explicit payment action
+PASS light: paid order recovery never creates another checkout
+PASS light: wrong booking response is refused rather than shown
+PASS light: unsupported original provider is never replaced by native checkout
+PASS light: unavailable payment options never enable checkout
+PASS light: app resume checks the original payment without creating checkout
+PASS light: late provider verification cannot populate the next account
+PASS light: HTTP provider URL cannot open the browser
+PASS light: same-account token refresh does not retire its active checkout
+PASS light: server minor units distinguish order credit and amount due without client pricing
+PASS light: credit exceeding the order total blocks checkout and requests refresh
+PASS light: non-integer authoritative total is never rounded into a payable amount
+PASS light: string authoritative total is refused rather than coerced
+PASS light: legacy float is labelled order total without an invented amount due
+PASS light: fully credited order never opens a redundant provider charge
+PASS light: incomplete credit snapshot cannot imply zero credit
+PASS light: unsupported currency cannot be presented as a rand charge
+PASS dark: late checkout cannot open a previous account payment
+PASS dark: account switching clears an already displayed private order
+PASS dark: late order read cannot populate a different account
+PASS dark: leaving checkout suppresses a pending external browser handoff
+PASS dark: booking changes retire pending payment and old totals
+PASS dark: unknown checkout requires status reads before any repeat POST
+PASS dark: unknown payment with no provider ownership remains blocked
+PASS dark: untrusted provider redirect cannot open the browser
+PASS dark: read errors retire previously displayed order and actions
+PASS dark: matching provider URL opens once after explicit payment action
+PASS dark: paid order recovery never creates another checkout
+PASS dark: wrong booking response is refused rather than shown
+PASS dark: unsupported original provider is never replaced by native checkout
+PASS dark: unavailable payment options never enable checkout
+PASS dark: app resume checks the original payment without creating checkout
+PASS dark: late provider verification cannot populate the next account
+PASS dark: HTTP provider URL cannot open the browser
+PASS dark: same-account token refresh does not retire its active checkout
+PASS dark: server minor units distinguish order credit and amount due without client pricing
+PASS dark: credit exceeding the order total blocks checkout and requests refresh
+PASS dark: non-integer authoritative total is never rounded into a payable amount
+PASS dark: string authoritative total is refused rather than coerced
+PASS dark: legacy float is labelled order total without an invented amount due
+PASS dark: fully credited order never opens a redundant provider charge
+PASS dark: incomplete credit snapshot cannot imply zero credit
+PASS dark: unsupported currency cannot be presented as a rand charge

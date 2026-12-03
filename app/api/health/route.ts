@@ -13,11 +13,14 @@ import { otpChannelsAvailable } from "@/lib/messaging/otp-delivery";
 import { whatsappConfigured } from "@/lib/messaging/whatsapp";
 import { whatsappQueueHealth } from "@/lib/messaging/whatsapp-queue";
 import { whatsappInboundConfigured } from "@/lib/messaging/whatsapp-inbound";
+import { transportServiceAreaStatus } from "@/lib/service-area";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  // One observation time makes exact worker cutoffs independent of query latency.
+  const checkedAt = Date.now();
   let db: "up" | "down" = "down";
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -40,10 +43,11 @@ export async function GET() {
   if (db === "up") {
     try {
       const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "push-recovery" } });
-      if (beat) pushWorkerLastRanAt = beat.ranAt.toISOString();
+      const at = beat?.ranAt?.getTime();
+      if (at !== undefined && Number.isFinite(at) && at <= checkedAt) pushWorkerLastRanAt = beat!.ranAt.toISOString();
     } catch { /* Readiness reports absent evidence rather than inventing it. */ }
   }
-  const pushSchedulerStalled = !pushWorkerLastRanAt || Date.now() - Date.parse(pushWorkerLastRanAt) > 15 * 60_000;
+  const pushSchedulerStalled = !pushWorkerLastRanAt || checkedAt - Date.parse(pushWorkerLastRanAt) > 15 * 60_000;
   const milestones = milestoneReport().map((m) =>
     m.id === "prisma" && db === "up"
       ? { ...m, status: "done" as const, detail: "Postgres reachable" }
@@ -127,13 +131,15 @@ export async function GET() {
   if (db === "up") {
     try {
       const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "recovery" } });
-      const minutesAgo = beat ? Math.floor((Date.now() - beat.ranAt.getTime()) / 60_000) : null;
+      const at = beat?.ranAt?.getTime();
+      const valid = at !== undefined && Number.isFinite(at) && at <= checkedAt;
+      const minutesAgo = valid ? Math.floor((checkedAt - at) / 60_000) : null;
       sweep = {
-        lastRanAt: beat ? beat.ranAt.toISOString() : null,
+        lastRanAt: valid ? beat!.ranAt.toISOString() : null,
         minutesAgo,
         // Never having run is stalled. A deployment whose sweep has not run
         // once is exactly the case this exists to catch.
-        stalled: minutesAgo === null || minutesAgo > SWEEP_STALE_MINUTES,
+        stalled: !valid || checkedAt - at > SWEEP_STALE_MINUTES * 60_000,
       };
     } catch {
       /**
@@ -156,12 +162,14 @@ export async function GET() {
     try {
       const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "operations" } });
       const detail = beat?.detail as { errors?: unknown[]; paymentRecoveryDeferred?: number } | null;
-      const minutesAgo = beat ? Math.floor((Date.now() - beat.ranAt.getTime()) / 60_000) : null;
+      const at = beat?.ranAt?.getTime();
+      const valid = at !== undefined && Number.isFinite(at) && at <= checkedAt;
+      const minutesAgo = valid ? Math.floor((checkedAt - at) / 60_000) : null;
       operationsSweep = {
-        lastRanAt: beat?.ranAt.toISOString() ?? null, minutesAgo,
-        stalled: minutesAgo === null || minutesAgo < 0 || minutesAgo > 15,
+        lastRanAt: valid ? beat!.ranAt.toISOString() : null, minutesAgo,
+        stalled: !valid || checkedAt - at > 15 * 60_000,
         errorCount: Array.isArray(detail?.errors) ? detail.errors.length : null,
-        paymentRecoveryDeferred: typeof detail?.paymentRecoveryDeferred === "number" ? detail.paymentRecoveryDeferred : null,
+        paymentRecoveryDeferred: typeof detail?.paymentRecoveryDeferred === "number" && Number.isSafeInteger(detail.paymentRecoveryDeferred) && detail.paymentRecoveryDeferred >= 0 ? detail.paymentRecoveryDeferred : null,
       };
     } catch { operationsSweep.unreadable = true; }
   }
@@ -186,6 +194,8 @@ export async function GET() {
     ...(paymentMode() === "live" && process.env.NOWWW_LIVE_TRANSPORT !== "true"
       ? ["The selected payment key is live but NOWWW_LIVE_TRANSPORT is not true — every delivery and ride quote will refuse, because live fares have not been approved"]
       : []),
+    ...(paymentMode()==="live"&&(!transportServiceAreaStatus().approved||!transportServiceAreaStatus().valid)
+      ? ["Live transport requires a valid founder-approved service-area Polygon; pickup, destination and General location must be covered"]:[]),
     ...(publicAdmin
       ? ["ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock"]
       : []),
@@ -360,6 +370,7 @@ export async function GET() {
     version: process.env.npm_package_version || "0.1.0",
     db,
     integrations: flags,
+    transport:{liveEnabled:process.env.NOWWW_LIVE_TRANSPORT==="true",serviceArea:transportServiceAreaStatus()},
     enterprise,
     // The limits actually in force, so they are visible rather than assumed.
     pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured, recoverySweep: sweep,

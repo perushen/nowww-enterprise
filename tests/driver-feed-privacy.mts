@@ -34,7 +34,7 @@ const open = {
   fulfillment: "delivery", merchantStatus: "READY", dispatchReady: true,
   pickup: point, dropoff: point, total: 120, totalCents: 12000, currency: "zar",
   otpCode: "111111", pickupCode: "222222", otpAttempts: 0,
-  otpVerified: false, pickupVerified: false, aiAgentLog: null,
+  otpVerified: false, pickupVerified: false, aiAgentLog: { testMode: true },
   createdAt: new Date(),
 };
 
@@ -60,6 +60,7 @@ Object.assign(globalThis, {
           : null,
     },
     driver: { findUnique: async () => structuredClone(driverRow) },
+    onboardingDocument: { findMany: async () => [] },
     booking: {
       findMany: async ({ include }: { include?: Row }) => [withInclude(open, include)],
     },

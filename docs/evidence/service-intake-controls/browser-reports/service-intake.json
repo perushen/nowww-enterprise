@@ -1,0 +1,337 @@
+{
+  "complete": true,
+  "expectedChecks": 24,
+  "buildId": "KJkrxtyoJqWJD82MMV-3q",
+  "capturedAt": "2026-10-20T09:09:42.770Z",
+  "sourceManifest": {
+    "app/admin/service-intake/page.tsx": "0f7344658b2f85fb31e710926c2748a92caccad9560c12d3bfd9e20788d69596",
+    "components/admin/sidebar.tsx": "72c530b443974b150655fc5602eb30470d28805a326379579aa92ac78b4fba0a",
+    "lib/service-intake-policy.ts": "7919a17a8b3c8973a929af5597532c699db933ffee226567c187144c9bf7b135",
+    "scripts/verify-service-intake-browser.mjs": "c362ef4763be4255a1c90b77e3de26f61e0f30833a7c3da57c46fd2df67c14db"
+  },
+  "synthetic": true,
+  "hostedAuthenticationVerified": false,
+  "evidence": "Actual service-intake source page/store/shared controls and theme, controlled Next navigation/identity/HTTP, current compiled CSS. No provider or DB writes.",
+  "results": [
+    {
+      "test": "intake-layout-global-stop",
+      "width": 320,
+      "theme": "light",
+      "passed": true,
+      "touchTargets": [
+        {
+          "tag": "SELECT",
+          "height": 48
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "TEXTAREA",
+          "height": 96
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        }
+      ],
+      "states": 2
+    },
+    {
+      "test": "intake-layout-global-stop",
+      "width": 320,
+      "theme": "dark",
+      "passed": true,
+      "touchTargets": [
+        {
+          "tag": "SELECT",
+          "height": 48
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "TEXTAREA",
+          "height": 96
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        }
+      ],
+      "states": 2
+    },
+    {
+      "test": "intake-layout-global-stop",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "touchTargets": [
+        {
+          "tag": "SELECT",
+          "height": 48
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "TEXTAREA",
+          "height": 96
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        }
+      ],
+      "states": 2
+    },
+    {
+      "test": "intake-layout-global-stop",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "touchTargets": [
+        {
+          "tag": "SELECT",
+          "height": 48
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "TEXTAREA",
+          "height": 96
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        }
+      ],
+      "states": 2
+    },
+    {
+      "test": "intake-layout-global-stop",
+      "width": 430,
+      "theme": "light",
+      "passed": true,
+      "touchTargets": [
+        {
+          "tag": "SELECT",
+          "height": 48
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "TEXTAREA",
+          "height": 96
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        }
+      ],
+      "states": 2
+    },
+    {
+      "test": "intake-layout-global-stop",
+      "width": 430,
+      "theme": "dark",
+      "passed": true,
+      "touchTargets": [
+        {
+          "tag": "SELECT",
+          "height": 48
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "TEXTAREA",
+          "height": 96
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        }
+      ],
+      "states": 2
+    },
+    {
+      "test": "intake-layout-global-stop",
+      "width": 1280,
+      "theme": "light",
+      "passed": true,
+      "touchTargets": [
+        {
+          "tag": "SELECT",
+          "height": 48
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "TEXTAREA",
+          "height": 96
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        }
+      ],
+      "states": 2
+    },
+    {
+      "test": "intake-layout-global-stop",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true,
+      "touchTargets": [
+        {
+          "tag": "SELECT",
+          "height": 48
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "TEXTAREA",
+          "height": 96
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        }
+      ],
+      "states": 2
+    },
+    {
+      "test": "intake-known",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "patches": 1,
+      "reads": 1
+    },
+    {
+      "test": "intake-unknown",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "patches": 1,
+      "reads": 2
+    },
+    {
+      "test": "intake-conflict",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "patches": 1,
+      "reads": 2
+    },
+    {
+      "test": "intake-malformed-and-denied",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "patches": 1
+    },
+    {
+      "test": "intake-wrong-acknowledgement",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "patches": 1
+    },
+    {
+      "test": "intake-account-role-privacy",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "reads": 5
+    },
+    {
+      "test": "intake-scope-late-read",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "reads": 3,
+      "patches": 1
+    },
+    {
+      "test": "intake-reason-and-invalid-scope",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "patches": 0
+    },
+    {
+      "test": "intake-known",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "patches": 1,
+      "reads": 1
+    },
+    {
+      "test": "intake-unknown",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "patches": 1,
+      "reads": 2
+    },
+    {
+      "test": "intake-conflict",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "patches": 1,
+      "reads": 2
+    },
+    {
+      "test": "intake-malformed-and-denied",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "patches": 1
+    },
+    {
+      "test": "intake-wrong-acknowledgement",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "patches": 1
+    },
+    {
+      "test": "intake-account-role-privacy",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "reads": 5
+    },
+    {
+      "test": "intake-scope-late-read",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "reads": 3,
+      "patches": 1
+    },
+    {
+      "test": "intake-reason-and-invalid-scope",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "patches": 0
+    }
+  ]
+}

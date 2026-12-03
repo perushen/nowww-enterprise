@@ -1,0 +1,195 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "privateStorageVerified": false,
+  "harness": "18 actual source component/Zustand groups with controlled navigation/file transport; 4 compiled Next client groups with intercepted prerendered document transport and real Next assets/router. All HTTP/identity/storage synthetic; protected authenticated route is unverified.",
+  "sourceManifest": {
+    "components/onboarding/document-upload.tsx": "bcb88b99fb9521d1522e223e0b8b1f89c73e36a742e96a19d15c7e159a26635d",
+    "components/admin/application-documents.tsx": "96f2d24aa74dbfb368d0ef0c98ed084a63b6f9809ac05f6e0ea19f56be288b0e",
+    "app/driver/documents/page.tsx": "1cc0c182da0534bebd5f6f02e375d34689aa80316c58c6657eb44cb12fce1463",
+    "app/driver/page.tsx": "e37a1437cf1a1fa4e95290d4deca23adc4fc2dfe2b39d7e4b61b87e48d6b2fd5",
+    "app/admin/approvals/page.tsx": "9d7feab758944e8016ea244f56b0c761080dc85026a5d37eafe4fa9cf8fd7552",
+    "lib/document-expiry-contract.ts": "f26141a23efb595320ef72021b8784301acc3f3b67448e021de4b85bac645f07",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "scripts/verify-document-expiry-browser.mjs": "2943419769c30242902113000842695d78dbba7de3ac9bd2aa1f505eb2a60f31"
+  },
+  "artifactManifest": {
+    ".next/server/app/admin/approvals.html": "5906f87d8c7400044b66e6573771bdb0f7518236265225f18100567544cd932e"
+  },
+  "protectedRouteFacts": [
+    {
+      "width": 390,
+      "theme": "light",
+      "status": 503,
+      "error": "Authentication unavailable",
+      "authenticatedRouteVerified": false
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "status": 503,
+      "error": "Authentication unavailable",
+      "authenticatedRouteVerified": false
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "status": 503,
+      "error": "Authentication unavailable",
+      "authenticatedRouteVerified": false
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "status": 503,
+      "error": "Authentication unavailable",
+      "authenticatedRouteVerified": false
+    }
+  ],
+  "expectedChecks": 22,
+  "complete": true,
+  "results": [
+    {
+      "test": "optional unknown date, replacement declaration and no self-verification",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "storage": "controlled in-browser Supabase transport"
+    },
+    {
+      "test": "targeted approved driver; private links on demand; explicit review validation; stale conflict refresh; verify/reject",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "writes": 3
+    },
+    {
+      "test": "expired/rejected/unknown validity blocks new availability; offline, active-trip and support controls remain usable",
+      "width": 390,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "compiled Next client consumes targeted-driver link, follows same-page history changes and retires old private panel",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "runtime": "production prerendered HTML delivered by intercepted document transport; real Next assets/router, controlled HTTP/session",
+      "authenticatedRouteVerified": false
+    },
+    {
+      "test": "optional unknown date, replacement declaration and no self-verification",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "storage": "controlled in-browser Supabase transport"
+    },
+    {
+      "test": "targeted approved driver; private links on demand; explicit review validation; stale conflict refresh; verify/reject",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "writes": 3
+    },
+    {
+      "test": "expired/rejected/unknown validity blocks new availability; offline, active-trip and support controls remain usable",
+      "width": 390,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "compiled Next client consumes targeted-driver link, follows same-page history changes and retires old private panel",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "runtime": "production prerendered HTML delivered by intercepted document transport; real Next assets/router, controlled HTTP/session",
+      "authenticatedRouteVerified": false
+    },
+    {
+      "test": "optional unknown date, replacement declaration and no self-verification",
+      "width": 1280,
+      "theme": "light",
+      "passed": true,
+      "storage": "controlled in-browser Supabase transport"
+    },
+    {
+      "test": "targeted approved driver; private links on demand; explicit review validation; stale conflict refresh; verify/reject",
+      "width": 1280,
+      "theme": "light",
+      "passed": true,
+      "writes": 3
+    },
+    {
+      "test": "expired/rejected/unknown validity blocks new availability; offline, active-trip and support controls remain usable",
+      "width": 1280,
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "compiled Next client consumes targeted-driver link, follows same-page history changes and retires old private panel",
+      "width": 1280,
+      "theme": "light",
+      "passed": true,
+      "runtime": "production prerendered HTML delivered by intercepted document transport; real Next assets/router, controlled HTTP/session",
+      "authenticatedRouteVerified": false
+    },
+    {
+      "test": "optional unknown date, replacement declaration and no self-verification",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true,
+      "storage": "controlled in-browser Supabase transport"
+    },
+    {
+      "test": "targeted approved driver; private links on demand; explicit review validation; stale conflict refresh; verify/reject",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true,
+      "writes": 3
+    },
+    {
+      "test": "expired/rejected/unknown validity blocks new availability; offline, active-trip and support controls remain usable",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "compiled Next client consumes targeted-driver link, follows same-page history changes and retires old private panel",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true,
+      "runtime": "production prerendered HTML delivered by intercepted document transport; real Next assets/router, controlled HTTP/session",
+      "authenticatedRouteVerified": false
+    },
+    {
+      "test": "account switching retires private document facts and ignores delayed previous-owner response",
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "operator account switch clears signed document links and ignores a delayed previous-operator reply",
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "same-page driver navigation retires old document links and ignores a delayed previous-target approval response",
+      "theme": "light",
+      "passed": true
+    },
+    {
+      "test": "account switching retires private document facts and ignores delayed previous-owner response",
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "operator account switch clears signed document links and ignores a delayed previous-operator reply",
+      "theme": "dark",
+      "passed": true
+    },
+    {
+      "test": "same-page driver navigation retires old document links and ignores a delayed previous-target approval response",
+      "theme": "dark",
+      "passed": true
+    }
+  ]
+}

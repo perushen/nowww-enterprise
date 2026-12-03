@@ -1,17 +1,47 @@
 import { prisma } from "@/lib/prisma";
 import { storefrontBrandName } from "@/lib/storefront-identity";
 import { merchantArtwork } from "@/lib/merchant-artwork";
-import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
+import { jsonError, jsonOk } from "@/lib/api";
 import { isServiceType, type ServiceType } from "@/lib/service-types";
 import { enforce } from "@/lib/rate-limit";
 import { estimateRoadKm } from "@/lib/ride/geo";
 import { pilotConfig } from "@/lib/pilot-config";
 import { pilotMerchantVisible, pilotMerchantScopeEnabled, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
+import { evaluateMerchantOperatingPolicy, type MerchantOperatingEvaluation } from "@/lib/merchant-operating-policy";
+import { merchantActiveOrderWhere, merchantOperatingPolicyRequired } from "@/lib/merchant-operating-store";
+import { evaluateServiceIntake } from "@/lib/service-intake-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Pickup = { lat?: unknown; lng?: unknown; city?: unknown };
+/** Public current facts only: no policy, order counts or private audit details. */
+export type PublicMerchantOperating = {
+  status: "OPEN" | "PAUSED" | "CLOSED" | "AT_CAPACITY" | "UNKNOWN";
+  reason: string;
+  checkedAt: string;
+  canRequestNewOrder: boolean;
+};
+/** Public intake facts only. OPEN permits quote review, not service approval. */
+export type PublicMerchantServiceIntake = {
+  checkedAt: string;
+  delivery: "OPEN" | "PAUSED" | "UNKNOWN";
+  collection: "OPEN" | "PAUSED" | "UNKNOWN";
+};
+const noStore = { "Cache-Control": "no-store, max-age=0" };
+function publicOperating(evaluation: MerchantOperatingEvaluation | null, checkedAt: string, proposalOnly: boolean): PublicMerchantOperating {
+  if (proposalOnly) return { status: "UNKNOWN", reason: "This is a pilot catalogue. Merchant participation, prices and availability need confirmation.", checkedAt, canRequestNewOrder: false };
+  if (!evaluation) return { status: "UNKNOWN", reason: "Ordering availability could not be checked. You can still browse; please check again before starting a new order.", checkedAt, canRequestNewOrder: false };
+  const status = ["OPEN", "PAUSED", "CLOSED", "AT_CAPACITY"].includes(evaluation.status) ? evaluation.status as PublicMerchantOperating["status"] : "UNKNOWN";
+  const reasons: Record<PublicMerchantOperating["status"], string> = {
+    OPEN: "Taking new order requests. Stock, prices and eligibility are checked again when you review your order.",
+    PAUSED: "This store has paused new orders. Please check again later.",
+    CLOSED: "This store is outside its ordering hours. Please check again when it opens.",
+    AT_CAPACITY: "This store is busy and cannot take another new order right now. Please check again later.",
+    UNKNOWN: evaluation.canAcceptNewOrders ? "Opening hours and order limits are unverified. You can prepare a basket; availability is checked again when you review." : "Ordering availability needs confirmation. You can still browse while the store is checked.",
+  };
+  return { status, reason: reasons[status], checkedAt, canRequestNewOrder: evaluation.canAcceptNewOrders };
+}
 
 /** A pickup point usable for distance, or null when the merchant has none. */
 function pickupOf(address: unknown): { lat: number; lng: number } | null {
@@ -94,7 +124,40 @@ export async function GET(req: Request) {
       },
     });
 
-    const merchants = rows.filter((v) => pilotMerchantVisible(v.id) && (!merchantId || v.id === merchantId)).map((v) => {
+    const visibleRows = rows.filter(v => pilotMerchantVisible(v.id) && (!merchantId || v.id === merchantId));
+    const operatingIds = visibleRows.filter(v => !v.proposalOnly).map(v => v.id);
+    let activeOrders: Map<string, number> | null = new Map();
+    if (operatingIds.length) {
+      try {
+        // One aggregate over the complete nonterminal cohort, never sampled
+        // recent bookings. At most sixty approved visible merchant groups.
+        const counts = await prisma.booking.groupBy({
+          by: ["vendorId"],
+          where: { ...merchantActiveOrderWhere(operatingIds[0]), vendorId: { in: operatingIds } },
+          _count: { _all: true },
+        });
+        activeOrders = new Map(counts.flatMap(row => row.vendorId ? [[row.vendorId, row._count._all] as const] : []));
+      } catch { activeOrders = null; }
+    }
+    const checked = new Date();
+    const checkedAt = checked.toISOString();
+    const serviceIntake: PublicMerchantServiceIntake = { checkedAt, delivery: "UNKNOWN", collection: "UNKNOWN" };
+    try {
+      // One bounded projection for this entire catalogue, never a per-store
+      // query. Operator reasons, decisions and identities stay server-private.
+      const intakeRows = await prisma.serviceIntakeControl.findMany({
+        where: { scope: { in: ["GLOBAL", "MERCHANT_DELIVERY", "MERCHANT_COLLECTION"] } },
+        select: { scope: true, accepting: true, revision: true },
+      });
+      for (const [fulfillment, scope] of [["delivery", "MERCHANT_DELIVERY"], ["collection", "MERCHANT_COLLECTION"]] as const) {
+        const evaluation = evaluateServiceIntake([scope], intakeRows);
+        serviceIntake[fulfillment] = evaluation.status === "UNAVAILABLE" ? "UNKNOWN" : evaluation.status;
+      }
+    } catch { /* Browsing survives unavailable intake state; new requests do not. */ }
+    let policyRequired: boolean | null = null;
+    try { policyRequired = merchantOperatingPolicyRequired(); } catch { /* Misconfiguration cannot assert a store is open. Browsing remains available. */ }
+
+    const merchants = visibleRows.map((v) => {
       const artwork = merchantArtwork(v.id);
       const brandName = storefrontBrandName(v.id, v.proposalOnly);
       const address = v.user.address && typeof v.user.address === "object" ? (v.user.address as Pickup) : {};
@@ -120,6 +183,10 @@ export async function GET(req: Request) {
         // Retained for existing clients; this means estimated coverage only.
         deliversToYou: estimatedRoadKm !== null ? estimatedRoadKm <= maxTripKm : null,
         distanceIsEstimate: true,
+        operating: publicOperating(v.proposalOnly || !activeOrders || policyRequired === null ? null : evaluateMerchantOperatingPolicy({
+          acceptingOrders: v.acceptingOrders, policy: v.operatingPolicy, activeOrders: activeOrders.get(v.id) ?? 0,
+          policyRequired, now: checked,
+        }), checkedAt, v.proposalOnly),
       };
     });
 
@@ -138,11 +205,16 @@ export async function GET(req: Request) {
       maxTripKm,
       coverageBasis: "estimated-road-distance",
       coverageNotice: "Delivery availability and the real route are checked when you review your order.",
+      serviceIntake,
       count: listed.length,
       merchants: listed,
-    });
-  } catch (err) {
-    return jsonError(getErrorMessage(err, "Catalogue unavailable"), 500);
+    }, { headers: noStore });
+  } catch {
+    // Public discovery must never reflect database/migration failures or their
+    // connection details, even when an exception resembles human-facing prose.
+    const response = jsonError("Catalogue unavailable. Please try again later.", 503);
+    response.headers.set("Cache-Control", noStore["Cache-Control"]);
+    return response;
   }
 }
 

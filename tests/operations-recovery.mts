@@ -9,14 +9,18 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const bundle = await build({
   stdin: { contents: 'export * from "./lib/operations-recovery.ts"; export * from "./app/api/cron/operations/route.ts";', resolveDir: root },
   bundle: true, write: false, platform: "node", format: "iife", globalName: "operationsService", logLevel: "silent",
+  // Notifications use Next's after hook; load its actual package with Node so
+  // compiled package internals keep their __dirname rather than being inlined.
+  external: ["next/server"],
   define: { "process.env.CRON_SECRET": '"synthetic-operations-cron"', "process.env.DATABASE_URL": '"postgresql://localhost/isolated-fingerprint-only"' },
   plugins: [{ name: "operations-io-and-financial-boundary", setup(builder) {
     builder.onResolve({ filter: /paystack|stripe|ledger|rewards|payouts|\/recovery$|auth\/admin/ }, args => {
       throw new Error(`Operations must not import a financial or privileged-session worker: ${args.path}`);
     });
-    builder.onResolve({ filter: /^@\/lib\/(prisma|dispatch-offers)$/ }, args => ({ path: args.path, namespace: "synthetic" }));
+    builder.onResolve({ filter: /^@\/lib\/(prisma|dispatch-offers|driver-document-expiry-alerts)$/ }, args => ({ path: args.path, namespace: "synthetic" }));
     builder.onLoad({ filter: /.*/, namespace: "synthetic" }, args => ({ loader: "js", contents:
       args.path === "@/lib/prisma" ? "export const prisma = fixture.prisma;" :
+      args.path === "@/lib/driver-document-expiry-alerts" ? "export const queueDriverDocumentExpiryAlerts = () => fixture.expiry();" :
         "export const expireLapsedOffers = () => fixture.expire(); export const openWave = (id, config) => fixture.wave(id, config);",
     }));
   } }],
@@ -27,15 +31,17 @@ type Service = { runOperationsRecovery: () => Promise<Result>; GET: (request: Re
 function fixture() {
   const state = {
     rows: [] as Array<{ id: string; dispatchOpenedAt: Date | null }>,
-    expireFails: false, readFails: false, countFails: false, heartbeatFails: false,
+    expiryFails: false, expireFails: false, readFails: false, countFails: false, heartbeatFails: false,
     failedWaves: new Set<string>(), waveCalls: [] as string[], queries: [] as unknown[], receipts: [] as unknown[], expiredReads: 0,
     prisma: {} as Record<string, unknown>,
     expire: async () => { state.expiredReads++; if (state.expireFails) throw new Error("private@example.invalid synthetic-secret"); return 2; },
+    expiry: async () => { if (state.expiryFails) throw new Error("synthetic-private-expiry"); return { driversChecked: 0, alertsEnsured: 0, batchLimit: 50, hasMore: false }; },
     wave: async (id: string) => { state.waveCalls.push(id); if (state.failedWaves.has(id)) throw new Error("private@example.invalid synthetic-secret"); return { offered: 1 }; },
   };
   // No cancellation, booking updates, refunds, transfers or reward tables exist
   // at this boundary: an accidental extra write cannot silently pass.
   state.prisma = {
+    inventoryReservation: { findMany: async () => [] },
     booking: { count: async () => {
       if (state.countFails) throw new Error("private@example.invalid synthetic-secret");
       return state.rows.filter(row => row.dispatchOpenedAt && Date.now() - row.dispatchOpenedAt.getTime() > 600000).length;
@@ -61,7 +67,7 @@ test("operations preserves the paid ready delivery queue and defers exhausted bo
   const { state, service } = fixture();
   state.rows = [{ id: "synthetic-exhausted-private", dispatchOpenedAt: new Date(0) }, { id: "synthetic-ready", dispatchOpenedAt: null }];
   const result = await service.runOperationsRecovery();
-  assert.deepEqual(result, { offersExpired: 2, wavesOpened: 1, paymentRecoveryDeferred: 1, errors: [] });
+  assert.deepEqual(result, { offersExpired: 2, wavesOpened: 1, paymentRecoveryDeferred: 1, documentExpiry: { driversChecked: 0, alertsEnsured: 0, batchLimit: 50, hasMore: false }, errors: [] });
   assert.deepEqual(state.waveCalls, ["synthetic-ready"]);
   const query = state.queries[0] as { where: { OR: unknown[] }; orderBy: unknown; take: number; select: unknown };
   assert.equal(query.take, 50); assert.deepEqual(query.orderBy, { createdAt: "asc" });
@@ -136,10 +142,21 @@ test("authenticated operations returns a redacted summary and signals partial fa
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.equal(payload.paymentRecoveryDeferred, 1);
-  assert.deepEqual(Object.keys(payload).sort(), ["durationMs", "errors", "offersExpired", "paymentRecoveryDeferred", "ranAt", "wavesOpened"]);
+  assert.deepEqual(Object.keys(payload).sort(), ["documentExpiry", "durationMs", "errors", "offersExpired", "paymentRecoveryDeferred", "ranAt", "wavesOpened"]);
   assert.doesNotMatch(JSON.stringify(payload), /private|synthetic-operations-cron|@/);
   state.expireFails = true;
   const failed = await service.POST(request());
   assert.equal(failed.status, 207);
   assert.deepEqual((await failed.json()).errors, ["expire_offers"]);
+});
+
+ test("document expiry failure remains visible without skipping dispatch or heartbeat", async () => {
+  const { state, service } = fixture();
+  state.expiryFails = true;
+  state.rows = [{ id: "eligible", dispatchOpenedAt: null }];
+  const result = await service.runOperationsRecovery();
+  assert.equal(result.wavesOpened, 1);
+  assert.deepEqual(result.errors, ["document_expiry"]);
+  assert.equal(state.receipts.length, 1);
+  assert.doesNotMatch(JSON.stringify(result), /synthetic-private-expiry/);
 });

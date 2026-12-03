@@ -1,0 +1,4 @@
+Admin browser rerun with footer separation assertion was interrupted by concurrent replacement of shared .next output during root's final build.
+Actual output completed 11 light-theme groups; first dark layout assertion failed at scripts/verify-transport-review-browser.mjs:69 with rendered heights [21,21,51,21,21].
+Immediately checked .next: BUILD_ID absent, .next/lock present. Root confirmed shared build replacement and requested rerun after build completion and server restart.
+This is an incomplete browser run, not an application pass. Keep alongside the final rerun evidence.

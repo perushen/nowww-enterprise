@@ -1,0 +1,49 @@
+{
+  "recordedAt": "2026-10-19T07:06:20.492453+00:00",
+  "candidateBuildId": "jk_2Owv2KmcdCv4vO9peY",
+  "baselineBuildId": "n75PClLzyMyJRTplXBo6I",
+  "images": [
+    {
+      "path": "before-ride-320-light.png",
+      "source": "coverage/pilot-experience-browser/ride-entry-320-light.png",
+      "sha256": "2bb66fb6b8ab0819b5d383504b2e1540c10396405da4d24f424a174a196c677f",
+      "environment": "compiled local Next; controlled identity/HTTP; no hosted/provider/physical acceptance"
+    },
+    {
+      "path": "after-ride-320-light.png",
+      "source": "coverage/pilot-experience-candidate-browser/ride-polished-320-light.png",
+      "sha256": "2a27a637dfced94f519414ce17cd5773c9ab952201e7e955f226acceeac26ecd",
+      "environment": "compiled local Next; controlled identity/HTTP; no hosted/provider/physical acceptance"
+    },
+    {
+      "path": "after-ride-390-dark.png",
+      "source": "coverage/pilot-experience-candidate-browser/ride-polished-390-dark.png",
+      "sha256": "bcb6eaeaaae5cd150d19d69ca8403df45de30c4849b9c104f6e7cfc6c31127c8",
+      "environment": "compiled local Next; controlled identity/HTTP; no hosted/provider/physical acceptance"
+    },
+    {
+      "path": "before-checkout-390-light.png",
+      "source": "coverage/pilot-experience-browser/checkout-provider-error-390-light.png",
+      "sha256": "4d0d98e952aee1e5e31fc1d95ed6339c58f4a688c2d17b96c43ed5c4670c1196",
+      "environment": "compiled local Next; controlled identity/HTTP; no hosted/provider/physical acceptance"
+    },
+    {
+      "path": "after-checkout-390-light.png",
+      "source": "coverage/pilot-experience-candidate-browser/order-compiled-checkout-retry-390-light.png",
+      "sha256": "c3f2ca310fcea68c728fda21f683e774ea3923df88a7bc8af47a4a081b2d2f7d",
+      "environment": "compiled local Next; controlled identity/HTTP; no hosted/provider/physical acceptance"
+    },
+    {
+      "path": "after-unknown-order-390-dark.png",
+      "source": "coverage/pilot-experience-candidate-browser/order-compiled-unknown-404-lock-390-dark.png",
+      "sha256": "66c8b8f26fdcd6aad1828477a5090103e63c8a875dc94101490b6b7b0017289b",
+      "environment": "compiled local Next; controlled identity/HTTP; no hosted/provider/physical acceptance"
+    },
+    {
+      "path": "after-ride-1280-light.png",
+      "source": "coverage/pilot-experience-candidate-browser/ride-polished-1280-light.png",
+      "sha256": "02e06b2eb33af0feade49814ad5f70b99f46913eeaae282364348eb7bf3e1785",
+      "environment": "compiled local Next; controlled identity/HTTP; no hosted/provider/physical acceptance"
+    }
+  ]
+}

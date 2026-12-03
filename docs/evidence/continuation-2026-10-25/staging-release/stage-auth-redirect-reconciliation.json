@@ -1,0 +1,33 @@
+{
+  "atUtc": "2026-10-25T01:08:08.779756+00:00",
+  "projectRef": "zrjnxfwehbitqwzerwli",
+  "productionChanged": false,
+  "sourceCallbackPath": "/api/auth/callback",
+  "callbackQueryParameters": [
+    "via",
+    "next"
+  ],
+  "before": {
+    "site_url": "http://localhost:3000",
+    "uri_allow_list": "",
+    "disable_signup": false,
+    "mailer_autoconfirm": false,
+    "external_email_enabled": true,
+    "external_anonymous_users_enabled": false
+  },
+  "after": {
+    "site_url": "https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app",
+    "uri_allow_list": "https://nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app/**",
+    "disable_signup": false,
+    "mailer_autoconfirm": false,
+    "external_email_enabled": true,
+    "external_anonymous_users_enabled": false
+  },
+  "changedKeys": [
+    "uri_allow_list",
+    "site_url"
+  ],
+  "existingRedirectsPreserved": true,
+  "authSecuritySettingsUnchanged": true,
+  "result": "PASS"
+}

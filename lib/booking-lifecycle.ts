@@ -16,7 +16,8 @@ import type { BookingStatus } from "@prisma/client";
   | "AWAITING_PAYMENT"
   | "PENDING"
   | "PREPARING"
-  | "READY";
+  | "READY"
+  | "REJECTED";
 
 const BOOKING_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   // A paid order waits here until a driver claims it, or a collection order is
@@ -34,9 +35,10 @@ const BOOKING_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
 const MERCHANT_TRANSITIONS: Record<MerchantStatus, MerchantStatus[]> = {
   NOT_REQUIRED: [],
   AWAITING_PAYMENT: ["PENDING"],
-  PENDING: ["PREPARING"],
-  PREPARING: ["READY"],
+  PENDING: ["PREPARING", "REJECTED"],
+  PREPARING: ["READY", "REJECTED"],
   READY: [],
+  REJECTED: [],
 };
 
 export function canTransition(from: BookingStatus, to: BookingStatus) {

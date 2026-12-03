@@ -1,3 +1,4 @@
+import { openServiceIntakeFixture } from "./helpers/service-intake-fixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -62,7 +63,7 @@ function reset() {
     available: true, servedHot: false, priceConfirmed: true,
     vendor: {
       id: "store", businessName: "Umhlanga Fresh", approvalStatus: "APPROVED",
-      services: ["GROCERY"], proposalOnly: false,
+      services: ["GROCERY"], proposalOnly: false, acceptingOrders: true, operatingPolicy: null, operatingRevision: 0,
       user: { address: { address: SECRET_ADDRESS, lat: -29.72, lng: 31.08 } },
     },
   }];
@@ -104,6 +105,7 @@ function matches(row: Row, where: Row): boolean {
 
 Object.assign(globalThis, {
   prisma: {
+    serviceIntakeControl: openServiceIntakeFixture,
     user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
     product: {
       findMany: async ({ where }: { where?: Row }) => {

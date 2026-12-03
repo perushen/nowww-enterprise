@@ -1,0 +1,69 @@
+{
+  "atUtc": "2026-10-25T01:14:32.454824+00:00",
+  "alias": "nowww-enterprise-git-codex-paid-p-d4cca3-om3gaholdings-projects.vercel.app",
+  "deployment": "dpl_CbY8dpSZceA8rEVDx2tFhUQ6o2Ua",
+  "sourceCommit": "5e1e418865de45b2e72da4dc86dd1b55cff4af05",
+  "scope": "temporary single-preview-alias share token",
+  "ttlSeconds": 600,
+  "requests": [
+    {
+      "path": "/api/health",
+      "status": 200,
+      "contentType": "application/json",
+      "bytes": 5740,
+      "latencyMs": 6836,
+      "health": {
+        "ok": true,
+        "db": "up",
+        "service": "nowww-enterprise",
+        "paymentProvider": "stripe",
+        "paymentMode": "unset",
+        "readinessStatus": "BLOCKED",
+        "blocking": [
+          "No stripe payment credential is configured \u2014 checkout is disabled, so nothing can be bought",
+          "NOAH_QUOTE_SECRET missing or under 32 characters \u2014 no basket can be priced, so nothing can be ordered",
+          "CRON_SECRET missing \u2014 neither scheduled worker can run: lapsed offers, stuck dispatch, failed refunds and unresolved transfers are never recovered, and no queued push is ever sent",
+          "STRIPE_WEBHOOK_SECRET missing \u2014 card payments may not auto-confirm"
+        ]
+      }
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 53879,
+      "latencyMs": 1300,
+      "hasBrand": true
+    },
+    {
+      "path": "/noah",
+      "status": 404,
+      "latencyMs": 1153
+    },
+    {
+      "path": "/explore/grocery",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 55149,
+      "latencyMs": 2322,
+      "hasBrand": true
+    },
+    {
+      "path": "/api/vendors",
+      "status": 401,
+      "latencyMs": 1690
+    },
+    {
+      "path": "/api/admin/system-health",
+      "status": 401,
+      "latencyMs": 1394
+    }
+  ],
+  "createdEntries": 1,
+  "transport": "alias share link query with in-memory cookie jar",
+  "projectProtectionUnchanged": true,
+  "result": "PASS",
+  "ownedEntryRevoked": true,
+  "finalAliasEntryCount": 0,
+  "finishedAtUtc": "2026-10-25T01:14:51.174751+00:00"
+}

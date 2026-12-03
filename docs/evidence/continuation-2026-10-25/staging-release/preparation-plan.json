@@ -1,0 +1,30 @@
+{
+  "observedAtUtc": "2026-10-25T00:23:24.285197+00:00",
+  "supabaseSessionPoolerDoc": {
+    "url": "https://supabase.com/docs/guides/database/connecting-to-postgres",
+    "sourceSha256": "af9ba89c09c0d619481ddc6a098cf34b4e30cffebf541fe4f5967e514565ac3f",
+    "customRoleSessionPort": 5432,
+    "paidAddonRequired": false
+  },
+  "prismaTls": {
+    "installedEngineCommit": "3c6e192761c0362d496ed980de936e2f3cebcd3a",
+    "sourceUrl": "https://raw.githubusercontent.com/prisma/prisma-engines/3c6e192761c0362d496ed980de936e2f3cebcd3a/quaint/src/connector/postgres/url.rs",
+    "sourceSha256": "673c1ae8f114265e8e3df3a1a53ec8e448acc7fca0bcd929865c810f89f8b767",
+    "cli": "sslmode=require&sslaccept=strict",
+    "runtimePg": "sslmode=verify-full"
+  },
+  "vercelSdkContract": {
+    "package": "@vercel/sdk",
+    "version": "1.28.51",
+    "createDeploymentEndpoint": "/v13/deployments",
+    "branchEnvEndpoint": "/v10/projects/{idOrName}/env",
+    "projectSettingsOverrideUsed": false,
+    "reason": "Persistence semantics not demonstrably per-deployment; use source-controlled fail-closed preview build hook."
+  },
+  "hostedWritesPerformed": false,
+  "sourceFiles": [
+    "scripts/prepare-preview-database.mjs",
+    "tests/preview-database-migration.mts",
+    "package.json build script only"
+  ]
+}

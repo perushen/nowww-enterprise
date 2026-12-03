@@ -1,0 +1,12 @@
+{
+  "atUtc": "2026-10-25T00:41:57.145661+00:00",
+  "stageProject": "zrjnxfwehbitqwzerwli",
+  "afterDeployment": "dpl_27Cwiuq5LjtEMFmwZzdbpWLxAKpB",
+  "result": [
+    {
+      "public_tables": 0,
+      "auth_users": 0,
+      "has_prisma_history": false
+    }
+  ]
+}

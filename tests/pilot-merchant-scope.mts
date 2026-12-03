@@ -1,3 +1,4 @@
+import { openServiceIntakeFixture } from "./helpers/service-intake-fixture";
 import assert from "node:assert/strict";
 import test, { beforeEach, after } from "node:test";
 import { PILOT_MERCHANT_IDS, pilotMerchantScopeEnabled, pilotMerchantVisible } from "../lib/pilot-merchant-scope";
@@ -19,12 +20,13 @@ type ProductQuery = { where: { id?: { in: string[] }; vendor: { approvalStatus: 
 let productQueries: ProductQuery[] = [];
 let vendorQueries: Array<{ where: { approvalStatus: string; AND: Array<{ id?: { in: string[] } }> } }> = [];
 Object.assign(globalThis, { prisma: {
+    serviceIntakeControl: openServiceIntakeFixture,
   product: { findMany: async (args: ProductQuery) => {
     productQueries.push(args);
     return products.filter(product => !args.where.id || args.where.id.in.includes(product.id));
   } },
-  vendor: { findMany: async (args: typeof vendorQueries[number]) => { vendorQueries.push(args); return merchants; } },
-  booking: { findUnique: async () => null },
+  vendor: { findUnique: async ({ where }: { where: { id: string } }) => { const vendor = merchants.find(m => m.id === where.id); return vendor ? { ...vendor, acceptingOrders: true, operatingPolicy: null, operatingRevision: 0 } : null; }, findMany: async (args: typeof vendorQueries[number]) => { vendorQueries.push(args); return merchants; } },
+  booking: { findUnique: async () => null, count: async () => 0 },
 } });
 const commerce = await import("../lib/agent-commerce");
 const catalog = await import("../app/api/vendors/catalog/route");

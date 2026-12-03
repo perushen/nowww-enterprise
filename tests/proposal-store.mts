@@ -59,6 +59,9 @@ Object.assign(globalThis, {
 
 const { resetRateLimits } = await import("../lib/rate-limit");
 const checkout = await import("../app/api/checkout/route");
+const proposalDb = (globalThis as unknown as { prisma: Record<string, unknown> }).prisma;
+proposalDb.$queryRaw = async () => [];
+proposalDb.$transaction = async (work: (tx: typeof proposalDb) => Promise<unknown>) => work(proposalDb);
 const payments = await import("../lib/payments");
 
 function seed(proposalOnly: boolean) {

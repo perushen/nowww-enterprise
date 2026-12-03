@@ -1,3 +1,4 @@
+import { openServiceIntakeFixture } from "./helpers/service-intake-fixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 Object.assign(process.env, { NODE_ENV: "test", NOAH_QUOTE_SECRET: "isolated-whatsapp-checkout-test-secret", STRIPE_SECRET_KEY: "sk_test_isolated" });
@@ -12,16 +13,20 @@ let configured = true;
 const bookings = new Map<string, { id: string; userId: string; status: string; paymentStatus: string; vendorId?: string } & Record<string, unknown>>();
 const lines = new Map<string, { id: string }>();
 let lastDestination: unknown;
-const product = () => ({ id: "bread", name: "Bread", price, priceConfirmed: true, available: true, category: "grocery", vendorId: "market", vendor: { id: "market", businessName: "Verified Market", approvalStatus: "APPROVED", services: ["GROCERY"], proposalOnly: false } });
+const product = () => ({ id: "bread", name: "Bread", price, priceConfirmed: true, available: true, stockRemaining: null, variantLabel: null, category: "grocery", vendorId: "market", vendor: { id: "market", businessName: "Verified Market", approvalStatus: "APPROVED", services: ["GROCERY"], proposalOnly: false } });
 const db = {
+  serviceIntakeControl: openServiceIntakeFixture,
   whatsAppThread: { findUnique: async () => thread },
   product: { findMany: async () => [product()] },
+  vendor: { findUnique: async () => ({ ...product().vendor, userId: "merchant-owner", acceptingOrders: true, operatingPolicy: null, operatingRevision: 0 }) },
+  $queryRaw: async (sql: TemplateStringsArray, scope?: unknown) => sql.join("").includes('"ServiceIntakeControl"') ? [{ scope }] : [{ id: "merchant-owner" }],
   booking: {
+    count: async () => 0,
     findUnique: async ({ where }: { where: { id: string } }) => bookings.get(where.id) ?? null,
     upsert: async ({ where, create }: { where: { id: string }; create: { id: string; userId: string } & Record<string, unknown> }) => { if (!bookings.has(where.id)) bookings.set(where.id, { ...create, paymentStatus: "UNPAID", status: "PENDING" }); return bookings.get(where.id); },
   },
   orderLine: { createMany: async ({ data }: { data: Array<{ id: string }> }) => { for (const line of data) lines.set(line.id, line); return { count: data.length }; } },
-  bookingEvent: { create: async () => null },
+  bookingEvent: { create: async () => null, upsert: async ({create}: {create:Record<string,unknown>}) => create },
   $transaction: async (callback: (tx: unknown) => Promise<unknown>) => callback(db),
 };
 Object.assign(globalThis, { prisma: db });

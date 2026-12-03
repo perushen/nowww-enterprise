@@ -1,0 +1,332 @@
+{
+  "complete": true,
+  "sourceCommit": "1f83006bfb5b70646fd3dddfd15c88f36f9e3c67",
+  "buildId": "n75PClLzyMyJRTplXBo6I",
+  "sourceManifest": {
+    "app/order/page.tsx": "0a58749f5e9a5f836c10f69c39c014b7ec334ad0047aa53991774342541cb8fa",
+    "components/ride/transport-request.tsx": "e1051169d853d2ff225c677b1d2106e8816f33369be00cd83f0791634049fa6b",
+    "app/admin/operations/page.tsx": "427f8fe02fff9fba90062ca6347fe2a811960af06c8f6d06b62a8dc4d78b5f9f",
+    "components/admin/system-health-strip.tsx": "801dcead8704b878c1cdcca15db749e8f62eeab44386309c89c379c642d5cffd",
+    "app/globals.css": "a7ed9eb766c23b7a9433f1feb4a0fc371fbba0d59d72f408c1c4c52c8f4dbe67",
+    "lib/store.ts": "aeb0e16d58eab565a741096031047511a64e6209da174fc057631b631a494189",
+    "scripts/verify-pilot-experience-browser.mjs": "9908723eb0dff9f9dc706f35617cf3a0090eb897a865a20e3dd84110bcfac9cd"
+  },
+  "capturedAt": "2026-10-19T06:52:11.421Z",
+  "hostedVerified": false,
+  "actualAuthenticationVerified": false,
+  "paymentProviderVerified": false,
+  "synthetic": true,
+  "sourceHash": "9908723eb0dff9f9dc706f35617cf3a0090eb897a865a20e3dd84110bcfac9cd",
+  "results": [
+    {
+      "screen": "merchant-active",
+      "width": 390,
+      "theme": "light",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to dark mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Accept & prepare",
+            "disabled": false,
+            "width": 117,
+            "height": 36
+          },
+          {
+            "text": "Cannot fulfil",
+            "disabled": false,
+            "width": 94,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": false,
+            "width": 316,
+            "height": 44
+          },
+          {
+            "text": "Message",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          },
+          {
+            "text": "Cannot fulfil",
+            "disabled": false,
+            "width": 94,
+            "height": 36
+          },
+          {
+            "text": "Accept & prepare",
+            "disabled": false,
+            "width": 117,
+            "height": 36
+          },
+          {
+            "text": "Offer same-price replacement",
+            "disabled": false,
+            "width": 188,
+            "height": 36
+          },
+          {
+            "text": "Review omitted goods",
+            "disabled": false,
+            "width": 143,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Synthetic FreshStop pilot fixture",
+          "A paid order is waiting for you",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "A paid order is waiting for youThe customer has paid. Accept to start preparing, and they are told straight away.1 × Synthetic rice packR 40.00 · Collection · placed just nowAccept & prepareCannot fulfil"
+        ]
+      },
+      "primaryActionDocumentTop": 542
+    },
+    {
+      "screen": "merchant-active",
+      "width": 390,
+      "theme": "dark",
+      "evidence": "controlled identity and HTTP on compiled Next UI",
+      "measurements": {
+        "pageWidth": 390,
+        "documentWidth": 390,
+        "fields": [
+          {
+            "name": "Store pickup",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "Product name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "Price (ZAR)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "Product category",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Aisle",
+            "type": "select-one",
+            "required": false
+          },
+          {
+            "name": "Description",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "name": "Make available to customers",
+            "type": "checkbox",
+            "required": false
+          }
+        ],
+        "buttons": [
+          {
+            "text": "Switch to light mode",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Notifications",
+            "disabled": false,
+            "width": 44,
+            "height": 44
+          },
+          {
+            "text": "Sign out",
+            "disabled": false,
+            "width": 71,
+            "height": 36
+          },
+          {
+            "text": "Accept & prepare",
+            "disabled": false,
+            "width": 117,
+            "height": 36
+          },
+          {
+            "text": "Cannot fulfil",
+            "disabled": false,
+            "width": 94,
+            "height": 36
+          },
+          {
+            "text": "Turn on alerts",
+            "disabled": false,
+            "width": 124,
+            "height": 36
+          },
+          {
+            "text": "Download template",
+            "disabled": false,
+            "width": 163,
+            "height": 46
+          },
+          {
+            "text": "Use my location",
+            "disabled": false,
+            "width": 120,
+            "height": 32
+          },
+          {
+            "text": "Save pickup address",
+            "disabled": true,
+            "width": 165,
+            "height": 46
+          },
+          {
+            "text": "Save product",
+            "disabled": false,
+            "width": 316,
+            "height": 44
+          },
+          {
+            "text": "Message",
+            "disabled": false,
+            "width": 98,
+            "height": 36
+          },
+          {
+            "text": "Cannot fulfil",
+            "disabled": false,
+            "width": 94,
+            "height": 36
+          },
+          {
+            "text": "Accept & prepare",
+            "disabled": false,
+            "width": 117,
+            "height": 36
+          },
+          {
+            "text": "Offer same-price replacement",
+            "disabled": false,
+            "width": 188,
+            "height": 36
+          },
+          {
+            "text": "Review omitted goods",
+            "disabled": false,
+            "width": 143,
+            "height": 36
+          }
+        ],
+        "headings": [
+          "Synthetic FreshStop pilot fixture",
+          "A paid order is waiting for you",
+          "Prepare your store for the pilot",
+          "Your payouts",
+          "Import your catalogue",
+          "Delivery pickup address",
+          "Add product",
+          "Live demand",
+          "Your products"
+        ],
+        "status": [
+          "Dashboard up to date. Checking for updates automatically.",
+          "A paid order is waiting for youThe customer has paid. Accept to start preparing, and they are told straight away.1 × Synthetic rice packR 40.00 · Collection · placed just nowAccept & prepareCannot fulfil"
+        ]
+      },
+      "primaryActionDocumentTop": 542
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { randomInt } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { rewardsConfig, REWARD_RULES_VERSION } from "@/lib/rewards/config";
@@ -86,10 +87,10 @@ export async function referralCodeFor(userId: string): Promise<string | null> {
 }
 
 /** How many referrals this account has been paid for inside the window. */
- async function referralVelocity(referrerId: string, now = new Date()) {
+ async function referralVelocity(referrerId: string, now = new Date(), db: Prisma.TransactionClient = prisma) {
   const config = rewardsConfig();
   const since = new Date(now.getTime() - config.referralWindowDays * 86_400_000);
-  return prisma.referral.count({
+  return db.referral.count({
     where: { referrerId, status: { in: ["QUALIFIED", "REWARDED"] }, createdAt: { gte: since } },
   });
 }
@@ -173,24 +174,25 @@ export async function claimReferral(input: {
  * date, so the customer can see exactly what is coming and when, and the sweep
  * releases them when the refund window has passed.
  */
-export async function qualifyReferral(refereeId: string, bookingId: string, now = new Date()) {
+export async function qualifyReferral(refereeId: string, bookingId: string, now = new Date(), tx?: Prisma.TransactionClient) {
+  const db = tx ?? prisma;
   const config = rewardsConfig();
   if (!config.enabled) return null;
 
-  const referral = await prisma.referral.findUnique({
+  const referral = await db.referral.findUnique({
     where: { refereeId },
     select: { id: true, referrerId: true, refereeId: true, status: true, heldForReview: true, riskFlags: true },
   });
   if (!referral || referral.status !== "PENDING") return null;
 
-  const velocity = await referralVelocity(referral.referrerId, now);
+  const velocity = await referralVelocity(referral.referrerId, now, db);
   const overLimit = velocity >= config.referralsPerWindow;
   const flags = [
     ...(((referral.riskFlags as { flags?: string[] } | null)?.flags ?? []) as string[]),
     ...(overLimit ? ["VELOCITY"] : []),
   ];
 
-  await prisma.referral.update({
+  await db.referral.update({
     where: { id: referral.id },
     data: {
       status: "QUALIFIED",
@@ -218,7 +220,7 @@ export async function qualifyReferral(refereeId: string, bookingId: string, now 
     bookingId,
     pending: true,
     ruleId: REWARD_RULES_VERSION,
-  });
+  }, tx);
   await grantReward({
     userId: referral.refereeId,
     amountCents: config.refereeCents,
@@ -229,7 +231,7 @@ export async function qualifyReferral(refereeId: string, bookingId: string, now 
     bookingId,
     pending: true,
     ruleId: REWARD_RULES_VERSION,
-  });
+  }, tx);
 
   return { held: false, referralId: referral.id };
 }

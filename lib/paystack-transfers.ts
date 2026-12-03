@@ -280,6 +280,8 @@ export async function readTransferEvent(event: { event?: string; data?: Record<s
     transferCode: confirmed.transferCode || null,
     providerStatus: confirmed.status,
     amountCents: confirmed.amountCents,
+    currency: confirmed.currency,
+    verifiedReference: confirmed.reference,
   };
 }
 

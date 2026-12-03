@@ -27,7 +27,8 @@ self.addEventListener('push', function (event) {
         var data = await res.json();
         var latest = (data.notifications || [])[0];
         if (latest) {
-          title = latest.title || title;
+          // Notification titles may contain names or support references. Keep
+          // the lock screen generic; details belong in the signed-in inbox.
           body = 'Open nowww to review your update.';
           if (latest.data && latest.data.href) href = latest.data.href;
         }

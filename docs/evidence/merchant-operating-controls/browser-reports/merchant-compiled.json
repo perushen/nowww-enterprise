@@ -1,0 +1,130 @@
+{
+  "complete": true,
+  "expectedChecks": 8,
+  "buildId": "ldqbv22dtYuwLAtIwvgMG",
+  "sourceManifest": {
+    "app/merchant/page.tsx": "aed3b6f48d3edac44904244b6c29f700997fcf73913692d9fe16863572fdc4cf",
+    "components/merchant/operating-controls.tsx": "4e0b34327712df7469bc25437f257f112bcdc1d87b7e4d3f49feabecb95aa904",
+    "app/admin/merchant-operations/page.tsx": "11cd182fcf84e847afec437c41e92776d3977894016055439ca37b17000a655f",
+    "lib/merchant-operating-policy.ts": "47de9e66dcae0353961ecea3b8d37ea244fd0b4bd238e863a55b7e2df947c127",
+    "scripts/verify-merchant-operating-browser.mjs": "50b91dd7cad17ed97bbe845b6fca73dddb152c85b9238b243a6012d7b328a50f"
+  },
+  "capturedAt": "2026-10-19T08:39:36.613Z",
+  "synthetic": true,
+  "hostedAuthenticationVerified": false,
+  "sourceHash": "50b91dd7cad17ed97bbe845b6fca73dddb152c85b9238b243a6012d7b328a50f",
+  "results": [
+    {
+      "test": "compiled-merchant-controls-recovery",
+      "width": 320,
+      "theme": "light",
+      "passed": true,
+      "positions": {
+        "paidAction": 562,
+        "controls": 662,
+        "metrics": 1701
+      },
+      "patches": 2,
+      "reads": 4,
+      "evidence": "actual production compiled Next merchant route, synthetic persisted identity and controlled HTTP; no hosted account, real store policy or live-order proof"
+    },
+    {
+      "test": "compiled-merchant-controls-recovery",
+      "width": 320,
+      "theme": "dark",
+      "passed": true,
+      "positions": {
+        "paidAction": 562,
+        "controls": 662,
+        "metrics": 1701
+      },
+      "patches": 2,
+      "reads": 4,
+      "evidence": "actual production compiled Next merchant route, synthetic persisted identity and controlled HTTP; no hosted account, real store policy or live-order proof"
+    },
+    {
+      "test": "compiled-merchant-controls-recovery",
+      "width": 390,
+      "theme": "light",
+      "passed": true,
+      "positions": {
+        "paidAction": 542,
+        "controls": 642,
+        "metrics": 1585
+      },
+      "patches": 2,
+      "reads": 4,
+      "evidence": "actual production compiled Next merchant route, synthetic persisted identity and controlled HTTP; no hosted account, real store policy or live-order proof"
+    },
+    {
+      "test": "compiled-merchant-controls-recovery",
+      "width": 390,
+      "theme": "dark",
+      "passed": true,
+      "positions": {
+        "paidAction": 542,
+        "controls": 642,
+        "metrics": 1585
+      },
+      "patches": 2,
+      "reads": 4,
+      "evidence": "actual production compiled Next merchant route, synthetic persisted identity and controlled HTTP; no hosted account, real store policy or live-order proof"
+    },
+    {
+      "test": "compiled-merchant-controls-recovery",
+      "width": 430,
+      "theme": "light",
+      "passed": true,
+      "positions": {
+        "paidAction": 522,
+        "controls": 622,
+        "metrics": 1549
+      },
+      "patches": 2,
+      "reads": 4,
+      "evidence": "actual production compiled Next merchant route, synthetic persisted identity and controlled HTTP; no hosted account, real store policy or live-order proof"
+    },
+    {
+      "test": "compiled-merchant-controls-recovery",
+      "width": 430,
+      "theme": "dark",
+      "passed": true,
+      "positions": {
+        "paidAction": 522,
+        "controls": 622,
+        "metrics": 1549
+      },
+      "patches": 2,
+      "reads": 4,
+      "evidence": "actual production compiled Next merchant route, synthetic persisted identity and controlled HTTP; no hosted account, real store policy or live-order proof"
+    },
+    {
+      "test": "compiled-merchant-controls-recovery",
+      "width": 1280,
+      "theme": "light",
+      "passed": true,
+      "positions": {
+        "paidAction": 434,
+        "controls": 534,
+        "metrics": 1265
+      },
+      "patches": 2,
+      "reads": 4,
+      "evidence": "actual production compiled Next merchant route, synthetic persisted identity and controlled HTTP; no hosted account, real store policy or live-order proof"
+    },
+    {
+      "test": "compiled-merchant-controls-recovery",
+      "width": 1280,
+      "theme": "dark",
+      "passed": true,
+      "positions": {
+        "paidAction": 434,
+        "controls": 534,
+        "metrics": 1265
+      },
+      "patches": 2,
+      "reads": 4,
+      "evidence": "actual production compiled Next merchant route, synthetic persisted identity and controlled HTTP; no hosted account, real store policy or live-order proof"
+    }
+  ]
+}

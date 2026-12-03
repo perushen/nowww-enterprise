@@ -6,9 +6,10 @@ import { detectSafety, safetyResponse } from "@/lib/safety";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { loadCustomerProfile, mayPersonalise } from "@/lib/noah-customer-profile-store";
 import { emptyCustomerProfile, suggestProfileLearning } from "@/lib/noah-customer-profile";
-import { webNoahHistory } from "@/lib/noah-context";
+import { noahDialogue, webNoahHistory } from "@/lib/noah-context";
 import { NoahRequestError, readNoahRequest } from "@/lib/noah/request";
 import { noahOrderRead } from "@/lib/noah/order-read";
+import { NoahActionError, prepareSupportAction, supportRequest } from "@/lib/noah/support-action";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
@@ -56,6 +57,15 @@ export async function POST(req: Request) {
   let profile = emptyCustomerProfile();
   let actor:Awaited<ReturnType<typeof resolveIdentity>>=null;
   try { actor = await resolveIdentity(req); if (mayPersonalise(actor)) profile = await loadCustomerProfile(actor); } catch { /* Optional memory must never take down shopping. */ }
+  const supportArgs = supportRequest(message);
+  if (supportArgs) {
+    try {
+      const supportDraft = await prepareSupportAction(supportArgs, actor);
+      return jsonOk({ reply: "I’ve prepared your support report. Edit anything below, then review and confirm to submit it. It has not been sent.", supportDraft, products: [], actions: [], agent: "Noah", model: "authorized-support-draft", bookingId: null }, { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      return jsonOk({ reply: error instanceof NoahActionError ? error.message : "I could not prepare that support report. Nothing was sent. Open Support or try again later.", products: [], actions: [], agent: "Noah", model: "authorized-support-draft", bookingId: null, needsClarification: true }, { headers: { "Cache-Control": "no-store" } });
+    }
+  }
   // Deterministic, read-only tool calls keep private order state out of model
   // context. The actual resolver identity supplies resource/role authorization.
   const orderReply = await noahOrderRead(message, actor);
@@ -66,7 +76,7 @@ export async function POST(req: Request) {
   }
   const preferenceSuggestion = suggestProfileLearning(message, profile);
   if (preferenceSuggestion && /^(remember|i usually|we usually|my usual|my household|we are a household)/i.test(message) && !/\b(get|buy|order|find|plan|curry|braai)\b/i.test(message)) { const result = jsonOk({ reply: "That can help me make future suggestions more useful. Shall I remember it?", products: [], actions: [], agent: "Noah", preferenceSuggestion, needsClarification: true }); result.headers.set("Cache-Control", "no-store"); return result; }
-  const result = jsonOk({ ...await answerFromCatalogue({ message, history, area, profile,signal:req.signal,...(actor?{actor:{userId:actor.userId,role:actor.role}}:{}) }), ...(preferenceSuggestion ? { preferenceSuggestion } : {}) });
+  const result = jsonOk({ ...await answerFromCatalogue({ message, history, conversation:noahDialogue(body.conversation), area, profile,signal:req.signal,...(actor?{actor:{userId:actor.userId,role:actor.role}}:{}) }), ...(preferenceSuggestion ? { preferenceSuggestion } : {}) });
   result.headers.set("Cache-Control", "no-store");
   return result;
 }

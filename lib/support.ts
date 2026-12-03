@@ -1,6 +1,8 @@
 import { randomInt } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import type { ActorType, SupportCategory, SupportSeverity } from "@prisma/client";
+import type { ActorType, SupportCategory, SupportSeverity, Prisma } from "@prisma/client";
+import { recordBookingEvent } from "@/lib/booking-events";
+import { createNotification } from "@/lib/notifications";
 
 /**
  * Support cases.
@@ -99,12 +101,43 @@ export async function openCase(input: {
   subject: string;
   body: string;
   bookingId?: string | null;
-}) {
+  /** Bound to an authenticated, signed action by the server; not a user-chosen case ID. */
+  operationId?: string;
+}, tx?: Prisma.TransactionClient) {
   const severity = severityFor(input.category);
 
-  for (let attempt = 0; attempt < 5; attempt++) {
+  if (input.operationId) {
+    if (!/^noah_support_[a-f0-9]{64}$/.test(input.operationId)) throw new Error("Invalid support action");
+    const select = { id: true, reference: true, severity: true, status: true, category: true, createdAt: true } as const;
+    // The unique primary key is the cross-process concurrency arbiter. Case,
+    // initial message and booking audit either all commit or all roll back.
     try {
-      return await prisma.supportCase.create({
+      return await prisma.$transaction(async tx => {
+        const created = await tx.supportCase.create({
+          data: {
+            id: input.operationId, reference: newReference(), raisedById: input.raisedById,
+            raisedAs: input.raisedAs, bookingId: input.bookingId ?? null,
+            category: input.category, severity, subject: input.subject,
+            messages: { create: { authorId: input.raisedById, authorType: input.raisedAs, body: input.body } },
+          }, select,
+        });
+        if (input.bookingId) await recordBookingEvent({ bookingId: input.bookingId, event: "SUPPORT_OPENED", actorType: input.raisedAs, actorId: input.raisedById, metadata: { reference: created.reference, category: input.category, via: "noah-reviewed-action" } }, tx);
+        await createNotification({ userId: input.raisedById, title: "Support report received", body: "Review your report and updates in Support.", type: "SUPPORT_OPENED", data: { href: "/support" }, idempotencyKey: input.operationId }, tx);
+        return created;
+      });
+    } catch (error) {
+      if (typeof error !== "object" || error === null || (error as { code?: string }).code !== "P2002") throw error;
+      // A repeated confirmation must return the committed receipt, never create
+      // a second case. An unrelated reference collision remains a real failure.
+      const original = await prisma.supportCase.findFirst({ where: { id: input.operationId, raisedById: input.raisedById }, select });
+      if (!original) throw error;
+      return original;
+    }
+  }
+
+  for (let attempt = 0; attempt < (tx ? 1 : 5); attempt++) {
+    try {
+      return await (tx ?? prisma).supportCase.create({
         data: {
           reference: newReference(),
           bookingId: input.bookingId ?? null,
@@ -125,7 +158,7 @@ export async function openCase(input: {
       });
     } catch (err) {
       const duplicate = typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
-      if (!duplicate || attempt === 4) throw err;
+      if (tx || !duplicate || attempt === 4) throw err;
     }
   }
   throw new Error("Could not allocate a case reference");

@@ -213,6 +213,10 @@ export function milestoneReport(): Milestone[] {
  */
 export function configHazards(): string[] {
   const hazards: string[] = [];
+  const merchantPolicyRequired = process.env.NOWWW_MERCHANT_OPERATING_POLICY_REQUIRED;
+  if (merchantPolicyRequired !== undefined && merchantPolicyRequired !== "" && !["true", "false"].includes(merchantPolicyRequired)) {
+    hazards.push("NOWWW_MERCHANT_OPERATING_POLICY_REQUIRED must be true or false. Review merchant admission configuration before release.");
+  }
   const database = process.env.DATABASE_URL?.trim();
   const shadow = process.env.SHADOW_DATABASE_URL?.trim();
   if (database && shadow && database === shadow) {

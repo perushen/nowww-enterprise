@@ -1,0 +1,104 @@
+{
+  "phase": "create-role",
+  "startedAtUtc": "2026-10-25T00:35:25.257291+00:00",
+  "targetProjectRef": "zrjnxfwehbitqwzerwli",
+  "branch": "codex/paid-pilot-experience",
+  "productionChanged": false,
+  "globalProjectSettingsChanged": false,
+  "newPaidInfrastructure": false,
+  "scope": {
+    "projectStatus": "ACTIVE_HEALTHY",
+    "organizationPlan": "free",
+    "selectedAddons": [],
+    "poolerHost": "aws-1-eu-central-1.pooler.supabase.com",
+    "sessionPort": 5432
+  },
+  "createdOwnedRole": true,
+  "role": {
+    "rolname": "nowww_preview_20261025_a19b0472",
+    "rolsuper": false,
+    "rolcreatedb": false,
+    "rolcreaterole": false,
+    "rolbypassrls": false,
+    "rolcanlogin": true
+  },
+  "schemaPrivileges": {
+    "database_create": true,
+    "public_usage": true,
+    "public_create": true
+  },
+  "result": "PASS",
+  "events": [
+    {
+      "service": "supabase",
+      "method": "GET",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli",
+      "status": 200,
+      "at": "2026-10-25T00:35:25.449148+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "GET",
+      "path": "/v1/organizations/nlmkzkipaevxizoodfze",
+      "status": 200,
+      "at": "2026-10-25T00:35:25.607478+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "GET",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/billing/addons",
+      "status": 200,
+      "at": "2026-10-25T00:35:27.151304+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "GET",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/config/database/pooler",
+      "status": 200,
+      "at": "2026-10-25T00:35:27.299067+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "POST",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/query",
+      "status": 201,
+      "at": "2026-10-25T00:35:28.240389+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "POST",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/query",
+      "status": 201,
+      "at": "2026-10-25T00:35:29.263858+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "POST",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/query",
+      "status": 201,
+      "at": "2026-10-25T00:35:30.220920+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "POST",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/query",
+      "status": 201,
+      "at": "2026-10-25T00:35:31.154957+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "POST",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/query",
+      "status": 201,
+      "at": "2026-10-25T00:35:32.083049+00:00"
+    },
+    {
+      "service": "supabase",
+      "method": "POST",
+      "path": "/v1/projects/zrjnxfwehbitqwzerwli/database/query",
+      "status": 201,
+      "at": "2026-10-25T00:35:33.032623+00:00"
+    }
+  ],
+  "finishedAtUtc": "2026-10-25T00:35:33.032687+00:00"
+}

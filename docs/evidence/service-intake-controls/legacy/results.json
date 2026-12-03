@@ -1,0 +1,54 @@
+{
+  "startedAt": "2026-10-20T09:07:28.836854+00:00",
+  "database": "nowww_intake_verify_e4992ade1b1341b395d46fa3fd00172b",
+  "positivelyAbsentBeforeCreate": true,
+  "loopbackOnly": true,
+  "sourceBase": "0f57d5116ea79c85a2a759acc34cc26be0430a48",
+  "results": {
+    "db": {
+      "passed": 107,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "rls": {
+      "passed": 42,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "onboarding": {
+      "passed": 32,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "lifecycle": {
+      "passed": 22,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "ratelimit": {
+      "passed": 14,
+      "failed": 0,
+      "exitCode": 0
+    }
+  },
+  "cleanup": {
+    "databaseRemoved": true
+  },
+  "migrationExitCode": 0,
+  "migrationCount": 40,
+  "publicTables": 42,
+  "totalPassed": 217,
+  "allExpected217Passed": true,
+  "finishedAt": "2026-10-20T09:07:42.064455+00:00",
+  "serverDomainAndTestManifest": "../qa-source-after.json",
+  "serverDomainAndTestFilesUnchangedAfterRun": true,
+  "unexecutedUiFileDeltasFromPriorManifest": [],
+  "verificationFiles": {
+    "scripts/verify-database.mts": "73d9185708002a30bc68a29694e965346d9769cc0d574c1fe6fe6f3d5caef238",
+    "scripts/verify-rls.mts": "2f4d2fe569634e99d46d3038d0664a50067487e8339a631724d0c461f77a1044",
+    "scripts/verify-onboarding.mts": "a95b0a326d79e673a964b0611d5b73bd129bc881720757630dcc23d365c1b8fc",
+    "scripts/verify-lifecycle.mts": "9bbd58b1ed30a145be3cf4bffcb0d9eb9c84dca9b2d40779c751fade02466353",
+    "scripts/verify-rate-limit.mts": "fb2ad6f7f3dbfaa0e57d43051e50daf66252342e7146e37e95bc3371c1dca84b",
+    "scripts/fixture-target.ts": "afcae6f800a51c31629825cc3d267094412b383e0c52fc18e110c3da1aa7a8bf"
+  }
+}

@@ -47,6 +47,18 @@ export function nextCartAddition(cart: CartItem[], item: CartInput): CartAdditio
     : [...cart, { ...item, qty }] };
 }
 
+/** A recipe is one basket change: a rejected line must never leave half added. */
+export function nextCartItems(cart: CartItem[], items: CartInput[]): CartAddition {
+  if (!items.length || items.length > 20) return { ok: false, message: "Choose between 1 and 20 different items for your basket." };
+  let next = cart;
+  for (const item of items) {
+    const result = nextCartAddition(next, item);
+    if (!result.ok) return result;
+    next = result.cart;
+  }
+  return { ok: true, cart: next };
+}
+
 /**
  * Where listings should deliver to. Coordinates, because availability is a
  * distance; and a label, because a person needs to recognise their own address.
@@ -94,6 +106,7 @@ type SessionState = {
   setLastPrompt: (prompt: string) => void;
   setSavedPlace: (kind: "home" | "work", place: SavedPlace | null) => void;
   addToCart: (item: CartInput) => CartAddition;
+  addCartItems: (items: CartInput[]) => CartAddition;
   clearCart: () => void;
   cartTotal: () => number;
   clearSession: () => void;
@@ -121,13 +134,19 @@ export const useSession = create<SessionState>()(
     (set, get) => ({
       ...empty,
       role: "",
-      setProfile: (p) => set(p),
+      setProfile: (p) => set(state => ({ ...p, ...(state.userId && p.userId !== undefined && p.userId !== state.userId ? { cart: [], cartNotice: "" } : {}) })),
       setLastPrompt: (lastPrompt) => set({ lastPrompt }),
       setSavedPlace: (kind, place) =>
         set(kind === "home" ? { homePlace: place } : { workPlace: place }),
       addToCart: (item) => {
         const result = nextCartAddition(get().cart, item);
         if (result.ok) set({ cart: result.cart, cartNotice: item.name + " added to your basket." });
+        else set({ cartNotice: result.message });
+        return result;
+      },
+      addCartItems: (items) => {
+        const result = nextCartItems(get().cart, items);
+        if (result.ok) set({ cart: result.cart, cartNotice: `${items.length} ${items.length === 1 ? "item" : "items"} added to your basket.` });
         else set({ cartNotice: result.message });
         return result;
       },

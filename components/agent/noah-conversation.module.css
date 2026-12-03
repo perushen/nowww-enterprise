@@ -35,6 +35,31 @@
 .composer :global(.send-button) { flex-shrink:0; }
 .stop { background:var(--text)!important; color:var(--bg)!important; }
 .composerHint { font-size:10px; color:var(--muted); }
+.recipeCard,.basketCard { margin-top:16px; padding:16px; border:1px solid var(--border); border-radius:18px; background:var(--surface); font-size:13px; line-height:1.65; min-width:0; }
+.recipeCard h4 { margin:15px 0 8px; font-size:13px; font-weight:600; }
+.ingredients { margin:0; padding:0; list-style:none; }
+.ingredients li { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--border); }
+.ingredients strong { text-align:right; font-weight:500; flex-shrink:0; }
+.recipeMethod { margin:12px 0; }
+.recipeMethod summary { display:flex; align-items:center; min-height:44px; cursor:pointer; font-weight:600; }
+.recipeMethod summary::before { content:"+"; margin-right:9px; color:var(--muted); }
+.recipeMethod[open] summary::before { content:"−"; }
+.recipeMethod ol { margin:0; padding-left:22px; list-style:decimal; }
+.recipeMethod li { padding:5px 0; }
+.missing { padding:10px 12px; border-radius:12px; background:var(--intent); }
+.recipeCard :global(.action-secondary) { margin-top:5px; min-height:44px; max-width:100%; white-space:normal; text-align:left; }
+.basketReceipt { display:flex; align-items:flex-start; gap:7px; margin:10px 0; }
+.basketReceipt svg { margin-top:3px; flex-shrink:0; color:var(--accent); }
+.basketLines { margin:12px 0; padding:0; list-style:none; }
+.basketLines li { display:grid; grid-template-columns:minmax(0,1fr) 64px 36px; align-items:center; gap:8px; padding:12px 0; border-bottom:1px solid var(--border); }
+.basketLines strong,.basketLines span { display:block; }
+.basketLines span { color:var(--muted); }
+.basketLines input { min-width:0; width:64px; min-height:44px; padding:6px; text-align:center; }
+.basketLines button { display:grid; place-items:center; min-height:44px; color:var(--muted); }
+.basketTotal { display:flex; justify-content:space-between; gap:12px; margin:14px 0; }
+.basketActions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.basketActions a { white-space:normal; }
+.searchAttribution { margin-top:12px; width:100%; min-height:96px; border:0; border-radius:12px; background:#fff; }
 @media (prefers-reduced-motion:reduce) { .thread :global(.message),.thread :global(.noah-thinking-dot),.thread :global(.noah-thinking-text) { animation:none!important; } }
 
 @media (max-width:767px) {

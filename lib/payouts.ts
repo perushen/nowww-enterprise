@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 
 /**
  * What the platform owes, and what it has already paid.
@@ -80,6 +81,8 @@ export function paidInTestMode(booking: {
   if (!booking) return false;
   // Demo never moves money, whatever else the row says.
   if (booking.paymentProvider === "demo") return true;
+  // This provider is constrained by schema and adapter to Base Sepolia test tokens.
+  if (booking.paymentProvider === "x402") return true;
   const attemptMode = booking.paystackAttempt?.mode;
   if (attemptMode === "test") return true;
   if (attemptMode === "live" && booking.paymentProvider === "paystack") return false;
@@ -90,8 +93,8 @@ export function paidInTestMode(booking: {
   );
 }
 
-async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: string; driverId?: string }) {
-  const entries = await prisma.ledgerEntry.findMany({
+async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: string; driverId?: string }, db: Prisma.TransactionClient = prisma) {
+  const entries = await db.ledgerEntry.findMany({
     where: {
       account: where.account,
       ...(where.vendorId ? { vendorId: where.vendorId } : {}),
@@ -123,8 +126,8 @@ async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: str
   return { totalCents: -total, unsettledCents: -unsettled, currency };
 }
 
-async function paid(where: { vendorId?: string; driverId?: string }) {
-  const rows = await prisma.payout.findMany({
+async function paid(where: { vendorId?: string; driverId?: string }, db: Prisma.TransactionClient = prisma) {
+  const rows = await db.payout.findMany({
     where: {
       status: "RECORDED",
       ...(where.vendorId ? { vendorId: where.vendorId } : {}),
@@ -143,8 +146,8 @@ async function paid(where: { vendorId?: string; driverId?: string }) {
  * the screen sends the same money twice. It is the one state where double-paying
  * is easy, so it has its own number on the screen.
  */
-async function inFlight(where: { vendorId?: string; driverId?: string }) {
-  const rows = await prisma.payout.findMany({
+async function inFlight(where: { vendorId?: string; driverId?: string }, db: Prisma.TransactionClient = prisma) {
+  const rows = await db.payout.findMany({
     where: {
       status: "PENDING",
       ...(where.vendorId ? { vendorId: where.vendorId } : {}),
@@ -175,20 +178,20 @@ function balance(
   };
 }
 
-export async function owedToMerchant(vendorId: string): Promise<Owed> {
+export async function owedToMerchant(vendorId: string, db: Prisma.TransactionClient = prisma): Promise<Owed> {
   const [alloc, paidCents, movingCents] = await Promise.all([
-    allocated({ account: "MERCHANT", vendorId }),
-    paid({ vendorId }),
-    inFlight({ vendorId }),
+    allocated({ account: "MERCHANT", vendorId }, db),
+    paid({ vendorId }, db),
+    inFlight({ vendorId }, db),
   ]);
   return balance(alloc, paidCents, movingCents);
 }
 
-export async function owedToDriver(driverId: string): Promise<Owed> {
+export async function owedToDriver(driverId: string, db: Prisma.TransactionClient = prisma): Promise<Owed> {
   const [alloc, paidCents, movingCents] = await Promise.all([
-    allocated({ account: "DRIVER", driverId }),
-    paid({ driverId }),
-    inFlight({ driverId }),
+    allocated({ account: "DRIVER", driverId }, db),
+    paid({ driverId }, db),
+    inFlight({ driverId }, db),
   ]);
   return balance(alloc, paidCents, movingCents);
 }
@@ -223,7 +226,7 @@ export class PayoutError extends Error {
  * It does NOT verify that the money left. Nothing in this codebase can. It
  * records that a person says it did, and records who.
  */
-export async function recordPayout(input: PayoutRecord) {
+export async function recordPayout(input: PayoutRecord, db: Prisma.TransactionClient = prisma) {
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
     throw new PayoutError("A payout must be a whole number of cents above zero.");
   }
@@ -232,10 +235,10 @@ export async function recordPayout(input: PayoutRecord) {
   if (!input.reference.trim()) throw new PayoutError("A payout needs the bank reference it was made under.");
   if (!input.recordedById.trim()) throw new PayoutError("A payout must record who entered it.");
 
-  const existing = await prisma.payout.findUnique({ where: { reference: input.reference.trim() } });
+  const existing = await db.payout.findUnique({ where: { reference: input.reference.trim() } });
   if (existing) return existing;
 
-  return prisma.payout.create({
+  return db.payout.create({
     data: {
       recipient: input.recipient,
       vendorId: input.recipient === "MERCHANT" ? input.vendorId! : null,
@@ -365,7 +368,7 @@ export async function beginTransferPayout(input: {
   recipientCode: string;
   recordedById: string;
   note?: string;
-}) {
+}, db: Prisma.TransactionClient = prisma) {
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
     throw new PayoutError("A payout must be a whole number of cents above zero.");
   }
@@ -384,7 +387,7 @@ export async function beginTransferPayout(input: {
   // each row gets its own reference, the provider's de-duplication never sees
   // it either. The unique `inFlightKey` set on the create is the enforcement;
   // the database refuses the second write however close together they arrive.
-  const moving = await prisma.payout.findFirst({
+  const moving = await db.payout.findFirst({
     where: {
       status: "PENDING",
       ...(input.vendorId ? { vendorId: input.vendorId } : {}),
@@ -395,7 +398,7 @@ export async function beginTransferPayout(input: {
   if (moving) throw new PayoutError(ALREADY_IN_FLIGHT);
 
   try {
-    return await prisma.payout.create({
+    return await db.payout.create({
       data: {
         inFlightKey: input.recipient === "MERCHANT" ? `vendor:${input.vendorId}` : `driver:${input.driverId}`,
         recipient: input.recipient,
@@ -456,29 +459,55 @@ export async function recordTransferCode(reference: string, transferCode: string
   });
 }
 
-/**
- * Record what the provider says became of a transfer.
- *
- * Only ever moves a PENDING row, and only to a settled state. A webhook that
- * arrives twice, or after an operator has already reversed the payout by hand,
- * changes nothing -- which is what makes it safe to accept the same event from
- * both a webhook and a verification call.
- */
+export type VerifiedTransferFacts = { reference: string; amountCents: number; currency: string; transferCode: string | null; providerStatus: string };
+
+/** Verify ownership even for a pending/OTP response before saving its handle. */
+export async function assertTransferOwnership(reference: string, facts: VerifiedTransferFacts) {
+  const payout = await prisma.payout.findUnique({ where: { reference: reference.trim() } });
+  if (!payout) return null;
+  const matches = payout.rail === "PAYSTACK_TRANSFER" && facts.reference === payout.reference &&
+      Number.isSafeInteger(facts.amountCents) && facts.amountCents === payout.amountCents &&
+      facts.currency.toUpperCase() === payout.currency.toUpperCase() &&
+      !!facts.transferCode && (!payout.transferCode || payout.transferCode === facts.transferCode);
+    if (!matches) {
+      await prisma.paymentEvent.upsert({
+        where: { providerEventId: `paystack:transfer-review:${payout.reference}` },
+        create: { provider: "paystack", providerEventId: `paystack:transfer-review:${payout.reference}`, type: "transfer.mismatch", status: "NEEDS_REVIEW", amountCents: Number.isSafeInteger(facts.amountCents) && Math.abs(facts.amountCents) <= 2_147_483_647 ? facts.amountCents : null, currency: facts.currency, detail: "Verified transfer does not match its recorded payout" },
+        update: { status: "NEEDS_REVIEW", detail: "Verified transfer does not match its recorded payout", processedAt: new Date() },
+      });
+      throw new PayoutError("Verified transfer does not match its recorded payout.");
+    }
+    return payout;
+}
+
+/** Provider-confirmed reversal may follow success; a late success cannot undo it. */
 export async function settleTransferPayout(input: {
   reference: string;
   status: "PENDING" | "RECORDED" | "REVERSED";
   transferCode?: string | null;
   note?: string | null;
+  /** Facts returned by verification, rather than the webhook payload. */
+  verified?: VerifiedTransferFacts;
 }) {
   if (input.status === "PENDING") return { count: 0 };
+  let reverseRecorded = false;
+  let note = input.note;
+  if (input.verified) {
+    const payout = await assertTransferOwnership(input.reference, input.verified);
+    if (!payout) return { count: 0 };
+    const facts = input.verified;
+    const providerStatus = facts.providerStatus.toLowerCase();
+    if (input.status === "RECORDED" ? providerStatus !== "success" : !["failed", "reversed", "abandoned"].includes(providerStatus)) throw new PayoutError("Provider transfer status does not match the requested settlement");
+    reverseRecorded = input.status === "REVERSED" && facts.providerStatus.toLowerCase() === "reversed";
+    if (reverseRecorded && note && payout.note && payout.status !== "REVERSED") note = `${payout.note}\n${note}`;
+  }
   return prisma.payout.updateMany({
-    where: { reference: input.reference.trim(), status: "PENDING" },
+    where: { reference: input.reference.trim(), ...(reverseRecorded ? { status: { in: ["PENDING", "RECORDED"] }, rail: "PAYSTACK_TRANSFER" } : { status: "PENDING" }) },
     data: {
       status: input.status,
-      // The row is no longer in flight, so it no longer holds the party's slot.
       inFlightKey: null,
       ...(input.transferCode ? { transferCode: input.transferCode } : {}),
-      ...(input.note ? { note: input.note } : {}),
+      ...(note ? { note } : {}),
       ...(input.status === "RECORDED" ? { paidAt: new Date() } : {}),
     },
   });
