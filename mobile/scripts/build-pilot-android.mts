@@ -41,7 +41,10 @@ const settingsResponse = await fetch(new URL("/auth/v1/settings", config.supabas
 assert.ok(settingsResponse.ok, "The intended authentication service must accept its public client key");
 
 checkpoint("isolated_profile");
-const directory = await mkdtemp(path.join(tmpdir(), "nowww-pilot-android-"));
+const workspace = await mkdtemp(path.join(tmpdir(), "nowww-pilot-android-"));
+const directory = path.join(workspace, "mobile");
+// Metro and mobile imports both resolve shared NOWWW code from ../lib.
+await cp(path.join(root, "lib"), path.join(workspace, "lib"), { recursive: true });
 const source = path.join(root, "mobile");
 const excluded = new Set(["node_modules", "android", "ios", ".expo", ".git", "dist", "coverage", "google-services.json"]);
 await cp(source, directory, {
@@ -123,5 +126,5 @@ await writeFile(path.join(output, "build-evidence.json"), JSON.stringify({
 }, null, 2));
 // The verified artifact is independent of this generated project. Remove its
 // private test keystore and large native objects before emulator provisioning.
-await rm(directory, { recursive: true, force: true });
+await rm(workspace, { recursive: true, force: true });
 console.log(`Verified internal APK and evidence saved to ${output}. Hardware and Firebase push remain unverified.`);
