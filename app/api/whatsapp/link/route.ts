@@ -30,13 +30,14 @@ const _post = async (req: Request) => {
   if (!identity) return jsonError("Sign in to link WhatsApp.", 401);
   const limited = await enforceShared(req, "auth", identity.userId);
   if (limited) return limited;
-  const issued = await issueLinkCode(identity.userId);
   // The business number is public -- it is the number customers message.
   const business = await publicWhatsAppNumber();
+  if (!business) return jsonError("WhatsApp linking is temporarily unavailable. Try again later.", 503);
+  const issued = await issueLinkCode(identity.userId);
   return jsonOk({
     message: issued.message,
     expiresAt: issued.expiresAt,
-    whatsappUrl: business ? `https://wa.me/${business}?text=${encodeURIComponent(issued.message)}` : null,
+    whatsappUrl: `https://wa.me/${business}?text=${encodeURIComponent(issued.message)}`,
   });
 };
 
