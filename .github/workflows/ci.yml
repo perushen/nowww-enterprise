@@ -76,6 +76,9 @@ jobs:
           npm run verify:storefront:browser
           npm run verify:pilot:browser
 
+      - name: Admin approval note and pickup summary in Chromium
+        run: node scripts/verify-admin-approval-note-browser.mjs
+
       - name: Onboarding server log on failure
         if: failure()
         run: |
