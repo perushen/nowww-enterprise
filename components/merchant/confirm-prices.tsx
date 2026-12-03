@@ -9,32 +9,32 @@ type Unconfirmed = { id: string; name: string; price: number };
 /**
  * Confirm checked prices in one go (app/api/vendors/products/confirm).
  *
- * Every price is listed with its name, ticked, so the owner reads each one
- * before confirming; anything wrong is unticked and fixed with Edit instead.
+ * A selection is valid only for the displayed product and amount.
  */
 export function ConfirmPrices({ products, onDone }: { products: Unconfirmed[]; onDone: () => void | Promise<void> }) {
-  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Map<string, number>>(new Map());
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  if (!products.length) return null;
-  const chosen = products.filter((p) => !skipped.has(p.id));
+  if (!products.length) return message?.ok ? <p className="text-sm text-primary" role="status">{message.text}</p> : null;
+  const chosen = products.filter((p) => selected.get(p.id) === p.price);
 
-  function toggle(id: string) {
-    setSkipped((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
+  function toggle({ id, price }: Unconfirmed) {
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.get(id) === price) next.delete(id); else next.set(id, price);
       return next;
     });
   }
 
   async function confirm() {
+    if (busy || !chosen.length) return;
     setBusy(true); setMessage(null);
     try {
-      const res = await apiFetch("/api/vendors/products/confirm", { method: "POST", body: JSON.stringify({ ids: chosen.map((p) => p.id) }) });
+      const res = await apiFetch("/api/vendors/products/confirm", { method: "POST", body: JSON.stringify({ items: chosen.map(({ id, price }) => ({ id, price })) }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Prices could not be confirmed");
-      setMessage({ ok: true, text: `${data.confirmed} ${data.confirmed === 1 ? "price" : "prices"} confirmed. Those products are shown to customers.` });
-      setSkipped(new Set());
+      setMessage({ ok: true, text: data.confirmed === chosen.length ? `${data.confirmed} ${data.confirmed === 1 ? "price" : "prices"} confirmed.` : `${data.confirmed} of ${chosen.length} prices confirmed. Review the updated catalogue.` });
+      setSelected(new Map());
       await onDone();
     } catch (e) {
       setMessage({ ok: false, text: e instanceof Error ? e.message : "Prices could not be confirmed" });
@@ -46,14 +46,14 @@ export function ConfirmPrices({ products, onDone }: { products: Unconfirmed[]; o
       <h2 className="text-lg font-semibold">Confirm your prices</h2>
       <p className="mt-2 text-sm text-muted">
         These prices were entered for you and have not been confirmed by your store, so customers cannot order them yet.
-        Check each one. Untick any that is wrong and fix it with Edit below.
+        Select each price you have checked against your shelf. Use Edit below to correct a price.
       </p>
       <ul className="mt-3 max-h-80 space-y-1 overflow-y-auto text-sm">
         {products.map((p) => (
           <li key={p.id}>
             <label className="flex items-center justify-between gap-3 py-1">
               <span className="flex items-center gap-2">
-                <input type="checkbox" checked={!skipped.has(p.id)} onChange={() => toggle(p.id)} disabled={busy} />
+                <input type="checkbox" checked={selected.get(p.id) === p.price} onChange={() => toggle(p)} disabled={busy} />
                 {p.name}
               </span>
               <span className="font-semibold">R {p.price.toFixed(2)}</span>
@@ -62,7 +62,7 @@ export function ConfirmPrices({ products, onDone }: { products: Unconfirmed[]; o
         ))}
       </ul>
       <Button className="mt-3" disabled={busy || !chosen.length} onClick={() => void confirm()}>
-        {busy ? "Confirming…" : `These ${chosen.length} ${chosen.length === 1 ? "price is" : "prices are"} right — confirm and show`}
+        {busy ? "Confirming…" : chosen.length ? `Confirm ${chosen.length} ${chosen.length === 1 ? "price" : "prices"}` : "Select prices to confirm"}
       </Button>
       {message && <p className={"mt-2 text-sm " + (message.ok ? "text-primary" : "text-danger")} role={message.ok ? "status" : "alert"}>{message.text}</p>}
     </section>

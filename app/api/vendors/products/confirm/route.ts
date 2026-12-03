@@ -16,6 +16,15 @@ export const dynamic = "force-dynamic";
  * Only this owner's own products, and only ones still unconfirmed: a price
  * already confirmed, or another store's product, is left exactly as it is.
  */
+type CheckedItem = { id: string; price: number };
+function validId(id: unknown): id is string {
+  return typeof id === "string" && id.length > 0 && id.length <= 100;
+}
+function validItem(item: unknown): item is CheckedItem {
+  return typeof item === "object" && item !== null && "id" in item && validId(item.id)
+    && "price" in item && typeof item.price === "number" && Number.isFinite(item.price) && item.price >= 0;
+}
+
 export async function POST(req: Request) {
   const actor = await resolveIdentity(req);
   if (!actor) return jsonError("Unauthorized", 401);
@@ -23,15 +32,26 @@ export async function POST(req: Request) {
   const vendor = await prisma.vendor.findUnique({ where: { userId: actor.userId } });
   if (!vendor) return jsonError("Complete merchant onboarding first", 404);
 
-  let body: { ids?: unknown };
+  let body: { items?: unknown; ids?: unknown };
   try { body = await req.json(); } catch { return jsonError("Invalid JSON", 400); }
-  const ids = Array.isArray(body?.ids) ? body.ids : null;
-  if (!ids || !ids.length || ids.length > 1000 || !ids.every((id) => typeof id === "string" && id.length > 0 && id.length <= 100)) {
-    return jsonError("Choose the products whose prices you have checked.", 400);
+  let checked: { OR: CheckedItem[] } | { id: { in: string[] } };
+  if (body?.items !== undefined) {
+    const items = body.items;
+    if (!Array.isArray(items) || !items.length || items.length > 1000 || !items.every(validItem)) {
+      return jsonError("Choose the products and shelf prices you have checked.", 400);
+    }
+    checked = { OR: items.map(({ id, price }) => ({ id, price })) };
+  } else {
+    // Installed clients from before price snapshots sent only product IDs.
+    const ids = body?.ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(validId)) {
+      return jsonError("Choose the products whose prices you have checked.", 400);
+    }
+    checked = { id: { in: ids } };
   }
 
   const result = await prisma.product.updateMany({
-    where: { vendorId: vendor.id, id: { in: ids as string[] }, priceConfirmed: false },
+    where: { vendorId: vendor.id, priceConfirmed: false, ...checked },
     data: { priceConfirmed: true, available: true },
   });
   return jsonOk({ confirmed: result.count });
