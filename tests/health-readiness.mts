@@ -33,7 +33,7 @@ Object.assign(globalThis, {
     $queryRaw: async () => [{ one: 1 }],
     opsHeartbeat: {
       findUnique: async ({ where }: { where: { name: string } }) =>
-        where.name === "recovery" ? heartbeat : webhookReceipt,
+        where.name === "recovery" ? heartbeat : where.name === webhookReceipt?.name ? webhookReceipt : null,
     },
   },
 });
@@ -261,15 +261,15 @@ test("without CRON_SECRET the missing-secret gap is raised, not the staleness on
  * question for good. A signed event arriving proves it, and cannot be faked by
  * anyone who merely guessed the URL.
  */
-test("a deployment no webhook has ever reached is blocking, flag or no flag", async () => {
+test("missing mode-scoped webhook evidence blocks without a configuration override", async () => {
   webhookReceipt = null;
   const e = await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined });
-  assert.ok(e.blocking.some((g) => /no signed paystack webhook has ever reached/i.test(g)), e.blocking.join(" | "));
+  assert.ok(e.blocking.some((g) => /no signed paystack webhook is recorded for the configured mode/i.test(g)), e.blocking.join(" | "));
   assert.equal(e.ready, false);
 });
 
 test("one signed webhook clears it, with no flag set at all", async () => {
-  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  webhookReceipt = { name: "webhook:paystack:live", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
   try {
     const e = await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined });
     assert.equal(e.blocking.some((g) => /webhook/i.test(g)), false, e.blocking.join(" | "));
@@ -277,6 +277,27 @@ test("one signed webhook clears it, with no flag set at all", async () => {
     const ent = body.enterprise as { paystackWebhookProven: boolean; paystackWebhookLastAt: string | null };
     assert.equal(ent.paystackWebhookProven, true);
     assert.ok(ent.paystackWebhookLastAt, "the time it last arrived is reported");
+  } finally {
+    webhookReceipt = null;
+  }
+});
+
+test("health reports only a receipt for the configured Paystack key mode", async () => {
+  type Evidence = { paystackWebhookProven: boolean; paystackWebhookMode: string | null };
+  const live = { ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined };
+  const sandbox = { ...live, PAYSTACK_SECRET_KEY: "sk_test_pretend", PAYSTACK_LIVE_ENABLED: undefined };
+  try {
+    for (const name of ["webhook:paystack:test", "webhook:paystack"]) {
+      webhookReceipt = { name, ranAt: new Date(), detail: null };
+      const body = await readFull(live);
+      const evidence = body.enterprise as Evidence;
+      assert.equal(evidence.paystackWebhookProven, false, name);
+      assert.equal(evidence.paystackWebhookMode, null, name);
+    }
+    webhookReceipt = { name: "webhook:paystack:test", ranAt: new Date(), detail: null };
+    const info = (await readFull(sandbox)).enterprise as Evidence;
+    assert.equal(info.paystackWebhookProven, true);
+    assert.equal(info.paystackWebhookMode, "test");
   } finally {
     webhookReceipt = null;
   }
@@ -293,7 +314,7 @@ test("the flag still overrides, because a deployment can be right before its fir
 });
 
 test("an override cannot hide a real signed webhook's timestamp", async () => {
-  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  webhookReceipt = { name: "webhook:paystack:live", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
   try {
     const body = await readFull(CLEAN);
     const evidence = body.enterprise as { paystackWebhookProven: boolean; paystackWebhookLastAt: string | null };
@@ -313,7 +334,7 @@ test("the webhook field pilot-ready reads agrees with the blocking list", async 
   type Ent = { paymentWebhookConfigured: boolean; blocking: string[] };
   const webhookBlocked = (e: Ent) => e.blocking.some((g) => /webhook/i.test(g));
 
-  webhookReceipt = { name: "webhook:paystack", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
+  webhookReceipt = { name: "webhook:paystack:live", ranAt: new Date(), detail: { lastEvent: "charge.success" } };
   try {
     const e = (await read({ ...CLEAN, PAYSTACK_WEBHOOK_CONFIGURED: undefined })) as unknown as Ent;
     assert.equal(webhookBlocked(e), false);
