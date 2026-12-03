@@ -14,7 +14,7 @@ import { apiFetch } from "@/lib/store";
  */
 type Status = { linked: boolean; numberEnding: string | null; expiresAt: string | null };
 
-export function WhatsAppLink({ purpose = "help" }: { purpose?: "help" | "shopping" }) {
+export function WhatsAppLink({ purpose = "help", canLink = true }: { purpose?: "help" | "shopping"; canLink?: boolean }) {
   const [signIn, setSignIn] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [issued, setIssued] = useState<{ message: string; expiresAt: string; whatsappUrl: string | null } | null>(null);
@@ -44,18 +44,20 @@ export function WhatsAppLink({ purpose = "help" }: { purpose?: "help" | "shoppin
     }
   }
 
+  if (!canLink && !status?.linked) return null;
+
   return (
     <section className="help-card" aria-labelledby="verify-whatsapp">
       <h2 id="verify-whatsapp"><MessageCircle size={20} aria-hidden /> {purpose === "shopping" ? "Link WhatsApp" : "Ask for help on WhatsApp"} <span className="text-muted">(optional)</span></h2>
       <p>{purpose === "shopping" ? "Link your signed-in account once, then build your basket, review the total and confirm your order with Noah in WhatsApp. Card details stay on the payment provider’s secure checkout page." : "Link WhatsApp and Noah can take your Control Room request there. Send SOS, and you’ll get updates and can call the responder from the chat."}</p>
-      {signIn && <Link className="action-primary" href={purpose === "shopping" ? "/auth/sign-in?next=%2Fwhatsapp" : "/auth/sign-in?next=%2Fcontrol-room"}>Sign in to link WhatsApp</Link>}
+      {canLink && signIn && <Link className="action-primary" href={purpose === "shopping" ? "/auth/sign-in?next=%2Fwhatsapp" : "/auth/sign-in?next=%2Fcontrol-room"}>Sign in to link WhatsApp</Link>}
       {status?.linked && !issued && (
         <>
           <p role="status">Linked to the number ending {status.numberEnding}{status.expiresAt ? `, until ${new Date(status.expiresAt).toLocaleDateString("en-ZA")}` : ""}.</p>
           <div className="help-actions"><button type="button" className="action-secondary" disabled={busy} onClick={() => void run("DELETE")}>Unlink</button></div>
         </>
       )}
-      {issued ? (
+      {canLink && issued ? (
         <>
           <p>Send this message to NOWWW on WhatsApp within ten minutes:</p>
           <p className="help-status-line" style={{ fontFamily: "var(--font-mono, ui-monospace, monospace)" }}>{issued.message}</p>
@@ -64,7 +66,7 @@ export function WhatsAppLink({ purpose = "help" }: { purpose?: "help" | "shoppin
             <button type="button" className="action-secondary" disabled={busy} onClick={() => void run("POST")}>New code</button>
           </div>
         </>
-      ) : status && !status.linked && (
+      ) : canLink && status && !status.linked && (
         <div className="help-actions"><button type="button" className="action-primary" disabled={busy} onClick={() => void run("POST")}>Link WhatsApp</button></div>
       )}
       {!status && !signIn && !error && <p role="status">Checking your account link…</p>}

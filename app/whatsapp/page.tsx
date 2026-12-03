@@ -12,7 +12,14 @@ export default async function WhatsAppPage() {
     <AppShell>
       <main className="mx-auto max-w-2xl space-y-6 px-5 py-10">
         <h1 className="text-3xl font-semibold">Noah on WhatsApp</h1>
-        {business && <a className="action-primary" href={`https://wa.me/${business}`}>Message Noah</a>}
+        {business ? (
+          <a className="action-primary" href={`https://wa.me/${business}`}>Message Noah</a>
+        ) : (
+          <div className="space-y-3">
+            <p>WhatsApp chat is temporarily unavailable.</p>
+            <Link className="action-primary" href="/agent">Chat with Noah here</Link>
+          </div>
+        )}
         <nav aria-label="Continue on the website" className="space-y-3">
           <h2 className="text-lg font-semibold">Continue on the website</h2>
           <div className="help-actions">
@@ -20,7 +27,7 @@ export default async function WhatsAppPage() {
             <Link className="action-secondary" href="/ride">Request a ride</Link>
           </div>
         </nav>
-        <WhatsAppLink purpose="shopping" />
+        <WhatsAppLink purpose="shopping" canLink={Boolean(business)} />
       </main>
     </AppShell>
   );
