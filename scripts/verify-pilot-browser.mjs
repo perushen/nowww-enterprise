@@ -286,8 +286,52 @@ async function rideFlow(width, theme) {
     assert.equal(await page.getByRole("link", { name: "View your request and payment status" }).getAttribute("href"), "/track/synthetic-refreshed-trip-request");
     await checkThemeLayout(page, theme);
     await screenshot(page, `${fixtures.output}/ride-${width}-${theme}.png`);
+    if (width === 390) await trackArrivalRegression(page, theme);
     assert.deepEqual(errors, []);
   } finally { releaseQuote(); releaseConfirm(); await context.close(); }
+}
+
+// Use a separate paid fixture: the failed checkout earlier did not create
+// this order. The same tracker must clear its live callout after handover.
+async function trackArrivalRegression(page, theme) {
+  const id = "synthetic-arrival-regression";
+  const alert = page.getByText("General is outside", { exact: true });
+  let state = "IN_PROGRESS";
+  await page.route("**/api/bookings/" + id, route => json(route, { booking: {
+    id, type: "GROCERY", status: state, paymentStatus: "PAID", fulfillment: "delivery",
+    total: 50, createdAt: new Date().toISOString(), pickup: place, dropoff: destination,
+  } }));
+  await page.goto(new URL("/track/" + id, base).href);
+  await page.getByText("Your order is on its way.", { exact: true }).waitFor();
+  assert.equal(await alert.count(), 0);
+  state = "ARRIVED";
+  await alert.waitFor();
+  await page.getByRole("status").filter({ hasText: "General is outside" }).waitFor();
+  const contrast = await page.getByText(/Your General marked arrival/).evaluate(element => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) layers.unshift(getComputedStyle(node).backgroundColor);
+    const paint = color => { context.fillStyle = color; context.fillRect(0, 0, 1, 1); };
+    const brightness = () => {
+      const channels = Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3), n => n / 255);
+      return channels.map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)
+        .reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], 0);
+    };
+    paint("#fff");
+    for (const background of layers) paint(background);
+    const background = brightness();
+    paint(getComputedStyle(element).color);
+    const foreground = brightness();
+    return (Math.max(background, foreground) + .05) / (Math.min(background, foreground) + .05);
+  });
+  assert.ok(contrast >= 4.5, "Arrival instructions need 4.5:1 contrast in " + theme + " (got " + contrast.toFixed(2) + ")");
+  await screenshot(page, fixtures.output + "/track-live-arrival-390-" + theme + ".png");
+  state = "COMPLETED";
+  await page.getByText("Your order is complete.", { exact: true }).waitFor();
+  assert.equal(await alert.count(), 0, "Completed orders must not show a live arrival instruction");
+  await screenshot(page, fixtures.output + "/track-delivered-390-" + theme + ".png");
 }
 
 async function dashboardRace() {
