@@ -26,6 +26,7 @@
 export type PaymentReturn =
   | { status: "checking" }
   | { status: "paid" | "pending" | "failed"; id?: string; testMode: boolean }
+  | { status: "cancelled"; id?: string; testMode: boolean; paymentObserved: boolean }
   | { status: "unverified" }
   | { status: "offline" };
 
@@ -58,7 +59,8 @@ type CheckBody = {
   paymentStatus?: unknown;
   testMode?: unknown;
   bookingId?: unknown;
-  booking?: { id?: unknown; paymentStatus?: unknown; aiAgentLog?: { testMode?: unknown } | null } | null;
+  bookingStatus?: unknown;
+  booking?: { id?: unknown; status?: unknown; paymentStatus?: unknown; aiAgentLog?: { testMode?: unknown } | null } | null;
 };
 
 export async function checkPayment(params: ReturnParams, fetcher: Fetcher): Promise<PaymentReturn> {
@@ -87,9 +89,11 @@ export async function checkPayment(params: ReturnParams, fetcher: Fetcher): Prom
   const paid = fromProvider ? data.paymentStatus === "paid" : data.booking?.paymentStatus === "PAID";
   const failed = fromProvider ? data.paymentStatus === "failed" : data.booking?.paymentStatus === "FAILED";
   const id = data.bookingId || data.booking?.id;
-  return {
-    status: paid ? "paid" : failed ? "failed" : "pending",
+  const details = {
     ...(typeof id === "string" ? { id } : {}),
     testMode: fromProvider ? data.testMode === true : data.booking?.aiAgentLog?.testMode === true,
   };
+  const cancelled = (fromProvider ? data.bookingStatus : data.booking?.status) === "CANCELLED";
+  if (cancelled) return { status: "cancelled", paymentObserved: paid, ...details };
+  return { status: paid ? "paid" : failed ? "failed" : "pending", ...details };
 }

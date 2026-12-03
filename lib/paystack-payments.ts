@@ -103,7 +103,7 @@ export async function confirmPaystackPayment(reference: string) {
   // customer is told it did not go through rather than to keep waiting. It is
   // only what this answer says: nothing is written, and the booking stays
   // payable on the same reference.
-  if (transaction.status !== "success") return { bookingId: attempt.bookingId, paymentStatus: ["failed", "abandoned"].includes(transaction.status) ? "failed" : "pending", testMode: attempt.mode === "test" };
+  if (transaction.status !== "success") return { bookingId: attempt.bookingId, bookingStatus: attempt.booking.status, paymentStatus: ["failed", "abandoned"].includes(transaction.status) ? "failed" : "pending", testMode: attempt.mode === "test" };
   // Cancelling an unpaid order hands its reward credit back and zeroes
   // creditAppliedCents, so the amount due then reads as the full order. A
   // customer who completes the still-open Paystack page pays what was due when
@@ -123,7 +123,7 @@ export async function confirmPaystackPayment(reference: string) {
   // Paystack hosted checkouts cannot be expired using Stripe's API. If a
   // customer pays after cancellation, return that money and never dispatch.
   if (settled?.status === "CANCELLED") await requestPaystackRefund(attempt.bookingId);
-  return { bookingId: attempt.bookingId, paymentStatus: "paid", testMode: attempt.mode === "test" };
+  return { bookingId: attempt.bookingId, bookingStatus: settled?.status ?? attempt.booking.status, paymentStatus: "paid", testMode: attempt.mode === "test" };
 }
 
 export async function reconcilePaystackRefund(attempt: PaystackAttempt, refund: PaystackRefund) {

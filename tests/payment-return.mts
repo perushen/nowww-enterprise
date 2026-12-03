@@ -102,3 +102,27 @@ test("the failed page says so plainly and offers to pay again on the order", asy
   // checkout and reference, never straight to a new charge.
   assert.match(page, /status === "failed" && id \?[\s\S]*?href=\{`\/track\/\$\{id\}`\}[\s\S]*?Try paying again/);
 });
+
+test("a late Paystack payment on a cancelled booking is not a fulfilment confirmation", async () => {
+  assert.deepEqual(
+    await checkPayment(paystack, json({ ok: true, bookingId: "b1", bookingStatus: "CANCELLED", paymentStatus: "paid", testMode: false })),
+    { status: "cancelled", id: "b1", paymentObserved: true, testMode: false },
+  );
+});
+
+test("a checkout return for a cancelled booking never asks the customer to pay again", async () => {
+  const stripe = returnParams(new URLSearchParams("session_id=cs_1&provider=stripe"));
+  for (const paymentStatus of ["failed", "pending", "unpaid"]) {
+    assert.deepEqual(
+      await checkPayment(stripe, json({ ok: true, bookingId: "s1", bookingStatus: "CANCELLED", paymentStatus, testMode: true })),
+      { status: "cancelled", id: "s1", paymentObserved: false, testMode: true },
+    );
+  }
+  const demo = returnParams(new URLSearchParams("booking_id=b2&demo=1&provider=demo"));
+  assert.equal((await checkPayment(demo, json({ booking: { id: "b2", status: "CANCELLED", paymentStatus: "FAILED" } }))).status, "cancelled");
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../app/checkout/success/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /cancelled: "Do not pay again/);
+  assert.match(page, /result.status === "cancelled" && result.paymentObserved[\s\S]*?Check your order for refund updates/);
+  assert.match(page, /status === "failed" && id \?/);
+});
