@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendExpoPush, sendWebPush, isExpoToken, webPushConfigured } from "@/lib/push/transports";
+import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
+import { freshLocation } from "@/lib/dispatch";
 
 /**
  * Durable push delivery.
@@ -123,6 +125,59 @@ export async function flushDeliveries(take = 50) {
       data: { nextAttemptAt: lease },
     });
     if (!claim.count) return;
+
+    async function abandon(detail: string) {
+      const result = await prisma.notificationDelivery.updateMany({
+        where: { id: delivery.id, attempts: delivery.attempts, nextAttemptAt: lease, status: { in: ["PENDING", "FAILED"] } },
+        data: { status: "ABANDONED", lastError: detail, nextAttemptAt: null },
+      });
+      if (result.count) summary.abandoned++;
+    }
+
+    let expiresAt: Date | undefined;
+    if(delivery.notification.type==="JOB_OFFER"||delivery.notification.type==="JOB_REQUEST"){
+      const driver=await prisma.driver.findUnique({
+        where:{userId:delivery.notification.userId},
+        select:{approvalStatus:true,status:true,currentLat:true,currentLng:true,locationUpdatedAt:true,locationAccuracy:true,
+          bookings:{where:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}},select:{id:true},take:1},
+          user:{select:{documents:{select:expiryDocumentSelect}}}},
+      });
+      if(!driver||driver.approvalStatus!=="APPROVED"||driver.status!=="ONLINE"||driver.bookings.length||!freshLocation(driver)||!evaluateDriverDocumentExpiry(driver.user.documents).canReceiveNewJobs){
+        await abandon("Driver is no longer eligible for new jobs");
+        return;
+      }
+    }
+    if (delivery.notification.type === "JOB_OFFER") {
+      const data = delivery.notification.data && typeof delivery.notification.data === "object"
+        ? delivery.notification.data as Record<string, unknown> : {};
+      const deadline = typeof data.expiresAt === "string" ? new Date(data.expiresAt) : null;
+      if (!deadline || !Number.isFinite(deadline.getTime()) || deadline.getTime() <= Date.now()) {
+        await abandon("Job offer expired or deadline unavailable");
+        return;
+      }
+      expiresAt = deadline;
+      if (typeof data.bookingId !== "string" || !data.bookingId) {
+        await abandon("Job offer booking unavailable");
+        return;
+      }
+      {
+        const offer = await prisma.dispatchOffer.findFirst({
+          where: {
+            bookingId: data.bookingId, status: "OFFERED", expiresAt: deadline,
+            ...(typeof data.offerId === "string" && data.offerId ? { id: data.offerId } : {}),
+            driver: { userId: delivery.notification.userId },
+            booking: { status: "PENDING", paymentStatus: "PAID", dispatchReady: true, driverId: null, fulfillment: "delivery" },
+          },
+          select: { id: true },
+        });
+        // Match the original deadline too: a later wave must not revive an old
+        // queued alert after the original offer was rejected or superseded.
+        if (!offer) {
+          await abandon("Job offer no longer available");
+          return;
+        }
+      }
+    }
     // Ownership can change after the batch was read. Fetch it again immediately
     // before sending; payloads remain generic even if sign-out races the send.
     delivery.device = delivery.device ? await prisma.pushDevice.findUnique({
@@ -131,16 +186,12 @@ export async function flushDeliveries(take = 50) {
     }) : null;
     if (!delivery.device || !delivery.device.enabled || delivery.device.revokedAt || delivery.device.userId !== delivery.notification.userId) {
       // The device was deleted out from under the delivery.
-      await prisma.notificationDelivery.updateMany({
-        where: { id: delivery.id, attempts: delivery.attempts, nextAttemptAt: lease },
-        data: { status: "ABANDONED", lastError: "Device unavailable or ownership changed", nextAttemptAt: null },
-      });
-      summary.abandoned++;
+      await abandon("Device unavailable or ownership changed");
       return;
     }
 
     const verdict = delivery.channel === "WEB_PUSH"
-      ? await sendWebPush(delivery.device.token)
+      ? await sendWebPush(delivery.device.token, expiresAt)
       // A web endpoint queued as Expo, or the reverse, is a data fault rather
       // than a transport failure; the transport reports it as permanent.
       : await sendExpoPush(delivery.device.token, {
@@ -149,6 +200,7 @@ export async function flushDeliveries(take = 50) {
           // Decides the expiry and the Android channel: a message and a job offer
           // are not equally urgent and must not expire alike.
           type: delivery.notification.type,
+          expiresAt,
           data: {
             type: delivery.notification.type,
             ...(delivery.notification.data && typeof delivery.notification.data === "object"

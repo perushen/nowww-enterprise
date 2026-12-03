@@ -44,10 +44,10 @@ function reset() {
       // applicant ticked two boxes and uploaded four files. The queue reports
       // both, and only the uploads decide whether an approval goes through.
       documents: [
-        { kind: "id", uploadedAt: new Date() },
-        { kind: "license", uploadedAt: new Date() },
-        { kind: "registration", uploadedAt: new Date() },
-        { kind: "photo", uploadedAt: new Date() },
+        { id: "synthetic-id", kind: "id", uploadedAt: new Date() },
+        { id: "synthetic-license", kind: "license", uploadedAt: new Date() },
+        { id: "synthetic-registration", kind: "registration", uploadedAt: new Date() },
+        { id: "synthetic-photo", kind: "photo", uploadedAt: new Date() },
       ],
     },
   };
@@ -78,6 +78,7 @@ Object.assign(globalThis, {
     user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
     driver: {
       findUnique: async () => structuredClone(driverRow),
+      findUniqueOrThrow: async () => structuredClone(driverRow),
       // Returns the row: the approval queue reads it, and the dispatch tests
       // below assert on the recorded `where` rather than on emptiness.
       findMany: async ({ where }: { where: Row }) => { driverQueryWhere = where; return [structuredClone(driverRow)]; },
@@ -94,13 +95,21 @@ Object.assign(globalThis, {
     booking: {
       findUnique: async () => structuredClone(bookingRow),
       findMany: async () => [],
+      count: async ({where}:{where:Row}) => bookingRow.driverId===where.driverId&&["ASSIGNED","IN_PROGRESS","ARRIVED"].includes(String(bookingRow.status))?1:0,
       updateMany: async () => ({ count: 1 }),
     },
     product: { findMany: async ({ where }: { where: Row }) => { productWhere = where; return []; } },
+    substitutionOffer:{findMany:async()=>[]},
+    partialAdjustment:{findMany:async()=>[]},
     notification: {
+      upsert:async ({create}:{create:Row})=>{notifications.push(create);return create;},
       create: async ({ data }: { data: Row }) => { notifications.push(data); return data; },
       createMany: async ({ data }: { data: Row[] }) => { notifications.push(...data); return { count: data.length }; },
     },
+    // Expiry eligibility reads the same private upload records after the driver
+    // lock. Notification writes now share that transaction; no device is live.
+    onboardingDocument: { findMany: async ({where}: {where: Row}) => where.userId === driverRow.userId ? ((driverRow.user as Row)?.documents ?? []) : [] },
+    pushDevice: { findMany: async () => [] },
   },
 });
 
@@ -111,6 +120,14 @@ Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).pri
   bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
   ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
 });
+// This isolated adapter models a transaction boundary. PostgreSQL locking is
+// verified separately by the disposable-database onboarding/dispatch suites.
+const actorDb=(globalThis as unknown as {prisma:Record<string,unknown>}).prisma;
+actorDb.$queryRaw=async()=>[];
+actorDb.$transaction=async <T,>(work:(tx:typeof actorDb)=>Promise<T>)=>{
+ const before=structuredClone({driverRow,vendorRow,bookingRow,driverUpdates,vendorUpdates,notifications});
+ try{return await work(actorDb);}catch(error){({driverRow,vendorRow,bookingRow,driverUpdates,vendorUpdates,notifications}=before);throw error;}
+};
 const jobs = await import("../app/api/drivers/jobs/route");
 const driverMe = await import("../app/api/drivers/me/route");
 const ack = await import("../app/api/vendors/orders/ack/route");
@@ -175,6 +192,17 @@ test("changing the approved vehicle returns the General to review and offline", 
   assert.equal(driverRow.approvalStatus, "SUBMITTED");
   assert.equal(driverRow.status, "OFFLINE");
   assert.equal(driverRow.approvedById, null);
+});
+
+test("an active assignment prevents changing the approved car even if availability says online", async () => {
+  reset();
+  Object.assign(driverRow,{approvalStatus:"APPROVED",status:"ONLINE"});
+  Object.assign(bookingRow,{driverId:"general",status:"ASSIGNED"});
+  const before=structuredClone(driverRow);
+  const response=await driverMe.PATCH(req("driver",{rideProduct:"xl",vehicle:"Different car"},"PATCH"));
+  assert.equal(response.status,400);
+  assert.deepEqual(driverRow,before,"Failed configuration must roll back without changing the approved car");
+  assert.deepEqual(driverUpdates,[],"The transaction's no-op driver lock is rolled back too");
 });
 
 test("an unchanged vehicle keeps approval", async () => {

@@ -256,3 +256,17 @@ test("a refused pin leaves the transfer unresolved rather than written off", asy
   // as sent would lose it. It stays pending, which is what the route does.
   assert.equal(transfers.payoutStatusFor("otp"), "PENDING");
 });
+
+
+test("transfer webhooks carry verified reference, amount and currency rather than payload claims", async () => {
+  reset();
+  const reference = "nowww-payout-owned";
+  reply = () => ({ payload: { status: true, data: { reference, transfer_code: "TRF_owned", status: "reversed", amount: 12345, currency: "ZAR" } } });
+  const verdict = await transfers.readTransferEvent({ event: "transfer.success", data: { reference, amount: 1, status: "success", currency: "NGN" } });
+  assert.deepEqual(verdict, { reference, status: "REVERSED", transferCode: "TRF_owned", providerStatus: "reversed", amountCents: 12345, currency: "ZAR", verifiedReference: reference });
+  assert.equal(sent[0].path, `/transfer/verify/${reference}`);
+  reply = () => ({ payload: { status: true, data: { reference: "foreign-provider-reference", transfer_code: "TRF_other", status: "reversed", amount: 12345, currency: "ZAR" } } });
+  const mismatch = await transfers.readTransferEvent({ event: "transfer.reversed", data: { reference } });
+  assert.equal(mismatch?.reference, reference);
+  assert.equal(mismatch?.verifiedReference, "foreign-provider-reference", "The settlement helper needs both facts to reject the mismatch");
+});

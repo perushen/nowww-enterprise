@@ -44,6 +44,7 @@ export async function GET(req: Request) {
     // store's. Of the agent log, only what was ordered leaves (below).
     createdAt: true, pickup: true, aiAgentLog: true,
     merchantStatus: true, fulfillment: true, pickupCode: true, pickupVerified: true,
+    orderLines: { select: { nameSnapshot: true, variantSnapshot: true, quantity: true, substitutionOffers: { where: { state: "APPROVED" }, select: { nameSnapshot: true, variantSnapshot: true, quantity: true } }, partialAdjustments: { where: { status: "CONFIRMED" }, select: { quantity: true } } } },
   } as const;
   const [activeDemand, recent, weekDemand, paid] = await Promise.all([
     prisma.booking.findMany({
@@ -55,9 +56,13 @@ export async function GET(req: Request) {
     prisma.booking.aggregate({ where: { ...weekWhere, paymentStatus: "PAID" }, _sum: { total: true } }),
   ]);
   const recentDemand = [...new Map([...activeDemand, ...recent].map(order => [order.id, order])).values()]
-    .map(({ aiAgentLog, pickupCode, pickupVerified, ...order }) => {
+    .map(({ aiAgentLog, pickupCode, pickupVerified, orderLines, ...order }) => {
       const log = aiAgentLog && typeof aiAgentLog === "object" && !Array.isArray(aiAgentLog) ? (aiAgentLog as { fulfillment?: unknown; items?: unknown }) : {};
-      const items = Array.isArray(log.items)
+      const items = orderLines?.length ? orderLines.map(line => {
+        const accepted = line.substitutionOffers?.[0];
+        const omitted = line.partialAdjustments?.reduce((sum, adjustment) => sum + adjustment.quantity, 0) || 0;
+        return { name: accepted?.nameSnapshot ?? line.nameSnapshot, quantity: (accepted?.quantity ?? line.quantity) - omitted, ...((accepted?.variantSnapshot ?? line.variantSnapshot) ? { variantLabel: accepted?.variantSnapshot ?? line.variantSnapshot } : {}), ...(accepted ? { substitutedFrom: line.nameSnapshot } : {}), ...(omitted ? { omittedQuantity: omitted } : {}) };
+      }) : Array.isArray(log.items)
         ? log.items.map((i) => ({ name: String((i as { name?: unknown }).name ?? ""), quantity: Number((i as { quantity?: unknown }).quantity ?? 0) }))
         : undefined;
       // The pickup code is the store's to hand to the General while the order

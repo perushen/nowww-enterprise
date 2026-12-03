@@ -79,6 +79,8 @@ export type ToolDefinition<Args, Data> = {
   identity: Identity | null;
   /** True only when the caller said yes to this specific action. */
   confirmed: boolean;
+  /** Server-derived, authenticated action identity. Never forwarded from tool arguments. */
+  operationId?: string;
 };
 
 // ----------------------------------------------------------------- validation

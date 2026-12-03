@@ -85,6 +85,10 @@ model Product {
   price          Float
   category       String
   available      Boolean @default(true)
+  /// Available units for new orders; null means merchant-managed availability.
+  stockRemaining Int?
+  /// Each variant is a separate priced SKU identified by this product ID.
+  variantLabel   String?
   /// Handed over hot, so the customer is told the trip time rather than sold a
   /// warm meal as though distance did not matter.
   servedHot      Boolean @default(false)
@@ -98,6 +102,8 @@ model Product {
   /// basket is and must stay one of the commerce types.
   aisle          String?
   vendor         Vendor  @relation(fields: [vendorId], references: [id])
+  inventoryReservations InventoryReservation[]
+  substitutionOffers SubstitutionOffer[]
 
   @@index([aisle])
 }
@@ -206,6 +212,9 @@ model Booking {
   /// When the customer's money was confirmed, which starts the merchant clock.
   paidAt                DateTime?
   orderLines            OrderLine[]
+  inventoryReservations InventoryReservation[]
+  substitutionOffers    SubstitutionOffer[]
+  partialAdjustments    PartialAdjustment[]
   ledgerEntries         LedgerEntry[]
   events                BookingEvent[]
   offers                DispatchOffer[]
@@ -316,13 +325,84 @@ model OrderLine {
   vendorId         String?
   nameSnapshot     String
   categorySnapshot String?
+  variantSnapshot  String?
   unitCents        Int
   quantity         Int
   lineTotalCents   Int
   createdAt        DateTime @default(now())
+  substitutionOffers SubstitutionOffer[]
+  partialAdjustments PartialAdjustment[]
 
   @@index([bookingId])
   @@index([vendorId, createdAt])
+}
+
+/// Finite SKU units held with an unpaid order, then consumed or released once.
+model InventoryReservation {
+  id        String   @id
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  state     String   @default("HELD")
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([bookingId, productId])
+  @@index([state, expiresAt])
+}
+
+/// A separately reviewed replacement; the customer's paid OrderLine stays immutable.
+model SubstitutionOffer {
+  id                 String    @id @default(cuid())
+  bookingId          String
+  booking            Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  orderLineId        String
+  orderLine          OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
+  replacementProductId String
+  replacementProduct Product   @relation(fields: [replacementProductId], references: [id])
+  nameSnapshot       String
+  variantSnapshot    String?
+  unitCents          Int
+  quantity           Int
+  currency           String
+  reason             String
+  state              String    @default("PENDING")
+  expiresAt          DateTime
+  decidedAt          DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([bookingId, createdAt])
+  @@index([orderLineId])
+}
+
+/// Customer-approved omitted goods; original paid lines and delivery fees stay unchanged.
+model PartialAdjustment {
+  id               String    @id @default(cuid())
+  bookingId        String
+  booking          Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  vendorId         String
+  orderLineId      String
+  orderLine        OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
+  quantity         Int
+  unitCents        Int
+  amountCents      Int
+  currency         String
+  reason           String
+  status           String    @default("PROPOSED")
+  expiresAt        DateTime
+  approvedAt       DateTime?
+  approvedById     String?
+  provider         String?
+  providerRefundId String?
+  providerStatus   String?
+  stockReleasedAt  DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@unique([provider, providerRefundId])
+  @@index([bookingId, createdAt])
+  @@index([orderLineId])
 }
 
 /// One side of an auditable money movement, in signed minor units.
@@ -748,9 +828,8 @@ enum PayoutStatus {
 ///
 /// The file itself lives in private object storage. This table exists so the
 /// approval queue can list what was supplied without enumerating a bucket, and
-/// so that an operator having LOOKED at something is recordable -- which is the
-/// step that turns "declared" into "seen", and the only honest basis for the
-/// word verified ever appearing anywhere.
+/// so signed URL issuance and explicit expiry reviews remain separate facts.
+/// A URL being issued never verifies the document or its expiry date.
 model OnboardingDocument {
   id           String    @id @default(cuid())
   userId       String
@@ -767,12 +846,37 @@ model OnboardingDocument {
   /// to build a path.
   originalName String?
   uploadedAt   DateTime  @default(now())
-  /// Set when an operator has actually opened it. Null means nobody has looked.
+  /// Set when a signed read URL is issued. This is not expiry verification.
   reviewedAt   DateTime?
   reviewedById String?
+  /// Applicant-declared printed date; never operator verification.
+  declaredExpiryDate DateTime? @db.Date
+  verifiedExpiryDate DateTime? @db.Date
+  expiryDecision String?
+  expiryReviewedAt DateTime?
+  expiryReviewedById String?
+  expiryReviewVersion Int @default(0)
+  expiryReviews DocumentExpiryReview[]
 
   @@index([userId, kind])
   @@index([reviewedAt])
+}
+
+/// Append-only review history. Account deletion cascades through its private document.
+model DocumentExpiryReview {
+  id String @id @default(cuid())
+  documentId String
+  document OnboardingDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  actorId String
+  decision String
+  previousDate DateTime? @db.Date
+  nextDate DateTime? @db.Date
+  reason String
+  version Int
+  at DateTime @default(now())
+
+  @@unique([documentId, version])
+  @@index([at])
 }
 
 enum LedgerEntryType {

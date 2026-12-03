@@ -335,16 +335,16 @@ const raiseSupport = define({
       bookingId: optionalString(source, "bookingId", 100),
     };
   },
-  run: async ({ category, subject, body, bookingId }, { identity }) => {
+  run: async ({ category, subject, body, bookingId }, { identity, operationId }) => {
     if (!identity) return fail("Sign in first.", 401);
     if (bookingId && !(await mayRaiseAgainst(identity.userId, identity.role, bookingId))) {
       return fail("Order not found", 404);
     }
     const raisedAs = await actorRoleForBooking(identity.userId, identity.role, bookingId ?? null);
     const created = await openCase({
-      raisedById: identity.userId, raisedAs, category, subject, body, bookingId: bookingId ?? null,
+      raisedById: identity.userId, raisedAs, category, subject, body, bookingId: bookingId ?? null, ...(operationId ? { operationId } : {}),
     });
-    if (bookingId) {
+    if (bookingId && !operationId) {
       await recordBookingEvent({
         bookingId,
         event: "SUPPORT_OPENED",

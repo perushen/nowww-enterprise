@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { rewardsConfig, REWARD_RULES_VERSION } from "@/lib/rewards/config";
 import type { Prisma, RewardKind } from "@prisma/client";
@@ -147,7 +148,7 @@ export async function rewardBalance(userId: string, now = new Date()): Promise<R
  * or the amount rounds to nothing — a no-op rather than a zero-value entry
  * cluttering someone's history.
  */
-export async function grantReward(input: GrantInput) {
+export async function grantReward(input: GrantInput, tx?: Prisma.TransactionClient) {
   const config = rewardsConfig();
   if (!config.enabled) return null;
 
@@ -160,8 +161,7 @@ export async function grantReward(input: GrantInput) {
       : (input.expiresAt ?? new Date(Date.now() + config.expiryDays * 86_400_000));
 
   try {
-    return await prisma.rewardEntry.create({
-      data: {
+    const data: Prisma.RewardEntryUncheckedCreateInput = {
         userId: input.userId,
         amountCents: amount,
         currency: CURRENCY,
@@ -175,8 +175,14 @@ export async function grantReward(input: GrantInput) {
         referralId: input.referralId ?? null,
         vendorId: input.vendorId ?? null,
         detail: input.detail,
-      },
-    });
+    };
+    if (tx) {
+      // A caught unique violation aborts a Postgres transaction. ON CONFLICT
+      // instead makes a repeated grant harmless while keeping the tx usable.
+      const inserted = await tx.rewardEntry.createMany({ data: [{ id: randomUUID(), ...data }], skipDuplicates: true });
+      return inserted.count ? tx.rewardEntry.findUnique({ where: { reference: input.reference } }) : null;
+    }
+    return await prisma.rewardEntry.create({ data });
   } catch (err) {
     const duplicate = typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
     // Already granted for this cause. That is the desired end state.
@@ -424,8 +430,8 @@ async function reserveOnce(
 }
 
 /** The money actually moved: the reservation becomes a spend. */
-export async function commitReservation(bookingId: string) {
-  const result = await prisma.rewardEntry.updateMany({
+export async function commitReservation(bookingId: string, db: Prisma.TransactionClient = prisma) {
+  const result = await db.rewardEntry.updateMany({
     where: { bookingId, kind: "REDEMPTION", status: "RESERVED" },
     data: { status: "POSTED" },
   });
@@ -451,6 +457,15 @@ export async function releaseReservation(
   return result.count;
 }
 
+async function createRewardReturn(data: Prisma.RewardEntryUncheckedCreateInput, tx?: Prisma.TransactionClient) {
+  if (tx) {
+    const created = await tx.rewardEntry.createMany({ data: [{ id: randomUUID(), ...data }], skipDuplicates: true });
+    return created.count > 0;
+  }
+  try { await prisma.rewardEntry.create({ data }); return true; }
+  catch (err) { if ((err as { code?: string })?.code === "P2002") return false; throw err; }
+}
+
 /**
  * Credit spent on an order that was then refunded goes back to the customer.
  *
@@ -460,8 +475,9 @@ export async function releaseReservation(
  * credit because the platform refunded an order would be the platform's mistake
  * costing the customer.
  */
-export async function refundRedeemedCredit(bookingId: string, now = new Date()) {
-  const spent = await prisma.rewardEntry.findMany({
+export async function refundRedeemedCredit(bookingId: string, now = new Date(), tx?: Prisma.TransactionClient) {
+  const db = tx ?? prisma;
+  const spent = await db.rewardEntry.findMany({
     where: { bookingId, kind: "REDEMPTION", status: "POSTED", amountCents: { lt: 0 } },
     select: { id: true, userId: true, amountCents: true, lotId: true, reference: true },
   });
@@ -470,7 +486,7 @@ export async function refundRedeemedCredit(bookingId: string, now = new Date()) 
   let returned = 0;
   for (const entry of spent) {
     const lot = entry.lotId
-      ? await prisma.rewardEntry.findUnique({
+      ? await db.rewardEntry.findUnique({
           where: { id: entry.lotId },
           select: { expiresAt: true, status: true, reason: true },
         })
@@ -480,9 +496,7 @@ export async function refundRedeemedCredit(bookingId: string, now = new Date()) 
       lot && lot.status === "POSTED" && (!lot.expiresAt || lot.expiresAt.getTime() > now.getTime());
     const amount = -entry.amountCents;
 
-    const created = await prisma.rewardEntry
-      .create({
-        data: {
+    const created = await createRewardReturn({
           userId: entry.userId,
           amountCents: amount,
           currency: CURRENCY,
@@ -500,13 +514,7 @@ export async function refundRedeemedCredit(bookingId: string, now = new Date()) 
             ? null
             : new Date(now.getTime() + rewardsConfig().expiryDays * 86_400_000),
           bookingId,
-        },
-      })
-      .catch((err: unknown) => {
-        const duplicate = typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
-        if (duplicate) return null;
-        throw err;
-      });
+      }, tx);
     if (created) returned += amount;
   }
   return returned;
@@ -520,8 +528,9 @@ export async function refundRedeemedCredit(bookingId: string, now = new Date()) 
  * R7.50 of cashback on an order the platform refunded is not worth the
  * relationship, and pretending the books balance would be worse.
  */
-export async function clawbackEarnedCredit(bookingId: string) {
-  const grants = await prisma.rewardEntry.findMany({
+export async function clawbackEarnedCredit(bookingId: string, tx?: Prisma.TransactionClient) {
+  const db = tx ?? prisma;
+  const grants = await db.rewardEntry.findMany({
     where: {
       bookingId,
       amountCents: { gt: 0 },
@@ -539,14 +548,14 @@ export async function clawbackEarnedCredit(bookingId: string) {
     // A grant that was never released has nothing to claw back — voiding it is
     // enough, and it never counted towards a balance.
     if (grant.status === "PENDING") {
-      await prisma.rewardEntry.update({
+      await db.rewardEntry.update({
         where: { id: grant.id },
         data: { status: "VOIDED", detail: { voidReason: "The order that earned it was refunded" } },
       });
       continue;
     }
 
-    const drawn = await prisma.rewardEntry.findMany({
+    const drawn = await db.rewardEntry.findMany({
       where: { lotId: grant.id, status: { in: ["POSTED", "RESERVED"] } },
       select: { amountCents: true },
     });
@@ -554,9 +563,7 @@ export async function clawbackEarnedCredit(bookingId: string) {
     const shortfall = grant.amountCents - left;
 
     if (left > 0) {
-      const created = await prisma.rewardEntry
-        .create({
-          data: {
+      const created = await createRewardReturn({
             userId: grant.userId,
             amountCents: -left,
             currency: CURRENCY,
@@ -568,13 +575,7 @@ export async function clawbackEarnedCredit(bookingId: string) {
             reference: `${grant.reference}:clawback`,
             bookingId,
             detail: shortfall > 0 ? { shortfallCents: shortfall } : undefined,
-          },
-        })
-        .catch((err: unknown) => {
-          const duplicate = typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
-          if (duplicate) return null;
-          throw err;
-        });
+      }, tx);
       if (created) clawedBackCents += left;
     }
     shortfallCents += shortfall;

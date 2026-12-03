@@ -4,6 +4,8 @@ import { paymentMode } from "@/lib/env";
 import { generateOtp } from "@/lib/otp";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent } from "@/lib/booking-events";
+import { commerceTypeForCategory } from "@/lib/commerce-service";
+import { InventoryError, reserveInventory } from "@/lib/inventory";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 import { storefrontBrandName } from "@/lib/storefront-identity";
 import { pilotMerchantVisible, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
@@ -44,11 +46,12 @@ export type CommerceProduct = {
   servedHot: boolean;
   /** False when nobody at the merchant has confirmed this shelf price. */
   priceConfirmed: boolean;
+  stockRemaining?: number | null;
+  variantLabel?: string | null;
 };
  type BasketItem = { productId: string; quantity: number };
-export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; proposalOnly?: boolean; servedHot?: boolean; indicativePricing?: boolean; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number };
-const categories: Record<string, CommerceQuote["type"]> = { grocery: "GROCERY", groceries: "GROCERY", food: "GROCERY", beauty: "BEAUTY", fashion: "FASHION" };
-export function commerceType(category: string) { return categories[category.trim().toLowerCase()]; }
+export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; proposalOnly?: boolean; servedHot?: boolean; indicativePricing?: boolean; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number; variantLabel?: string }>; totalCents: number };
+export function commerceType(category: string) { return commerceTypeForCategory(category); }
  function moneyCents(price: number) {
   const cents = Math.round(price * 100);
   if (!Number.isFinite(price) || !Number.isSafeInteger(cents) || cents < 50 || cents > 10000000) throw new Error("Invalid catalogue price");
@@ -80,6 +83,7 @@ async function eligibleCommerceProducts(productIds?: string[]): Promise<Commerce
   const products = await prisma.product.findMany({
     where: {
       available: true,
+      OR: [{ stockRemaining: null }, { stockRemaining: { gt: 0 } }],
       vendor: { approvalStatus: "APPROVED", ...pilotMerchantWhere() },
       ...(productIds ? { id: { in: productIds } } : {}),
     },
@@ -91,7 +95,7 @@ async function eligibleCommerceProducts(productIds?: string[]): Promise<Commerce
     .filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
     .filter(p => !/^(e2e|smoke|pilot)\b/i.test(p.vendor.businessName))
     .flatMap(p => {
-      try { return [{ id: p.id, name: p.name, priceCents: moneyCents(p.price), category: p.category, vendorId: p.vendorId, merchant: storefrontBrandName(p.vendorId, p.vendor.proposalOnly) ?? p.vendor.businessName, proposalOnly: p.vendor.proposalOnly, servedHot: p.servedHot, priceConfirmed: p.priceConfirmed }]; }
+      try { return [{ id: p.id, name: p.name, priceCents: moneyCents(p.price), category: p.category, vendorId: p.vendorId, merchant: storefrontBrandName(p.vendorId, p.vendor.proposalOnly) ?? p.vendor.businessName, proposalOnly: p.vendor.proposalOnly, servedHot: p.servedHot, priceConfirmed: p.priceConfirmed, stockRemaining: p.stockRemaining ?? null, variantLabel: p.variantLabel ?? null }]; }
       catch { return []; }
     });
 }
@@ -110,11 +114,12 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
   const selected = basket.map(item => {
     const product = catalogue.find(p => p.id === item.productId);
     if (!product) throw new CommerceError("A product is no longer available. Update your basket.");
+    if (product.stockRemaining != null && product.stockRemaining < item.quantity) throw new CommerceError("A selected SKU has fewer units available than your basket. Reduce its quantity.");
     return { ...item, product };
   });
   const first = selected[0].product;
   if (selected.some(i => i.product.vendorId !== first.vendorId || commerceType(i.product.category) !== commerceType(first.category))) throw new CommerceError("Checkout supports one merchant and category at a time.");
-  const items = selected.map(i => ({ productId: i.productId, quantity: i.quantity, name: i.product.name, unitCents: i.product.priceCents }));
+  const items = selected.map(i => ({ productId: i.productId, quantity: i.quantity, name: i.product.name, unitCents: i.product.priceCents, ...(i.product.variantLabel ? { variantLabel: i.product.variantLabel } : {}) }));
   // Carried on the quote so confirmation and checkout act on the same facts the
   // customer was shown, rather than re-reading a row that may have changed.
   const proposalOnly = selected.some(i => i.product.proposalOnly);
@@ -161,12 +166,15 @@ export function verifyQuote(token: unknown, userId: string): CommerceQuote {
 }
 export async function confirmQuote(quote: CommerceQuote) {
   const id = "noah_" + quote.id;
-  const existing = await prisma.booking.findUnique({ where: { id } });
-  if (existing) {
-    if (existing.userId !== quote.userId) throw new CommerceError("Order unavailable");
-    if (["CANCELLED", "COMPLETED"].includes(existing.status)) throw new CommerceError("Order is closed");
-    return existing;
-  }
+  const ownedExisting = async () => {
+    const row = await prisma.booking.findUnique({ where: { id } });
+    if (row && row.userId !== quote.userId) throw new CommerceError("Order unavailable");
+    if (row && ["CANCELLED", "COMPLETED"].includes(row.status)) throw new CommerceError("Order is closed");
+    return row;
+  };
+  const existing = await ownedExisting();
+  if (existing) return existing;
+  try {
   // A pilot proposal has not agreed to supply anything, and a price its owner
   // has not confirmed is a guess: neither becomes an order, whatever a basket
   // or an old quote says. Every screen already says so; this is where it holds.
@@ -182,6 +190,16 @@ export async function confirmQuote(quote: CommerceQuote) {
     if (!validPlace(currentPickup) || currentPickup.address !== quote.pickup.address || currentPickup.lat !== quote.pickup.lat || currentPickup.lng !== quote.pickup.lng) throw new CommerceError("Merchant pickup address changed. Request a new quote.");
     if (!(await nearbyDrivers(quote.pickup)).length) throw new CommerceError("No nearby General is available for delivery. Try again shortly.");
   }
+  } catch (error) {
+    // A concurrent winner may consume the last stock after our initial lookup.
+    // Its booking and stock commit together: recover that exact owned order
+    // instead of falsely rejecting a confirmation which already succeeded.
+    if (error instanceof CommerceError) {
+      const winner = await ownedExisting();
+      if (winner) return winner;
+    }
+    throw error;
+  }
   // The signed quote ID is also the booking key: concurrent retries cannot create duplicate orders.
   // A checkout must never see a booking whose immutable basket failed to save.
   // Commit both together so a network/database failure can be safely retried.
@@ -189,11 +207,15 @@ export async function confirmQuote(quote: CommerceQuote) {
     const booking = await tx.booking.upsert({
       where: { id }, update: {}, create: {
         id, userId: quote.userId, type: quote.type, total: quote.totalCents / 100, totalCents: quote.totalCents, currency: "zar",
-        vendorId:quote.vendorId,fulfillment:quote.fulfillment,merchantStatus:"AWAITING_PAYMENT",dispatchReady:false,otpCode:quote.fulfillment==="delivery"?generateOtp(6):null,pickupCode:quote.fulfillment==="delivery"?generateOtp(6):null,
+        vendorId:quote.vendorId,fulfillment:quote.fulfillment,merchantStatus:"AWAITING_PAYMENT",dispatchReady:false,otpCode:generateOtp(6),pickupCode:quote.fulfillment==="delivery"?generateOtp(6):null,
         pickup: quote.pickup || { address: quote.merchant, fulfillment: "collection" },dropoff:quote.dropoff,
         aiAgentLog: { source: "noah-commerce", vendorId: quote.vendorId, fulfillment: quote.fulfillment, transportCents:quote.deliveryCents||0, route:quote.route||null, testMode:quote.testMode||false, quoteId: quote.id, items: quote.items, totalCents: quote.totalCents, approvedAt: new Date().toISOString() },
       },
     });
+    if (booking.userId !== quote.userId) throw new CommerceError("Order unavailable");
+    if (["CANCELLED", "COMPLETED"].includes(booking.status)) throw new CommerceError("Order is closed");
+    try { await reserveInventory(id, quote.items, tx, { vendorId: quote.vendorId, type: quote.type }); }
+    catch (error) { if (error instanceof InventoryError) throw new CommerceError(error.message); throw error; }
     // Immutable snapshot of what was approved. skipDuplicates makes a concurrent
     // retry a no-op rather than a doubled order. Nothing updates these rows later,
     // so a later price or name change cannot rewrite what the customer agreed to.
@@ -205,19 +227,25 @@ export async function confirmQuote(quote: CommerceQuote) {
         vendorId: quote.vendorId,
         nameSnapshot: item.name,
         categorySnapshot: quote.type,
+        variantSnapshot: item.variantLabel || null,
         unitCents: item.unitCents,
         quantity: item.quantity,
         lineTotalCents: item.unitCents * item.quantity,
       })),
       skipDuplicates: true,
     });
+    await recordBookingEvent({
+      bookingId: id, event: "CREATED", actorType: "CUSTOMER", actorId: quote.userId,
+      nextState: "PENDING", idempotencyKey: "created",
+      metadata: { source: "noah-commerce", fulfillment: quote.fulfillment, vendorId: quote.vendorId, totalCents: quote.totalCents, quoteId: quote.id },
+    }, tx);
     return booking;
   }).catch(async (error: unknown) => {
     // Prisma can emulate an upsert with SELECT then INSERT (notably with an
     // empty update). PostgreSQL then rejects a concurrent loser with P2002.
     // The winner committed both the booking and immutable lines atomically;
     // recover that exact order instead of misreporting a failed confirmation.
-    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+    if (error instanceof CommerceError || error && typeof error === "object" && "code" in error && error.code === "P2002") {
       const winner = await prisma.booking.findUnique({ where: { id } });
       if (winner) {
         if (winner.userId !== quote.userId) throw new CommerceError("Order unavailable");
@@ -228,14 +256,7 @@ export async function confirmQuote(quote: CommerceQuote) {
     throw error;
   });
 
-  await recordBookingEvent({
-    bookingId: id,
-    event: "CREATED",
-    actorType: "CUSTOMER",
-    actorId: quote.userId,
-    nextState: "PENDING",
-    metadata: { source: "noah-commerce", fulfillment: quote.fulfillment, vendorId: quote.vendorId, totalCents: quote.totalCents, quoteId: quote.id },
-  });
+
 
 
   return booking;

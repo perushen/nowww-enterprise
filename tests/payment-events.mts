@@ -16,6 +16,7 @@ let events: Map<string, Row>;
 let notifications: Row[];
 let failBookingReads: boolean;
 let bookingMissing: boolean;
+let bookingAudit: Row[];
 
 function reset() {
   bookingRow = {
@@ -28,6 +29,7 @@ function reset() {
   notifications = [];
   failBookingReads = false;
   bookingMissing = false;
+  bookingAudit = [];
 }
 reset();
 
@@ -72,10 +74,12 @@ Object.assign(globalThis, {
         return { count: 1 };
       },
     },
+    inventoryReservation: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
     vendor: { findUnique: async () => null },
     driver: { findMany: async () => [] },
     notification: {
       create: async ({ data }: { data: Row }) => { notifications.push(data); return data; },
+      upsert: async ({ create }: { create: Row }) => { const existing = notifications.find(n => n.id === create.id); if (existing) return existing; notifications.push(create); return create; },
       createMany: async ({ data }: { data: Row[] }) => { notifications.push(...data); return { count: data.length }; },
     },
   },
@@ -85,9 +89,14 @@ Object.assign(globalThis, {
 // are not asserting them, so they get inert stubs: without them the resilient
 // catch in the production code would fill the output with misleading errors.
 Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).prisma, {
-  bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
-  ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
+  bookingEvent: { create: async ({ data }: { data: Row }) => { bookingAudit.push(data); return data; }, findFirst: async () => bookingAudit.find(e => e.event === "PAYMENT_CONFIRMED") ?? null },
+  ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [], findUnique: async () => null },
+  partialAdjustment: { findFirst: async () => null },
+  rewardEntry: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
 });
+const paymentDb = (globalThis as unknown as { prisma: Record<string, unknown> }).prisma;
+paymentDb.$queryRaw = async () => [];
+paymentDb.$transaction = async (work: (tx: typeof paymentDb) => Promise<unknown>) => work(paymentDb);
 const payments = await import("../lib/payments");
 
 const paidSession = (patch: Row = {}) => ({
@@ -251,3 +260,23 @@ test("repeat visits to the success page record one confirmation", async () => {
   await payments.receiveStripeEvent(stripeEvent("stale_intent", "payment_intent.payment_failed", {id:"old_pi",metadata:{bookingId:"booking"}}));
   assert.equal(bookingRow.paymentStatus,"PENDING");
  });
+
+
+test("locked settlement rejects an amount that changed after earlier validation", async () => {
+  reset();
+  bookingRow.creditAppliedCents = 500;
+  await assert.rejects(payments.markBookingPaid({ bookingId: "booking", mode: "webhook", provider: "stripe", stripeSessionId: "session", chargedCents: 24999 }), /amount changed during settlement/);
+  assert.equal(bookingRow.paymentStatus, "UNPAID");
+  assert.equal(notifications.length, 0);
+  assert.equal(bookingAudit.length, 0);
+});
+
+test("locked settlement rejects changed session or provider ownership", async () => {
+  for (const changed of [{ stripeSessionId: "new_session" }, { paymentProvider: "paystack" }]) {
+    reset();
+    Object.assign(bookingRow, changed);
+    await assert.rejects(payments.markBookingPaid({ bookingId: "booking", mode: "webhook", provider: "stripe", stripeSessionId: "session", chargedCents: 24999 }), /changed during settlement/);
+    assert.equal(bookingRow.paymentStatus, "UNPAID");
+    assert.equal(notifications.length, 0);
+  }
+});

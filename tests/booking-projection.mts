@@ -141,7 +141,7 @@ test("the customer still sees their own handover codes and contact details", asy
 test("the assigned General gets a handover contact, not the customer's identity", async () => {
   const booking = await read("driverUser");
   assert.equal(booking.user.name, "Customer");
-  assert.equal(booking.user.phone, customer.phone);
+  assert.equal(booking.user.phone, null,"Assignment does not authorize phone disclosure");
 
   // An email address is a login, reusable anywhere. A delivery never needs it.
   assert.equal(booking.user.email, undefined);

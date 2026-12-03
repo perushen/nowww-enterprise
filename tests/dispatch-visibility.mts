@@ -63,10 +63,22 @@ test("visible is exactly dispatch's own freshness rule, never a second opinion",
   }
 });
 
+test("document expiry names the blocker without hiding an active job", () => {
+  const documentExpiry = { canReceiveNewJobs: false, reason: "A required driving document has expired. Ask an operator to review a replacement." };
+  for (const status of ["ONLINE", "OFFLINE"]) {
+    const visibility = dispatchVisibility(driver({ status, documentExpiry }), now, config);
+    assert.equal(visibility.visible, false);
+    assert.equal(visibility.reason, "documents_ineligible");
+    assert.match(visibility.message, /expired.*review a replacement/);
+  }
+  assert.equal(dispatchVisibility(driver({ status: "BUSY", activeJobs: 1, documentExpiry }), now, config).reason, "on_job");
+});
+
 test("the driver API carries it", async () => {
   const { readFileSync } = await import("node:fs");
   const route = readFileSync(new URL("../app/api/drivers/me/route.ts", import.meta.url), "utf8");
-  assert.match(route, /dispatch: dispatchVisibility\(\{ \.\.\.driver, activeJobs: driver\.bookings\.length \}\)/);
+  assert.match(route, /dispatch: dispatchVisibility\(\{ \.\.\.driver, documentExpiry, activeJobs: driver\.bookings\.length \}\)/);
+  assert.match(route, /const documentExpiry = await readDriverDocumentExpiry\(identity\.userId\)/);
 });
 
 test("both driver apps report on the clock, not only when the driver moves", async () => {

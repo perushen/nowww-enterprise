@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 Object.assign(process.env,{NODE_ENV:"test",ENTERPRISE_DEMO:"true",STRIPE_SECRET_KEY:"sk_test_isolated_no_network"});
 delete process.env.NEXT_PUBLIC_SUPABASE_URL; delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const order = {id:"noah_test",userId:"customer",type:"GROCERY",status:"PENDING",vendorId:"merchant",merchantStatus:"PENDING",fulfillment:"collection",dispatchReady:false,paymentStatus:"PAID",total:220,currency:"zar",stripeSessionId:null as string|null,orderLines:[] as unknown[],aiAgentLog:{source:"noah-commerce",vendorId:"merchant",fulfillment:"collection"},user:{email:"customer@test.invalid"},vendor:{approvalStatus:"APPROVED",proposalOnly:false},paymentProvider:null as string|null};
+const order = {driverId:null, pickupVerified:false, otpVerified:false, otpCode:"123456",otpAttempts:0,paidAt:new Date(),id:"noah_test",userId:"customer",type:"GROCERY",status:"PENDING",vendorId:"merchant",merchantStatus:"PENDING",fulfillment:"collection",dispatchReady:false,paymentStatus:"PAID",total:220,currency:"zar",stripeSessionId:null as string|null,orderLines:[] as unknown[],aiAgentLog:{source:"noah-commerce",vendorId:"merchant",fulfillment:"collection"},user:{email:"customer@test.invalid"},vendor:{approvalStatus:"APPROVED",proposalOnly:false},paymentProvider:null as string|null};
 const notices: Array<{userId:string}>=[];
 let driverCalls=0;
 Object.assign(globalThis,{prisma:{
@@ -23,18 +23,29 @@ Object.assign(globalThis,{prisma:{
     },
     update:async({data}:{data:object})=>Object.assign(order,data),
   },
-  notification:{create:async({data}:{data:{userId:string}})=>{notices.push(data);return data;}},
+  notification:{create:async({data}:{data:{userId:string}})=>{notices.push(data);return data;},upsert:async({create}:{create:{id:string;userId:string}})=>{const existing=notices.find(n=>(n as {id?:string}).id===create.id);if(existing)return existing;notices.push(create);return create;}},
   driver:{findMany:async()=>{driverCalls++;return[];}},
 }});
 // The audit trail and ledger are written on real lifecycle moves. These suites
 // are not asserting them, so they get inert stubs: without them the resilient
 // catch in the production code would fill the output with misleading errors.
 Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).prisma, {
+  $queryRaw: async () => [],
+  inventoryReservation: { findMany: async () => [], updateMany: async () => ({count:0}) },
+  substitutionOffer: { findMany: async () => [] },
+  partialAdjustment: { findMany: async () => [] },
   bookingEvent: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.bookingEvent ?? { create: async () => null },
   ledgerEntry: (globalThis as unknown as { prisma: Record<string, unknown> }).prisma.ledgerEntry ?? { createMany: async () => ({ count: 0 }), findMany: async () => [] },
 });
+const collectionDb = (globalThis as unknown as { prisma: Record<string, unknown> }).prisma;
+collectionDb.$transaction = async (work: (tx: unknown) => Promise<unknown>) => {
+  const snapshot = structuredClone(order), priorNotices = notices.length;
+  try { return await work(collectionDb); }
+  catch (error) { Object.assign(order, snapshot); notices.length = priorNotices; throw error; }
+};
 const ack=await import("../app/api/vendors/orders/ack/route");
 const collected=await import("../app/api/agent/collected/route");
+const verifyCollection=await import("../app/api/vendors/orders/collect/route");
 const notifications=await import("../lib/notifications");
 const payments=await import("../lib/payments");
 const {getStripe}=await import("../lib/stripe");
@@ -47,15 +58,19 @@ test("unpaid orders cannot be prepared",async()=>{
   assert.equal((await ack.POST(request("vendor",{bookingId:order.id}))).status,409);
   order.paymentStatus="PAID";
 });
-test("merchant prepares and marks ready; only owner confirms collection",async()=>{
+test("merchant prepares, marks ready and verifies collection; owner cannot self-complete",async()=>{
   assert.equal((await collected.POST(request("customer",{bookingId:order.id,confirmed:true}))).status,409);
   assert.equal((await ack.POST(request("vendor",{bookingId:order.id}))).status,200);
   assert.equal(order.status,"IN_PROGRESS");
   assert.equal((await ack.POST(request("vendor",{bookingId:order.id,action:"ready"}))).status,200);
   assert.equal(order.status,"ARRIVED");
   assert.equal((await collected.POST(request("other",{bookingId:order.id,confirmed:true}))).status,404);
+  assert.equal((await collected.POST(request("customer",{bookingId:order.id,confirmed:true}))).status,409);
+  assert.equal((await verifyCollection.POST(request("customer",{bookingId:order.id,code:"123456"}))).status,403);
+  assert.equal((await verifyCollection.POST(request("other-vendor",{bookingId:order.id,code:"123456"}))).status,404);
+  assert.equal((await verifyCollection.POST(request("vendor",{bookingId:order.id,code:"123456"}))).status,200);
+  assert.equal(order.status,"COMPLETED"); assert.equal(order.otpVerified,true);
   assert.equal((await collected.POST(request("customer",{bookingId:order.id,confirmed:true}))).status,200);
-  assert.equal(order.status,"COMPLETED");
 });
 test("paid collection notifies only the customer and selected merchant, no drivers",async()=>{
   notices.length=0;
@@ -115,7 +130,7 @@ test("expired checkout renews idempotently using authoritative cents; invalid to
   }) as never;
   try {
     await payments.createStripeCheckout(order.id);
-    await payments.validatePaidSession({ id: "replacement", payment_status: "paid", amount_total: 21999, currency: "zar", metadata: { bookingId: order.id, userId: order.userId } } as never, order.id);
+    await payments.validatePaidSession({ id: "replacement", payment_status: "paid", amount_total: 21999, currency: "zar", metadata: { bookingId: order.id, userId: order.userId, checkoutClaimId: (order.aiAgentLog as unknown as {stripeCheckout:{claimId:string}}).stripeCheckout.claimId } } as never, order.id);
     stored.totalCents = 0;
     await assert.rejects(payments.createStripeCheckout(order.id), /Invalid booking total/);
     stored.totalCents = Number.NaN;

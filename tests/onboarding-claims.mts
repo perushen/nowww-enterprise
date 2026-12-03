@@ -80,7 +80,13 @@ test("the operator panel does not fetch documents with the queue", () => {
   // would leave a page of live links to strangers' identity documents behind.
   const panel = code(read("components/admin/application-documents.tsx"));
   assert.match(panel, /useState<Document\[\] \| null>\(null\)/, "documents should start unloaded");
-  assert.ok(!/useEffect/.test(panel), "the panel loads on demand, not on mount");
+  // The only mount effect retires callbacks on account change/unmount. It
+  // must not request links or call the explicit document-loading action.
+  const effects = [...panel.matchAll(/useEffect\(\(\) => \{([\s\S]*?)\}, \[\]\)/g)];
+  assert.equal(effects.length, 1, "only the lifecycle retirement effect is expected");
+  assert.equal((panel.match(/useEffect\(/g) ?? []).length, effects.length, "no additional mount effects may load private documents");
+  assert.doesNotMatch(effects[0][1], /apiFetch|fetch\(|open\(/, "private links are requested only by an explicit operator action");
+  assert.match(panel, /onClick=\{\(\) => void open\(\)\}/, "an explicit button opens private documents");
 });
 
 /**

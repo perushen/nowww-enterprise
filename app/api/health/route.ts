@@ -13,6 +13,7 @@ import { otpChannelsAvailable } from "@/lib/messaging/otp-delivery";
 import { whatsappConfigured } from "@/lib/messaging/whatsapp";
 import { whatsappQueueHealth } from "@/lib/messaging/whatsapp-queue";
 import { whatsappInboundConfigured } from "@/lib/messaging/whatsapp-inbound";
+import { transportServiceAreaStatus } from "@/lib/service-area";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -186,6 +187,8 @@ export async function GET() {
     ...(paymentMode() === "live" && process.env.NOWWW_LIVE_TRANSPORT !== "true"
       ? ["The selected payment key is live but NOWWW_LIVE_TRANSPORT is not true — every delivery and ride quote will refuse, because live fares have not been approved"]
       : []),
+    ...(paymentMode()==="live"&&(!transportServiceAreaStatus().approved||!transportServiceAreaStatus().valid)
+      ? ["Live transport requires a valid founder-approved service-area Polygon; pickup, destination and General location must be covered"]:[]),
     ...(publicAdmin
       ? ["ENTERPRISE_DEMO is open — unset ENTERPRISE_DEMO for production admin lock"]
       : []),
@@ -360,6 +363,7 @@ export async function GET() {
     version: process.env.npm_package_version || "0.1.0",
     db,
     integrations: flags,
+    transport:{liveEnabled:process.env.NOWWW_LIVE_TRANSPORT==="true",serviceArea:transportServiceAreaStatus()},
     enterprise,
     // The limits actually in force, so they are visible rather than assumed.
     pilot: { ...pilotConfig(), recoverySweepConfigured: cronConfigured, recoverySweep: sweep,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {freshLocation,nearPickup} from "../lib/dispatch";
 const point={lat:-33.92,lng:18.42};
-const valid={currentLat:point.lat,currentLng:point.lng,locationUpdatedAt:new Date(),locationAccuracy:10};
+const valid={currentLat:point.lat,currentLng:point.lng,locationUpdatedAt:new Date(),locationAccuracy:10,user:{documents:[]}};
 let booking={id:"job",type:"RIDE",status:"PENDING",paymentStatus:"PAID",dispatchReady:true,driverId:null,fulfillment:"delivery",pickup:point,aiAgentLog:{productId:"go"}};
 const sent:string[]=[];let calls=0;
 Object.assign(globalThis,{prisma:{booking:{findUnique:async()=>booking},driver:{findMany:async({where}:{where:{status:string;rideProduct:string;bookings:unknown}})=>{calls++;assert.equal(where.status,"ONLINE");assert.equal(where.rideProduct,"go");assert.ok(where.bookings);return [{userId:"near",...valid},{userId:"stale",...valid,locationUpdatedAt:new Date(Date.now()-100000)},{userId:"far",...valid,currentLat:-26},{userId:"inaccurate",...valid,locationAccuracy:999}];}},notification:{createMany:async({data}:{data:{userId:string}[]})=>{sent.push(...data.map(d=>d.userId));return{count:data.length};}}}});

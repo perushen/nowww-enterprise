@@ -8,9 +8,13 @@ import { base, launchFixtures, fixtureContext, checkThemeLayout } from "./browse
 // Actual Next request + actual disposable PostgreSQL, with no assistant-answer
 // interception. Only profile/notification shell requests use synthetic responses.
 assert.equal(process.env.NOWWW_INTEGRATION_TEST, "1", "Explicit disposable-database opt-in required");
+assert.notEqual(process.env.NODE_ENV, "production", "Synthetic fixture process must not run in production mode");
 const database = new URL(process.env.DATABASE_URL ?? "postgresql://localhost/missing");
 assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(database.hostname));
-assert.match(database.pathname, /^\/nowww_noah_[a-z0-9_]+$/, "Use an isolated Noah database");
+const databaseName = database.pathname.slice(1);
+const isolatedNoahDatabase = /^nowww_noah_[a-z0-9_]+$/.test(databaseName);
+const explicitlyNamedWebDatabase = /^nowww_web_[0-9]{8}$/.test(databaseName) && process.env.NOWWW_INTEGRATION_DATABASE_NAME === databaseName;
+assert.ok(isolatedNoahDatabase || explicitlyNamedWebDatabase, "Use an isolated Noah database or an explicitly named dated web-acceptance database");
 assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname));
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: database.href }) });
 const vendorId = "vendor_foodlovers_proposal"; // Actual production discovery allowlist.

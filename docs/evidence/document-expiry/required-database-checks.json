@@ -1,0 +1,56 @@
+{
+  "runAt": "2026-10-18T23:54:08.332Z",
+  "environment": "New unique disposable loopback PostgreSQL only",
+  "target": "nowww_web_required_20261018_41d43bc8865a4f1fab3e472d363fa64b",
+  "targetRemoved": true,
+  "schemaMigrationCount": 38,
+  "providerAccess": false,
+  "totalPassed": 217,
+  "results": [
+    {
+      "command": "npm run verify:db",
+      "exitCode": 0,
+      "signal": null,
+      "passed": 107,
+      "failed": 0,
+      "log": "required-verify-db.log",
+      "sha256": "03773d767e1c23afcf7bb66d8ee3bc2dcb44b103733bad2b676d748d5acdbbbb"
+    },
+    {
+      "command": "npm run verify:rls",
+      "exitCode": 0,
+      "signal": null,
+      "passed": 42,
+      "failed": 0,
+      "log": "required-verify-rls.log",
+      "sha256": "1cb6a3cc948211eb4e8ee3db1abed2e0df828055f3eb9cad0c2c4e3856841845"
+    },
+    {
+      "command": "npm run verify:onboarding",
+      "exitCode": 0,
+      "signal": null,
+      "passed": 32,
+      "failed": 0,
+      "log": "required-verify-onboarding.log",
+      "sha256": "f0abd6bfd3fd4c142aa7e0af03afe10d28bb3f26143e45b70cc8d237b6cf894b"
+    },
+    {
+      "command": "npm run verify:lifecycle",
+      "exitCode": 0,
+      "signal": null,
+      "passed": 22,
+      "failed": 0,
+      "log": "required-verify-lifecycle.log",
+      "sha256": "8ea7dfc9405371a553981de8d7fc71a1d3185bdd7238e68472e6048711b306a5"
+    },
+    {
+      "command": "npm run verify:ratelimit",
+      "exitCode": 0,
+      "signal": null,
+      "passed": 14,
+      "failed": 0,
+      "log": "required-verify-ratelimit.log",
+      "sha256": "2f1d9330ab33b4efb3c95aa771dad57a23c827f9854225cb0db6a3d8d26497ed"
+    }
+  ]
+}

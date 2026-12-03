@@ -100,6 +100,8 @@ function matches(row: Row, where: Row | undefined) {
 }
 
 const notificationCalls: Row[] = [];
+const earningsCohorts: Row[]=[];
+let earningsPageLimit:number|undefined;
 const PII_ERROR = `Invalid \`prisma.product.findMany()\` invocation: { where: { name: "${CUSTOMER_PHONE}", note: "thandi@example.test" } } Can't reach database server at db.internal:5432`;
 
 const specific: Record<string, Row> = {
@@ -109,9 +111,11 @@ const specific: Record<string, Row> = {
       const row = bookings.find((b) => b.id === where.id);
       return row ? project(row, { select, include }) : null;
     },
-    findMany: async ({ where, select, include }: { where?: Row; select?: Row; include?: Row }) =>
-      bookings.filter((b) => matches(b, where)).map((b) => project(b, { select, include })),
-    count: async () => 0,
+    findMany: async ({ where, select, include, take }: { where?: Row; select?: Row; include?: Row; take?:number }) => {
+      if(where?.driverId&&where.status==="COMPLETED")earningsPageLimit=take;
+      return bookings.filter((b) => matches(b, where)).slice(0,take).map((b) => project(b, { select, include }));
+    },
+    count: async ({where}:{where:Row}) => {if(where.driverId){earningsCohorts.push(where);return 101;}return 0;},
     aggregate: async () => ({ _sum: { total: 0 } }),
   },
   driver: { findUnique: async ({ where }: { where: Row }) => (where.userId === "general" ? { ...driverRow } : null) },
@@ -129,7 +133,7 @@ const specific: Record<string, Row> = {
     }],
   },
   product: { findMany: async () => { throw new Error(PII_ERROR); } },
-  ledgerEntry: { findMany: async () => [] },
+  ledgerEntry: { findMany: async () => [], aggregate:async ({where}:{where:Row})=>{earningsCohorts.push(where.booking as Row);return {_sum:{amountCents:where.driverId?-80800:101000}};} },
   notification: {
     findFirst: async (args: Row) => { notificationCalls.push(args); return null; },
     update: async (args: Row) => { notificationCalls.push(args); return null; },
@@ -212,10 +216,11 @@ test("the customer's /api/bookings list stops locating a General after the order
   for (const secret of ["cs_test_secret", "pi_test_secret", "oz_ref", "908172", "736251"]) assert.equal(has(body, secret), false, secret);
 });
 
-test("a General keeps the customer's number and door only while holding the job", async () => {
+test("a General sees an assigned door while customer contact remains private in every stage", async () => {
   bookings = [order("live", "ARRIVED")];
   const live = await readDetail("general", "live");
-  assert.equal((live.user as Row).phone, CUSTOMER_PHONE);
+  assert.equal((live.user as Row).phone, null);
+  assert.equal(has(live,CUSTOMER_PHONE),false,"An active assignment does not authorize disclosing the customer login phone");
   assert.equal((live.dropoff as Row).address, HOME.address);
 
   for (const status of ["COMPLETED", "CANCELLED"]) {
@@ -232,10 +237,15 @@ test("a General keeps the customer's number and door only while holding the job"
 
 test("a General's earnings history names areas, not customers' addresses", async () => {
   bookings = [order("done", "COMPLETED")];
+  earningsCohorts.length=0;earningsPageLimit=undefined;
   const res = await earnings.GET(as("general"));
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.recent.length, 1);
+  assert.equal(earningsPageLimit,20,"History is bounded separately from metrics");
+  assert.deepEqual(body.earnings.week,{trips:101,gross:1010,net:808},"A one-row history page cannot replace full-cohort earnings");
+  assert.equal(earningsCohorts.length,9);
+  for(const where of earningsCohorts){assert.equal(where.driverId,"drv");assert.equal(where.status,"COMPLETED");assert.equal(where.paymentStatus,"PAID");assert.equal("take" in where,false);const time=where.lifecycleUpdatedAt as {gte:Date;lte:Date};assert.ok(time.gte instanceof Date);assert.ok(time.lte instanceof Date);assert.ok(time.gte<=time.lte);}
   assert.equal(has(body.recent, "12 Seaview Road"), false);
   assert.equal(has(body.recent, String(HOME.lat)), false);
   assert.equal(body.recent[0].dropoff.address, "Umkomaas");

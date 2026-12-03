@@ -30,7 +30,7 @@ export default function DriverDocumentsPage() {
           <h1 className="text-2xl font-bold tracking-tight">Your documents</h1>
           <p className="mt-1 text-sm text-muted">
             An operator has to see these before you can be approved to drive. A clear photo of the whole
-            document is enough — no scanner needed.
+            document is enough — no scanner needed. For your licence, vehicle disc and any Professional Driving Permit, include the printed expiry date if you can read it. An operator checks the file and date before it counts as current.
           </p>
         </div>
 

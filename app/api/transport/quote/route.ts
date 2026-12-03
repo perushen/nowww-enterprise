@@ -13,7 +13,7 @@ const _post = async (req:Request, _context:unknown, requestId:string) => {
  const limited=await enforceShared(req,"routing",actor.userId,"You have requested a lot of fares. Wait a moment and try again.");if(limited)return limited;
  try{
    const body=await readJsonObject(req);
-   only(body,["pickup","dropoff","service","productId"]);
+   only(body,["pickup","dropoff","service","productId","pickupInstructions","dropoffInstructions","parcel"]);
    const quote=await prepareTransport(actor.userId,body);
    // Beside the quote, never inside it: the signed payload is what decides how
    // much money moves, and these are for showing what the other tiers cost on

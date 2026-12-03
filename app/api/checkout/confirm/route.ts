@@ -66,6 +66,8 @@ const _get = async (req: Request) => {
         bookingId,
         stripeSessionId: session.id,
         stripePaymentIntentId: pi,
+        stripeCheckoutClaimId: session.metadata?.checkoutClaimId,
+        chargedCents: session.amount_total!,
         mode: "stripe",
       });
       // Settlement outside the webhook is still a settlement worth recording.

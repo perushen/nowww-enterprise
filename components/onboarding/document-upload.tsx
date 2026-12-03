@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Upload } from "lucide-react";
-import { apiFetch } from "@/lib/store";
+import { isExpiringDriverDocumentKind, type DriverDocumentExpirySummary } from "@/lib/document-expiry-contract";
+import { useSession, apiFetch } from "@/lib/store";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 /**
@@ -32,6 +33,10 @@ type ChecklistItem = {
   uploadedAt: string | null;
   originalName: string | null;
   linkIssuedAt: string | null;
+  declaredExpiryDate?: string | null;
+  verifiedExpiryDate?: string | null;
+  expiryDecision?: "VERIFIED" | "REJECTED" | null;
+  expiryReviewedAt?: string | null;
 };
 
 type Loaded = {
@@ -40,9 +45,20 @@ type Loaded = {
   accept: string[];
   maxBytes: number;
   bucket: string;
+  documentExpiry?: DriverDocumentExpirySummary;
 };
 
-export function DocumentUpload({ onComplete }: { onComplete?: (outstanding: number) => void }) {
+export function DocumentUpload(props: { onComplete?: (outstanding: number) => void }) {
+  const owner = useSession(s => s.userId);
+  const role = useSession(s => s.role);
+  return <OwnedDocumentUpload key={`${owner}:${role}`} {...props} owner={owner} role={role} />;
+}
+
+function OwnedDocumentUpload({ onComplete, owner, role }: { onComplete?: (outstanding: number) => void; owner: string | null; role: string }) {
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const scopeCurrent = useCallback(() => active.current && useSession.getState().userId === owner && useSession.getState().role === role, [owner, role]);
+  const [expiryDates, setExpiryDates] = useState<Record<string, string>>({});
   const [data, setData] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,8 +71,9 @@ export function DocumentUpload({ onComplete }: { onComplete?: (outstanding: numb
     const res = await apiFetch("/api/onboarding/documents", { cache: "no-store" });
     const body = await res.json();
     if (!res.ok) throw new Error(body.error || "Your documents could not be loaded");
+    if (!scopeCurrent()) throw new Error("Your account changed. Reload your documents.");
     return body as Loaded;
-  }, []);
+  }, [scopeCurrent]);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +99,7 @@ export function DocumentUpload({ onComplete }: { onComplete?: (outstanding: numb
   }, [load]);
 
   async function send(item: ChecklistItem, file: File) {
+    if (!scopeCurrent()) return;
     setBusy(item.id);
     setItemError((e) => ({ ...e, [item.id]: "" }));
     try {
@@ -102,11 +120,13 @@ export function DocumentUpload({ onComplete }: { onComplete?: (outstanding: numb
       const target = await targetRes.json();
       if (!targetRes.ok) throw new Error(target.error || "That upload could not be prepared.");
 
+      if (!scopeCurrent()) return;
       const supabase = createClient();
       const { data: session } = await supabase.auth.getSession();
       if (!session.session) {
         throw new Error("Your session has expired. Sign in again and retry the upload.");
       }
+      if (!scopeCurrent()) return;
       const { error: uploadError } = await supabase.storage
         .from(target.bucket as string)
         .upload(target.storagePath as string, file, { contentType, upsert: false });
@@ -116,6 +136,7 @@ export function DocumentUpload({ onComplete }: { onComplete?: (outstanding: numb
         throw new Error("Storage would not accept that file. Try a photo or a PDF.");
       }
 
+      if (!scopeCurrent()) return;
       const recordRes = await apiFetch("/api/onboarding/documents", {
         method: "POST",
         body: JSON.stringify({
@@ -124,21 +145,24 @@ export function DocumentUpload({ onComplete }: { onComplete?: (outstanding: numb
           sizeBytes: file.size,
           storagePath: target.storagePath,
           originalName: file.name,
+          ...(role === "DRIVER" && isExpiringDriverDocumentKind(item.id) && expiryDates[item.id] ? { declaredExpiryDate: expiryDates[item.id] } : {}),
         }),
       });
       const recorded = await recordRes.json();
       if (!recordRes.ok) throw new Error(recorded.error || "The upload was not recorded. Try again.");
 
       const fresh = await load();
+      if (!scopeCurrent()) return;
       setData(fresh);
       onComplete?.(fresh.outstanding.length);
     } catch (e) {
+      if (!scopeCurrent()) return;
       setItemError((prev) => ({
         ...prev,
         [item.id]: e instanceof Error ? e.message : "That upload did not work. Try again.",
       }));
     } finally {
-      setBusy(null);
+      if (scopeCurrent()) setBusy(null);
       const input = inputs.current[item.id];
       // Cleared so picking the same file again still fires a change event.
       if (input) input.value = "";
@@ -165,6 +189,13 @@ export function DocumentUpload({ onComplete }: { onComplete?: (outstanding: numb
 
   return (
     <div className="space-y-3">
+      {role === "DRIVER" && data.documentExpiry && (
+        <div className="rounded-2xl border border-foreground/15 p-3 text-sm" role="status">
+          <p className="font-medium">Document expiry: {data.documentExpiry.state === "CURRENT" ? "current" : data.documentExpiry.state === "EXPIRED" ? "expired" : data.documentExpiry.state === "REJECTED" ? "review rejected" : "awaiting review"}</p>
+          <p className="mt-1 text-muted">{data.documentExpiry.reason}</p>
+          {data.documentExpiry.nextExpiryDate && <p className="mt-1 text-muted">Next verified expiry: {data.documentExpiry.nextExpiryDate}. Valid through the printed date in South Africa.</p>}
+        </div>
+      )}
       {data.outstanding.length > 0 ? (
         <p className="flex items-start gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
@@ -197,7 +228,7 @@ export function DocumentUpload({ onComplete }: { onComplete?: (outstanding: numb
                 <p className="mt-0.5 truncate text-xs text-muted">
                   {item.originalName || "Uploaded"} ·{" "}
                   {item.uploadedAt ? new Date(item.uploadedAt).toLocaleDateString("en-ZA") : "sent"}
-                  {item.linkIssuedAt && " · an operator has opened it"}
+                  {item.linkIssuedAt && " · an operator requested a private link"}
                 </p>
               ) : (
                 <p className="mt-0.5 text-xs text-muted">Photo or PDF, up to {Math.round(data.maxBytes / 1024 / 1024)}MB.</p>
@@ -232,6 +263,21 @@ export function DocumentUpload({ onComplete }: { onComplete?: (outstanding: numb
               </label>
             </div>
           </div>
+          {role === "DRIVER" && isExpiringDriverDocumentKind(item.id) && (
+            <div className="mt-3 space-y-1.5">
+              {item.uploaded && <p className="text-xs text-muted">{item.expiryDecision === "VERIFIED" && item.verifiedExpiryDate
+                ? `Operator-checked expiry on this copy: ${item.verifiedExpiryDate.slice(0, 10)}.`
+                : item.expiryDecision === "REJECTED" ? "Expiry review rejected. Upload a clear, valid replacement."
+                : "Expiry has not been checked by an operator."}
+                {item.declaredExpiryDate && ` You entered: ${item.declaredExpiryDate.slice(0, 10)}.`}</p>}
+              <label htmlFor={`expiry-${item.id}`} className="block text-xs font-medium">Printed expiry date for your next upload (optional)</label>
+              <input id={`expiry-${item.id}`} type="date" value={expiryDates[item.id] ?? ""} disabled={busy !== null}
+                onChange={e => setExpiryDates(dates => ({ ...dates, [item.id]: e.target.value }))}
+                aria-describedby={`expiry-help-${item.id}`}
+                className="w-full rounded-lg border border-foreground/15 bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary" />
+              <p id={`expiry-help-${item.id}`} className="text-[11px] text-muted">Enter the date printed on the document before choosing a file. Leave blank if unsure. An operator must check the file; entering a date does not verify it.</p>
+            </div>
+          )}
           {item.uploaded && (
             // Said out loud, because "Replace" reads like it overwrites.
             <p className="mt-1.5 text-[11px] text-muted">

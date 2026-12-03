@@ -65,8 +65,11 @@ export async function POST(req:Request){
      vendor=await tx.vendor.upsert({where:{userId:user.id},update:{businessName,services:services as ServiceType[],...(servicesChanged&&current!.approvalStatus==="APPROVED"?reReview:{})},create:{userId:user.id,businessName,services:services as ServiceType[]}});
    }
    if(role==="DRIVER"){
+     // Both onboarding and acceptance serialize on the driver row. Availability
+     // can be out of sync; assignments decide whether this car may be changed.
+     await tx.$queryRaw`SELECT "id" FROM "Driver" WHERE "userId" = ${user.id} FOR UPDATE`;
      const current=await tx.driver.findUnique({where:{userId:user.id}});
-     if(current?.status==="BUSY")throw new Error("Finish your active job before updating onboarding");
+     if(current&&(current.status==="BUSY"||await tx.booking.count({where:{driverId:current.id,status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}})))throw new Error("Finish your active job before updating onboarding");
      // The registration and the rest of the car, as fields. Onboarding has always
      // sent these; they were being folded into the `vehicle` display string and
      // filed in a JSON blob on the User row, where no query reaches them.

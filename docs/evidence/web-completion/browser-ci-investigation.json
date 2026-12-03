@@ -1,0 +1,16 @@
+{
+  "initialRemoteRun": 39133866456,
+  "initialSourceCommit": "3ba8eac1e9a745271c83f8333b70ce81cddc5bd0",
+  "remoteFailedStep": "Web role journeys, Noah and recovery in Chromium",
+  "remoteDatabaseAndMobile": "passed",
+  "remoteErrorDetails": "Signed storage log/artifact requests returned403; original exact stack not retrieved",
+  "independentReproduction": {
+    "controlledPostCollectionDashboardDelayMs": 800,
+    "oldFixtureResult": "strict assertion expected0 code forms but observed1 after early acknowledgement notice",
+    "diagnosticLogSha256": "5eca7bbd345b39d9a04404a57e7853dd534f0d670b5709eceea68bb5aebb429b"
+  },
+  "correction": "Wait for actual form detachment, retain exact count0 assertion, retain800ms response delay",
+  "correctedRoleGroups": 10,
+  "applicationFilesChanged": false,
+  "diagnostics": "Workflow now emits bounded escaped failure annotations while retaining nonzero exit"
+}

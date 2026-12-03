@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Loader2, LifeBuoy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmergencyText } from "@/components/support/emergency-notice";
 import { EMERGENCY_LINE, SAFETY_NOTICE } from "@/lib/safety-notice";
-import { apiFetch } from "@/lib/store";
+import { apiFetch, useSession } from "@/lib/store";
 import { AppShell } from "@/components/site/app-shell";
 
 type Message = { id: string; authorType: string; body: string; createdAt: string };
@@ -30,7 +31,7 @@ const LABELS: Record<string, string> = {
   OTHER: "Something else",
 };
 
-export default function SupportPage() {
+function SupportContent({initialBookingId,initialCategory}:{initialBookingId:string;initialCategory:string}) {
   const [cases, setCases] = useState<Case[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,10 +39,10 @@ export default function SupportPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [category, setCategory] = useState("DELIVERY_ISSUE");
+  const [category, setCategory] = useState(initialCategory);
   const [subject, setSubject] = useState("");
   const [detail, setDetail] = useState("");
-  const [bookingId, setBookingId] = useState("");
+  const [bookingId, setBookingId] = useState(initialBookingId);
   const [reply, setReply] = useState<Record<string, string>>({});
 
   const fetchCases = useCallback(async () => {
@@ -263,3 +264,12 @@ export default function SupportPage() {
     </AppShell>
   );
 }
+
+function ScopedSupport(){
+ const search=useSearchParams();const userId=useSession(s=>s.userId);
+ const bookingId=(search.get("bookingId")||"").slice(0,200);
+ const requestedCategory=search.get("category")||"DELIVERY_ISSUE";
+ const category=Object.hasOwn(LABELS,requestedCategory)?requestedCategory:"DELIVERY_ISSUE";
+ return <SupportContent key={`${userId}:${bookingId}:${category}`} initialBookingId={bookingId} initialCategory={category}/>;
+}
+export default function SupportPage(){return <Suspense fallback={<p role="status" className="p-8">Opening support…</p>}><ScopedSupport/></Suspense>;}

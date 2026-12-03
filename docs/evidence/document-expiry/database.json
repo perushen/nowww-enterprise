@@ -1,0 +1,15 @@
+{
+  "recordedAt": "2026-10-18T23:58:43.073967+00:00",
+  "environment": "Explicit isolated loopback PostgreSQL17; nowww_web_20261018",
+  "schemaMigrations": 38,
+  "publicTables": 39,
+  "integration": {
+    "log": "integration-release.log",
+    "sha256": "7b5a00ef1a3561ab84f05cc27f68894ccff0bf0fc76f81b557d6494a393d83c6",
+    "tests": 131,
+    "pass": 131,
+    "fail": 0,
+    "skipped": 0
+  },
+  "boundaries": "Actual handlers and database; identity/provider seams controlled. Includes restricted-role RLS denial and privileged server writes. No hosted authentication/provider/device proof."
+}

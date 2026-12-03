@@ -60,6 +60,7 @@ Object.assign(globalThis, {
           : null,
     },
     driver: { findUnique: async () => structuredClone(driverRow) },
+    onboardingDocument: { findMany: async () => [] },
     booking: {
       findMany: async ({ include }: { include?: Row }) => [withInclude(open, include)],
     },

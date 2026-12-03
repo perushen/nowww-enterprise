@@ -1,0 +1,37 @@
+{
+  "runAt": "2026-10-18T23:53:59.879Z",
+  "environment": "Disposable loopback PostgreSQL only",
+  "source": "nowww_web_20261019",
+  "target": "nowww_web_restore_20261019",
+  "targetRemoved": true,
+  "providerAccess": false,
+  "results": [
+    {
+      "name": "Custom PostgreSQL backup created",
+      "passed": true,
+      "detail": {
+        "tables": 39,
+        "migrations": 38,
+        "sha256": "78d6905e264e6f20c2c17640728239e7c92d1808543b0c77ac5249de0052958a"
+      }
+    },
+    {
+      "name": "Every public table and exact migration checksum restored",
+      "passed": true,
+      "detail": {
+        "tables": 39
+      }
+    },
+    {
+      "name": "Booking and balanced immutable ledger survive restoration",
+      "passed": true,
+      "detail": {
+        "entries": 2
+      }
+    },
+    {
+      "name": "Restored foreign-key integrity rejects an orphan booking",
+      "passed": true
+    }
+  ]
+}

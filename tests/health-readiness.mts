@@ -93,6 +93,9 @@ const CLEAN = {
   PAYSTACK_LIVE_ENABLED: "true",
   PAYSTACK_WEBHOOK_CONFIGURED: "true",
   NOWWW_LIVE_TRANSPORT: "true",
+  // Fictional geometry only in this isolated no-network configuration test.
+  NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON:JSON.stringify({type:"Polygon",coordinates:[[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]]]}),
+  NOWWW_TRANSPORT_SERVICE_AREA_APPROVED:"true",
   CRON_SECRET: "cron-secret",
   NOAH_QUOTE_SECRET: "a-quote-signing-secret-of-at-least-32-chars",
   ENTERPRISE_DEMO: undefined,
@@ -106,6 +109,12 @@ test("no payment credential at all is blocking, which it never used to be", asyn
   assert.equal(e.ready, false);
   assert.ok(e.blocking.some((g) => /no paystack payment credential/i.test(g)), e.blocking.join(" | "));
   assert.match(e.readinessStatus, /BLOCKED/);
+});
+
+test("live health cannot certify transport with an unapproved or malformed boundary",async()=>{
+ for(const override of [{NOWWW_TRANSPORT_SERVICE_AREA_APPROVED:"false"},{NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON:"not-json"},{NOWWW_TRANSPORT_SERVICE_AREA_GEOJSON:undefined}]){
+  const result=await read({...CLEAN,...override});assert.equal(result.ready,false);assert.ok(result.blocking.some(message=>message.includes("service-area Polygon")));
+ }
 });
 
 test("a clean deployment is ready, and says the release is still unverified", async () => {

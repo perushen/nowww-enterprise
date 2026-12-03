@@ -104,7 +104,10 @@ export function useNoah(options: { onPlaced?: () => void } = {}) {
     review(null);
     try {
       const history = before.flatMap(t => t.role === "user" ? [t.text] : []).slice(-NOAH_HISTORY_LIMIT);
-      const proposal = await askNoah(text, history, work.signal);
+      const conversation = before.map(t => t.role === "user"
+        ? { role: "user" as const, content: t.text }
+        : { role: "assistant" as const, content: [t.proposal.recipe ? JSON.stringify(t.proposal.recipe) : null, t.proposal.reply, t.proposal.recipe ? null : t.proposal.knowledge, t.proposal.recipe ? null : JSON.stringify(t.proposal.plan ?? null)].filter(Boolean).join("\n") });
+      const proposal = await askNoah(text, history, work.signal, conversation);
       if (work.current()) commit([...current.current, { role: "noah", proposal }]);
     } catch (e) { if (work.current()) setError(e instanceof Error ? e.message : "Noah could not answer that"); }
     finally { finish(work); }

@@ -1,6 +1,6 @@
 import { commerceCatalogue, type CommerceProduct } from "@/lib/agent-commerce";
-import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
-import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList, type MealPlan } from "@/lib/meal-plans";
+import { noahAvailable, placeQuery, proposeFromCatalogue, type NoahRecipe } from "@/lib/ai/noah";
+import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList, type MealPlan, type ListItem } from "@/lib/meal-plans";
 import { productConstraintIssue } from "@/lib/product-evidence";
 import { recipeNames } from "@/lib/recipes";
 import { keywordMatches } from "@/lib/noah-search";
@@ -15,8 +15,9 @@ import { matchesNoahResearchRequest, noahResearchProviderState, researchNoah, ty
 import { loadNoahResearchBranches } from "@/lib/noah/branches";
 import { coarseNoahArea } from "@/lib/noah/privacy";
 import { noahArea } from "@/lib/noah-context";
+import { noahAppHandoff } from "@/lib/noah/app-handoff";
 import { noahAppKnowledge } from "@/lib/noah/knowledge";
-import { noahReviewProse } from "@/lib/noah/review-prose";
+import { noahInformationalRequest, noahReviewProse } from "@/lib/noah/review-prose";
 import { getMapboxToken } from "@/lib/mapbox";
 import { hasPayments, paymentMode } from "@/lib/env";
 
@@ -52,6 +53,8 @@ async function catalogueAnswer(input: {
   message: string;
   /** The customer's own earlier messages, oldest first. */
   history: string[];
+  /** Bounded read-only dialogue; assistant text never grants permissions. */
+  conversation?: Array<{role:"user"|"assistant";content:string}>;
   /** The town the customer is shopping in. An area, never coordinates. */
   area?: string;
   /**
@@ -67,6 +70,7 @@ async function catalogueAnswer(input: {
   const context = [...history, message].join(" ");
   const constraints = profileConstraintDefaults(input.profile, noahConstraintsFromTurns([...history, message]));
   const actions = [];
+  const informational = noahInformationalRequest(message);
   const signature = signatureMealTurn(message, history);
   const medicineQuestion = freshStopListClarification(message, history);
   if (signature?.needsClarification || medicineQuestion) return {
@@ -78,13 +82,20 @@ async function catalogueAnswer(input: {
   // can be, and anything still carrying a time is dropped rather than put in an
   // address box.
   const rideGuess = parseRideIntent(message);
-  if (/ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", pickupQuery: placeQuery(rideGuess?.pickup), destinationQuery: placeQuery(rideGuess?.destination), createBooking: false });
-  if (/parcel|courier|deliver a package/i.test(message)) actions.push({ type: "DELIVERY", title: "Plan a parcel delivery", notes: "Parcel pricing and dispatch need to be arranged separately.", createBooking: false });
+  if (!informational && /ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", pickupQuery: placeQuery(rideGuess?.pickup), destinationQuery: placeQuery(rideGuess?.destination), createBooking: false });
+  if (!informational && /parcel|courier|deliver a package/i.test(message)) actions.push({ type: "DELIVERY", title: "Plan a parcel delivery", notes: "Parcel pricing and dispatch need to be arranged separately.", createBooking: false });
   try {
     const sourceCatalogue = await commerceCatalogue();
     const route = process.env.NOWWW_PILOT_MERCHANT_SCOPE === "all" ? { catalogue: sourceCatalogue, notes: [] }
       : routedCatalogue(resolvedShoppingMessage(message, history), history, sourceCatalogue, signature ? "cook" : undefined);
     const catalogue = route.catalogue;
+    const reasoningCatalogue = constraints.invalidBudget ? [] : catalogue.filter(product => !productConstraintIssue(product, constraints) && (!constraints.budget || fitsNoahBudget(product.priceCents, constraints.budget)));
+    // A named variation (lentil stew, coconut curry, spinach lasagne) must not
+    // silently become the library's default meat dish. Let recipe reasoning
+    // run before broad preset matching, retaining deterministic offline plans.
+    const recipeTurn = noahAvailable() && /\b(?:recipes?|ingredients|cook|cooking|bake|make|prepare|stew|curry|lasagn[ae]|pasta|soup|dal|dhal|biryani|pie|risotto)\b/i.test(message);
+    const recipeProposal = recipeTurn ? await proposeFromCatalogue(message, history, reasoningCatalogue, area, { capabilities: capabilitiesFor(input,true), task, signal: input.signal, conversation: input.conversation }) : undefined;
+
 
     // A meal Noah knows how to plan -- "a braai for 10, halaal, with dessert",
     // "mutton bunnies for 4" -- is planned from the recipe and the catalogue,
@@ -92,7 +103,7 @@ async function catalogueAnswer(input: {
     // are then the same every time, and checked by tests.
     // "Actually make it for 10" changes the meal just asked about.
     const meal = signature?.request ?? readMealRequest(message) ?? readMealFollowUp(message, history);
-    if (meal) {
+    if (meal && !recipeProposal?.recipe) {
       meal.constraints = constraints;
       meal.options.halaal = meal.options.halaal || constraints.dietary?.halal === true;
       const plan = buildMealPlan(meal, catalogue);
@@ -111,7 +122,7 @@ async function catalogueAnswer(input: {
       return {
         reply: greeting + planSummary(plan), plan,
         ...(plan.method ? { knowledge: plan.method, knowledgeNote: KNOWLEDGE_NOTE } : {}),
-        products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
+        products: /\b(?:cart|basket)\b/i.test(message)&&plan.stores.length===1?catalogue.filter(product=>plan.stores[0].items.some(item=>item.productId===product.id)):[], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
         model: "meal-plan", needsClarification: false, catalogueAvailable: true,
       };
     }
@@ -119,7 +130,7 @@ async function catalogueAnswer(input: {
     // A shopping list -- "2L milk, a dozen eggs, bread and 1kg mince" -- is
     // matched line by line, so each thing asked for is either found or named
     // as missing, rather than the whole sentence scored against every product.
-    const list = readShoppingList(withoutConstraintClauses(resolvedShoppingMessage(message, history)));
+    const list = recipeProposal?.recipe ? null : readShoppingList(withoutConstraintClauses(resolvedShoppingMessage(message, history)));
     if (list) {
       const plan = buildListPlan(list, catalogue, constraints);
       plan.notes.push(...route.notes);
@@ -140,22 +151,25 @@ async function catalogueAnswer(input: {
       }
     }
 
-    // Reasoning first, when it is switched on. The model proposes product ids
+    // Reasoning for conversation and catalogue requests, when enabled. The model proposes product ids
     // and the server keeps only the ones that are real, priced from our own
     // rows. Anything less than a usable answer falls through to keyword search
     // below rather than showing the customer an apology.
     // Stored requirements also constrain model suggestions. Private profile data is never sent to the model.
-    const reasoningCatalogue = constraints.invalidBudget ? [] : catalogue.filter(product => !productConstraintIssue(product, constraints) && (!constraints.budget || fitsNoahBudget(product.priceCents, constraints.budget)));
-    const reasoned = await proposeFromCatalogue(message, history, reasoningCatalogue, area,{capabilities:capabilitiesFor(input,true),task,signal:input.signal});
+    const reasoned = recipeTurn ? recipeProposal : await proposeFromCatalogue(message, history, reasoningCatalogue, area,{capabilities:capabilitiesFor(input,true),task,signal:input.signal,conversation:input.conversation});
+    if (reasoned?.liveInfoRequested) {
+      const research = await researchNoah({ query: message, kind: "web", area, signal: input.signal, ...(task?.language && task.language !== "en" ? { language: task.language } : {}) });
+      return { ...emptyAnswer(research.reply, "grounded-research", research.status === "needs_location"), catalogueAvailable: true, research };
+    }
     // A knowledge answer with no products is still an answer: a recipe, a
     // plan or a joke must not fall through to keyword search and come back as
     // "I couldn't find a matching product".
-    if (reasoned && (reasoned.products.length || reasoned.services.length || reasoned.needsClarification || reasoned.knowledge || reasoned.liveInfoRequested)) {
+    if (reasoned && (reasoned.products.length || reasoned.services.length || reasoned.needsClarification || reasoned.knowledge || reasoned.recipe || reasoned.reply || reasoned.liveInfoRequested)) {
       // The model reasons about which services the errand needs; the server
       // decides what a suggestion is allowed to be. createBooking is set here,
       // never read from the model, because nothing Noah says may create a trip
       // or an order — the customer confirms those through the real quote flow.
-      const reasonedActions = reasoned.services.map((service) => ({
+      const reasonedActions = (informational ? [] : reasoned.services).map((service) => ({
         type: service.type,
         title: service.type==="RIDE"?"Plan your ride":"Plan a parcel delivery",
         notes: "Review the route and server-calculated fare before confirming. This option has not created a booking.",
@@ -166,16 +180,44 @@ async function catalogueAnswer(input: {
         createBooking: false,
       }));
       const allowedIds = new Set(reasoningCatalogue.map(product => product.id));
-      const safeProducts = reasoned.products.filter(product => allowedIds.has(product.id));
-      const safePicks = reasoned.picks.filter(pick => allowedIds.has(pick.productId));
+      let safeProducts = reasoned.products.filter(product => allowedIds.has(product.id));
+      let safePicks = reasoned.picks.filter(pick => allowedIds.has(pick.productId));
+      // Recipe knowledge supplies ingredient requirements. Reuse the existing
+      // server matcher and pack arithmetic instead of trusting model quantities.
+      if (reasoned.recipe) {
+        const quantityReview: string[] = [];
+        const recipeItems: ListItem[] = reasoned.recipe.ingredients.flatMap((item): ListItem[] => {
+          const unit = item.unit.toLowerCase().trim();
+          const amount = item.amount;
+          if (amount !== null && /^(?:g|grams?)$/.test(unit)) return [{ item: item.name, amount: amount / 1000, unit: "kg" }];
+          if (amount !== null && /^(?:kg|kilograms?)$/.test(unit)) return [{ item: item.name, amount, unit: "kg" }];
+          if (amount !== null && /^(?:ml|millilit(?:re|er)s?)$/.test(unit)) return [{ item: item.name, amount: amount / 1000, unit: "litre" }];
+          if (amount !== null && /^(?:l|lit(?:re|er)s?)$/.test(unit)) return [{ item: item.name, amount, unit: "litre" }];
+          if (amount !== null && /^(?:each|pieces?|items?|whole)$/.test(unit)) return [{ item: item.name, amount, unit: "each" }];
+          quantityReview.push(`${item.name} — quantity needs review`);
+          return []; // Never assume one package covers an unknown measurement.
+        });
+        const initialPlan = buildListPlan(recipeItems, reasoningCatalogue, constraints);
+        const preferredVendor = initialPlan.stores[0]?.vendorId;
+        const recipePlan = buildListPlan(recipeItems, reasoningCatalogue.filter(product => product.vendorId === preferredVendor), constraints);
+        const selected = recipePlan.stores[0]?.items ?? [];
+        safePicks = selected.filter(item => item.sized && Number.isSafeInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 20).map(item => ({ productId: item.productId, quantity: item.quantity }));
+        const pickIds = new Set(safePicks.map(pick => pick.productId));
+        safeProducts = reasoningCatalogue.filter(product => pickIds.has(product.id));
+        reasoned.recipe = { ...reasoned.recipe, missingIngredients: [...new Set([...quantityReview, ...recipePlan.missing.map(item => item.item), ...selected.filter(item => !pickIds.has(item.productId)).map(item => item.for)])] };
+      }
       const prices = new Map(reasoningCatalogue.map(product => [product.id, product.priceCents]));
       const totalCents = safePicks.reduce((total, pick) => total + (prices.get(pick.productId) ?? 0) * pick.quantity, 0);
       const savedBudgetIssue = budgetIssue(totalCents, constraints);
       if (savedBudgetIssue) return { reply: savedBudgetIssue, products: [], picks: [], actions: reasonedActions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-budget", needsClarification: true, catalogueAvailable: true };
+      const explicitDietary = Boolean(noahConstraintsFromTurns([message]).dietary) && !/^(?:i am|i[’\']m|we are|we[’\']re)\s+(?:a\s+)?(?:vegan|vegetarian)[.!\s]*$/i.test(message.trim());
+      const dietaryRequest = constraints.dietary && !safeProducts.length && !informational && (explicitDietary || /\b(?:find|get|want|need|show|anything|something|snacks?|groceries|food|products?|options?|recipe|ingredients|cook|make)\b/i.test(message));
+      const dietaryIssue = dietaryRequest ? "I couldn’t find matching products with current evidence for these dietary requirements. I haven’t certified or substituted an alternative." : undefined;
       const handoffs=reasonedActions.length?reasonedActions:actions;
-      const prose=noahReviewProse({message,intent:task?.intent,validProducts:safeProducts.length,rideActions:handoffs.filter(action=>action.type==="RIDE").length,parcelActions:handoffs.filter(action=>action.type==="DELIVERY").length,needsClarification:reasoned.needsClarification,unresolvedInputs:task?.unresolvedInputs});
+      const prose=noahReviewProse({message,intent:task?.intent,validProducts:safeProducts.length,rideActions:handoffs.filter(action=>action.type==="RIDE").length,parcelActions:handoffs.filter(action=>action.type==="DELIVERY").length,needsClarification:reasoned.needsClarification,hasRecipe:Boolean(reasoned.recipe),unresolvedInputs:task?.unresolvedInputs});
       return {
-        reply: reasoned.validationIssue ?? prose.reply ?? reasoned.reply,
+        reply: reasoned.validationIssue ?? dietaryIssue ?? prose.reply ?? reasoned.reply,
+        ...(reasoned.recipe && prose.allowKnowledge ? { recipe: reasoned.recipe } : {}),
         ...(prose.allowKnowledge && reasoned.knowledge ? { knowledge: reasoned.knowledge, knowledgeNote: KNOWLEDGE_NOTE } : {}),
         products: safeProducts,
         picks: safePicks,
@@ -185,7 +227,7 @@ async function catalogueAnswer(input: {
         bookingIds: [],
         bookings: [],
         model: "vertex-" + (process.env.VERTEX_MODEL ?? "gemini-2.5-flash"),
-        needsClarification: reasoned.needsClarification || !safeProducts.length,
+        needsClarification: reasoned.needsClarification || Boolean(dietaryIssue),
         catalogueAvailable: true,
       };
     }
@@ -200,7 +242,7 @@ async function catalogueAnswer(input: {
     // it can plan, rather than answering "how do I make beef wellington" with
     // whatever beef is on the shelf.
     if (RECIPE_QUESTION.test(message) && !actions.length) {
-      return { reply: `I don't have that recipe yet. I can give you the method and build the shopping list for ${recipeNames().join(", ")} — tell me which, and for how many people.`, products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: true, catalogueAvailable: true };
+      return { reply: `I don't have that recipe yet in the offline library. My recipe reasoning service is unavailable right now. I can still give you an offline method and shopping list for ${recipeNames().join(", ")} — tell me which, and for how many people.`, products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: true, catalogueAvailable: true };
     }
 
     // A ride or a parcel is searched for on its own words: after "bobotie for
@@ -218,7 +260,7 @@ async function catalogueAnswer(input: {
     const products = constraints.invalidBudget ? [] : matches.filter(p => !productConstraintIssue(p, constraints) &&
       (!constrained || Boolean(constraints.dietary)) &&
       (!constraints.budget || fitsNoahBudget(p.priceCents, constraints.budget))).slice(0,6);
-    let reply = products.length
+    const reply = products.length
       ? (alternative ? "I don’t have an exact match, but these grocery options are listed." : "I found these catalogue options.") + (channel === "whatsapp"
         ? " Open the link to choose quantities, pick delivery or collection, and see the total before you pay."
         : " Add items to your basket, adjust quantities, then review the total. This checkout is for delivery or collection; check collection arrangements with the merchant.")
@@ -228,14 +270,14 @@ async function catalogueAnswer(input: {
       : constraints.merchant ? `I couldn't find those items from ${constraints.merchant.name}. I haven't substituted another merchant.`
       : actions.length ? "I can help you plan that service through the option below. Product checkout here is for catalogue purchases."
       : GENERAL_QUESTION.test(message) ? "My general reasoning service is unavailable for that question right now. I can still work out a supported meal plan, compare clearly labelled products or explain NOWWW’s services."
-      : "I couldn’t find a matching product. Try a product name, groceries, beauty or fashion. I can only offer products currently listed.";
-    if (!catalogue.length) reply = "There are no eligible products listed for checkout yet. Please try again after merchants add their products.";
+      : "My conversation service is unavailable right now. You can retry your question; catalogue search, supported meal plans and the app’s normal actions are still available.";
+
     return { reply, products, picks: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-search", needsClarification: !products.length, catalogueAvailable: true };
   } catch {
     // A failed catalogue must not disable an unrelated knowledge answer.
-    const reasoned=GENERAL_QUESTION.test(message)?await proposeFromCatalogue(message,history,[],area,{capabilities:capabilitiesFor(input,false),task,signal:input.signal}):null;
-    const prose=noahReviewProse({message,intent:task?.intent,validProducts:0,rideActions:actions.filter(action=>action.type==="RIDE").length,parcelActions:actions.filter(action=>action.type==="DELIVERY").length,needsClarification:reasoned?.needsClarification,unresolvedInputs:task?.unresolvedInputs});
-    if(reasoned?.knowledge&&prose.allowKnowledge)return {reply:reasoned.validationIssue??prose.reply??reasoned.reply,knowledge:reasoned.knowledge,knowledgeNote:KNOWLEDGE_NOTE,products:[],picks:[],actions,agent:"Noah",bookingId:null,bookingIds:[],bookings:[],needsClarification:reasoned.needsClarification,model:"vertex-knowledge",catalogueAvailable:false};
+    const reasoned=await proposeFromCatalogue(message,history,[],area,{capabilities:capabilitiesFor(input,false),task,signal:input.signal,conversation:input.conversation});
+    const prose=noahReviewProse({message,intent:task?.intent,validProducts:0,rideActions:actions.filter(action=>action.type==="RIDE").length,parcelActions:actions.filter(action=>action.type==="DELIVERY").length,needsClarification:reasoned?.needsClarification,hasRecipe:Boolean(reasoned?.recipe),unresolvedInputs:task?.unresolvedInputs});
+    if(reasoned && prose.allowKnowledge)return {reply:reasoned.validationIssue??prose.reply??reasoned.reply,...(reasoned.knowledge?{knowledge:reasoned.knowledge,knowledgeNote:KNOWLEDGE_NOTE}:{}),...(reasoned.recipe?{recipe:reasoned.recipe}:{}),products:[],picks:[],actions,agent:"Noah",bookingId:null,bookingIds:[],bookings:[],needsClarification:reasoned.needsClarification,model:"vertex-knowledge",catalogueAvailable:false};
     return { reply: "The catalogue could not connect. I can still explain a service or help plan your route; I haven’t created an order.", products: [], picks: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], needsClarification: true, model: "catalogue-search", catalogueAvailable: false };
   }
 }
@@ -244,7 +286,8 @@ export type NoahAnswer={
  reply:string;products:CommerceProduct[];picks?:Array<{productId:string;quantity:number}>;
  actions:Array<{type:string;title:string;notes?:string;pickupQuery?:string;destinationQuery?:string;createBooking?:boolean}>;
  agent:string;bookingId:null;bookingIds:string[];bookings:unknown[];model:string;needsClarification:boolean;catalogueAvailable:boolean;
- knowledge?:string;knowledgeNote?:string;plan?:MealPlan;
+ knowledge?:string;knowledgeNote?:string;plan?:MealPlan;recipe?:NoahRecipe;
+ basketIntent?:"add";basketItems?:Array<{productId:string;quantity:number}>;
  constraints:NoahConstraints;taskState:NoahTaskState;capabilities:NoahCapability[];research?:NoahResearchResult;
 };
 
@@ -270,9 +313,20 @@ export async function answerFromCatalogue(input:NoahInput,dependencies:NoahAnswe
  const locationReply=previousResearch&&coarseNoahArea(input.message);
  const area=coarseNoahArea(input.area)??coarseNoahArea(inlineArea)??(locationReply||undefined);
  const task=deriveNoahTaskState({...input,area,actorId:input.actor?.userId});
- const complete=<T extends {reply:string;needsClarification?:boolean;catalogueAvailable?:boolean}>(answer:T)=>({...answer,constraints:task.constraints,taskState:taskStateForAnswer(task,answer),capabilities:capabilitiesFor(input,answer.catalogueAvailable)});
+ const complete=<T extends {reply:string;needsClarification?:boolean;catalogueAvailable?:boolean;products?:CommerceProduct[];picks?:Array<{productId:string;quantity:number}>;plan?:MealPlan}>(answer:T)=>{
+  const wantsBasket=/(?:\b(?:add|put|place|pop)\b[\s\S]{0,300}\b(?:cart|basket)\b|\badd\s+(?:(?:all|those|these|the|recipe|remaining)\s+)*(?:ingredients|items)\b)/i.test(input.message)&&!/(?:do not|don't|don’t|never)\s+(?:add|put|place|pop)\b/i.test(input.message);
+  const store=answer.plan?.stores.length===1?answer.plan.stores[0]:undefined;
+  const picks=store?store.items.map(item=>({productId:item.productId,quantity:item.quantity})):answer.picks??[];
+  const ids=new Set(answer.products?.map(product=>product.id)??[]);
+  const basketItems=wantsBasket?picks.filter(pick=>ids.has(pick.productId)&&Number.isSafeInteger(pick.quantity)&&pick.quantity>=1&&pick.quantity<=20):[];
+  return {...answer,...(basketItems.length?{basketIntent:"add" as const,basketItems}:{}),constraints:task.constraints,taskState:taskStateForAnswer(task,answer),capabilities:capabilitiesFor(input,answer.catalogueAvailable)};
+ };
  if(input.signal?.aborted)return complete(emptyAnswer("This request was stopped. No action was submitted.","cancelled"));
- if(isNoahCancellation(input.message))return complete(emptyAnswer(task.unresolvedInputs[0]?.prompt??"The draft is cancelled. No placed order, ride or payment has been changed.","draft-cancellation",task.status==="waiting_input"));
+ if(isNoahCancellation(input.message)){
+  const answer=emptyAnswer(task.unresolvedInputs[0]?.prompt??"The draft is cancelled. No placed order, ride or payment has been changed.","draft-cancellation",task.status==="waiting_input");
+  const placed=task.unresolvedInputs.some(item=>item.key==="cancellation_target")?noahAppHandoff(input.message,input.actor?.role):null;
+  return complete({...answer,...(placed?{actions:placed.actions}:{})});
+ }
  const mealReference=task.unresolvedInputs.find(item=>item.key==="meal_reference");
  if(mealReference)return complete(emptyAnswer(mealReference.prompt,"task-clarification",true));
  const kind=matchesNoahResearchRequest(input.message)??(locationReply?previousResearch:null)??(LIVE_QUESTION.test(input.message)?"current":null);
@@ -285,5 +339,7 @@ export async function answerFromCatalogue(input:NoahInput,dependencies:NoahAnswe
  }
  const knowledge=noahAppKnowledge(input.message);
  if(knowledge)return complete({...emptyAnswer(knowledge,"app-knowledge"),knowledge,knowledgeNote:"From NOWWW’s service definitions; no live availability or transaction outcome is implied."});
+ const handoff=noahAppHandoff(input.message,input.actor?.role);
+ if(handoff)return complete({...emptyAnswer(handoff.reply,"app-handoff"),actions:handoff.actions});
  return complete(await catalogueAnswer({...input,history,area},task));
 }

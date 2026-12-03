@@ -13,6 +13,9 @@ import {
 } from "@/lib/onboarding-documents";
 import { ONBOARDING_BUCKET, StorageError, storageForCaller } from "@/lib/storage/onboarding-bucket";
 
+import { parseExpiryDate, isExpiringDriverDocumentKind } from "@/lib/document-expiry-contract";
+import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -45,8 +48,8 @@ async function _get(req: Request) {
     where: { userId: identity.userId },
     orderBy: { uploadedAt: "desc" },
     select: {
-      id: true, kind: true, contentType: true, sizeBytes: true,
-      originalName: true, uploadedAt: true, reviewedAt: true,
+      ...expiryDocumentSelect, contentType: true, sizeBytes: true,
+      originalName: true, reviewedAt: true,
     },
   });
 
@@ -71,6 +74,11 @@ async function _get(req: Request) {
        * named for what happened rather than for what we hope it means.
        */
       linkIssuedAt: uploaded?.reviewedAt ?? null,
+      declaredExpiryDate: uploaded?.declaredExpiryDate ?? null,
+      verifiedExpiryDate: uploaded?.verifiedExpiryDate ?? null,
+      expiryDecision: uploaded?.expiryDecision ?? null,
+      expiryReviewedAt: uploaded?.expiryReviewedAt ?? null,
+      expiryReviewVersion: uploaded?.expiryReviewVersion ?? 0,
     };
   });
 
@@ -78,8 +86,12 @@ async function _get(req: Request) {
     documents: rows.map((r) => ({
       id: r.id, kind: r.kind, contentType: r.contentType, sizeBytes: r.sizeBytes,
       originalName: r.originalName, uploadedAt: r.uploadedAt,
+      declaredExpiryDate: r.declaredExpiryDate, verifiedExpiryDate: r.verifiedExpiryDate,
+      expiryDecision: r.expiryDecision, expiryReviewedAt: r.expiryReviewedAt,
+      expiryReviewVersion: r.expiryReviewVersion,
     })),
     checklist,
+    documentExpiry: identity.role === "DRIVER" ? evaluateDriverDocumentExpiry(rows) : null,
     outstanding: checklist.filter((c) => c.required && !c.uploaded).map((c) => c.label),
     // Sent rather than hard-coded in the picker, so the file types a person is
     // offered cannot drift from the ones the server and the bucket accept.
@@ -118,7 +130,7 @@ async function _post(req: Request) {
 
   let body: {
     kind?: unknown; contentType?: unknown; sizeBytes?: unknown;
-    storagePath?: unknown; originalName?: unknown;
+    storagePath?: unknown; originalName?: unknown; declaredExpiryDate?: unknown;
   };
   try {
     body = await req.json();
@@ -146,6 +158,16 @@ async function _post(req: Request) {
     return jsonError(getErrorMessage(err, "That upload could not be recorded."), 400);
   }
 
+  let declaredExpiryDate: string | null;
+  try {
+    declaredExpiryDate = parseExpiryDate(body.declaredExpiryDate);
+    if (declaredExpiryDate && (identity.role !== "DRIVER" || !isExpiringDriverDocumentKind(checked.kind))) {
+      return jsonError("This document does not accept an expiry date.", 400);
+    }
+  } catch (error) {
+    return jsonError(getErrorMessage(error, "Invalid expiry date."), 400);
+  }
+
   const storagePath = `${checked.ownerId}/${checked.kind}/${checked.fileName}`;
 
   try {
@@ -158,32 +180,33 @@ async function _post(req: Request) {
     throw err;
   }
 
-  // Idempotent on the path: a client that retries the report after a timeout
-  // gets the same row rather than a second one for one object.
-  const existing = await prisma.onboardingDocument.findUnique({
-    where: { storagePath },
-    select: { id: true, userId: true, kind: true, uploadedAt: true },
-  });
-  if (existing) {
-    if (existing.userId !== identity.userId) {
-      return jsonError("That upload could not be matched to this application. Try uploading it again.", 409);
+  // Recording and explicit review serialize on the same driver row. Replaying
+  // a storage path never changes its declared date or an operator's decision.
+  const result = await prisma.$transaction(async (tx) => {
+    if (identity.role === "DRIVER") {
+      const locked = await tx.driver.updateMany({ where: { userId: identity.userId }, data: { userId: identity.userId } });
+      if (locked.count !== 1) return { error: "Finish your driver application before recording documents." };
     }
-    return jsonOk({ document: { id: existing.id, kind: existing.kind, uploadedAt: existing.uploadedAt }, recorded: "already" });
-  }
-
-  const document = await prisma.onboardingDocument.create({
-    data: {
-      userId: identity.userId,
-      kind: checked.kind,
-      storagePath,
-      contentType: checked.contentType,
-      sizeBytes: checked.sizeBytes,
-      originalName: displayName(body.originalName),
-    },
-    select: { id: true, kind: true, uploadedAt: true },
+    const existing = await tx.onboardingDocument.findUnique({
+      where: { storagePath }, select: { id: true, userId: true, kind: true, uploadedAt: true },
+    });
+    if (existing) {
+      if (existing.userId !== identity.userId) return { error: "That upload could not be matched to this application. Try uploading it again." };
+      return { document: { id: existing.id, kind: existing.kind, uploadedAt: existing.uploadedAt }, recorded: "already" };
+    }
+    const document = await tx.onboardingDocument.create({
+      data: {
+        userId: identity.userId, kind: checked.kind, storagePath,
+        contentType: checked.contentType, sizeBytes: checked.sizeBytes,
+        originalName: displayName(body.originalName),
+        declaredExpiryDate: declaredExpiryDate ? new Date(`${declaredExpiryDate}T00:00:00.000Z`) : null,
+      },
+      select: { id: true, kind: true, uploadedAt: true },
+    });
+    return { document, recorded: "new" };
   });
-
-  return jsonCreated({ document, recorded: "new" });
+  if (result.error) return jsonError(result.error, 409);
+  return result.recorded === "already" ? jsonOk(result) : jsonCreated(result);
 }
 
 export const GET = observed("/api/onboarding/documents", _get);

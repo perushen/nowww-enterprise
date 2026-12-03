@@ -4,10 +4,8 @@ import { after, before, test } from "node:test";
 
 // Intentionally fail, rather than silently skip, when the dedicated database
 // is absent. Never point this suite at a staging or production database.
-const databaseUrl = new URL(process.env.DATABASE_URL ?? "postgresql://localhost/missing");
-assert.equal(process.env.NOWWW_INTEGRATION_TEST, "1", "Dedicated integration database opt-in required");
-assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(databaseUrl.hostname), "Only a local disposable database is allowed");
-assert.equal(databaseUrl.pathname, "/nowww_ci", "Integration database must be named nowww_ci");
+import { assertIntegrationDatabaseTarget } from "../helpers/database-target";
+assertIntegrationDatabaseTarget();
 process.env.NOWWW_CONTROL_ROOM_ENABLED = "true";
 
 /**

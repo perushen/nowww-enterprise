@@ -35,9 +35,11 @@ export function webPushConfigured() {
  * No payload is sent — see lib/push/vapid.ts. The worker fetches the content
  * over the session it already holds.
  */
-export async function sendWebPush(endpoint: string): Promise<SendVerdict> {
+export async function sendWebPush(endpoint: string, expiresAt?: Date): Promise<SendVerdict> {
   if (!isAllowedPushEndpoint(endpoint)) return permanent("Unsupported web push provider");
   if (!vapidConfigured()) return permanent("Web push is not configured");
+  const ttl = remainingTtl(120, expiresAt);
+  if (ttl === null) return permanent("Job offer expired");
 
   let response: Response;
   try {
@@ -45,7 +47,7 @@ export async function sendWebPush(endpoint: string): Promise<SendVerdict> {
       method: "POST",
       redirect: "error",
       headers: {
-        TTL: "120",
+        TTL: String(ttl),
         Urgency: "high",
         Authorization: `vapid t=${vapidToken(endpoint)}, k=${vapidPublicKey()}`,
         "Content-Length": "0",
@@ -96,6 +98,13 @@ export function pushPolicyFor(type: string): { ttl: number; channelId: string } 
   return { ttl: 3600, channelId: "updates" };
 }
 
+/** A retry cannot give an offer a fresh lifetime at the push provider. */
+function remainingTtl(defaultTtl: number, expiresAt?: Date): number | null {
+  if (!expiresAt) return defaultTtl;
+  const remaining = Math.floor((expiresAt.getTime() - Date.now()) / 1000);
+  return Number.isFinite(remaining) && remaining > 0 ? Math.min(defaultTtl, remaining) : null;
+}
+
 /**
  * Send to an Expo device.
  *
@@ -107,9 +116,12 @@ export async function sendExpoPush(token: string, message: {
   body: string;
   type?: string;
   data?: Record<string, unknown>;
+  expiresAt?: Date;
 }): Promise<SendVerdict> {
   const policy = pushPolicyFor(message.type ?? "");
   if (!isExpoToken(token)) return permanent("Not an Expo push token");
+  const ttl = remainingTtl(policy.ttl, message.expiresAt);
+  if (ttl === null) return permanent("Job offer expired");
 
   // The provider and lock screen must never receive OTPs, names, addresses,
   // prices or arbitrary notification data. The signed-in app fetches details.
@@ -132,7 +144,7 @@ export async function sendExpoPush(token: string, message: {
         data: { type: "NOTIFICATION_UPDATE", href: "/notifications" },
         sound: "default",
         priority: "high",
-        ttl: policy.ttl,
+        ttl,
         // Android drops a notification whose channel the app never created, so
         // these names must match the channels registered in mobile/src/push.ts.
         channelId: policy.channelId,

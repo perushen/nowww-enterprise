@@ -28,7 +28,7 @@ const booking = {
 
 test("an open job shows where to collect, the area it goes to, how far and the pay, and nothing else", () => {
   const job = openJobForDriver(booking);
-  assert.deepEqual(Object.keys(job).sort(), ["createdAt", "dropoffArea", "earnCents", "id", "paymentStatus", "pickup", "store", "tripKm", "type"]);
+  assert.deepEqual(Object.keys(job).sort(), ["createdAt", "dropoffArea", "earnCents", "id", "parcel", "paymentStatus", "pickup", "store", "tripKm", "type"]);
   assert.equal(job.store, "FreshStop at Astron Umkomaas");
   assert.equal(job.pickup.address, "FreshStop at Astron, 117 Craigieburn Drive, Umkomaas", "a store's door is where the General goes");
   assert.equal(job.dropoffArea, "Umkomaas");
@@ -47,12 +47,12 @@ test("a ride's pickup is a person's location, so only its area is shown before a
   assert.equal(JSON.stringify(job).includes("Marine Drive"), false);
 });
 
-test("an accepted job gives the exact places and the customer's name and number, still no payment details", () => {
+test("an accepted job gives the exact places and customer name while contact stays in scoped chat", () => {
   const job = assignedJobForDriver({ ...booking, status: "ASSIGNED" });
   assert.equal(job.dropoff?.address, "12 Seaview Road, Umkomaas, KwaZulu-Natal, 4170");
-  assert.deepEqual(job.user, { name: "Thandi Customer", phone: "+27821234567" });
+  assert.deepEqual(job.user, { name: "Thandi Customer", phone: null });
   const text = JSON.stringify(job);
-  for (const secret of ["customer-user-id", "cs_secret", "pi_secret", "oz_ref", "908172", "736251", "Milk", "paystack"]) {
+  for (const secret of ["+27821234567", "customer-user-id", "cs_secret", "pi_secret", "oz_ref", "908172", "736251", "Milk", "paystack"]) {
     assert.equal(text.includes(secret), false, `an assignment carried ${secret}`);
   }
 });

@@ -1,0 +1,27 @@
+{
+  "baselineCommit": "d83a013ee21f0e2354f6c9cba1acfd394172a3a3",
+  "branch": "codex/noah-conversational-concierge",
+  "checks": {
+    "command": "npm run ci",
+    "unitTests": 1736,
+    "webTypecheck": "passed",
+    "nativeTypecheck": "passed",
+    "lint": "passed",
+    "nextProductionBuild": "passed",
+    "httpAcceptance": "24 controlled route scenarios included in unit suite",
+    "webRecipeCartBrowser": "8 groups passed on final local Next production build; actual UI and persisted cart, controlled responses",
+    "webConversationBrowser": "14 groups; controlled responses",
+    "webAccountRecoveryBrowser": "14 groups; controlled responses",
+    "nativeBrowser": "54 groups plus 2 real loopback HTTP error contracts; RN-web, controlled auth/providers"
+  },
+  "nativeProductionExport": {
+    "platform": "Android",
+    "artifact": "entry-74658eea49feea94811136c1ee2d1d81.hbc",
+    "bytes": 4223516,
+    "sha256": "cc74431df3f6bad663cac25be809e50ac0bf236c8e3c04869dd518316e86942f",
+    "scope": "Expo production JS/Hermes export; not signed binary or real-device execution"
+  },
+  "liveNewCandidateInference": "unverified",
+  "liveNewCandidateGoogleSearch": "unverified",
+  "productionPublication": "not performed"
+}

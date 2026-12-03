@@ -5,15 +5,19 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getMapboxToken } from "@/lib/mapbox";
 import { fareForDistance } from "@/lib/ride/tariffs";
-import { RIDE_PRODUCTS } from "@/lib/ride/products";
+import { RIDE_PRODUCTS, getRideProduct } from "@/lib/ride/products";
 import { haversineKm } from "@/lib/ride/geo";
 import { signQuote, verifyQuote } from "@/lib/agent-commerce";
 import { generateOtp } from "@/lib/otp";
 import { recordBookingEvent } from "@/lib/booking-events";
-import { ValidationError } from "@/lib/validate";
-export type Place = { address: string; lat: number; lng: number };
+import { optionalString, ValidationError } from "@/lib/validate";
+import { assertTransportServiceArea, withinTransportServiceArea } from "@/lib/service-area";
+import { validateParcelDetails, type ParcelDetails } from "@/lib/parcel";
+import { redactContactDetails } from "@/lib/chat";
+import { evaluateDriverDocumentExpiry, expiryDocumentSelect } from "@/lib/driver-document-expiry";
+export type Place = { address: string; lat: number; lng: number; instructions?: string };
 export type RoadRoute = { distanceKm: number; durationMin: number; geometry: { type: "LineString"; coordinates: [number,number][] } };
-export type TransportQuote = { kind: "transport"; id: string; userId: string; expiresAt: number; service: "RIDE" | "DELIVERY"; productId: string; pickup: Place; dropoff: Place; route: RoadRoute; totalCents: number; testMode: boolean; availableDrivers: number; fare?: ReturnType<typeof fareForDistance> };
+export type TransportQuote = { kind: "transport"; id: string; userId: string; expiresAt: number; service: "RIDE" | "DELIVERY"; productId: string; pickup: Place; dropoff: Place; route: RoadRoute; totalCents: number; testMode: boolean; availableDrivers: number; fare?: ReturnType<typeof fareForDistance>; parcel?:ParcelDetails };
 export function validPlace(value: unknown): value is Place {
   const p = value as Place | null;
   return !!p && typeof p.address === "string" && p.address.trim().length >= 3 && p.address.length <= 300 && typeof p.lat === "number" && Number.isFinite(p.lat) && Math.abs(p.lat)<=90 && typeof p.lng === "number" && Number.isFinite(p.lng) && Math.abs(p.lng)<=180;
@@ -45,19 +49,31 @@ export async function roadRoute(pickup: Place, dropoff: Place): Promise<RoadRout
 export function transportFare(route: RoadRoute, productId: string, service: "RIDE" | "DELIVERY" = "RIDE") {
   return fareForDistance(route.distanceKm, productId, service).totalCents;
 }
-export async function nearbyDrivers(pickup: Place, productId?: string) {
-  const drivers=await prisma.driver.findMany({where:{approvalStatus:"APPROVED",status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-pilotConfig().locationFreshnessSeconds*1000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true}});
-  return drivers.filter(d=>freshLocation(d) && nearPickup(d,pickup));
+export async function nearbyDrivers(pickup: Place, productId?: string, testMode?:boolean) {
+  const drivers=await prisma.driver.findMany({where:{approvalStatus:"APPROVED",status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-pilotConfig().locationFreshnessSeconds*1000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true,user:{select:{documents:{select:expiryDocumentSelect}}}}});
+  return drivers.filter(d=>evaluateDriverDocumentExpiry(d.user.documents).canReceiveNewJobs && freshLocation(d) && nearPickup(d,pickup) && (testMode===undefined||withinTransportServiceArea({lat:d.currentLat,lng:d.currentLng},testMode))).map(d=>({id:d.id,currentLat:d.currentLat,currentLng:d.currentLng,locationUpdatedAt:d.locationUpdatedAt,locationAccuracy:d.locationAccuracy}));
 }
-export async function prepareTransport(userId:string, body:{pickup?:unknown;dropoff?:unknown;service?:unknown;productId?:unknown}):Promise<TransportQuote> {
+export async function prepareTransport(userId:string, body:{pickup?:unknown;dropoff?:unknown;service?:unknown;productId?:unknown;pickupInstructions?:unknown;dropoffInstructions?:unknown;parcel?:unknown}):Promise<TransportQuote> {
   if (!validPlace(body.pickup)||!validPlace(body.dropoff)) throw new ValidationError("Choose pickup and destination from the address suggestions.");
   if (!["RIDE","DELIVERY"].includes(String(body.service))) throw new ValidationError("Choose a ride or parcel delivery.");
   const service=body.service as "RIDE"|"DELIVERY";
+  const parcel=service==="DELIVERY"?validateParcelDetails(body.parcel):undefined;
+  if(service==="RIDE"&&body.parcel!==undefined)throw new ValidationError("Parcel details are only valid for parcel delivery.");
+  // Copy only the authorized place fields. Directions form part of the signed
+  // review and immutable booking locations, not an unsigned checkout override.
+  const pickupInstructions=parcel?.pickupInstructions??optionalString(body,"pickupInstructions",{max:500,label:"Pickup directions"});
+  const dropoffInstructions=parcel?.dropoffInstructions??optionalString(body,"dropoffInstructions",{max:500,label:"Destination directions"});
+  if([pickupInstructions,dropoffInstructions].some(text=>text&&redactContactDetails(text).redacted))throw new ValidationError("Directions cannot contain private contact details. Use secure chat or the consented parcel contact fields.");
+  if(parcel&&[body.pickup.address,body.dropoff.address].some(address=>redactContactDetails(address).redacted))throw new ValidationError("Parcel addresses cannot include contact details. Use the optional contact fields with consent.");
+  const pickup:Place={address:body.pickup.address.trim(),lat:body.pickup.lat,lng:body.pickup.lng,...(pickupInstructions?{instructions:pickupInstructions}:{})};
+  const dropoff:Place={address:body.dropoff.address.trim(),lat:body.dropoff.lat,lng:body.dropoff.lng,...(dropoffInstructions?{instructions:dropoffInstructions}:{})};
   const productId=service==="DELIVERY"?"go":String(body.productId||"go");
+  if (!getRideProduct(productId)) throw new ValidationError("Choose an available vehicle category.");
   const testMode=testTransportMode();
-  const route=await roadRoute(body.pickup,body.dropoff);
-  const drivers=await nearbyDrivers(body.pickup,service==="RIDE"?productId:undefined);
-  return {kind:"transport",id:randomUUID(),userId,expiresAt:Date.now()+600000,service,productId,pickup:body.pickup,dropoff:body.dropoff,route,totalCents:transportFare(route,productId,service),fare:fareForDistance(route.distanceKm,productId,service),testMode,availableDrivers:drivers.length};
+  assertTransportServiceArea({pickup,dropoff,testMode});
+  const route=await roadRoute(pickup,dropoff);
+  const drivers=await nearbyDrivers(pickup,service==="RIDE"?productId:undefined,testMode);
+  return {kind:"transport",id:randomUUID(),userId,expiresAt:Date.now()+600000,service,productId,pickup,dropoff,route,totalCents:transportFare(route,productId,service),fare:fareForDistance(route.distanceKm,productId,service),testMode,availableDrivers:drivers.length,...(parcel?{parcel}:{})};
 }
 export type FareOption = { productId: string; totalCents: number };
 
@@ -93,20 +109,33 @@ export function fareOptions(distanceKm: number, service: "RIDE" | "DELIVERY"): F
 export const signTransport=(quote:TransportQuote)=>signQuote(quote as never);
 export function verifyTransport(token:unknown,userId:string) {
   const quote=verifyQuote(token,userId) as unknown as TransportQuote;
-  if (quote.kind!=="transport"||!["RIDE","DELIVERY"].includes(quote.service)||!validPlace(quote.pickup)||!validPlace(quote.dropoff)) throw new Error("Invalid transport quote");
+  if (quote.kind!=="transport"||!["RIDE","DELIVERY"].includes(quote.service)||!validPlace(quote.pickup)||!validPlace(quote.dropoff)) throw new ValidationError("Invalid transport quote");
+  if(quote.service==="DELIVERY")validateParcelDetails(quote.parcel);
   return quote;
 }
 export async function confirmTransport(quote:TransportQuote) {
-  if (quote.testMode!==testTransportMode()) throw new Error("Payment mode changed. Request a new quote.");
+  if (quote.testMode!==testTransportMode()) throw new ValidationError("Payment mode changed. Request a new quote.");
+  if(quote.service==="DELIVERY")validateParcelDetails(quote.parcel);
+  assertTransportServiceArea({pickup:quote.pickup,dropoff:quote.dropoff,testMode:quote.testMode});
   const id="trip_"+quote.id;
   const existing=await prisma.booking.findUnique({where:{id}});
-  if(existing){if(existing.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(existing.status))throw new Error("Order closed");return existing;}
-  if (!(await nearbyDrivers(quote.pickup,quote.service==="RIDE"?quote.productId:undefined)).length) throw new Error("No nearby General is available. No request has been created.");
-  const created=await prisma.booking.upsert({where:{id},update:{},create:{
-    id,userId:quote.userId,type:quote.service,total:quote.totalCents/100,totalCents:quote.totalCents,currency:"zar",pickup:quote.pickup,dropoff:quote.dropoff,fulfillment:"delivery",dispatchReady:true,otpCode:generateOtp(6),pickupCode:quote.service==="DELIVERY"?generateOtp(6):null,
-    aiAgentLog:{source:"transport",productId:quote.productId,fare:quote.fare||null,route:quote.route,totalCents:quote.totalCents,transportCents:quote.totalCents,testMode:quote.testMode,approvedAt:new Date().toISOString()},
+  if(existing){if(existing.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(existing.status))throw new ValidationError("Order closed");return existing;}
+  if (!(await nearbyDrivers(quote.pickup,quote.service==="RIDE"?quote.productId:undefined,quote.testMode)).length) throw new ValidationError("No nearby General is available. No request has been created.");
+  return prisma.$transaction(async tx=>{
+  // A deterministic quote ID alone does not make Prisma's emulated upsert
+  // concurrent-safe. Lock this booking key before its first row exists.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`;
+  const prior=await tx.booking.findUnique({where:{id}});
+  if(prior){if(prior.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(prior.status))throw new ValidationError("Order closed");return prior;}
+  const otpCode=generateOtp(6);
+  let pickupCode:string|null=null;
+  if(quote.service==="DELIVERY"){do{pickupCode=generateOtp(6);}while(pickupCode===otpCode);}
+  const created=await tx.booking.create({data:{
+    id,userId:quote.userId,type:quote.service,total:quote.totalCents/100,totalCents:quote.totalCents,currency:"zar",pickup:quote.pickup,dropoff:quote.dropoff,fulfillment:"delivery",dispatchReady:true,otpCode,pickupCode,
+    aiAgentLog:{source:"transport",productId:quote.productId,fare:quote.fare||null,route:quote.route,totalCents:quote.totalCents,transportCents:quote.totalCents,testMode:quote.testMode,approvedAt:new Date().toISOString(),...(quote.parcel?{parcel:quote.parcel}:{})},
   }});
-  await recordBookingEvent({bookingId:id,event:"CREATED",actorType:"CUSTOMER",actorId:quote.userId,nextState:"PENDING",metadata:{source:"transport",service:quote.service,productId:quote.productId,totalCents:quote.totalCents}});
+  await recordBookingEvent({bookingId:id,event:"CREATED",actorType:"CUSTOMER",actorId:quote.userId,nextState:"PENDING",metadata:{source:"transport",service:quote.service,productId:quote.productId,totalCents:quote.totalCents}},tx);
   return created;
+  });
 }
 

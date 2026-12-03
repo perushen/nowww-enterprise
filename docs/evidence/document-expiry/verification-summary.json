@@ -1,0 +1,85 @@
+{
+  "recordedAt": "2026-10-19T00:00:11.974207+00:00",
+  "sourceBase": "08a5e8f660ceb4c960915299dd600f5c36eeeedd",
+  "candidate": "Integration commit contains this source manifest and report",
+  "buildId": "n75PClLzyMyJRTplXBo6I",
+  "applicationFiles": 545,
+  "applicationManifestVerified": true,
+  "unit": {
+    "tests": 1828,
+    "pass": 1828,
+    "fail": 0,
+    "skipped": 0,
+    "log": "unit-release-final.log",
+    "sha256": "5dd20d485fa0b0dfdc38ef3e6491d732f6f1ae2ec7c80cddbf6cab1720764e48"
+  },
+  "postgresIntegration": {
+    "tests": 131,
+    "pass": 131,
+    "fail": 0,
+    "skipped": 0,
+    "log": "integration-release.log",
+    "sha256": "7b5a00ef1a3561ab84f05cc27f68894ccff0bf0fc76f81b557d6494a393d83c6"
+  },
+  "legacyDatabaseAssertions": 217,
+  "schemaMigrations": 38,
+  "publicTables": 39,
+  "upgrade": {
+    "from": 36,
+    "to": 38,
+    "checks": 3
+  },
+  "backupRestoreChecks": 4,
+  "webControlledBrowserGroups": 132,
+  "nativeComponentBrowserGroups": 26,
+  "actualNextPrismaDiscoveryGroups": 2,
+  "newBrowserScope": {
+    "expiry": 22,
+    "operationsAccount": 10,
+    "protectedAuthenticatedRouteVerified": false,
+    "protectedAdminHttpStatus": 503,
+    "compiledNextClientDocumentTransport": "intercepted prerendered HTML; real built assets/router"
+  },
+  "checks": {
+    "build": {
+      "log": "build-release.log",
+      "sha256": "282f0e45f7d81e9782f14162828828fa54975b3176e901fdfbb9d2449ff8e72d"
+    },
+    "webTypes": {
+      "log": "typecheck-release.log",
+      "sha256": "853322d50ae596bedf04e8ba0b26362adf86916e7a3d6b7c7f78a99bcab55bcb"
+    },
+    "mobileTypes": {
+      "log": "mobile-types-release.log",
+      "sha256": "5120a4b6dfd738a667acc1eb077da252e081dd284469638110157846713250dc"
+    },
+    "lint": {
+      "log": "lint-release.log",
+      "sha256": "1d3a2aa01d73746657c35b4cbd41c754c4d59c46d5246cd13d3351bec2e17cc8"
+    }
+  },
+  "scope": "Loopback fixtures only. No hosted role-account, real provider/payment, physical device or operational demonstration. Shared100 browser regressions used the prior build with unchanged covered UI; final32 groups cover the later operations fix and compiled approval client.",
+  "currentHeadRemoteCI": "Pending at source packaging; consult PR52 exact head checks.",
+  "productionPublished": false,
+  "hostedDatabaseMigrated": false,
+  "environmentDraftSaved": true,
+  "environmentDraftRequiresPublish": true,
+  "failuresCorrected": [
+    "Unit mocks adapted to selected expiry projections; privacy/eager-fetch assertions retained.",
+    "Expired declarations could be hidden by unreviewed replacement; canonical selection fixed.",
+    "Targeted review could miss drivers beyond bounded approvals queue; exact driverId query added.",
+    "Pilot driver HTTP fixture lacked new documentExpiry contract; explicit unknown/compatibility fixture added.",
+    "Expiry report completeness still compared14 while actual22 assertions passed; exact22 predicate fixed and rerun.",
+    "Operations report retained prior-owner responses/revoked data; scoped remount, abort and authorization cleanup fixed.",
+    "Existing document table lacked database browser-role boundary; additive migration38 and restricted-role acceptance added.",
+    "Old exact review-link unit expectation corrected to query-targeted href; assertion preserved."
+  ],
+  "remainingGates": [
+    "Protected worker-secret alignment and observed cadence",
+    "Hosted isolated candidate identities/storage/database role and provider integrations",
+    "Approved service/document policy, inventory and staffed participants",
+    "Real Android weak-network/GPS/chat/push and latency acceptance",
+    "Paystack approval and authorized webhook/refund/payout demonstration",
+    "Broader Noah voice/actions and executed parcel returns remain separately incomplete"
+  ]
+}
