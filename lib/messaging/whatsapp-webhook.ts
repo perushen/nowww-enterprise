@@ -34,14 +34,21 @@ export async function acceptWhatsAppWebhook(request: Request, requestId: string,
   if (messages.length && !whatsappConfigured()) {
     return Response.json({ error: "Reply channel not configured" }, { status: 503 });
   }
+  let inserted: number;
   try {
-    await enqueueWhatsAppMessages(messages);
+    ({ inserted } = await enqueueWhatsAppMessages(messages));
   } catch {
     logEvent("error", "whatsapp_queue", { requestId, route: ROUTE, outcome: "inbox_unavailable" });
     // Meta still owns redelivery: nothing was acknowledged and no turn ran.
     return Response.json({ error: "Message storage unavailable" }, { status: 503 });
   }
-  await recordWebhookReceipt("whatsapp", "inbound");
+  // The legacy receipt proves a routed signed delivery, including status
+  // callbacks. A separate receipt proves newly stored customer work only.
+  // Neither confirms a reply reached a handset.
+  await Promise.all([
+    recordWebhookReceipt("whatsapp", "delivery"),
+    ...(inserted > 0 ? [recordWebhookReceipt("whatsapp:customer-inbound", "stored")] : []),
+  ]);
   if (messages.length) schedule(async () => {
     try { await flushWhatsAppInbox(); } catch {
       logEvent("error", "whatsapp_queue", { requestId, route: ROUTE, outcome: "worker_failed" });
