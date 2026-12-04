@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { prisma } from "../lib/prisma";
+assert.equal(process.env.DATABASE_URL,"postgresql://postgres@127.0.0.1:59443/nowww_noah_handoff");
+assert.equal(process.env.ENTERPRISE_DEMO,"true");
+assert.equal(process.env.VERCEL_ENV,undefined);
+assert.equal(process.env.NOWWW_LIVE_TRANSPORT??"false","false");
+assert.equal(process.env.PAYSTACK_LIVE_ENABLED??"false","false");
+assert.equal(process.env.PAYSTACK_SECRET_KEY,"sk_test_fixture_only");
+assert.equal(await prisma.user.count(),0,"Use a fresh disposable database");
+assert.equal(await prisma.booking.count(),0,"Use a fresh disposable database");
+const base="http://127.0.0.1:36843";
+const vendorId="vendor_freshstop_umkomaas";
+const pickup={address:"Synthetic shop",lat:-30.2061,lng:30.7951};
+const drop={address:"Synthetic delivery",lat:-30.2131,lng:30.8042};
+const message="I need takeaway for four from FreshStop, under R200 delivered, drinks optional.";
+async function req(path:string,data:object,actor?:string){
+ const response=await fetch(base+path,{method:"POST",headers:{"content-type":"application/json",...(actor?{"x-nowww-user-id":actor}:{})},body:JSON.stringify(data),signal:AbortSignal.timeout(90000)});
+ return {status:response.status,body:await response.json()};
+}
+try{
+ await prisma.user.createMany({data:[
+  {id:"synthetic-noah-buyer",email:"synthetic-buyer@example.invalid",phone:"+27000008201",name:"Synthetic customer",role:"USER"},
+  {id:"synthetic-noah-other",email:"synthetic-other@example.invalid",phone:"+27000008202",name:"Synthetic other",role:"USER"},
+  {id:"synthetic-noah-store",email:"synthetic-shop@example.invalid",phone:"+27000008203",name:"Synthetic merchant",role:"VENDOR",address:pickup},
+  {id:"synthetic-noah-general",email:"synthetic-general@example.invalid",phone:"+27000008204",name:"Synthetic general",role:"DRIVER"},
+ ]});
+ await prisma.vendor.create({data:{id:vendorId,userId:"synthetic-noah-store",businessName:"Synthetic FreshStop",services:["GROCERY"],approvalStatus:"APPROVED",pickupVerified:true}});
+ await prisma.driver.create({data:{userId:"synthetic-noah-general",vehicle:"Synthetic vehicle",approvalStatus:"APPROVED",status:"ONLINE",currentLat:pickup.lat,currentLng:pickup.lng,locationAccuracy:9,locationUpdatedAt:new Date()}});
+ const combo=await prisma.product.create({data:{vendorId,name:"Full Chicken Combo with Chips and Rolls",price:99.99,category:"Grocery",available:true,priceConfirmed:true,servedHot:true}});
+ const drink=await prisma.product.create({data:{vendorId,name:"Coca-Cola Zero 2 L",price:29,category:"Grocery",available:true,priceConfirmed:true}});
+ await prisma.$executeRaw`UPDATE "Product" SET "stockRemaining"=5 WHERE id IN (${combo.id}, ${drink.id})`;
+ await prisma.$executeRaw`UPDATE "Product" SET "stockRemaining"=0 WHERE id=${combo.id}`;
+ const missing=await req("/api/agent/order",{message});assert.equal(missing.status,200);
+ assert.deepEqual(missing.body.plan.stores,[]);assert.equal(missing.body.plan.missing[0].optional,false);
+ await prisma.$executeRaw`UPDATE "Product" SET "stockRemaining"=5 WHERE id=${combo.id}`;
+ const first=await req("/api/agent/order",{message});assert.equal(first.status,200);
+ assert.equal(first.body.plan.people,4);assert.equal(first.body.plan.takeaway.drinkChoices.length,1);
+ const revised=await req("/api/agent/order",{message:"Skip drinks",history:[{role:"user",content:message}]});
+ assert.equal(revised.status,200);assert.equal(revised.body.plan.people,4);
+ assert.equal(revised.body.plan.takeaway.budgetCents,20000);assert.deepEqual(revised.body.plan.takeaway.drinkChoices,[]);
+ const items=revised.body.plan.stores[0].items.map((i:{productId:string;quantity:number})=>({productId:i.productId,quantity:i.quantity}));
+ assert.deepEqual(items,[{productId:combo.id,quantity:1}]);
+ assert.equal(await prisma.booking.count(),0);
+ const quote=await req("/api/agent/quote",{items,fulfillment:"delivery",destination:drop},"synthetic-noah-buyer");
+ assert.equal(quote.status,200,JSON.stringify(quote.body));assert.equal(quote.body.quote.items[0].unitCents,9999);
+ assert.equal(quote.body.quote.deliveryCents,3500);assert.equal(quote.body.quote.totalCents,13499);assert.equal(quote.body.quote.testMode,true);
+ assert.equal(await prisma.booking.count(),0);
+ const wrong=await req("/api/agent/confirm",{token:quote.body.token,confirmed:true},"synthetic-noah-other");
+ assert.ok(wrong.status>=400);assert.equal(await prisma.booking.count(),0);
+ const notConfirmed=await req("/api/agent/confirm",{token:quote.body.token,confirmed:false},"synthetic-noah-buyer");
+ assert.ok(notConfirmed.status>=400);assert.equal(await prisma.booking.count(),0);
+ await prisma.product.update({where:{id:combo.id},data:{price:104.99}});
+ const stale=await req("/api/agent/confirm",{token:quote.body.token,confirmed:true},"synthetic-noah-buyer");assert.ok(stale.status>=400);assert.equal(await prisma.booking.count(),0);
+ await prisma.product.update({where:{id:combo.id},data:{price:99.99}});
+ const renewed=await req("/api/agent/quote",{items,fulfillment:"delivery",destination:drop},"synthetic-noah-buyer");assert.equal(renewed.status,200);
+ const confirmed=await req("/api/agent/confirm",{token:renewed.body.token,confirmed:true},"synthetic-noah-buyer");
+ assert.equal(confirmed.status,200,JSON.stringify(confirmed.body));
+ const retry=await req("/api/agent/confirm",{token:renewed.body.token,confirmed:true},"synthetic-noah-buyer");
+ assert.equal(retry.status,200);assert.equal(retry.body.bookingId,confirmed.body.bookingId);
+ assert.equal(await prisma.booking.count(),1);
+ assert.equal(await prisma.orderLine.count(),1);assert.equal(await prisma.paymentEvent.count(),0);
+ const order=await prisma.booking.findFirstOrThrow();assert.equal(order.totalCents,13499);assert.equal(order.dispatchReady,false);
+ console.log("PASS: actual local web API and migrated PostgreSQL; Noah revision held headcount and budget; R99.99 + R35.00 = R134.99 via synthetic routing; quote created no order; wrong account, no consent and stale price refused; explicit approval persisted one order and one line on retry; zero payment events or dispatch");
+} finally {await prisma.$disconnect()}

@@ -65,3 +65,29 @@ Sampled timestamped player frames from the exact page 4 video (visual evidence, 
 3. **Commerce, dispatch and QA:** use authoritative quotes and existing identities. Prove revisions, stock loss and stale quotes cannot bypass review. Then verify the merchant, General, Ops and receipt against the same test order.
 
 The editable FreshStop takeaway brief is the first web slice on the QA branch. It separates the meal from optional drinks and burgers, preserves headcount across supported edits, withholds unverified items, and quotes delivery later. Full hybrid retrieval, two-pane design, image curation and hosted checkout proof are not shipped yet.
+
+
+### FreshStop handoff: isolated acceptance check
+
+Verified against web source `e229d0e9430b29dde490103635997bd4d1b213f3` on 4 December 2026 (SAST): actual local HTTP routes and an empty disposable PostgreSQL database with the 43 repository migrations. This is synthetic QA, not a merchant order or a statement of production stock or pricing.
+
+- A zero-stock chicken combo disappeared from orderable results and the missing main remained visible.
+- Removing optional drinks kept the brief at four people with a R200 delivered budget. The checkout quote used the server catalogue, not browser prices.
+- The synthetic R99.99 combo and a 3.538 km routing fixture yielded R35.00 delivery and a R134.99 signed quote. Actual delivery is route-priced; R35.00 is not a flat live fee.
+- The quote created no order. Wrong account, missing explicit approval and a changed shelf price were refused. Retrying an approved current quote produced one booking, one order line, no payment event and no eligible dispatch.
+
+To repeat, use a fresh **local-only** PostgreSQL database named `nowww_noah_handoff` on loopback port 59443, with schema migrated by `npx prisma migrate deploy`. Run Next in development on loopback port 36843 with these synthetic-only settings (do not use a production dotenv file):
+
+```sh
+export DATABASE_URL='postgresql://postgres@127.0.0.1:59443/nowww_noah_handoff'
+export ENTERPRISE_DEMO=true ADMIN_REQUIRE_AUTH=false NODE_ENV=development
+export NOWWW_PILOT_MERCHANT_SCOPE=all NOWWW_LIVE_TRANSPORT=false NOWWW_ALLOW_EXTERNAL_AI=false NOAH_PUBLIC_RESEARCH_ENABLED=false
+export PAYMENT_PROVIDER=paystack PAYSTACK_LIVE_ENABLED=false PAYSTACK_SECRET_KEY=sk_test_fixture_only
+export NOAH_QUOTE_SECRET='synthetic-only-freshstop-handoff-test-not-a-credential'
+export NEXT_PUBLIC_MAPBOX_TOKEN=pk.synthetic_no_network NEXT_PUBLIC_APP_URL=http://127.0.0.1:36843
+NODE_OPTIONS="--import=$PWD/scripts/noah-freshstop-routing-fixture.mjs" npx next dev --webpack --hostname 127.0.0.1 --port 36843
+# In another terminal with the same synthetic environment:
+node --import tsx scripts/verify-noah-freshstop-handoff.mts
+```
+
+The fixture serves Mapbox-shaped responses from memory and blocks outbound fetches. The verifier refuses hosted execution, non-test payment settings, a non-loopback database and a database with existing users or bookings. Do not reuse its synthetic inventory in hosted or production environments; this check does not validate a live delivery price, real payment, or staffed fulfilment.
