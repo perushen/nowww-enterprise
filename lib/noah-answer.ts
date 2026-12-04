@@ -3,7 +3,7 @@ import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
 import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList, type MealPlan } from "@/lib/meal-plans";
 import { productConstraintIssue } from "@/lib/product-evidence";
 import { recipeNames } from "@/lib/recipes";
-import { keywordMatches } from "@/lib/noah-search";
+import { conciergeExactLookupRequested, conciergeShortlist } from "@/lib/noah-search";
 import { parseRideIntent } from "@/lib/ride/intent";
 import { budgetIssue, fitsNoahBudget, MEAT_WORDS, noahConstraintsFromTurns, sameMerchant, withoutConstraintClauses, type NoahConstraints } from "@/lib/noah-constraints";
 import { freshStopListClarification, resolvedShoppingMessage, signatureMealTurn, signaturePlanGreeting } from "@/lib/noah-signature";
@@ -139,7 +139,8 @@ async function catalogueAnswer(input: {
     // A shopping list -- "2L milk, a dozen eggs, bread and 1kg mince" -- is
     // matched line by line, so each thing asked for is either found or named
     // as missing, rather than the whole sentence scored against every product.
-    const list = readShoppingList(withoutConstraintClauses(resolvedShoppingMessage(message, history)).replace(LIST_TOWN_CLAUSE, ""));
+    const exactLookup = conciergeExactLookupRequested(message);
+    const list = exactLookup ? null : readShoppingList(withoutConstraintClauses(resolvedShoppingMessage(message, history)).replace(LIST_TOWN_CLAUSE, ""));
     if (list) {
       const plan = buildListPlan(list, catalogue, constraints);
       plan.notes.push(...route.notes);
@@ -165,8 +166,8 @@ async function catalogueAnswer(input: {
     // rows. Anything less than a usable answer falls through to keyword search
     // below rather than showing the customer an apology.
     // Stored requirements also constrain model suggestions. Private profile data is never sent to the model.
-    const reasoningCatalogue = constraints.invalidBudget ? [] : catalogue.filter(product => !productConstraintIssue(product, constraints) && (!constraints.budget || fitsNoahBudget(product.priceCents, constraints.budget)));
-    const reasoned = await proposeFromCatalogue(message, history, reasoningCatalogue, area,{capabilities:capabilitiesFor(input,true),task,signal:input.signal});
+    const reasoningCatalogue = constraints.invalidBudget ? [] : catalogue.filter(product => product.priceConfirmed && !product.proposalOnly && !productConstraintIssue(product, constraints) && (!constraints.budget || fitsNoahBudget(product.priceCents, constraints.budget)));
+    const reasoned = exactLookup ? null : await proposeFromCatalogue(message, history, reasoningCatalogue, area,{capabilities:capabilitiesFor(input,true),task,signal:input.signal});
     // A knowledge answer with no products is still an answer: a recipe, a
     // plan or a joke must not fall through to keyword search and come back as
     // "I couldn't find a matching product".
@@ -225,21 +226,18 @@ async function catalogueAnswer(input: {
 
     // A ride or a parcel is searched for on its own words: after "bobotie for
     // 6", "a ride to the airport" was answered with mince and chutney.
-    const searched = actions.length ? message : context;
-    // Whole words: "weather" contains "eat", and was answered with groceries.
-    const food = /\b(dinner|meals?|food|groceries|grocery|eat|eating|vegetables?|braai|hungry|starving|lunch|breakfast)\b/i.test(searched);
+    const searched = actions.length || exactLookup ? message : context;
     const pool = constraints.merchant ? catalogue.filter(product =>
       (constraints.merchant!.scope === "meat" && !MEAT_WORDS.test(product.name)) ||
       sameMerchant(product.merchant, constraints.merchant!.name)) : catalogue;
-    let matches = keywordMatches(searched, pool);
-    let alternative = false;
-    if (!matches.length && food) { matches = pool.filter(p => /groc|food/i.test(p.category)); alternative = true; }
+    const shortlist = conciergeShortlist(withoutConstraintClauses(searched).replace(LIST_TOWN_CLAUSE, ""), pool);
+    const matches = shortlist.matches;
     const constrained = /allerg|gluten.free|vegan|vegetarian|halal|kosher|nut.free/i.test(context) || Boolean(constraints.dietary);
     const products = constraints.invalidBudget ? [] : matches.filter(p => !productConstraintIssue(p, constraints) &&
       (!constrained || Boolean(constraints.dietary)) &&
       (!constraints.budget || fitsNoahBudget(p.priceCents, constraints.budget))).slice(0,6);
     let reply = products.length
-      ? (alternative ? "I don’t have an exact match, but these grocery options are listed." : "I found these catalogue options.") + (channel === "whatsapp"
+      ? (shortlist.related ? "These are related catalogue options, not exact matches. Choose one only if it suits you." : "I found these catalogue matches.") + (channel === "whatsapp"
         ? " Open the link to choose quantities, pick delivery or collection, and see the total before you pay."
         : " Add items to your basket, adjust quantities, then review the total. This checkout is for delivery or collection; check collection arrangements with the merchant.")
       : constrained ? "I couldn’t find matching products with current evidence for these dietary requirements. I haven’t certified or substituted an alternative."

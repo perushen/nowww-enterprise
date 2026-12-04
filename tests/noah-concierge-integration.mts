@@ -89,3 +89,31 @@ test("declining transport keeps the curry plan without a new ride draft", async 
   assert.ok(!corrected.actions.some(action => action.type === "RIDE"));
   assert.ok(!corrected.taskState.draftActions.some(action => action.kind === "ride"));
 });
+
+test("HTTP picks only the requested pack or verified, separately labelled alternatives", async () => {
+  const prior=process.env.NOWWW_PILOT_MERCHANT_SCOPE;
+  process.env.NOWWW_PILOT_MERCHANT_SCOPE="all";
+  const globalPrisma=(globalThis as typeof globalThis & { prisma: {product:{findMany:()=>Promise<unknown[]>}} }).prisma;
+  const original=globalPrisma.product.findMany;
+  const item=(id:string,name:string,priceConfirmed=true)=>({id,name,price:29,category:"Grocery",vendorId:"vendor_freshstop_umkomaas",priceConfirmed,
+    vendor:{id:"vendor_freshstop_umkomaas",businessName:"FreshStop Umkomaas",services:["GROCERY"],proposalOnly:false}});
+  globalPrisma.product.findMany=async()=>[
+    item("coke-zero-2l","Coca-Cola Zero 2000 mL"),
+    item("coke-zero-small","Coke Zero 500 mL"),
+    item("unconfirmed-fanta","Fanta 2 L",false),
+  ];
+  try {
+    const exact=await (await POST(request({message:"Find Coke Zero 2 L"}))).json();
+    assert.deepEqual(exact.products.map((p:{id:string})=>p.id),["coke-zero-2l"]);
+    assert.equal(exact.bookingId,null);
+    const missing=await (await POST(request({message:"Find Coke Zero 750 mL"}))).json();
+    assert.deepEqual(missing.products,[]);
+    const related=await (await POST(request({message:"Cold drinks"}))).json();
+    assert.deepEqual(related.products.map((p:{id:string})=>p.id),["coke-zero-2l","coke-zero-small"]);
+    assert.match(related.reply,/related catalogue options, not exact matches/);
+    assert.equal(related.bookingId,null);
+  } finally {
+    globalPrisma.product.findMany=original;
+    process.env.NOWWW_PILOT_MERCHANT_SCOPE=prior;
+  }
+});
