@@ -136,3 +136,21 @@ The gated cash-quote path now reserves stock in the same transaction that create
 Verified with 35 cash core test groups on a fresh disposable PostgreSQL database. Two signed-in fixture customers quoted the last counted unit, only one confirmation won, and a retry did not duplicate it. Pre-prep cancellation made the unit available to the other shopper; cancellation after preparation did not restore stock. A pickup retry did not consume twice. No real money, deployment or live change.
 
 This covers the new cash quote-to-confirm lane, not cross-rail reservations or card checkout. Holds never reopen on an age timer: an operator must verify a safe closure. Add monitored expiry/recovery handling before broadening intake, and prove the lifecycle on a separate writable hosted rehearsal before enabling any live route.
+
+
+### Google Cloud / Vertex: exact + semantic retrieval evaluation
+
+**What exists already:** Noah's generation uses the Google Gen AI SDK with the Vertex API and a server-side project/location. The existing client supports Vercel OIDC → Google Workload Identity Federation, so the preferred deployment uses short-lived credentials rather than a new service-account key. That code is not evidence that a particular hosted deployment is authenticated or making paid model calls. This change does not move NOWWW's web or database onto Google Cloud.
+
+**New:** a server-side retrieval prototype plus a reproducible synthetic comparison. Treat lexical and vector candidates as separate evidence, fuse rankings only for discovery, and bypass embeddings for explicit SKU/pack lookups. Only candidates in the caller's allowed outlet and product set can appear; confirmed price, counted stock, budget and caller-supplied dietary approvals remain hard gates. Indexed products are fingerprinted against current catalogue text. Stale, ambiguous or malformed index rows are discarded; timeout/failure falls back to lexical. Vectors never carry price, availability or authorization. There is no new customer endpoint or production model flag.
+
+```sh
+node --import tsx --test tests/noah-vertex-hybrid.mts
+node --import tsx scripts/evaluate-noah-hybrid.mts
+```
+
+4 December 2026: all seven tests passed, including no substitution after an exact pack miss, hard-filter enforcement, provider timeout, and the guarded Vertex SDK request shape. In seven deliberately synthetic fixture scenarios, the lexical lane found 1/6 expected top-three results and the hybrid lane 6/6, with zero exact-query failures or hard-filter errors. The hand-authored vectors were designed to exercise the ranking logic. This is **not** a real Vertex quality, latency or cost benchmark.
+
+**Next approved evaluation:** use an authorized non-production GCP project with Vertex access and a defined call budget. The synthetic CLI can run the same comparison with `--vertex` only when `NOAH_VERTEX_EVAL_APPROVED=true` and `NOAH_VERTEX_EVAL_PROJECT` exactly matches the configured Google Cloud project. It uses one document per provider call, at most sixteen calls for the built-in corpus, explicit document/query task types, 256 dimensions, disabled truncation and no retries. Application code caps attempts; aborting a request does not guarantee avoidance of provider charges.
+
+After the synthetic provider check, build an offline index using only an owner-approved catalogue, assemble a representative labelled relevance set, then compare against lexical search for top-k relevance, failure cases, delay, and cost. Wire that into protected web discovery only after those checks. Photos and voice are separate work; this slice is text only. [Google retrieval task types](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/embeddings/task-types).
