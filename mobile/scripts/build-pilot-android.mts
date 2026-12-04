@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mobilePublicConfig } from "../../lib/mobile-public-config";
-import { ridePushRehearsal } from "./ride-push-rehearsal.mjs";
+import { ridePushRehearsal, verifyRidePushExpoConfig } from "./ride-push-rehearsal.mjs";
 
 let stage = "inputs";
 function checkpoint(next: string) {
@@ -70,11 +70,12 @@ export default (context: ConfigContext) => {
   return { ...config, name: "nowww Pilot", scheme: "nowww-pilot", android: { ...config.android,
     package: "co.za.nowww.app.pilot", googleServicesFile: ${JSON.stringify(ridePush ? "./ride-rehearsal-firebase.json" : undefined)},
     intentFilters: config.android?.intentFilters?.map(filter => ({ ...filter, autoVerify: false }))
-  }, extra: { ...config.extra, internalPilot: true } };
+  }, ${ridePush ? `updates: { enabled: false },` : ""} extra: { ...config.extra, internalPilot: true } };
 };
 `);
 const environment = {
   ...process.env, CI: "1", NODE_ENV: "production", EXPO_NO_TELEMETRY: "1", EXPO_NO_DOTENV: "1",
+  ...(ridePush ? { EAS_PROJECT_ID: ridePush.expoProjectId, EAS_UPDATE_URL: "" } : {}),
   EXPO_PUBLIC_API_URL: origin.origin, EXPO_PUBLIC_SUPABASE_URL: config.supabaseUrl,
   EXPO_PUBLIC_SUPABASE_ANON_KEY: config.supabaseAnonKey,
 };
@@ -119,6 +120,8 @@ assert.ok(bundle.length > 100000, "Standalone APK must embed its JavaScript/Herm
 assert.ok(bundle.includes(Buffer.from(config.supabaseUrl)) && bundle.includes(Buffer.from(config.supabaseAnonKey)), "Compiled APK must contain the validated public sign-in bindings");
 assert.ok(bundle.includes(Buffer.from(origin.origin)), "Compiled API must be the intended deployed origin");
 if (ridePush) {
+  const embeddedConfig = execFileSync("unzip", ["-p", apk, "assets/app.config"], { encoding: "utf8", maxBuffer: 128 * 1024 });
+  verifyRidePushExpoConfig(JSON.parse(embeddedConfig), ridePush);
   const apkResources = execFileSync("unzip", ["-p", apk, "resources.arsc"], { maxBuffer: 20 * 1024 * 1024 });
   for (const name of ["gcm_defaultSenderId", "google_app_id"]) {
     assert.ok(apkResources.includes(Buffer.from(name)) || apkResources.includes(Buffer.from(name, "utf16le")), "Push rehearsal package lacks Firebase resources");
@@ -135,7 +138,7 @@ await writeFile(path.join(output, "build-evidence.json"), JSON.stringify({
   signed: true, signingPurpose: "unique internal test certificate; not production signing",
   certificateSha256: signature.match(/certificate SHA-256 digest: ([a-f0-9]+)/i)?.[1] ?? null,
   embeddedBundleVerified: true, publicAuthBindingsVerified: true, upstreamAuthVerified: true,
-  emulatorVerified: false, handsetVerified: false, firebasePushConfigured: Boolean(ridePush), pushDeliveryVerified: false, realPaymentsVerified: false,
+  emulatorVerified: false, handsetVerified: false, firebasePushConfigured: Boolean(ridePush), stagingExpoBindingVerified: Boolean(ridePush), pushDeliveryVerified: false, realPaymentsVerified: false,
 }, null, 2));
 // The verified artifact is independent of this generated project. Remove its
 // private test keystore and large native objects before emulator provisioning.

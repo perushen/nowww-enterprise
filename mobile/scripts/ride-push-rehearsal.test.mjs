@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ridePushRehearsal } from "./ride-push-rehearsal.mjs";
+import { ridePushRehearsal, verifyRidePushExpoConfig } from "./ride-push-rehearsal.mjs";
 
 const stage = new URL("https://nowww-private-rehearsal-fixture-om3gaholdings-projects.vercel.app/");
-const switches = { NOWWW_RIDE_PUSH_REHEARSAL: "1", NOWWW_STAGING_FIREBASE_PROJECT: "test-nowww-config" };
+const testId = "bebd2ef5-2039-429b-8480-3c63f7f022fe";
+const legacyId = "153effdb-7222-468e-a3cb-2d5c18ab2bbc";
+const switches = { NOWWW_STAGING_EXPO_PROJECT_ID: testId, NOWWW_RIDE_PUSH_REHEARSAL: "1", NOWWW_STAGING_FIREBASE_PROJECT: "test-nowww-config" };
 const c = (name) => ({client_info:{android_client_info:{package_name:name},mobilesdk_app_id:"1:123:android:abc01"}});
 const configured = {project_info:{project_id:"test-nowww-config",project_number:"123"},client:[c("co.za.nowww.app.pilot")]};
 const using = async (data, f) => {
@@ -31,6 +33,27 @@ test("duplicate package and mismatched sender are rejected",async()=>{
 });
 test("correct pilot config binds exclusively to staging auth",async()=>using(configured,async e=>{
   const r=await ridePushRehearsal(e,stage);
+  assert.equal(r.expoProjectId,testId);
+  assert.equal(r.apiOrigin,stage.origin);
   assert.equal(r.supabaseOrigin,"https://zrjnxfwehbitqwzerwli.supabase.co");
   assert.deepEqual(JSON.parse(r.file.toString("utf8")),configured);
 }));
+
+test("missing, malformed and inherited Expo project IDs are refused", async () => {
+  for (const projectId of [undefined, "not-a-project-id", legacyId, legacyId.toUpperCase()]) {
+    await assert.rejects(ridePushRehearsal({...switches,NOWWW_STAGING_EXPO_PROJECT_ID:projectId},stage),/separate staging Expo project/);
+  }
+});
+test("packaged config must pin the Expo project, private API, pilot package and disable updates", () => {
+  const selected={expoProjectId:testId,apiOrigin:stage.origin};
+  const config={extra:{eas:{projectId:testId},apiUrl:stage.origin},android:{package:"co.za.nowww.app.pilot"},updates:{enabled:false}};
+  assert.doesNotThrow(()=>verifyRidePushExpoConfig(config,selected));
+  for (const bad of [
+    {...config,extra:{...config.extra,eas:{projectId:legacyId}}},
+    {...config,extra:{...config.extra,apiUrl:"https://nowww.co.za"}},
+    {...config,android:{package:"co.za.nowww.app"}},
+    {...config,updates:{enabled:false,url:"https://u.expo.dev/"+legacyId}},
+    {...config,updates:{enabled:true}},
+    {...config,updates:{}},
+  ]) assert.throws(()=>verifyRidePushExpoConfig(bad,selected),/isolated Expo binding/);
+});
