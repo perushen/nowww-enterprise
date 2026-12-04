@@ -37,6 +37,7 @@ type Product = {
   available: boolean;
   /** False for a pilot proposal's indicative price, until the owner saves it. */
   priceConfirmed?: boolean;
+  stockCount?: number | null;
   description?: string | null;
   aisle?: string | null;
   imageUrl?: string | null;
@@ -75,6 +76,7 @@ function MerchantDashboard() {
     approvalNote?: string | null;
     /** A pilot proposal: listed, and not taking orders until an operator switches it live. */
     proposalOnly?: boolean;
+    countedStockReady?: boolean;
     products?: Product[]; user?: { address?: Place };
   } | null>(null);
   const [demand, setDemand] = useState<
@@ -152,7 +154,7 @@ function MerchantDashboard() {
           name,
           price: Number(price),
           category: selectedCategory,
-          available,
+          ...(typeof vendor?.countedStockReady === "boolean" ? {} : { available }),
           // Sent even when empty, so clearing a field while editing clears it.
           description,
           aisle: aisle || null,
@@ -398,7 +400,7 @@ function MerchantDashboard() {
           )}
           <p className="mt-3 text-sm text-muted">New products start hidden. Publish only after checking names, prices and availability.</p>
         </section>
-        <ConfirmPrices products={(vendor?.products ?? []).filter((p) => p.priceConfirmed === false)} onDone={refresh} />
+        <ConfirmPrices products={(vendor?.products ?? []).filter(p => typeof vendor?.countedStockReady === "boolean" || p.priceConfirmed === false)} countedStockReady={vendor?.countedStockReady} onDone={refresh} />
         {!vendor?.proposalOnly && <MerchantPayouts />}
         {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
         <section className="card-surface p-5">
@@ -519,7 +521,9 @@ function MerchantDashboard() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />Make available to customers</label>
+              {typeof vendor?.countedStockReady === "boolean"
+                ? <p className="text-sm text-muted">Use shelf counts to make products available.</p>
+                : <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />Make available to customers</label>}
               {editingId && <button type="button" className="text-sm underline" onClick={() => { setEditingId(null); setName(""); setPrice(""); setAvailable(false); setDescription(""); setAisle(""); }}>Cancel editing</button>}
               <Button type="submit" disabled={busy || !selectedCategory} className="w-full">
                 {editingId ? "Save changes" : "Save product"}
@@ -614,10 +618,13 @@ function MerchantDashboard() {
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={busy || (!p.available && p.priceConfirmed === false)}
-                      onClick={() => void toggleProduct(p)}
+                      disabled={busy || (!p.available && p.priceConfirmed === false && typeof vendor?.countedStockReady !== "boolean")}
+                      onClick={() => {
+                        if (!p.available && typeof vendor?.countedStockReady === "boolean") document.getElementById("merchant-shelf-counts")?.scrollIntoView({block:"start"});
+                        else void toggleProduct(p);
+                      }}
                     >
-                      {p.available ? "Mark unavailable" : "Mark in stock"}
+                      {p.available ? "Mark unavailable" : typeof vendor?.countedStockReady === "boolean" ? "Count stock" : "Mark in stock"}
                     </Button>
                   </div>
                   <div className="basis-full">

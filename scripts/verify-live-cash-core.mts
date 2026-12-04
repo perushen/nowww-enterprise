@@ -319,6 +319,14 @@ try{
  assert.equal((await call(basketRequest,{identify:async()=>identity("not-in-cohort","USER")})).status,404);
  assert.equal((await call(basketRequest,{limit:async()=>({allowed:true,shared:false,retryAfterSeconds:0})})).status,503);
  assert.equal(routing,0);
+ const uncountedFamily=await call(basketRequest);
+ assert.equal(uncountedFamily.status,409);
+ assert.match((await uncountedFamily.json()).error,/Stock is not confirmed/);
+ await prisma.$executeRaw`UPDATE "Product" SET "stockRemaining"=1 WHERE id=${family.id}`;
+ const shortStock=await call({...basketRequest,items:[{productId:family.id,quantity:2}]});
+ assert.equal(shortStock.status,409);
+ assert.match((await shortStock.json()).error,/Stock is not confirmed/);
+ assert.equal(routing,0);
  const withTariff=cashQuoteService(prisma,{...opts,env:{...quoteEnv,NOWWW_LIVE_COD_TERMS:JSON.stringify({...regularTerms,orderCapCents:15000})},route:async()=>road,fee:r=>transportFare(r,"go","DELIVERY")});
  const fareResponse=await call(basketRequest,{service:withTariff,env:{...quoteEnv,NOWWW_LIVE_COD_TERMS:JSON.stringify({...regularTerms,orderCapCents:15000})}});
  assert.equal(fareResponse.status,200);
@@ -339,6 +347,12 @@ try{
  assert.equal((await call({...qConfirm,totalCents:13498})).status,409);
  assert.equal((await call({...qConfirm,confirmed:false})).status,400);
  assert.equal((await call({...qConfirm,token:"A"+quoted.token.slice(1)})).status,409);
+ await prisma.$executeRaw`UPDATE "Product" SET "stockRemaining"=0 WHERE id=${family.id}`;
+ const stockLost=await call(qConfirm);
+ assert.equal(stockLost.status,409);
+ assert.match((await stockLost.json()).error,/Stock is not confirmed/);
+ await prisma.$executeRaw`UPDATE "Product" SET "stockRemaining"=1 WHERE id=${family.id}`;
+ pass("cash quote and confirmation refuse unknown, insufficient, or changed shelf counts");
  const expiredQuote=cashQuoteService(prisma,{...opts,clock:()=>new Date(Date.now()+301000)});
  assert.equal((await call(qConfirm,{service:expiredQuote})).status,409);
  await prisma.product.update({where:{id:family.id},data:{priceConfirmed:false}});

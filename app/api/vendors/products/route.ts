@@ -1,3 +1,4 @@
+import { CASH_FRESHSTOP_VENDOR } from "@/lib/cash-rehearsal";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
@@ -35,6 +36,9 @@ async function save(req: Request, partial: boolean) {
       const changedShelf = (data.price !== undefined && data.price !== current.price)
         || (data.name !== undefined && data.name !== current.name)
         || (data.category !== undefined && data.category.toLowerCase() !== current.category.toLowerCase());
+      if (vendor.id === CASH_FRESHSTOP_VENDOR && data.available === true && !current.available && !changedShelf) {
+        return jsonError("Record the current quantity in Confirm shelf prices and stock before making this item available.", 409);
+      }
       if (data.available === true && !current.priceConfirmed && !changedShelf) {
         return jsonError("This product is awaiting shelf review. Check its price and stock under Confirm shelf prices and stock.", 409);
       }

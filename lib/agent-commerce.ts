@@ -1,3 +1,4 @@
+import { CASH_FRESHSTOP_VENDOR } from "@/lib/cash-rehearsal";
 import { Prisma } from "@prisma/client";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Place, RoadRoute } from "@/lib/transport";
@@ -127,6 +128,21 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
   });
   const first = selected[0].product;
   if (selected.some(i => i.product.vendorId !== first.vendorId || commerceType(i.product.category) !== commerceType(first.category))) throw new CommerceError("Checkout supports one merchant and category at a time.");
+  if (first.vendorId === CASH_FRESHSTOP_VENDOR && !first.proposalOnly) {
+    // A legacy available=true flag is not a counted shelf quantity.
+    // confirmQuote calls prepareQuote again before writing the order.
+    const counts = await prisma.$queryRaw<Array<{id:string;stockRemaining:number|null}>>(Prisma.sql`
+      SELECT id, "stockRemaining" FROM "Product"
+      WHERE "vendorId" = ${first.vendorId} AND id IN (${Prisma.join(basket.map(item => item.productId))})
+    `);
+    const counted = new Map(counts.map(row => [row.id,row.stockRemaining]));
+    if (basket.some(item => counted.get(item.productId) == null)) {
+      throw new CommerceError("FreshStop has not confirmed the stock count for an item. Review your basket.");
+    }
+    if (basket.some(item => (counted.get(item.productId) ?? 0) < item.quantity)) {
+      throw new CommerceError("FreshStop no longer has the requested quantity. Review your basket.");
+    }
+  }
   const items = selected.map(i => ({ productId: i.productId, quantity: i.quantity, name: i.product.name, unitCents: i.product.priceCents }));
   // Carried on the quote so confirmation and checkout act on the same facts the
   // customer was shown, rather than re-reading a row that may have changed.

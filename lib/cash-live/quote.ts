@@ -89,13 +89,19 @@ export function cashQuoteService(db:Pick<PrismaClient,"$transaction">,d:Options)
        vendor.userId!==terms.merchantOwnerId||vendor.user.role!=="VENDOR"||!vendor.user.supabaseId||
        !vendor.services.includes("GROCERY"))return cashFail("ELIGIBILITY","This store is not accepting cash deliveries.");
     const ids=basket.map(l=>l.productId);
-    await tx.$queryRaw(Prisma.sql`SELECT id FROM "Product" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR SHARE`);
+    const counts=await tx.$queryRaw<Array<{id:string;stockRemaining:number|null}>>(Prisma.sql`
+      SELECT id,"stockRemaining" FROM "Product" WHERE "vendorId"=${terms.vendorId}
+      AND id IN (${Prisma.join(ids)}) ORDER BY id FOR SHARE
+    `);
+    const stock=new Map(counts.map(p=>[p.id,p.stockRemaining]));
     const products=await tx.product.findMany({where:{id:{in:ids},vendorId:terms.vendorId,available:true,priceConfirmed:true}});
     const byId=new Map(products.map(p=>[p.id,p]));
     const items:Line[]=basket.map(l=>{
       const p=byId.get(l.productId);
       if(!p||commerceType(p.category)!=="GROCERY"||!Number.isFinite(p.price))
         return cashFail("SHELF_CHANGED","A basket item is not confirmed for sale. Update your basket.");
+      const count=stock.get(l.productId);
+      if(count==null||count<l.quantity)return cashFail("SHELF_CHANGED","Stock is not confirmed for the requested quantity. Review your basket.");
       return {...l,name:p.name,unitCents:Math.round(p.price*100)};
     });
     return {items,merchant:vendor.businessName,pickup:asPoint(vendor.user.address)};

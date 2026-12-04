@@ -114,3 +114,16 @@ Protected hosted staging remains unchanged: the workflow endpoint returns 404 fo
 The next web slice makes the active FreshStop brief a separate surface beside the conversation on desktop and a one-tap, collapsible strip on phones. One set of controls serves both layouts. The brief keeps the outlet, headcount, budget and optional items visible, while the result card holds the matched products and basket action. Headcount revisions use the existing validated Noah request; controls are disabled while that request is pending. An unrelated reply clears the brief rather than leaving an old plan actionable. The brief lasts for the active conversation, not across reloads or accounts.
 
 Verified in 320 px, 390 px and 1440 px Chromium using synthetic catalogue responses: invalid headcount rejected, revised headcount and budget retained, drinks removed without losing the brief, reviewed goods placed in the browser basket, unrelated reply clears the editor, and no booking or payment was requested. The tested handoff also keeps a visible Review basket link after adding. The existing HTTP and catalogue regressions remain separate. This slice does not add embeddings, photo or voice ranking, or expose synthetic catalogue records to live customers.
+
+
+### Counted shelf stock: acceptance candidate
+
+FreshStop now records a whole-number count while confirming each shelf item and price. Zero marks it sold out. A changed shelf snapshot or out-of-outlet product rejects the whole batch; the ordinary product editor cannot reactivate a hidden FreshStop item without a recount. The standard FreshStop quote re-reads the selected counts before quoting and again on confirmation. The separately release-gated cash quote checks counts within its existing locked shelf read at both stages. Neither path treats unknown counts as in stock. A count check is not an inventory reservation or a guarantee against concurrent sales.
+
+Verified on 4 December 2026, SAST:
+- Actual merchant web UI at 390 px and local Next API against 43 migrations: blank count refused, 5 → 0 persisted, zero kept the item unavailable.
+- Local R134.99 customer quote and confirmation: cross-outlet update and stale stock/price refused, wrong account and missing consent refused, retry wrote one order and one line, zero payment events or live dispatch.
+- 33 cash core groups in a disposable PostgreSQL database, including unknown, insufficient, and changed counts, idempotency, receipt, returns and reconciliation. Live cash remained disabled. 22 focused Noah/receipt checks also passed.
+- The existing hosted preview remains readable. Its app role cannot create orders or lines or update stock; no writable staging branch was present. Do not grant extra access to that shared preview. Next: provision a separate authorized writable sandbox with a synthetic outlet and signed-in customer, merchant, General, and Ops; rerun the current candidate with payments and live dispatch disabled.
+
+A staffed real-order rehearsal, verified outlet stock and pricing, approved cash custody or provider settlement, and Android/iOS distribution and handset validation are still separate release gates.

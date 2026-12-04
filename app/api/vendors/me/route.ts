@@ -1,3 +1,4 @@
+import { CASH_FRESHSTOP_VENDOR } from "@/lib/cash-rehearsal";
 import { LIVE_CASH_PROVIDER } from "@/lib/cash-live/policy";
 import { NextResponse } from "next/server";
 import { notifyOperators } from "@/lib/notifications";
@@ -71,8 +72,23 @@ export async function GET(req: Request) {
       return { ...order, pickupCode: codeLive ? pickupCode : null, aiAgentLog: { fulfillment: typeof log.fulfillment === "string" ? log.fulfillment : undefined, items } };
     });
 
+  let shelfCounts: Map<string,number|null> | undefined;
+  if (vendor.id === CASH_FRESHSTOP_VENDOR) {
+    try {
+      const counts = await prisma.$queryRaw<Array<{id:string;stockRemaining:number|null}>>`
+        SELECT id, "stockRemaining" FROM "Product" WHERE "vendorId" = ${vendor.id}
+      `;
+      shelfCounts = new Map(counts.map(row => [row.id,row.stockRemaining]));
+    } catch { /* Keep the dashboard usable; do not enable count edits without a snapshot. */ }
+  }
+
   return NextResponse.json({
-    vendor,
+    vendor: vendor.id === CASH_FRESHSTOP_VENDOR ? {
+      ...vendor, countedStockReady: Boolean(shelfCounts),
+      products: vendor.products.map(product => ({
+        ...product, ...(shelfCounts ? { stockCount: shelfCounts.get(product.id) ?? null } : {}),
+      })),
+    } : vendor,
     onboarded: true,
     recentDemand,
     metrics: {
