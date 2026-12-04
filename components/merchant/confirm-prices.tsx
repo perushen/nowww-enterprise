@@ -53,7 +53,7 @@ export function ConfirmPrices({ products, countedStockReady, onDone }: { product
     <section id="merchant-shelf-counts" className="card-surface p-5" aria-label="Confirm shelf prices and stock">
       <h2 className="text-lg font-semibold">Confirm shelf prices and stock</h2>
       <p className="mt-2 text-sm text-muted">
-        {counted ? "Select each item, check its shelf price and enter the current count. Zero marks it sold out. A new count replaces the previous count." : "New, imported or repriced products stay hidden. Select only products that are in stock at the displayed shelf price. Confirming makes those products available."}
+        {counted ? "Select each item, check its shelf price and enter the current count. Zero marks it sold out. Include items set aside for orders not yet handed over. A new count replaces the previous count." : "New, imported or repriced products stay hidden. Select only products that are in stock at the displayed shelf price. Confirming makes those products available."}
       </p>
       {countedStockReady === false && <p className="mt-2 text-sm text-danger" role="alert">Current shelf counts could not be loaded. Refresh before changing stock.</p>}
       <ul className="mt-3 max-h-80 space-y-1 overflow-y-auto text-sm">

@@ -383,6 +383,55 @@ try{
  const {staffReadHandler}=await import("../lib/cash-live/staff-view-http");
  const {cashStaffView}=await import("../lib/cash-live/staff-view");
  const familySvc=liveCashService(prisma,quoteEnv);
+ const readHold=(bookingId:string)=>prisma.$queryRaw<Array<{quantity:number;state:string}>>`
+   SELECT quantity,state FROM "InventoryReservation" WHERE "bookingId"=${bookingId}
+ `;
+ const readCount=async(id:string)=>(await prisma.$queryRaw<Array<{stockRemaining:number}>>`
+   SELECT "stockRemaining" FROM "Product" WHERE id=${id}
+ `)[0].stockRemaining;
+ assert.deepEqual(await readHold(cq.bookingId),[{quantity:1,state:"HELD"}]);
+ assert.equal(await readCount(family.id),1);
+ const competingBuyer=identity("cod-fixture-second-buyer","USER");
+ await prisma.user.create({data:{id:competingBuyer.userId,role:"USER",phone:"fixture:"+competingBuyer.userId,email:competingBuyer.email,name:"Synthetic second shopper",supabaseId:competingBuyer.supabaseId}});
+ const competingItem=await prisma.product.create({data:{vendorId,id:"synthetic-last-meal",name:"Synthetic last counted meal",category:"Food",price:99.99,available:true,priceConfirmed:true}});
+ await prisma.$executeRaw`UPDATE "Product" SET "stockRemaining"=1 WHERE id=${competingItem.id}`;
+ const competingEnv={...quoteEnv,NOWWW_LIVE_COD_CUSTOMERS:buyerId+","+competingBuyer.userId};
+ const competingSvc=cashQuoteService(prisma,{...opts,env:competingEnv,route:async()=>road});
+ const otherCall=(actor:Identity,body:unknown)=>call(body,{env:competingEnv,service:competingSvc,identify:async()=>actor});
+ const competingRequest={...basketRequest,items:[{productId:competingItem.id,quantity:1}]};
+ const participants=[buyer,competingBuyer];
+ const quotes=await Promise.all(participants.map(actor=>otherCall(actor,competingRequest)));
+ assert.ok(quotes.every(r=>r.status===200));
+ const proposals=await Promise.all(quotes.map(r=>r.json()));
+ const claimBodies=proposals.map(p=>({...qConfirm,token:p.token}));
+ const contested=await Promise.all(participants.map((actor,i)=>otherCall(actor,claimBodies[i])));
+ assert.deepEqual(contested.map(r=>r.status).sort(),[200,409]);
+ const winnerIndex=contested.findIndex(r=>r.status===200);
+ const loserIndex=1-winnerIndex;
+ const winnerId=(await contested[winnerIndex].json()).bookingId;
+ assert.deepEqual(await readHold(winnerId),[{quantity:1,state:"HELD"}]);
+ assert.equal(await readCount(competingItem.id),1);
+ const repeated=await otherCall(participants[winnerIndex],claimBodies[winnerIndex]);
+ assert.equal(repeated.status,200);assert.equal((await repeated.json()).reused,true);
+ await prisma.$executeRaw`UPDATE "InventoryReservation" SET "expiresAt"=NOW()-INTERVAL '1 hour' WHERE "bookingId"=${winnerId}`;
+ assert.equal((await otherCall(participants[loserIndex],competingRequest)).status,409);
+ const competingFlow=liveCashService(prisma,competingEnv);
+ const cancel=(actor:Identity,id:string)=>flowReq(actor,id,"cancel",{},true,competingFlow);
+ assert.equal((await cancel(participants[winnerIndex],winnerId)).status,200);
+ assert.deepEqual(await readHold(winnerId),[{quantity:1,state:"RELEASED"}]);
+ const afterCancel=await otherCall(participants[loserIndex],claimBodies[loserIndex]);
+ assert.equal(afterCancel.status,200);
+ const afterCancelId=(await afterCancel.json()).bookingId;
+ assert.deepEqual(await readHold(afterCancelId),[{quantity:1,state:"HELD"}]);
+ const afterCancelRow=await prisma.booking.findUniqueOrThrow({where:{id:afterCancelId}});
+ const afterCancelReview=(afterCancelRow.aiAgentLog as {liveCash:{review:{reviewId:string}}}).liveCash.review.reviewId;
+ assert.equal((await flowReq(merchant,afterCancelId,"merchant-accept",{reviewId:afterCancelReview,packed:true},true,competingFlow)).status,200);
+ assert.equal((await cancel(participants[loserIndex],afterCancelId)).status,200);
+ assert.deepEqual(await readHold(afterCancelId),[{quantity:1,state:"COMMITTED"}]);
+ assert.equal(await readCount(competingItem.id),0);
+ pass("two approved shoppers quote the last unit; one holds it, retries reuse it, pre-prep cancellation releases it and post-prep cancellation doesn't restock");
+
+
  async function familyStep(actor:Identity,id:string,action:string,fields:Record<string,unknown>={}){
    const r=await flowReq(actor,id,action,fields,true,familySvc);
    assert.equal(r.status,200,action+" "+JSON.stringify(await r.clone().json()));
@@ -415,6 +464,8 @@ try{
  assert.equal(merchantCheck.dropoffAddress,undefined);
  assert.equal(await queueRow(general),undefined);
  const pickedReview=(cashBooking.aiAgentLog as {liveCash:{review:{reviewId:string}}}).liveCash.review.reviewId;
+ // Add one counted unit so the original and expiring-order fixtures can coexist.
+ await prisma.$executeRaw`UPDATE "Product" SET "stockRemaining"=2 WHERE id=${family.id}`;
  const staleQuote=await (await call(basketRequest)).json();
  const staleOrder=await (await call({...qConfirm,token:staleQuote.token})).json();
  assert.notEqual(staleOrder.bookingId,cq.bookingId);
@@ -437,6 +488,7 @@ try{
  assert.equal((await flowReq(merchant,staleRow.id,"merchant-accept",{reviewId:staleLog.liveCash.review.reviewId,packed:true},true,familySvc)).status,409);
  assert.equal((await flowReq(ops,staleRow.id,"ops-cancel",{confirmed:false},true,familySvc)).status,400);
  await familyStep(ops,staleRow.id,"ops-cancel",{confirmed:true});
+ assert.deepEqual(await readHold(staleRow.id),[{quantity:1,state:"RELEASED"}]);
  const staleClosed=await prisma.booking.findUniqueOrThrow({where:{id:staleRow.id}});
  assert.equal(staleClosed.status,"CANCELLED");assert.equal(staleClosed.paymentStatus,"UNPAID");assert.equal(staleClosed.otpCode,null);
  assert.equal(staleClosed.totalCents,13499);
@@ -469,6 +521,11 @@ try{
  assert.ok(assignedView.actions.includes("pickup"));
  assert.equal(await queueRow(stranger),undefined);
  await familyStep(general,cq.bookingId,"pickup",{pin:cashBooking.pickupCode});
+ await familyStep(general,cq.bookingId,"pickup",{pin:cashBooking.pickupCode});
+ assert.deepEqual(await readHold(cq.bookingId),[{quantity:1,state:"COMMITTED"}]);
+ assert.equal(await readCount(family.id),1);
+ pass("verified pickup commits the hold and consumes counted stock exactly once");
+
  await prisma.driver.update({where:{id:driver.id},data:{currentLat:dropoff.lat,currentLng:dropoff.lng,locationUpdatedAt:new Date()}});
  await familyStep(general,cq.bookingId,"arrive");
  assert.equal((await queueRow(merchant)).pickupCode,undefined);
@@ -655,6 +712,10 @@ try{
  assert.equal((await recoverThrough(ops,shortId,"close-return")).status,200);
  const shortFinal=await prisma.booking.findUniqueOrThrow({where:{id:shortId},include:{events:true}});
  assert.equal(shortFinal.status,"CANCELLED");assert.equal(shortFinal.paymentStatus,"UNPAID");
+ assert.deepEqual(await readHold(shortId),[{quantity:1,state:"COMMITTED"}]);
+ assert.equal(await readCount(family.id),0);
+ assert.equal((await prisma.product.findUniqueOrThrow({where:{id:family.id}})).available,false);
+
  assert.equal(shortFinal.events.filter(e=>["LIVE_CASH_COLLECTED","LIVE_CASH_REFUND_RECORDED"].includes(e.event)).length,0);
  pass("exact R134.99 FreshStop test short by R4.99: doorstep hold, scoped count visibility, and closed goods return with zero collection/refund");
 

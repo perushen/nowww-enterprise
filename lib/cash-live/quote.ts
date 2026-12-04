@@ -1,3 +1,4 @@
+import { heldCashStock, holdCashStock } from "./inventory";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { Identity } from "@/lib/auth/identity";
@@ -80,7 +81,7 @@ export function cashQuoteService(db:Pick<PrismaClient,"$transaction">,d:Options)
     return {now,terms,maxKm,key:secret(d.env)};
   }
 
-  async function current(tx:Tx, terms:ApprovedCashTerms, basket:ReturnType<typeof validateBasket>) {
+  async function current(tx:Tx, terms:ApprovedCashTerms, basket:ReturnType<typeof validateBasket>, reserve=false) {
     // Use locks only for local database work, never during routing.
     await tx.$queryRaw`SELECT id FROM "Vendor" WHERE id=${terms.vendorId} FOR SHARE`;
     await tx.$queryRaw`SELECT id FROM "User" WHERE id=${terms.merchantOwnerId} FOR SHARE`;
@@ -91,9 +92,10 @@ export function cashQuoteService(db:Pick<PrismaClient,"$transaction">,d:Options)
     const ids=basket.map(l=>l.productId);
     const counts=await tx.$queryRaw<Array<{id:string;stockRemaining:number|null}>>(Prisma.sql`
       SELECT id,"stockRemaining" FROM "Product" WHERE "vendorId"=${terms.vendorId}
-      AND id IN (${Prisma.join(ids)}) ORDER BY id FOR SHARE
+      AND id IN (${Prisma.join(ids)}) ORDER BY id ${reserve?Prisma.sql`FOR UPDATE`:Prisma.sql`FOR SHARE`}
     `);
     const stock=new Map(counts.map(p=>[p.id,p.stockRemaining]));
+    const held=await heldCashStock(tx,ids);
     const products=await tx.product.findMany({where:{id:{in:ids},vendorId:terms.vendorId,available:true,priceConfirmed:true}});
     const byId=new Map(products.map(p=>[p.id,p]));
     const items:Line[]=basket.map(l=>{
@@ -101,7 +103,7 @@ export function cashQuoteService(db:Pick<PrismaClient,"$transaction">,d:Options)
       if(!p||commerceType(p.category)!=="GROCERY"||!Number.isFinite(p.price))
         return cashFail("SHELF_CHANGED","A basket item is not confirmed for sale. Update your basket.");
       const count=stock.get(l.productId);
-      if(count==null||count<l.quantity)return cashFail("SHELF_CHANGED","Stock is not confirmed for the requested quantity. Review your basket.");
+      if(count==null||count-(held.get(l.productId)??0)<l.quantity)return cashFail("SHELF_CHANGED","Stock is not confirmed for the requested quantity. Review your basket.");
       return {...l,name:p.name,unitCents:Math.round(p.price*100)};
     });
     return {items,merchant:vendor.businessName,pickup:asPoint(vendor.user.address)};
@@ -156,7 +158,7 @@ export function cashQuoteService(db:Pick<PrismaClient,"$transaction">,d:Options)
         }
         const now=clock();
         if(q.expiresAt<=now.getTime())return cashFail("EXPIRED","The cash quote expired.");
-        const shelf=await current(tx,x.terms,q.items);
+        const shelf=await current(tx,x.terms,q.items,true);
         const same=cashReview(q.id,shelf.items,q.fee,q.total,x.terms);
         if(!pointEqual(shelf.pickup,q.pickup)||same.reviewId!==review.reviewId)
           return cashFail("SHELF_CHANGED","Stock, price or pickup changed. Review a new quote.");
@@ -171,6 +173,7 @@ export function cashQuoteService(db:Pick<PrismaClient,"$transaction">,d:Options)
           orderLines:{create:q.items.map(l=>({vendorId:q.vendorId,productId:l.productId,nameSnapshot:l.name,
             quantity:l.quantity,unitCents:l.unitCents,lineTotalCents:l.unitCents*l.quantity,categorySnapshot:"GROCERY"}))},
         }});
+        await holdCashStock(tx,q.id,shelf.items,new Date(x.terms.expiresAt));
         await tx.bookingEvent.create({data:{bookingId:q.id,event:"LIVE_CASH_SELECTED",actorType:"CUSTOMER",actorId:actor.userId,
           previousState:"UNPAID",nextState:"UNPAID",metadata:{reviewId:review.reviewId,amountCents:q.total,termsRevision:x.terms.revision}}});
         return {bookingId:q.id,reused:false,paymentStatus:"UNPAID" as const};

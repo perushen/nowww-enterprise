@@ -127,3 +127,12 @@ Verified on 4 December 2026, SAST:
 - The existing hosted preview remains readable. Its app role cannot create orders or lines or update stock; no writable staging branch was present. Do not grant extra access to that shared preview. Next: provision a separate authorized writable sandbox with a synthetic outlet and signed-in customer, merchant, General, and Ops; rerun the current candidate with payments and live dispatch disabled.
 
 A staffed real-order rehearsal, verified outlet stock and pricing, approved cash custody or provider settlement, and Android/iOS distribution and handset validation are still separate release gates.
+
+
+### Cash checkout: reserve counted units on confirmation
+
+The gated cash-quote path now reserves stock in the same transaction that creates the confirmed unpaid order. Checkout locks product rows in a consistent order and subtracts all active holds before accepting a quote or confirmation. A quote alone reserves nothing. Confirmation retries reuse the existing order and hold. A verified cancellation before prep releases the hold; after kitchen acceptance the units are not added back automatically. Verified pickup consumes the counted units once, and an after-pickup return does not restock prepared food. Merchants should count physical units still on hand, including those set aside before handover.
+
+Verified with 35 cash core test groups on a fresh disposable PostgreSQL database. Two signed-in fixture customers quoted the last counted unit, only one confirmation won, and a retry did not duplicate it. Pre-prep cancellation made the unit available to the other shopper; cancellation after preparation did not restore stock. A pickup retry did not consume twice. No real money, deployment or live change.
+
+This covers the new cash quote-to-confirm lane, not cross-rail reservations or card checkout. Holds never reopen on an age timer: an operator must verify a safe closure. Add monitored expiry/recovery handling before broadening intake, and prove the lifecycle on a separate writable hosted rehearsal before enabling any live route.

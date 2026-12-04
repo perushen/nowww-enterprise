@@ -1,3 +1,4 @@
+import { closeCashStock } from "./inventory";
 import { cashWindow } from "./prepickup-window";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { Identity, AppRole } from "@/lib/auth/identity";
@@ -255,6 +256,9 @@ export function liveCashService(db:Db,env:Record<string,string|undefined>=proces
             return cashFail("EXCEPTION","Ask Ops to handle the goods already in transit.");
           if(action==="merchant-reject"&&row.status!=="PENDING")
             return cashFail("EXCEPTION","Ask Ops to handle a job that has already been assigned.");
+          // Once the kitchen accepted preparation, don't assume a cancelled
+          // meal can be sold again. The merchant can recount sellable units.
+          await closeCashStock(tx,id,["PREPARING","READY"].includes(row.merchantStatus??"")?"COMMITTED":"RELEASED");
           const result=await persist(action==="merchant-reject"?"LIVE_CASH_MERCHANT_REJECTED":"LIVE_CASH_CANCELLED",
             {status:"CANCELLED",merchantStatus:"CANCELLED",dispatchReady:false,dispatchOpenedAt:null,driverId:null,
               pickupCode:null,otpCode:null,aiAgentLog:cashBody(row,{offer:null,cancelledAt:x.now.toISOString()})},
@@ -341,6 +345,7 @@ export function liveCashService(db:Db,env:Record<string,string|undefined>=proces
             await tx.booking.update({where:{id},data:{otpAttempts:{increment:1}}});
             return {ok:false as const,code:"PIN" as const};
           }
+          await closeCashStock(tx,id,"COMMITTED");
           return persist("LIVE_CASH_PICKUP_VERIFIED",{status:"IN_PROGRESS",pickupVerified:true,otpAttempts:0});
         }
         if(action==="arrive"){
