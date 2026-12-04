@@ -37,4 +37,20 @@ Make Noah the primary front door to NOWWW, not a chat box that returns product l
 - **Then true hybrid:** evaluate exact/lexical versus hybrid and reranked results on a labelled, redacted set. Include SKU and variant traps, local phrasing, “I need something for…” queries, absent stock, under-budget requests, and relevant items with different wording. Measure exact-match accuracy, relevant-item recall, first-page ranking, hard-constraint errors, time to a useful shortlist and complete verified baskets. Capture the baseline before setting performance goals; any false safety claim or unapproved charge is a release blocker.
 - **Then photo:** compare the same labelled tasks with and without imagery. Keep image input only where it improves relevance without increasing variant or safety errors. Afterwards add voice and WhatsApp separately, and validate accessibility and low-bandwidth recovery.
 
-The current Git branch contains exact/variant preservation and limited local phrase matching, plus the Christmas lunch regression. It does not yet implement the full vector, multimodal or staffed live service described above.
+## Walkthrough reference: the shopper's screen, not just the architecture
+
+Page 4 of the deck links the [standalone Shopper’s Concierge demo](https://www.youtube.com/watch?v=LwHPYyw7u6U). The [Google for Developers walkthrough opens its demo chapter at 11:13](https://www.youtube.com/watch?v=UIntXBP--gI&t=673s). Pages 17 and 24 link companion search demos. These are references, not assets to copy.
+
+- **Keep context and results together.** The page 4 demo frame places shopper context and conversation beside a catalogue gallery. NOWWW should use two panes on larger screens: editable brief, context and conversation in one; the current reviewable shortlist in the other. On Android-sized screens, keep a compact brief summary and let people move between conversation and shortlist without losing their place. The latest plan is editable; older plans are read-only.
+- **Make a shortlist, not a wall of results.** The images-and-descriptions example on pages 8–9 reduces a broader set to relevant picks. Group a handful of options by the shopper’s job, with concise reasons, missing evidence and optional items. Distinguish exact matches, alternatives and unavailable lines. Keep the official NOWWW lockup and visual identity.
+- **Let images inform fit, not facts.** Add an optional reference photo with a visible preview, remove control and text-only fallback. Convert observations to editable preferences or item clues. Only an eligible catalogue match or explicit shopper selection can become a proposed line. A photo, model or web result can’t prove pack size, stock, dietary suitability, delivery or price.
+- **Make progress truthful.** Reflect actual task phases: brief ready, finding matches, shortlist ready, review required, confirmed. Allow stop, partial results and recovery if the connection drops. No fake catalogue activity or booking status. Use the same revision and approval model across channels; real-time camera and voice are later experiments.
+- **Verify use, not resemblance.** Test 320px and 390px, desktop split view, keyboard and screen-reader order, dark mode, reduced motion and slow network. Record a brief edit, exact-versus-related labels, photo removal, no-match recovery and separate verified confirmation. Checkout and fulfilment are NOWWW’s extension, not features claimed for the demo.
+
+### Delivery tracks
+
+1. **Product and design:** one reusable brief–shortlist–review interaction. Preserve brand, accessibility and visible evidence. Test the phone flow first.
+2. **Discovery engineering:** typed planner, bounded research, lexical plus query/document-aware embeddings, and visual reranking only with useful authorised images.
+3. **Commerce, dispatch and QA:** use authoritative quotes and existing identities. Prove revisions, stock loss and stale quotes cannot bypass review. Then verify the merchant, General, Ops and receipt against the same test order.
+
+The editable FreshStop takeaway brief is the first web slice on the QA branch. It separates the meal from optional drinks and burgers, preserves headcount across supported edits, withholds unverified items, and quotes delivery later. Full hybrid retrieval, two-pane design, image curation and hosted checkout proof are not shipped yet.
