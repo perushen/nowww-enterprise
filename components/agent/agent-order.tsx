@@ -81,7 +81,7 @@ export function AgentOrder() {
       <div ref={scrollRef} onScroll={onScroll} className={"conversation-scroll" + (!noah.messages.length && !noah.loading && !noah.error ? " is-welcome" : "")} tabIndex={0} role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversation messages">
         {!noah.messages.length && !noah.loading && <NoahCustomerProfile autoInvite />}
         {!noah.messages.length && !noah.loading && <div className="conversation-welcome"><span className="noah-orb"><NoahMark size={35} strokeWidth={1.2} /></span><h2>{welcome ? <>{userId && welcomeBack ? welcomeBack : welcome.greeting}<br />{welcome.question}</> : <>What do you need<br />done?</>}</h2><p>Tell me what you need. We&apos;ll work out a plan together, and nothing is ordered until you say so.</p><div className="conversation-starters">{(welcome?.starters ?? ["Plan dinner for two", "Get me to the airport", "Send a parcel"]).map((text) => <button key={text} onClick={() => (text === HELP_NOW ? send(text) : setInput(text))}>{text}<ArrowUpRight size={15} /></button>)}</div></div>}
-        <NoahThread messages={noah.messages} loading={noah.loading} thinking={noah.thinking} error={noah.error} notice={noah.notice} onRetry={noah.retry} />
+        <NoahThread messages={noah.messages} loading={noah.loading} thinking={noah.thinking} error={noah.error} notice={noah.notice} onRetry={noah.retry} onReviseMeal={text => { if (!noah.loading) void noah.send(text); }} />
 
       </div>
       {unread && <button type="button" className={styles.latest} onClick={latest}>Read Noah’s latest reply</button>}

@@ -141,6 +141,7 @@ export async function applyCreditToBooking(input: {
           paymentStatus: { in: ["UNPAID", "FAILED"] },
           creditAppliedCents: 0,
           stripeSessionId: null,
+          paymentProvider: null,
         },
         data: { creditAppliedCents: amountCents },
       });

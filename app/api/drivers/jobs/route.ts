@@ -1,3 +1,7 @@
+import { passengerIntakeAllowed } from "@/lib/ride/passenger-release";
+import { passengerPickupState } from "@/lib/ride/passenger-pickup";
+import { LIVE_CASH_PROVIDER } from "@/lib/cash-live/policy";
+import { CASH_REHEARSAL_PROVIDER } from "@/lib/cash-rehearsal";
 import { prisma } from "@/lib/prisma";
 import { assignedJobForDriver, openJobForDriver } from "@/lib/driver-view";
 import { resolveIdentity,requireRole } from "@/lib/auth/identity";
@@ -25,7 +29,7 @@ export async function GET(req:Request){
  // so it carries no way to contact the customer. The number is added by the
  // assignment, in /api/drivers/me, once this General is the one delivering it.
  const jobs=await prisma.booking.findMany({where:{driverId:null,status:"PENDING",paymentStatus:"PAID",dispatchReady:true,fulfillment:"delivery"},orderBy:{createdAt:"asc"},take:100,include:{orderLines:{select:{lineTotalCents:true}},vendor:{select:{businessName:true}}}});
- const visible=jobs.filter(b=>validPlace(b.pickup)&&haversineKm(b.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})<=config.dispatchMaxRadiusKm&&(b.type!=="RIDE"||(b.aiAgentLog as {productId?:string})?.productId===driver.rideProduct));
+ const visible=jobs.filter(b=>validPlace(b.pickup)&&haversineKm(b.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})<=config.dispatchMaxRadiusKm&&(b.type!=="RIDE"||(passengerIntakeAllowed(b.aiAgentLog)&&Boolean(driver.plate?.trim())&&(b.aiAgentLog as {productId?:string})?.productId===driver.rideProduct)));
  // A job with a live wave is only claimable by the drivers holding an offer, so
  // the feed says which ones are actually this driver's to take, and until when.
  const withOffers=await Promise.all(visible.map(async b=>{
@@ -48,19 +52,23 @@ export async function POST(req:Request){
   const driver=await prisma.driver.findUnique({where:{userId:actor.userId},include:{user:{select:{name:true}}}});
   const booking=await prisma.booking.findUnique({where:{id:body.bookingId}});
   if(!driver||!booking||booking.fulfillment!=="delivery")return jsonError("Job not found",404);
+  if(booking.paymentProvider===CASH_REHEARSAL_PROVIDER)return jsonError("Use the rehearsal handover instead.",409);
+  if(booking.paymentProvider===LIVE_CASH_PROVIDER)return jsonError("Use the cash fulfilment actions for this order.",409);
   const action=body.action;
   if(action==="decline"){
     const declined=await rejectOffer(booking.id,driver.id);
     return declined?jsonOk({ok:true}):jsonError("You have no live offer for this job",409);
   }
+  if(booking.type==="RIDE"&&(action==="accept"||action==="start")&&!passengerIntakeAllowed(booking.aiAgentLog))return jsonError("Paid passenger rides are paused. Contact support.",409);
   if(action==="accept"){
     if(driver.approvalStatus!=="APPROVED")return jsonError("Your General account is not approved for dispatch",403);
+    if(booking.type==="RIDE"&&!driver.plate?.trim())return jsonError("Add your vehicle registration before accepting passenger rides.",409);
     if(!fresh(driver)||!validPlace(booking.pickup)||haversineKm(booking.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})>pilotConfig().dispatchMaxRadiusKm)return jsonError("A fresh nearby GPS location is required",409);
     if(booking.type==="RIDE"&&(booking.aiAgentLog as {productId?:string})?.productId!==driver.rideProduct)return jsonError("This ride requires another vehicle category",409);
     // While a wave is live the job belongs to the drivers who were offered it.
     if(!(await mayClaim(booking.id,driver.id)))return jsonError("This job is currently offered to another General",409);
     const updated=await prisma.$transaction(async tx=>{
-      const locked=await tx.driver.updateMany({where:{id:driver.id,approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:driver.locationUpdatedAt,currentLat:driver.currentLat,currentLng:driver.currentLng,locationAccuracy:driver.locationAccuracy,rideProduct:driver.rideProduct,bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}}},data:{status:"BUSY"}});
+      const locked=await tx.driver.updateMany({where:{id:driver.id,approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:driver.locationUpdatedAt,currentLat:driver.currentLat,currentLng:driver.currentLng,locationAccuracy:driver.locationAccuracy,rideProduct:driver.rideProduct,...(booking.type==="RIDE"?{plate:driver.plate}:{}),bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}}},data:{status:"BUSY"}});
       if(!locked.count)throw new Error("You already have an active job, or are offline");
       const claimed=await tx.booking.updateMany({where:{id:booking.id,status:"PENDING",paymentStatus:"PAID",driverId:null,dispatchReady:true,fulfillment:"delivery"},data:{status:"ASSIGNED",driverId:driver.id,lifecycleUpdatedAt:new Date()}});
       if(!claimed.count)throw new Error("Another General accepted this job, or it is no longer available");
@@ -100,6 +108,8 @@ export async function POST(req:Request){
   }
   const expected=action==="start"?"ASSIGNED":action==="arrive"?"IN_PROGRESS":"ARRIVED";
   if(booking.status!==expected)return jsonError("Complete the previous trip stage first",409);
+  if(action==="start"&&booking.type==="RIDE"&&passengerPickupState({...booking,driver})!=="near_pickup")
+    return jsonError("Use an approved vehicle and update GPS at pickup before starting this ride.",409);
   const point=action==="start"?booking.pickup:booking.dropoff;
   if(!fresh(driver)||!validPlace(point)||haversineKm(point,{lat:driver.currentLat!,lng:driver.currentLng!})>0.5)return jsonError("Update GPS at the pickup or destination before continuing",409);
   const requiresCode=action==="start" || (action==="complete" && booking.type!=="RIDE");

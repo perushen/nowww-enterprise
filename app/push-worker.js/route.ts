@@ -22,10 +22,16 @@ self.addEventListener('push', function (event) {
     var href = '/orders';
     try {
       // The push is only a wake-up. The content comes from our own API.
-      var res = await fetch('/api/notifications?take=1', { cache: 'no-store', credentials: 'include' });
+      var res = await fetch('/api/notifications?take=5&purpose=push', { cache: 'no-store', credentials: 'include' });
       if (res.ok) {
         var data = await res.json();
-        var latest = (data.notifications || [])[0];
+        var unread = Array.isArray(data.notifications) ? data.notifications : [];
+        var latest = unread.find(function (item) {
+          if (!item || item.read) return false;
+          if (item.type !== 'JOB_OFFER') return true;
+          var expiry = item.data && typeof item.data.expiresAt === 'string' ? Date.parse(item.data.expiresAt) : NaN;
+          return Number.isFinite(expiry) && expiry > Date.now();
+        });
         if (latest) {
           title = latest.title || title;
           body = 'Open nowww to review your update.';

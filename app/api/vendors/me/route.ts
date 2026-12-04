@@ -1,3 +1,4 @@
+import { LIVE_CASH_PROVIDER } from "@/lib/cash-live/policy";
 import { NextResponse } from "next/server";
 import { notifyOperators } from "@/lib/notifications";
 import { getErrorMessage } from "@/lib/api";
@@ -38,6 +39,7 @@ export async function GET(req: Request) {
   // Tenant ownership is the boundary. An existing order must remain visible
   // even if the merchant later changes services or it takes over a week to resolve.
   const weekWhere = { vendorId: vendor.id, createdAt: { gte: new Date(Date.now() - 7 * 86400000) } };
+  const standard = { OR: [{paymentProvider:null},{paymentProvider:{not:LIVE_CASH_PROVIDER}}] };
   const select = {
     id: true, type: true, status: true, total: true, paymentStatus: true,
     // No drop-off: where the customer lives is the General's to know, not the
@@ -47,10 +49,10 @@ export async function GET(req: Request) {
   } as const;
   const [activeDemand, recent, weekDemand, paid] = await Promise.all([
     prisma.booking.findMany({
-      where: { vendorId: vendor.id, status: { notIn: ["COMPLETED", "CANCELLED"] } },
+      where: { ...standard, vendorId: vendor.id, status: { notIn: ["COMPLETED", "CANCELLED"] } },
       orderBy: { createdAt: "asc" }, take: 100, select,
     }),
-    prisma.booking.findMany({ where: weekWhere, orderBy: { createdAt: "desc" }, take: 30, select }),
+    prisma.booking.findMany({ where: { ...weekWhere, ...standard }, orderBy: { createdAt: "desc" }, take: 30, select }),
     prisma.booking.count({ where: weekWhere }),
     prisma.booking.aggregate({ where: { ...weekWhere, paymentStatus: "PAID" }, _sum: { total: true } }),
   ]);

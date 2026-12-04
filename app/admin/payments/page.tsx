@@ -1,5 +1,8 @@
 "use client";
 
+import { CashStaffPanel } from "@/components/pay/cash-staff-panel";
+import { CashRehearsalPanel } from "@/components/pay/cash-rehearsal-panel";
+
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -79,13 +82,13 @@ function EventCard({
   return (
     <article className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="font-semibold">{event.type}</h3>
+        <h3 className="min-w-0 break-all font-semibold">{event.type}</h3>
         <span className="rounded-full border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-warning">
           {event.status.replace("_", " ").toLowerCase()}
         </span>
       </div>
-      <p className="mt-1 font-mono text-xs text-muted">{event.providerEventId}</p>
-      <p className="mt-2 text-sm text-muted">
+      <p className="mt-1 break-all font-mono text-xs text-muted">{event.providerEventId}</p>
+      <p className="mt-2 [overflow-wrap:anywhere] text-sm text-muted">
         {money(event.amountCents, event.currency)}
         {event.bookingId ? ` · order ${event.bookingId}` : " · no order"}
       </p>
@@ -176,7 +179,7 @@ function ExceptionList({ title, items }: { title: string; items: BookingExceptio
       <ul className="space-y-2">
         {items.map((item, i) => (
           <li key={item.bookingId + i} className="rounded-xl border border-foreground/10 bg-foreground/[0.03] p-4 text-sm">
-            <span className="font-mono text-xs text-muted">{item.bookingId}</span>
+            <span className="break-all font-mono text-xs text-muted">{item.bookingId}</span>
             <p className="mt-1">{item.reason}</p>
             {item.expectedCents != null && (
               <p className="mt-1 text-muted">
@@ -260,7 +263,9 @@ export default function AdminPaymentsPage() {
   const events = report ? [...report.events.needsReview, ...report.events.failed, ...report.events.stuck] : [];
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
+      <CashStaffPanel role="ADMIN" />
+      <CashRehearsalPanel role="ADMIN" />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Payments</h1>
@@ -322,8 +327,21 @@ export default function AdminPaymentsPage() {
                 No provider events recorded yet. A Stripe TEST checkout will create the first one.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
+              <>
+                <ul aria-label="Recent provider events" className="min-w-0 space-y-2 lg:hidden">
+                  {report.recent.map((e) => (
+                    <li key={e.id} className="min-w-0 rounded-xl border border-foreground/10 p-3 text-sm [overflow-wrap:anywhere]">
+                      <p className="flex flex-wrap items-baseline justify-between gap-2 font-medium">
+                        <span>{e.type}</span>
+                        <span>{money(e.amountCents, e.currency)}</span>
+                      </p>
+                      <p className="mt-1 text-xs text-muted">{new Date(e.receivedAt).toLocaleString("en-ZA")} · {e.status.replace("_", " ").toLowerCase()}</p>
+                      <p className="mt-1 font-mono text-xs text-muted">Order {e.bookingId || "—"}</p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="hidden min-w-0 max-w-full overflow-x-auto lg:block">
+                  <table className="w-full min-w-[640px] text-left text-sm">
                   <thead className="text-muted">
                     <tr>
                       <th className="py-2 pr-4 font-medium">Received</th>
@@ -344,8 +362,9 @@ export default function AdminPaymentsPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                  </table>
+                </div>
+              </>
             )}
           </section>
 

@@ -1,3 +1,4 @@
+import { CASH_REHEARSAL_PROVIDER } from "@/lib/cash-rehearsal";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity,requireRole } from "@/lib/auth/identity";
 import { jsonError,jsonOk } from "@/lib/api";
@@ -13,6 +14,7 @@ export async function POST(req:Request){
   const vendor=await prisma.vendor.findUnique({where:{userId:actor.userId}});
   const booking=await prisma.booking.findUnique({where:{id:body.bookingId}});
   if(!vendor||!booking||booking.vendorId!==vendor.id)return jsonError("Order not found",404);
+  if(booking.paymentProvider===CASH_REHEARSAL_PROVIDER)return jsonError("Manage this test order in the cash rehearsal.",409);
   if(vendor.approvalStatus!=="APPROVED")return jsonError("This merchant account is not approved to fulfil orders",403);
   // Nothing a pilot proposal holds was paid for; readying it would offer real Generals a job.
   if(vendor.proposalOnly)return jsonError("This is a pilot store. It fulfils orders once it is switched live.",403);

@@ -1,6 +1,6 @@
 "use client";
 import { safeCheckoutUrl } from "@/lib/checkout-url";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Loader2, ShieldCheck } from "lucide-react";
@@ -46,7 +46,20 @@ function ReviewRequest() {
   const address = deliveryDraft ? deliveryDraft.address : savedDestination?.address ?? "";
   const destination = deliveryDraft ? deliveryDraft.destination : savedDestination;
 
-  const [review, setReview] = useState<{ quote: CommerceQuote; token: string; signature: string } | null>(null);
+  type Review = { token: string; signature: string } & (
+    { mode: "online"; quote: CommerceQuote } |
+    { mode: "cash"; quote: Pick<CommerceQuote, "items" | "merchant" | "deliveryCents" | "totalCents" | "fulfillment" | "expiresAt" | "testMode" | "proposalOnly" | "indicativePricing" | "servedHot"> }
+  );
+  const [review, setReview] = useState<Review | null>(null);
+  const [cashAvailable, setCashAvailable] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/checkout", { cache: "no-store", signal: controller.signal })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (!controller.signal.aborted) setCashAvailable(data?.cashLive === true); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [signIn, setSignIn] = useState(false);
@@ -59,21 +72,22 @@ function ReviewRequest() {
   // clearing it in an effect whenever any of those move, the quote carries the
   // signature it was priced for and is simply not used once that stops matching.
   // Nobody can approve a total that no longer describes what they are buying.
-  const signature = JSON.stringify([items, fulfillment, destination?.lat, destination?.lng]);
+  const signature = JSON.stringify([items, fulfillment, destination?.address, destination?.lat, destination?.lng]);
   const fresh = review && review.signature === signature ? review : null;
 
-  async function quote() {
+  async function quote(mode: "online" | "cash" = "online") {
     setBusy(true); setError(""); setSignIn(false);
     try {
-      const res = await apiFetch("/api/agent/quote", {
+      const res = await apiFetch(mode === "cash" ? "/api/checkout/cash-live/quote" : "/api/agent/quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items, fulfillment, destination: fulfillment === "delivery" ? destination : undefined }),
+        body: JSON.stringify(mode === "cash" ? { action: "quote", items, destination } :
+          { items, fulfillment, destination: fulfillment === "delivery" ? destination : undefined }),
       });
       const data = await res.json();
       if (res.status === 401) { setSignIn(true); return; }
       if (!res.ok) throw new Error(data.error || "Could not price this basket");
-      setReview({ quote: data.quote, token: data.token, signature });
+      setReview({ mode, quote: data.quote, token: data.token, signature });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not price this basket");
     } finally { setBusy(false); }
@@ -83,6 +97,20 @@ function ReviewRequest() {
     if (!fresh || fresh.quote.proposalOnly) return;
     setBusy(true); setError("");
     try {
+      if (fresh.mode === "cash") {
+        const res = await apiFetch("/api/checkout/cash-live/quote", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "confirm", token: fresh.token, totalCents: fresh.quote.totalCents, confirmed: true }),
+        });
+        const done = await res.json();
+        if (!res.ok) throw new Error(done.error || "Cash order could not be verified.");
+        if (typeof done.bookingId !== "string" || !/^cod_[a-f0-9-]{36}$/.test(done.bookingId)) {
+          throw new Error("Cash order could not be verified. Try the same confirmation again.");
+        }
+        clearCart();
+        window.location.assign(`/track/${encodeURIComponent(done.bookingId)}`);
+        return;
+      }
       const confirmRes = await apiFetch("/api/agent/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -190,6 +218,11 @@ function ReviewRequest() {
                 <button className="action-primary w-full mt-4" disabled={busy || !canQuote} onClick={() => void quote()}>
                   {busy ? <><Loader2 size={17} className="animate-spin" /> Pricing your basket…</> : "Review the price"}
                 </button>
+                {cashAvailable && fulfillment === "delivery" && (
+                  <button type="button" className="action-secondary w-full mt-2" disabled={busy || !canQuote} onClick={() => void quote("cash")}>
+                    Review cash on delivery
+                  </button>
+                )}
                 {fulfillment === "delivery" && !destination && (
                   <p className="text-xs text-muted mt-3">Choose a delivery address so we can price the trip.</p>
                 )}
@@ -210,7 +243,7 @@ function ReviewRequest() {
                     </div>
                   )}
                   <div className="flex justify-between border-t border-border pt-4">
-                    <dt><strong>{fresh.quote.proposalOnly ? "Illustrative total" : fresh.quote.testMode === true ? "Test checkout total" : "Reviewed total"}</strong></dt>
+                    <dt><strong>{fresh.quote.proposalOnly ? "Illustrative total" : fresh.mode === "cash" ? "Cash due at your door" : fresh.quote.testMode === true ? "Test checkout total" : "Reviewed total"}</strong></dt>
                     <dd><strong>{money(fresh.quote.totalCents)}</strong></dd>
                   </div>
                 </dl>
@@ -223,9 +256,10 @@ function ReviewRequest() {
                   <div className="status-note mt-4" role="note"><ShieldCheck size={20} aria-hidden="true" /><span>{PILOT_PROPOSAL}. This quote is illustrative; ordering, payment and delivery are unavailable for this merchant.</span></div>
                 ) : (
                   <>
+                    {fresh.mode === "cash" && <p className="text-sm mt-4" role="note">Nothing is charged now. The store must confirm your order before delivery.</p>}
                     {fresh.quote.testMode === true && <p className="text-sm mt-4" role="note">Pilot test checkout. Use test payment details; this is not a live purchase.</p>}
                     <button className="action-primary w-full mt-4" disabled={busy} onClick={() => void placeAndPay()}>
-                      {busy ? <><Loader2 size={17} className="animate-spin" /> Opening checkout…</> : fresh.quote.testMode === true ? `Continue to test checkout · ${money(fresh.quote.totalCents)}` : `Confirm request · ${money(fresh.quote.totalCents)}`}
+                      {busy ? <><Loader2 size={17} className="animate-spin" /> Confirming your choice…</> : fresh.mode === "cash" ? `Confirm order · pay ${money(fresh.quote.totalCents)} in cash on delivery` : fresh.quote.testMode === true ? `Continue to test checkout · ${money(fresh.quote.totalCents)}` : `Confirm request · ${money(fresh.quote.totalCents)}`}
                     </button>
                   </>
                 )}

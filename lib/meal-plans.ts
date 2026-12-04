@@ -45,6 +45,10 @@ export type PlanOptions = RecipeOptions;
 type Dish = { recipe: Recipe; protein: Protein };
 
 export type MealRequest = {
+  occasion?: "Christmas lunch";
+  mainAssumed?: boolean;
+  area?: "Umkomaas";
+  substitutions?: "ask" | "no";
   constraints?: NoahConstraints;
   /** Explicit pantry statements affect purchases, never the cooking method. */
   ownedIngredients?: string[];
@@ -182,6 +186,17 @@ function findDishes(text: string): Array<{ recipe: Recipe; start: number; end: n
   return claimed.filter((c) => !(hasBunny && c.recipe.id === "curry")).sort((a, b) => a.start - b.start);
 }
 
+const christmasLunch=/\b(?:christmas|xmas)\s+lunch\b/i;
+const noSubstitutions=/\b(?:no|without|avoid|do not allow)\s+substitutions\b/i;
+const askSubstitutions=/\b(?:ask(?: me)?(?: before| about)?|review)\s+(?:any\s+)?substitutions\b/i;
+function occasionDetails(message:string): Pick<MealRequest,"occasion"|"area"|"substitutions"> {
+  return {
+    ...(christmasLunch.test(message)?{occasion:"Christmas lunch" as const}:{}),
+    ...(/\bumkomaas\b/i.test(message)?{area:"Umkomaas" as const}:{}),
+    ...(noSubstitutions.test(message)?{substitutions:"no" as const}:askSubstitutions.test(message)?{substitutions:"ask" as const}:{}),
+  };
+}
+
 /** What the customer asked for, read from their words. Null when it is not a meal Noah plans. */
 export function readMealRequest(message: string): MealRequest | null {
   if (isNoahCancellationText(message)) return null;
@@ -190,8 +205,11 @@ export function readMealRequest(message: string): MealRequest | null {
   const pantry = pantryStatement(message.replace(/[’']/g, "'"));
   const text = withoutMerchantClause(pantry.remainder).toLowerCase();
   const cooking = COOKING.test(text);
-  const found = findDishes(text).filter((d) => d.recipe.alwaysPlan || cooking);
-  if (!found.length) return null;
+  const details=occasionDetails(message);
+  const found = findDishes(text).filter((d) => d.recipe.alwaysPlan || cooking || details.occasion);
+  const suggestedMain=details.occasion&&!found.length ? RECIPES.find(r=>r.id==="curry") : undefined;
+  if (!found.length&&!suggestedMain) return null;
+  if(suggestedMain)found.push({recipe:suggestedMain,start:0,end:text.length});
 
   const named = proteinIn(text);
   const dishes: Dish[] = found.map(({ recipe, start, end }) => {
@@ -204,6 +222,8 @@ export function readMealRequest(message: string): MealRequest | null {
   });
 
   return {
+    ...details,
+    ...(suggestedMain?{mainAssumed:true}:{}),
     ...(Object.keys(constraints).length ? { constraints } : {}),
     ...(pantry.owned.length ? { ownedIngredients: pantry.owned } : {}),
     ...(mealExclusions(message).excluded.length ? { excludedIngredients: mealExclusions(message).excluded } : {}),
@@ -213,6 +233,7 @@ export function readMealRequest(message: string): MealRequest | null {
     recipe: dishes[0].recipe,
     people: Number.isFinite(namedPeople(text)) ? namedPeople(text)! : 4,
     options: {
+      ...(/\bwith bread\b/.test(text) ? {accompaniment:"bread" as const} : /\bwith rice\b/.test(text) ? {accompaniment:"rice" as const} : {}),
       halaal: /\bhal+a+l\b/.test(text),
       dessert: /\b(dessert|pudding|something sweet|sweets|ice[ -]?cream)\b/.test(text),
       ...(/\bice[ -]?cream\b/.test(text) ? { dessertChoice: "ice_cream" as const, iceCreamFlavour: readIceCreamFlavour(text) } : {}),
@@ -230,7 +251,7 @@ export function readMealRequest(message: string): MealRequest | null {
  * is a request of its own and is read as one.
  */
 const FOLLOW_UP_WORD = new Set(
-  ("ok okay actually and but now rather make it change to let's lets do what how about instead please then keep " +
+  ("ok okay actually and but now rather make it change to let's lets do what how about instead please then keep my our " +
     "for feed feeds people persons guests pax of us adults kids children family party table a " +
     "halaal halal with dessert pudding something sweet too also as well can you could we're were there'll be will " +
     "one two three four five six seven eight nine ten eleven twelve fifteen twenty thirty dozen").split(" "),
@@ -247,7 +268,7 @@ export function readMealFollowUp(message: string, history: string[]): MealReques
   let previous: MealRequest | null = null;
   for (const words of history) {
     if (isNoahCancellationText(words)) { previous = null; continue; }
-    previous = readMealRequest(words) ?? adjustMeal(words, previous);
+    previous = adjustMeal(words, previous) ?? readMealRequest(words);
   }
   return adjustMeal(message, previous);
 }
@@ -260,28 +281,46 @@ function adjustMeal(message: string, previous: MealRequest | null): MealRequest 
   const spokenBudget = /^\s*i said\s+((?:R|ZAR)\s*\d+(?:[.,]\d{1,2})?)\s*,?\s+not\s+(?:R|ZAR)\s*\d+(?:[.,]\d{1,2})?[.!\s]*$/i.exec(message);
   if (spokenCount || transcriptCount) message = `for ${(spokenCount ?? transcriptCount)![1]}`;
   else if (spokenBudget) message = `budget ${spokenBudget[1]}`;
+  const details=occasionDetails(message);
+  // A holiday framing changes the brief, not the already chosen main.
+  if(details.occasion && !findDishes(withoutMerchantClause(message.toLowerCase())).length){
+    const n=namedPeople(message.toLowerCase()), issue=servingIssue(message.toLowerCase(),n);
+    const constraints=mergeNoahConstraints(previous.constraints??{},readNoahConstraints(message));
+    const accompaniment=/\bwith bread\b/i.test(message)?"bread":/\bwith rice\b/i.test(message)?"rice":previous.options.accompaniment;
+    return {...previous,...details,constraints,people:n??previous.people,
+      servingsAssumed:n===undefined?previous.servingsAssumed:false,
+      servingIssue:issue??(n===undefined?previous.servingIssue:undefined),
+      options:{...previous.options,...(accompaniment?{accompaniment}:{})}};
+  }
   const changes = readNoahConstraints(message);
   const pantry = pantryStatement(message.replace(/[’']/g, "'"));
   const exclusions = mealExclusions(pantry.remainder);
+  const editedSide=/\bwith (rice|bread)\b/i.exec(message)?.[1]?.toLowerCase();
   const sideOnly = /^\s*(?:(?:actually|please)\s+)?(?:with|keep(?:\s+the)?)\s+(rice|bread|bunny(?:\s+chow)?)(?:\s+(?:please|instead))?[.!\s]*$/i.exec(exclusions.remainder);
-  const keptSide = (sideOnly?.[1] ?? /\bkeep (?:the )?(rice|bread|bunny(?: chow)?)\b/i.exec(exclusions.remainder)?.[1])?.toLowerCase();
-  const text = withoutConstraintClauses(sideOnly ? "" : exclusions.remainder).toLowerCase().replace(/\bkeep (?:the )?(?:rice|bread|bunny(?: chow)?)\b/g, " ").replace(/\bin the basket(?: please)?\b/g, " ").replace(/\bchange (?:the )?servings? to\b/g, "for");
+  const keptSide = (editedSide ?? sideOnly?.[1] ?? /\bkeep (?:the )?(rice|bread|bunny(?: chow)?)\b/i.exec(exclusions.remainder)?.[1])?.toLowerCase();
+  const constraintOnly = changes.dietary ? exclusions.remainder
+    .replace(/\b(?:no|without|avoid|allergic to)\s+(?:any\s+)?(?:peanuts?|tree nuts?|nuts?|dairy|milk|eggs?|soy|soya|wheat|gluten|sesame|shellfish|fish)\b/gi," ")
+    .replace(/\b(?:vegan|vegetarian|halal|halaal)\b/gi," ") : exclusions.remainder;
+  const text = withoutConstraintClauses(sideOnly ? "" : constraintOnly).replace(noSubstitutions," ").replace(askSubstitutions," ")
+    .replace(/\bupdate this meal plan\b/i," ").replace(/\b(?:in|around|near) umkomaas\b/i," ").replace(/\bwith (?:rice|bread)\b/i," ")
+    .toLowerCase().replace(/\bkeep (?:the )?(?:rice|bread|bunny(?: chow)?)\b/g, " ").replace(/\bin the basket(?: please)?\b/g, " ").replace(/\bchange (?:the )?servings? to\b/g, "for");
   const words = text.replace(/[.,!?]/g, " ").split(/\s+/).filter(Boolean);
   const explicitCountIssue = servingIssue(text, namedPeople(text));
   if (explicitCountIssue && /^\s*(?:(?:actually|please|now|but|and)\s+)*(?:make it|change it|for)\b/.test(text)) {
     const requested = namedPeople(text);
     return { ...previous, ...(requested !== undefined && Number.isFinite(requested) ? { people: requested } : {}), servingIssue: explicitCountIssue };
   }
-  if ((!words.length && !Object.keys(changes).length && !pantry.owned.length && !exclusions.excluded.length && !keptSide) || words.length > 10 || !words.every((w) => /^-?\d+$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
+  if ((!words.length && !Object.keys(changes).length && !pantry.owned.length && !exclusions.excluded.length && !keptSide && !details.substitutions) || words.length > 10 || !words.every((w) => /^-?\d+$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
   const people = namedPeople(text) ?? namedPeople("for " + text.trim());
   const halaal = /\bhal+a+l\b/.test(text);
   const dessert = /\b(dessert|pudding|something sweet)\b/.test(text);
-  if (people === undefined && !halaal && !dessert && !Object.keys(changes).length && !pantry.owned.length && !exclusions.excluded.length && !keptSide) return null;
+  if (people === undefined && !halaal && !dessert && !Object.keys(changes).length && !pantry.owned.length && !exclusions.excluded.length && !keptSide && !details.substitutions) return null;
   const constraints = mergeNoahConstraints(previous.constraints ?? {}, changes);
   if (changes.budget) delete constraints.invalidBudget;
   if (changes.invalidBudget) delete constraints.budget;
   return {
     ...previous,
+    ...details,
     ownedIngredients: [...new Set([...(previous.ownedIngredients ?? []), ...pantry.owned])],
     excludedIngredients: [...new Set([...(previous.excludedIngredients ?? []), ...exclusions.excluded])],
     servingIssue: servingIssue(text, people) ?? (people === undefined ? previous.servingIssue : undefined),
@@ -529,6 +568,8 @@ export type PlanItem = {
   halaalNamed?: boolean;
   /** The store has not confirmed this price. */
   indicative?: boolean;
+  packLabel?: string;
+  coverage?: string;
 };
 
 export type PlanRecipe = {
@@ -541,6 +582,8 @@ export type PlanRecipe = {
 };
 
 export type MealPlan = {
+  brief?: { people:number; occasion?:string; area?:string; merchant?:string; budgetCents?:number;
+    requiredDiet?:string[]; substitutions?:"ask"|"no"; side?:"rice"|"bread"|"bunny" };
   constraints?: NoahConstraints;
   /** Invalid/over-budget plans remain informative, but cannot create a draft. */
   constraintIssue?: string;
@@ -559,7 +602,7 @@ export type MealPlan = {
     items: PlanItem[];
     subtotalCents: number;
   }>;
-  missing: Array<{ item: string; need: string; optional: boolean; reason: "not_listed" | "halaal_unverified" | "dietary_unverified" | "quantity_unavailable" }>;
+  missing: Array<{ item: string; need: string; optional: boolean; reason: "not_listed" | "halaal_unverified" | "dietary_unverified" | "quantity_unavailable" | "unverified_listing" }>;
   notes: string[];
   /** How to cook each dish, step by step. Empty for a shopping list. */
   recipes: PlanRecipe[];
@@ -629,15 +672,18 @@ function chooseStores(lines: Line[], candidates: Map<Line, PlanProduct[]>, pool:
   }
 }
 
-function planLines(lines: Line[], people: number, catalogue: PlanProduct[], halaal: boolean, constraints?: NoahConstraints) {
+function planLines(lines: Line[], people: number, catalogue: PlanProduct[], halaal: boolean, constraints?: NoahConstraints,
+  verifiedOnly=false, noSub=false) {
   const candidates = new Map<Line, PlanProduct[]>();
   for (const line of lines) {
     const merchant = constraints?.merchant;
     const pool = merchant && (merchant.scope === "all" || line.meat || MEAT_WORDS.test(line.item))
       ? catalogue.filter(p => sameMerchant(p.merchant, merchant.name)) : catalogue;
     const found = pool.filter((p) => {
-      const { quantity } = quantityFor(p, line, people);
-      return quantity <= 20 && (p.stockRemaining == null || p.stockRemaining >= quantity) && !productConstraintIssue(p, constraints ?? {}) && matchRank(p, line, halaal) >= 0;
+      const { quantity,sized } = quantityFor(p, line, people);
+      const rank=matchRank(p,line,halaal);
+      if(verifiedOnly&&(p.proposalOnly||!p.priceConfirmed||!Number.isSafeInteger(p.stockRemaining)||!sized))return false;
+      return quantity <= 20 && (p.stockRemaining == null || p.stockRemaining >= quantity) && !productConstraintIssue(p, constraints ?? {}) && rank >= 0 && (!noSub||rank===0);
     }).sort((a, b) => compare(a, b, line, halaal, people));
     candidates.set(line, found);
   }
@@ -662,16 +708,31 @@ function planLines(lines: Line[], people: number, catalogue: PlanProduct[], hala
     if (!pick) {
       const halaalBlocked = halaal && catalogue.some((p) => matchRank(p, line, false) >= 0 && (line.meat ? !evidenceCovers(p, ["halal"]) : Boolean(productConstraintIssue(p, { dietary: { halal: true } }))));
       const dietaryBlocked = catalogue.some(p => matchRank(p, line, false) >= 0 && productConstraintIssue(p, constraints ?? {}));
-      missing.push({ item: line.item, need: describeNeed(line, people), optional: Boolean(line.optional), reason: halaalBlocked ? "halaal_unverified" : dietaryBlocked ? "dietary_unverified" : catalogue.some(p => matchRank(p, line, halaal) >= 0 && (quantityFor(p, line, people).quantity > 20 || p.stockRemaining != null && p.stockRemaining < quantityFor(p, line, people).quantity)) ? "quantity_unavailable" : "not_listed" });
+      const matches=catalogue.filter(p=>matchRank(p,line,halaal)>=0);
+      const shortage=matches.some(p=>{
+        const { quantity,sized }=quantityFor(p,line,people);
+        if(verifiedOnly&&(p.proposalOnly||!p.priceConfirmed||p.stockRemaining==null||!sized))return false;
+        return quantity>20||p.stockRemaining!=null&&p.stockRemaining<quantity;
+      });
+      const unverified=verifiedOnly&&matches.some(p=>p.proposalOnly||!p.priceConfirmed||p.stockRemaining==null||!quantityFor(p,line,people).sized);
+      missing.push({item:line.item,need:describeNeed(line,people),optional:Boolean(line.optional),
+        reason:halaalBlocked?"halaal_unverified":dietaryBlocked?"dietary_unverified":shortage?"quantity_unavailable":
+          unverified?"unverified_listing":"not_listed"});
       continue;
     }
     const store = stores.get(pick.vendorId) ?? { vendorId: pick.vendorId, merchant: pick.merchant, proposalOnly: pick.proposalOnly, items: [], subtotalCents: 0 };
     const { quantity, sized } = quantityFor(pick, line, people);
+    const pack=packSize(pick.name);
+    const totalUnits=pack?.unit===line.unit ? pack.amount*quantity : undefined;
+    const leftover=totalUnits===undefined?0:Math.max(0,totalUnits-need(line,people));
+    const units=(n:number)=> `${Number(n.toFixed(3))} ${line.unit==="each"?"pieces":line.unit==="litre"?"L":"kg"}`;
     store.items.push({
+      ...(totalUnits===undefined||!pack ? {} : {packLabel: units(pack.amount)+" per pack",
+        coverage: units(totalUnits)+" in basket"+(leftover>0.00005?" ("+units(leftover)+" extra to round up to whole packs)":"")}),
       productId: pick.id, name: pick.name, category: pick.category, quantity, unitCents: pick.priceCents,
       for: line.item, need: describeNeed(line, people), sized,
       ...(halaal && line.meat ? { halaalNamed: true } : {}),
-      ...(!pick.priceConfirmed ? { indicative: true } : {}),
+      indicative:!pick.priceConfirmed,
     });
     store.subtotalCents += quantity * pick.priceCents;
     stores.set(pick.vendorId, store);
@@ -766,8 +827,12 @@ export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): M
   const excludedLines = requiredLines.filter(line => ownedLine(line, request.excludedIngredients ?? []));
   const lines = requiredLines.filter(line => !pantryLines.includes(line) && !excludedLines.includes(line))
     .map(line => ({ ...line, exclude: [...(line.exclude ?? []), ...(request.excludedIngredients ?? []).map(singular)] }));
-  const { stores, missing } = planLines(lines, people, catalogue, options.halaal, request.constraints);
+  const christmas=request.occasion==="Christmas lunch";
+  const { stores, missing } = planLines(lines, people, catalogue, options.halaal, request.constraints,christmas,request.substitutions==="no");
   const notes = commonNotes(stores, options.halaal);
+  if(christmas)notes.unshift("Planning for Christmas lunch only. This does not confirm Christmas trading hours, delivery availability or a booking.");
+  if(request.mainAssumed)notes.unshift("I’ve suggested curry as the main. Tell me if you’d rather plan a different main dish.");
+  if(christmas&&missing.some(m=>m.reason==="unverified_listing"))notes.push("A matching listing is not enough. I left out any item without a confirmed shelf price, sufficient counted stock and a clear pack size.");
   if (request.servingsAssumed) notes.unshift("I've assumed four people because no serving count was given; change it before checkout if needed.");
   if (pantryLines.length) notes.unshift(`You said you already have ${pantryLines.map(line => line.item.toLowerCase()).join(", ")}. I left these out of the basket; check you have enough for ${people} people. They remain in the recipe instructions.`);
   const exclusionNote = excludedLines.length ? `Recipe adjustment: omit ${excludedLines.map(line => line.item.toLowerCase()).join(", ")} from the ingredients and any base-method steps below, as requested. This changes the flavour or texture; exclusions are not allergy certification.` : undefined;
@@ -799,7 +864,12 @@ export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): M
     ...(issue ? { constraintIssue: issue } : {}),
     ...(request.constraints ? { constraints: request.constraints } : {}),
     kind: "meal",
-    title: titleFor(request, addGenericDessert),
+    title: (request.occasion ? request.occasion+": " : "")+titleFor(request, addGenericDessert),
+    brief: {people,occasion:request.occasion,area:request.area,side:request.options.accompaniment??(request.recipe.id==="curry"?"rice":undefined),
+      budgetCents:request.constraints?.budget?.maximumCents,merchant:request.constraints?.merchant?.name,
+      requiredDiet:[...(request.constraints?.dietary?.halal?["Halaal"]:[]),...(request.constraints?.dietary?.vegan?["Vegan"]:[]),
+        ...(request.constraints?.dietary?.vegetarian?["Vegetarian"]:[]),...(request.constraints?.dietary?.avoid??[]).map(a=>"Avoid "+a)],
+      substitutions:request.substitutions??"ask"},
     people,
     stores,
     missing,
@@ -854,9 +924,11 @@ export function planSummary(plan: MealPlan) {
       (plan.missing.length ? `; ${plan.missing.length} ${plan.missing.length === 1 ? "isn't" : "aren't"} listed.` : ".") +
       (live.length ? " Check the quantities, then put each store's items in your basket." : " None of it can be ordered here yet.");
   }
-  if (!found) return `${plan.title}. I worked out what you'd need, but none of it is listed on NOWWW near you yet.`;
+  if (!found) return plan.brief?.occasion
+    ? `${plan.title}. I worked out what you need, but I don't have verified stock and prices to build this basket yet.`
+    : `${plan.title}. I worked out what you'd need, but none of it is listed on NOWWW near you yet.`;
   const where = plan.stores.length === 1 ? plan.stores[0].merchant : `${plan.stores.length} stores`;
   return `${plan.title}. I found ${found} of the things you'll need at ${where}` +
-    (required ? `; ${required} ${required === 1 ? "isn't" : "aren't"} listed.` : ".") +
+    (required ? `; ${required} required ${required === 1 ? "item still needs" : "items still need"} a verified match.` : ".") +
     (live.length ? " Check the quantities, then put each store's items in your basket." : " The prices are indicative: none of these stores can take an order here yet.");
 }

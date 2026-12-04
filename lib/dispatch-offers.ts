@@ -1,3 +1,4 @@
+import { passengerIntakeAllowed } from "@/lib/ride/passenger-release";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { freshLocation, nearPickup } from "@/lib/dispatch";
@@ -65,17 +66,17 @@ export async function mayClaim(bookingId: string, driverId: string, now = new Da
       status: "ONLINE",
       locationUpdatedAt: { gte: freshSince },
       bookings: { none: { status: { in: ["ASSIGNED", "IN_PROGRESS", "ARRIVED"] } } },
-      ...(booking.type === "RIDE" ? { rideProduct: meta?.productId || "go" } : {}),
+      ...(booking.type === "RIDE" ? { rideProduct: meta?.productId || "go", plate: { not: null } } : {}),
     },
     select: {
-      id: true, userId: true, currentLat: true, currentLng: true,
+      id: true, userId: true, plate: true, currentLat: true, currentLng: true,
       locationUpdatedAt: true, locationAccuracy: true,
     },
   });
 
   const pickup = { lat: point.lat, lng: point.lng };
   return drivers
-    .filter((d) => freshLocation(d, Date.now(), config) && nearPickup(d, pickup, radius, config))
+    .filter((d) => (booking.type !== "RIDE" || Boolean(d.plate?.trim())) && freshLocation(d, Date.now(), config) && nearPickup(d, pickup, radius, config))
     // Nearest first. Deliberately simple and explainable, not a learned ranking.
     .sort((a, b) =>
       haversineKm(pickup, { lat: a.currentLat!, lng: a.currentLng! }) -
@@ -106,6 +107,7 @@ export async function openWave(bookingId: string, config = pilotConfig()) {
   ) {
     return { offered: 0, wave: booking.dispatchWave, reason: "not dispatchable" };
   }
+  if (booking.type === "RIDE" && !passengerIntakeAllowed(booking.aiAgentLog)) return { offered:0,wave:booking.dispatchWave,reason:"passenger intake paused" };
   if ((await liveOffers(booking.id)).length) {
     return { offered: 0, wave: booking.dispatchWave, reason: "a wave is still live" };
   }

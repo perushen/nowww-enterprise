@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Gift, Loader2, Share2 } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { JourneyMeter } from "@/components/journey/journey-meter";
 import { AppShell } from "@/components/site/app-shell";
-import { apiFetch } from "@/lib/store";
+import { apiFetch, useSession } from "@/lib/store";
 
 /**
  * What you have earned, what it is worth, and when it runs out.
@@ -51,6 +52,11 @@ const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : null;
 
 export default function RewardsPage() {
+  const account=useSession(s=>s.userId);
+  return <RewardsView key={account||"guest"} />;
+}
+
+function RewardsView() {
   const [data, setData] = useState<Rewards | null>(null);
   const [loading, setLoading] = useState(true);
   const [signedOut, setSignedOut] = useState(false);
@@ -184,7 +190,7 @@ export default function RewardsPage() {
         </section>
       ) : null}
 
-      <section className="card-surface space-y-3 p-5">
+      {data.enabled && <section className="card-surface space-y-3 p-5">
         <div className="flex items-center gap-2">
           <Gift className="h-4 w-4 text-primary" aria-hidden="true" />
           <h2 className="font-semibold">{data.tier.label}</h2>
@@ -196,12 +202,16 @@ export default function RewardsPage() {
             ? ` ${data.tier.nextTier.ordersNeeded} more for ${data.tier.nextTier.label}.`
             : " This is the top tier."}
         </p>
+        {data.tier.nextTier && <JourneyMeter value={data.tier.ordersInWindow}
+          max={data.tier.ordersInWindow+data.tier.nextTier.ordersNeeded}
+          label={`Progress to ${data.tier.nextTier.label}`}
+          valueText={`${data.tier.nextTier.ordersNeeded} qualifying orders remaining`}/>}
         <p className="text-xs text-muted">
           Tiers count how often you order, not how much you spend.
         </p>
-      </section>
+      </section>}
 
-      {data.missions.length ? (
+      {data.enabled && data.missions.length ? (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Missions</h2>
           {data.missions.map((mission) => (
@@ -215,15 +225,16 @@ export default function RewardsPage() {
                   {mission.complete ? "Done" : mission.valueCents > 0 ? rand(mission.valueCents) : "—"}
                 </p>
               </div>
-              <p className="mt-2 text-xs text-muted">
-                {mission.progress} of {mission.target}
-              </p>
+              <div className="mt-3 space-y-1.5">
+                <JourneyMeter value={mission.progress} max={mission.target} label={mission.title}/>
+                <p className="text-xs text-muted">{mission.progress} of {mission.target}</p>
+              </div>
             </article>
           ))}
         </section>
       ) : null}
 
-      <section className="card-surface space-y-3 p-5">
+      {data.enabled && <section className="card-surface space-y-3 p-5">
         <div className="flex items-center gap-2">
           <Share2 className="h-4 w-4 text-primary" aria-hidden="true" />
           <h2 className="font-semibold">Invite a friend</h2>
@@ -252,9 +263,9 @@ export default function RewardsPage() {
 
         {notice ? <p className="text-xs text-primary" role="status">{notice}</p> : null}
         {error ? <p className="text-xs text-danger" role="alert">{error}</p> : null}
-      </section>
+      </section>}
 
-      {data.badges.some((badge) => badge.earned) ? (
+      {data.enabled && data.badges.some((badge) => badge.earned) ? (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Badges</h2>
           <div className="flex flex-wrap gap-2">

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Place, RoadRoute } from "@/lib/transport";
 import { paymentMode } from "@/lib/env";
@@ -30,6 +31,7 @@ export class CommerceError extends Error {
 }
 
 export type CommerceProduct = {
+  stockRemaining?: number | null;
   /** Optional verified product claims; absence is never interpreted as certification. */
   dietaryEvidence?: import("@/lib/product-evidence").Evidence;
   id: string;
@@ -54,8 +56,19 @@ export function commerceType(category: string) { return categories[category.trim
   if (!Number.isFinite(price) || !Number.isSafeInteger(cents) || cents < 50 || cents > 10000000) throw new Error("Invalid catalogue price");
   return cents;
 }
-export async function commerceCatalogue(): Promise<CommerceProduct[]> {
-  return eligibleCommerceProducts();
+export async function commerceCatalogue(options: {countedStock?:boolean} = {}): Promise<CommerceProduct[]> {
+  const rows=await eligibleCommerceProducts();
+  if(!options.countedStock||!rows.length)return rows;
+  // The pilot inventory migration is not present in every deployed branch.
+  // Never infer a quantity from available=true; legacy databases fail closed.
+  try{
+    const ids=rows.map(p=>p.id);
+    const counts=await prisma.$queryRaw<Array<{id:string;stockRemaining:number|null}>>(Prisma.sql`
+      SELECT id,"stockRemaining" FROM "Product" WHERE id IN (${Prisma.join(ids)})
+    `);
+    const byId=new Map(counts.map(c=>[c.id,c.stockRemaining]));
+    return rows.map(r=>({...r,stockRemaining:byId.get(r.id)??null}));
+  }catch{return rows;}
 }
 
 /** Bounded, fresh catalogue lookup for a read-only Noah selection handoff. */

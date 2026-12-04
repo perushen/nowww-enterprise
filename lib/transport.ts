@@ -1,3 +1,5 @@
+import { passengerRoadProof } from "@/lib/ride/road-proof";
+import { passengerIntakeAllowed } from "@/lib/ride/passenger-release";
 import { pilotConfig } from "@/lib/pilot-config";
 import { paymentMode, hasPayments } from "@/lib/env";
 import { freshLocation, nearPickup } from "@/lib/dispatch";
@@ -18,13 +20,17 @@ export function validPlace(value: unknown): value is Place {
   const p = value as Place | null;
   return !!p && typeof p.address === "string" && p.address.trim().length >= 3 && p.address.length <= 300 && typeof p.lat === "number" && Number.isFinite(p.lat) && Math.abs(p.lat)<=90 && typeof p.lng === "number" && Number.isFinite(p.lng) && Math.abs(p.lng)<=180;
 }
-export function testTransportMode() {
+export class PassengerRidesPaused extends Error {
+  constructor() { super("Paid passenger rides are not available yet. No booking or charge was made."); }
+}
+export function testTransportMode(service?: "RIDE" | "DELIVERY") {
   if (paymentMode() === "test") return true;
+  if (service === "RIDE" && !passengerIntakeAllowed(null)) throw new PassengerRidesPaused();
   if (!hasPayments()) throw new Error("Payments are not configured. No request has been created.");
   if (process.env.NOWWW_LIVE_TRANSPORT !== "true") throw new Error("Live transport is not enabled. Pilot area and fares must be approved first.");
   return false;
 }
-export async function roadRoute(pickup: Place, dropoff: Place): Promise<RoadRoute> {
+export async function roadRoute(pickup: Place, dropoff: Place, service?: "RIDE" | "DELIVERY"): Promise<RoadRoute> {
   if (!validPlace(pickup) || !validPlace(dropoff)) throw new Error("Select valid pickup and destination addresses.");
   if (haversineKm(pickup,dropoff)<0.05) throw new Error("Pickup and destination must be different.");
   const token = getMapboxToken();
@@ -40,22 +46,24 @@ export async function roadRoute(pickup: Place, dropoff: Place): Promise<RoadRout
   if (!route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration) || route.distance<=0 || route.duration<=0 || !Array.isArray(route.geometry?.coordinates)) throw new Error("No drivable route was found.");
   const distanceKm=route.distance/1000;
   if (distanceKm>pilotConfig().maxTripKm) throw new Error("This trip is outside the configured service distance.");
-  return {distanceKm,durationMin:route.duration/60,geometry:route.geometry};
+  const measured={distanceKm,durationMin:route.duration/60,geometry:route.geometry};
+  if(service==="RIDE"&&!passengerRoadProof(measured,pickup,dropoff))throw new Error("Road routing did not connect the confirmed pickup and destination. No fare was issued.");
+  return measured;
 }
 export function transportFare(route: RoadRoute, productId: string, service: "RIDE" | "DELIVERY" = "RIDE") {
   return fareForDistance(route.distanceKm, productId, service).totalCents;
 }
 export async function nearbyDrivers(pickup: Place, productId?: string) {
-  const drivers=await prisma.driver.findMany({where:{approvalStatus:"APPROVED",status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-pilotConfig().locationFreshnessSeconds*1000)},...(productId?{rideProduct:productId}:{})},select:{id:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true}});
-  return drivers.filter(d=>freshLocation(d) && nearPickup(d,pickup));
+  const drivers=await prisma.driver.findMany({where:{approvalStatus:"APPROVED",status:"ONLINE",bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}},locationUpdatedAt:{gte:new Date(Date.now()-pilotConfig().locationFreshnessSeconds*1000)},...(productId?{rideProduct:productId,plate:{not:null}}:{})},select:{id:true,plate:true,currentLat:true,currentLng:true,locationAccuracy:true,locationUpdatedAt:true}});
+  return drivers.filter(d=>(!productId||Boolean(d.plate?.trim())) && freshLocation(d) && nearPickup(d,pickup));
 }
 export async function prepareTransport(userId:string, body:{pickup?:unknown;dropoff?:unknown;service?:unknown;productId?:unknown}):Promise<TransportQuote> {
   if (!validPlace(body.pickup)||!validPlace(body.dropoff)) throw new ValidationError("Choose pickup and destination from the address suggestions.");
   if (!["RIDE","DELIVERY"].includes(String(body.service))) throw new ValidationError("Choose a ride or parcel delivery.");
   const service=body.service as "RIDE"|"DELIVERY";
   const productId=service==="DELIVERY"?"go":String(body.productId||"go");
-  const testMode=testTransportMode();
-  const route=await roadRoute(body.pickup,body.dropoff);
+  const testMode=testTransportMode(service);
+  const route=await roadRoute(body.pickup,body.dropoff,service);
   const drivers=await nearbyDrivers(body.pickup,service==="RIDE"?productId:undefined);
   return {kind:"transport",id:randomUUID(),userId,expiresAt:Date.now()+600000,service,productId,pickup:body.pickup,dropoff:body.dropoff,route,totalCents:transportFare(route,productId,service),fare:fareForDistance(route.distanceKm,productId,service),testMode,availableDrivers:drivers.length};
 }
@@ -97,7 +105,8 @@ export function verifyTransport(token:unknown,userId:string) {
   return quote;
 }
 export async function confirmTransport(quote:TransportQuote) {
-  if (quote.testMode!==testTransportMode()) throw new Error("Payment mode changed. Request a new quote.");
+  if (quote.testMode!==testTransportMode(quote.service)) throw new Error("Payment mode changed. Request a new quote.");
+  if(quote.service==="RIDE"&&!passengerRoadProof(quote.route,quote.pickup,quote.dropoff))throw new Error("The fare route changed or is unavailable. Request a new quote.");
   const id="trip_"+quote.id;
   const existing=await prisma.booking.findUnique({where:{id}});
   if(existing){if(existing.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(existing.status))throw new Error("Order closed");return existing;}

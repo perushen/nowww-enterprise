@@ -1,3 +1,4 @@
+import { GuideVisitRecorder } from "@/components/journey/field-guide";
 import { Navbar } from "./navbar";
 import { BottomNav } from "./bottom-nav";
 import { CommandPalette } from "@/components/wow/command-palette";
@@ -13,10 +14,11 @@ export function AppShell({
   fitViewport?: boolean;
 }) {
   return (
-    <div className={"flex min-h-[100dvh] flex-col bg-bg text-foreground" + (fitViewport ? " app-shell-fit" : "")}>
+    <div className={"nowww-app-shell flex min-h-[100dvh] flex-col bg-bg text-foreground" + (fitViewport ? " app-shell-fit" : "")}>
       {showNav && <Navbar />}
       <div className={fitViewport ? "app-shell-fit-content" : "flex-1 pb-24 md:pb-0"}>{children}</div>
       {showNav && <BottomNav />}
+      {showNav && <GuideVisitRecorder />}
       <CommandPalette />
       <LiveToasts />
     </div>

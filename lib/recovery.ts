@@ -1,3 +1,4 @@
+import { NO_ACCEPTANCE_REASON } from "@/lib/ride/request-progress";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import { hasStripe } from "@/lib/env";
@@ -72,27 +73,29 @@ async function awaitingDispatch(take = 50) {
 async function failDispatch(booking: {
   id: string; userId: string; stripePaymentIntentId: string | null; vendorId?: string | null;
 }) {
-  const cancelled = await prisma.booking.updateMany({
-    where: { id: booking.id, status: "PENDING", driverId: null },
-    data: { status: "CANCELLED", dispatchReady: false, lifecycleUpdatedAt: new Date() },
+  // Commit the lifecycle and its reason together so a rider cannot see a terminal
+  // cancellation before its authoritative no-match explanation is available.
+  const cancelled = await prisma.$transaction(async tx => {
+    const result = await tx.booking.updateMany({
+      where: { id: booking.id, status: "PENDING", paymentStatus: "PAID", dispatchReady: true, driverId: null },
+      data: { status: "CANCELLED", dispatchReady: false, lifecycleUpdatedAt: new Date() },
+    });
+    if (!result.count) return false;
+    await tx.bookingEvent.create({data: {
+      bookingId: booking.id, event: "CANCELLED", actorType: "SYSTEM",
+      previousState: "PENDING", nextState: "CANCELLED",
+      metadata: { reason: NO_ACCEPTANCE_REASON },
+    }});
+    return true;
   });
-  if (!cancelled.count) return false;
-
-  await recordBookingEvent({
-    bookingId: booking.id,
-    event: "CANCELLED",
-    actorType: "SYSTEM",
-    previousState: "PENDING",
-    nextState: "CANCELLED",
-    metadata: { reason: "no driver accepted within the dispatch window" },
-  });
+  if (!cancelled) return false;
 
   await notifyCustomer({
     userId: booking.userId,
     bookingId: booking.id,
-    href: "/orders",
-    title: "We could not find a General",
-    body: "Nobody was available for your request, so it has been cancelled and your payment is being returned.",
+    href: `/track/${booking.id}`,
+    title: "No General accepted in time",
+    body: "Your request was cancelled. Open the request to check your payment status.",
     type: "DISPATCH_FAILED",
   });
 
@@ -107,14 +110,14 @@ async function failDispatch(booking: {
       await createNotification({
         userId: vendor.userId,
         title: "Order cancelled: no General available",
-        body: "No General took this order in time, so it was cancelled and the customer is being refunded. Do not hand it over.",
+        body: "No General took this order in time, so it was cancelled. Check Ops for payment status. Do not hand it over.",
         type: "DISPATCH_FAILED",
         data: { bookingId: booking.id, href: "/merchant" },
       });
     }
     await notifyOperators({
       title: "An order was cancelled: no General took it",
-      body: "A ready order waited past the dispatch window and was cancelled with a refund. Check Generals are online.",
+      body: "A ready order waited past the dispatch window and was cancelled. Check payment follow-up and General availability.",
       type: "DISPATCH_FAILED",
       data: { bookingId: booking.id, href: "/admin/operations" },
     });

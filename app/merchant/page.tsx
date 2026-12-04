@@ -1,5 +1,8 @@
 "use client";
 
+import { CashStaffPanel } from "@/components/pay/cash-staff-panel";
+import { CashRehearsalPanel } from "@/components/pay/cash-rehearsal-panel";
+
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AddressSearch } from "@/components/map/address-search";
@@ -163,7 +166,7 @@ function MerchantDashboard() {
       setAvailable(false);
       setDescription("");
       setAisle("");
-      setNotice("Product saved. Hidden products are not offered to customers.");
+      setNotice(!editingId || data.requiresShelfReview ? "Saved as a draft. Confirm shelf price and stock before customers can order." : "Product saved.");
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed");
@@ -218,7 +221,7 @@ function MerchantDashboard() {
         return;
       }
       if (!res.ok) throw new Error(data.error || "That catalogue could not be imported.");
-      setNotice(`${data.imported} products imported. Check the list below before customers see them.`);
+      setNotice(`${data.imported} products imported as drafts. Confirm shelf price and stock to make them available.`);
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "That catalogue could not be imported.");
@@ -289,6 +292,8 @@ function MerchantDashboard() {
 
   return (
     <PortalShell title="Merchant" accent="#fbbf24" nav={nav}>
+      <CashStaffPanel role="VENDOR" />
+      <CashRehearsalPanel role="VENDOR" />
       <div className="space-y-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -598,7 +603,7 @@ function MerchantDashboard() {
                       {p.category}{p.aisle ? ` · ${p.aisle}` : ""} · {p.available ? "Available" : "Hidden"}
                     </p>
                     {p.priceConfirmed === false && (
-                      <p className="text-xs font-medium text-warning">Price not confirmed: Edit, check it and save to confirm it.</p>
+                      <p className="text-xs font-medium text-warning">Awaiting shelf review. Confirm the price and stock to make it available.</p>
                     )}
                   </div>
                   <div className="flex items-center gap-3">
@@ -609,10 +614,10 @@ function MerchantDashboard() {
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={busy}
+                      disabled={busy || (!p.available && p.priceConfirmed === false)}
                       onClick={() => void toggleProduct(p)}
                     >
-                      {p.available ? "Hide" : "Show"}
+                      {p.available ? "Mark unavailable" : "Mark in stock"}
                     </Button>
                   </div>
                   <div className="basis-full">

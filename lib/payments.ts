@@ -1,4 +1,8 @@
 import { isLocalDemoAllowed } from "@/lib/auth/demo-policy";
+import { CASH_REHEARSAL_PROVIDER } from "@/lib/cash-rehearsal";
+import { LIVE_CASH_PROVIDER } from "@/lib/cash-live/policy";
+const CASH_RESERVATIONS = [CASH_REHEARSAL_PROVIDER,LIVE_CASH_PROVIDER];
+const isCashReserved = (provider:string|null|undefined) => provider!=null && CASH_RESERVATIONS.includes(provider);
 import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
@@ -49,6 +53,7 @@ export async function markBookingPaid(opts: {
     where: { id: opts.bookingId },
   });
   if (!booking) return null;
+  if (isCashReserved(booking.paymentProvider)) throw new Error("This order uses cash, not an online payment.");
 
   // A proposal settles no money, so it is only ever allowed against a merchant
   // that is actually listed as a proposal. Checked here rather than trusted from
@@ -62,7 +67,7 @@ export async function markBookingPaid(opts: {
   if (["PAID", "REFUNDED"].includes(booking.paymentStatus)) return booking;
 
   const result = await prisma.booking.updateMany({
-    where: { id: opts.bookingId, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] } },
+    where: { id: opts.bookingId, paymentStatus: { in: ["UNPAID", "PENDING", "FAILED"] }, OR: [{ paymentProvider: null }, { paymentProvider: { notIn: CASH_RESERVATIONS } }] },
     data: {
       paymentStatus: "PAID",
       // The merchant clock and the dispatch budget both start from here.
@@ -90,6 +95,7 @@ export async function markBookingPaid(opts: {
   });
 
   const updated = await prisma.booking.findUnique({ where: { id: opts.bookingId } });
+  if (isCashReserved(updated?.paymentProvider)) throw new Error("Order changed while checkout was opening; cash was selected.");
   if (!updated || result.count === 0) return updated;
 
   // Money arrived, so it must be accounted for. A ledger failure is logged and
@@ -241,6 +247,7 @@ export async function createStripeCheckout(bookingId: string) {
   if (["CANCELLED", "COMPLETED"].includes(booking.status) || booking.paymentStatus === "REFUNDED") throw new Error("Order is closed");
 
   if (booking.vendorId && (!booking.vendor || booking.vendor.proposalOnly || booking.vendor.approvalStatus !== "APPROVED")) throw new Error("This merchant cannot accept payments yet.");
+  if (isCashReserved(booking.paymentProvider)) throw new Error("This order uses cash, not an online payment.");
   if (booking.paymentProvider === "paystack") throw new Error("This order uses Paystack.");
   const stripe = getStripe();
   // What is due, not what the order is worth: reward credit the platform funded is

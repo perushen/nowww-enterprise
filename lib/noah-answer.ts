@@ -15,6 +15,7 @@ import { matchesNoahResearchRequest, noahResearchProviderState, researchNoah, ty
 import { loadNoahResearchBranches } from "@/lib/noah/branches";
 import { coarseNoahArea } from "@/lib/noah/privacy";
 import { noahArea } from "@/lib/noah-context";
+import { SA_CITIES } from "@/lib/onboarding";
 import { noahAppKnowledge } from "@/lib/noah/knowledge";
 import { noahReviewProse } from "@/lib/noah/review-prose";
 import { getMapboxToken } from "@/lib/mapbox";
@@ -48,6 +49,11 @@ const LIVE_QUESTION = /\b(weather|forecast|rain|news|traffic|load ?shedding|exch
 /** Asked how to cook something: answered with the dishes Noah can plan, not "I couldn't find a product". */
 const RIDE_DECLINED = /\b(?:no\s+(?:need for (?:a |the )?)?|skip\s+(?:(?:the|my|a)\s+)?|(?:don't|do not)\s+(?:book|plan|include)\s+(?:(?:a|the|my)\s+)?)(?:ride|taxi|cab)\b(?=\s*(?:[,.;!?]|$)|\s+(?:please|thanks|this time|for now)\b)/i;
 const RECIPE_QUESTION = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake))\b/i;
+// Only remove recognized town qualifiers from list parsing. An arbitrary
+// "in ..." phrase might be a real product variant (e.g. pineapple in juice).
+const LIST_TOWN_CLAUSE = new RegExp(
+  `\\s+(?:in|near|around)\\s+(${SA_CITIES.join("|")})(?=\\s*(?:[,;.!?]|$)|\\s+(?:please|thanks|thank you|today|tonight|now|asap)\\b)`, "gi",
+);
 
 async function catalogueAnswer(input: {
   message: string;
@@ -68,7 +74,9 @@ async function catalogueAnswer(input: {
   const context = [...history, message].join(" ");
   const constraints = profileConstraintDefaults(input.profile, noahConstraintsFromTurns([...history, message]));
   const actions = [];
-  const signature = signatureMealTurn(message, history);
+  const follow=readMealFollowUp(message,history), direct=readMealRequest(message);
+  const christmas=follow?.occasion==="Christmas lunch"?follow:direct?.occasion==="Christmas lunch"?direct:undefined;
+  const signature = christmas ? null : signatureMealTurn(message, history);
   const medicineQuestion = freshStopListClarification(message, history);
   if (signature?.needsClarification || medicineQuestion) return {
     reply: (medicineQuestion ?? signature!.reply) + (input.profile?.enabled && input.profile.answers.household && /how many|people|serving/i.test(signature?.reply ?? "") ? ` Your usual household is ${input.profile.answers.household}; shall we use that today?` : ""),
@@ -84,8 +92,12 @@ async function catalogueAnswer(input: {
   if (!rideDeclined && /ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", pickupQuery: placeQuery(rideGuess?.pickup), destinationQuery: placeQuery(rideGuess?.destination), createBooking: false });
   if (/parcel|courier|deliver a package/i.test(message)) actions.push({ type: "DELIVERY", title: "Plan a parcel delivery", notes: "Parcel pricing and dispatch need to be arranged separately.", createBooking: false });
   try {
-    const sourceCatalogue = await commerceCatalogue();
-    const route = process.env.NOWWW_PILOT_MERCHANT_SCOPE === "all" ? { catalogue: sourceCatalogue, notes: [] }
+    const freshStopAlias=constraints.merchant&&/^fresh\s*stop(?: umkomaas)?$/i.test(constraints.merchant.name);
+    const pilotScope=Boolean(christmas&&(!constraints.merchant||freshStopAlias));
+    const sourceCatalogue = await commerceCatalogue({countedStock:Boolean(christmas)});
+    const route = pilotScope
+      ? {catalogue:sourceCatalogue.filter(p=>p.vendorId==="vendor_freshstop_umkomaas"),notes:["This brief is scoped to FreshStop Umkomaas. Noah does not substitute another outlet or confirm a holiday delivery slot."]}
+      : process.env.NOWWW_PILOT_MERCHANT_SCOPE === "all" ? { catalogue: sourceCatalogue, notes: [] }
       : routedCatalogue(resolvedShoppingMessage(message, history), history, sourceCatalogue, signature ? "cook" : undefined);
     const catalogue = route.catalogue;
 
@@ -94,11 +106,15 @@ async function catalogueAnswer(input: {
     // not left to a model: the quantities, the halaal rule and every product
     // are then the same every time, and checked by tests.
     // "Actually make it for 10" changes the meal just asked about.
-    const meal = signature?.request ?? readMealRequest(message) ?? readMealFollowUp(message, history);
+    const meal = christmas ?? signature?.request ?? direct ?? follow;
     if (meal) {
-      meal.constraints = constraints;
+      // The exact outlet ID was already applied. Display the name in the
+      // brief without filtering out existing proposal rows labelled "FreshStop".
+      meal.constraints = pilotScope ? {...constraints,merchant:undefined} : constraints;
+      if(christmas&&!meal.area&&pilotScope)meal.area="Umkomaas";
       meal.options.halaal = meal.options.halaal || constraints.dietary?.halal === true;
       const plan = buildMealPlan(meal, catalogue);
+      if(pilotScope&&plan.brief)plan.brief.merchant="FreshStop Umkomaas";
       plan.notes.push(...route.notes);
       const saved = input.profile?.enabled ? input.profile.answers : {};
       if (saved?.budget && !noahConstraintsFromTurns([...history, message]).budget) plan.notes.push(`Using your saved maximum basket budget of R${saved.budget}. Delivery fees may be extra; change your budget anytime.`);
@@ -107,6 +123,7 @@ async function catalogueAnswer(input: {
       const greeting = saved?.tone === "direct" ? "" : saved?.tone === "warm" ? "Let's make a lovely meal. " : signature ? signaturePlanGreeting(meal, plan.stores.length > 0 && !plan.missing.some(item => !item.optional)) : meal.wantsMethod ? "Here's how to make it, and what you'll need. " : "";
       if (plan.constraintIssue) return {
         reply: plan.constraintIssue,
+        ...(christmas && plan.brief ? {plan} : {}),
         ...(plan.method ? { knowledge: plan.method, knowledgeNote: KNOWLEDGE_NOTE } : {}),
         products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
         model: "meal-plan", needsClarification: true, catalogueAvailable: true,
@@ -122,7 +139,7 @@ async function catalogueAnswer(input: {
     // A shopping list -- "2L milk, a dozen eggs, bread and 1kg mince" -- is
     // matched line by line, so each thing asked for is either found or named
     // as missing, rather than the whole sentence scored against every product.
-    const list = readShoppingList(withoutConstraintClauses(resolvedShoppingMessage(message, history)));
+    const list = readShoppingList(withoutConstraintClauses(resolvedShoppingMessage(message, history)).replace(LIST_TOWN_CLAUSE, ""));
     if (list) {
       const plan = buildListPlan(list, catalogue, constraints);
       plan.notes.push(...route.notes);
@@ -266,7 +283,8 @@ const emptyAnswer=(reply:string,model:string,needsClarification=false)=>({reply,
 
 export async function answerFromCatalogue(input:NoahInput,dependencies:NoahAnswerDependencies={}):Promise<NoahAnswer> {
  const history=currentTaskHistory(input.history,input.message);
- const inlineArea=noahArea(input.message)??(/\b(?:in|near|around)\s+([\p{L}][\p{L} '\-]{1,79})[?.!]*$/iu.exec(input.message)?.[1]);
+ const knownTown=[...input.message.matchAll(LIST_TOWN_CLAUSE)].at(-1)?.[1];
+ const inlineArea=noahArea(input.message)??knownTown??(/\b(?:in|near|around)\s+([\p{L}][\p{L} '\-]{1,79})[?.!]*$/iu.exec(input.message)?.[1]);
  const previousResearch=history.length?matchesNoahResearchRequest(history.at(-1)!):null;
  // A bare town answers a preceding research location question only. It never
  // becomes a destination or a transaction instruction.

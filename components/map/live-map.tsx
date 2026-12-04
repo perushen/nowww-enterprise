@@ -4,12 +4,13 @@ import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { getMapboxToken } from "@/lib/mapbox";
 import { apiFetch } from "@/lib/store";
+import type { TrackingSnapshot, TrackingData } from "@/lib/ride/pickup-tracking";
 import { useTheme } from "@/components/theme/theme-provider";
 import { GLIDE_MS, cameraFor, ease, interpolate, sameSpot, stillness, type LngLat } from "@/lib/map-animation";
 
 type Point = { lat?: number; lng?: number; address?: string };
 /** `live` false means there is no General to follow (the request has ended, or is collected in store), so nothing is polled. */
-type Props = { bookingId?: string | null; pickup?: Point; dropoff?: Point; routeCoords?: [number, number][]; className?: string; height?: number | string; compact?: boolean; live?: boolean };
+type Props = { bookingId?: string | null; pickup?: Point; dropoff?: Point; routeCoords?: [number, number][]; className?: string; height?: number | string; compact?: boolean; live?: boolean; trackingSnapshot?: TrackingSnapshot | null };
 
 const PICKUP = "#53876b", DROPOFF = "#6482ad", DRIVER = "#ad8246";
 
@@ -28,8 +29,10 @@ const valid = (lat: unknown, lng: unknown): boolean =>
  * `duration: 0`, so the view teleported instead of travelling, which reads as a
  * glitch rather than a movement.
  */
-export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "", height = 320, compact = false, live: following = true }: Props) {
+export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "", height = 320, compact = false, live: following = true, trackingSnapshot }: Props) {
   const container = useRef<HTMLDivElement>(null);
+  const useSharedTracking=trackingSnapshot!==undefined;
+  const readShared=useRef<((snapshot:TrackingSnapshot|null)=>void)|null>(null);
   const { resolved } = useTheme();
   /** Only what polling has learned. What the panel shows is derived below. */
   const [live, setLive] = useState("");
@@ -135,30 +138,29 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
 
   /** Where the assigned General actually is, polled. */
   useEffect(() => {
-    if (!ready || !map.current || !bookingId || !following) return;
+    if (!ready || !map.current) return;
+    if (!bookingId || !following) {
+      for (const {marker,frame} of drivers.current.values()) { if(frame)cancelAnimationFrame(frame);marker.remove(); }
+      drivers.current.clear();
+      return;
+    }
 
     let cancelled = false;
     /** When the device last reported, as of the last answer we had. */
     let lastFix: Date | null = null;
-    async function update() {
-      let response: Response;
-      try {
-        response = await apiFetch(`/api/drivers/live?bookingId=${encodeURIComponent(bookingId!)}`, { cache: "no-store" });
-      } catch {
-        // No answer at all -- usually the customer's own signal, at the door.
-        // Clearing the pin here told them their General had vanished. Keep it,
-        // dimmed, and say how old it is; only a refusal from the server clears it.
-        if (cancelled) return;
+    function apply(snapshot:TrackingSnapshot|null) {
+      if (cancelled || !map.current) return;
+      if (!snapshot || snapshot.kind === "offline") {
         for (const { marker } of drivers.current.values()) marker.getElement().style.opacity = "0.45";
         const at = lastFix?.toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" });
-        setLive(drivers.current.size && at
-          ? `No connection. The pin shows where the General was at ${at}; it will move again when you are back online.`
+        setLive(!snapshot ? "Refreshing location…" : drivers.current.size && at
+          ? `No connection. Last reported location at ${at}.`
           : "No connection. Location updates will resume when you are back online.");
         return;
       }
       try {
-        if (!response.ok) throw new Error("Location unavailable");
-        const data = await response.json();
+        if (snapshot.kind !== "data") throw new Error("Location unavailable");
+        const data=snapshot.data;
         if (cancelled || !map.current) return;
 
         const seen = new Set<string>();
@@ -166,11 +168,13 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
           if (!valid(d.currentLat, d.currentLng)) continue;
           const key = String(d.id ?? `${d.currentLat},${d.currentLng}`);
           seen.add(key);
-          const at: LngLat = [d.currentLng, d.currentLat];
+          const at: LngLat = [d.currentLng!, d.currentLat!];
           const held = drivers.current.get(key);
-          held?.marker.getElement().style.removeProperty("opacity");
+          if(held)held.marker.getElement().style.opacity=data.freshness==="fresh"?"1":"0.45";
           if (!held) {
-            drivers.current.set(key, { marker: new mapboxgl.Marker({ color: DRIVER }).setLngLat(at).setPopup(new mapboxgl.Popup().setText("General location")).addTo(map.current) });
+            const marker=new mapboxgl.Marker({ color: DRIVER }).setLngLat(at).setPopup(new mapboxgl.Popup().setText("Last reported General location")).addTo(map.current);
+            marker.getElement().style.opacity=data.freshness==="fresh"?"1":"0.45";
+            drivers.current.set(key,{marker});
           } else {
             glide(held, at);
           }
@@ -183,17 +187,28 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
           drivers.current.delete(key);
         }
 
-        lastFix = new Date(Date.now() - (Number(data.ageSeconds) || 0) * 1000);
+        lastFix = typeof data.ageSeconds==="number" && data.ageSeconds>=0 ? new Date(Date.now()-data.ageSeconds*1000) : null;
 
         // A reused estimate is labelled rather than presented as current.
-        const eta = data.etaMin == null ? "" : data.etaFresh === false ? " Estimated arrival in " + data.etaMin + " min, calculated " + (data.etaAgeSeconds ?? 0) + "s ago; routing is currently unavailable." : " Estimated arrival in " + data.etaMin + " min.";
-        setLive(drivers.current.size ? (data.freshness === "fresh" ? "GPS updated " + (data.ageSeconds ?? 0) + "s ago." + eta : "Location is " + (data.freshness || "unverified") + ". Last update " + (data.ageSeconds ?? "unknown") + "s ago; waiting for the driver device.") : "No General location is available for this request.");
+        const eta = useSharedTracking || data.etaMin == null ? "" : data.etaFresh === false ? " Estimated arrival in " + data.etaMin + " min, calculated " + (data.etaAgeSeconds ?? 0) + "s ago; routing is currently unavailable." : " Estimated arrival in " + data.etaMin + " min.";
+        setLive((data.simulated === true ? "Test tracking only. " : "") + (drivers.current.size ? (data.freshness === "fresh" ? "GPS updated " + (data.ageSeconds ?? 0) + "s ago." + eta : "Location is " + (data.freshness || "unverified") + ". Last update " + (data.ageSeconds ?? "unknown") + "s ago; waiting for the driver device.") : "No General location is available for this request."));
       } catch {
         if (cancelled) return;
         for (const { marker, frame } of drivers.current.values()) { if (frame) cancelAnimationFrame(frame); marker.remove(); }
         drivers.current.clear();
         setLive("Location updates are unavailable. Check the order status below.");
       }
+    }
+    if (useSharedTracking) {
+      readShared.current=apply;
+      return ()=>{cancelled=true;readShared.current=null;};
+    }
+    async function update(){
+      let response:Response;
+      try { response=await apiFetch(`/api/drivers/live?bookingId=${encodeURIComponent(bookingId!)}`,{cache:"no-store"}); }
+      catch { apply({kind:"offline"});return; }
+      try { apply(response.ok ? {kind:"data",data:await response.json() as TrackingData} : {kind:"unavailable"}); }
+      catch { apply({kind:"unavailable"}); }
     }
     // Paused while the tab is hidden: a phone in a pocket would otherwise keep
     // asking for a position nobody is looking at, on the customer's data. It
@@ -205,7 +220,8 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
     if (document.visibilityState !== "hidden") start();
     document.addEventListener("visibilitychange", onVisibility);
     return () => { cancelled = true; stop(); document.removeEventListener("visibilitychange", onVisibility); };
-  }, [ready, bookingId, following]);
+  }, [ready, bookingId, following, useSharedTracking]);
+  useEffect(()=>{ if (trackingSnapshot!==undefined)readShared.current?.(trackingSnapshot); },[ready,bookingId,trackingSnapshot]);
 
   // Said in one place, so the panel cannot contradict itself: a preview has no
   // General to report on, and a live request has whatever polling last learned.

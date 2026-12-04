@@ -2,7 +2,12 @@ import { resolveIdentity } from "@/lib/auth/identity";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { appUrl, paymentMode, paymentProvider } from "@/lib/env";
+import { authenticatedCashScope } from "@/lib/auth/cash-session";
+import { LIVE_CASH_PROVIDER } from "@/lib/cash-live/policy";
+import { CASH_REHEARSAL_PROVIDER, loopbackCashRequest } from "@/lib/cash-rehearsal";
 import { getErrorMessage } from "@/lib/api";
+import { isCashCustomer } from "@/lib/cash-live/customer-http";
+import { CASH_INTAKE_WIRED, cashIntakeAllowed } from "@/lib/cash-live/release";
 
 import { enforceShared } from "@/lib/rate-limit-store";
 import {
@@ -89,6 +94,13 @@ const _post = async (req: Request) => {
       return NextResponse.json({ error: PILOT_PROPOSAL_NO_ORDERS }, { status: 409 });
     }
 
+    if (booking.paymentProvider === LIVE_CASH_PROVIDER) {
+      return NextResponse.json({ error: "Cash on delivery was selected. No online payment has been opened." }, { status: 409 });
+    }
+    if (booking.paymentProvider === CASH_REHEARSAL_PROVIDER) {
+      return NextResponse.json({ error: "Cash was selected for this order. Online payments are unavailable." }, { status: 409 });
+    }
+
     // Existing checkouts keep their original provider across a platform switch.
     const provider = booking.paymentProvider === "paystack" ? "paystack"
       : booking.stripeSessionId ? "stripe" : resolveProvider(requestedProvider);
@@ -146,13 +158,17 @@ const _post = async (req: Request) => {
   }
 }
 
-const _get = async () => {
+const _get = async (req: Request) => {
+  const showCash = cashIntakeAllowed(process.env, CASH_INTAKE_WIRED) &&
+    isCashCustomer(process.env, await resolveIdentity(req).catch(() => null));
   return NextResponse.json({
     available: availablePaymentProviders(),
     provider: paymentProvider(),
     mode: paymentMode(),
     currency: "zar",
-  });
+    ...(showCash ? { cashLive: true } : {}),
+    ...((loopbackCashRequest(req) || authenticatedCashScope(req)) ? { cashRehearsal: true } : {}),
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export const POST = observed("/api/checkout", _post);

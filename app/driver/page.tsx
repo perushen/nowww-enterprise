@@ -1,5 +1,9 @@
 "use client";
 
+import { CashStaffPanel } from "@/components/pay/cash-staff-panel";
+import { CashRehearsalPanel } from "@/components/pay/cash-rehearsal-panel";
+
+import { jobOfferStatus } from "@/lib/job-offer-status";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -107,6 +111,7 @@ function DriverDashboard() {
   } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobsLoaded, setJobsLoaded] = useState(false);
+  const [jobsSyncIssue, setJobsSyncIssue] = useState(false);
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [alerts, setAlerts] = useState<Notif[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +133,7 @@ function DriverDashboard() {
       if (signal.aborted) return null;
       if (me.status === "fulfilled") { setDriver(me.value.driver); setDispatch(me.value.dispatch ?? null); }
       if (j.status === "fulfilled") { setJobs(j.value.jobs || []); setJobsLoaded(true); }
+      setJobsSyncIssue(me.status !== "fulfilled" || j.status !== "fulfilled");
       if (e.status === "fulfilled") setEarnings(e.value.earnings);
       if (n.status === "fulfilled") {
         const nData = n.value;
@@ -216,6 +222,7 @@ function DriverDashboard() {
   const anyOffer=jobs.some(j=>j.offer);
   useEffect(()=>{
     if(!anyOffer)return;
+    setNow(Date.now());
     const t=setInterval(()=>setNow(Date.now()),1000);
     return ()=>clearInterval(t);
   },[anyOffer]);
@@ -298,6 +305,8 @@ function DriverDashboard() {
 
   return (
     <PortalShell title="General" accent="#60a5fa" nav={nav}>
+      <CashStaffPanel role="DRIVER" />
+      <CashRehearsalPanel role="DRIVER" />
       <div className="space-y-8">
         <DashboardSync error={syncError} lastUpdated={lastUpdated} onRetry={refresh} />
         {(online || busyStatus) && (
@@ -597,6 +606,7 @@ function DriverDashboard() {
             <ul className="space-y-2">
               {jobs.map((j) => {
                 const pickup = asPlace(j.pickup);
+                const offer = jobOfferStatus(j.offer?.expiresAt, j.claimable !== false, !jobsSyncIssue && dispatch?.visible !== false, now);
                 return (
                   <li
                     key={j.id}
@@ -625,22 +635,23 @@ function DriverDashboard() {
                         </span>{" "}
                         you earn
                       </p>
-                      {j.offer && (() => {
-                        const left = Math.max(0, Math.ceil((new Date(j.offer.expiresAt).getTime() - now) / 1000));
-                        return <p className="mt-1 text-xs font-semibold text-warning" role="timer">Offered to you · {left > 0 ? `${left}s to accept` : "expiring"}</p>;
-                      })()}
-                      {j.claimable === false && <p className="mt-1 text-xs text-muted">Offered to another General first. It comes to you if they pass.</p>}
+                      {offer.secondsLeft != null && offer.canAccept && (
+                        <p className="mt-1 text-xs font-semibold text-warning" role="timer">Offered to you · {offer.secondsLeft}s to accept</p>
+                      )}
+                      {offer.expired && <p className="mt-1 text-xs text-muted">Offer expired. Waiting for the next update.</p>}
+                      {jobsSyncIssue && !offer.expired && <p className="mt-1 text-xs text-muted">Can’t confirm this offer right now. Waiting to reconnect.</p>}
+                      {j.claimable === false && !jobsSyncIssue && <p className="mt-1 text-xs text-muted">Offered to another General first. It comes to you if they pass.</p>}
                     </div>
                     <div className="flex gap-2">
                       {j.offer && (
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void jobAction(j.id, "decline")}>
+                        <Button size="sm" variant="outline" disabled={busy || !offer.canAccept} onClick={() => { if (jobOfferStatus(j.offer?.expiresAt, j.claimable !== false, !jobsSyncIssue && dispatch?.visible !== false, Date.now()).canAccept) void jobAction(j.id, "decline"); }}>
                           Decline
                         </Button>
                       )}
                       <Button
                         size="sm"
-                        disabled={busy || notApproved || driver?.status !== "ONLINE" || j.claimable === false}
-                        onClick={() => void jobAction(j.id, "accept")}
+                        disabled={busy || notApproved || driver?.status !== "ONLINE" || !offer.canAccept}
+                        onClick={() => { if (jobOfferStatus(j.offer?.expiresAt, j.claimable !== false, !jobsSyncIssue && dispatch?.visible !== false, Date.now()).canAccept) void jobAction(j.id, "accept"); }}
                       >
                         Accept
                       </Button>

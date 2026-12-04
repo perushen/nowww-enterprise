@@ -1,3 +1,4 @@
+import { freshLocation } from "@/lib/dispatch";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
       select: {
-        id: true, userId: true, status: true, pickup:true, dropoff:true,
+        id: true, userId: true, status: true, pickup:true, dropoff:true, type:true, aiAgentLog:true,
         driver: { select: {
           id: true, userId: true, vehicle: true, status: true, currentLat: true, currentLng: true, locationUpdatedAt:true, locationAccuracy:true,
           user: { select: { name: true } },
@@ -33,6 +34,9 @@ export async function GET(req: Request) {
       Number.isFinite(driver.currentLat) && Number.isFinite(driver.currentLng) &&
       Math.abs(driver.currentLat) <= 90 && Math.abs(driver.currentLng) <= 180;
     const ageMs = driver?.locationUpdatedAt ? Date.now()-driver.locationUpdatedAt.getTime() : null;
+    const usableFix = driver && freshLocation(driver);
+    const log = booking.aiAgentLog;
+    const simulated = log != null && typeof log === "object" && !Array.isArray(log) && log.testMode === true;
     const drivers = active && driver && coordinatesValid ? [{
       id: driver.id, vehicle: driver.vehicle, status: driver.status,
       currentLat: driver.currentLat, currentLng: driver.currentLng, user: driver.user, locationUpdatedAt:driver.locationUpdatedAt, accuracy:driver.locationAccuracy,
@@ -43,14 +47,14 @@ export async function GET(req: Request) {
     let etaMin: number | null = null;
     let etaFresh: boolean | null = null;
     let etaAgeSeconds: number | null = null;
-    if (active && driver && coordinatesValid && ageMs != null && ageMs < 90000) {
+    if (active && driver && coordinatesValid && usableFix) {
       const { roadRoute, validPlace } = await import("@/lib/transport");
       const target = booking.status === "ASSIGNED" ? booking.pickup : booking.dropoff;
       if (validPlace(target)) {
         const from = { address: "General location", lat: driver.currentLat!, lng: driver.currentLng! };
         const cached = await cachedEta(
           etaCacheKey({ bookingId: booking.id, stage: booking.status, lat: from.lat, lng: from.lng }),
-          async () => Math.ceil((await roadRoute(from, target)).durationMin),
+          async () => Math.ceil((await roadRoute(from, target, booking.type==="RIDE"?"RIDE":undefined)).durationMin),
         );
         if (cached) {
           etaMin = cached.etaMin;
@@ -60,9 +64,9 @@ export async function GET(req: Request) {
       }
     }
     return NextResponse.json({
-      etaMin, etaFresh, etaAgeSeconds, drivers, booking: { id: booking.id, status: booking.status }, simulated: false,
+      etaMin, etaFresh, etaAgeSeconds, drivers, booking: { id: booking.id, status: booking.status }, simulated,
       // A location timestamp is required before freshness can be established.
-      freshness: !active ? "inactive" : ageMs==null ? "unknown" : ageMs>90000 ? "stale" : "fresh", ageSeconds:ageMs==null?null:Math.floor(ageMs/1000),
+      freshness: !active ? "inactive" : ageMs==null || ageMs<0 ? "unknown" : usableFix ? "fresh" : "stale", ageSeconds:ageMs==null?null:Math.floor(ageMs/1000),
     });
   } catch {
     return NextResponse.json({ error: "Tracking unavailable" }, { status: 503 });

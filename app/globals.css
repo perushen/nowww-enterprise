@@ -846,3 +846,19 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
   .meal-plan-store li .input-field { width: 4rem; max-width: 100%; }
   .meal-plan-price { white-space: nowrap; }
 }
+
+/* NOWWW interaction motion: respond to intent, never imply dispatch or payment. */
+@media(prefers-reduced-motion:no-preference){
+  .nowww-app-shell a:focus-visible,.nowww-app-shell button:focus-visible{outline-offset:4px}
+  .nowww-app-shell .mobile-dock a .dock-icon{transition:transform .18s var(--ease-out),color .18s,box-shadow .18s}
+  .nowww-app-shell .mobile-dock a:active .dock-icon{transform:scale(.90)}
+  .nowww-app-shell .mobile-dock a[aria-current="page"] .dock-icon svg{animation:nowww-dock-select .26s var(--ease-out) both}
+  .nowww-app-shell .idea-row>svg,.nowww-app-shell .discovery-art>svg{transition:transform .2s var(--ease-out)}
+  .nowww-app-shell .intent-composer{transition:border-color .2s,box-shadow .2s}
+  .nowww-app-shell .intent-composer:focus-within{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 12%,transparent)}
+  .nowww-app-shell .journey-stage[aria-current=step]>span svg{animation:nowww-dock-select .26s var(--ease-out) both}
+  @keyframes nowww-dock-select{from{transform:scale(.83)}70%{transform:scale(1.08)}to{transform:scale(1)}}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .nowww-app-shell .idea-row:hover>svg,.nowww-app-shell .discovery-item:hover .discovery-art>svg{transform:translate(2px,-2px)}
+}
