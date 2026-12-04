@@ -1,3 +1,4 @@
+import { freshStopTakeaway, buildFreshStopTakeaway } from "@/lib/noah/family-takeaway";
 import { commerceCatalogue, type CommerceProduct } from "@/lib/agent-commerce";
 import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
 import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList, type MealPlan } from "@/lib/meal-plans";
@@ -76,8 +77,11 @@ async function catalogueAnswer(input: {
   const actions = [];
   const follow=readMealFollowUp(message,history), direct=readMealRequest(message);
   const christmas=follow?.occasion==="Christmas lunch"?follow:direct?.occasion==="Christmas lunch"?direct:undefined;
-  const signature = christmas ? null : signatureMealTurn(message, history);
-  const medicineQuestion = freshStopListClarification(message, history);
+  const takeawayStore = !constraints.merchant || /^fresh\s*stop(?: umkomaas)?$/i.test(constraints.merchant.name);
+  const takeawayArea = !area || /^umkomaas$/i.test(area);
+  const takeaway = christmas || !takeawayStore || !takeawayArea ? null : freshStopTakeaway(message, history);
+  const signature = christmas || takeaway ? null : signatureMealTurn(message, history);
+  const medicineQuestion = takeaway ? null : freshStopListClarification(message, history);
   if (signature?.needsClarification || medicineQuestion) return {
     reply: (medicineQuestion ?? signature!.reply) + (input.profile?.enabled && input.profile.answers.household && /how many|people|serving/i.test(signature?.reply ?? "") ? ` Your usual household is ${input.profile.answers.household}; shall we use that today?` : ""),
     products: [], actions: [], agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
@@ -94,7 +98,15 @@ async function catalogueAnswer(input: {
   try {
     const freshStopAlias=constraints.merchant&&/^fresh\s*stop(?: umkomaas)?$/i.test(constraints.merchant.name);
     const pilotScope=Boolean(christmas&&(!constraints.merchant||freshStopAlias));
-    const sourceCatalogue = await commerceCatalogue({countedStock:Boolean(christmas)});
+    const sourceCatalogue = await commerceCatalogue({countedStock:Boolean(christmas || takeaway)});
+    if (takeaway) {
+      const plan = buildFreshStopTakeaway(takeaway, sourceCatalogue, constraints);
+      const reply = plan.constraintIssue ?? (plan.missing.length
+        ? "I’ve kept your FreshStop takeaway brief, but I don’t have a verified full chicken combo to put in the basket. I haven’t replaced it."
+        : "Here’s your FreshStop takeaway brief. The main is separate from optional extras. Review the total including delivery before ordering.");
+      return {reply,plan,products:[],actions,agent:"Noah",bookingId:null,bookingIds:[],bookings:[],
+        model:"freshstop-family-brief",needsClarification:Boolean(plan.constraintIssue),catalogueAvailable:true};
+    }
     const route = pilotScope
       ? {catalogue:sourceCatalogue.filter(p=>p.vendorId==="vendor_freshstop_umkomaas"),notes:["This brief is scoped to FreshStop Umkomaas. Noah does not substitute another outlet or confirm a holiday delivery slot."]}
       : process.env.NOWWW_PILOT_MERCHANT_SCOPE === "all" ? { catalogue: sourceCatalogue, notes: [] }

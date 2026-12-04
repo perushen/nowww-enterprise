@@ -101,14 +101,19 @@ export function MealPlanView({ plan, active = true, onRevise }: {
   plan: MealPlan; active?: boolean; onRevise?: (message: string) => void;
 }) {
   const [added, setAdded] = useState<Record<string, string>>({});
+  const [extraIds, setExtraIds] = useState<string[]>([]);
+  const [familyPeople, setFamilyPeople] = useState(String(plan.takeaway?.people ?? ""));
   const cart = useSession((s) => s.cart);
   const required = plan.missing.filter(m => !m.optional);
   const optional = plan.missing.filter(m => m.optional);
   const recipes = plan.recipes ?? [];
   const brief = plan.brief;
+  const takeaway = plan.takeaway;
+  const extras = takeaway ? [...takeaway.drinkChoices,...takeaway.burgerChoices] : [];
+  const chosenExtras = extras.filter(p=>extraIds.includes(p.id));
   const strict = /\bchristmas\b/i.test(brief?.occasion ?? "");
   const needsReplacement = (store: Store, saved: typeof cart) => saved.some(line => line.vendorId !== store.vendorId) ||
-    (strict && saved.some(line => store.items.some(item => orderable(store, item) && item.productId === line.id)));
+    ((strict || !!takeaway) && saved.some(line => store.items.some(item => orderable(store, item) && item.productId === line.id) || chosenExtras.some(extra=>extra.id===line.id)));
   const completeStore = (store: Store) => !required.length && plan.stores.length === 1 && store.items.every(item => orderable(store, item));
 
   function put(store: Store, replace: boolean) {
@@ -122,7 +127,8 @@ export function MealPlanView({ plan, active = true, onRevise }: {
     if (replacing && !replace) return fail("Review or replace the existing basket before adding these packs.");
     if (replacing && !window.confirm("Replace your existing basket with these reviewed packs?")) return;
     let next = replacing ? [] : saved;
-    for (const item of selected) {
+    const reviewed = [...selected, ...chosenExtras.map(extra=>({productId:extra.id,name:extra.name,unitCents:extra.unitCents,quantity:1,category:"Grocery"}))];
+    for (const item of reviewed) {
       const res = nextCartAddition(next, {
         id: item.productId, name: item.name, price: item.unitCents / 100, qty: item.quantity,
         vendor: store.merchant, vendorId: store.vendorId, category: item.category,
@@ -144,6 +150,33 @@ export function MealPlanView({ plan, active = true, onRevise }: {
   return (
     <section className="meal-plan" aria-label={plan.title}>
       <h3>{plan.title}</h3>
+      {takeaway && <div className="meal-plan-recipe">
+        <p className="meal-plan-sub">FreshStop Umkomaas · {takeaway.people ? `For ${takeaway.people} people` : "How many people?"}
+          {takeaway.budgetCents !== undefined ? ` · ${formatZar(takeaway.budgetCents / 100)} ${takeaway.deliveredBudget ? "delivered budget" : "budget"}` : ""}</p>
+        {active && onRevise && <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{
+          e.preventDefault();
+          const n=Number(familyPeople);
+          if(Number.isSafeInteger(n)&&n>=1&&n<=12&&n!==takeaway.people)onRevise(`Update this takeaway brief for ${n} people`);
+        }}>
+          <label className="text-sm">People<input className="input-field block" type="number" min={1} max={12} step={1} required value={familyPeople} onChange={e=>setFamilyPeople(e.target.value)} /></label>
+          <button className="action-secondary" type="submit" disabled={Number(familyPeople)===takeaway.people}>Update brief</button>
+        </form>}
+        <p className="meal-plan-sub"><b>Optional extras</b> · none added until you select them</p>
+        {(["drinks","burgers"] as const).map(key=>{
+          const choices=key==="drinks"?takeaway.drinkChoices:takeaway.burgerChoices;
+          return <div key={key} className="mb-2">
+            <p className="meal-plan-sub">{key==="drinks"?"Cold drinks":"Burgers"}: {!takeaway[key]?"left out":choices.length?"choose separately":"none verified at this outlet"}</p>
+            {takeaway[key] && choices.map(choice=><label key={choice.id} className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" checked={extraIds.includes(choice.id)} disabled={!active || !!plan.constraintIssue || !plan.stores.length}
+                onChange={e=>{setAdded({});setExtraIds(ids=>e.target.checked?[...new Set([...ids,choice.id])]:ids.filter(id=>id!==choice.id));}} />
+              {choice.name} · {formatZar(choice.unitCents / 100)}
+            </label>)}
+            {active && onRevise && <button type="button" className="action-secondary" onClick={()=>onRevise(takeaway[key]?`Skip ${key}`:`Show ${key}`)}>
+              {takeaway[key]?`Leave out ${key}`:`Show ${key}`}
+            </button>}
+          </div>;
+        })}
+      </div>}
       {(plan.kind !== "list" || !!brief?.occasion) && <p className="meal-plan-sub">
         {[brief?.occasion, `For ${plan.people} ${plan.people === 1 ? "person" : "people"}`, brief?.area,
           brief?.budgetCents === undefined ? "" : `${formatZar(brief.budgetCents / 100)} goods cap (delivery quoted later)`].filter(Boolean).join(" · ")}
@@ -158,7 +191,7 @@ export function MealPlanView({ plan, active = true, onRevise }: {
       </details>)}
       {plan.notes.map(note => <p key={note} role="note" className="meal-plan-note">{note}</p>)}
       {required.length > 0 && <div className="meal-plan-missing">
-        <b>Required ingredients not covered</b>
+        <b>{takeaway ? "Main meal not available to add" : "Required ingredients not covered"}</b>
         <ul>{required.map(m => <li key={m.item}>{m.item}: {m.need}
           {m.reason === "halaal_unverified" ? " (halal status unverified)" :
             m.reason === "dietary_unverified" ? " (dietary suitability unverified)" :
@@ -166,7 +199,7 @@ export function MealPlanView({ plan, active = true, onRevise }: {
       </div>}
       {plan.stores.map((store, index) => {
         const rows = store.items.filter(item => orderable(store, item));
-        const subtotal = rows.reduce((sum, item) => sum + item.quantity * item.unitCents, 0);
+        const subtotal = rows.reduce((sum, item) => sum + item.quantity * item.unitCents, 0) + chosenExtras.reduce((sum,item)=>sum+item.unitCents,0);
         const state = added[store.vendorId];
         const replace = needsReplacement(store, cart);
         const full = completeStore(store);

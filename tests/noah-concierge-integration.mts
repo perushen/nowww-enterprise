@@ -117,3 +117,33 @@ test("HTTP picks only the requested pack or verified, separately labelled altern
     process.env.NOWWW_PILOT_MERCHANT_SCOPE=prior;
   }
 });
+
+test("web takeaway brief keeps meal, missing items and extras separate across a revision", async () => {
+  const p=(globalThis as typeof globalThis & {prisma:{product:{findMany:()=>Promise<unknown[]>}; $queryRaw?:()=>Promise<unknown[]>}}).prisma;
+  const before=p.product.findMany, originalRaw=p.$queryRaw;
+  p.product.findMany=async()=>[
+    {id:"verified-family",name:"Full chicken combo with chips and rolls",price:99.99,category:"Grocery",vendorId:"vendor_freshstop_umkomaas",priceConfirmed:true,servedHot:true,
+      vendor:{id:"vendor_freshstop_umkomaas",businessName:"FreshStop Umkomaas",services:["GROCERY"],proposalOnly:false}},
+    {id:"test-cold-drink",name:"Coke Zero 2 L",price:28,category:"Grocery",vendorId:"vendor_freshstop_umkomaas",priceConfirmed:true,servedHot:false,
+      vendor:{id:"vendor_freshstop_umkomaas",businessName:"FreshStop Umkomaas",services:["GROCERY"],proposalOnly:false}}
+  ];
+  p.$queryRaw=async()=>[{id:"verified-family",stockRemaining:1},{id:"test-cold-drink",stockRemaining:5}];
+  const message="I need takeaway for four from FreshStop, under R200 delivered, drinks optional.";
+  try{
+    const first=await (await POST(request({message}))).json();
+    assert.equal(first.model,"freshstop-family-brief");
+    assert.deepEqual(first.plan.stores[0].items.map((x:{productId:string})=>x.productId),["verified-family"]);
+    assert.equal(first.plan.takeaway.drinkChoices.length,1);
+    const revised=await (await POST(request({message:"Skip drinks",history:[{role:"user",content:message}]}))).json();
+    assert.equal(revised.plan.people,4);
+    assert.equal(revised.plan.takeaway.budgetCents,20000);
+    assert.deepEqual(revised.plan.takeaway.drinkChoices,[]);
+    assert.equal(revised.bookingId,null);
+    const unavailable=async()=>[];
+    p.$queryRaw=unavailable;
+    const missing=await (await POST(request({message}))).json();
+    assert.equal(missing.plan.stores.length,0);
+    assert.equal(missing.plan.missing[0].optional,false);
+    assert.equal(missing.bookingId,null);
+  }finally{p.product.findMany=before;p.$queryRaw=originalRaw;}
+});
