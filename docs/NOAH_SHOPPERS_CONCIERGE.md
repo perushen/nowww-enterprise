@@ -27,7 +27,7 @@ Make Noah the primary front door to NOWWW, not a chat box that returns product l
 
 **2. Search and rank.** Keep the exact path deterministic for identifiers, brands, pack units and variants. For ambiguous needs produce a bounded set of category queries. Retrieve exact/lexical and task-aware text vectors from the same approved catalogue, merge and deduplicate, then apply the server’s hard outlet, inventory, budget and dietary constraints. Rerank survivors on fit, merchant evidence, quantity/pack economics and fulfilment feasibility. The reranker can choose only candidate IDs; it can’t mint product facts. Store model/index versions and catalogue revisions; index stable descriptive data off the request path and re-read volatile availability and price at review. If semantic search is down, use exact/lexical choices and label any gap.
 
-**3. Multimodal curation, then channel rollout.** First add one optional shelf-pack or meal photo: extract observable cues, let the shopper confirm them, and use author-authorized catalogue imagery to rerank only eligible results. Retain a text-only fallback and short-lived image processing; never ask for or retain sensitive documents for discovery. Add voice after text and photo serve the same task reliably. Start web, then reuse results on Android and iOS; bring WhatsApp only after an actual inbound reply and a safe authenticated checkout handoff are proven. Live video and screen interaction are later experiments, not pilot blockers.
+**3. Multimodal curation, then channel rollout.** First add one optional shelf-pack or meal photo: extract observable cues, let the shopper confirm them, and use merchant-authorised catalogue imagery to rerank only eligible results. Retain a text-only fallback and short-lived image processing; never ask for or retain sensitive documents for discovery. Add voice after text and photo serve the same task reliably. Start web, then reuse results on Android and iOS; bring WhatsApp only after an actual inbound reply and a safe authenticated checkout handoff are proven. Live video and screen interaction are later experiments, not pilot blockers.
 
 **4. Separate execution.** Research and catalogue tools read only. Quote and submit are separate typed operations. Require server authorization, quote expiry, idempotency and explicit consent to the current amounts and operation. Reject any instructions embedded in web pages, catalogue text or images. Keep linked receipts and audit traces redacted, and preserve clear manual recovery when stock, cash, routing or notification delivery fails.
 
@@ -46,6 +46,17 @@ Page 4 of the deck links the [standalone Shopper’s Concierge demo](https://www
 - **Let images inform fit, not facts.** Add an optional reference photo with a visible preview, remove control and text-only fallback. Convert observations to editable preferences or item clues. Only an eligible catalogue match or explicit shopper selection can become a proposed line. A photo, model or web result can’t prove pack size, stock, dietary suitability, delivery or price.
 - **Make progress truthful.** Reflect actual task phases: brief ready, finding matches, shortlist ready, review required, confirmed. Allow stop, partial results and recovery if the connection drops. No fake catalogue activity or booking status. Use the same revision and approval model across channels; real-time camera and voice are later experiments.
 - **Verify use, not resemblance.** Test 320px and 390px, desktop split view, keyboard and screen-reader order, dark mode, reduced motion and slow network. Record a brief edit, exact-versus-related labels, photo removal, no-match recovery and separate verified confirmation. Checkout and fulfilment are NOWWW’s extension, not features claimed for the demo.
+
+### Observed video beats
+
+Sampled timestamped player frames from the exact page 4 video (visual evidence, not an audio transcript).
+
+| Walkthrough | Implication for NOWWW |
+| --- | --- |
+| [0:12](https://www.youtube.com/watch?v=LwHPYyw7u6U&t=12s): one roomy prompt plus example chips. | Put a single goal composer first. Example prompts should start real tasks, not fill the front page with features. |
+| [0:30–0:42](https://www.youtube.com/watch?v=LwHPYyw7u6U&t=30s): shortlist opens a focused item detail while context stays visible. | Add a compact detail drawer for match reason, actual product data and selection. Keep conversation, brief and choices intact when it closes. |
+| [0:48–1:24](https://www.youtube.com/watch?v=LwHPYyw7u6U&t=48s): a reference photo stays beside refinements; the walkthrough later shows a synthesized in-room preview. | Carry the optional photo across refinements. Use clearly labelled illustrative previews only for later visual-fit categories, never to represent a food product, ingredients or stock. |
+| [1:48–2:30](https://www.youtube.com/watch?v=LwHPYyw7u6U&t=108s): an open-ended gift brief yields category groups, optional explanation, and a lead pick beside alternatives. | Reveal genuine results grouped by the brief. Surface one lead choice only when there is good evidence, preserve alternatives, and keep reasons available without interrupting the main flow. |
 
 ### Delivery tracks
 
