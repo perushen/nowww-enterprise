@@ -91,3 +91,19 @@ node --import tsx scripts/verify-noah-freshstop-handoff.mts
 ```
 
 The fixture serves Mapbox-shaped responses from memory and blocks outbound fetches. The verifier refuses hosted execution, non-test payment settings, a non-loopback database and a database with existing users or bookings. Do not reuse its synthetic inventory in hosted or production environments; this check does not validate a live delivery price, real payment, or staffed fulfilment.
+
+
+### Four-role cashier handoff evidence (4 December 2026, SAST)
+
+Using the checkout described above, one `R134.99` synthetic order was carried through the actual Next.js customer tracking, merchant, General and Ops screens at 390 px. All four used separate browser sessions and signed cookies from a loopback authentication fixture, not production identities. PostgreSQL was a fresh disposable loopback database with all 43 migrations.
+
+| Role | Verified result |
+| --- | --- |
+| Customer | Selected exact test cash; order remained unpaid before handover; early delivery PIN hidden. Anonymous access, a different origin and an out-of-scope order were denied. |
+| Merchant | Prepared and readied the same order; merchant saw the pickup PIN. |
+| General | Accepted, verified merchant pickup, arrived, and recorded the exact test amount with the customer's PIN. Short cash was refused. |
+| Ops | Reconciled the same R134.99 against the delivered test order. Customer tracking then said no real money was collected. |
+
+The database contained the eight expected scoped rehearsal events; no payment events, Paystack attempts, ledger entries, notifications or eligible dispatch. A second synthetic order in the same database stayed unchanged. The live receipt implementation was not exercised against a live payment. Cash rehearsals must not expose a financial receipt action even though their internal synthetic state is marked paid.
+
+Protected hosted staging remains unchanged: the workflow endpoint returns 404 for the new Noah preview and its limited role cannot INSERT orders, order lines or payment events. The next hosted run needs a separate approved writable synthetic environment, not elevated permissions in the current preview. This does not qualify merchant, payment or staffed launch readiness.

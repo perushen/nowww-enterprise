@@ -1,3 +1,4 @@
+import { CASH_REHEARSAL_PROVIDER } from "@/lib/cash-rehearsal";
 import { LIVE_CASH_PROVIDER } from "@/lib/cash-live/policy";
 import { listBookings } from "@/lib/bookings";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
@@ -74,6 +75,7 @@ export async function GET(req: Request) {
     // payment provider's references are for the operator, not this screen.
     const bookings = rows.filter(b => b.paymentProvider !== LIVE_CASH_PROVIDER || identity.mode === "supabase").map((b) => ({
       ...b,
+      ...(b.paymentProvider === CASH_REHEARSAL_PROVIDER ? { cashRehearsal: true } : {}),
       ...(b.paymentProvider === LIVE_CASH_PROVIDER ? {cashLive: true, aiAgentLog: {fulfillment: b.fulfillment}} : {}),
       stripeSessionId: undefined, stripePaymentIntentId: undefined, ozowTransactionId: undefined, ozowReference: undefined,
       driver: b.driver && (ACTIVE_TRIP.includes(b.status)

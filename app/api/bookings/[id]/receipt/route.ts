@@ -1,3 +1,4 @@
+import { CASH_REHEARSAL_PROVIDER } from "@/lib/cash-rehearsal";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { jsonError } from "@/lib/api";
 import { canDownloadOrderReceipt } from "@/lib/order-receipt-status";
@@ -47,6 +48,9 @@ export async function GET(req: Request, { params }: Params) {
     },
   });
   if (!order) return jsonError("Order not found.", 404);
+  if (order.paymentProvider === CASH_REHEARSAL_PROVIDER) {
+    return jsonError("This was a cash rehearsal. No real payment was collected, so there is no payment receipt.", 409);
+  }
   if (!canDownloadOrderReceipt(order)) return jsonError("The receipt is available once the order is completed and paid.", 409);
 
   const total = order.totalCents;
