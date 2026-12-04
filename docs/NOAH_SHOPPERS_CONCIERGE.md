@@ -107,3 +107,10 @@ Using the checkout described above, one `R134.99` synthetic order was carried th
 The database contained the eight expected scoped rehearsal events; no payment events, Paystack attempts, ledger entries, notifications or eligible dispatch. A second synthetic order in the same database stayed unchanged. The live receipt implementation was not exercised against a live payment. Cash rehearsals must not expose a financial receipt action even though their internal synthetic state is marked paid.
 
 Protected hosted staging remains unchanged: the workflow endpoint returns 404 for the new Noah preview and its limited role cannot INSERT orders, order lines or payment events. The next hosted run needs a separate approved writable synthetic environment, not elevated permissions in the current preview. This does not qualify merchant, payment or staffed launch readiness.
+
+
+### Shopper workspace: brief beside results
+
+The next web slice makes the active FreshStop brief a separate surface beside the conversation on desktop and a one-tap, collapsible strip on phones. One set of controls serves both layouts. The brief keeps the outlet, headcount, budget and optional items visible, while the result card holds the matched products and basket action. Headcount revisions use the existing validated Noah request; controls are disabled while that request is pending. An unrelated reply clears the brief rather than leaving an old plan actionable. The brief lasts for the active conversation, not across reloads or accounts.
+
+Verified in 320 px, 390 px and 1440 px Chromium using synthetic catalogue responses: invalid headcount rejected, revised headcount and budget retained, drinks removed without losing the brief, reviewed goods placed in the browser basket, unrelated reply clears the editor, and no booking or payment was requested. The tested handoff also keeps a visible Review basket link after adding. The existing HTTP and catalogue regressions remain separate. This slice does not add embeddings, photo or voice ranking, or expose synthetic catalogue records to live customers.

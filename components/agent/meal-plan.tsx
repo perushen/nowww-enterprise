@@ -97,8 +97,8 @@ function orderable(store: Store, item: Store["items"][number]) {
     Number.isSafeInteger(item.unitCents) && item.unitCents >= 50;
 }
 
-export function MealPlanView({ plan, active = true, onRevise }: {
-  plan: MealPlan; active?: boolean; onRevise?: (message: string) => void;
+export function MealPlanView({ plan, active = true, onRevise, separateTakeawayBrief = false }: {
+  plan: MealPlan; active?: boolean; onRevise?: (message: string) => void; separateTakeawayBrief?: boolean;
 }) {
   const [added, setAdded] = useState<Record<string, string>>({});
   const [extraIds, setExtraIds] = useState<string[]>([]);
@@ -151,9 +151,9 @@ export function MealPlanView({ plan, active = true, onRevise }: {
     <section className="meal-plan" aria-label={plan.title}>
       <h3>{plan.title}</h3>
       {takeaway && <div className="meal-plan-recipe">
-        <p className="meal-plan-sub">FreshStop Umkomaas · {takeaway.people ? `For ${takeaway.people} people` : "How many people?"}
-          {takeaway.budgetCents !== undefined ? ` · ${formatZar(takeaway.budgetCents / 100)} ${takeaway.deliveredBudget ? "delivered budget" : "budget"}` : ""}</p>
-        {active && onRevise && <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{
+        {!separateTakeawayBrief && <p className="meal-plan-sub">FreshStop Umkomaas · {takeaway.people ? `For ${takeaway.people} people` : "How many people?"}
+          {takeaway.budgetCents !== undefined ? ` · ${formatZar(takeaway.budgetCents / 100)} ${takeaway.deliveredBudget ? "delivered budget" : "budget"}` : ""}</p>}
+        {!separateTakeawayBrief && active && onRevise && <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{
           e.preventDefault();
           const n=Number(familyPeople);
           if(Number.isSafeInteger(n)&&n>=1&&n<=12&&n!==takeaway.people)onRevise(`Update this takeaway brief for ${n} people`);
@@ -218,12 +218,16 @@ export function MealPlanView({ plan, active = true, onRevise }: {
           {rows.length > 0 && <p className="meal-plan-subtotal">Reviewed goods {formatZar(subtotal / 100)} <small>delivery quoted separately</small></p>}
           {store.proposalOnly ? <p className="meal-plan-note">{pilotProposalNote(store.merchant)}</p> :
             !active || !!plan.constraintIssue ? null :
-            state === "ok" ? <p role="status" className="meal-plan-added"><Check size={16} aria-hidden /> Packs in your basket. <Link href="/order" className="underline">Review basket</Link></p> :
             <div className="help-actions">
-              {!full && rows.length > 0 && <p className="meal-plan-note">This is a partial basket. You’ll need to cover ingredients not included here.</p>}
-              <button type="button" className={replace || !full ? "action-secondary" : "action-primary"} disabled={!rows.length} onClick={() => put(store, replace)}>
-                <ShoppingBasket size={18} aria-hidden /> {replace ? "Replace basket with reviewed packs" : full ? "Put reviewed packs in my basket" : "Add available packs only"}
-              </button>
+              {state === "ok" ? <div className="meal-plan-added">
+                <Check size={16} aria-hidden /><span role="status">Packs in your basket.</span>
+                <Link href="/order" className="text-link underline">Review basket</Link>
+              </div> : <>
+                {!full && rows.length > 0 && <p className="meal-plan-note">This is a partial basket. You’ll need to cover ingredients not included here.</p>}
+                <button type="button" className={replace || !full ? "action-secondary" : "action-primary"} disabled={!rows.length} onClick={() => put(store, replace)}>
+                  <ShoppingBasket size={18} aria-hidden /> {replace ? "Replace basket with reviewed packs" : full ? "Put reviewed packs in my basket" : "Add available packs only"}
+                </button>
+              </>}
             </div>}
           {state?.startsWith("error:") && <p role="alert" className="text-danger">{state.slice(6)}</p>}
         </div>;

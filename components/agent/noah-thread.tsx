@@ -108,6 +108,7 @@ export function NoahThread({
   notice = "",
   onRetry,
   onReviseMeal,
+  separateBriefIndex = -1,
 }: {
   messages: NoahMessage[];
   loading: boolean;
@@ -116,6 +117,7 @@ export function NoahThread({
   notice?: string;
   onRetry: () => void;
   onReviseMeal?: (message: string) => void;
+  separateBriefIndex?: number;
 }) {
   return (
     <div className={styles.thread}>
@@ -137,7 +139,7 @@ export function NoahThread({
           {message.plan && <>
             {message.plan.stores.some(store => store.proposalOnly) && <p role="note" className="meal-plan-note">Pilot — merchant participation and prices are not confirmed. Ordering is unavailable for pilot stores.</p>}
             {message.plan.missing.some(item => !item.optional) && <p role="note" className="meal-plan-note">{message.plan.missing.filter(item => !item.optional).length} required items could not be matched. Review what’s missing before ordering.</p>}
-            <details className="meal-plan-recipe" open={message.plan.takeaway && index === messages.length - 1 ? true : undefined}><summary><ShoppingBag size={16} aria-hidden /> {message.plan.takeaway ? "Your takeaway brief" : "Review basket, quantities and recipe"}</summary><MealPlanView plan={message.plan} active={index === messages.length - 1 && !loading} onRevise={onReviseMeal} /></details>
+            <details className="meal-plan-recipe" open={message.plan.takeaway && index === messages.length - 1 ? true : undefined}><summary><ShoppingBag size={16} aria-hidden /> {message.plan.takeaway ? (index === separateBriefIndex ? "Review catalogue matches" : "Your takeaway brief") : "Review basket, quantities and recipe"}</summary><MealPlanView plan={message.plan} separateTakeawayBrief={index === separateBriefIndex} active={index === messages.length - 1 && !loading} onRevise={onReviseMeal} /></details>
           </>}
           {message.preferenceSuggestion && <NoahMemorySuggestion candidate={message.preferenceSuggestion} />}
           {message.safety && <SafetyPanel safety={message.safety} />}
