@@ -22,11 +22,21 @@ const order = { id: bookingId, vendorId, type: "GROCERY", status: "PENDING", mer
 const general = { id: "synthetic-freshstop-general", vehicle: "Synthetic delivery vehicle", status: "OFFLINE", approvalStatus: "APPROVED" };
 const earnings = { today: { trips: 0, gross: 0, net: 0 }, week: { trips: 0, gross: 0, net: 0 }, allTime: { trips: 0, gross: 0, net: 0 }, keepRate: .8 };
 let seeded = false, dispatchReady = false, assigned = false, pickupVerified = false, checkoutCalls = 0;
+let disabledRehearsalReads = 0;
 
 async function role(who) {
   const fixture = await fixtureContext(fixtures.browser, 390, "light", who);
   contexts.push(fixture);
   await fixture.page.route("**/api/checkout**", route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    // The merchant and General dashboards may check whether their optional
+    // cash rehearsal panel is enabled. No checkout or money movement is allowed.
+    if (who !== "USER" && request.method() === "GET" && path === "/api/checkout/cash/workflow") {
+      assertActor(route, who);
+      disabledRehearsalReads++;
+      return json(route, { error: "Cash rehearsal disabled for this fixture" }, 404);
+    }
     checkoutCalls++;
     return json(route, { error: "No checkout in the linked portal fixture" }, 503);
   });
@@ -197,7 +207,7 @@ try {
   assert.equal(checkoutCalls, 0);
   assert.deepEqual(actions, [["merchant", "prepare", bookingId], ["merchant", "ready", bookingId], ["general", "accept", bookingId], ["general", "start", bookingId], ["general", "arrive", bookingId], ["general", "complete", bookingId]]);
   for (const c of contexts) assert.deepEqual(c.errors, []);
-  results.push({ flow: "linked-post-payment-freshstop-delivery", passed: true, proposalOrderingDisabled: true, seedWasNotCheckout: true, sharedSyntheticBooking: bookingId, roleScopedFixtureCodes: true, checkoutRequests: checkoutCalls, actions: actions.map(a => a.slice(0, 2)) });
+  results.push({ flow: "linked-post-payment-freshstop-delivery", passed: true, proposalOrderingDisabled: true, seedWasNotCheckout: true, sharedSyntheticBooking: bookingId, roleScopedFixtureCodes: true, checkoutRequests: checkoutCalls, disabledRehearsalReads, actions: actions.map(a => a.slice(0, 2)) });
   console.log("PASS: proposal browse-only; one separately seeded delivery tracked across customer, merchant and General");
 } finally {
   await Promise.all(contexts.map(c => c.context.close()));
