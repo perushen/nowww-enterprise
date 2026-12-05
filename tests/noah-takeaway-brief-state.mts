@@ -32,3 +32,11 @@ test("reference is retained only for recognized revisions of the same brief",()=
  assert.equal(reference([open,brief,away,unrelated],false),-1);
  assert.equal(reference([open,brief,edit],false),-1);
 });
+
+import { takeawayBudgetRevision } from "../lib/noah/takeaway-brief-state";
+test("budget edits keep the photo reference in the same brief",()=>{
+ const open={role:"user",content:"Takeaway for four from FreshStop"} as const;
+ const edit={role:"user",content:takeawayBudgetRevision("128.99",false,true)!.text} as const;
+ assert.equal(reference([open,brief,edit],true),1);
+ assert.equal(reference([open,brief,edit,brief],false),1);
+});

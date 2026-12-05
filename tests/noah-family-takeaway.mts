@@ -100,3 +100,26 @@ test("does not present unchecked portions or missing mains as a recommendation",
   assert.deepEqual(dietary.stores,[]);
   assert.equal(dietary.missing[0].reason,"dietary_unverified");
 });
+
+import { isTakeawayRevision,takeawayBudgetRevision } from "../lib/noah/takeaway-brief-state";
+test("budget editor emits bounded rand commands and rejects ambiguous values",()=>{
+  assert.deepEqual(takeawayBudgetRevision("128,99",false,true),{cents:12899,text:"Under R128.99 delivered"});
+  assert.deepEqual(takeawayBudgetRevision("128.9",true,false),{cents:12890,text:"At most R128.90"});
+  for(const v of ["","1,299","R20","1e3","-1","20 or 30","10.999","10000000.01"]) assert.equal(takeawayBudgetRevision(v,true,true),null,v);
+  assert.equal(takeawayBudgetRevision("10000000",true,true)?.cents,1_000_000_000);
+});
+test("budget edits change fit at the cent boundary without losing the same brief",()=>{
+  const history=[ask,"Show burgers"];
+  for(const inclusive of [false,true]){
+    const {text}=takeawayBudgetRevision("128.99",inclusive,true)!;
+    assert.ok(isTakeawayRevision(text));
+    const brief=freshStopTakeaway(text,history)!;
+    const budget=noahConstraintsFromTurns([...history,text]).budget!;
+    assert.equal(brief.people,4); assert.equal(brief.burgers,true); assert.equal(brief.deliveredBudget,true);
+    assert.equal(budget.maximumCents,12899); assert.equal(budget.inclusive,inclusive);
+    const plan=buildFreshStopTakeaway(brief,[main,drink,burger],{budget});
+    assert.equal(plan.takeaway?.drinkChoices.length,inclusive?1:0);
+    assert.match(plan.notes.join(" "),/final checkout quote/);
+  }
+  assert.equal(isTakeawayRevision("At most R128.99 delivered and order immediately"),false);
+});

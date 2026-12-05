@@ -9,7 +9,7 @@ export function takeawayBriefIndex(messages: readonly BriefMessage[], pending: b
   return message?.role === "agent" && !message.safety && message.plan?.takeaway ? index : -1;
 }
 
-const TAKEAWAY_REVISION = /^\s*(?:update this takeaway brief for (?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) people|(?:actually|make it) (?:for )?(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: people)?|(?:(?:skip|no|leave out) (?:cold )?drinks)|(?:show|see) (?:optional )?(?:cold )?drinks|(?:skip|no|leave out) burgers|(?:show|see) (?:optional )?burgers|add (?:a few |some )?burgers|(?:new )?budget (?:is |of )?R\s*\d+(?:[.,]\d{1,2})?(?: delivered)?)[.?!\s]*$/i;
+const TAKEAWAY_REVISION = /^\s*(?:update this takeaway brief for (?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) people|(?:actually|make it) (?:for )?(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: people)?|(?:(?:skip|no|leave out) (?:cold )?drinks)|(?:show|see) (?:optional )?(?:cold )?drinks|(?:skip|no|leave out) burgers|(?:show|see) (?:optional )?burgers|add (?:a few |some )?burgers|(?:(?:new )?budget (?:is |of )?|under |at most )R\s*\d+(?:[.,]\d{1,2})?(?: delivered)?)[.?!\s]*$/i;
 export const isTakeawayRevision=(text:string)=>TAKEAWAY_REVISION.test(text);
 
 /** Only explicit revisions share the local reference. A new question clears it
@@ -21,4 +21,13 @@ export function takeawayReferenceAnchor(messages:readonly BriefMessage[],pending
   while(index>=2&&messages[index-1]?.role==="user"&&isTakeawayRevision(messages[index-1]?.content??"")&&
     takeawayBriefIndex(messages.slice(0,index-1),false)===index-2) index-=2;
   return index;
+}
+
+export function takeawayBudgetRevision(value:string,inclusive:boolean,delivered:boolean) {
+  const amount=/^(\d{1,8})(?:[.,](\d{1,2}))?$/.exec(value.trim());
+  if (!amount) return null;
+  const cents=Number(amount[1])*100+Number((amount[2]??"").padEnd(2,"0"));
+  if(cents>1_000_000_000) return null;
+  const rand=(cents/100).toFixed(2);
+  return { cents, text:`${inclusive?"At most":"Under"} R${rand}${delivered?" delivered":""}` };
 }
