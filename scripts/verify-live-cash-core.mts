@@ -366,15 +366,37 @@ try{
  assert.equal((await call(qConfirm,{env:revisedFeeEnv,service:cashQuoteService(prisma,{...opts,env:revisedFeeEnv})})).status,409);
  const badTerms={...quoteEnv,NOWWW_LIVE_COD_TERMS:JSON.stringify({...regularTerms,orderCapCents:15000,fixedDeliveryCents:"3500"})};
  assert.throws(()=>approvedCashTerms(badTerms,new Date()),{code:"TERMS"});
- const confirmQuotes=await Promise.all([call(qConfirm),call(qConfirm)]);
- assert.ok(confirmQuotes.every(r=>r.status===200),JSON.stringify(await Promise.all(confirmQuotes.map(r=>r.clone().json()))));
- const confirmedQuotes=await Promise.all(confirmQuotes.map(r=>r.json()));
+ const linkNoahBrowser=process.env.NOWWW_LINKED_NOAH_CASH_BROWSER==="1";
+ let confirmedQuotes;
+ if(linkNoahBrowser){
+   const {verifyNoahToCashBrowser}=await import("./verify-noah-to-cash-linked-browser.mjs");
+   const linked=await verifyNoahToCashBrowser({
+     product:{id:family.id,name:family.name,vendorId,merchant:"Synthetic authorized outlet",category:family.category,
+       priceConfirmed:family.priceConfirmed,proposalOnly:false,servedHot:family.servedHot,priceCents:9999},
+     dropoff,
+     callCash:(body:unknown)=>call(body),
+     assertNoCashOrder:async()=>{
+       const existing=await prisma.booking.findMany({select:{id:true}});
+       assert.equal(existing.filter(({id})=>id.startsWith("cod_")).length,0);
+     },
+   });
+   assert.ok(linked, "Expected a completed browser cash confirmation");
+   const repeated=await call(linked.request);
+   assert.equal(repeated.status,200);
+   confirmedQuotes=[linked.body,await repeated.json()];
+   assert.equal(confirmedQuotes[0].bookingId,confirmedQuotes[1].bookingId);
+   pass("Noah browser handed its budget into the actual cash quote and explicit confirmation minted the continued order");
+ }else{
+   const confirmQuotes=await Promise.all([call(qConfirm),call(qConfirm)]);
+   assert.ok(confirmQuotes.every(r=>r.status===200),JSON.stringify(await Promise.all(confirmQuotes.map(r=>r.clone().json()))));
+   confirmedQuotes=await Promise.all(confirmQuotes.map(r=>r.json()));
+ }
  assert.equal(confirmedQuotes.filter(c=>c.reused).length,1);
  const cq=confirmedQuotes[0];
  const cashBooking=await prisma.booking.findUniqueOrThrow({where:{id:cq.bookingId},include:{orderLines:true,events:true}});
  assert.equal(cashBooking.paymentStatus,"UNPAID");assert.equal(cashBooking.paymentProvider,LIVE_CASH_PROVIDER);
  assert.equal(cashBooking.dispatchReady,false);assert.equal(cashBooking.orderLines.length,1);assert.equal(cashBooking.events.length,1);
- assert.equal(routing,1);
+ assert.equal(routing,linkNoahBrowser?2:1);
  await assert.rejects(createStripeCheckout(cq.bookingId),/uses cash/);
  assert.equal(await prisma.paymentEvent.count(),0);
  pass("cash-only confirm refuses changed inputs and atomically records one unpaid order; online rail cannot take it");

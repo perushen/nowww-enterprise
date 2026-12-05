@@ -20,6 +20,18 @@ jobs:
       github.event.pull_request.head.ref == 'qa/noah-cash-draft'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: nowww_live_cash_disposable
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 59439:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nowww_live_cash_disposable"
+          --health-interval 5s --health-timeout 3s --health-retries 15
     env:
       CI: "1"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -44,7 +56,7 @@ jobs:
           npm --prefix mobile ci
           npm run typecheck
           node --import tsx --test tests/noah-cash-draft.mts
-      - name: Verify a synthetic cash draft does not place an order
+      - name: Prove the draft and link actual browser consent through the disposable cash ledger
         run: |
           set -euo pipefail
           (cd mobile && npx --no-install playwright-core install --with-deps chromium)
@@ -58,3 +70,6 @@ jobs:
           curl -fsS --max-time 45 -o /dev/null http://127.0.0.1:36867/agent
           curl -fsS --max-time 45 -o /dev/null http://127.0.0.1:36867/order
           node scripts/verify-noah-cash-draft-browser.mjs
+          export DATABASE_URL=postgresql://postgres@127.0.0.1:59439/nowww_live_cash_disposable
+          ./node_modules/.bin/prisma migrate deploy
+          NOWWW_LINKED_NOAH_CASH_BROWSER=1 node --import tsx scripts/verify-live-cash-core.mts
