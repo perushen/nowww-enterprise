@@ -160,3 +160,13 @@ After the synthetic provider check, build an offline index using only an owner-a
 Noah's FreshStop family brief no longer suggests an individual extra if the confirmed main plus that extra already exceeds the shopper's budget, before any fees. This respects "under" versus an inclusive cap, skips extras when the main is missing or the brief cannot form a basket, and does not imply that all shown extras combined or the delivered total will fit. The final checkout quote remains authoritative.
 
 The two added family tests failed on the previous implementation and passed with the fix. All six family tests and seven retrieval tests passed locally. The independent retrieval fixture CLI now compares ten scenarios across twelve records, adding bread-roll and handheld-meal intent, a tight budget, and an uncounted-stock decoy. It also records provider latency percentiles only if explicitly run against the approved provider. Local fixture output: lexical 1/8, hybrid 8/8 expected top-three results, with no hard-filter errors or exact-lookup failures. These are hand-authored vectors, not proof of real Vertex relevance or latency. No provider calls, deployment, checkout or production change.
+
+### 5 December: explain the shortlist in place
+
+The [PDF’s embedded demo at 0:30–0:42](https://www.youtube.com/watch?v=LwHPYyw7u6U&t=30s) opens a focused item detail without losing the shopping context. The web takeaway card now does that with an expandable, keyboard-operable **Why this matches** panel. It separates the requested outlet and exact hot combo contents from the listing’s checked price and counted stock, and flags unverified serving size, no reservation, and the checkout recheck. Old plan details describe the earlier review, not live inventory. The panel only appears for the server-selected, orderable row.
+
+When several eligible whole-combo listings qualify, the lead pick is the lowest-priced one (stable ID tie-break). Extras removed by the shopper, extras that exceed the cap with the main, and no eligible extras are distinct states. A missing main or an incomplete brief is not presented as an extras stock problem, and unknown dietary evidence is not converted to a substitute.
+
+Scope: QA web takeaway slice. No image ranking, live Vertex call, change to checkout permissions, or automatic order.
+
+Local verification: eight family-plan tests and two rendering tests passed. The real meal-plan component was rendered with disposable fixture data and tested in Chromium at 320, 390, and 1440 px. Enter opened the explanation, Space closed it, the tight-budget burger reason was visible, and an uncounted main showed no explanation or add-to-basket control. This was not a full hosted checkout or handset test.

@@ -74,3 +74,29 @@ test("keeps exact cent boundaries and suppresses orphan extras when the main is 
   assert.deepEqual(noMain.stores,[]);
   assert.equal(noMain.missing[0].optional,false);
 });
+
+test("ranks equivalent verified mains deterministically and tells shoppers why extras are absent",()=>{
+  const turns=[ask,"Budget R129 delivered","Show burgers"];
+  const brief=freshStopTakeaway(turns.at(-1)!,turns.slice(0,-1))!;
+  const dearer={...main,id:"expensive",priceCents:13500};
+  const wrong={...main,id:"wrong-outlet",priceCents:5000,vendorId:"not-this-outlet"};
+  const unpriced={...main,id:"unpriced",priceCents:5000,priceConfirmed:false};
+  const plans=[[dearer,wrong,unpriced,main,drink,burger],[main,dearer,wrong,unpriced,drink,burger]].map(
+    catalogue=>buildFreshStopTakeaway(brief,catalogue,noahConstraintsFromTurns(turns)));
+  for(const plan of plans){
+    assert.deepEqual(plan.stores[0].items.map(p=>p.productId),["chicken"]);
+    assert.deepEqual(plan.takeaway?.review,{mainProductId:"chicken",drinks:"choose",burgers:"over_budget"});
+  }
+});
+
+test("does not present unchecked portions or missing mains as a recommendation",()=>{
+  const brief=freshStopTakeaway("Show burgers",[ask])!;
+  const noMain=buildFreshStopTakeaway(brief,[{...main,stockRemaining:null},drink,burger],{});
+  assert.deepEqual(noMain.takeaway?.review,{mainProductId:null,drinks:"main_needed",burgers:"main_needed"});
+  const skipped=buildFreshStopTakeaway(freshStopTakeaway("Skip drinks",[ask])!,[main],{});
+  assert.equal(skipped.takeaway?.review?.drinks,"left_out");
+  assert.equal(buildFreshStopTakeaway(brief,[main],{}).takeaway?.review?.burgers,"no_eligible_match");
+  const dietary=buildFreshStopTakeaway(brief,[main,drink,burger],{dietary:{halal:true}});
+  assert.deepEqual(dietary.stores,[]);
+  assert.equal(dietary.missing[0].reason,"dietary_unverified");
+});

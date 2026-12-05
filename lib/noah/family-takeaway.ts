@@ -43,30 +43,40 @@ const mainMatch = (p: CommerceProduct) => p.servedHot && /\b(?:whole|full) chick
   /\bchips\b/i.test(p.name) && /\brolls?\b/i.test(p.name) &&
   !/\b(?:raw|frozen|half|quarters?|strips?|wings?|burger|pieces?)\b/i.test(p.name);
 const usable = (p: CommerceProduct) => p.priceConfirmed && !p.proposalOnly &&
-  Number.isSafeInteger(p.priceCents) && p.priceCents > 0 &&
+  Number.isSafeInteger(p.priceCents) && p.priceCents >= 50 &&
   Number.isSafeInteger(p.stockRemaining) && (p.stockRemaining ?? 0) > 0;
 
 /** Catalogue facts only. Suggestions are not a cart or a fulfilment claim. */
 export function buildFreshStopTakeaway(brief: TakeawayBrief, catalogue: CommerceProduct[], constraints: NoahConstraints): MealPlan {
   const shelf = catalogue.filter(p => p.vendorId === FRESHSTOP && /^(food|grocery|groceries)$/i.test(p.category));
   const eligible = shelf.filter(p => usable(p) && !productConstraintIssue(p,constraints));
-  const main = eligible.find(mainMatch);
+  const main = eligible.filter(mainMatch).sort((a,b)=>a.priceCents - b.priceCents || a.id.localeCompare(b.id))[0];
+  const matchingShelf = shelf.filter(mainMatch);
+  const blockedByDiet = matchingShelf.some(p=>usable(p) && productConstraintIssue(p,constraints));
   const issue = !brief.people ? "How many people are you planning for? Enter 1 to 12 for this takeaway brief." : budgetIssue(main?.priceCents ?? 0,constraints) ?? undefined;
   const option = (p:CommerceProduct) => ({ id:p.id, name:p.name, unitCents:p.priceCents });
   // A suggested extra must fit alongside the main, not merely on its own.
   // This is only a subtotal ceiling: delivery and combined extras are not quoted here.
   const budget = constraints.budget;
-  const extras = !main || issue ? [] : eligible.filter(p => p.id !== main.id &&
-    (!budget || fitsNoahBudget(main.priceCents + p.priceCents, budget)));
-  const drinkChoices = brief.drinks ? conciergeShortlist("cold drinks",extras).matches.slice(0,4).map(option) : [];
-  const burgerChoices = brief.burgers ? extras.filter(p=>p.servedHot && /\bburgers?\b/i.test(p.name)).slice(0,4).map(option) : [];
+  const extras = eligible.filter(p => p.id !== main?.id);
+  const group = (enabled: boolean, candidates: CommerceProduct[]) => {
+    if (!enabled) return { status:"left_out" as const, choices:[] };
+    if (!main || issue) return { status:"main_needed" as const, choices:[] };
+    if (!candidates.length) return { status:"no_eligible_match" as const, choices:[] };
+    const choices = candidates.filter(p=>!budget || fitsNoahBudget(main.priceCents + p.priceCents,budget))
+      .slice(0,4).map(option);
+    return { status:choices.length ? "choose" as const : "over_budget" as const, choices };
+  };
+  const drinks = group(brief.drinks,conciergeShortlist("cold drinks",extras).matches);
+  const burgers = group(brief.burgers,extras.filter(p=>p.servedHot && /\bburgers?\b/i.test(p.name)));
   return {
     kind:"list", title:"FreshStop family takeaway", people:brief.people ?? 0, constraints, constraintIssue:issue,
-    takeaway:{ ...brief, budgetCents:constraints.budget?.maximumCents, drinkChoices, burgerChoices },
+    takeaway:{ ...brief, budgetCents:budget?.maximumCents, drinkChoices:drinks.choices, burgerChoices:burgers.choices,
+      review:{ mainProductId:main && !issue ? main.id : null, drinks:drinks.status, burgers:burgers.status } },
     stores: main && brief.people && !issue ? [{vendorId:FRESHSTOP,merchant:"FreshStop Umkomaas",proposalOnly:false,subtotalCents:main.priceCents,
       items:[{productId:main.id,name:main.name,category:main.category,quantity:1,unitCents:main.priceCents,for:"Main meal",need:"1 combo to review",sized:true,indicative:false}]}] : [],
     missing:main ? [] : [{item:"Full chicken combo with chips and rolls",need:"1 combo to review",optional:false,
-      reason:shelf.some(mainMatch)?"unverified_listing":"not_listed"}],
+      reason:blockedByDiet?"dietary_unverified":matchingShelf.length?"unverified_listing":"not_listed"}],
     notes:[
       "One combo is a starting point, not a promise that it serves everyone. Confirm portions with the outlet.",
       ...(brief.deliveredBudget && constraints.budget ? ["Your budget includes delivery. Only the final checkout quote can tell whether the delivered total fits."] : []),

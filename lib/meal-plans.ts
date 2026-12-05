@@ -581,10 +581,12 @@ export type PlanRecipe = {
   steps: string[];
 };
 
+export type TakeawayExtraStatus = "left_out" | "main_needed" | "no_eligible_match" | "choose" | "over_budget";
 export type TakeawayChoice = { id: string; name: string; unitCents: number };
 export type MealPlan = {
   takeaway?: { people:number|null; drinks:boolean; burgers:boolean; deliveredBudget:boolean; budgetCents?:number;
-    drinkChoices:TakeawayChoice[]; burgerChoices:TakeawayChoice[] };
+    drinkChoices:TakeawayChoice[]; burgerChoices:TakeawayChoice[];
+    review?: { mainProductId:string|null; drinks:TakeawayExtraStatus; burgers:TakeawayExtraStatus } };
   brief?: { people:number; occasion?:string; area?:string; merchant?:string; budgetCents?:number;
     requiredDiet?:string[]; substitutions?:"ask"|"no"; side?:"rice"|"bread"|"bunny" };
   constraints?: NoahConstraints;

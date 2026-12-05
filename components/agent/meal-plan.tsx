@@ -8,6 +8,7 @@ import { fitsNoahBudget } from "@/lib/noah-constraints";
 import { nextCartAddition, useSession } from "@/lib/store";
 import { PILOT_PROPOSAL_TAG, pilotProposalNote } from "@/lib/pilot-proposal";
 import { formatZar } from "@/lib/utils";
+import { TakeawayMatchDetails, takeawayExtraStatus } from "./takeaway-match-details";
 
 type Brief = NonNullable<MealPlan["brief"]>;
 type Store = MealPlan["stores"][number];
@@ -165,7 +166,7 @@ export function MealPlanView({ plan, active = true, onRevise, separateTakeawayBr
         {(["drinks","burgers"] as const).map(key=>{
           const choices=key==="drinks"?takeaway.drinkChoices:takeaway.burgerChoices;
           return <div key={key} className="mb-2">
-            <p className="meal-plan-sub">{key==="drinks"?"Cold drinks":"Burgers"}: {!takeaway[key]?"left out":choices.length?"choose separately":"none verified at this outlet"}</p>
+            <p className="meal-plan-sub">{key==="drinks"?"Cold drinks":"Burgers"}: {takeawayExtraStatus(takeaway.review?.[key],takeaway[key],choices.length)}</p>
             {takeaway[key] && choices.map(choice=><label key={choice.id} className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={extraIds.includes(choice.id)} disabled={!active || !!plan.constraintIssue || !plan.stores.length}
                 onChange={e=>{setAdded({});setExtraIds(ids=>e.target.checked?[...new Set([...ids,choice.id])]:ids.filter(id=>id!==choice.id));}} />
@@ -215,6 +216,7 @@ export function MealPlanView({ plan, active = true, onRevise, separateTakeawayBr
             </small></div>
             <span className="meal-plan-price">{orderable(store, item) ? `${item.quantity} × · ${formatZar(item.quantity * item.unitCents / 100)}` : "Not orderable"}</span>
           </li>)}</ul>
+          {rows.some(row=>row.productId===takeaway?.review?.mainProductId) && <TakeawayMatchDetails currentPlan={active} />}
           {rows.length > 0 && <p className="meal-plan-subtotal">Reviewed goods {formatZar(subtotal / 100)} <small>delivery quoted separately</small></p>}
           {store.proposalOnly ? <p className="meal-plan-note">{pilotProposalNote(store.merchant)}</p> :
             !active || !!plan.constraintIssue ? null :
