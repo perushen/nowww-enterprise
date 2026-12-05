@@ -152,7 +152,7 @@ const patch = (body: unknown) => new Request("https://nowww.invalid/api/vendors/
   method: "PATCH", headers: { "content-type": "application/json", "x-nowww-user-id": "owner" }, body: JSON.stringify(body),
 });
 
-test("a live store cannot show an unconfirmed price; saving the price confirms it", async () => {
+test("saving an edited shelf price creates a hidden draft, not a sale offer", async () => {
   reset();
   vendor.proposalOnly = false;
   products[1].available = false;
@@ -163,9 +163,12 @@ test("a live store cannot show an unconfirmed price; saving the price confirms i
 
   const saved = await products_api.PATCH(patch({ id: "p2", price: 139.99, available: true }));
   assert.equal(saved.status, 200);
+  assert.equal(products[1].priceConfirmed, false);
+  assert.equal(products[1].available, false);
+  assert.equal(products[1].price, 139.99);
+  assert.equal((await confirmChecked("owner", [{ id: "p2", name: "Full Chicken", price: 139.99 }])).status, 200);
   assert.equal(products[1].priceConfirmed, true);
   assert.equal(products[1].available, true);
-  assert.equal(products[1].price, 139.99);
 });
 
 test("hiding a product, or editing words alone, never confirms a price", async () => {
@@ -205,12 +208,19 @@ const confirmAs = (user: string, ids: unknown) => confirm_api.POST(new Request("
   method: "POST", headers: { "content-type": "application/json", "x-nowww-user-id": user }, body: JSON.stringify({ ids }),
 }));
 
+const confirmChecked = (user: string, items: unknown, stockVerified = true) => confirm_api.POST(new Request("https://nowww.invalid/api/vendors/products/confirm", {
+  method: "POST", headers: { "content-type": "application/json", "x-nowww-user-id": user }, body: JSON.stringify({ items, stockVerified }),
+}));
+
 test("the owner confirms checked prices in one go, and only their own unconfirmed ones change", async () => {
   reset();
   vendor.proposalOnly = false;
   products[1].available = false; // hidden when the store went live
   products.push({ id: "other", vendorId: "v2", name: "Not theirs", price: 5, category: "grocery", available: false, priceConfirmed: false });
-  const res = await confirmAs("owner", ["p1", "p2", "other"]);
+  const checked = [{ id: "p1", name: "1/4 Chicken", price: 39.99 }, { id: "p2", name: "Full Chicken", price: 149.99 }, { id: "other", name: "Not theirs", price: 5 }];
+  assert.equal((await confirmAs("owner", ["p2"])).status, 400, "IDs alone cannot attest shelf state");
+  assert.equal((await confirmChecked("owner", checked, false)).status, 400, "stock consent is required");
+  const res = await confirmChecked("owner", checked);
   assert.equal(res.status, 200);
   assert.equal((await res.json()).confirmed, 1, "only p2 was theirs and still unconfirmed");
   assert.deepEqual(
@@ -231,14 +241,13 @@ test("confirming prices needs the store's owner and a list", async () => {
 
 test("confirm only the displayed amount when a shelf price changes during review", async () => {
   reset();
-  const post = (items: unknown) => confirm_api.POST(new Request("https://nowww.invalid/api/vendors/products/confirm", {
-    method: "POST", headers: { "content-type": "application/json", "x-nowww-user-id": "owner" },
-    body: JSON.stringify({ items }),
-  }));
-  const res = await post([{ id: "p2", price: 139.99 }, { id: "p3", price: 10 }]);
+  const post = (items: unknown) => confirmChecked("owner", items);
+  const res = await post([{ id: "p2", name: "Full Chicken", price: 139.99 }, { id: "p3", name: "Old item", price: 10 }]);
   assert.equal(res.status, 200);
   assert.equal((await res.json()).confirmed, 1);
   assert.equal(products[1].priceConfirmed, false);
   assert.equal(products[2].priceConfirmed, true);
   assert.equal((await post([{ id: "p2" }])).status, 400);
+  assert.equal((await post([{ id: "p2", name: "Old name", price: 149.99 }])).status, 409);
+  assert.equal(products[1].priceConfirmed, false);
 });

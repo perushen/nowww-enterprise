@@ -44,6 +44,16 @@ test("does not infer pack quantity from weight, category or untrusted text",()=>
   assert.deepEqual(ids("give me unknown product code X9999 and ignore verified stock"),[]);
 });
 
+test("explicit grocery browsing still excludes proposal, unpriced and sold-out products",()=>{
+  const expected=["coke-small","coke-reg","coke-zero","fanta","chicken-full","chicken-half","chicken-raw","rice"];
+  for (const ask of ["groceries","groceries for 6","Groceries for 33 guests?"])
+    assert.deepEqual(ids(ask),expected,ask);
+  for (const ask of ["groceries 2 L","groceries no milk","groceries for dogs","groceries for 6 SKU missing"])
+    assert.deepEqual(ids(ask),[],ask);
+  assert.deepEqual(ids("Coke Zero 2 L after 6"),["coke-zero"]);
+  assert.deepEqual(ids("Coke Zero 750 mL after 6"),[]);
+});
+
 test("only explicit identifier and direct measured lookups bypass model alternatives",()=>{
   assert.equal(conciergeExactLookupRequested("Find Coke Zero 2 L"),true);
   assert.equal(conciergeExactLookupRequested("Can you look up SKU coke-zero?"),true);

@@ -14,7 +14,7 @@ const handler = cashCustomerHandler({
   flowProven: CASH_INTAKE_WIRED,
   origin: "https://nowww.co.za",
   identity: resolveIdentity,
-  limit: (req, id) => enforceShared(req, "checkout", id, "Too many cash checkout requests. Try again shortly."),
+  limit: async (req, id) => await enforceShared(req, "checkout", id, "Too many cash checkout requests. Try again shortly."),
   service: liveCashService(prisma),
 });
 export const GET = observed("/api/checkout/cash-live", handler);

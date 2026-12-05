@@ -26,8 +26,10 @@ const VENDOR = "v_freshstop";
 const OTHER_VENDOR = "v_elsewhere";
 
 const products: Row[] = [
-  { id: "p_burger", name: "Beef Snack Burger", price: 24.99, category: "grocery", available: true, servedHot: true, priceConfirmed: false, vendorId: VENDOR },
-  { id: "p_chips", name: "Small Chips", price: 9.99, category: "grocery", available: true, servedHot: true, priceConfirmed: false, vendorId: VENDOR },
+  { id: "p_burger", name: "Beef Snack Burger", price: 24.99, category: "grocery", available: true, servedHot: true, priceConfirmed: true, vendorId: VENDOR },
+  { id: "p_chips", name: "Small Chips", price: 9.99, category: "grocery", available: true, servedHot: true, priceConfirmed: true, vendorId: VENDOR },
+  { id: "p_unconfirmed", name: "Unconfirmed milk", price: 25, category: "grocery", available: true, servedHot: false, priceConfirmed: false, vendorId: VENDOR },
+  { id: "p_proposal", name: "Proposal-only soda", price: 15, category: "grocery", available: true, servedHot: false, priceConfirmed: true, vendorId: "v_proposal" },
   { id: "p_other", name: "Something Else", price: 15.0, category: "grocery", available: true, servedHot: false, priceConfirmed: true, vendorId: OTHER_VENDOR },
 ];
 
@@ -36,7 +38,7 @@ const vendorFor = (id: string) => ({
   businessName: id === VENDOR ? "FreshStop at Astron Umkomaas" : "Another Shop",
   services: ["GROCERY"],
   approvalStatus: "APPROVED",
-  proposalOnly: id === VENDOR,
+  proposalOnly: id === "v_proposal",
 });
 
 Object.assign(globalThis, {
@@ -109,7 +111,8 @@ test("the price is ours, never the model's", async () => {
     });
     const payload = await (await order.POST(req("a burger"))).json();
     assert.equal(payload.products[0].priceCents, 2499, "the catalogue row decides the price");
-    assert.equal(payload.products[0].proposalOnly, true, "and it still carries its own warnings");
+    assert.equal(payload.products[0].priceConfirmed, true, "the answer retains confirmed-price evidence");
+    assert.equal(payload.products[0].proposalOnly, false);
   });
 });
 
@@ -160,7 +163,8 @@ test("only the catalogue and the customer's own words are sent", async () => {
     reply = JSON.stringify({ reply: "ok", picks: [], needsClarification: true });
     await order.POST(req("chips for tonight"));
     const body = sent.join("\n");
-    assert.match(body, /Beef Snack Burger/, "the catalogue is what it reasons over");
+    assert.match(body, /Beef Snack Burger/, "the confirmed catalogue is what it reasons over");
+    assert.doesNotMatch(body, /p_unconfirmed|p_proposal|Unconfirmed milk|Proposal-only soda/);
     assert.match(body, /chips for tonight/, "and the customer's own words");
     // Nothing about who is asking.
     for (const leak of ["@", "+27", "supabaseId", "userId"]) {

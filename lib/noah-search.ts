@@ -114,7 +114,14 @@ export function conciergeShortlist<T extends ConciergeListing>(searched: string,
     return { matches: exact.length === 1 && correctPack(exact[0]) ? exact : [] as T[], related: false };
   }
   const noPacks = normalized.replace(PACK, " ");
-  const wanted = words(noPacks, true).filter(w => w.length >= 2);
+  // Broad grocery browse is explicit; it is not a fallback for a failed
+  // product or pack lookup. A headcount is neither a SKU nor a price.
+  if (!requestedPacks.length &&
+      /^groceries(?:\s+for\s+\d{1,3}(?:\s+(?:people|guests|persons|pax))?)?$/.test(noPacks.trim().toLowerCase().replace(/[.!?]+$/, ""))) {
+    return { matches: eligible.filter(p => /^(?:grocery|groceries|food)$/i.test(p.category)), related: false };
+  }
+  const productQuery = noPacks.trim().replace(/\s(?:after|before)\s\d{1,2}(?::[0-5]\d)?(?:\s*[ap]m)?[.!?]*$/i, "");
+  const wanted = words(productQuery, true).filter(w => w.length >= 2);
   if (!wanted.length) return { matches: [] as T[], related: false };
   const keyword = eligible.filter(p => {
     const itemWords = new Set(words(equivalents(p.name).replace(PACK, " ")));

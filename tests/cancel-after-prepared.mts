@@ -73,11 +73,19 @@ test("a ride is not affected", async () => {
   assert.equal((await post("customer")).status, 200);
 });
 
-test("the order pages offer no Cancel once the store has started", async () => {
+test("the order pages offer no direct electronic cancellation once the store has started", async () => {
   const { readFileSync } = await import("node:fs");
   for (const path of ["../app/track/[id]/page.tsx", "../mobile/app/track.tsx"]) {
     const page = readFileSync(new URL(path, import.meta.url), "utf8");
-    assert.match(page, /const canCancel = booking && \["PENDING", "ASSIGNED"\]\.includes\(booking\.status\) && !storeStarted;/, path);
+    const guard = /const canCancel = ([^;]+);/.exec(page)?.[1] ?? "";
+    assert.match(guard, /\["PENDING", "ASSIGNED"\]\.includes\(booking\.status\)/, path);
+    if (path.startsWith("../app/")) {
+      // Live cash can be cancelled through its separate pre-pickup workflow;
+      // electronic payments still obey the started-store guard.
+      assert.match(guard, /!booking\.cashRehearsal/);
+      assert.match(guard, /&& \(booking\.cashLive \|\| !storeStarted\)$/);
+      assert.match(page, /booking\.cashLive\s*\?\s*"\/api\/cash-live\/fulfilment"/);
+    } else assert.match(guard, /&& !storeStarted$/);
   }
 });
 

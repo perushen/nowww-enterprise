@@ -6,12 +6,17 @@ import { generateOtp } from "@/lib/otp";
 import { notifyCustomer } from "@/lib/notifications";
 import { jsonError,jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
+import { readJsonObject, ValidationError } from "@/lib/validate";
 import { recordBookingEvent } from "@/lib/booking-events";
 export const runtime="nodejs";
 type Params={params:Promise<{id:string}>};
 export async function POST(req:Request,{params}:Params){
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);
- let body;try{body=await req.json();}catch{return jsonError("Invalid JSON",400);}
+ let body:Record<string,unknown>;
+ try{body=await readJsonObject(req);}catch(error){
+   if(error instanceof ValidationError)return jsonError(error.message,400);
+   throw error;
+ }
  const {id}=await params;
  const booking=await prisma.booking.findUnique({where:{id},include:{driver:true}});
  if(!booking)return jsonError("Booking not found",404);
@@ -26,7 +31,7 @@ export async function POST(req:Request,{params}:Params){
    return jsonError("Verify the code through the pickup or completion action in the General app",409);
  }
  const pickup=body.stage==="pickup";
- if(body.stage && !["pickup","delivery"].includes(body.stage))return jsonError("Invalid handover stage",400);
+ if(body.stage!==undefined && body.stage!=="pickup" && body.stage!=="delivery")return jsonError("Invalid handover stage",400);
  if(pickup?(actor.role!=="ADMIN"&&!(booking.vendorId?merchant:owner)):(!owner&&actor.role!=="ADMIN"))return jsonError("Customer access required",403);
  if(pickup&&(booking.type==="RIDE"||!["PENDING","ASSIGNED"].includes(booking.status)||booking.pickupVerified))return jsonError("Pickup is already verified or unavailable",409);
  if(booking.paymentStatus!=="PAID"||["COMPLETED","CANCELLED"].includes(booking.status)||(!pickup&&booking.otpVerified))return jsonError("A code cannot be renewed at this stage",409);

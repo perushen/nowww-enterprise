@@ -312,7 +312,7 @@ function adjustMeal(message: string, previous: MealRequest | null): MealRequest 
   }
   if ((!words.length && !Object.keys(changes).length && !pantry.owned.length && !exclusions.excluded.length && !keptSide && !details.substitutions) || words.length > 10 || !words.every((w) => /^-?\d+$/.test(w) || FOLLOW_UP_WORD.has(w))) return null;
   const people = namedPeople(text) ?? namedPeople("for " + text.trim());
-  const halaal = /\bhal+a+l\b/.test(text);
+  const halaal = changes.dietary?.halal === true || /\bhal+a+l\b/.test(text);
   const dessert = /\b(dessert|pudding|something sweet)\b/.test(text);
   if (people === undefined && !halaal && !dessert && !Object.keys(changes).length && !pantry.owned.length && !exclusions.excluded.length && !keptSide && !details.substitutions) return null;
   const constraints = mergeNoahConstraints(previous.constraints ?? {}, changes);
@@ -737,7 +737,8 @@ function planLines(lines: Line[], people: number, catalogue: PlanProduct[], hala
       productId: pick.id, name: pick.name, category: pick.category, quantity, unitCents: pick.priceCents,
       for: line.item, need: describeNeed(line, people), sized,
       ...(halaal && line.meat ? { halaalNamed: true } : {}),
-      indicative:!pick.priceConfirmed,
+      // The UI treats missing confirmation as non-orderable.
+      indicative: pick.priceConfirmed !== true,
     });
     store.subtotalCents += quantity * pick.priceCents;
     stores.set(pick.vendorId, store);
@@ -870,8 +871,13 @@ export function buildMealPlan(request: MealRequest, catalogue: PlanProduct[]): M
     ...(request.constraints ? { constraints: request.constraints } : {}),
     kind: "meal",
     title: (request.occasion ? request.occasion+": " : "")+titleFor(request, addGenericDessert),
-    brief: {people,occasion:request.occasion,area:request.area,side:request.options.accompaniment??(request.recipe.id==="curry"?"rice":undefined),
-      budgetCents:request.constraints?.budget?.maximumCents,merchant:request.constraints?.merchant?.name,
+    brief: { people,
+      ...(request.occasion ? { occasion: request.occasion } : {}),
+      ...(request.area ? { area: request.area } : {}),
+      ...(request.options.accompaniment ? { side: request.options.accompaniment }
+        : request.recipe.id === "curry" ? { side: "rice" as const } : {}),
+      ...(request.constraints?.budget ? { budgetCents: request.constraints.budget.maximumCents } : {}),
+      ...(request.constraints?.merchant ? { merchant: request.constraints.merchant.name } : {}),
       requiredDiet:[...(request.constraints?.dietary?.halal?["Halaal"]:[]),...(request.constraints?.dietary?.vegan?["Vegan"]:[]),
         ...(request.constraints?.dietary?.vegetarian?["Vegetarian"]:[]),...(request.constraints?.dietary?.avoid??[]).map(a=>"Avoid "+a)],
       substitutions:request.substitutions??"ask"},
