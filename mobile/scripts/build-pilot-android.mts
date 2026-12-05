@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { rmSync } from "node:fs";
 import { cp, copyFile, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mobilePublicConfig } from "../../lib/mobile-public-config";
+import { assertRidePushBuildMode, ridePushRehearsal, verifyRidePushExpoConfig } from "./ride-push-rehearsal.mjs";
 
 let stage = "inputs";
 function checkpoint(next: string) {
@@ -19,14 +21,17 @@ process.on("uncaughtException", () => {
 
 // This builds an isolated internal app, never the production package/signature.
 const root = fileURLToPath(new URL("../..", import.meta.url));
+const preflight = assertRidePushBuildMode(process.env, process.argv.slice(2));
 const origin = new URL(process.env.NOWWW_PILOT_API_ORIGIN || "https://nowww.co.za");
 assert.ok(origin.protocol === "https:" && !origin.username && !origin.password && !origin.search && !origin.hash && origin.pathname === "/", "Use the intended HTTPS API origin without credentials or a path");
 const architectures = process.env.NOWWW_PILOT_ARCHITECTURES || "arm64-v8a";
 assert.ok(["arm64-v8a", "x86_64", "arm64-v8a,x86_64"].includes(architectures), "Choose a supported pilot architecture");
 const output = path.resolve(process.env.NOWWW_PILOT_ARTIFACT_DIR || path.join(root, "coverage", "pilot-android"));
 const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
-assert.ok(sdk, "Install the Android SDK first and bind ANDROID_HOME");
+if (!preflight) assert.ok(sdk, "Install the Android SDK first and bind ANDROID_HOME");
 
+checkpoint("ride_push_inputs");
+const ridePush = await ridePushRehearsal(process.env, origin);
 checkpoint("public_bootstrap");
 const response = await fetch(new URL("/api/mobile/config", origin), { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000) });
 assert.ok(response.ok, "The reviewed mobile bootstrap must be deployed before building");
@@ -34,14 +39,22 @@ const payload = await response.json();
 assert.ok(payload.configured && typeof payload.supabaseUrl === "string" && typeof payload.supabaseAnonKey === "string", "Public sign-in configuration is unavailable");
 const config = mobilePublicConfig({ url: payload.supabaseUrl, key: payload.supabaseAnonKey });
 assert.ok(config, "Bootstrap must contain an eligible anonymous public credential");
+if (ridePush) assert.equal(new URL(config.supabaseUrl).origin, ridePush.supabaseOrigin, "Refusing non-staging Supabase project");
 checkpoint("upstream_auth");
 const settingsResponse = await fetch(new URL("/auth/v1/settings", config.supabaseUrl), {
   headers: { apikey: config.supabaseAnonKey }, redirect: "error", signal: AbortSignal.timeout(15000),
 });
 assert.ok(settingsResponse.ok, "The intended authentication service must accept its public client key");
 
+if (preflight) {
+  console.log("Android staging preflight passed: isolated API and public auth accepted; staging Expo and Firebase inputs matched locally.");
+  console.log("No package built. Remote Expo/FCM credentials, push delivery, handset behavior, and payments were not checked.");
+  process.exit(0);
+}
+
 checkpoint("isolated_profile");
 const workspace = await mkdtemp(path.join(tmpdir(), "nowww-pilot-android-"));
+process.once("exit", () => { try { rmSync(workspace, { recursive: true, force: true }); } catch {} });
 const directory = path.join(workspace, "mobile");
 // Metro and mobile imports both resolve shared NOWWW code from ../lib.
 await cp(path.join(root, "lib"), path.join(workspace, "lib"), { recursive: true });
@@ -55,19 +68,21 @@ await cp(source, directory, {
   },
 });
 await symlink(path.join(source, "node_modules"), path.join(directory, "node_modules"), "dir");
+if (ridePush) await writeFile(path.join(directory, "ride-rehearsal-firebase.json"), ridePush.file, { mode: 0o600 });
 await rename(path.join(directory, "app.config.ts"), path.join(directory, "app.production-config.ts"));
 await writeFile(path.join(directory, "app.config.ts"), `import production from "./app.production-config.ts";
 import type { ConfigContext } from "expo/config";
 export default (context: ConfigContext) => {
   const config = production(context);
   return { ...config, name: "nowww Pilot", scheme: "nowww-pilot", android: { ...config.android,
-    package: "co.za.nowww.app.pilot", googleServicesFile: undefined,
-    intentFilters: config.android?.intentFilters?.map(filter => ({ ...filter, autoVerify: false }))
-  }, extra: { ...config.extra, internalPilot: true } };
+    package: "co.za.nowww.app.pilot", googleServicesFile: ${JSON.stringify(ridePush ? "./ride-rehearsal-firebase.json" : undefined)},
+    intentFilters: ${ridePush ? "[]" : "config.android?.intentFilters?.map(filter => ({ ...filter, autoVerify: false }))"}
+  }, ${ridePush ? `updates: { enabled: false },` : ""} extra: { ...config.extra, internalPilot: true } };
 };
 `);
 const environment = {
   ...process.env, CI: "1", NODE_ENV: "production", EXPO_NO_TELEMETRY: "1", EXPO_NO_DOTENV: "1",
+  ...(ridePush ? { EAS_PROJECT_ID: ridePush.expoProjectId, EAS_UPDATE_URL: "" } : {}),
   EXPO_PUBLIC_API_URL: origin.origin, EXPO_PUBLIC_SUPABASE_URL: config.supabaseUrl,
   EXPO_PUBLIC_SUPABASE_ANON_KEY: config.supabaseAnonKey,
 };
@@ -100,6 +115,7 @@ checkpoint("gradle_compile");
 run(path.join(android, "gradlew"), [":app:assembleRelease", `-PreactNativeArchitectures=${architectures}`, "--no-daemon", "--console=plain", "--max-workers=2"], android);
 checkpoint("apk_verification");
 const apk = path.join(android, "app", "build", "outputs", "apk", "release", "app-release.apk");
+assert.ok(sdk, "Android packaging requires the SDK");
 const tools = path.join(sdk, "build-tools", "36.0.0");
 const signature = run(path.join(tools, "apksigner"), ["verify", "--verbose", "--print-certs", apk], android, true);
 assert.match(signature, /Verified using v[23] scheme[^\n]*true/);
@@ -111,6 +127,14 @@ const bundle = execFileSync("unzip", ["-p", apk, "assets/index.android.bundle"],
 assert.ok(bundle.length > 100000, "Standalone APK must embed its JavaScript/Hermes bundle");
 assert.ok(bundle.includes(Buffer.from(config.supabaseUrl)) && bundle.includes(Buffer.from(config.supabaseAnonKey)), "Compiled APK must contain the validated public sign-in bindings");
 assert.ok(bundle.includes(Buffer.from(origin.origin)), "Compiled API must be the intended deployed origin");
+if (ridePush) {
+  const embeddedConfig = execFileSync("unzip", ["-p", apk, "assets/app.config"], { encoding: "utf8", maxBuffer: 128 * 1024 });
+  verifyRidePushExpoConfig(JSON.parse(embeddedConfig), ridePush);
+  const apkResources = execFileSync("unzip", ["-p", apk, "resources.arsc"], { maxBuffer: 20 * 1024 * 1024 });
+  for (const name of ["gcm_defaultSenderId", "google_app_id"]) {
+    assert.ok(apkResources.includes(Buffer.from(name)) || apkResources.includes(Buffer.from(name, "utf16le")), "Push rehearsal package lacks Firebase resources");
+  }
+}
 const bytes = await readFile(apk);
 const digest = createHash("sha256").update(bytes).digest("hex");
 await mkdir(output, { recursive: true });
@@ -122,9 +146,9 @@ await writeFile(path.join(output, "build-evidence.json"), JSON.stringify({
   signed: true, signingPurpose: "unique internal test certificate; not production signing",
   certificateSha256: signature.match(/certificate SHA-256 digest: ([a-f0-9]+)/i)?.[1] ?? null,
   embeddedBundleVerified: true, publicAuthBindingsVerified: true, upstreamAuthVerified: true,
-  emulatorVerified: false, handsetVerified: false, firebasePushConfigured: false, realPaymentsVerified: false,
+  emulatorVerified: false, handsetVerified: false, firebasePushConfigured: Boolean(ridePush), stagingExpoBindingVerified: Boolean(ridePush), pushDeliveryVerified: false, realPaymentsVerified: false,
 }, null, 2));
 // The verified artifact is independent of this generated project. Remove its
 // private test keystore and large native objects before emulator provisioning.
 await rm(workspace, { recursive: true, force: true });
-console.log(`Verified internal APK and evidence saved to ${output}. Hardware and Firebase push remain unverified.`);
+console.log(`Verified internal APK and evidence saved to ${output}. Handset and push delivery remain unverified.`);

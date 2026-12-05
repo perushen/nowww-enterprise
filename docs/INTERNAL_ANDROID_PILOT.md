@@ -94,3 +94,38 @@ Closed-app native push remains unverified until the correct Expo/Firebase
 project access and handset evidence are available. Background GPS, deep links,
 and actual fulfilment also need device/participant evidence. Build success is
 not a physical journey, verified payment, production signing or TRL 7.
+
+## Isolated Android ride and push rehearsal
+
+The existing production-origin diagnostic APK is not a staging candidate.
+Set these inputs in a private shell or the authorized QA execution environment:
+
+- `NOWWW_RIDE_PUSH_REHEARSAL=1`
+- `NOWWW_PILOT_API_ORIGIN`: the exact HTTPS origin of the approved private NOWWW rehearsal deployment, without a path
+- `NOWWW_STAGING_EXPO_PROJECT_ID`: the separate, pre-existing staging Expo project UUID
+- `NOWWW_STAGING_FIREBASE_PROJECT`: the approved staging Firebase project ID
+- `NOWWW_STAGING_FIREBASE_CONFIG`: local path to its Android client JSON (staging package `co.za.nowww.app.pilot`; never a service-account key)
+
+From the repository root after `npm ci`, run:
+
+```sh
+npm run mobile:pilot:android -- --staging-preflight
+```
+
+This exits without Android tooling or an APK. It checks the staging input
+shape, Firebase package/sender, private deployment mobile bootstrap, exact
+approved staging Supabase origin, and unauthenticated public-key acceptance.
+It does not use a protection bypass; if the deployment cannot answer the
+two read-only requests from the chosen execution context, stop and obtain
+the approved device-accessible staging route rather than substituting production.
+
+Once preflight passes, install the locked mobile dependencies with
+`npm --prefix mobile ci`, supply the Android SDK and JDK, and run the same
+script without `--staging-preflight` to create the signed internal APK.
+Use a fresh, private output directory via `NOWWW_PILOT_ARTIFACT_DIR` so a
+prior artifact cannot be misidentified after a failed build.
+Inspect the manifest and checksums before distribution. Staging does not
+register production HTTPS app links or enable OTA updates. A pass does not
+establish remote Expo/FCM credential validity, real Android launch, push
+delivery/tap/receipt, or any money movement. Verify those independently with
+the existing approved staging accounts and a physical test handset.
