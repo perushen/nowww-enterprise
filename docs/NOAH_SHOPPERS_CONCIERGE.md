@@ -188,3 +188,9 @@ Local: six fixture tests passed, and Chromium at 320, 390 and 1440px verified th
 ### 5 December: edit a delivered or goods budget in place
 
 The active takeaway brief now exposes a rand budget editor with explicit **Under** versus **At most** semantics. It keeps the outlet, headcount, delivery scope, optional items and local photo anchor through validated revisions. The server still determines catalogue eligibility and the final delivery quote; revising the brief neither changes a basket automatically nor places an order. Fourteen focused tests passed; local Chromium at 320, 390 and 1440 px verified malformed amount rejection and the canonical inclusive update. No provider calls.
+
+### 5 December: carry the spending limit into checkout
+
+Noah now hands the selected rand cap to the web basket, including whether the cap allows equality and whether delivery counts. Adding more goods does not silently discard an existing cap. Changing the cap invalidates the old review. The standard and gated cash quote handlers validate the preference, compare it to the current server-priced quote and do not sign an over-limit result. The same rule is checked from the signed quote before any order write. No limit is imposed on an unrelated checkout that has none. The shopper can deliberately remove the limit before requesting a fresh quote. This preserves a shopper preference, not an authorization to charge.
+
+Focused offline tests cover goods versus delivered scope, the exact cent boundary and malformed requests. The disposable database HTTP rehearsal now includes an R134.99 strict rejection, inclusive success, R129 rejection and goods-only control. That database rehearsal is separate from the protected build because the current hosted app role cannot create new test orders. Cash remains disabled on production.

@@ -144,7 +144,9 @@ export function MealPlanView({ plan, active = true, onRevise, separateTakeawayBr
       return fail("The resulting basket exceeds your goods budget. Review your existing basket or recalculate the plan.");
     // Commit once after validating the entire batch; a failed item never leaves
     // a half-added basket or discards products from another store.
-    useSession.setState({ cart: next, cartNotice: "Reviewed packs added to your basket." });
+    const cartSpendLimit = cap ? { maximumCents:cap.maximumCents, inclusive:cap.inclusive, scope:takeaway?.deliveredBudget ? "delivered" as const : "goods" as const }
+      : replacing || !saved.length ? null : useSession.getState().cartSpendLimit;
+    useSession.setState({ cart: next, cartSpendLimit, cartNotice: "Reviewed packs added to your basket." });
     setAdded(a => ({ ...a, [store.vendorId]: "ok" }));
   }
 

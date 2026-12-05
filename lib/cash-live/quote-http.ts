@@ -1,4 +1,5 @@
 import type { Identity } from "@/lib/auth/identity";
+import { checkoutSpendLimit } from "@/lib/checkout-spend-limit";
 import { CommerceError } from "@/lib/agent-commerce";
 import { only, readJsonObject, requireCents, requireString, ValidationError } from "@/lib/validate";
 import { LiveCashError } from "./policy";
@@ -28,8 +29,8 @@ export const cashQuoteHandler=(d:Deps)=>async (req:Request)=>{
     if(!t.shared)return response({error:"Cash checkout is temporarily unavailable."},503);
     if(!t.allowed)return response({error:"Too many requests. Try again shortly."},429,{"Retry-After":String(t.retryAfterSeconds)});
     if(action==="quote"){
-      only(body,["action","items","destination"]);
-      return response(await d.service.quote(actor,body.items,body.destination));
+      only(body,["action","items","destination","spendLimit"]);
+      return response(await d.service.quote(actor,body.items,body.destination,checkoutSpendLimit(body.spendLimit)));
     }
     only(body,["action","token","totalCents","confirmed"]);
     if(body.confirmed!==true)throw new ValidationError("Confirm the exact cash due on delivery.");

@@ -63,7 +63,14 @@ try{
  const items=revised.body.plan.stores[0].items.map((i:{productId:string;quantity:number})=>({productId:i.productId,quantity:i.quantity}));
  assert.deepEqual(items,[{productId:combo.id,quantity:1}]);
  assert.equal(await prisma.booking.count(),0);
- const quote=await req("/api/agent/quote",{items,fulfillment:"delivery",destination:drop},"synthetic-noah-buyer");
+
+ const withLimit=(maximumCents:number,inclusive:boolean,scope:"delivered"|"goods"="delivered")=>
+   req("/api/agent/quote",{items,fulfillment:"delivery",destination:drop,spendLimit:{maximumCents,inclusive,scope}},buyer);
+ const strict=await withLimit(13499,false);assert.equal(strict.status,400);assert.match(strict.body.error,/under R134.99/);assert.equal(strict.body.token,undefined);
+ const over=await withLimit(12900,true);assert.equal(over.status,400);assert.match(over.body.error,/R134.99.*R129.00/);assert.equal(over.body.token,undefined);
+ const goods=await withLimit(10000,true,"goods");assert.equal(goods.status,200);assert.equal(goods.body.quote.totalCents,13499);
+ assert.equal(await prisma.booking.count(),0);
+ const quote=await withLimit(13499,true);
  assert.equal(quote.status,200,JSON.stringify(quote.body));assert.equal(quote.body.quote.items[0].unitCents,9999);
  assert.equal(quote.body.quote.deliveryCents,3500);assert.equal(quote.body.quote.totalCents,13499);assert.equal(quote.body.quote.testMode,true);
  assert.equal(await prisma.booking.count(),0);

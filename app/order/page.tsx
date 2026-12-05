@@ -33,6 +33,9 @@ const money = (cents: number) => formatZar(cents / 100);
 function ReviewRequest() {
   const search = useSearchParams();
   const cart = useSession((s) => s.cart);
+  const userId = useSession((s) => s.userId);
+  const savedBudget = useSession((s) => s.cartSpendLimit);
+  const spendLimit = cart.length ? savedBudget ?? undefined : undefined;
   const clearCart = useSession((s) => s.clearCart);
   const location = useSession((s) => s.location);
   const setProfile = useSession((s) => s.setProfile);
@@ -72,17 +75,17 @@ function ReviewRequest() {
   // clearing it in an effect whenever any of those move, the quote carries the
   // signature it was priced for and is simply not used once that stops matching.
   // Nobody can approve a total that no longer describes what they are buying.
-  const signature = JSON.stringify([items, fulfillment, destination?.address, destination?.lat, destination?.lng]);
+  const signature = JSON.stringify([userId, items, fulfillment, destination?.address, destination?.lat, destination?.lng, spendLimit]);
   const fresh = review && review.signature === signature ? review : null;
 
   async function quote(mode: "online" | "cash" = "online") {
-    setBusy(true); setError(""); setSignIn(false);
+    setBusy(true); setError(""); setSignIn(false); setReview(null);
     try {
       const res = await apiFetch(mode === "cash" ? "/api/checkout/cash-live/quote" : "/api/agent/quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mode === "cash" ? { action: "quote", items, destination } :
-          { items, fulfillment, destination: fulfillment === "delivery" ? destination : undefined }),
+        body: JSON.stringify(mode === "cash" ? { action: "quote", items, destination, spendLimit } :
+          { items, fulfillment, destination: fulfillment === "delivery" ? destination : undefined, spendLimit }),
       });
       const data = await res.json();
       if (res.status === 401) { setSignIn(true); return; }
@@ -215,6 +218,10 @@ function ReviewRequest() {
                     Your basket adds up to {formatZar(ownSubtotal)} at the listed prices. We check the current catalogue and your fulfillment details before showing a quote. Delivery uses a road route; the quoted total can differ.
                   </span>
                 </div>
+                {spendLimit && <div className="status-note mt-4">
+                  <span>Shopping budget: {spendLimit.inclusive ? "At most" : "Under"} {money(spendLimit.maximumCents)} · {spendLimit.scope === "delivered" ? "including delivery" : "goods only"}</span>
+                  <button type="button" className="action-secondary" disabled={busy} onClick={() => {setReview(null); setError(""); useSession.setState({cartSpendLimit:null});}}>Remove budget limit</button>
+                </div>}
                 <button className="action-primary w-full mt-4" disabled={busy || !canQuote} onClick={() => void quote()}>
                   {busy ? <><Loader2 size={17} className="animate-spin" /> Pricing your basket…</> : "Review the price"}
                 </button>

@@ -1,4 +1,5 @@
 import { CASH_FRESHSTOP_VENDOR } from "@/lib/cash-rehearsal";
+import { type CheckoutSpendLimit, verifyCheckoutSpend } from "./checkout-spend-limit";
 import { Prisma } from "@prisma/client";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Place, RoadRoute } from "@/lib/transport";
@@ -49,7 +50,7 @@ export type CommerceProduct = {
   priceConfirmed: boolean;
 };
  type BasketItem = { productId: string; quantity: number };
-export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; proposalOnly?: boolean; servedHot?: boolean; indicativePricing?: boolean; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number };
+export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; proposalOnly?: boolean; servedHot?: boolean; indicativePricing?: boolean; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number; spendLimit?:CheckoutSpendLimit };
 const categories: Record<string, CommerceQuote["type"]> = { grocery: "GROCERY", groceries: "GROCERY", food: "GROCERY", beauty: "BEAUTY", fashion: "FASHION" };
 export function commerceType(category: string) { return categories[category.trim().toLowerCase()]; }
  function moneyCents(price: number) {
@@ -118,7 +119,7 @@ export function validateBasket(value: unknown): BasketItem[] {
     return { productId: item.productId, quantity: item.quantity };
   });
 }
-export async function prepareQuote(userId: string, input: unknown, destination?: Place): Promise<CommerceQuote> {
+export async function prepareQuote(userId: string, input: unknown, destination?: Place, spendLimit?: CheckoutSpendLimit): Promise<CommerceQuote> {
   const basket = validateBasket(input);
   const catalogue = await eligibleCommerceProducts(basket.map((item) => item.productId));
   const selected = basket.map(item => {
@@ -163,9 +164,11 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
     catch { throw new CommerceError("Delivery isn't available yet. Choose collection, or try again later."); }
     const route = await roadRoute(pickup,destination);
     const deliveryCents = transportFare(route,"go","DELIVERY");
-    return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode,items,totalCents:totalCents+deliveryCents};
+    verifyCheckoutSpend(spendLimit,totalCents,totalCents+deliveryCents);
+    return {spendLimit,id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode,items,totalCents:totalCents+deliveryCents};
   }
-  return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
+  verifyCheckoutSpend(spendLimit,totalCents,totalCents);
+  return { spendLimit, id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
 }
 function quoteKey() {
   const key = process.env.NOAH_QUOTE_SECRET;
@@ -189,6 +192,7 @@ export function verifyQuote(token: unknown, userId: string): CommerceQuote {
   return quote;
 }
 export async function confirmQuote(quote: CommerceQuote) {
+  verifyCheckoutSpend(quote.spendLimit,quote.items.reduce((sum,line)=>sum+line.unitCents*line.quantity,0),quote.totalCents);
   const id = "noah_" + quote.id;
   const existing = await prisma.booking.findUnique({ where: { id } });
   if (existing) {

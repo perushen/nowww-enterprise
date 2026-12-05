@@ -3,6 +3,7 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { Identity } from "@/lib/auth/identity";
 import { commerceType, validateBasket } from "@/lib/agent-commerce";
+import { verifyCheckoutSpend, type CheckoutSpendLimit } from "@/lib/checkout-spend-limit";
 import { freshLocation } from "@/lib/dispatch";
 import { pilotConfig } from "@/lib/pilot-config";
 import { generateOtp } from "@/lib/otp";
@@ -16,7 +17,7 @@ type Env=Record<string,string|undefined>;
 type Tx=Prisma.TransactionClient;
 type Line={productId:string;quantity:number;name:string;unitCents:number};
 type Offer={id:string;buyer:string;vendorId:string;termsHash:string;expiresAt:number;pickup:Place;dropoff:Place;
-  route:RoadRoute;items:Line[];fee:number;total:number;merchant:string};
+  route:RoadRoute;items:Line[];fee:number;total:number;merchant:string;spendLimit?:CheckoutSpendLimit};
 type Options={
   env:Env;
   release:boolean;
@@ -120,7 +121,7 @@ export function cashQuoteService(db:Pick<PrismaClient,"$transaction">,d:Options)
   }
 
   return {
-    async quote(actor:Identity,basketInput:unknown,destination:unknown){
+    async quote(actor:Identity,basketInput:unknown,destination:unknown,spendLimit?:CheckoutSpendLimit){
       const x=context(actor), dropoff=asPoint(destination), basket=validateBasket(basketInput);
       const shelf=await db.$transaction(async tx=>{
         const state=await current(tx,x.terms,basket);
@@ -131,12 +132,14 @@ export function cashQuoteService(db:Pick<PrismaClient,"$transaction">,d:Options)
         ()=>cashFail("ROUTE","Road routing is unavailable. No order was placed."));
       const fee=x.terms.fixedDeliveryCents??d.fee(route);
       const id="cod_"+randomUUID();
-      const total=shelf.items.reduce((sum,l)=>sum+l.unitCents*l.quantity,0)+fee;
+      const goods=shelf.items.reduce((sum,l)=>sum+l.unitCents*l.quantity,0);
+      const total=goods+fee;
+      verifyCheckoutSpend(spendLimit,goods,total);
       const review=cashReview(id,shelf.items,fee,total,x.terms);
       const expiresAt=Math.min(x.now.getTime()+300_000,Date.parse(x.terms.expiresAt));
       if(expiresAt<=clock().getTime())return cashFail("EXPIRED","The cash quote expired.");
       const token=sign(x.key,{id,buyer:actor.userId,vendorId:x.terms.vendorId,termsHash:termsHash(x.terms),expiresAt,
-        pickup:shelf.pickup,dropoff,route,items:shelf.items,fee,total,merchant:shelf.merchant});
+        pickup:shelf.pickup,dropoff,route,items:shelf.items,fee,total,merchant:shelf.merchant,spendLimit});
       return {token,quote:{items:shelf.items,merchant:shelf.merchant,deliveryCents:fee,totalCents:review.totalCents,
         fulfillment:"delivery" as const,expiresAt}};
     },
@@ -146,6 +149,7 @@ export function cashQuoteService(db:Pick<PrismaClient,"$transaction">,d:Options)
          !Number.isSafeInteger(q.expiresAt)||q.expiresAt<=x.now.getTime()||!/^cod_[a-f0-9-]{36}$/.test(q.id)||
          input.confirmed!==true||input.totalCents!==q.total)
         return cashFail("CONSENT","The cash quote changed or expired. Review it again.");
+      verifyCheckoutSpend(q.spendLimit,q.items.reduce((sum,l)=>sum+l.unitCents*l.quantity,0),q.total);
       const review=cashReview(q.id,q.items,q.fee,q.total,x.terms);
       // Serialize this signed proposal ID before looking for a previous result.
       return db.$transaction(async tx=>{

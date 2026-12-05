@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { CheckoutSpendLimit } from "./checkout-spend-limit";
 
 export type AppRole = "USER" | "VENDOR" | "DRIVER" | "ADMIN";
 
@@ -70,6 +71,7 @@ type SessionState = {
   onboarded: boolean;
   cart: CartItem[];
   cartNotice: string;
+  cartSpendLimit: CheckoutSpendLimit | null;
   lastPrompt: string;
   homePlace: SavedPlace | null;
   workPlace: SavedPlace | null;
@@ -110,6 +112,7 @@ const empty = {
   onboarded: false,
   cart: [] as CartItem[],
   cartNotice: "",
+  cartSpendLimit: null as CheckoutSpendLimit | null,
   lastPrompt: "",
   homePlace: null as SavedPlace | null,
   workPlace: null as SavedPlace | null,
@@ -121,17 +124,17 @@ export const useSession = create<SessionState>()(
     (set, get) => ({
       ...empty,
       role: "",
-      setProfile: (p) => set(p),
+      setProfile: (p) => set(s=> p.userId !== undefined && s.userId && p.userId !== s.userId ? { ...p, cartSpendLimit:null } : p),
       setLastPrompt: (lastPrompt) => set({ lastPrompt }),
       setSavedPlace: (kind, place) =>
         set(kind === "home" ? { homePlace: place } : { workPlace: place }),
       addToCart: (item) => {
         const result = nextCartAddition(get().cart, item);
-        if (result.ok) set({ cart: result.cart, cartNotice: item.name + " added to your basket." });
+        if (result.ok) set({ cart: result.cart, cartSpendLimit:get().cart.length ? get().cartSpendLimit : null, cartNotice: item.name + " added to your basket." });
         else set({ cartNotice: result.message });
         return result;
       },
-      clearCart: () => set({ cart: [], cartNotice: "" }),
+      clearCart: () => set({ cart: [], cartNotice: "", cartSpendLimit:null }),
       cartTotal: () =>
         get().cart.reduce((sum, i) => sum + i.price * i.qty, 0),
       clearSession: () =>

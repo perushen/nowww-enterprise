@@ -1,5 +1,6 @@
 import { resolveIdentity } from "@/lib/auth/identity";
 import { CommerceError, prepareQuote, signQuote } from "@/lib/agent-commerce";
+import { checkoutSpendLimit } from "@/lib/checkout-spend-limit";
 import { jsonError, jsonOk } from "@/lib/api";
 import { enforceShared } from "@/lib/rate-limit-store";
 import { observed } from "@/lib/observed-route";
@@ -17,9 +18,10 @@ const _post = async (req: Request, _context: unknown, requestId: string) => {
   if (limited) return limited;
   try {
     const body = await readJsonObject(req);
-    only(body, ["items", "fulfillment", "destination"]);
+    only(body, ["items", "fulfillment", "destination", "spendLimit"]);
     if (body.fulfillment === "delivery" && !body.destination) return jsonError("Choose a delivery address", 400);
-    const quote = await prepareQuote(identity.userId, body.items, body.fulfillment === "delivery" ? (body.destination as never) : undefined);
+    const spendLimit=checkoutSpendLimit(body.spendLimit);
+    const quote = await prepareQuote(identity.userId, body.items, body.fulfillment === "delivery" ? (body.destination as never) : undefined, spendLimit);
     return jsonOk({ quote, token: signQuote(quote) });
   } catch (error) {
     // Only a message written for a person is shown to one. This used to return
