@@ -1,3 +1,4 @@
+import { activeOfferDeadline } from "@/lib/push/offer-window";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
@@ -15,7 +16,8 @@ export async function GET(req: Request) {
     50,
     Math.max(1, Number(url.searchParams.get("take") || 20)),
   );
-  const unreadOnly = url.searchParams.get("unread") === "1";
+  const forPush=url.searchParams.get("purpose")==="push";
+  const unreadOnly = forPush || url.searchParams.get("unread") === "1";
 
   try {
     const where = {
@@ -27,13 +29,20 @@ export async function GET(req: Request) {
       prisma.notification.findMany({
         where,
         orderBy: { createdAt: "desc" },
-        take,
+        take:forPush?Math.min(take,5):take,
       }),
       prisma.notification.count({
         where: { userId: identity.userId, read: false },
       }),
     ]);
 
+    if(forPush){
+      // The usual inbox retains the audit history. The background worker
+      // receives only the current recipient’s still-actionable offers.
+      const rows=await Promise.all(notifications.map(async n =>
+        n.type==="JOB_OFFER" && !(await activeOfferDeadline(n)) ? null : n));
+      return jsonOk({notifications:rows.filter(n=>n!==null),unreadCount});
+    }
     return jsonOk({ notifications, unreadCount });
   } catch (err) {
     return jsonError(getErrorMessage(err, "Failed to load notifications"), 500);

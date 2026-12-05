@@ -65,7 +65,7 @@ test("the tracking page keeps the order on screen when a poll cannot connect", a
   // the server may say the order is unavailable.
   const { readFileSync } = await import("node:fs");
   const page = readFileSync(new URL("../app/track/[id]/page.tsx", import.meta.url), "utf8");
-  const connect = /res = await apiFetch\(`\/api\/bookings\/\$\{id\}`[^;]*\);\s*\} catch \{([\s\S]*?)\n\s*\}/.exec(page);
+  const connect = /res\s*=\s*await\s+(?:apiFetch|\([^\n]*reachFetch[^\n]*apiFetch\))\(`\/api\/bookings\/\$\{id\}`[^;]*\);\s*\}\s*catch\s*\{([\s\S]*?)\n\s*\}/.exec(page);
   assert.ok(connect, "the booking poll no longer separates a failed connection from a refusal");
   assert.match(connect[1], /setOffline\(true\)/);
   assert.doesNotMatch(connect[1], /setBooking\(null\)/, "a dropped connection clears the order again");
@@ -152,8 +152,12 @@ test("the live map keeps the General's pin when a poll cannot connect", async ()
   // must dim the pin and date it; only a refusal from the server clears it.
   const { readFileSync } = await import("node:fs");
   const map = readFileSync(new URL("../components/map/live-map.tsx", import.meta.url), "utf8");
-  const lost = /response = await apiFetch\(`\/api\/drivers\/live[^;]*;\s*\} catch \{([\s\S]*?)\n\s*return;\n\s*\}/.exec(map);
-  assert.ok(lost, "the location poll no longer separates a lost connection from a refusal");
+  const poll = /response\s*=\s*await\s*apiFetch\(`\/api\/drivers\/live[^;]*;\s*\}\s*catch\s*\{([^\n]*)\}/.exec(map);
+  assert.ok(poll, "the location poll no longer separates a lost connection from a refusal");
+  assert.match(poll[1], /apply\(\{kind:"offline"\}\);\s*return;/);
+  const lost = /if\s*\(!snapshot\s*\|\|\s*snapshot\.kind\s*===\s*"offline"\)\s*\{([\s\S]*?)\n\s*\}/.exec(map);
+  assert.ok(lost, "the shared tracking snapshot no longer has a distinct offline branch");
   assert.doesNotMatch(lost[1], /\.remove\(\)|drivers\.current\.clear\(\)/, "a lost connection removes the pin again");
+  assert.match(lost[1], /style\.opacity\s*=\s*"0\.45"/);
   assert.match(lost[1], /No connection/);
 });

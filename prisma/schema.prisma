@@ -72,6 +72,10 @@ model Vendor {
   user              User           @relation(fields: [userId], references: [id])
   products          Product[]
   bookings          Booking[]
+  acceptingOrders Boolean @default(true)
+  operatingPolicy Json?
+  operatingRevision Int @default(0)
+  operatingAudit MerchantOperatingAudit[]
 
   @@index([approvalStatus])
   @@index([proposalOnly])
@@ -98,6 +102,10 @@ model Product {
   /// basket is and must stay one of the commerce types.
   aisle          String?
   vendor         Vendor  @relation(fields: [vendorId], references: [id])
+  stockRemaining Int?
+  variantLabel String?
+  inventoryReservations InventoryReservation[]
+  replacementOffers SubstitutionOffer[]
 
   @@index([aisle])
 }
@@ -211,6 +219,10 @@ model Booking {
   offers                DispatchOffer[]
   supportCases          SupportCase[]
   conversations         Conversation[]
+  inventoryReservations InventoryReservation[]
+  partialAdjustments PartialAdjustment[]
+  substitutionOffers SubstitutionOffer[]
+  x402Attempt X402Attempt?
 }
 
 /// Someone has a problem.
@@ -320,6 +332,9 @@ model OrderLine {
   quantity         Int
   lineTotalCents   Int
   createdAt        DateTime @default(now())
+  variantSnapshot String?
+  partialAdjustments PartialAdjustment[]
+  substitutionOffers SubstitutionOffer[]
 
   @@index([bookingId])
   @@index([vendorId, createdAt])
@@ -770,6 +785,13 @@ model OnboardingDocument {
   /// Set when an operator has actually opened it. Null means nobody has looked.
   reviewedAt   DateTime?
   reviewedById String?
+  declaredExpiryDate DateTime? @db.Date
+  verifiedExpiryDate DateTime? @db.Date
+  expiryDecision String?
+  expiryReviewedAt DateTime?
+  expiryReviewedById String?
+  expiryReviewVersion Int @default(0)
+  expiryReviews DocumentExpiryReview[]
 
   @@index([userId, kind])
   @@index([reviewedAt])
@@ -1268,4 +1290,181 @@ model SafetyCaseEvent {
   createdAt     DateTime   @default(now())
 
   @@index([caseId, createdAt])
+}
+
+// These models reflect the existing October migrations. Database checks,
+// triggers, RLS and partial unique indexes remain owned by those migrations.
+// Partial unique indexes are not whole-table one-to-one relations.
+model DocumentExpiryReview {
+  id                 String             @id
+  documentId         String
+  actorId            String
+  decision           String
+  previousDate       DateTime?          @db.Date
+  nextDate           DateTime?          @db.Date
+  reason             String
+  version            Int
+  at                 DateTime           @default(now())
+  document OnboardingDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, version])
+  @@index([at])
+}
+
+model InventoryReservation {
+  id        String   @id
+  bookingId String
+  productId String
+  quantity  Int
+  state     String   @default("HELD")
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id])
+
+  @@unique([bookingId, productId])
+  @@index([state, expiresAt])
+}
+
+model MerchantOperatingAudit {
+  id        String   @id
+  vendorId  String
+  actorId   String
+  actorRole String
+  reason    String
+  revision  Int
+  previous  Json
+  next      Json
+  at        DateTime @default(now())
+  vendor    Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorId, revision])
+  @@index([at])
+}
+
+model PartialAdjustment {
+  id               String    @id
+  bookingId        String
+  vendorId         String
+  orderLineId      String
+  quantity         Int
+  unitCents        Int
+  amountCents      Int
+  currency         String
+  reason           String
+  status           String    @default("PROPOSED")
+  expiresAt        DateTime
+  approvedAt       DateTime?
+  approvedById     String?
+  provider         String?
+  providerRefundId String?
+  providerStatus   String?
+  stockReleasedAt  DateTime?
+  createdAt        DateTime  @default(now())
+  booking          Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  orderLine        OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerRefundId])
+  @@index([bookingId, createdAt])
+  @@index([orderLineId])
+}
+
+model ServiceIntakeControl {
+  scope                 String                  @id
+  accepting             Boolean                 @default(true)
+  revision              Int                     @default(0)
+  decisions ServiceIntakeDecision[]
+}
+
+model ServiceIntakeDecision {
+  id                   String               @id
+  scope                String
+  actorId              String
+  reason               String
+  revision             Int
+  previousAccepting    Boolean
+  accepting            Boolean
+  at                   DateTime             @default(now())
+  control ServiceIntakeControl @relation(fields: [scope], references: [scope])
+
+  @@unique([scope, revision])
+  @@index([at])
+}
+
+model SubstitutionOffer {
+  id                   String    @id
+  bookingId            String
+  orderLineId          String
+  replacementProductId String
+  nameSnapshot         String
+  variantSnapshot      String?
+  unitCents            Int
+  quantity             Int
+  currency             String
+  reason               String
+  state                String    @default("PENDING")
+  expiresAt            DateTime
+  decidedAt            DateTime?
+  createdAt            DateTime  @default(now())
+  booking              Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  orderLine            OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
+  replacementProduct              Product   @relation(fields: [replacementProductId], references: [id])
+
+  @@index([bookingId, createdAt])
+  @@index([orderLineId])
+}
+
+model TransportRecoveryDecision {
+  id                       String                   @id
+  requestId                String                   @unique
+  userId                   String
+  quoteId                  String
+  actorId                  String
+  reason                   String
+  outcome                  String
+  at                       DateTime                 @default(now())
+  request TransportRecoveryRequest @relation(fields: [requestId, userId, quoteId], references: [id, userId, quoteId], map: "TransportRecoveryDecision_request_owner_fkey")
+
+  @@unique([requestId, userId, quoteId])
+  @@index([at])
+}
+
+model TransportRecoveryRequest {
+  id                        String                     @id
+  userId                    String
+  quoteId                   String
+  status                    String                     @default("OPEN")
+  requestedAt               DateTime                   @default(now())
+  updatedAt                 DateTime
+  decision TransportRecoveryDecision?
+
+  @@unique([id, userId, quoteId])
+  @@unique([userId, quoteId])
+  @@index([status, requestedAt, id])
+}
+
+model X402Attempt {
+  id          String   @id
+  bookingId   String   @unique
+  userId      String
+  mode        String   @default("test")
+  status      String   @default("PREPARED")
+  amountCents Int
+  totalCents  Int
+  creditCents Int
+  currency    String   @default("ZAR")
+  nonce       String   @unique
+  terms       Json
+  termsDigest String
+  proofDigest String?  @unique
+  payer       String?
+  transaction String?  @unique
+  receipt     Json?
+  detail      String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+
+  @@index([status, updatedAt])
 }

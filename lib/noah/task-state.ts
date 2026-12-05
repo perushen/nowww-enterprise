@@ -51,7 +51,7 @@ const PLACE = /^[\p{L}\p{N}][\p{L}\p{N} '\-.,]{1,119}$/u;
 function safeArea(value?: string): string | undefined { return value && PLACE.test(value.trim()) ? value.trim() : undefined; }
 function taskIntent(message: string): NoahTaskState["intent"] {
   const research = /\b(open now|what'?s open|opening hours|weather|traffic|news|latest|today'?s)\b/i.test(message);
-  const plan = /\b(recipe|curry|braai|cook|ingredients|meal plan|shopping list|groceries|everything for)\b/i.test(message) || readShoppingList(message) !== null;
+  const plan = /\b(recipe|curry|braai|cook|ingredients|meal plan|christmas lunch|shopping list|groceries|everything for)\b/i.test(message) || readShoppingList(message) !== null;
   const act = /\b(ride|taxi|parcel|courier|checkout|track|cancel|order status|book)\b/i.test(message);
   if (Number(research) + Number(plan) + Number(act) > 1) return "mixed";
   return research ? "research" : plan ? "plan" : act ? "act" : "answer";
@@ -86,14 +86,15 @@ export function deriveNoahTaskState(input: {
   let language: NoahTaskState["language"] = saved.language === "Afrikaans" ? "af" : saved.language === "isiZulu" ? "zu" : "en";
   for (const turn of turns) for (const [pattern, code] of LANGUAGE) if (pattern.test(turn)) language = code;
   const cancelling = isNoahCancellation(input.message);
-  const meal = cancelling ? null : readMealRequest(input.message) ?? readMealFollowUp(input.message, history);
+  const follow = cancelling ? null : readMealFollowUp(input.message,history);
+  const meal = cancelling ? null : follow?.occasion ? follow : readMealRequest(input.message) ?? follow;
   if (meal?.servingsAssumed && saved.household) { meal.people = saved.household; meal.servingsAssumed = false; }
   const lastTask = [...turns].reverse().find(turn => taskIntent(turn) !== "answer");
   const intent = taskIntent(input.message) === "answer" && meal ? "plan" : taskIntent(lastTask ?? input.message);
   const unresolvedInputs: NoahTaskState["unresolvedInputs"] = [];
   const referenceQuestion = noahTaskClarification(input.message, changedAccount ? [] : input.history);
   if (referenceQuestion) unresolvedInputs.push(referenceQuestion);
-  const area = safeArea(input.area) ?? safeArea(saved.neighbourhood);
+  const area = safeArea(input.area) ?? safeArea(meal?.area) ?? safeArea(saved.neighbourhood);
   if (intent === "research" && /\b(open|hours|weather|traffic)\b/i.test(input.message) && !area) unresolvedInputs.push({ key: "area", prompt: "Which town or area should I check?" });
   if (meal?.servingIssue) unresolvedInputs.push({ key: "servings", prompt: meal.servingIssue });
   const hasPlacedResult = previous?.results.some(result => result.status === "confirmed");
@@ -103,7 +104,7 @@ export function deriveNoahTaskState(input: {
   return {
     version: 1, ...(input.actorId ? { actorId: input.actorId } : {}), revision: (previous?.revision ?? 0) + 1,
     intent, language, status: unresolvedInputs.length ? "waiting_input" : cancelling ? "cancelled" : meal ? "preparing" : "waiting_input",
-    summary: cancelling ? unresolvedInputs.length ? "Cancellation needs a specific order or draft" : "Draft cancelled" : meal ? `${meal.recipe.name(meal.options)} for ${meal.people}` : redactNoahPrompt(input.message.trim()).slice(0, 160),
+    summary: cancelling ? unresolvedInputs.length ? "Cancellation needs a specific order or draft" : "Draft cancelled" : meal ? `${meal.occasion ? meal.occasion+": " : ""}${meal.recipe.name(meal.options)} for ${meal.people}` : redactNoahPrompt(input.message.trim()).slice(0, 160),
     constraints, location: { ...(area ? { area } : {}) }, ...(meal ? { servings: meal.people } : {}),
     items: meal ? meal.dishes.map(dish => dish.recipe.id).slice(0, 20) : [],
     pantry: [...new Set(turns.flatMap(mealPantryIngredients))].slice(0, 20), excludedIngredients: excluded(turns), unresolvedInputs,

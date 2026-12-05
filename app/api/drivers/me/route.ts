@@ -1,3 +1,4 @@
+import { LIVE_CASH_PROVIDER } from "@/lib/cash-live/policy";
 import { NextResponse } from "next/server";
 import { assignedJobForDriver } from "@/lib/driver-view";
 import { getErrorMessage } from "@/lib/api";
@@ -50,7 +51,7 @@ export async function GET(req: Request) {
       ...driver,
       // The jobs this General holds, without payment references or the
       // customer's account (lib/driver-view.ts).
-      bookings: driver.bookings.map(assignedJobForDriver),
+      bookings: driver.bookings.filter(b => b.paymentProvider !== LIVE_CASH_PROVIDER).map(assignedJobForDriver),
     },
     // Whether a job offered now could reach this driver, from dispatch's own
     // rule -- so "Online" on their screen cannot quietly mean invisible.

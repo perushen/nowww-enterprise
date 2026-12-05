@@ -1,5 +1,6 @@
 import { createClient as createBrowserSessionClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { authFetch, publicSupabaseConfig } from "./config";
 
 /**
  * Verifying who is calling, in one place.
@@ -54,11 +55,11 @@ export async function subjectFromCookies(): Promise<VerifiedSubject> {
 export async function subjectFromToken(token: string): Promise<VerifiedSubject> {
   if (globalForAuth.supabaseAuth?.fromToken) return globalForAuth.supabaseAuth.fromToken(token);
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
+  const config = publicSupabaseConfig();
+  if (!config) return null;
 
-  const client = createSupabaseClient(url, key, {
+  const client = createSupabaseClient(config.url, config.key, {
+    global: { fetch: authFetch },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   const { data, error } = await client.auth.getUser(token);

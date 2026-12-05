@@ -41,7 +41,12 @@ assertFixtureDatabase();
 // them at call time, so they are set before the modules are imported.
 // NODE_ENV is typed readonly, hence Object.assign — the same idiom the suite
 // uses, rather than widening the type or casting the module.
-Object.assign(process.env, { NODE_ENV: process.env.NODE_ENV || "test", ENTERPRISE_DEMO: "true" });
+Object.assign(process.env, {
+  NODE_ENV: process.env.NODE_ENV || "test",
+  ENTERPRISE_DEMO: "true",
+  NOWWW_LIVE_TRANSPORT: "false",
+  NOWWW_LIVE_PASSENGER_RIDES: "false",
+});
 delete process.env.VERCEL_ENV;
 
 const { prisma } = await import("../lib/prisma");
@@ -169,8 +174,25 @@ try {
     }),
   );
 
+  // Exercise today's actual gates: the fixture cannot look like a live ride,
+  // and passenger offers require an eligible registered vehicle.
+  const paused = await offers.openWave(rideId);
+  check("an unlabelled ride is not offered with live passenger intake off", paused?.reason === "passenger intake paused");
+  await prisma.booking.update({
+    where: { id: rideId },
+    data: { aiAgentLog: { testMode: true, productId: "go" } },
+  });
+  const noRegistration = await offers.openWave(rideId);
+  check("a labelled test ride still requires a vehicle registration",
+    noRegistration?.offered === 0 && noRegistration?.reason === "no eligible driver in range");
+  await prisma.driver.update({
+    where: { id: driver.id },
+    data: { plate: "TEST1234" },
+  });
   const wave = await offers.openWave(rideId);
   check("dispatch opens a wave and offers the nearby driver", (wave?.offered ?? 0) > 0, `offered ${wave?.offered}`);
+  check("the persisted offer belongs to the registered fixture driver",
+    await prisma.dispatchOffer.count({ where: { bookingId: rideId, driverId: driver.id, status: "OFFERED" } }) === 1);
 
   const mayClaim = await offers.mayClaim(rideId, driver.id);
   check("the offered driver may claim", mayClaim === true);

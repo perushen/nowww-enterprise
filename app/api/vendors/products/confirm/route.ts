@@ -1,28 +1,26 @@
+import { CASH_FRESHSTOP_VENDOR } from "@/lib/cash-rehearsal";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { jsonError, jsonOk } from "@/lib/api";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * The owner confirms the prices they have checked, several at once.
- *
- * A pilot proposal's prices are indicative (priceConfirmed: false), and going
- * live hides every one the owner has not confirmed (lib/proposal-go-live.ts).
- * One at a time that was Edit, Save and Show for each of forty products. Here
- * the owner sees each name and price and confirms the ones that are right;
- * confirming a price is the owner saying it, so the product is shown again.
- *
- * Only this owner's own products, and only ones still unconfirmed: a price
- * already confirmed, or another store's product, is left exactly as it is.
- */
-type CheckedItem = { id: string; price: number };
-function validId(id: unknown): id is string {
-  return typeof id === "string" && id.length > 0 && id.length <= 100;
+type CheckedItem = { id: string; name: string; price: number };
+type CountedItem = CheckedItem & { stockCount:number; expectedStock:number|null };
+const countValid = (n:unknown):n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n <= 10000;
+function countedItem(item:CheckedItem):item is CountedItem {
+  const i = item as Partial<CountedItem>;
+  return countValid(i.stockCount) && (i.expectedStock === null || countValid(i.expectedStock));
 }
+class ShelfChanged extends Error {}
 function validItem(item: unknown): item is CheckedItem {
-  return typeof item === "object" && item !== null && "id" in item && validId(item.id)
-    && "price" in item && typeof item.price === "number" && Number.isFinite(item.price) && item.price >= 0;
+  if (typeof item !== "object" || !item || Array.isArray(item)) return false;
+  const i = item as Record<string, unknown>;
+  return typeof i.id === "string" && i.id.length > 0 && i.id.length <= 100
+    && typeof i.name === "string" && i.name.trim().length >= 2 && i.name.length <= 160
+    && typeof i.price === "number" && Number.isFinite(i.price) && i.price >= .5 && i.price <= 100000
+    && Math.abs(i.price*100-Math.round(i.price*100)) <= .000001;
 }
 
 export async function POST(req: Request) {
@@ -32,27 +30,41 @@ export async function POST(req: Request) {
   const vendor = await prisma.vendor.findUnique({ where: { userId: actor.userId } });
   if (!vendor) return jsonError("Complete merchant onboarding first", 404);
 
-  let body: { items?: unknown; ids?: unknown };
+  let body: { items?: unknown; stockVerified?: unknown };
   try { body = await req.json(); } catch { return jsonError("Invalid JSON", 400); }
-  let checked: { OR: CheckedItem[] } | { id: { in: string[] } };
-  if (body?.items !== undefined) {
-    const items = body.items;
-    if (!Array.isArray(items) || !items.length || items.length > 1000 || !items.every(validItem)) {
-      return jsonError("Choose the products and shelf prices you have checked.", 400);
-    }
-    checked = { OR: items.map(({ id, price }) => ({ id, price })) };
-  } else {
-    // Installed clients from before price snapshots sent only product IDs.
-    const ids = body?.ids;
-    if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(validId)) {
-      return jsonError("Choose the products whose prices you have checked.", 400);
-    }
-    checked = { id: { in: ids } };
+  const items=body?.items;
+  // IDs alone or an old UI action without explicit stock acceptance cannot
+  // publish a store's offer. Match the exact acknowledged shelf state.
+  if(body?.stockVerified!==true||!Array.isArray(items)||!items.length||items.length>300||
+     !items.every(validItem)||new Set(items.map(i=>i.id)).size!==items.length){
+    return jsonError("Select in-stock products and confirm their displayed shelf prices.",400);
   }
-
+  if (vendor.id === CASH_FRESHSTOP_VENDOR) {
+    if (!items.every(countedItem)) return jsonError("Enter the current whole-number stock count for each selected item. Zero marks it sold out.", 400);
+    try {
+      const confirmed = await prisma.$transaction(async tx => {
+        // Sort row updates so concurrent batches take locks in the same order.
+        const ordered = [...items].sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+        for (const item of ordered) {
+          const updated = await tx.$executeRaw`
+            UPDATE "Product" SET "stockRemaining" = ${item.stockCount}, "priceConfirmed" = true, available = ${item.stockCount > 0}
+            WHERE id = ${item.id} AND "vendorId" = ${vendor.id} AND name = ${item.name} AND price = ${item.price}
+              AND "stockRemaining" IS NOT DISTINCT FROM CAST(${item.expectedStock} AS integer)
+          `;
+          if (updated !== 1) throw new ShelfChanged();
+        }
+        return items.length;
+      });
+      return jsonOk({ confirmed });
+    } catch (err) {
+      if (err instanceof ShelfChanged) return jsonError("A price or stock count changed. Nothing was saved. Refresh the catalogue and check the latest shelf figures.", 409);
+      return jsonError("Shelf counts could not be confirmed. Nothing was saved.", 503);
+    }
+  }
   const result = await prisma.product.updateMany({
-    where: { vendorId: vendor.id, priceConfirmed: false, ...checked },
-    data: { priceConfirmed: true, available: true },
+    where:{vendorId:vendor.id,priceConfirmed:false,OR:items.map(({id,name,price})=>({id,name,price}))},
+    data:{priceConfirmed:true,available:true},
   });
-  return jsonOk({ confirmed: result.count });
+  if(!result.count)return jsonError("None of those unconfirmed products still match. Refresh the catalogue before confirming.",409);
+  return jsonOk({confirmed:result.count});
 }

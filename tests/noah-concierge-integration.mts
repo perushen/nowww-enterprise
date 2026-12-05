@@ -8,7 +8,7 @@ delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 let reads = 0;
 const branch = (id: string, address: unknown, proposalOnly = true) => ({ id, businessName: "Synthetic pilot branch", proposalOnly, approvalStatus: "APPROVED", user: { address }, products: [{ priceConfirmed: false }] });
-Object.assign(globalThis, { prisma: { vendor: { findMany: async (args: { select: Record<string, unknown>; where: { approvalStatus: string } }) => {
+Object.assign(globalThis, { prisma: { product: { findMany: async () => [] }, vendor: { findMany: async (args: { select: Record<string, unknown>; where: { approvalStatus: string } }) => {
   reads++;
   assert.equal(args.where.approvalStatus, "APPROVED");
   assert.deepEqual(args.select.user, { select: { address: true } });
@@ -74,4 +74,76 @@ test("byte bound applies to declared and chunked bodies before JSON parsing", as
   const streamed = new Request("https://nowww.invalid", { method: "POST", body: JSON.stringify({ message: "Hello", history: ["x".repeat(NOAH_REQUEST_BYTES)] }) });
   await assert.rejects(readNoahRequest(streamed), (error: unknown) => error instanceof NoahRequestError && error.status === 413);
   assert.equal((await POST(request([]))).status, 400);
+});
+
+test("declining transport keeps the curry plan without a new ride draft", async () => {
+  const history = ["Plan chicken curry for 33 in Umkomaas and a ride to Scottburgh."];
+  const active = await answerFromCatalogue({ message: history[0], history: [] });
+  assert.ok(active.actions.some(action => action.type === "RIDE" && action.createBooking === false));
+  const corrected = await answerFromCatalogue({
+    message: "Keep chicken curry for 33 in Umkomaas, but no ride please.",
+    history,
+  });
+  assert.equal(corrected.plan?.people, 33);
+  assert.equal(corrected.bookingId, null);
+  assert.ok(!corrected.actions.some(action => action.type === "RIDE"));
+  assert.ok(!corrected.taskState.draftActions.some(action => action.kind === "ride"));
+});
+
+test("HTTP picks only the requested pack or verified, separately labelled alternatives", async () => {
+  const prior=process.env.NOWWW_PILOT_MERCHANT_SCOPE;
+  process.env.NOWWW_PILOT_MERCHANT_SCOPE="all";
+  const globalPrisma=(globalThis as typeof globalThis & { prisma: {product:{findMany:()=>Promise<unknown[]>}} }).prisma;
+  const original=globalPrisma.product.findMany;
+  const item=(id:string,name:string,priceConfirmed=true)=>({id,name,price:29,category:"Grocery",vendorId:"vendor_freshstop_umkomaas",priceConfirmed,
+    vendor:{id:"vendor_freshstop_umkomaas",businessName:"FreshStop Umkomaas",services:["GROCERY"],proposalOnly:false}});
+  globalPrisma.product.findMany=async()=>[
+    item("coke-zero-2l","Coca-Cola Zero 2000 mL"),
+    item("coke-zero-small","Coke Zero 500 mL"),
+    item("unconfirmed-fanta","Fanta 2 L",false),
+  ];
+  try {
+    const exact=await (await POST(request({message:"Find Coke Zero 2 L"}))).json();
+    assert.deepEqual(exact.products.map((p:{id:string})=>p.id),["coke-zero-2l"]);
+    assert.equal(exact.bookingId,null);
+    const missing=await (await POST(request({message:"Find Coke Zero 750 mL"}))).json();
+    assert.deepEqual(missing.products,[]);
+    const related=await (await POST(request({message:"Cold drinks"}))).json();
+    assert.deepEqual(related.products.map((p:{id:string})=>p.id),["coke-zero-2l","coke-zero-small"]);
+    assert.match(related.reply,/related catalogue options, not exact matches/);
+    assert.equal(related.bookingId,null);
+  } finally {
+    globalPrisma.product.findMany=original;
+    process.env.NOWWW_PILOT_MERCHANT_SCOPE=prior;
+  }
+});
+
+test("web takeaway brief keeps meal, missing items and extras separate across a revision", async () => {
+  const p=(globalThis as typeof globalThis & {prisma:{product:{findMany:()=>Promise<unknown[]>}; $queryRaw?:()=>Promise<unknown[]>}}).prisma;
+  const before=p.product.findMany, originalRaw=p.$queryRaw;
+  p.product.findMany=async()=>[
+    {id:"verified-family",name:"Full chicken combo with chips and rolls",price:99.99,category:"Grocery",vendorId:"vendor_freshstop_umkomaas",priceConfirmed:true,servedHot:true,
+      vendor:{id:"vendor_freshstop_umkomaas",businessName:"FreshStop Umkomaas",services:["GROCERY"],proposalOnly:false}},
+    {id:"test-cold-drink",name:"Coke Zero 2 L",price:28,category:"Grocery",vendorId:"vendor_freshstop_umkomaas",priceConfirmed:true,servedHot:false,
+      vendor:{id:"vendor_freshstop_umkomaas",businessName:"FreshStop Umkomaas",services:["GROCERY"],proposalOnly:false}}
+  ];
+  p.$queryRaw=async()=>[{id:"verified-family",stockRemaining:1},{id:"test-cold-drink",stockRemaining:5}];
+  const message="I need takeaway for four from FreshStop, under R200 delivered, drinks optional.";
+  try{
+    const first=await (await POST(request({message}))).json();
+    assert.equal(first.model,"freshstop-family-brief");
+    assert.deepEqual(first.plan.stores[0].items.map((x:{productId:string})=>x.productId),["verified-family"]);
+    assert.equal(first.plan.takeaway.drinkChoices.length,1);
+    const revised=await (await POST(request({message:"Skip drinks",history:[{role:"user",content:message}]}))).json();
+    assert.equal(revised.plan.people,4);
+    assert.equal(revised.plan.takeaway.budgetCents,20000);
+    assert.deepEqual(revised.plan.takeaway.drinkChoices,[]);
+    assert.equal(revised.bookingId,null);
+    const unavailable=async()=>[];
+    p.$queryRaw=unavailable;
+    const missing=await (await POST(request({message}))).json();
+    assert.equal(missing.plan.stores.length,0);
+    assert.equal(missing.plan.missing[0].optional,false);
+    assert.equal(missing.bookingId,null);
+  }finally{p.product.findMany=before;p.$queryRaw=originalRaw;}
 });

@@ -221,6 +221,28 @@ test("each thing on a list is matched to what the person meant, or named as miss
   assert.deepEqual(plan.recipes, []);
 });
 
+test("generic grocery plans carry explicit confirmation into the basket UI", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { MealPlanView } = await import("../components/agent/meal-plan");
+  const list = readShoppingList("get me 2L milk and 6 eggs")!;
+  const milk = p("Full Cream Milk 2L", 3299, "grocer");
+  const eggs = p("Large Eggs 6s", 2699, "grocer");
+  const confirmed = buildListPlan(list, [milk, eggs]);
+  assert.equal(confirmed.stores.length, 1);
+  assert.equal(confirmed.stores[0].items.length, 2);
+  assert.ok(confirmed.stores[0].items.every(item => item.indicative === false && item.sized === true));
+  const confirmedHtml = renderToStaticMarkup(createElement(MealPlanView, { plan: confirmed }));
+  assert.match(confirmedHtml, /Put reviewed packs in my basket/i);
+  assert.doesNotMatch(confirmedHtml, /Not orderable|price unconfirmed/i);
+
+  const unconfirmed = buildListPlan(list, [{ ...milk, priceConfirmed: false }, eggs]);
+  const unconfirmedHtml = renderToStaticMarkup(createElement(MealPlanView, { plan: unconfirmed }));
+  assert.equal(unconfirmed.stores[0].items.find(item => item.productId === milk.id)?.indicative, true);
+  assert.match(unconfirmedHtml, /price unconfirmed/i);
+  assert.match(unconfirmedHtml, /Not orderable/i);
+});
+
 test("a short follow-up changes the meal just asked about, and only that", () => {
   const bobotie = ["how do I make bobotie for 6"];
   const more = readMealFollowUp("actually make it for 10", bobotie)!;

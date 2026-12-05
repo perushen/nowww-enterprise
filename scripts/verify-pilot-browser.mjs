@@ -12,21 +12,41 @@ const api = (response, path) => new URL(response.url()).pathname === path && res
 
 async function merchantFlow(width, theme) {
   const { context, page, errors } = await fixtureContext(fixtures.browser, width, theme, "VENDOR");
-  const product = { id: "synthetic-rice", name: "Synthetic rice pack", price: 40, category: "Grocery", aisle: "Pantry", available: false, priceConfirmed: true };
+  const product = { id: "synthetic-rice", name: "Synthetic rice pack", price: 40, category: "Grocery", aisle: "Pantry", available: false, priceConfirmed: true, stockCount: 0 };
   const order = { id: "synthetic-order", type: "GROCERY", total: 40, status: "PENDING", paymentStatus: "PAID", merchantStatus: "PENDING", fulfillment: "collection", createdAt: new Date().toISOString(), aiAgentLog: { items: [{ name: product.name, quantity: 1 }] } };
   let rejectSave = true, failStore = false, failNotifications = true;
+  let successfulSaves = 0, shelfConfirmations = 0;
   try {
     await page.route("**/api/notifications?*", route => failNotifications ? route.abort("failed") : json(route, { notifications: [{ id: "synthetic-paid-alert", title: "Synthetic order paid", body: "Synthetic collection order needs preparation", type: "ORDER_PAID", read: false, createdAt: new Date().toISOString() }] }));
     await page.route("**/api/vendors/me", route => json(route, failStore ? { error: "Synthetic store updates interrupted" } : {
-      vendor: { id: "synthetic-store", businessName: "Synthetic pilot merchant", services: ["GROCERY"], approvalStatus: "APPROVED", products: [{ ...product }], user: { address: place } },
+      vendor: { id: "synthetic-store", businessName: "Synthetic pilot merchant", services: ["GROCERY"], approvalStatus: "APPROVED", countedStockReady: true, products: [{ ...product }], user: { address: place } },
       recentDemand: [{ ...order }], metrics: { productCount: 1, weekDemand: 1, weekGmvPaid: 40 },
     }, failStore ? 503 : 200));
     await page.route("**/api/vendors/payouts", route => json(route, { balance: { owedCents: 0, unsettledCents: 0, inFlightCents: 0, readyCents: 0, paidCents: 0, currency: "zar" }, recent: [] }));
     await page.route("**/api/vendors/products", route => {
       const body = route.request().postDataJSON();
       if (rejectSave) return json(route, { error: "Synthetic save was rejected" }, 503);
-      Object.assign(product, body);
-      return json(route, { product: { ...product } });
+      assert.equal(route.request().method(), "PATCH");
+      assert.equal(body.id, product.id);
+      assert.equal(body.name, "Synthetic corrected rice pack");
+      assert.equal(body.price, 40);
+      assert.equal("available" in body, false, "A counted outlet cannot publish by editing the product");
+      Object.assign(product, body, { available: false, priceConfirmed: false });
+      successfulSaves++;
+      return json(route, { updated: 1, requiresShelfReview: true });
+    });
+    await page.route("**/api/vendors/products/confirm", route => {
+      assert.equal(route.request().method(), "POST");
+      assert.equal(successfulSaves, 1);
+      assert.equal(product.available, false);
+      assert.equal(product.priceConfirmed, false);
+      assert.deepEqual(route.request().postDataJSON(), {
+        stockVerified: true,
+        items: [{ id: product.id, name: "Synthetic corrected rice pack", price: 40, stockCount: 3, expectedStock: 0 }],
+      });
+      Object.assign(product, { available: true, priceConfirmed: true, stockCount: 3 });
+      shelfConfirmations++;
+      return json(route, { confirmed: 1 });
     });
     await page.route("**/api/vendors/orders/ack", route => {
       const body = route.request().postDataJSON();
@@ -52,10 +72,25 @@ async function merchantFlow(width, theme) {
     assert.equal(await page.getByLabel("Product name", { exact: true }).inputValue(), "Synthetic corrected rice pack");
     rejectSave = false;
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
-    await page.getByText("Product saved. Hidden products are not offered to customers.").waitFor();
-    await page.getByRole("button", { name: "Show", exact: true }).click();
-    await page.getByRole("button", { name: "Hide", exact: true }).waitFor();
+    await page.getByText("Saved as a draft. Confirm shelf price and stock before customers can order.", { exact: true }).waitFor();
+    const shelf = page.getByRole("region", { name: "Confirm shelf prices and stock" });
+    const checkedItem = shelf.getByRole("checkbox", { name: /Synthetic corrected rice pack/ });
+    await checkedItem.waitFor();
+    await page.getByText("Awaiting shelf review. Confirm the price and stock to make it available.", { exact: true }).waitFor();
+    assert.equal(product.available, false, "The corrected product stays hidden until separately confirmed");
+    assert.equal(shelfConfirmations, 0);
+    await page.getByRole("button", { name: "Count stock", exact: true }).click();
+    assert.equal(shelfConfirmations, 0, "Count stock brings staff to review; it must not publish");
+    await checkedItem.check();
+    const confirmShelf = shelf.getByRole("button", { name: "Confirm price and stock for 1", exact: true });
+    assert.equal(await confirmShelf.isDisabled(), true, "A counted outlet cannot confirm without a count");
+    await shelf.getByRole("spinbutton", { name: "Current stock for Synthetic corrected rice pack" }).fill("3");
+    await confirmShelf.click();
+    await shelf.getByText("1 price confirmed.", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Mark unavailable", exact: true }).waitFor();
     assert.equal(product.available, true);
+    assert.equal(product.stockCount, 3);
+    assert.equal(shelfConfirmations, 1);
     await page.getByRole("button", { name: "Accept & prepare", exact: true }).first().click();
     await page.getByRole("button", { name: "Ready for pickup", exact: true }).click();
     await page.getByText("Ready for collection", { exact: true }).waitFor();
@@ -188,7 +223,7 @@ async function rideFlow(width, theme) {
     sessionStorage.setItem("nowww-route-RIDE", JSON.stringify({ from, to, product: "go", savedAt: Date.now() }));
   }, { from: place, to: destination });
   let slow = true, releaseQuote, quoteSettled, pendingConfirm, releaseConfirm, checkoutCalls = 0, confirmCalls = 0, product;
-  let refreshedFare = false;
+  let refreshedFare = false, firstStatus = "PENDING", cancellations = 0;
   const confirmedTokens = [], checkoutBookingIds = [];
   const quoteRelease = new Promise(resolve => { releaseQuote = resolve; });
   const quoteFinished = new Promise(resolve => { quoteSettled = resolve; });
@@ -210,7 +245,26 @@ async function rideFlow(width, theme) {
       await confirmRelease;
       await json(route, { bookingId: token === "synthetic-refreshed-token" ? "synthetic-refreshed-trip-request" : "synthetic-trip-request", paymentStatus: "UNPAID" });
     });
-    await page.route("**/api/checkout", route => { checkoutCalls++; checkoutBookingIds.push(route.request().postDataJSON().bookingId); return json(route, { error: "Synthetic checkout unavailable; no money was collected" }, 503); });
+    await page.route("**/api/checkout", route => {
+      if (route.request().method() === "GET") return json(route, { available: [] });
+      checkoutCalls++;
+      checkoutBookingIds.push(route.request().postDataJSON().bookingId);
+      return json(route, { error: "Synthetic checkout unavailable; no money was collected" }, 503);
+    });
+    const firstRide = () => ({
+      id: "synthetic-trip-request", type: "RIDE", status: firstStatus, paymentStatus: "UNPAID",
+      rideRequestPhase: firstStatus === "PENDING" ? "payment" : null, createdAt: new Date().toISOString(),
+      total: 50, fulfillment: "delivery", pickup: place, dropoff: destination,
+      aiAgentLog: { testMode: true, productId: "comfort" },
+    });
+    await page.route("**/api/bookings/synthetic-trip-request", route => json(route, { booking: firstRide() }));
+    await page.route("**/api/bookings/synthetic-trip-request/cancel", route => {
+      assert.equal(route.request().method(), "POST");
+      assert.equal(firstStatus, "PENDING");
+      cancellations++;
+      firstStatus = "CANCELLED";
+      return json(route, { booking: firstRide(), message: "Synthetic ride cancelled before payment." });
+    });
     await page.goto(new URL("/ride", base).href);
     await page.waitForFunction(() => document.querySelector('input[placeholder="Choose a pickup address"]')?.value === "Synthetic pickup location");
     // A rider edits the pickup while the device is still locating. Serve any
@@ -270,10 +324,24 @@ async function rideFlow(width, theme) {
     assert.equal(checkoutCalls, 2, "Retry keeps the same request and retries checkout");
     assert.equal(confirmCalls, 1, "Retry does not create another request");
     assert.deepEqual(checkoutBookingIds, ["synthetic-trip-request", "synthetic-trip-request"]);
-    // A new quote can have a changed road distance and fare. Its review must
-    // not retry payment against the booking created by the previous quote.
+    // Checkout failure is not cancellation: the rider must not quote or
+    // place a duplicate ride while this unpaid request is still active.
+    assert.equal(await page.getByRole("button", { name: "Refresh fare", exact: true }).isDisabled(), true);
+    assert.equal(await page.getByRole("combobox", { name: "Destination", exact: true }).isDisabled(), true);
+    await page.getByRole("link", { name: "View your request and payment status" }).click();
+    await page.getByRole("heading", { name: "Finish payment to look for a General.", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Cancel ride", exact: true }).click();
+    await page.getByText("Synthetic ride cancelled before payment.", { exact: true }).waitFor();
+    assert.equal(cancellations, 1);
+    assert.equal(firstStatus, "CANCELLED");
+    assert.equal(confirmCalls, 1, "Cancellation did not create a duplicate request");
+
+    // A changed fare after an authoritative cancellation must be reviewed
+    // again and create its own request, not retry the cancelled one.
     refreshedFare = true;
-    await page.getByRole("button", { name: "Refresh fare", exact: true }).click();
+    await page.goto(new URL("/ride", base).href);
+    await page.getByRole("button", { name: /^nowww Comfort/ }).click();
+    await page.getByRole("button", { name: "Get route & fare", exact: true }).click();
     await page.getByRole("heading", { name: "Test fare R 70.00", exact: true }).waitFor();
     assert.equal(await confirm.isDisabled(), true, "A refreshed fare needs fresh approval");
     assert.equal(await page.getByRole("link", { name: "View your request and payment status" }).count(), 0);
@@ -286,8 +354,61 @@ async function rideFlow(width, theme) {
     assert.equal(await page.getByRole("link", { name: "View your request and payment status" }).getAttribute("href"), "/track/synthetic-refreshed-trip-request");
     await checkThemeLayout(page, theme);
     await screenshot(page, `${fixtures.output}/ride-${width}-${theme}.png`);
+    if (width === 390) {
+      const arrival = await fixtureContext(fixtures.browser, 390, theme, "USER");
+      try {
+        await trackArrivalRegression(arrival.page, theme);
+        assert.deepEqual(arrival.errors, []);
+      } finally { await arrival.context.close(); }
+    }
     assert.deepEqual(errors, []);
   } finally { releaseQuote(); releaseConfirm(); await context.close(); }
+}
+
+// Use a separate paid fixture: the failed checkout earlier did not create
+// this order. The same tracker must clear its live callout after handover.
+async function trackArrivalRegression(page, theme) {
+  const id = "synthetic-arrival-regression";
+  const alert = page.getByText("General is outside", { exact: true });
+  let state = "IN_PROGRESS";
+  await page.route("**/api/bookings/" + id, route => json(route, { booking: {
+    id, type: "GROCERY", status: state, paymentStatus: "PAID", fulfillment: "delivery",
+    total: 50, createdAt: new Date().toISOString(), pickup: place, dropoff: destination,
+  } }));
+  await page.bringToFront();
+  const firstRead = page.waitForResponse(response => api(response, "/api/bookings/" + id));
+  await page.goto(new URL("/track/" + id, base).href);
+  assert.equal((await firstRead).status(), 200);
+  await page.getByText("Your order is on its way.", { exact: true }).waitFor();
+  assert.equal(await alert.count(), 0);
+  state = "ARRIVED";
+  await alert.waitFor();
+  await page.getByRole("status").filter({ hasText: "General is outside" }).waitFor();
+  const contrast = await page.getByText(/Your General marked arrival/).evaluate(element => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) layers.unshift(getComputedStyle(node).backgroundColor);
+    const paint = color => { context.fillStyle = color; context.fillRect(0, 0, 1, 1); };
+    const brightness = () => {
+      const channels = Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3), n => n / 255);
+      return channels.map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)
+        .reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], 0);
+    };
+    paint("#fff");
+    for (const background of layers) paint(background);
+    const background = brightness();
+    paint(getComputedStyle(element).color);
+    const foreground = brightness();
+    return (Math.max(background, foreground) + .05) / (Math.min(background, foreground) + .05);
+  });
+  assert.ok(contrast >= 4.5, "Arrival instructions need 4.5:1 contrast in " + theme + " (got " + contrast.toFixed(2) + ")");
+  await screenshot(page, fixtures.output + "/track-live-arrival-390-" + theme + ".png");
+  state = "COMPLETED";
+  await page.getByText("Your order is complete.", { exact: true }).waitFor();
+  assert.equal(await alert.count(), 0, "Completed orders must not show a live arrival instruction");
+  await screenshot(page, fixtures.output + "/track-delivered-390-" + theme + ".png");
 }
 
 async function dashboardRace() {
@@ -308,8 +429,10 @@ async function dashboardRace() {
     await page.route("**/api/vendors/products", async route => {
       const body = route.request().postDataJSON();
       await heldSave;
-      Object.assign(product, body);
-      await json(route, { product });
+      assert.equal(route.request().method(), "PATCH");
+      assert.equal(body.id, product.id);
+      Object.assign(product, body, { available: false, priceConfirmed: false });
+      await json(route, { updated: 1, requiresShelfReview: true });
     });
     await page.goto(new URL("/merchant", base).href);
     await page.getByRole("button", { name: "Edit", exact: true }).waitFor();
@@ -325,7 +448,9 @@ async function dashboardRace() {
     await Promise.all([page.waitForRequest(r => new URL(r.url()).pathname === "/api/vendors/products"), page.getByRole("button", { name: "Save changes", exact: true }).click()]);
     assert.equal(await page.getByLabel("Product name", { exact: true }).isDisabled(), true, "An in-flight save must not discard new unsaved input");
     releaseSave();
-    await page.getByText("Synthetic freshly saved product", { exact: true }).waitFor();
+    await page.getByRole("paragraph").filter({ hasText: /^Synthetic freshly saved product$/ }).waitFor();
+    await page.getByRole("region", { name: "Confirm shelf prices and stock" })
+      .getByRole("checkbox", { name: /Synthetic freshly saved product/ }).waitFor();
     assert.equal(reads, 3, "An action refresh supersedes the pending poll");
     releaseRead();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

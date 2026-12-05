@@ -86,8 +86,12 @@ export async function checkPayment(params: ReturnParams, fetcher: Fetcher): Prom
   if (!res.ok || !data || typeof data !== "object") return { status: "unverified" };
 
   const fromProvider = Boolean(params.reference || params.sessionId);
-  const paid = fromProvider ? data.paymentStatus === "paid" : data.booking?.paymentStatus === "PAID";
-  const failed = fromProvider ? data.paymentStatus === "failed" : data.booking?.paymentStatus === "FAILED";
+  const state = fromProvider ? data.paymentStatus : data.booking?.paymentStatus;
+  const paid = state === (fromProvider ? "paid" : "PAID");
+  const failed = state === (fromProvider ? "failed" : "FAILED");
+  const pending = fromProvider
+    ? state === "pending" || (!params.reference && state === "unpaid")
+    : state === "PENDING" || state === "UNPAID";
   const id = data.bookingId || data.booking?.id;
   const details = {
     ...(typeof id === "string" ? { id } : {}),
@@ -95,5 +99,8 @@ export async function checkPayment(params: ReturnParams, fetcher: Fetcher): Prom
   };
   const cancelled = (fromProvider ? data.bookingStatus : data.booking?.status) === "CANCELLED";
   if (cancelled) return { status: "cancelled", paymentObserved: paid, ...details };
+  // A successful transport with an unfamiliar or wrong-shaped body is not
+  // evidence that an attempt is pending. Leave the customer in a safe state.
+  if (!paid && !failed && !pending) return { status: "unverified" };
   return { status: paid ? "paid" : failed ? "failed" : "pending", ...details };
 }

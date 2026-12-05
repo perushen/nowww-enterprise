@@ -1,3 +1,4 @@
+import { activeOfferDeadline } from "@/lib/push/offer-window";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendExpoPush, sendWebPush, isExpoToken, webPushConfigured } from "@/lib/push/transports";
@@ -139,8 +140,21 @@ export async function flushDeliveries(take = 50) {
       return;
     }
 
+    // A retry must not wake the General for an offer they can no longer take.
+    // JOB_REQUEST is informational; its existing transport policy is unchanged.
+    const isOffer=delivery.notification.type==="JOB_OFFER";
+    const offerDeadline=isOffer ? await activeOfferDeadline(delivery.notification) : null;
+    if (isOffer && (offerDeadline === null || offerDeadline - Date.now() < 1000)) {
+      const expired = await prisma.notificationDelivery.updateMany({
+        where:{id:delivery.id,attempts:delivery.attempts,nextAttemptAt:lease,status:{in:["PENDING","FAILED"]}},
+        data:{status:"ABANDONED",nextAttemptAt:null,lastError:"Offer is no longer available"},
+      });
+      if(expired.count)summary.abandoned++;
+      return;
+    }
+
     const verdict = delivery.channel === "WEB_PUSH"
-      ? await sendWebPush(delivery.device.token)
+      ? await sendWebPush(delivery.device.token,offerDeadline ?? undefined)
       // A web endpoint queued as Expo, or the reverse, is a data fault rather
       // than a transport failure; the transport reports it as permanent.
       : await sendExpoPush(delivery.device.token, {
@@ -149,6 +163,7 @@ export async function flushDeliveries(take = 50) {
           // Decides the expiry and the Android channel: a message and a job offer
           // are not equally urgent and must not expire alike.
           type: delivery.notification.type,
+          expiresAtMs: offerDeadline ?? undefined,
           data: {
             type: delivery.notification.type,
             ...(delivery.notification.data && typeof delivery.notification.data === "object"

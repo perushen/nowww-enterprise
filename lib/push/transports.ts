@@ -35,17 +35,23 @@ export function webPushConfigured() {
  * No payload is sent — see lib/push/vapid.ts. The worker fetches the content
  * over the session it already holds.
  */
-export async function sendWebPush(endpoint: string): Promise<SendVerdict> {
+function remainingTtl(policyTtl: number, expiresAtMs?: number) {
+  return expiresAtMs === undefined ? policyTtl :
+    Math.min(policyTtl,Math.floor((expiresAtMs-Date.now())/1000));
+}
+export async function sendWebPush(endpoint: string, expiresAtMs?: number): Promise<SendVerdict> {
   if (!isAllowedPushEndpoint(endpoint)) return permanent("Unsupported web push provider");
   if (!vapidConfigured()) return permanent("Web push is not configured");
 
+  const ttl=remainingTtl(120,expiresAtMs);
+  if(!Number.isFinite(ttl)||ttl<1)return permanent("Offer deadline closed before delivery");
   let response: Response;
   try {
     response = await fetch(endpoint, {
       method: "POST",
       redirect: "error",
       headers: {
-        TTL: "120",
+        TTL: String(ttl),
         Urgency: "high",
         Authorization: `vapid t=${vapidToken(endpoint)}, k=${vapidPublicKey()}`,
         "Content-Length": "0",
@@ -106,9 +112,12 @@ export async function sendExpoPush(token: string, message: {
   title: string;
   body: string;
   type?: string;
+  expiresAtMs?: number;
   data?: Record<string, unknown>;
 }): Promise<SendVerdict> {
   const policy = pushPolicyFor(message.type ?? "");
+  const ttl=remainingTtl(policy.ttl,message.expiresAtMs);
+  if(!Number.isFinite(ttl)||ttl<1)return permanent("Offer deadline closed before delivery");
   if (!isExpoToken(token)) return permanent("Not an Expo push token");
 
   // The provider and lock screen must never receive OTPs, names, addresses,
@@ -132,7 +141,7 @@ export async function sendExpoPush(token: string, message: {
         data: { type: "NOTIFICATION_UPDATE", href: "/notifications" },
         sound: "default",
         priority: "high",
-        ttl: policy.ttl,
+        ttl,
         // Android drops a notification whose channel the app never created, so
         // these names must match the channels registered in mobile/src/push.ts.
         channelId: policy.channelId,

@@ -102,12 +102,13 @@ async function _post(req: Request, _context: unknown, requestId: string) {
         );
       }
       await tx.product.createMany({
-        data: plan.products.map((p) => ({ ...p, vendorId: vendor.id })),
+        // Spreadsheets describe the assortment, not current store stock or consent.
+        data: plan.products.map((p) => ({ ...p, vendorId: vendor.id, available: false, priceConfirmed: false })),
       });
       return plan.products.length;
     });
 
-    return jsonOk({ ok: true, imported: created });
+    return jsonOk({ ok: true, imported: created, awaitingShelfReview: created });
   } catch (e) {
     if (e instanceof ImportError) return jsonError(e.message, e.status);
     // The reason reaches the log with the request id; the merchant is told

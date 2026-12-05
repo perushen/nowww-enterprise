@@ -93,8 +93,17 @@ function matches(row: Row, where: Row): boolean {
   });
 }
 
-Object.assign(globalThis, {
-  prisma: {
+const db = {
+    // The scheduler uses a transaction for cancellation + its reason, so a
+    // failed audit must roll back the update before any refund is attempted.
+    $transaction: async (work: (tx: {booking: unknown;bookingEvent: unknown}) => Promise<unknown>): Promise<unknown> => {
+      const snapshot = structuredClone({ bookings, events });
+      try { return await work(db); }
+      catch (error) {
+        ({ bookings, events } = snapshot);
+        throw error;
+      }
+    },
     booking: {
       findMany: async ({ where }: { where: Row }) => {
         let rows = bookings.filter((b) => matches(b, where));
@@ -195,8 +204,8 @@ Object.assign(globalThis, {
       create: async ({ data }: { data: Row }) => { notifications.push(data); return data; },
       createMany: async ({ data }: { data: Row[] }) => { notifications.push(...data); return { count: data.length }; },
     },
-  },
-});
+};
+Object.assign(globalThis, { prisma: db });
 
 // A stubbed provider: no network, no money, but the same call shape.
 Object.assign(globalThis, {
@@ -243,6 +252,26 @@ test("an order nobody took is cancelled, the customer told, and the money return
   assert.equal(refundCalls[0].idempotencyKey, "recovery:stuck");
   assert.equal(notifications.some((n) => n.type === "DISPATCH_FAILED"), true);
   assert.deepEqual(eventNames("stuck"), ["CANCELLED", "REFUND_REQUESTED", "REFUND_SUCCEEDED"]);
+});
+
+test("a failed cancellation audit rolls back and cannot initiate a refund", async () => {
+  reset();
+  bookings = [stuckBooking()];
+  const create = db.bookingEvent.create;
+  db.bookingEvent.create = async (args) => {
+    if (args.data.event === "CANCELLED") throw new Error("fixture audit write unavailable");
+    return create(args);
+  };
+  try {
+    const result = await recovery.runRecoverySweep();
+    assert.equal(result.dispatchFailures, 0);
+    assert.ok(result.errors.some((e) => /fixture audit write unavailable/.test(e)));
+    assert.equal(bookings[0].status, "PENDING");
+    assert.equal(bookings[0].paymentStatus, "PAID");
+    assert.equal(events.length, 0);
+    assert.equal(notifications.length, 0);
+    assert.equal(refundCalls.length, 0);
+  } finally { db.bookingEvent.create = create; }
 });
 
 test("a booking still inside its dispatch budget is left alone", async () => {

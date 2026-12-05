@@ -1,3 +1,5 @@
+import { LIVE_CASH_PROVIDER } from "@/lib/cash-live/policy";
+import { CASH_REHEARSAL_PROVIDER } from "@/lib/cash-rehearsal";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { getStripe } from "@/lib/stripe";
@@ -35,6 +37,8 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
  const operator=actor.role==="ADMIN"||await (async()=>{const s=await getAdminSession(req);return s.ok&&s.reason!=="public_admin";})();
  const booking=await prisma.booking.findUnique({where:{id}});
  if(!booking||(booking.userId!==actor.userId&&!operator))return jsonError("Booking not found",404);
+ if(booking.paymentProvider===CASH_REHEARSAL_PROVIDER)return jsonError("This synthetic order is managed in the cash rehearsal.",409);
+ if(booking.paymentProvider===LIVE_CASH_PROVIDER)return jsonError("Ask Ops for cash-order cancellation or refund. No online refund was initiated.",409);
  // An operator can also end a trip that is stuck after pickup (a General gone
  // quiet, a customer who cannot give the code), which nothing else could: it
  // sat paid forever and kept the General BUSY. With a written reason, kept on

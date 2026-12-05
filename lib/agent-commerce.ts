@@ -1,3 +1,6 @@
+import { CASH_FRESHSTOP_VENDOR } from "@/lib/cash-rehearsal";
+import { type CheckoutSpendLimit, verifyCheckoutSpend } from "./checkout-spend-limit";
+import { Prisma } from "@prisma/client";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Place, RoadRoute } from "@/lib/transport";
 import { paymentMode } from "@/lib/env";
@@ -30,6 +33,7 @@ export class CommerceError extends Error {
 }
 
 export type CommerceProduct = {
+  stockRemaining?: number | null;
   /** Optional verified product claims; absence is never interpreted as certification. */
   dietaryEvidence?: import("@/lib/product-evidence").Evidence;
   id: string;
@@ -46,7 +50,7 @@ export type CommerceProduct = {
   priceConfirmed: boolean;
 };
  type BasketItem = { productId: string; quantity: number };
-export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; proposalOnly?: boolean; servedHot?: boolean; indicativePricing?: boolean; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number };
+export type CommerceQuote = { id: string; userId: string; expiresAt: number; vendorId: string; merchant: string; proposalOnly?: boolean; servedHot?: boolean; indicativePricing?: boolean; type: "GROCERY" | "BEAUTY" | "FASHION"; fulfillment: "collection" | "delivery"; pickup?: Place; dropoff?: Place; route?: RoadRoute; deliveryCents?: number; testMode?: boolean; items: Array<BasketItem & { name: string; unitCents: number }>; totalCents: number; spendLimit?:CheckoutSpendLimit };
 const categories: Record<string, CommerceQuote["type"]> = { grocery: "GROCERY", groceries: "GROCERY", food: "GROCERY", beauty: "BEAUTY", fashion: "FASHION" };
 export function commerceType(category: string) { return categories[category.trim().toLowerCase()]; }
  function moneyCents(price: number) {
@@ -54,8 +58,19 @@ export function commerceType(category: string) { return categories[category.trim
   if (!Number.isFinite(price) || !Number.isSafeInteger(cents) || cents < 50 || cents > 10000000) throw new Error("Invalid catalogue price");
   return cents;
 }
-export async function commerceCatalogue(): Promise<CommerceProduct[]> {
-  return eligibleCommerceProducts();
+export async function commerceCatalogue(options: {countedStock?:boolean} = {}): Promise<CommerceProduct[]> {
+  const rows=await eligibleCommerceProducts();
+  if(!options.countedStock||!rows.length)return rows;
+  // The pilot inventory migration is not present in every deployed branch.
+  // Never infer a quantity from available=true; legacy databases fail closed.
+  try{
+    const ids=rows.map(p=>p.id);
+    const counts=await prisma.$queryRaw<Array<{id:string;stockRemaining:number|null}>>(Prisma.sql`
+      SELECT id,"stockRemaining" FROM "Product" WHERE id IN (${Prisma.join(ids)})
+    `);
+    const byId=new Map(counts.map(c=>[c.id,c.stockRemaining]));
+    return rows.map(r=>({...r,stockRemaining:byId.get(r.id)??null}));
+  }catch{return rows;}
 }
 
 /** Bounded, fresh catalogue lookup for a read-only Noah selection handoff. */
@@ -104,7 +119,7 @@ export function validateBasket(value: unknown): BasketItem[] {
     return { productId: item.productId, quantity: item.quantity };
   });
 }
-export async function prepareQuote(userId: string, input: unknown, destination?: Place): Promise<CommerceQuote> {
+export async function prepareQuote(userId: string, input: unknown, destination?: Place, spendLimit?: CheckoutSpendLimit): Promise<CommerceQuote> {
   const basket = validateBasket(input);
   const catalogue = await eligibleCommerceProducts(basket.map((item) => item.productId));
   const selected = basket.map(item => {
@@ -114,6 +129,21 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
   });
   const first = selected[0].product;
   if (selected.some(i => i.product.vendorId !== first.vendorId || commerceType(i.product.category) !== commerceType(first.category))) throw new CommerceError("Checkout supports one merchant and category at a time.");
+  if (first.vendorId === CASH_FRESHSTOP_VENDOR && !first.proposalOnly) {
+    // A legacy available=true flag is not a counted shelf quantity.
+    // confirmQuote calls prepareQuote again before writing the order.
+    const counts = await prisma.$queryRaw<Array<{id:string;stockRemaining:number|null}>>(Prisma.sql`
+      SELECT id, "stockRemaining" FROM "Product"
+      WHERE "vendorId" = ${first.vendorId} AND id IN (${Prisma.join(basket.map(item => item.productId))})
+    `);
+    const counted = new Map(counts.map(row => [row.id,row.stockRemaining]));
+    if (basket.some(item => counted.get(item.productId) == null)) {
+      throw new CommerceError("FreshStop has not confirmed the stock count for an item. Review your basket.");
+    }
+    if (basket.some(item => (counted.get(item.productId) ?? 0) < item.quantity)) {
+      throw new CommerceError("FreshStop no longer has the requested quantity. Review your basket.");
+    }
+  }
   const items = selected.map(i => ({ productId: i.productId, quantity: i.quantity, name: i.product.name, unitCents: i.product.priceCents }));
   // Carried on the quote so confirmation and checkout act on the same facts the
   // customer was shown, rather than re-reading a row that may have changed.
@@ -134,9 +164,11 @@ export async function prepareQuote(userId: string, input: unknown, destination?:
     catch { throw new CommerceError("Delivery isn't available yet. Choose collection, or try again later."); }
     const route = await roadRoute(pickup,destination);
     const deliveryCents = transportFare(route,"go","DELIVERY");
-    return {id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode,items,totalCents:totalCents+deliveryCents};
+    verifyCheckoutSpend(spendLimit,totalCents,totalCents+deliveryCents);
+    return {spendLimit,id:randomUUID(),userId,expiresAt:Date.now()+600000,vendorId:first.vendorId,merchant:first.merchant,proposalOnly,servedHot,indicativePricing,type:commerceType(first.category)!,fulfillment:"delivery",pickup,dropoff:destination,route,deliveryCents,testMode,items,totalCents:totalCents+deliveryCents};
   }
-  return { id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
+  verifyCheckoutSpend(spendLimit,totalCents,totalCents);
+  return { spendLimit, id: randomUUID(), userId, expiresAt: Date.now() + 10 * 60 * 1000, vendorId: first.vendorId, merchant: first.merchant, proposalOnly, servedHot, indicativePricing, type: commerceType(first.category)!, fulfillment: "collection", testMode: paymentMode() !== "live", items, totalCents };
 }
 function quoteKey() {
   const key = process.env.NOAH_QUOTE_SECRET;
@@ -160,6 +192,7 @@ export function verifyQuote(token: unknown, userId: string): CommerceQuote {
   return quote;
 }
 export async function confirmQuote(quote: CommerceQuote) {
+  verifyCheckoutSpend(quote.spendLimit,quote.items.reduce((sum,line)=>sum+line.unitCents*line.quantity,0),quote.totalCents);
   const id = "noah_" + quote.id;
   const existing = await prisma.booking.findUnique({ where: { id } });
   if (existing) {

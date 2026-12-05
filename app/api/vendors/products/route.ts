@@ -1,3 +1,4 @@
+import { CASH_FRESHSTOP_VENDOR } from "@/lib/cash-rehearsal";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
@@ -28,20 +29,27 @@ async function save(req: Request, partial: boolean) {
   } catch (e) { return jsonError(getErrorMessage(e, "That product could not be saved. Check the details and try again."), 400); }
   try {
     if (partial) {
-      const current = await prisma.product.findFirst({ where: { id: body.id, vendorId: vendor.id }, select: { priceConfirmed: true } });
+      const current = await prisma.product.findFirst({ where: { id: body.id, vendorId: vendor.id }, select: { name: true, price: true, category: true, priceConfirmed: true, available: true } });
       if (!current) return jsonError("Product not found in your store", 404);
-      // The owner saving a price is the owner confirming it. A pilot proposal's
-      // prices were indicative (lib/proposal-go-live.ts), and an unconfirmed
-      // price is never offered to a paying customer: showing one needs its
-      // price saved first.
-      const confirming = data.price !== undefined;
-      if (data.available === true && !current.priceConfirmed && !confirming && !vendor.proposalOnly) {
-        return jsonError("This product's price was never confirmed. Open Edit, check the price and save it to show the product.", 409);
+      // Saving edits is not confirmation. If a shelf fact changed, hide the
+      // item until the owner checks that exact item and price again.
+      const changedShelf = (data.price !== undefined && data.price !== current.price)
+        || (data.name !== undefined && data.name !== current.name)
+        || (data.category !== undefined && data.category.toLowerCase() !== current.category.toLowerCase());
+      if (vendor.id === CASH_FRESHSTOP_VENDOR && data.available === true && !current.available && !changedShelf) {
+        return jsonError("Record the current quantity in Confirm shelf prices and stock before making this item available.", 409);
       }
-      const result = await prisma.product.updateMany({ where: { id: body.id, vendorId: vendor.id }, data: { ...data, ...(confirming ? { priceConfirmed: true } : {}) } });
-      return result.count ? jsonOk({ updated: result.count }) : jsonError("Product not found in your store", 404);
+      if (data.available === true && !current.priceConfirmed && !changedShelf) {
+        return jsonError("This product is awaiting shelf review. Check its price and stock under Confirm shelf prices and stock.", 409);
+      }
+      const result = await prisma.product.updateMany({
+        where: { id: body.id, vendorId: vendor.id, ...current },
+        data: { ...data, ...(changedShelf ? {priceConfirmed:false,available:false} : {}) },
+      });
+      if(!result.count)return jsonError("This product changed while you were editing. Refresh and review the latest version.",409);
+      return jsonOk({ updated: result.count, requiresShelfReview: changedShelf || !current.priceConfirmed });
     }
-    const product = await prisma.product.create({ data: { vendorId: vendor.id, name: data.name!, price: data.price!, category: data.category!, available: data.available!, description: data.description ?? null, aisle: data.aisle ?? null } });
+    const product = await prisma.product.create({ data: { vendorId: vendor.id, name: data.name!, price: data.price!, category: data.category!, available: false, priceConfirmed: false, description: data.description ?? null, aisle: data.aisle ?? null } });
     return Response.json({ product }, { status: 201 });
   } catch { return jsonError("Could not save product. Please try again.", 500); }
 }

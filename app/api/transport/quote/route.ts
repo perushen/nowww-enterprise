@@ -1,5 +1,5 @@
 import { resolveIdentity } from "@/lib/auth/identity";
-import { fareOptions, prepareTransport, signTransport } from "@/lib/transport";
+import { fareOptions, PassengerRidesPaused, prepareTransport, signTransport } from "@/lib/transport";
 import { jsonError,jsonOk } from "@/lib/api";
 
 import { enforceShared } from "@/lib/rate-limit-store";
@@ -26,6 +26,7 @@ const _post = async (req:Request, _context:unknown, requestId:string) => {
    // "Cannot read properties of null (reading 'pickup')", and a routing or
    // database failure would have answered with its own internals. The reason
    // still reaches the log, with the request id, via the observed() wrapper.
+   if (e instanceof PassengerRidesPaused) return jsonError(e.message,503);
    if (e instanceof ValidationError) return jsonError(e.message,400);
    logEvent("error","transport_quote_failed",{requestId,route:"/api/transport/quote",reason:getErrorReason(e)});
    return jsonError("We could not price that trip. Try again in a moment.",400);

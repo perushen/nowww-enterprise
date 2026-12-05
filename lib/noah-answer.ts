@@ -1,9 +1,10 @@
+import { freshStopTakeaway, buildFreshStopTakeaway } from "@/lib/noah/family-takeaway";
 import { commerceCatalogue, type CommerceProduct } from "@/lib/agent-commerce";
 import { placeQuery, proposeFromCatalogue } from "@/lib/ai/noah";
 import { buildListPlan, buildMealPlan, planSummary, readMealFollowUp, readMealRequest, readShoppingList, type MealPlan } from "@/lib/meal-plans";
 import { productConstraintIssue } from "@/lib/product-evidence";
 import { recipeNames } from "@/lib/recipes";
-import { keywordMatches } from "@/lib/noah-search";
+import { conciergeExactLookupRequested, conciergeShortlist } from "@/lib/noah-search";
 import { parseRideIntent } from "@/lib/ride/intent";
 import { budgetIssue, fitsNoahBudget, MEAT_WORDS, noahConstraintsFromTurns, sameMerchant, withoutConstraintClauses, type NoahConstraints } from "@/lib/noah-constraints";
 import { freshStopListClarification, resolvedShoppingMessage, signatureMealTurn, signaturePlanGreeting } from "@/lib/noah-signature";
@@ -15,6 +16,7 @@ import { matchesNoahResearchRequest, noahResearchProviderState, researchNoah, ty
 import { loadNoahResearchBranches } from "@/lib/noah/branches";
 import { coarseNoahArea } from "@/lib/noah/privacy";
 import { noahArea } from "@/lib/noah-context";
+import { SA_CITIES } from "@/lib/onboarding";
 import { noahAppKnowledge } from "@/lib/noah/knowledge";
 import { noahReviewProse } from "@/lib/noah/review-prose";
 import { getMapboxToken } from "@/lib/mapbox";
@@ -46,7 +48,13 @@ export const LIVE_INFO_NOTE = "A current source is needed to verify that informa
 const GENERAL_QUESTION = /^(what|what's|whats|how|why|who|when|tell me|explain|can you tell|do you know)\b|\b(recipe|joke|meaning of|history of)\b/i;
 const LIVE_QUESTION = /\b(weather|forecast|rain|news|traffic|load ?shedding|exchange rate|score|results?)\b/i;
 /** Asked how to cook something: answered with the dishes Noah can plan, not "I couldn't find a product". */
+const RIDE_DECLINED = /\b(?:no\s+(?:need for (?:a |the )?)?|skip\s+(?:(?:the|my|a)\s+)?|(?:don't|do not)\s+(?:book|plan|include)\s+(?:(?:a|the|my)\s+)?)(?:ride|taxi|cab)\b(?=\s*(?:[,.;!?]|$)|\s+(?:please|thanks|this time|for now)\b)/i;
 const RECIPE_QUESTION = /\b(recipes?|how (?:do|to|can|would|should) (?:i |we |you )?(?:make|cook|prepare|bake))\b/i;
+// Only remove recognized town qualifiers from list parsing. An arbitrary
+// "in ..." phrase might be a real product variant (e.g. pineapple in juice).
+const LIST_TOWN_CLAUSE = new RegExp(
+  `\\s+(?:in|near|around)\\s+(${SA_CITIES.join("|")})(?=\\s*(?:[,;.!?]|$)|\\s+(?:please|thanks|thank you|today|tonight|now|asap)\\b)`, "gi",
+);
 
 async function catalogueAnswer(input: {
   message: string;
@@ -67,8 +75,13 @@ async function catalogueAnswer(input: {
   const context = [...history, message].join(" ");
   const constraints = profileConstraintDefaults(input.profile, noahConstraintsFromTurns([...history, message]));
   const actions = [];
-  const signature = signatureMealTurn(message, history);
-  const medicineQuestion = freshStopListClarification(message, history);
+  const follow=readMealFollowUp(message,history), direct=readMealRequest(message);
+  const christmas=follow?.occasion==="Christmas lunch"?follow:direct?.occasion==="Christmas lunch"?direct:undefined;
+  const takeawayStore = !constraints.merchant || /^fresh\s*stop(?: umkomaas)?$/i.test(constraints.merchant.name);
+  const takeawayArea = !area || /^umkomaas$/i.test(area);
+  const takeaway = christmas || !takeawayStore || !takeawayArea ? null : freshStopTakeaway(message, history);
+  const signature = christmas || takeaway ? null : signatureMealTurn(message, history);
+  const medicineQuestion = takeaway ? null : freshStopListClarification(message, history);
   if (signature?.needsClarification || medicineQuestion) return {
     reply: (medicineQuestion ?? signature!.reply) + (input.profile?.enabled && input.profile.answers.household && /how many|people|serving/i.test(signature?.reply ?? "") ? ` Your usual household is ${input.profile.answers.household}; shall we use that today?` : ""),
     products: [], actions: [], agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
@@ -77,12 +90,26 @@ async function catalogueAnswer(input: {
   // Without the model, the sentence is still split into places where it cleanly
   // can be, and anything still carrying a time is dropped rather than put in an
   // address box.
-  const rideGuess = parseRideIntent(message);
-  if (/ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", pickupQuery: placeQuery(rideGuess?.pickup), destinationQuery: placeQuery(rideGuess?.destination), createBooking: false });
+  // Declining transport must not suppress the separate shopping draft.
+  const rideDeclined = RIDE_DECLINED.test(message);
+  const rideGuess = rideDeclined ? null : parseRideIntent(message);
+  if (!rideDeclined && /ride|taxi|airport|lift/i.test(message)) actions.push({ type: "RIDE", title: "Plan your ride", notes: "Set pickup and destination to explore your route.", pickupQuery: placeQuery(rideGuess?.pickup), destinationQuery: placeQuery(rideGuess?.destination), createBooking: false });
   if (/parcel|courier|deliver a package/i.test(message)) actions.push({ type: "DELIVERY", title: "Plan a parcel delivery", notes: "Parcel pricing and dispatch need to be arranged separately.", createBooking: false });
   try {
-    const sourceCatalogue = await commerceCatalogue();
-    const route = process.env.NOWWW_PILOT_MERCHANT_SCOPE === "all" ? { catalogue: sourceCatalogue, notes: [] }
+    const freshStopAlias=constraints.merchant&&/^fresh\s*stop(?: umkomaas)?$/i.test(constraints.merchant.name);
+    const pilotScope=Boolean(christmas&&(!constraints.merchant||freshStopAlias));
+    const sourceCatalogue = await commerceCatalogue({countedStock:Boolean(christmas || takeaway)});
+    if (takeaway) {
+      const plan = buildFreshStopTakeaway(takeaway, sourceCatalogue, constraints);
+      const reply = plan.constraintIssue ?? (plan.missing.length
+        ? "I’ve kept your FreshStop takeaway brief, but I don’t have a verified full chicken combo to put in the basket. I haven’t replaced it."
+        : "Here’s your FreshStop takeaway brief. The main is separate from optional extras. Review the total including delivery before ordering.");
+      return {reply,plan,products:[],actions,agent:"Noah",bookingId:null,bookingIds:[],bookings:[],
+        model:"freshstop-family-brief",needsClarification:Boolean(plan.constraintIssue),catalogueAvailable:true};
+    }
+    const route = pilotScope
+      ? {catalogue:sourceCatalogue.filter(p=>p.vendorId==="vendor_freshstop_umkomaas"),notes:["This brief is scoped to FreshStop Umkomaas. Noah does not substitute another outlet or confirm a holiday delivery slot."]}
+      : process.env.NOWWW_PILOT_MERCHANT_SCOPE === "all" ? { catalogue: sourceCatalogue, notes: [] }
       : routedCatalogue(resolvedShoppingMessage(message, history), history, sourceCatalogue, signature ? "cook" : undefined);
     const catalogue = route.catalogue;
 
@@ -91,11 +118,15 @@ async function catalogueAnswer(input: {
     // not left to a model: the quantities, the halaal rule and every product
     // are then the same every time, and checked by tests.
     // "Actually make it for 10" changes the meal just asked about.
-    const meal = signature?.request ?? readMealRequest(message) ?? readMealFollowUp(message, history);
+    const meal = christmas ?? signature?.request ?? direct ?? follow;
     if (meal) {
-      meal.constraints = constraints;
+      // The exact outlet ID was already applied. Display the name in the
+      // brief without filtering out existing proposal rows labelled "FreshStop".
+      meal.constraints = pilotScope ? {...constraints,merchant:undefined} : constraints;
+      if(christmas&&!meal.area&&pilotScope)meal.area="Umkomaas";
       meal.options.halaal = meal.options.halaal || constraints.dietary?.halal === true;
       const plan = buildMealPlan(meal, catalogue);
+      if(pilotScope&&plan.brief)plan.brief.merchant="FreshStop Umkomaas";
       plan.notes.push(...route.notes);
       const saved = input.profile?.enabled ? input.profile.answers : {};
       if (saved?.budget && !noahConstraintsFromTurns([...history, message]).budget) plan.notes.push(`Using your saved maximum basket budget of R${saved.budget}. Delivery fees may be extra; change your budget anytime.`);
@@ -104,6 +135,7 @@ async function catalogueAnswer(input: {
       const greeting = saved?.tone === "direct" ? "" : saved?.tone === "warm" ? "Let's make a lovely meal. " : signature ? signaturePlanGreeting(meal, plan.stores.length > 0 && !plan.missing.some(item => !item.optional)) : meal.wantsMethod ? "Here's how to make it, and what you'll need. " : "";
       if (plan.constraintIssue) return {
         reply: plan.constraintIssue,
+        ...(christmas && plan.brief ? {plan} : {}),
         ...(plan.method ? { knowledge: plan.method, knowledgeNote: KNOWLEDGE_NOTE } : {}),
         products: [], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [],
         model: "meal-plan", needsClarification: true, catalogueAvailable: true,
@@ -119,7 +151,8 @@ async function catalogueAnswer(input: {
     // A shopping list -- "2L milk, a dozen eggs, bread and 1kg mince" -- is
     // matched line by line, so each thing asked for is either found or named
     // as missing, rather than the whole sentence scored against every product.
-    const list = readShoppingList(withoutConstraintClauses(resolvedShoppingMessage(message, history)));
+    const exactLookup = conciergeExactLookupRequested(message);
+    const list = exactLookup ? null : readShoppingList(withoutConstraintClauses(resolvedShoppingMessage(message, history)).replace(LIST_TOWN_CLAUSE, ""));
     if (list) {
       const plan = buildListPlan(list, catalogue, constraints);
       plan.notes.push(...route.notes);
@@ -145,8 +178,8 @@ async function catalogueAnswer(input: {
     // rows. Anything less than a usable answer falls through to keyword search
     // below rather than showing the customer an apology.
     // Stored requirements also constrain model suggestions. Private profile data is never sent to the model.
-    const reasoningCatalogue = constraints.invalidBudget ? [] : catalogue.filter(product => !productConstraintIssue(product, constraints) && (!constraints.budget || fitsNoahBudget(product.priceCents, constraints.budget)));
-    const reasoned = await proposeFromCatalogue(message, history, reasoningCatalogue, area,{capabilities:capabilitiesFor(input,true),task,signal:input.signal});
+    const reasoningCatalogue = constraints.invalidBudget ? [] : catalogue.filter(product => product.priceConfirmed && !product.proposalOnly && !productConstraintIssue(product, constraints) && (!constraints.budget || fitsNoahBudget(product.priceCents, constraints.budget)));
+    const reasoned = exactLookup ? null : await proposeFromCatalogue(message, history, reasoningCatalogue, area,{capabilities:capabilitiesFor(input,true),task,signal:input.signal});
     // A knowledge answer with no products is still an answer: a recipe, a
     // plan or a joke must not fall through to keyword search and come back as
     // "I couldn't find a matching product".
@@ -155,7 +188,7 @@ async function catalogueAnswer(input: {
       // decides what a suggestion is allowed to be. createBooking is set here,
       // never read from the model, because nothing Noah says may create a trip
       // or an order — the customer confirms those through the real quote flow.
-      const reasonedActions = reasoned.services.map((service) => ({
+      const reasonedActions = reasoned.services.filter(service => !rideDeclined || service.type !== "RIDE").map((service) => ({
         type: service.type,
         title: service.type==="RIDE"?"Plan your ride":"Plan a parcel delivery",
         notes: "Review the route and server-calculated fare before confirming. This option has not created a booking.",
@@ -205,21 +238,18 @@ async function catalogueAnswer(input: {
 
     // A ride or a parcel is searched for on its own words: after "bobotie for
     // 6", "a ride to the airport" was answered with mince and chutney.
-    const searched = actions.length ? message : context;
-    // Whole words: "weather" contains "eat", and was answered with groceries.
-    const food = /\b(dinner|meals?|food|groceries|grocery|eat|eating|vegetables?|braai|hungry|starving|lunch|breakfast)\b/i.test(searched);
+    const searched = actions.length || exactLookup ? message : context;
     const pool = constraints.merchant ? catalogue.filter(product =>
       (constraints.merchant!.scope === "meat" && !MEAT_WORDS.test(product.name)) ||
       sameMerchant(product.merchant, constraints.merchant!.name)) : catalogue;
-    let matches = keywordMatches(searched, pool);
-    let alternative = false;
-    if (!matches.length && food) { matches = pool.filter(p => /groc|food/i.test(p.category)); alternative = true; }
+    const shortlist = conciergeShortlist(withoutConstraintClauses(searched).replace(LIST_TOWN_CLAUSE, ""), pool);
+    const matches = shortlist.matches;
     const constrained = /allerg|gluten.free|vegan|vegetarian|halal|kosher|nut.free/i.test(context) || Boolean(constraints.dietary);
     const products = constraints.invalidBudget ? [] : matches.filter(p => !productConstraintIssue(p, constraints) &&
       (!constrained || Boolean(constraints.dietary)) &&
       (!constraints.budget || fitsNoahBudget(p.priceCents, constraints.budget))).slice(0,6);
     let reply = products.length
-      ? (alternative ? "I don’t have an exact match, but these grocery options are listed." : "I found these catalogue options.") + (channel === "whatsapp"
+      ? (shortlist.related ? "These are related catalogue options, not exact matches. Choose one only if it suits you." : "I found these catalogue matches.") + (channel === "whatsapp"
         ? " Open the link to choose quantities, pick delivery or collection, and see the total before you pay."
         : " Add items to your basket, adjust quantities, then review the total. This checkout is for delivery or collection; check collection arrangements with the merchant.")
       : constrained ? "I couldn’t find matching products with current evidence for these dietary requirements. I haven’t certified or substituted an alternative."
@@ -263,7 +293,8 @@ const emptyAnswer=(reply:string,model:string,needsClarification=false)=>({reply,
 
 export async function answerFromCatalogue(input:NoahInput,dependencies:NoahAnswerDependencies={}):Promise<NoahAnswer> {
  const history=currentTaskHistory(input.history,input.message);
- const inlineArea=noahArea(input.message)??(/\b(?:in|near|around)\s+([\p{L}][\p{L} '\-]{1,79})[?.!]*$/iu.exec(input.message)?.[1]);
+ const knownTown=[...input.message.matchAll(LIST_TOWN_CLAUSE)].at(-1)?.[1];
+ const inlineArea=noahArea(input.message)??knownTown??(/\b(?:in|near|around)\s+([\p{L}][\p{L} '\-]{1,79})[?.!]*$/iu.exec(input.message)?.[1]);
  const previousResearch=history.length?matchesNoahResearchRequest(history.at(-1)!):null;
  // A bare town answers a preceding research location question only. It never
  // becomes a destination or a transaction instruction.

@@ -75,6 +75,7 @@ jobs:
           npm run verify:onboarding:browser
           npm run verify:storefront:browser
           npm run verify:pilot:browser
+          node scripts/verify-linked-freshstop-browser.mjs
 
       - name: Admin approval note and pickup summary in Chromium
         run: node scripts/verify-admin-approval-note-browser.mjs
@@ -106,6 +107,14 @@ jobs:
         with:
           name: pilot-browser-evidence
           path: coverage/pilot-browser/
+          if-no-files-found: ignore
+
+      - name: Retain scoped FreshStop linked browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linked-freshstop-browser-evidence
+          path: coverage/linked-freshstop-browser/
           if-no-files-found: ignore
 
       - name: Retain synthetic native ride evidence

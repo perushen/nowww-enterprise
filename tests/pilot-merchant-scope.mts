@@ -119,10 +119,20 @@ test("visible proposal merchants still cannot create orders", async () => {
   await assert.rejects(commerce.confirmQuote(quote), /pilot store/);
 });
 test("web and WhatsApp Noah answers use the same two-merchant catalogue", async () => {
-  for (const channel of ["web", "whatsapp"] as const) {
-    const answer = await answerFromCatalogue({ message: "groceries", history: [], channel });
-    assert.ok(answer.products.length > 0, channel);
-    assert.ok(answer.products.every(product => PILOT_MERCHANT_IDS.some(id => id === product.vendorId)), channel);
+  // Proposal merchants are visible in browse but cannot supply checkout picks.
+  const previous = merchants.map(merchant => merchant.proposalOnly);
+  try {
+    for (const channel of ["web", "whatsapp"] as const) {
+      const answer = await answerFromCatalogue({ message: "groceries", history: [], channel });
+      assert.equal(answer.products.length, 0, channel);
+    }
+    merchants.forEach(merchant => { merchant.proposalOnly = false; });
+    for (const channel of ["web", "whatsapp"] as const) {
+      const answer = await answerFromCatalogue({ message: "groceries", history: [], channel });
+      assert.deepEqual(answer.products.map(product => product.vendorId), [...PILOT_MERCHANT_IDS], channel);
+    }
+  } finally {
+    merchants.forEach((merchant, index) => { merchant.proposalOnly = previous[index]; });
   }
 });
 test("explicit all opt-out restores broad discovery without changing approvals", async () => {

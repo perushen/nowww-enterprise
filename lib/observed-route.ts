@@ -39,16 +39,17 @@ import { getErrorReason, logEvent, newRequestId } from "@/lib/observability";
 type Handler<C> = (req: Request, context: C, requestId: string) => Promise<Response> | Response;
 
 /**
- * The context is optional on the way out. Next always supplies one, but a route
- * with no dynamic segment never reads it, and the suite calls these handlers
- * directly with a request alone. Requiring it would have meant editing
- * nineteen call sites in tests to pass a value none of them use.
+ * Next validates the exported route signature during production builds.
+ * Preserve a required context for handlers that read dynamic route params;
+ * stateless handlers may still be called directly without a context.
  */
+type ContextArgs<C> = undefined extends C ? [context?: C] : [context: C];
+
 export function observed<C = unknown>(
   route: string,
   handler: Handler<C>,
-): (req: Request, context?: C) => Promise<Response> {
-  return async (req: Request, context?: C): Promise<Response> => {
+): (req: Request, ...args: ContextArgs<C>) => Promise<Response> {
+  return async (req: Request, ...[context]: ContextArgs<C>): Promise<Response> => {
     const requestId = newRequestId(req.headers.get("x-request-id"));
     const started = Date.now();
     const method = req.method;

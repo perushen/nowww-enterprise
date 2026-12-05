@@ -166,7 +166,7 @@ test("Umkomaas curry for 33 keeps its serving count on a rice follow-up and choo
   assert.equal(requirement(plan, "Rice")?.productId, payable.id);
   assert.equal(requirement(plan, "Rice")?.need, "2,6 kg");
   assert.equal(requirement(plan, "Rice")?.quantity, 2);
-  assert.equal(requirement(plan, "Rice")?.indicative, undefined);
+  assert.equal(requirement(plan, "Rice")?.indicative, false);
 
   const indicative = buildMealPlan(revised, [...matching, unconfirmed, short]);
   assert.equal(requirement(indicative, "Rice")?.indicative, true);

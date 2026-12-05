@@ -1,3 +1,4 @@
+import { LIVE_CASH_PROVIDER } from "@/lib/cash-live/policy";
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { requireAdminApi, getAdminSession } from "@/lib/auth/admin";
@@ -74,6 +75,7 @@ export async function GET(req: Request) {
           paymentEvents: { select: { id: true, status: true, amountCents: true, currency: true } },
           ledgerEntries: { select: { amountCents: true, entryType: true } },
           orderLines: { select: { lineTotalCents: true } },
+          events: {where:{event:"LIVE_CASH_COLLECTED"},select:{metadata:true},take:2},
         },
       }),
       prisma.booking.findMany({
@@ -81,8 +83,9 @@ export async function GET(req: Request) {
         orderBy: { createdAt: "desc" },
         take: 100,
         select: {
-          id: true, total: true, createdAt: true,
+          id: true, total: true, totalCents:true, paymentProvider:true, createdAt: true,
           paymentEvents: { select: { type: true, status: true } },
+          events: {where:{event:"LIVE_CASH_REFUND_RECORDED"},select:{metadata:true},take:2},
         },
       }),
       prisma.paymentEvent.findMany({
@@ -144,12 +147,28 @@ export async function GET(req: Request) {
 
     // Paid, but nothing durable says why. Demo settlements and rows that predate
     // event recording land here; so would a payment applied by hand.
+    // Physical cash has its own append-only audit evidence. Suppress
+    // provider-only requirements only if this exact amount has one sound receipt.
+    const cashBacked = (b: (typeof paidBookings)[number]) => {
+      if (b.paymentProvider !== LIVE_CASH_PROVIDER || b.events.length !== 1) return false;
+      const obj = (v: unknown) => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string,unknown> : {};
+      const event=obj(b.events[0].metadata), allocation=obj(event.allocation);
+      if(event.payoutExcluded!==true||event.custody!=="WITH_GENERAL"||event.bookingId!==b.id||
+         !Number.isSafeInteger(b.totalCents)||event.amountCents!==b.totalCents||!Array.isArray(allocation.signed)||
+         allocation.signed.length!==4)return false;
+      const entries=allocation.signed.map(obj);
+      const names=entries.map(e=>e.account).sort().join(",");
+      return names==="CUSTOMER,DRIVER,MERCHANT,PLATFORM" && entries.every(e=>
+        typeof e.amountCents==="number"&&Number.isSafeInteger(e.amountCents)&&
+        (e.account==="CUSTOMER"?e.amountCents===b.totalCents:e.amountCents<=0)) &&
+        entries.reduce((n,e)=>n+Number(e.amountCents),0)===0;
+    };
     const unbackedPayments = paidBookings
-      .filter((b) => !b.paymentEvents.some((e) => e.status === "PROCESSED"))
+      .filter((b) => b.paymentProvider === LIVE_CASH_PROVIDER ? !cashBacked(b) : !b.paymentEvents.some((e) => e.status === "PROCESSED"))
       .map((b) => ({
         bookingId: b.id, total: b.total, currency: b.currency, type: b.type,
         provider: b.paymentProvider, createdAt: b.createdAt,
-        reason: b.paymentEvents.length
+        reason: b.paymentProvider === LIVE_CASH_PROVIDER ? "Cash collection evidence is missing or unbalanced" : b.paymentEvents.length
           ? "Provider events exist but none settled this order"
           : "No provider event recorded for a paid order",
       }));
@@ -181,7 +200,7 @@ export async function GET(req: Request) {
 
     // Money arrived but nothing accounts for where it goes.
     const missingLedger = paidBookings
-      .filter((b) => b.ledgerEntries.length === 0)
+      .filter((b) => b.ledgerEntries.length === 0 && !cashBacked(b))
       .map((b) => ({
         bookingId: b.id, total: b.total, currency: b.currency, createdAt: b.createdAt,
         reason: "Paid order has no ledger entries",
@@ -226,7 +245,12 @@ export async function GET(req: Request) {
       .map((b) => ({ ...b, reason: "Order lines total more than the order itself" }));
 
     const unbackedRefunds = refundedBookings
-      .filter((b) => !b.paymentEvents.some((e) => e.type.includes("refund") && e.status === "PROCESSED"))
+      .filter((b) => {
+        if(b.paymentProvider!==LIVE_CASH_PROVIDER)return !b.paymentEvents.some(e=>e.type.includes("refund")&&e.status==="PROCESSED");
+        const v=b.events[0]?.metadata;
+        return b.events.length!==1||!v||typeof v!=="object"||Array.isArray(v)||
+          v.physicalRefundConfirmed!==true||v.amountCents!==b.totalCents||v.payoutExcluded!==true;
+      })
       .map((b) => ({
         bookingId: b.id, total: b.total, createdAt: b.createdAt,
         reason: "Order is refunded with no completed refund event",
