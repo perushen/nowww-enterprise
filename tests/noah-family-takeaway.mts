@@ -49,3 +49,28 @@ test("over-budget and unknown group size cannot produce an add-to-basket plan",(
   assert.ok(missing.constraintIssue);
   assert.equal(missing.stores.length,0);
 });
+
+test("labelled extras fit alongside the main, not merely under the budget individually",()=>{
+  const turns=[ask,"Budget R129 delivered","Add a few burgers"];
+  const plan=buildFreshStopTakeaway(freshStopTakeaway(turns.at(-1)!,turns.slice(0,-1))!,
+    [main,drink,burger],noahConstraintsFromTurns(turns));
+  assert.deepEqual(plan.takeaway?.drinkChoices.map(p=>p.id),["drink"]);
+  assert.deepEqual(plan.takeaway?.burgerChoices,[]);
+  assert.equal(plan.stores[0].subtotalCents,9999);
+  assert.match(plan.notes.join(" "),/final checkout quote/);
+});
+
+test("keeps exact cent boundaries and suppresses orphan extras when the main is unavailable",()=>{
+  const turns=[ask,"Budget R128.98 delivered"];
+  const brief=freshStopTakeaway(turns[1],turns.slice(0,1))!;
+  const plan=buildFreshStopTakeaway(brief,[main,drink],noahConstraintsFromTurns(turns));
+  assert.deepEqual(plan.takeaway?.drinkChoices,[]);
+  const atBoundary=buildFreshStopTakeaway(brief,[main,drink],noahConstraintsFromTurns([ask,"Budget R128.99 delivered"]));
+  assert.deepEqual(atBoundary.takeaway?.drinkChoices.map(p=>p.id),["drink"]);
+  const strictBoundary=buildFreshStopTakeaway(brief,[main,drink],noahConstraintsFromTurns(["Under R128.99 delivered"]));
+  assert.deepEqual(strictBoundary.takeaway?.drinkChoices,[]);
+  const noMain=buildFreshStopTakeaway(brief,[{...main,stockRemaining:0},drink],noahConstraintsFromTurns([ask]));
+  assert.deepEqual(noMain.takeaway?.drinkChoices,[]);
+  assert.deepEqual(noMain.stores,[]);
+  assert.equal(noMain.missing[0].optional,false);
+});

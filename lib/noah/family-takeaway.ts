@@ -1,6 +1,6 @@
 import type { CommerceProduct } from "@/lib/agent-commerce";
 import type { MealPlan } from "@/lib/meal-plans";
-import { budgetIssue, type NoahConstraints } from "@/lib/noah-constraints";
+import { budgetIssue, fitsNoahBudget, type NoahConstraints } from "@/lib/noah-constraints";
 import { conciergeShortlist } from "@/lib/noah-search";
 import { productConstraintIssue } from "@/lib/product-evidence";
 
@@ -53,8 +53,13 @@ export function buildFreshStopTakeaway(brief: TakeawayBrief, catalogue: Commerce
   const main = eligible.find(mainMatch);
   const issue = !brief.people ? "How many people are you planning for? Enter 1 to 12 for this takeaway brief." : budgetIssue(main?.priceCents ?? 0,constraints) ?? undefined;
   const option = (p:CommerceProduct) => ({ id:p.id, name:p.name, unitCents:p.priceCents });
-  const drinkChoices = brief.drinks ? conciergeShortlist("cold drinks",eligible).matches.slice(0,4).map(option) : [];
-  const burgerChoices = brief.burgers ? eligible.filter(p=>p.servedHot && /\bburgers?\b/i.test(p.name)).slice(0,4).map(option) : [];
+  // A suggested extra must fit alongside the main, not merely on its own.
+  // This is only a subtotal ceiling: delivery and combined extras are not quoted here.
+  const budget = constraints.budget;
+  const extras = !main || issue ? [] : eligible.filter(p => p.id !== main.id &&
+    (!budget || fitsNoahBudget(main.priceCents + p.priceCents, budget)));
+  const drinkChoices = brief.drinks ? conciergeShortlist("cold drinks",extras).matches.slice(0,4).map(option) : [];
+  const burgerChoices = brief.burgers ? extras.filter(p=>p.servedHot && /\bburgers?\b/i.test(p.name)).slice(0,4).map(option) : [];
   return {
     kind:"list", title:"FreshStop family takeaway", people:brief.people ?? 0, constraints, constraintIssue:issue,
     takeaway:{ ...brief, budgetCents:constraints.budget?.maximumCents, drinkChoices, burgerChoices },
