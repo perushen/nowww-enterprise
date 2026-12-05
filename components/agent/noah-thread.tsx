@@ -9,6 +9,7 @@ import { ControlRoomEntry } from "@/components/control-room/control-room-entry";
 import { MealPlanView } from "@/components/agent/meal-plan";
 import { LocateError, locateDevice, locateMessage } from "@/lib/geolocate";
 import { actionHref } from "@/lib/noah-links";
+import { noahConstraintsFromTurns } from "@/lib/noah-constraints";
 import type { SafetyResponse } from "@/lib/safety";
 import type { NoahMessage } from "@/components/agent/use-noah";
 import { NoahResearchCards, NoahTaskSummary } from "./noah-response-cards";
@@ -109,6 +110,7 @@ export function NoahThread({
   onRetry,
   onReviseMeal,
   separateBriefIndex = -1,
+  allowStandaloneCashDraft = false,
 }: {
   messages: NoahMessage[];
   loading: boolean;
@@ -118,7 +120,11 @@ export function NoahThread({
   onRetry: () => void;
   onReviseMeal?: (message: string) => void;
   separateBriefIndex?: number;
+  allowStandaloneCashDraft?: boolean;
 }) {
+  const constraints = allowStandaloneCashDraft ? noahConstraintsFromTurns(messages.filter(message => message.role === "user").map(message => message.content)) : {};
+  const cashDraftAllowed = allowStandaloneCashDraft && !loading && !constraints.budget && !constraints.invalidBudget &&
+    !messages.some(message => message.plan || message.taskState || message.safety);
   return (
     <div className={styles.thread}>
       {messages.map((message, index) => (
@@ -162,7 +168,7 @@ export function NoahThread({
         </div>
       ))}
       {messages.some(message => message.role === "agent" && /\b(?:optional memory|saved preference|memory controls)\b/i.test(message.content)) && <NoahMemoryControls />}
-      <CommerceBasket products={messages.flatMap((m) => m.products || [])} />
+      <CommerceBasket products={messages.flatMap((m) => m.products || [])} allowCashDraft={cashDraftAllowed} />
       {loading && (
         <div className="noah-thinking" role="status" aria-live="polite">
           <span className="noah-thinking-dot" aria-hidden />

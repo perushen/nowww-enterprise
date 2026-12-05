@@ -32,6 +32,7 @@ const money = (cents: number) => formatZar(cents / 100);
 
 function ReviewRequest() {
   const search = useSearchParams();
+  const fromNoahCash = search.get("from") === "noah-cash";
   const cart = useSession((s) => s.cart);
   const userId = useSession((s) => s.userId);
   const savedBudget = useSession((s) => s.cartSpendLimit);
@@ -165,6 +166,7 @@ function ReviewRequest() {
         <Link className="text-link" href="/explore"><ArrowLeft size={15} /> Back to exploring</Link>
         <h1>A moment to make it yours.</h1>
         <p>{fresh?.quote.proposalOnly ? "Review this pilot catalogue as a demonstration. It cannot create a live order." : "Review your items and delivery details before anything is placed."}</p>
+        {fromNoahCash && cart.length > 0 && cashAvailable && <p role="status">Noah’s basket is ready to review. Choose your delivery address and request a fresh cash quote below. Nothing has been ordered.</p>}
         <div className="review-steps"><span>01 Choose</span><strong>02 Review</strong>{fresh?.quote.proposalOnly ? <span>{PILOT_PROPOSAL}</span> : <><span>03 Approve</span><span>04 Track</span></>}</div>
       </div>
 

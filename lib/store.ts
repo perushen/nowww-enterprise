@@ -124,7 +124,14 @@ export const useSession = create<SessionState>()(
     (set, get) => ({
       ...empty,
       role: "",
-      setProfile: (p) => set(s=> p.userId !== undefined && s.userId && p.userId !== s.userId ? { ...p, cartSpendLimit:null } : p),
+      setProfile: (p) => set(s => {
+        if (p.userId === undefined || !s.userId || p.userId === s.userId) return p;
+        // A priced plan belongs to the account that reviewed its cap. Never
+        // let an account switch keep the lines while silently removing the cap.
+        return s.cartSpendLimit
+          ? { ...p, cart: [], cartSpendLimit: null, cartNotice: "" }
+          : { ...p, cartSpendLimit: null };
+      }),
       setLastPrompt: (lastPrompt) => set({ lastPrompt }),
       setSavedPlace: (kind, place) =>
         set(kind === "home" ? { homePlace: place } : { workPlace: place }),
