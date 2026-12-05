@@ -1,0 +1,60 @@
+name: Noah cash draft browser evidence
+
+on:
+  pull_request:
+    branches: [qa/web-freshstop-handoff-2026-12-04]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noah-cash-draft-evidence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  fixture-browser:
+    if: >-
+      github.repository == 'perushen/nowww-enterprise' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'qa/noah-cash-draft'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:36867
+      SMOKE_BASE_URL: http://127.0.0.1:36867
+      DATABASE_URL: postgresql://fixture:fixture@127.0.0.1:59999/closed
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Install exact dependencies and run local contracts
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+          npm ci
+          npm --prefix mobile ci
+          npm run typecheck
+          node --import tsx --test tests/noah-cash-draft.mts
+      - name: Verify a synthetic cash draft does not place an order
+        run: |
+          set -euo pipefail
+          (cd mobile && npx --no-install playwright-core install --with-deps chromium)
+          node node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 36867 > "$RUNNER_TEMP/noah-fixture-next.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for wait in $(seq 1 40); do
+            curl -sS --max-time 2 -o /dev/null http://127.0.0.1:36867/health 2>/dev/null && break
+            sleep 1
+          done
+          curl -fsS --max-time 45 -o /dev/null http://127.0.0.1:36867/agent
+          curl -fsS --max-time 45 -o /dev/null http://127.0.0.1:36867/order
+          node scripts/verify-noah-cash-draft-browser.mjs
