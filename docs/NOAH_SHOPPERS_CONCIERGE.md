@@ -170,3 +170,11 @@ When several eligible whole-combo listings qualify, the lead pick is the lowest-
 Scope: QA web takeaway slice. No image ranking, live Vertex call, change to checkout permissions, or automatic order.
 
 Local verification: eight family-plan tests and two rendering tests passed. The real meal-plan component was rendered with disposable fixture data and tested in Chromium at 320, 390, and 1440 px. Enter opened the explanation, Space closed it, the tight-budget burger reason was visible, and an uncounted main showed no explanation or add-to-basket control. This was not a full hosted checkout or handset test.
+
+### 5 December: opt-in reference-photo rehearsal
+
+The [embedded clip’s reference step at 0:48–1:24](https://www.youtube.com/watch?v=LwHPYyw7u6U&t=48s) uses an image to refine a request without replacing the brief. The offline rehearsal starts from confirmed observable packaging cues (pack form and label colour) and a current, pre-ranked text shortlist. It may promote a matching reviewed listing for discovery only; no additional item can enter the results. Exact lookups preserve text order. Removed, denied, malformed, out-of-scope or oversize input falls back to eligible text results. Unknown stock, unconfirmed price, wrong outlet, unapproved product and over-budget results remain excluded.
+
+Only enumerated cues are accepted. No image bytes or URLs, product identity inference, allergen claim, new checkout capability, or provider call. These are hand-authored fixture cues, not an evaluation of a vision model. Before connecting to the UI, add consent and expiry, clear-on-removal controls, then compare photo and text-only paths on approved actual images. The private staging preview remains text only.
+
+Run `node --import tsx --test tests/noah-photo-cue-rehearsal.mts`. All seven offline cases and targeted TypeScript check passed. No checkout, network request or deployment was made.
