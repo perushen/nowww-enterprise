@@ -29,36 +29,54 @@ test("malformed, unknown and foreign links fall back without exposing or fetchin
   }
 });
 
-test("Android association fails closed until a complete SHA256 certificate fingerprint is supplied", () => {
-  for (const value of [undefined, "", "REPLACE_SHA256", "AA:BB", "Z0:".repeat(31) + "Z0"]) assert.equal(androidAppLinks(value), null);
+const publishedPaths = "/agent,/track/*";
+const first = Array(32).fill("ab").join(":");
+const second = Array(32).fill("cd").join(":");
+
+test("Android association requires a complete certificate, reviewed paths and verified native filters", () => {
+  for (const value of [undefined, "", "REPLACE_SHA256", "AA:BB", "Z0:".repeat(31) + "Z0"]) {
+    assert.equal(androidAppLinks(value, publishedPaths, true), null);
+  }
+  assert.equal(androidAppLinks(first, publishedPaths), null);
+  assert.equal(androidAppLinks(first, "/auth/sign-in,/track/*", true), null);
 });
 
 test("Android association preserves production identity and complete certificate rotation metadata", () => {
-  const first = Array(32).fill("ab").join(":");
-  const second = Array(32).fill("cd").join(":");
-  const association = androidAppLinks(` ${first},${second},${first} `);
+  const association = androidAppLinks(` ${first},${second},${first} `, publishedPaths, true);
   assert.ok(association);
   assert.equal(association[0].target.package_name, "co.za.nowww.app");
   assert.deepEqual(association[0].target.sha256_cert_fingerprints, [first.toUpperCase(), second.toUpperCase()]);
   assert.deepEqual(association[0].relation, ["delegate_permission/common.handle_all_urls"]);
-  assert.equal(androidAppLinks(`${first},invalid`), null);
+  assert.equal(androidAppLinks(`${first},invalid`, publishedPaths, true), null);
 });
 
-test("actual association route returns JSON and stays unconfigured until its public certificate binding exists", async () => {
-  const previous = process.env.ANDROID_APP_LINKS_SHA256_FINGERPRINTS;
+test("actual association route stays a JSON 404 until all release bindings are provided", async () => {
+  const names = [
+    "ANDROID_APP_LINKS_SHA256_FINGERPRINTS",
+    "ANDROID_APP_LINKS_ALLOWED_PATHS",
+    "ANDROID_APP_LINKS_NATIVE_FILTERS_VERIFIED",
+  ] as const;
+  const previous = names.map(name => process.env[name]);
   try {
-    delete process.env.ANDROID_APP_LINKS_SHA256_FINGERPRINTS;
+    for (const name of names) delete process.env[name];
     const absent = GET();
     assert.equal(absent.status, 404);
     assert.equal(absent.headers.get("cache-control"), "no-store");
     assert.ok(absent.headers.get("content-type")?.includes("application/json"));
-    process.env.ANDROID_APP_LINKS_SHA256_FINGERPRINTS = Array(32).fill("ab").join(":");
+    process.env[names[0]] = first;
+    assert.equal(GET().status, 404);
+    process.env[names[1]] = publishedPaths;
+    assert.equal(GET().status, 404);
+    process.env[names[2]] = "true";
     const configured = GET();
     assert.equal(configured.status, 200);
     const body = await configured.json();
     assert.equal(body[0].target.package_name, "co.za.nowww.app");
   } finally {
-    if (previous === undefined) delete process.env.ANDROID_APP_LINKS_SHA256_FINGERPRINTS;
-    else process.env.ANDROID_APP_LINKS_SHA256_FINGERPRINTS = previous;
+    for (const [index, name] of names.entries()) {
+      const old = previous[index];
+      if (old === undefined) delete process.env[name];
+      else process.env[name] = old;
+    }
   }
 });
