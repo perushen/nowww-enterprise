@@ -2,7 +2,7 @@ name: Android Play unsigned AAB evidence
 
 on:
   pull_request:
-    branches: [qa/web-freshstop-handoff-2026-12-04]
+    branches: [qa/web-freshstop-handoff-2026-12-04, release/native-store-preflight]
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
@@ -16,9 +16,12 @@ jobs:
   unsigned-bundle:
     if: >-
       github.repository == 'perushen/nowww-enterprise' &&
-      github.event.pull_request.number == 98 &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.ref == 'release/native-store-preflight'
+      ((github.event.pull_request.number == 98 &&
+        github.event.pull_request.base.ref == 'qa/web-freshstop-handoff-2026-12-04' &&
+        github.event.pull_request.head.ref == 'release/native-store-preflight') ||
+       (github.event.pull_request.base.ref == 'release/native-store-preflight' &&
+        github.event.pull_request.head.ref == 'release/android-split-evidence'))
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -159,6 +162,46 @@ jobs:
           if not alignment:
               raise SystemExit("Bundle does not request 16 KiB APK alignment.")
           PY
+
+      - name: Verify generated Android 36 x86_64 split APKs
+        if: github.event.pull_request.head.ref == 'release/android-split-evidence'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          temp="$(mktemp -d "$RUNNER_TEMP/nowww-static-splits.XXXXXX")"
+          trap 'rm -rf "$temp"' EXIT
+          aab=mobile/android/app/build/outputs/bundle/release/app-release.aab
+          before="$(sha256sum "$aab" | cut -d' ' -f1)"
+          bundletool="$RUNNER_TEMP/bundletool-all-1.18.3.jar"
+          printf '%s  %s\n' a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29 "$bundletool" | sha256sum -c -
+          printf '%s\n' '{"supportedAbis":["x86_64"],"supportedLocales":["en"],"screenDensity":420,"sdkVersion":36}' > "$temp/device.json"
+          openssl rand -hex 24 > "$temp/password"
+          keytool -genkeypair -noprompt -alias nowww-synthetic -keyalg RSA -keysize 2048 -validity 2 \
+            -dname 'CN=NOWWW disposable split evidence' -storetype PKCS12 \
+            -keystore "$temp/synthetic.p12" -storepass:file "$temp/password" \
+            > "$temp/keytool.log" 2>&1
+          keytool -exportcert -alias nowww-synthetic -keystore "$temp/synthetic.p12" \
+            -storepass:file "$temp/password" > "$temp/certificate.der"
+          if ! java -jar "$bundletool" build-apks --bundle="$aab" --output="$temp/selected.apks" \
+            --device-spec="$temp/device.json" --ks="$temp/synthetic.p12" --ks-key-alias=nowww-synthetic \
+            --ks-pass=file:"$temp/password" --key-pass=file:"$temp/password" > "$temp/build.log" 2>&1; then
+            echo '::error::Bundletool could not generate synthetic split APKs; raw diagnostics were not retained.'
+            exit 1
+          fi
+          if ! java -jar "$bundletool" extract-apks --apks="$temp/selected.apks" \
+            --device-spec="$temp/device.json" --output-dir="$temp/splits" > "$temp/extract.log" 2>&1; then
+            echo '::error::Bundletool could not extract the selected split set.'
+            exit 1
+          fi
+          test "$(sha256sum "$aab" | cut -d' ' -f1)" = "$before"
+          evidence="$(python3 mobile/scripts/verify-play-splits.py "$aab" "$temp/splits" \
+            "$ANDROID_HOME/build-tools/36.0.0" "$temp/certificate.der")"
+          {
+            printf '\n### Static Play-style split evidence (not installed)\n\n'
+            printf 'Source SHA: %s\n\n' "$EXPECTED_HEAD_SHA"
+            printf '%s\n' '~~~json' "$evidence" '~~~'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Remove temporary AAB
         if: always()
