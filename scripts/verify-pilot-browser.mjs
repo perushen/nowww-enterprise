@@ -448,7 +448,9 @@ async function dashboardRace() {
     await Promise.all([page.waitForRequest(r => new URL(r.url()).pathname === "/api/vendors/products"), page.getByRole("button", { name: "Save changes", exact: true }).click()]);
     assert.equal(await page.getByLabel("Product name", { exact: true }).isDisabled(), true, "An in-flight save must not discard new unsaved input");
     releaseSave();
-    await page.getByText("Synthetic freshly saved product", { exact: true }).waitFor();
+    await page.getByRole("paragraph").filter({ hasText: /^Synthetic freshly saved product$/ }).waitFor();
+    await page.getByRole("region", { name: "Confirm shelf prices and stock" })
+      .getByRole("checkbox", { name: /Synthetic freshly saved product/ }).waitFor();
     assert.equal(reads, 3, "An action refresh supersedes the pending poll");
     releaseRead();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
