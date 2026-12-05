@@ -1,0 +1,5 @@
+# iOS isolated TestFlight precheck
+
+The archived simulator is not a signed device candidate. Existing production-pointing profiles must not be used for authenticated QA. Before running a QA build, the Apple account owner confirms an authorized, separate app/bundle and a handset-accessible isolated API and Auth project. Do not embed a Vercel bypass secret in the app.
+
+Set NOWWW_IOS_QA_BUNDLE_ID, NOWWW_IOS_QA_RESOLVED_BUNDLE_ID (from Expo config evaluated in the intended QA build environment), NOWWW_IOS_QA_API_ORIGIN and NOWWW_IOS_QA_AUTH_ORIGIN. Run `node mobile/scripts/ios-testflight-precheck.mjs mobile/eas.json QA_PROFILE` from the repo root and `node --test mobile/scripts/ios-testflight-precheck.test.mjs`. A pass checks configuration only. After approved signing, independently verify the exact device build, app version/build number, checksum, TestFlight access, sign-in, safe areas, manual pickup, notifications and recovery on a physical phone. Neither credentials nor account identifiers belong in this document. This change does not modify or submit actual build profiles.
