@@ -1,0 +1,9 @@
+import React from 'react';import{createRoot}from'react-dom/client';
+import{NoahCustomerProfile}from'@/components/agent/noah-customer-profile';
+import{NoahMemorySuggestion}from'@/components/agent/noah-memory-suggestion';
+import{useNoah}from'@/components/agent/use-noah';
+import{useSession}from'@/lib/store';
+function App(){const noah=useNoah();const owner=useSession(s=>s.userId);const[epoch,setEpoch]=React.useState(0);const[suggestion,setSuggestion]=React.useState(true);
+window.ui={noah,remount:()=>setEpoch(x=>x+1),showSuggestion:()=>{setSuggestion(true);setEpoch(x=>x+1)},hideSuggestion:()=>setSuggestion(false)};
+return <main><header className="audit-banner">Synthetic UI verification • mocked account and API • no live data or orders</header><div className="audit-layout"><div key={epoch}><NoahCustomerProfile autoInvite/>{suggestion&&<NoahMemorySuggestion candidate={{questionId:'household',value:5,prompt:'Synthetic: remember a household of five?'}}/>}</div><section className="card-surface rounded-xl p-4 mt-4" aria-label="Synthetic hook state"><p>Account: {owner??'anonymous'}</p><p data-testid="loading">{noah.loading?'Pending synthetic request':'Ready'}</p><button onClick={()=>void noah.send('I usually cook for five')}>Send synthetic message</button><button onClick={noah.reset}>Reset synthetic conversation</button><ol>{noah.messages.map((m,i)=><li key={i}>{m.role}: {m.content}</li>)}</ol>{noah.error&&<p role="alert">{noah.error}</p>}</section></div></main>};
+createRoot(document.getElementById('root')).render(<App/>);

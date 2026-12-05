@@ -1,0 +1,71 @@
+{
+  "applicationCommit": "c512b1d92d4e8c88c6d878f9f68b1a08836ef44e",
+  "applicationTree": "2ac7a1bcee6e82b49ee6d882290cd4406962e62d",
+  "recordedAt": "2026-10-16T05:11:53.007482+00:00",
+  "fullCi": {
+    "exitCode": 0,
+    "typechecks": [
+      "web",
+      "mobile"
+    ],
+    "lint": "passed",
+    "tests": 1687,
+    "passed": 1687,
+    "failed": 0,
+    "skipped": 0,
+    "productionBuild": "passed",
+    "logSha256": "005672316345078d2303913dd7d26ab0f0370a1ffb289568c874573a9d746a15",
+    "logPath": "/workspace/.nowww-cloud/noah-concierge/release-ci.log",
+    "completedAt": "2026-10-16T05:07:38.115276+00:00"
+  },
+  "sourceFilesUnchangedDuringCi": 979,
+  "reports": {
+    "legacy-pilot.json": "5c9c494f7ac9c68614b32a3726cd8014947550d61dd94ff1ccf5e5f2c05890b5",
+    "native-browser.json": "56fed4e740ef5a4e6dc30994e407eacfe76c094045658e7fd59aedf6ddd450c1",
+    "android-export.json": "ade37a25e64267ac17760e20078b5ee8d3e0e22c12ecc3d364c3fcad4e7f6d54",
+    "web-conversation.json": "3e981a33ec4bf5cab8c10396894ed68f6f30cf31e535496926004923578f6bb2",
+    "legacy-storefront.json": "5007cbf57510faed53624a79d79855f13093df608da1534831f4e9fc216c5a6e",
+    "candidate-evaluation.json": "e9ef29a124deb0511ad388a6538b1356a99e82338ba24ac6cd3332d2dd533cb7",
+    "web-account-recovery.json": "784e3782968b6440a4e11ac1c3b9ac05a124fcd9dd71b6be46b657d5972a5ae4",
+    "web-real-data-path.json": "edf06e63843e09af829d6d6c0e59a42db7acac29319317be353aeec701cb1128",
+    "legacy-onboarding.json": "dbc7319864ae80a4b871623082a04b989d00422963b0b93d69f1d5d99178e92e",
+    "database.json": "998ae9b932d12ad88e1c3929d2f9310bf824455036e97ccc0874d76b6d8414db",
+    "legacy-regression.json": "c750b9e21e37004c317cf4ea46fa7696adb9daa946512959a5a7ae0d7c72ecda",
+    "source.json": "b17e676bf7de93bba16a50eb7cf8a0eb7c800f83ab2ceec1fe63d0c313c795ed",
+    "legacy-native-ride.json": "1776ee33abcb03d01da5b894f3d04d5b4ac7515168a907f987464e91d7c96483"
+  },
+  "previews": {
+    "mobile-light.png": "64459ad34edb40b9a58ad1614fe65344b5f7c16d00fb7885f4f4a8c6d0c70260",
+    "actual-data-dark.png": "f1de8cf5fde3ae5643e757f66a35e3dd875c8d1bd45f70242a05568a0aa16a41",
+    "mobile-dark.png": "aab4ec92610709c4ada10c00d3085892e163c42c6a53e1c02e8d93e071317cad",
+    "native-dark.png": "134095505fc013bfede9cd6f6fe9effd359ae0dae196de46381f224a15cbccce",
+    "actual-data-light.png": "c1e5d296f9ddbb897da3ae93ba449230f5f551e1780fb722d1aa992ca326c5d7",
+    "desktop-light.png": "6948e81efacb474244c772eda57229a0af802fe96d5233000f1196d6b33ade0b"
+  },
+  "publication": {
+    "productionPublished": false,
+    "draftPr": "https://github.com/perushen/nowww-enterprise/pull/50"
+  },
+  "productionReadOnly": {
+    "observedAt": "2026-10-16T05:11:13.725Z",
+    "httpStatus": 200,
+    "database": "up",
+    "ready": false,
+    "blocking": [
+      "The recovery sweep last ran 161 minutes ago \u2014 lapsed offers, stuck dispatch, failed refunds and unresolved transfers are not being recovered",
+      "No signed Paystack webhook has ever reached this deployment \u2014 a paid order or a completed transfer may never be confirmed. Set the webhook URL to /api/webhooks/paystack at the provider; this clears itself the moment one arrives. PAYSTACK_WEBHOOK_CONFIGURED=true overrides it."
+    ],
+    "advisory": [
+      "WhatsApp has 1 failed replies and 0 turns needing review \u2014 inspect the operator runbook",
+      "The selected payment key is a test key \u2014 checkout completes but no real money moves",
+      "The push scheduler has no recent heartbeat \u2014 call /api/cron/push and verify scheduled runs, even when the queue is empty"
+    ],
+    "mutationsPerformed": false
+  },
+  "followUp": {
+    "applicationFilesChanged": false,
+    "legacyHarnessCommit": "093a3c6",
+    "legacyRegressionReport": "legacy-regression.json",
+    "previewDirectVerification": "network proxy CONNECT 403; no bypass attempted"
+  }
+}

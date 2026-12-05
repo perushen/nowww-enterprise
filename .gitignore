@@ -1,0 +1,84 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.log
+*.log.*
+*.har
+logcat.txt
+
+# env files (can opt-in for committing if needed)
+.env*
+!/.env.example
+!/mobile/.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+/app/generated/prisma
+
+.vercel
+
+# Created by CI to replay the base branch's migrations (see .github/workflows/ci.yml)
+.base-schema/
+
+# Service-account and other credential files. `nowww-vertex-key.json` was
+# tracked here as an empty file -- harmless in itself, but a tracked path is a
+# path something will eventually write a real key to, and the commit that
+# would leak it looks like an ordinary file change. Vertex authenticates
+# through Vercel's OIDC token and needs no key file at all; see lib/ai/vertex.ts.
+*-key.json
+*-credentials.json
+service-account*.json
+gcp-*.json
+*.pem
+*.p12
+
+# Native release outputs and signing material belong in private CI artifacts,
+# even when copied outside the default ignored coverage directory.
+*.apk
+*.aab
+*.ipa
+*.app.zip
+*.xcarchive/
+*.jks
+*.keystore
+*.p8
+*.pfx
+*.mobileprovision
+
+# Firebase config for Android push (mobile/google-services.json) and the Play
+# service account `eas submit` uses. The service account is a secret.
+google-services.json
+google-service-account.json

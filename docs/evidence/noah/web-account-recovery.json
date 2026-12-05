@@ -1,0 +1,90 @@
+{
+  "synthetic": true,
+  "liveProvidersVerified": false,
+  "actualComponents": [
+    "AgentOrder",
+    "IntentHome",
+    "useNoah",
+    "CommerceBasket",
+    "useSession"
+  ],
+  "mockedBoundaries": [
+    "Next shell/navigation",
+    "device geolocation",
+    "optional profile, active-order and Control Room widgets"
+  ],
+  "startedAt": "2026-10-16T05:08:22.991Z",
+  "finishedAt": "2026-10-16T05:08:33.981Z",
+  "sourceManifest": {
+    "components/agent/agent-order.tsx": "a83871d507cc2fd9c42e2d474c300250193f72342bda0477f945c575d2c6bec1",
+    "components/home/intent-home.tsx": "3c14af2633335ca3f25cc49fe544afa9735baa7e53f7b5cbad9a6607c95751b9",
+    "components/agent/use-noah.ts": "09c4a06f748de46dd164e058527aa0d4937ad8f7a810aea833093513aa4624a6",
+    "components/agent/commerce-basket.tsx": "0c7223a2e3bc4572164cc662121cfe79379e9a94d7ebead29384c3f87cda21c6",
+    "lib/store.ts": "f60c3612649fb42ae1abbfc029b9278039eca108f26d3b7d82cb46ee8c01c240",
+    "lib/noah/privacy.ts": "1dbae14efbefcff0977a6b1c6885dbb5c0bfa3cacff70b5ace9049e367a77165",
+    "scripts/verify-noah-account-browser.mjs": "08fb981daba8268c87c0c139c4b1c183f2a5cd71f7ab08e5f30db8bd6128f59f"
+  },
+  "expectedChecks": 13,
+  "complete": true,
+  "results": [
+    {
+      "test": "Mounted AgentOrder clears pending history, composer, budget and retry on account switch",
+      "passed": true
+    },
+    {
+      "test": "Mounted IntentHome clears drafts and ignores a prior account's late geolocation",
+      "passed": true
+    },
+    {
+      "test": "Account switch clears basket and blocks late quote state/navigation/follow-on writes",
+      "passed": true
+    },
+    {
+      "test": "Account switch clears basket and blocks late confirm state/navigation/follow-on writes",
+      "passed": true
+    },
+    {
+      "test": "Account switch clears basket and blocks late checkout state/navigation/follow-on writes",
+      "passed": true
+    },
+    {
+      "test": "Ambiguous confirmation preserves review and directs recovery to Orders without a duplicate action",
+      "passed": true
+    },
+    {
+      "test": "Owner-scoped draft restores quantities at current catalogue prices; unowned legacy data discarded",
+      "passed": true
+    },
+    {
+      "test": "Authoritative expired-quote rejection retains basket and requires a fresh review",
+      "passed": true
+    },
+    {
+      "test": "Untyped legacy409 remains ambiguous and cannot create a fresh quote or duplicate confirmation",
+      "passed": true
+    },
+    {
+      "test": "Recovery marker precedes confirm and survives reload;404/wrongid remain locked; exact own booking unlocks tracking without payment",
+      "passed": true
+    },
+    {
+      "test": "Recovery marker is isolated per owner and returns when its original account returns",
+      "passed": true
+    },
+    {
+      "test": "Unavailable recovery storage fails closed before any confirmation request",
+      "passed": true
+    },
+    {
+      "test": "A replaced recovery quote cannot be cleared by the original confirmation response",
+      "passed": true
+    }
+  ],
+  "runtime": {
+    "serverMode": "next start (production)",
+    "baseURL": "http://127.0.0.1:3023",
+    "commit": "c512b1d92d4e8c88c6d878f9f68b1a08836ef44e",
+    "buildId": "4eWsQj7kL5IzRNGtvCWU9",
+    "sourceManifestMatched": true
+  }
+}

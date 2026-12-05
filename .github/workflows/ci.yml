@@ -1,0 +1,367 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  web:
+    name: Web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          # Native preflight uses the installed SDK's actual dotenv loader.
+          npm --prefix mobile ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # The suite runs without a database or any secret: it uses the test seams.
+      # Real Postgres invariants are covered by the database job below.
+      - name: Tests
+        run: npm test
+        env:
+          # Legacy synthetic merchants remain usable only inside unit tests.
+          # Scope-specific tests clear this opt-out to exercise the pilot filter.
+          NOWWW_PILOT_MERCHANT_SCOPE: all
+          NODE_ENV: test
+
+      - name: Build
+        run: npm run build
+        env:
+          DATABASE_URL: postgresql://nowww:nowww@localhost:5432/nowww
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          NEXT_PUBLIC_MAPBOX_TOKEN: ${{ secrets.NEXT_PUBLIC_MAPBOX_TOKEN }}
+
+      - name: Install browser dependencies for onboarding checks
+        run: |
+          npm --prefix mobile ci
+          npm --prefix mobile exec -- playwright-core install --with-deps chromium
+
+      - name: Native ride quote, account and retry regressions in light and dark
+        run: npm run verify:native:ride:browser
+
+      # Actual production components with controlled duplicate-contact and
+      # unavailable-service responses. No account or payment is created.
+      - name: Onboarding review, correction and retry in Chromium
+        run: |
+          set -euo pipefail
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > /tmp/onboarding-web.log 2>&1 &
+          onboarding_server_pid=$!
+          trap 'kill "$onboarding_server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            curl -fsS --max-time 1 -o /dev/null http://127.0.0.1:3000/onboard/customer && break
+            sleep 1
+          done
+          curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3000/onboard/customer
+          npm run verify:onboarding:browser
+          npm run verify:storefront:browser
+          npm run verify:pilot:browser
+          node scripts/verify-linked-freshstop-browser.mjs
+
+      - name: Admin approval note and pickup summary in Chromium
+        run: node scripts/verify-admin-approval-note-browser.mjs
+
+      - name: Onboarding server log on failure
+        if: failure()
+        run: |
+          if [ -f /tmp/onboarding-web.log ]; then tail -80 /tmp/onboarding-web.log; fi
+
+      - name: Retain synthetic onboarding browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onboarding-browser-evidence
+          path: coverage/onboarding-browser/
+          if-no-files-found: ignore
+
+      - name: Retain synthetic storefront browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storefront-browser-evidence
+          path: coverage/storefront-browser/
+          if-no-files-found: ignore
+
+      - name: Retain synthetic pilot browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pilot-browser-evidence
+          path: coverage/pilot-browser/
+          if-no-files-found: ignore
+
+      - name: Retain scoped FreshStop linked browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linked-freshstop-browser-evidence
+          path: coverage/linked-freshstop-browser/
+          if-no-files-found: ignore
+
+      - name: Retain synthetic native ride evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ride-browser-evidence
+          path: coverage/native-ride-browser/
+          if-no-files-found: ignore
+
+  database:
+    name: Database migrations and transactional invariants
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nowww
+          POSTGRES_PASSWORD: nowww_ci_only
+          POSTGRES_DB: nowww_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nowww -d nowww_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://nowww:nowww_ci_only@localhost:5432/nowww_ci
+      NOWWW_INTEGRATION_TEST: "1"
+      NOWWW_DRIVER_KEEP_RATE: "0.8"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The upgrade-path step below needs the base branch's history.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+
+      # An applied migration is history. Editing or deleting one is how a branch
+      # ends up passing here and failing on the only database that matters: the
+      # replay from empty still works, because it never sees the state the live
+      # database is actually in. So this is checked before anything is applied.
+      - name: Migrations are append-only against the base branch
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          base="origin/${{ github.event.pull_request.base.ref }}"
+          changed=$(git diff --diff-filter=DMR --name-only "$base"...HEAD -- prisma/migrations || true)
+          if [ -n "$changed" ]; then
+            echo "::error::These committed migrations were modified or deleted. A migration already applied to the pilot database cannot be changed; add a new migration that moves the schema forward instead."
+            echo "$changed"
+            exit 1
+          fi
+          echo "No committed migration was edited or removed."
+
+      - name: Apply committed migrations to empty database
+        run: npx prisma migrate deploy
+      - name: Require migration and schema agreement
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
+      # The same migrations, applied the way production will apply them: onto a
+      # database that is already at the base branch's schema, not an empty one.
+      # An empty replay cannot catch a migration that collides with what is
+      # already there — `CREATE TABLE IF NOT EXISTS` skipping a table that exists
+      # with different columns, an index naming a column that table does not have,
+      # or a guard that matches an object this branch did not create.
+      - name: Upgrade an existing database from the base branch's schema
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          export PGPASSWORD=nowww_ci_only
+          psql -h localhost -U nowww -d nowww_ci -c 'CREATE DATABASE nowww_upgrade'
+          upgrade="postgresql://nowww:nowww_ci_only@localhost:5432/nowww_upgrade"
+          base="origin/${{ github.event.pull_request.base.ref }}"
+
+          # The base branch's prisma/ directory on its own, with its own config.
+          # `--schema` alone is not enough: Prisma 7 takes the migrations path
+          # from prisma.config.ts, so pointing only the schema elsewhere would
+          # apply THIS branch's migrations and pass no matter what. Paths inside
+          # a config file resolve relative to that file.
+          rm -rf .base-schema && mkdir -p .base-schema
+          git archive "$base" prisma | tar -x -C .base-schema
+          cat > .base-schema/config.ts <<'CONFIG'
+          import { defineConfig } from "prisma/config";
+
+          export default defineConfig({
+            schema: "prisma/schema.prisma",
+            migrations: { path: "prisma/migrations" },
+            datasource: { url: process.env["DATABASE_URL"] },
+          });
+          CONFIG
+          DATABASE_URL="$upgrade" npx prisma migrate deploy --config .base-schema/config.ts
+
+          # Guard the guard: the base state must not already contain this
+          # branch's migrations, or the upgrade below proves nothing.
+          applied=$(psql -h localhost -U nowww -d nowww_upgrade -tAc 'SELECT count(*) FROM _prisma_migrations')
+          echo "Base state has $applied migrations applied."
+          base_count=$(find .base-schema/prisma/migrations -name migration.sql | wc -l)
+          if [ "$applied" -ne "$base_count" ]; then
+            echo "::error::Expected the base branch's $base_count migrations, found $applied applied. The base-only step is not isolated."
+            exit 1
+          fi
+
+          DATABASE_URL="$upgrade" npx prisma migrate deploy
+          DATABASE_URL="$upgrade" npx prisma migrate status
+          DATABASE_URL="$upgrade" npx prisma migrate diff \
+            --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
+      - name: Concurrent ledger writes and transaction rollback
+        run: npm run test:integration
+
+      # The domain against a real database rather than the test seams: unique
+      # indexes refusing a duplicate reward, the same credit refused to a second
+      # order, a settled and refunded booking both balancing, a released General
+      # losing a thread, and a redacted number never reaching the table. It
+      # creates fabricated data and removes it, and refuses any destination that
+      # is not local.
+      - name: Domain invariants against a real database
+        run: npm run verify:db
+        env:
+          ALLOW_MOCK_DATA: "true"
+
+      # The Supabase policies are applied by hand in a dashboard, against a
+      # database this repository holds no credential for, so nothing ever
+      # executed them. That is how 001 shipped with a recursion that makes every
+      # non-admin profile read fail. This applies the migration files themselves
+      # to a disposable database and asserts what the policies actually do.
+      - name: Supabase row-level security policies
+        run: npm run verify:rls
+        env:
+          ALLOW_MOCK_DATA: "true"
+
+      # The journey the business is about to launch, walked end to end through
+      # the real route handlers: sign up, be refused for having no documents,
+      # upload, be approved, go online, complete a trip, be owed, be paid.
+      # verify:lifecycle creates its driver already approved, so it skips all of
+      # this; the unit suite proves each piece in isolation and not the chain.
+      - name: The onboarding journey against a real database
+        run: npm run verify:onboarding
+        env:
+          ALLOW_MOCK_DATA: "true"
+
+      # Every transition is proved in isolation by the unit suite. This proves
+      # they compose: the two journeys the business sells, walked end to end
+      # through the real dispatch and ledger functions, each finishing with
+      # books that balance to zero.
+      - name: Two journeys end to end, and the books afterwards
+        run: npm run verify:lifecycle
+        env:
+          ALLOW_MOCK_DATA: "true"
+
+      # The one property the in-process limiter cannot have: thirty callers
+      # arriving at once, as thirty instances would, sharing one counter.
+      - name: The rate-limit counter is shared across instances
+        run: npm run verify:ratelimit
+        env:
+          ALLOW_MOCK_DATA: "true"
+
+  mobile-typecheck:
+    name: Mobile typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: Compile Android with Metro and Hermes
+        run: npx expo export --platform android --output-dir /tmp/native-android-export --clear
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_API_URL: "http://127.0.0.1:59999"
+      - name: Compile iOS with Metro and Hermes
+        run: npx expo export --platform ios --output-dir /tmp/native-ios-export
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_API_URL: "http://127.0.0.1:59999"
+      # Typecheck passed for months while the app could not start at all:
+      # tsc reads types, and what was broken was a package resolution Metro
+      # only discovers when it bundles. A bundle proves the app can start; the
+      # screens smoke proves each one can mount. Neither is visible to tsc.
+      - name: Install Chromium for the screen smoke
+        run: npx playwright-core install --with-deps chromium
+      - name: Bundle and open every screen
+        run: |
+          set -euo pipefail
+          node node_modules/expo/bin/cli start --web --port 8081 --clear > /tmp/metro.log 2>&1 &
+          smoke_server_pid=$!
+          trap 'kill "$smoke_server_pid" 2>/dev/null || true' EXIT
+          # Metro serves the page before it can serve a bundle, so this waits
+          # for the port and the smoke run does the real work.
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:8081/ && break
+            sleep 5
+          done
+          curl -sf -o /dev/null http://localhost:8081/ || { echo "Metro never came up:"; tail -40 /tmp/metro.log; exit 1; }
+          node scripts/smoke-screens.mjs
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+          # A closed port, on purpose. The app's default API is production, so
+          # without this the feed screen passed or failed on whether nowww.co.za
+          # answered, and CI read production on every run. Pointed here, every
+          # screen renders its "cannot reach NOWWW" state deterministically --
+          # which is also the state a customer on bad signal sees, and it was
+          # showing them "Failed to fetch". Not port 9 or 1: Chromium refuses
+          # those as unsafe before connecting, which is a different error.
+          EXPO_PUBLIC_API_URL: "http://127.0.0.1:59999"
+      - name: Metro log on failure
+        if: failure()
+        run: tail -100 /tmp/metro.log || true
+      - name: Merchant and General dashboard regressions in light and dark
+        run: |
+          set -euo pipefail
+          node node_modules/expo/bin/cli start --web --port 8082 --clear > /tmp/dashboard-metro.log 2>&1 &
+          dashboard_server_pid=$!
+          trap 'kill "$dashboard_server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            curl -sf -o /dev/null http://127.0.0.1:8082/ && break
+            sleep 1
+          done
+          curl -sf -o /dev/null http://127.0.0.1:8082/
+          node scripts/verify-dashboards.mjs
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_API_URL: "http://127.0.0.1:59999"
+          EXPO_PUBLIC_SUPABASE_URL: "http://127.0.0.1:59998"
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: "synthetic-dashboard-public-anon-key"
+      - name: Retain synthetic native browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-browser-evidence
+          path: coverage/native-dashboards/
+          if-no-files-found: ignore
+

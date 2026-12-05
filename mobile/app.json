@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "nowww",
+    "slug": "nowww",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/nowww-icon.png",
+    "scheme": "nowww",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-lockup-ink.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#f6f7f9"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "co.za.nowww.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "nowww uses your location for rides and delivery."
+      }
+    },
+    "android": {
+      "package": "co.za.nowww.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0a0a0a",
+        "foregroundImage": "./assets/nowww-icon.png"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "apiUrl": "http://localhost:3000",
+      "eas": {
+        "projectId": "153effdb-7222-468e-a3cb-2d5c18ab2bbc"
+      }
+    }
+  }
+}

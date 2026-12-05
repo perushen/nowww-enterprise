@@ -1,0 +1,7 @@
+node_modules
+.next
+mobile/node_modules
+.git
+*.md
+.env*
+!/.env.example

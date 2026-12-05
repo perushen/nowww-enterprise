@@ -1,0 +1,173 @@
+# Apply committed migrations to the pilot database, deliberately.
+#
+# `docs/archive/MOBILE_CONTINUITY.md` says migrations are applied deliberately and never by
+# the build, and that an agent must not run `prisma migrate deploy` against
+# production. This workflow does not soften either rule; it is what "deliberately"
+# looks like when the person who owns the database is on a phone:
+#
+#   - It never runs on its own. A build, a merge and a deploy cannot reach it.
+#   - It runs `migrate status` first and prints it, so what is about to happen is
+#     visible before it happens.
+#   - Deploying takes mode=deploy plus a confirmation typed in full. Neither can
+#     happen by accident, and no other trigger can reach it.
+#   - It only ever runs `migrate status` and `migrate deploy`. It cannot reset a
+#     database, push a schema, or run a seed.
+#   - The credential lives in GitHub's secret store, scoped to the `production`
+#     environment, and is never printed. The log names the host and database only.
+#
+# The one thing it does change: the person with the Neon credentials authorises the
+# run by installing the secret, rather than by typing the command themselves.
+
+name: Apply database migrations
+
+on:
+  # The supported route, once this file is on the default branch.
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "status (read-only) or deploy (applies pending migrations)"
+        required: true
+        default: status
+        type: choice
+        options: [status, deploy]
+      confirm:
+        description: 'For deploy, type exactly: migrate the pilot database'
+        required: false
+        type: string
+
+# Two migration runs must never overlap on one database.
+concurrency:
+  group: pilot-database-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Migrate the pilot database
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require the credential
+        run: |
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::No DATABASE_URL secret is available to this job. Add it to the repository's 'production' environment (Settings -> Environments -> production -> Add secret), or as a repository secret. Nothing was run."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - run: npm ci
+
+      # Which database this is about to touch, without printing the credential.
+      #
+      # Neon's pooled endpoint runs PgBouncer in transaction mode, which cannot
+      # hold the session-level advisory lock or the DDL transaction that
+      # `migrate deploy` depends on. The pooled URL is the right one for the
+      # application and the wrong one for migrations, and the difference is one
+      # `-pooler` in the hostname — easy to miss when copying it out of a
+      # dashboard on a phone. So it is corrected here rather than relied on.
+      - name: Name the target, and use a direct connection for migrations
+        run: |
+          node -e '
+            const u = new URL(process.env.DATABASE_URL);
+            console.log("host:     " + u.hostname);
+            console.log("database: " + u.pathname.replace(/^\//, ""));
+            console.log("user:     " + u.username);
+
+            const direct = new URL(process.env.DATABASE_URL);
+            direct.hostname = direct.hostname.replace("-pooler", "");
+            if (direct.hostname !== u.hostname) {
+              console.log("");
+              console.log("This is a pooled endpoint. Migrations will use the direct one instead:");
+              console.log("migrating against: " + direct.hostname);
+            }
+            const fs = require("fs");
+            fs.appendFileSync(process.env.GITHUB_ENV, "MIGRATE_URL=" + direct.toString() + "\n");
+            console.log("::add-mask::" + direct.toString());
+          '
+
+      # Read-only. This database has a repaired history (docs/MIGRATION_BASELINE.md),
+      # so what is actually in it is worth seeing before anything is applied,
+      # rather than inferred from the migration table alone.
+      - name: Inspect the schema, read-only
+        run: |
+          set -euo pipefail
+          echo "--- recorded migrations, newest last ---"
+          psql "$MIGRATE_URL" -tAc "SELECT migration_name, CASE WHEN finished_at IS NULL THEN 'UNFINISHED' ELSE 'ok' END, rolled_back_at FROM _prisma_migrations ORDER BY started_at"
+          echo "--- tables this release cares about ---"
+          psql "$MIGRATE_URL" -tAc "SELECT table_schema || '.' || table_name FROM information_schema.tables WHERE table_name IN ('Conversation','ConversationParticipant','Message','ChatMessage','ChatReport','RewardEntry','Referral') ORDER BY 1"
+          echo "--- columns this release adds, if any already exist ---"
+          psql "$MIGRATE_URL" -tAc "SELECT table_name || '.' || column_name FROM information_schema.columns WHERE table_schema='public' AND (table_name,column_name) IN (('Booking','creditAppliedCents'),('User','referralCode'),('PushDevice','sharedFromUserId'),('PushDevice','sharedAt')) ORDER BY 1"
+          echo "--- enum types this release declares, if any already exist ---"
+          psql "$MIGRATE_URL" -tAc "SELECT n.nspname || '.' || t.typname FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE t.typname IN ('ChatChannel','ChatStatus','ChatReportReason','RewardKind','RewardStatus','RewardFunder','ReferralStatus','ConversationKind','ConversationStatus','MessageKind') ORDER BY 1"
+          echo "--- (empty sections above mean the object does not exist yet) ---"
+
+      # `migrate status` exits 1 when anything is pending, which is the normal
+      # state here, so its exit code is not a verdict at this point.
+      - name: Migration status before
+        env:
+          DATABASE_URL: ${{ env.MIGRATE_URL }}
+        run: npx prisma migrate status || true
+
+      # Decide, and say why. Nothing below this runs unless this step says so.
+      - name: Decide whether to apply
+        id: decide
+        env:
+          DATABASE_URL: ${{ env.MIGRATE_URL }}
+        run: |
+          set -euo pipefail
+          apply=no
+          reason="no instruction to apply"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.mode }}" = "deploy" ]; then
+              if [ "${{ inputs.confirm }}" = "migrate the pilot database" ]; then
+                apply=yes
+                reason="dispatched with mode=deploy and the typed confirmation"
+              else
+                echo "::error::mode=deploy needs the confirmation typed exactly: migrate the pilot database"
+                exit 1
+              fi
+            else
+              reason="dispatched with mode=status, which is read-only"
+            fi
+          else
+            # Unreachable: workflow_dispatch is the only trigger. Kept as a
+            # refusal rather than a fallthrough, so that adding a trigger later
+            # cannot quietly inherit permission to migrate.
+            echo "::error::This workflow only runs from a manual dispatch. Event was '${{ github.event_name }}'."
+            exit 1
+          fi
+
+          echo "apply=$apply" >> "$GITHUB_OUTPUT"
+          echo "$reason"
+          echo "### Decision: apply=$apply" >> "$GITHUB_STEP_SUMMARY"
+          echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply pending migrations
+        if: steps.decide.outputs.apply == 'yes'
+        env:
+          DATABASE_URL: ${{ env.MIGRATE_URL }}
+        run: npx prisma migrate deploy
+
+      - name: Migration status after
+        if: steps.decide.outputs.apply == 'yes'
+        env:
+          DATABASE_URL: ${{ env.MIGRATE_URL }}
+        run: npx prisma migrate status
+
+      # A migration that applied but left the schema disagreeing with the
+      # datamodel is drift, and it is better to hear it here than from a 500.
+      - name: Schema agrees with the datamodel
+        if: steps.decide.outputs.apply == 'yes'
+        env:
+          DATABASE_URL: ${{ env.MIGRATE_URL }}
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code

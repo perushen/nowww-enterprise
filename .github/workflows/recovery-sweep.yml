@@ -1,0 +1,55 @@
+# Source-enabled operational scheduler, authorised 12 October 2026.
+# Private-repository runs consume Actions minutes. Emergency opt-out: set
+# NOWWW_GITHUB_SCHEDULER_ENABLED=false or disable this workflow in Actions.
+# WhatsApp retains its existing external owner; payment recovery is excluded.
+name: Scheduled workers
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Check bindings and public health only, or explicitly run selected workers"
+        type: choice
+        options: [check, run]
+        default: check
+        required: true
+      workers:
+        description: "Workers for an explicit run (recovery can move money)"
+        type: choice
+        options: [operations push, operations, push, whatsapp, push whatsapp, recovery, recovery push whatsapp]
+        default: operations push
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-workers
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    environment: production
+    # An explicit false remains an emergency opt-out. Missing variables no
+    # longer silently skip the source-authorised non-payment scheduler.
+    if: github.event_name == 'workflow_dispatch' || vars.NOWWW_GITHUB_SCHEDULER_ENABLED != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check bindings and public health without invoking workers
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'check'
+        env:
+          APP_URL: ${{ secrets.NOWWW_APP_URL }}
+          CRON_SECRET: ${{ secrets.NOWWW_CRON_SECRET }}
+          NOWWW_GITHUB_SCHEDULER_ENABLED: ${{ vars.NOWWW_GITHUB_SCHEDULER_ENABLED }}
+        run: node scripts/check-scheduler-bindings.mjs
+      - name: Run explicitly selected workers
+        if: github.event_name == 'schedule' || inputs.mode == 'run'
+        env:
+          APP_URL: ${{ secrets.NOWWW_APP_URL }}
+          CRON_SECRET: ${{ secrets.NOWWW_CRON_SECRET }}
+          NOWWW_SCHEDULED_WORKERS: ${{ github.event_name == 'schedule' && 'operations push' || inputs.workers }}
+        run: bash scripts/run-scheduled-workers.sh

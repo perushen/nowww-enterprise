@@ -1,0 +1,641 @@
+"use client";
+
+import { CashStaffPanel } from "@/components/pay/cash-staff-panel";
+import { CashRehearsalPanel } from "@/components/pay/cash-rehearsal-panel";
+
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { AddressSearch } from "@/components/map/address-search";
+import type { Place } from "@/lib/transport";
+import { Bell } from "lucide-react";
+import { PortalShell } from "@/components/portals/portal-shell";
+import { Button } from "@/components/ui/button";
+import { ChatOpenButton } from "@/components/chat/chat-open-button";
+import { useSession, apiFetch } from "@/lib/store";
+import { ConfirmPrices } from "@/components/merchant/confirm-prices";
+import { MerchantPayouts } from "@/components/merchant/payouts";
+import { ArrivalAlerts, useArrivalChime } from "@/components/portal/arrival-alerts";
+import { MERCHANT_CATEGORIES, MAX_DESCRIPTION } from "@/lib/merchant-validation";
+import { AISLES } from "@/lib/aisles";
+import { ProductPhoto } from "@/components/merchant/product-photo";
+import { formatZar } from "@/lib/utils";
+import { typeLabel } from "@/components/admin/labels";
+import { merchantOrderLabel, merchantTabTitle, placedAgo, waitingForMerchant } from "@/lib/merchant-orders";
+import { DashboardSync, dashboardData, useDashboardSync } from "@/components/portal/dashboard-sync";
+
+const nav = [
+  { href: "/merchant", label: "Dashboard" },
+  { href: "/merchant/documents", label: "Documents" },
+  { href: "/join", label: "All portals" },
+];
+
+type Product = {
+  id: string;
+  name: string;
+  price: number;
+  category: string;
+  available: boolean;
+  /** False for a pilot proposal's indicative price, until the owner saves it. */
+  priceConfirmed?: boolean;
+  stockCount?: number | null;
+  description?: string | null;
+  aisle?: string | null;
+  imageUrl?: string | null;
+};
+
+type Notif = {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  read: boolean;
+  createdAt: string;
+};
+
+export default function MerchantPortalPage() {
+  const userId = useSession(s => s.userId);
+  const role = useSession(s => s.role);
+  return <MerchantDashboard key={`${userId}:${role}`} />;
+}
+
+function MerchantDashboard() {
+  const session = useSession();
+  const hydrated = useSyncExternalStore(
+    useCallback(notify => useSession.persist.onFinishHydration(notify), []),
+    () => useSession.persist.hasHydrated(),
+    () => false,
+  );
+  const router = useRouter();
+  const [pickupAddress,setPickupAddress]=useState("");
+  const [pickupPlace,setPickupPlace]=useState<Place|null>(null);
+  const [vendor, setVendor] = useState<{
+    id: string;
+    businessName: string;
+    services: string[];
+    approvalStatus?: string;
+    approvalNote?: string | null;
+    /** A pilot proposal: listed, and not taking orders until an operator switches it live. */
+    proposalOnly?: boolean;
+    countedStockReady?: boolean;
+    products?: Product[]; user?: { address?: Place };
+  } | null>(null);
+  const [demand, setDemand] = useState<
+    Array<{
+      id: string;
+      type: string;
+      total: number;
+      status: string;
+      paymentStatus?: string; merchantStatus?:string; fulfillment?:string; pickupCode?:string; createdAt?: string;
+      aiAgentLog?: { fulfillment?: string; items?: Array<{ name: string; quantity: number }> };
+    }>
+  >([]);
+  const [metrics, setMetrics] = useState<{
+    productCount: number;
+    weekDemand: number;
+    weekGmvPaid: number;
+  } | null>(null);
+  const [orderAlerts, setOrderAlerts] = useState<Notif[]>([]);
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [category, setCategory] = useState("Grocery");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [available, setAvailable] = useState(false);
+  const [description, setDescription] = useState("");
+  const [aisle, setAisle] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const signedIn = Boolean(session.userId && session.role === "VENDOR");
+
+  const loadDashboard = useCallback(async (signal: AbortSignal) => {
+    const [store, notifications] = await Promise.allSettled([
+      dashboardData<{ vendor: typeof vendor; recentDemand?: typeof demand; metrics?: typeof metrics }>("/api/vendors/me", signal, "Could not load your store."),
+      dashboardData<{ notifications?: Notif[] }>("/api/notifications?take=12", signal, "Order alerts could not be updated."),
+    ]);
+    if (signal.aborted) return null;
+    if (store.status === "fulfilled") {
+      setVendor(store.value.vendor);
+      setDemand(store.value.recentDemand || []);
+      setMetrics(store.value.metrics || null);
+    }
+    if (notifications.status === "fulfilled") {
+      const nData = notifications.value;
+      const list: Notif[] = (nData.notifications || []).filter(
+        (x: Notif) =>
+          x.type === "ORDER_PLACED" ||
+          x.type === "ORDER_PAID" ||
+          !x.read,
+      );
+      setOrderAlerts(list.slice(0, 8));
+    }
+    const failed = [store, notifications].filter(r => r.status === "rejected");
+    return failed.length ? failed.map(r => r.reason instanceof Error ? r.reason.message : "Dashboard updates unavailable.").join(" ") : null;
+  }, []);
+  const { refresh, syncError, lastUpdated } = useDashboardSync(signedIn, loadDashboard);
+
+  // The orders that need the merchant now, first on the page and in the tab.
+  const waiting = demand.filter(waitingForMerchant);
+  useArrivalChime(waiting.map((d) => d.id), vendor !== null);
+
+  const allowedCategories = Object.keys(MERCHANT_CATEGORIES).filter(c => vendor?.services.includes(MERCHANT_CATEGORIES[c as keyof typeof MERCHANT_CATEGORIES]));
+  const selectedCategory = allowedCategories.includes(category) ? category : allowedCategories[0] || "";
+
+  async function addProduct(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice("");
+    try {
+      const res = await apiFetch("/api/vendors/products", {
+        method: editingId ? "PATCH" : "POST",
+        body: JSON.stringify({
+          ...(editingId ? { id: editingId } : {}),
+          name,
+          price: Number(price),
+          category: selectedCategory,
+          ...(typeof vendor?.countedStockReady === "boolean" ? {} : { available }),
+          // Sent even when empty, so clearing a field while editing clears it.
+          description,
+          aisle: aisle || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed");
+      setName("");
+      setPrice("");
+      setEditingId(null);
+      setAvailable(false);
+      setDescription("");
+      setAisle("");
+      setNotice(!editingId || data.requiresShelfReview ? "Saved as a draft. Confirm shelf price and stock before customers can order." : "Product saved.");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleProduct(p: Product) {
+    setBusy(true); setError(null);
+    try {
+      const res = await apiFetch("/api/vendors/products", { method: "PATCH", body: JSON.stringify({ id: p.id, available: !p.available }) });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || "Could not update availability");
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not update availability"); }
+    finally { setBusy(false); }
+  }
+  function editProduct(p: Product) {
+    // Seeded products say "grocery"; the form's choices are capitalised, and an
+    // unmatched value fell back to the first choice, quietly re-filing it as Food.
+    setEditingId(p.id); setName(p.name); setPrice(String(p.price)); setCategory(allowedCategories.find((c) => c.toLowerCase() === p.category.toLowerCase()) ?? p.category); setAvailable(p.available);
+    setDescription(p.description ?? ""); setAisle(p.aisle ?? "");
+    document.getElementById("product-editor")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  /**
+   * Loading a catalogue from a spreadsheet, because adding thirty products one
+   * at a time is what actually stops a merchant finishing onboarding.
+   *
+   * The file is sent as text and the server decides everything. Nothing is
+   * parsed or validated here: a second set of rules in the browser would
+   * disagree with the server's the first time either changed, and the
+   * disagreement would be about prices.
+   */
+  const [importing, setImporting] = useState(false);
+  const [importProblems, setImportProblems] = useState<{ line: number; reason: string }[]>([]);
+
+  async function importCatalogue(file: File) {
+    setImporting(true); setError(null); setNotice(""); setImportProblems([]);
+    try {
+      const res = await apiFetch("/api/vendors/products/import", {
+        method: "POST",
+        headers: { "Content-Type": "text/csv" },
+        body: await file.text(),
+      });
+      const data = await res.json();
+      if (res.status === 422 && Array.isArray(data.problems)) {
+        // Nothing was written. The line numbers match the merchant's own file.
+        setImportProblems(data.problems);
+        setError(data.message || "Nothing was imported.");
+        return;
+      }
+      if (!res.ok) throw new Error(data.error || "That catalogue could not be imported.");
+      setNotice(`${data.imported} products imported as drafts. Confirm shelf price and stock to make them available.`);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That catalogue could not be imported.");
+    } finally { setImporting(false); }
+  }
+
+  async function downloadTemplate() {
+    try {
+      const res = await apiFetch("/api/vendors/products/import");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not fetch the template");
+      const url = URL.createObjectURL(new Blob([data.template], { type: "text/csv" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = "nowww-products.csv"; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not fetch the template");
+    }
+  }
+
+  async function savePickup(){if(!pickupPlace)return;setBusy(true);setError(null);try{const res=await apiFetch("/api/vendors/me",{method:"PATCH",body:JSON.stringify({pickup:pickupPlace})});const data=await res.json();if(!res.ok)throw new Error(data.error);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not save pickup");}finally{setBusy(false);}}
+  async function renewPickup(bookingId:string){setBusy(true);setError(null);try{const r=await apiFetch("/api/bookings/"+bookingId+"/otp",{method:"POST",body:JSON.stringify({action:"resend",stage:"pickup"})});const d=await r.json();if(!r.ok)throw Error(d.error);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not renew pickup code");}finally{setBusy(false);}}
+  async function acceptOrder(bookingId: string, action = "prepare") {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await apiFetch("/api/vendors/orders/ack", {
+        method: "POST",
+        body: JSON.stringify({ bookingId, action }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not accept order");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const sessionUserId = session.userId;
+  const setProfile = session.setProfile;
+  useEffect(() => {
+    if (!hydrated || signedIn) return;
+    if (!sessionUserId) { router.replace("/onboard/merchant"); return; }
+    // The role is remembered in this browser and refreshed only at sign-in. An
+    // owner linked to their store while signed in as a customer still reads as
+    // a customer here, and was sent to merchant onboarding -- whose form
+    // rewrites the store it found. Ask the server, which knows the role now.
+    let active = true;
+    void apiFetch("/api/vendors/me")
+      .then((res) => {
+        if (!active) return;
+        if (res.ok) setProfile({ role: "VENDOR" });
+        else router.replace("/onboard/merchant");
+      })
+      .catch(() => { if (active) router.replace("/onboard/merchant"); });
+    return () => { active = false; };
+  }, [hydrated, signedIn, sessionUserId, setProfile, router]);
+
+  if (!hydrated || !signedIn) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted">
+        Opening merchant onboarding…
+      </div>
+    );
+  }
+
+  return (
+    <PortalShell title="Merchant" accent="#fbbf24" nav={nav}>
+      <CashStaffPanel role="VENDOR" />
+      <CashRehearsalPanel role="VENDOR" />
+      <div className="space-y-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="mb-1 flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+              </span>
+              <span className="text-[11px] font-medium text-primary">
+                Merchant dashboard
+              </span>
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight">
+              {vendor?.businessName || "Your store"}
+            </h1>
+            <p className="mt-1 text-sm text-muted">
+              Verticals: {(vendor?.services || []).map(typeLabel).join(", ") || "—"}
+            </p>
+          </div>
+        </div>
+
+        <DashboardSync error={syncError} lastUpdated={lastUpdated} onRetry={refresh} />
+        {/* React's <title>, as Next's docs advise for client components: it
+            puts the count in the browser tab, so a waiting order shows even
+            when the portal is not the tab in front. */}
+        {waiting.length > 0 && <title>{merchantTabTitle(waiting.length)}</title>}
+        {waiting.length > 0 && (
+          <section role="alert" aria-label="Paid orders waiting for you" className="rounded-2xl border-2 border-amber-500/60 bg-amber-500/10 p-5">
+            <h2 className="text-lg font-semibold">
+              {waiting.length === 1 ? "A paid order is waiting for you" : `${waiting.length} paid orders are waiting for you`}
+            </h2>
+            <p className="mt-1 text-sm">The customer has paid. Accept to start preparing, and they are told straight away.</p>
+            <ul className="mt-3 space-y-2">
+              {waiting.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-background/70 px-3 py-2.5">
+                  <div className="min-w-0 text-sm">
+                    <p className="font-medium">{d.aiAgentLog?.items?.map((i) => `${i.quantity} × ${i.name}`).join(", ") || "Order"}</p>
+                    <p className="text-xs text-muted">
+                      {formatZar(d.total)} · {d.fulfillment === "delivery" ? "Delivery" : "Collection"}{d.createdAt ? ` · placed ${placedAgo(d.createdAt)}` : ""}
+                    </p>
+                  </div>
+                  <Button size="sm" disabled={busy} onClick={() => void acceptOrder(d.id)}>Accept & prepare</Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {metrics && (
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="card-surface p-4 text-center">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
+                Products
+              </p>
+              <p className="mt-1 text-xl font-bold">{metrics.productCount}</p>
+            </div>
+            <div className="card-surface p-4 text-center">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
+                Demand 7d
+              </p>
+              <p className="mt-1 text-xl font-bold">{metrics.weekDemand}</p>
+            </div>
+            <div className="card-surface p-4 text-center">
+              <p className="text-[10px] uppercase tracking-wider text-muted">
+                Paid GMV
+              </p>
+              <p className="mt-1 text-sm font-bold text-primary">
+                {formatZar(metrics.weekGmvPaid)}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <ArrivalAlerts what="paid orders" />
+        <section className="card-surface p-5" aria-label="Store setup checklist">
+          <h2 className="text-lg font-semibold">Prepare your store for the pilot</h2>
+          <p className="mt-2 text-sm text-muted">Save your pickup, review your products and complete an operator-supervised test order before accepting customers.</p>
+          <ul className="mt-3 space-y-2 text-sm">
+            <li>{vendor?.businessName ? "✓ Store account created" : "Store account pending"}</li>
+            <li>{vendor?.user?.address?.address ? "✓ Pickup address saved" : "Pickup address required below"}</li>
+            <li>{vendor?.products?.length ? `✓ ${vendor.products.length} ${vendor.products.length === 1 ? "product" : "products"} saved` : "Add your approved product list below"}</li>
+            <li>{(() => { const visible = vendor?.products?.filter(p => p.available).length || 0; return `${visible} ${visible === 1 ? "product" : "products"} visible to customers`; })()}</li>
+            {(() => {
+              const unconfirmed = vendor?.products?.filter(p => p.priceConfirmed === false).length || 0;
+              return unconfirmed ? <li>{`${unconfirmed} ${unconfirmed === 1 ? "price" : "prices"} still to confirm — Edit each, check it and save`}</li> : null;
+            })()}
+            <li>
+              {/* Checked first: a pilot proposal is approved to be shown, and
+                  told it was "live" while checkout refused every order. */}
+              {vendor?.proposalOnly
+                ? "Pilot — not taking orders yet. Your NOWWW operator switches your store live once your documents, pickup and prices are confirmed."
+                : vendor?.approvalStatus === "APPROVED"
+                ? "✓ Approved by NOWWW — your catalogue is live"
+                : vendor?.approvalStatus === "SUSPENDED"
+                  ? "Account suspended. Contact your NOWWW operator."
+                  : vendor?.approvalStatus === "REJECTED"
+                    ? "Application not approved. Contact your NOWWW operator."
+                    : "Application submitted — awaiting NOWWW approval. Your catalogue is not yet visible to customers."}
+            </li>
+          </ul>
+          {vendor?.approvalNote && (
+            <p className="mt-3 text-sm text-muted">Operator note: {vendor.approvalNote}</p>
+          )}
+          <p className="mt-3 text-sm text-muted">New products start hidden. Publish only after checking names, prices and availability.</p>
+        </section>
+        <ConfirmPrices products={(vendor?.products ?? []).filter(p => typeof vendor?.countedStockReady === "boolean" || p.priceConfirmed === false)} countedStockReady={vendor?.countedStockReady} onDone={refresh} />
+        {!vendor?.proposalOnly && <MerchantPayouts />}
+        {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
+        <section className="card-surface p-5">
+          <h2 className="mb-1 text-lg font-semibold">Import your catalogue</h2>
+          <p className="mb-3 text-sm text-muted">
+            Upload a CSV with <code>name</code>, <code>price</code> and <code>category</code> columns,
+            and optionally <code>description</code> and <code>aisle</code>.
+            Nothing is saved unless every row is valid, so a file with mistakes changes nothing and tells you which lines to fix.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="action-primary cursor-pointer">
+              {importing ? "Importing…" : "Choose CSV file"}
+              <input
+                type="file" accept=".csv,text/csv" className="hidden" disabled={importing}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  // Cleared so choosing the same corrected file again still fires.
+                  e.target.value = "";
+                  if (file) void importCatalogue(file);
+                }}
+              />
+            </label>
+            <button type="button" className="action-secondary" onClick={() => void downloadTemplate()}>
+              Download template
+            </button>
+          </div>
+          {importProblems.length > 0 && (
+            <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
+              <p className="mb-2 text-sm font-medium">Nothing was imported. Fix these rows and upload again:</p>
+              <ul className="space-y-1 text-sm text-muted">
+                {importProblems.map((p) => (
+                  <li key={p.line}>Line {p.line}: {p.reason}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+        <section className="card-surface p-5"><h2 className="text-lg mb-3">Delivery pickup address</h2><p className="text-sm text-muted mb-3">{vendor?.user?.address?.address || "Set your store address before customers can request delivery."}</p><AddressSearch label="Store pickup" value={pickupAddress} onChange={v=>{setPickupAddress(v);setPickupPlace(null);}} onSelect={setPickupPlace} placeholder="Choose your store address"/><button className="action-primary mt-3" disabled={!pickupPlace||busy} onClick={()=>void savePickup()}>Save pickup address</button></section>
+
+
+        {error && (
+          <p className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-warning" role="alert">
+            {error}
+          </p>
+        )}
+
+        {orderAlerts.length > 0 && (
+          <section className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-warning">
+              <Bell className="h-4 w-4" />
+              Live order alerts
+            </h2>
+            <ul className="space-y-2">
+              {orderAlerts.map((a) => (
+                <li key={a.id} className="text-sm text-foreground">
+                  <span className="font-medium">{a.title}</span>
+                  <span className="text-muted"> — {a.body}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="grid gap-6 lg:grid-cols-2">
+          <div>
+            <h2 id="product-editor" className="mb-3 text-lg font-semibold">{editingId ? "Edit product" : "Add product"}</h2>
+            <form onSubmit={addProduct} className="card-surface space-y-3 p-5">
+              <fieldset disabled={busy || importing} className="space-y-3">
+                <legend className="sr-only">Product details</legend>
+              <input
+                className="input-field"
+                aria-label="Product name"
+                maxLength={160}
+                placeholder="Product name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+              <input
+                className="input-field"
+                aria-label="Price (ZAR)"
+                min="0.50" max="100000"
+                placeholder="Price (ZAR)"
+                type="number"
+                step="0.01"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                required
+              />
+              <select
+                className="input-field appearance-none"
+                aria-label="Product category"
+                value={selectedCategory}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                {allowedCategories.map((c) => (
+                  <option key={c} value={c} className="bg-background">
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="input-field appearance-none"
+                aria-label="Aisle"
+                value={aisle}
+                onChange={(e) => setAisle(e.target.value)}
+              >
+                <option value="" className="bg-background">Aisle (optional) — where customers find it</option>
+                {AISLES.map((a) => (
+                  <option key={a} value={a} className="bg-background">{a}</option>
+                ))}
+              </select>
+              <textarea
+                className="input-field min-h-20"
+                aria-label="Description"
+                maxLength={MAX_DESCRIPTION}
+                placeholder="Description (optional) — size, flavour, what is in it"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+              {typeof vendor?.countedStockReady === "boolean"
+                ? <p className="text-sm text-muted">Use shelf counts to make products available.</p>
+                : <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />Make available to customers</label>}
+              {editingId && <button type="button" className="text-sm underline" onClick={() => { setEditingId(null); setName(""); setPrice(""); setAvailable(false); setDescription(""); setAisle(""); }}>Cancel editing</button>}
+              <Button type="submit" disabled={busy || !selectedCategory} className="w-full">
+                {editingId ? "Save changes" : "Save product"}
+              </Button>
+              </fieldset>
+            </form>
+          </div>
+
+          <div>
+            <h2 className="mb-3 text-lg font-semibold">Live demand</h2>
+            <p className="mb-3 text-xs text-muted">
+              Orders assigned to your store. Accept to notify the customer that your
+              store is preparing.
+            </p>
+            <ul className="space-y-2">
+              {demand.length === 0 && (
+                <li className="rounded-xl border border-dashed border-foreground/10 px-4 py-6 text-center text-sm text-muted">
+                  No recent demand yet. Ensure your verticals are set and
+                  products are listed.
+                </li>
+              )}
+              {demand.map((d) => (
+                <li
+                  key={d.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-foreground/10 bg-foreground/[0.02] px-3 py-2.5 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {merchantOrderLabel(d)}
+                    </p>
+                    <p className="text-[11px] text-muted">
+                      {d.fulfillment === "delivery" ? "Delivery" : "Collection"}{d.createdAt ? ` · placed ${placedAgo(d.createdAt)}` : ""} · Ref {d.id.slice(-6).toUpperCase()}
+                      {d.fulfillment==="delivery" && d.merchantStatus==="READY" && d.pickupCode && <span className="block">Pickup code: {d.pickupCode}. Share only with your assigned General at handover. <button type="button" disabled={busy} className="underline" onClick={()=>void renewPickup(d.id)}>Refresh pickup code</button></span>}
+{d.aiAgentLog?.items?.map((item, i) => <span className="block" key={i}>{item.quantity} × {item.name}</span>)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {/* "We are out of the 2l, is 1l alright" — the question that
+                        otherwise becomes a refund. */}
+                    {d.paymentStatus === "PAID" && <ChatOpenButton bookingId={d.id} kind="CUSTOMER_MERCHANT" label="Message" variant="ghost" />}
+                    {d.merchantStatus === "PREPARING" && <Button size="sm" disabled={busy} onClick={() => void acceptOrder(d.id, "ready")}>Ready for pickup</Button>}
+                    <span className="font-semibold text-primary">
+                      {formatZar(d.total)}
+                    </span>
+                    {waitingForMerchant(d) && (
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void acceptOrder(d.id)}
+                      >
+                        Accept & prepare
+                      </Button>
+                    )}
+                  </div>
+                  {d.paymentStatus === "PAID" && (
+                    <div className="w-full">
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">Your products</h2>
+          {(vendor?.products || []).length === 0 ? (
+            <div className="card-surface p-8 text-center text-sm text-muted">
+              No products yet. Add your approved food or grocery catalogue above.
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {(vendor?.products || []).map((p) => (
+                <li
+                  key={p.id}
+                  className="card-surface flex flex-wrap items-center justify-between gap-3 p-4"
+                >
+                  <div>
+                    <p className="font-medium">{p.name}</p>
+                    <p className="text-xs text-muted">
+                      {p.category}{p.aisle ? ` · ${p.aisle}` : ""} · {p.available ? "Available" : "Hidden"}
+                    </p>
+                    {p.priceConfirmed === false && (
+                      <p className="text-xs font-medium text-warning">Awaiting shelf review. Confirm the price and stock to make it available.</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-semibold text-primary">
+                      {formatZar(p.price)}
+                    </span>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => editProduct(p)}>Edit</Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy || (!p.available && p.priceConfirmed === false && typeof vendor?.countedStockReady !== "boolean")}
+                      onClick={() => {
+                        if (!p.available && typeof vendor?.countedStockReady === "boolean") document.getElementById("merchant-shelf-counts")?.scrollIntoView({block:"start"});
+                        else void toggleProduct(p);
+                      }}
+                    >
+                      {p.available ? "Mark unavailable" : typeof vendor?.countedStockReady === "boolean" ? "Count stock" : "Mark in stock"}
+                    </Button>
+                  </div>
+                  <div className="basis-full">
+                    <ProductPhoto productId={p.id} imageUrl={p.imageUrl} onChanged={refresh} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </PortalShell>
+  );
+}
