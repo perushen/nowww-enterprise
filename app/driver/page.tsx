@@ -222,9 +222,11 @@ function DriverDashboard() {
   const anyOffer=jobs.some(j=>j.offer);
   useEffect(()=>{
     if(!anyOffer)return;
-    setNow(Date.now());
-    const t=setInterval(()=>setNow(Date.now()),1000);
-    return ()=>clearInterval(t);
+    // Let the external clock publish through callbacks, not during effect setup.
+    const update=()=>setNow(Date.now());
+    const initial=setTimeout(update,0);
+    const interval=setInterval(update,1000);
+    return ()=>{clearTimeout(initial);clearInterval(interval);};
   },[anyOffer]);
   async function setStatus(status: "ONLINE" | "OFFLINE") {
     if (!scopeCurrent()) return;

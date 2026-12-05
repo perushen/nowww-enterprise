@@ -42,11 +42,16 @@ function Panel({identity,role}:{identity:string;role:Role}){
    if(signal?.aborted)return;
    if([401,403,404].includes(result.status)){setRows(null);return;}
    const data=await result.json();
+   if(signal?.aborted)return;
    if(!result.ok||data.testOnly!==true||!Array.isArray(data.orders))throw Error("Cash rehearsal summary unavailable.");
    setRows(data.orders);setIssue("");
   }catch{if(!signal?.aborted)setIssue("Can’t refresh the cash rehearsal. Check the connection.");}
  },[]);
- useEffect(()=>{const c=new AbortController();void refresh(c.signal);return ()=>c.abort();},[refresh]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  const initial=setTimeout(()=>void refresh(controller.signal),0);
+  return ()=>{clearTimeout(initial);controller.abort();};
+ },[refresh]);
  if(!rows)return null;
  return <section aria-label="Cash delivery rehearsal" className="min-w-0 space-y-3 rounded-2xl border border-border bg-background p-4">
   <div className="flex flex-wrap items-start justify-between gap-3">

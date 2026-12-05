@@ -338,7 +338,7 @@ function CashInbox({ role, userId, accountRole }: { role: Role; userId: string; 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
-  const [expiredTick, setExpiredTick] = useState(0);
+  const [clock, setClock] = useState(0);
   const mutation = useRef(false);
   const refreshRequest = useRef<AbortController | null>(null);
   const mutationRequest = useRef<AbortController | null>(null);
@@ -364,6 +364,7 @@ function CashInbox({ role, userId, accountRole }: { role: Role; userId: string; 
         setError("");
         return false;
       }
+      setClock(Date.now());
       setInbox(data);
       if (!afterAction) setError("");
       return true;
@@ -377,8 +378,12 @@ function CashInbox({ role, userId, accountRole }: { role: Role; userId: string; 
 
   const visible = inbox !== null;
   useEffect(() => {
-    void reload();
-    return () => { refreshRequest.current?.abort(); mutationRequest.current?.abort(); };
+    const initial = window.setTimeout(() => void reload(), 0);
+    return () => {
+      window.clearTimeout(initial);
+      refreshRequest.current?.abort();
+      mutationRequest.current?.abort();
+    };
   }, [reload]);
   useEffect(() => {
     if (!visible) return;
@@ -388,12 +393,12 @@ function CashInbox({ role, userId, accountRole }: { role: Role; userId: string; 
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [visible, reload]);
   useEffect(() => {
-    const next = inbox?.orders.filter(o => o.actions.includes("claim") && o.offerExpiresAt)
-      .map(o => Date.parse(o.offerExpiresAt!)).filter(n => Number.isFinite(n) && n > Date.now()).sort((a, b) => a - b)[0];
+    const next = inbox?.orders.filter(o => o.offerExpiresAt)
+      .map(o => Date.parse(o.offerExpiresAt!)).filter(n => Number.isFinite(n) && n > clock).sort((a, b) => a - b)[0];
     if (!next) return;
-    const timer = window.setTimeout(() => setExpiredTick(n => n + 1), Math.max(0, next - Date.now() + 15));
+    const timer = window.setTimeout(() => setClock(Date.now()), Math.max(0, next - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [inbox, expiredTick]);
+  }, [inbox, clock]);
 
   async function submit(action: Action, prepared: ReturnType<typeof controls>) {
     const session = useSession.getState();
@@ -473,7 +478,7 @@ function CashInbox({ role, userId, accountRole }: { role: Role; userId: string; 
           const total = reviewedAmount(order);
           const prePickup = order.prePickupIssue ? cashPrepickupCopy[order.prePickupIssue] : undefined;
           const expiry = order.offerExpiresAt ? Date.parse(order.offerExpiresAt) : NaN;
-          const expired = Number.isFinite(expiry) && expiry <= Date.now();
+          const expired = Number.isFinite(expiry) && expiry <= clock;
           const eligible = order.eligibleGeneralIds === undefined ?
             generals : generals.filter(general => order.eligibleGeneralIds?.includes(general.id));
           const actions = order.actions.filter(action => {
