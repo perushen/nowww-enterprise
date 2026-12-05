@@ -1,0 +1,163 @@
+name: iOS unsigned device archive evidence
+
+on:
+  pull_request:
+    branches: [release/native-store-preflight]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-store-unsigned-device-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  unsigned-device:
+    if: >-
+      github.repository == 'perushen/nowww-enterprise' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'release/ios-device-evidence'
+    # The published macos-26 ARM64 image currently lists Xcode 26.6.
+    # Its default can move; select and verify the documented installed path.
+    # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
+    env:
+      CI: "1"
+      EXPO_OFFLINE: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_NO_DOTENV: "1"
+      NODE_ENV: production
+      EXPO_PUBLIC_API_URL: https://ios-device-evidence.invalid
+      EXPO_PUBLIC_SUPABASE_URL: ""
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ""
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+    steps:
+      - name: Checkout exact reviewed repository SHA
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Verify exact source, Xcode and iPhoneOS SDK
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+          test -d "$DEVELOPER_DIR"
+          xcode="$(xcodebuild -version)"
+          printf '%s\n' "$xcode"
+          grep -qx 'Xcode 26\.6' <<<"$xcode"
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          [[ "$sdk" =~ ^26\.[0-9]+(\.[0-9]+)?$ ]]
+          df -h "$RUNNER_TEMP"
+          printf 'NOWWW_EVIDENCE_IPHONEOS_SDK=%s\n' "$sdk" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Generate the native project with a closed API and no auth bindings
+        run: |
+          set -euo pipefail
+          test ! -e ios
+          test -z "$EXPO_PUBLIC_SUPABASE_URL"
+          test -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY"
+          npm ci --include=dev
+          test -f node_modules/expo/template.tgz
+          node node_modules/expo/bin/cli config --type public --json | node -e '
+            const c=JSON.parse(require("node:fs").readFileSync(0,"utf8"));
+            if(c.ios?.bundleIdentifier!=="co.za.nowww.app" ||
+               c.extra?.apiUrl!=="https://ios-device-evidence.invalid" ||
+               c.updates?.url) process.exit(1);
+          '
+          node node_modules/expo/bin/cli prebuild --platform ios --no-install --template "$PWD/node_modules/expo/template.tgz"
+          pod install --project-directory=ios
+          test -d ios/nowww.xcworkspace
+
+      - name: Compile the Release archive for a generic iOS device without signing
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace ios/nowww.xcworkspace -scheme nowww -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/nowww-ios-device-derived" \
+            -archivePath "$RUNNER_TEMP/nowww-ios-device-unsigned.xcarchive" \
+            -quiet archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
+
+      - name: Verify iPhoneOS archive and unsigned device evidence
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+          python3 - <<'PY'
+          import hashlib, os, pathlib, plistlib, re, subprocess
+
+          archive = pathlib.Path(os.environ["RUNNER_TEMP"]) / "nowww-ios-device-unsigned.xcarchive"
+          with (archive / "Info.plist").open("rb") as file:
+              archive_info = plistlib.load(file)
+          props = archive_info.get("ApplicationProperties", {})
+          if props.get("ApplicationPath") != "Applications/nowww.app":
+              raise SystemExit("Expected a single device application in the Xcode archive.")
+          app = archive / "Products" / props["ApplicationPath"]
+          with (app / "Info.plist").open("rb") as file:
+              info = plistlib.load(file)
+          def sdk_parts(value):
+              if not re.fullmatch(r"26\.[0-9]+(?:\.[0-9]+)?", value):
+                  return None
+              return tuple(map(int, (value + ".0").split(".")[:3]))
+
+          sdk = os.environ["NOWWW_EVIDENCE_IPHONEOS_SDK"]
+          bundle_id = "co.za.nowww.app"
+          info_sdk = str(info.get("DTSDKName", ""))
+          if (info.get("CFBundleIdentifier") != bundle_id or
+              info.get("DTPlatformName") != "iphoneos" or not info_sdk.startswith("iphoneos") or
+              not sdk_parts(sdk) or sdk_parts(info_sdk.removeprefix("iphoneos")) != sdk_parts(sdk) or
+              info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]):
+              raise SystemExit("Unexpected device platform, iPhoneOS SDK or release bundle identifier.")
+          executable_name = info.get("CFBundleExecutable")
+          if not isinstance(executable_name, str) or not re.fullmatch(r"[\w.-]+", executable_name) or executable_name in (".", ".."):
+              raise SystemExit("Unexpected iOS executable name.")
+          executable = app / executable_name
+          if executable.stat().st_size < 100_000 or (app / "main.jsbundle").stat().st_size < 100_000:
+              raise SystemExit("The device executable or standalone JS bundle is incomplete.")
+          archs = subprocess.check_output(["xcrun", "lipo", "-archs", str(executable)], text=True).strip().split()
+          if archs != ["arm64"]:
+              raise SystemExit("Expected an arm64 iOS device executable.")
+          build = subprocess.check_output(["xcrun", "vtool", "-show-build", str(executable)], text=True)
+          macho_sdk = re.search(r"(?m)^\s*sdk\s+([0-9.]+)\s*$", build)
+          if (not re.search(r"(?mi)^\s*platform\s+IOS\s*$", build) or
+              not macho_sdk or sdk_parts(macho_sdk[1]) != sdk_parts(sdk)):
+              raise SystemExit("Mach-O build metadata did not independently confirm the iOS device SDK.")
+          if (app / "embedded.mobileprovision").exists() or (app / "_CodeSignature").exists():
+              raise SystemExit("Device application unexpectedly contains provisioning or signing data.")
+          for target in (app, executable):
+              signed = subprocess.run(["codesign", "--display", "--verbose=2", str(target)], capture_output=True, text=True)
+              if signed.returncode == 0 or "code object is not signed at all" not in signed.stderr:
+                  raise SystemExit("Could not establish that the application and its executable are unsigned.")
+
+          with executable.open("rb") as file:
+              digest = hashlib.file_digest(file, "sha256").hexdigest()
+          summary = (
+              "### Unsigned iOS device archive: technical evidence only\n"
+              f"- Exact source: {os.environ['EXPECTED_HEAD_SHA']}\n"
+              f"- Release bundle: {bundle_id}; arm64, iPhoneOS SDK {sdk}, Xcode 26.6\n"
+              f"- Unsigned main executable SHA-256: {digest}\n"
+              "- Standalone JS bundle and device Mach-O checked. Synthetic closed API only.\n"
+              "- Non-installable. No IPA, export, device test, TestFlight, App Store submission or retained binary.\n"
+          )
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as output:
+              output.write(summary)
+          print(summary)
+          PY
+
+      - name: Remove the disposable build
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/nowww-ios-device-unsigned.xcarchive" "$RUNNER_TEMP/nowww-ios-device-derived"
