@@ -19,9 +19,74 @@ const googleServicesFileIn = (projectRoot: string) =>
   process.env.GOOGLE_SERVICES_JSON ||
   (existsSync(join(projectRoot, "google-services.json")) ? "./google-services.json" : undefined);
 
-const nowwwExpoConfig = ({ config, projectRoot }: ConfigContext): ExpoConfig => ({
+const appBundleIdentifier = "co.za.nowww.app";
+const testFlightQaProfile = "ios-testflight-qa";
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+function httpsOrigin(raw: string | undefined): string | undefined {
+  try {
+    const url = new URL(raw ?? "");
+    if (url.protocol !== "https:" || url.pathname !== "/" || url.username || url.password ||
+      url.port || url.search || url.hash) return;
+    return url.origin;
+  } catch { return; }
+}
+
+function publicSupabaseKey(raw: string | undefined): boolean {
+  if (/^sb_publishable_[a-zA-Z0-9_-]{16,}$/.test(raw ?? "")) return true;
+  try {
+    const [header, body, signature, ...rest] = (raw ?? "").split(".");
+    return !!(header && body && signature && !rest.length &&
+      JSON.parse(Buffer.from(body, "base64url").toString()).role === "anon");
+  } catch { return false; }
+}
+
+export function resolveIosTestFlightQa(
+  env: NodeJS.ProcessEnv,
+  defaultProjectId: string | undefined,
+) {
+  const mode = env.NOWWW_IOS_QA_BUILD;
+  if (!mode || mode === "false") {
+    if (env.EAS_BUILD_PROFILE === testFlightQaProfile) {
+      throw new Error("The iOS TestFlight QA profile requires explicit QA build mode.");
+    }
+    return undefined;
+  }
+  if (mode !== "true" || (env.EAS_BUILD_PLATFORM && env.EAS_BUILD_PLATFORM !== "ios") ||
+    (env.EAS_BUILD_PROFILE && env.EAS_BUILD_PROFILE !== testFlightQaProfile)) {
+    throw new Error("iOS TestFlight QA mode is restricted to the iOS QA profile.");
+  }
+  const bundleIdentifier = env.NOWWW_IOS_QA_BUNDLE_ID;
+  if (!bundleIdentifier || !/^co\.za\.nowww\.app\.qa(?:\.[a-z0-9-]+)*$/.test(bundleIdentifier)) {
+    throw new Error("Supply the approved separate NOWWW iOS QA bundle identifier.");
+  }
+  const apiOrigin = httpsOrigin(env.EXPO_PUBLIC_API_URL);
+  const authOrigin = httpsOrigin(env.EXPO_PUBLIC_SUPABASE_URL);
+  const productionAuth = httpsOrigin(env.NOWWW_IOS_PRODUCTION_AUTH_ORIGIN);
+  const productionHost = (origin: string) =>
+    /^(?:https:\/\/)(?:(?:www\.)?nowww\.co\.za|nowww-enterprise(?:-[a-z0-9-]+)?\.vercel\.app)$/.test(origin);
+  if (!productionAuth || !apiOrigin || apiOrigin !== httpsOrigin(env.NOWWW_IOS_QA_API_ORIGIN) ||
+    apiOrigin === productionAuth || productionHost(apiOrigin) ||
+    !authOrigin || authOrigin !== httpsOrigin(env.NOWWW_IOS_QA_AUTH_ORIGIN) ||
+    authOrigin === productionAuth || productionHost(authOrigin) || !publicSupabaseKey(env.EXPO_PUBLIC_SUPABASE_ANON_KEY)) {
+    throw new Error("Supply approved isolated QA API and Auth origins and a public Auth key.");
+  }
+  const projectId = env.EAS_PROJECT_ID;
+  const productionProject = env.NOWWW_IOS_PRODUCTION_EAS_PROJECT_ID;
+  if (!projectId || !uuid.test(projectId) || !productionProject || !uuid.test(productionProject) ||
+    projectId.toLowerCase() === productionProject.toLowerCase() ||
+    projectId.toLowerCase() === defaultProjectId?.toLowerCase() ||
+    projectId.toLowerCase() !== env.NOWWW_IOS_QA_EAS_PROJECT_ID?.toLowerCase()) {
+    throw new Error("Supply the explicitly approved separate QA Expo project ID.");
+  }
+  return { bundleIdentifier, apiOrigin, projectId };
+}
+
+const nowwwExpoConfig = ({ config, projectRoot }: ConfigContext): ExpoConfig => {
+  const qa = resolveIosTestFlightQa(process.env, config.extra?.eas?.projectId);
+  return {
   ...config,
-  name: "nowww",
+  name: qa ? "NOWWW QA" : "nowww",
   slug: "nowww",
   version: "1.0.0",
   orientation: "portrait",
@@ -29,7 +94,7 @@ const nowwwExpoConfig = ({ config, projectRoot }: ConfigContext): ExpoConfig => 
   // (nowww-icon.png) is what Android's adaptive icon wants, but iOS flattens
   // transparency onto white, which left a white mark on a white tile.
   icon: "./assets/app-icon.png",
-  scheme: "nowww",
+  scheme: qa ? "nowww-qa" : "nowww",
   userInterfaceStyle: "automatic",
   // The new architecture is the default from SDK 57 and the key was dropped
   // from ExpoConfig, so declaring it is now a type error rather than a setting.
@@ -37,7 +102,7 @@ const nowwwExpoConfig = ({ config, projectRoot }: ConfigContext): ExpoConfig => 
   // expo-splash-screen plugin; the same values are declared there.
   ios: {
     supportsTablet: true,
-    bundleIdentifier: "co.za.nowww.app",
+    bundleIdentifier: qa?.bundleIdentifier ?? appBundleIdentifier,
     infoPlist: {
       NSLocationWhenInUseUsageDescription:
         "NOWWW uses your location to offer you nearby jobs and to guide you to pickups.",
@@ -163,13 +228,10 @@ const nowwwExpoConfig = ({ config, projectRoot }: ConfigContext): ExpoConfig => 
   },
   extra: {
     ...config.extra,
-    apiUrl:
-      process.env.EXPO_PUBLIC_API_URL ||
-      process.env.API_URL ||
-      "https://nowww.co.za",
+    apiUrl: qa?.apiOrigin ?? (process.env.EXPO_PUBLIC_API_URL || process.env.API_URL || "https://nowww.co.za"),
     eas: {
       ...config.extra?.eas,
-      projectId: process.env.EAS_PROJECT_ID || config.extra?.eas?.projectId,
+      projectId: qa?.projectId ?? (process.env.EAS_PROJECT_ID || config.extra?.eas?.projectId),
     },
   },
   owner: process.env.EXPO_OWNER || config.owner,
@@ -177,8 +239,9 @@ const nowwwExpoConfig = ({ config, projectRoot }: ConfigContext): ExpoConfig => 
     policy: "appVersion",
   },
   updates: {
-    url: process.env.EAS_UPDATE_URL,
+    url: qa ? undefined : process.env.EAS_UPDATE_URL,
   },
-});
+  };
+};
 
 export default nowwwExpoConfig;

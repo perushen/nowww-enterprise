@@ -57,7 +57,7 @@ async function actorForSubject(subjectId: string): Promise<Identity | null> {
  * Being a header rather than an ambient cookie, this path also carries no CSRF
  * exposure: a hostile page cannot make a browser attach it.
  */
-async function identityFromBearer(req: Request): Promise<Identity | null> {
+export async function identityFromBearer(req: Request): Promise<Identity | null> {
   const header = req.headers.get("authorization");
   if (!header?.toLowerCase().startsWith("bearer ")) return null;
   const token = header.slice(7).trim();
