@@ -119,6 +119,10 @@ export default function RootLayout() {
           options={{ title: "Your credit", href: null }}
         />
         <Tabs.Screen
+          name="privacy"
+          options={{ title: "Privacy", href: null }}
+        />
+        <Tabs.Screen
           name="support"
           options={{ title: "Support", href: null }}
         />

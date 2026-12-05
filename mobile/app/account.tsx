@@ -162,6 +162,14 @@ export default function AccountScreen() {
             <Text style={styles.secondaryLabel}>Support</Text>
           </Pressable>
 
+          <Pressable
+            style={[styles.button, styles.secondary]}
+            onPress={() => router.push("/privacy")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryLabel}>Privacy</Text>
+          </Pressable>
+
           {profile?.role === "VENDOR" ? (
             <Pressable
               style={[styles.button, styles.secondary]}
