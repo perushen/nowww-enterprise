@@ -101,7 +101,7 @@ function findChromium() {
 /** Every route the router exposes. One page each: a screen that cannot render
  *  on its own is a screen that cannot be demonstrated. */
 const ROUTES = [
-  "/", "/feed", "/ride", "/track", "/orders", "/chat", "/account",
+  "/", "/feed", "/ride", "/track", "/orders", "/chat", "/account", "/privacy",
   "/join", "/documents", "/checkout", "/merchant", "/rewards",
   "/support", "/offers", "/driver", "/messages", "/noah", "/notifications",
 ];
@@ -162,6 +162,10 @@ for (const route of ROUTES) {
     // React mounts after load. Without this, every screen is blank and the
     // script reports a catastrophe that is entirely its own.
     await page.waitForTimeout(4000);
+    if (route === "/privacy") {
+      await page.getByRole("heading", { name: "Delete account" }).waitFor({ state: "visible", timeout: 5000 });
+      await page.getByText("Sign in to request deletion", { exact: true }).waitFor({ state: "visible", timeout: 5000 });
+    }
     const text = (await page.locator("#root").innerText().catch(() => "")).trim();
     chars = text.length;
     sample = text.slice(0, 110).replace(/\s+/g, " ");
