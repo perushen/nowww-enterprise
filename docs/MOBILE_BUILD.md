@@ -166,24 +166,20 @@ app.
 5. **Checkout.** It opens the provider's page in the system browser
    deliberately: a card form inside an app's own web view is indistinguishable
    from a phishing screen. Check it returns to the app afterwards.
-6. **Deep links.** `https://nowww.co.za/track/<id>` must open the app, not a
-   browser. This is what the apex fix above was for, and Android verifies app
-   links against the server, so it needs a real installed build to test.
+6. **Deep links.** With associations enabled for the verified signed build,
+   `https://nowww.co.za/track/<id>` should open its tracking screen. Without
+   verified associations, use the browser. Test both paths on real devices.
 
 ## Still open, and honest about it
 
-- **`assetlinks.json` for Android App Links.** `autoVerify: true` means
-  Android checks `https://nowww.co.za/.well-known/assetlinks.json` for the
-  app's production signing fingerprint. The route is now implemented and returns
-  JSON/404 until `ANDROID_APP_LINKS_SHA256_FINGERPRINTS` is bound to complete,
-  actual SHA256 certificate fingerprints (comma-separated for rotation).
-  Retrieve the actual certificate from
-  the existing approved signing project or production build; it is unavailable
-  in this workspace. The internal pilot certificate is deliberately not used.
-  Until the production association is verified,
-  links open in a browser. Not a blocker for the pilot; a blocker for a
-  polished demo.
-- **iOS universal links** need the equivalent
-  `apple-app-site-association`, and an Apple Developer team id.
+- **Android App Links** serve JSON 404 until Play app-signing SHA-256 fingerprints,
+  a narrow customer route selection, and verification of corresponding native
+  manifest filters are all recorded. Never use the internal pilot, debug or upload
+  certificate. Older Android ignores server dynamic exclusions, so the current
+  broad manifest is not safe to attest.
+- **iOS Universal Links** serve JSON 404 until the approved Apple team, release
+  bundle, customer paths and signed associated-domains entitlement are verified.
+  The routes do not add a native entitlement or prove store/device behaviour.
+  See [the release association checklist](MOBILE_APP_LINK_ASSOCIATIONS.md).
 - **`submit.production.ios`** still holds `REPLACE_` placeholders. They stop
   `eas submit`, never `eas build`, so they do not block a device pass.
