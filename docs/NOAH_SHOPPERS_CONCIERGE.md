@@ -178,3 +178,9 @@ The [embedded clip’s reference step at 0:48–1:24](https://www.youtube.com/wa
 Only enumerated cues are accepted. No image bytes or URLs, product identity inference, allergen claim, new checkout capability, or provider call. These are hand-authored fixture cues, not an evaluation of a vision model. Before connecting to the UI, add consent and expiry, clear-on-removal controls, then compare photo and text-only paths on approved actual images. The private staging preview remains text only.
 
 Run `node --import tsx --test tests/noah-photo-cue-rehearsal.mts`. All seven offline cases and targeted TypeScript check passed. No checkout, network request or deployment was made.
+
+### 5 December: local reference next to the brief
+
+The protected web preview flag `NOWWW_REFERENCE_PHOTO_PREVIEW=true` renders a one-photo reference panel in the FreshStop brief only in the dedicated private Vercel project. Production and ordinary preview projects are excluded. The shopper selects one JPEG or PNG (up to 5 MB), and the browser checks the raster header before decoding, then re-encodes a 768px thumbnail without source metadata. There is no upload, persistent storage, original filename display, analysis request or search change. The thumbnail and object URL expire after ten minutes and clear on removal, account change, navigation, new brief, or a new unrelated request. Explicit takeaway revisions retain the reference while the same brief remains in focus.
+
+Local: six fixture tests passed, and Chromium at 320, 390 and 1440px verified thumbnail sizing, headcount continuity, removal, expiry, new-brief cleanup, rejected non-image data and zero outgoing requests. Photo-assisted ranking will require a separately approved cue extraction and catalogue comparison. The UI explicitly says images do not affect ranked results yet.

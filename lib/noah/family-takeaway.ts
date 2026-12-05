@@ -3,6 +3,7 @@ import type { MealPlan } from "@/lib/meal-plans";
 import { budgetIssue, fitsNoahBudget, type NoahConstraints } from "@/lib/noah-constraints";
 import { conciergeShortlist } from "@/lib/noah-search";
 import { productConstraintIssue } from "@/lib/product-evidence";
+import { isTakeawayRevision } from "./takeaway-brief-state";
 
 const FRESHSTOP = "vendor_freshstop_umkomaas";
 const numbers: Record<string, number> = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12 };
@@ -11,7 +12,6 @@ const atFreshStop = /\bfresh\s*stop\b/i;
 const firstRequest = (text: string) => atFreshStop.test(text) &&
   /\b(?:take[ -]?away|family (?:meal|combo)|(?:full|whole) chicken (?:meal|combo))\b/i.test(text) &&
   !/\b(?:raw|frozen|recipe|cook(?:ing)?|fish|vegan|vegetarian|(?:no|without|skip) (?:chicken|chips|rolls)|instead of chicken)\b/i.test(text);
-const controlledRevision = /^\s*(?:update this takeaway brief for (?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) people|(?:actually|make it) (?:for )?(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: people)?|(?:(?:skip|no|leave out) (?:cold )?drinks)|(?:show|see) (?:optional )?(?:cold )?drinks|(?:skip|no|leave out) burgers|(?:show|see) (?:optional )?burgers|add (?:a few |some )?burgers|(?:new )?budget (?:is |of )?R\s*\d+(?:[.,]\d{1,2})?(?: delivered)?)[.?!\s]*$/i;
 type Options = { drinks: boolean; burgers: boolean };
 export type TakeawayBrief = Options & { people: number | null; deliveredBudget: boolean };
 
@@ -20,7 +20,7 @@ export type TakeawayBrief = Options & { people: number | null; deliveredBudget: 
 export function freshStopTakeaway(message: string, history: string[]): TakeawayBrief | null {
   const turns = [...history, message];
   const start = turns.findLastIndex(firstRequest);
-  if (start < 0 || turns.slice(start + 1).some(turn => !controlledRevision.test(turn))) return null;
+  if (start < 0 || turns.slice(start + 1).some(turn => !isTakeawayRevision(turn))) return null;
   const first = turns[start];
   const selected: TakeawayBrief = { people:null, drinks:true, burgers:/\bburgers?\b/i.test(first), deliveredBudget:/\bdeliver(?:ed|y)\b/i.test(first) };
   for (const turn of turns.slice(start)) {

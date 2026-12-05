@@ -7,7 +7,7 @@ import { useNoah } from "@/components/agent/use-noah";
 import { useNoahScroll } from "@/components/agent/use-noah-scroll";
 import { NoahThread } from "@/components/agent/noah-thread";
 import { TakeawayBrief } from "./takeaway-brief";
-import { takeawayBriefIndex } from "@/lib/noah/takeaway-brief-state";
+import { takeawayBriefIndex, takeawayReferenceAnchor } from "@/lib/noah/takeaway-brief-state";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, ArrowRight, Plus, SlidersHorizontal } from "lucide-react";
@@ -34,7 +34,7 @@ const noSubscription = () => () => {};
 const minuteKey = () => String(Math.floor(Date.now() / 60_000));
 const serverKey = () => "";
 
-export function AgentOrder() {
+export function AgentOrder({ referencePhotoEnabled=false }: { referencePhotoEnabled?:boolean }) {
   const search = useSearchParams();
   const city = useSession((s) => s.city);
   const noah = useNoah({ city: city || undefined });
@@ -51,6 +51,8 @@ export function AgentOrder() {
   const userId = useSession((s) => s.userId);
   const [welcomeBack, setWelcomeBack] = useState<string | null>(null);
   const briefIndex = takeawayBriefIndex(noah.messages, noah.loading);
+  const anchor = referencePhotoEnabled ? takeawayReferenceAnchor(noah.messages,noah.loading) : -1;
+  const referenceScope = anchor < 0 ? undefined : JSON.stringify([userId,anchor]);
   const takeaway = briefIndex < 0 ? undefined : noah.messages[briefIndex].plan?.takeaway;
 
   useEffect(() => useSession.subscribe((next, previous) => {
@@ -85,7 +87,7 @@ export function AgentOrder() {
   }
 
   return <AppShell fitViewport><main id="main-content" className={"agent-workspace container-app" + (takeaway ? " " + styles.workspaceWithBrief : "")}>
-    {takeaway ? <TakeawayBrief brief={takeaway} revision={briefIndex} busy={noah.loading} onRevise={reviseMeal} /> : <aside className="agent-sidebar"><span className="eyebrow">YOUR PERSONAL ASSISTANT</span><h1>Room for<br />possibility.</h1><p>A little clarity for whatever comes next.</p><button className="action-secondary" onClick={noah.reset} disabled={noah.loading}><Plus size={17} /> New conversation</button><div className="agent-side-note"><span className="noah-symbol"><NoahMark size={24} /></span><h2>Plan with Noah.<br />Decide for yourself.</h2><p>Find listed products, plan a ride or parcel, and review the total before anything is ordered.</p><Link href="/explore" className="text-link">Explore on your own <ArrowRight size={16} /></Link></div></aside>}
+    {takeaway ? <TakeawayBrief brief={takeaway} revision={briefIndex} busy={noah.loading} onRevise={reviseMeal} referenceScope={referenceScope} /> : <aside className="agent-sidebar"><span className="eyebrow">YOUR PERSONAL ASSISTANT</span><h1>Room for<br />possibility.</h1><p>A little clarity for whatever comes next.</p><button className="action-secondary" onClick={noah.reset} disabled={noah.loading}><Plus size={17} /> New conversation</button><div className="agent-side-note"><span className="noah-symbol"><NoahMark size={24} /></span><h2>Plan with Noah.<br />Decide for yourself.</h2><p>Find listed products, plan a ride or parcel, and review the total before anything is ordered.</p><Link href="/explore" className="text-link">Explore on your own <ArrowRight size={16} /></Link></div></aside>}
     <section className="conversation-panel" aria-label="Noah conversation"><header className="conversation-header"><div className="agent-identity"><span className="noah-symbol small"><NoahMark size={20} /></span><div><strong>Noah</strong><span>Let&apos;s think it through.</span></div></div><span className="quiet-badge">SHOP WITH NOAH</span><button className="conversation-new" aria-label="New conversation" title="New conversation" disabled={noah.loading} onClick={noah.reset}><Plus size={19} /></button></header>
       <div ref={scrollRef} onScroll={onScroll} className={"conversation-scroll" + (!noah.messages.length && !noah.loading && !noah.error ? " is-welcome" : "")} tabIndex={0} role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversation messages">
         {!noah.messages.length && !noah.loading && <NoahCustomerProfile autoInvite />}

@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { ChevronDown, ClipboardList, Users } from "lucide-react";
 import type { MealPlan } from "@/lib/meal-plans";
 import { formatZar } from "@/lib/utils";
+import { ReferencePhoto } from "./reference-photo";
 import styles from "./noah-conversation.module.css";
 
 type Brief = NonNullable<MealPlan["takeaway"]>;
@@ -26,7 +27,7 @@ function PeopleEditor({ people, disabled, onRevise }: { people: number | null; d
   </form>;
 }
 
-export function TakeawayBrief({ brief, revision, busy, onRevise }: { brief: Brief; revision: number; busy: boolean; onRevise: (text: string) => void }) {
+export function TakeawayBrief({ brief, revision, busy, onRevise, referenceScope }: { brief: Brief; revision: number; busy: boolean; onRevise: (text: string) => void; referenceScope?:string }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
   const budget = brief.budgetCents === undefined ? null : formatZar(brief.budgetCents / 100);
@@ -49,6 +50,7 @@ export function TakeawayBrief({ brief, revision, busy, onRevise }: { brief: Brie
         <div><dt>Burgers</dt><dd>{brief.burgers ? "Optional" : "Left out"}</dd></div>
       </dl>
       <PeopleEditor key={revision} people={brief.people} disabled={busy} onRevise={onRevise} />
+      {referenceScope && <ReferencePhoto key={referenceScope} busy={busy} />}
       {busy && <p className={styles.briefFinePrint} role="status">Updating the brief…</p>}
       <p className={styles.briefFinePrint}>Review the matches separately. The final quote includes any delivery fee.</p>
     </div>
