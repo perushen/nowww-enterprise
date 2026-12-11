@@ -94,6 +94,7 @@ type SessionState = {
   setLastPrompt: (prompt: string) => void;
   setSavedPlace: (kind: "home" | "work", place: SavedPlace | null) => void;
   addToCart: (item: CartInput) => CartAddition;
+  addSelectionToCart: (items: CartInput[], replace: boolean) => CartAddition;
   clearCart: () => void;
   cartTotal: () => number;
   clearSession: () => void;
@@ -130,6 +131,17 @@ export const useSession = create<SessionState>()(
         if (result.ok) set({ cart: result.cart, cartNotice: item.name + " added to your basket." });
         else set({ cartNotice: result.message });
         return result;
+      },
+      addSelectionToCart: (items, replace) => {
+        if (!items.length) return { ok: false, message: "Select at least one item with a confirmed price." };
+        let cart = replace ? [] : get().cart;
+        for (const item of items) {
+          const result = nextCartAddition(cart, item);
+          if (!result.ok) return result;
+          cart = result.cart;
+        }
+        set({ cart, cartNotice: "Selection added to your basket." });
+        return { ok: true, cart };
       },
       clearCart: () => set({ cart: [], cartNotice: "" }),
       cartTotal: () =>

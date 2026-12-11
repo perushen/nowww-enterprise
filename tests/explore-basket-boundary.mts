@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nextCartAddition, type CartItem } from "../lib/store";
+import { nextCartAddition, useSession, type CartItem } from "../lib/store";
 
 const milk = { id: "milk", name: "Milk", price: 20, vendor: "Same trading name", vendorId: "merchant-a", category: "GROCERY" };
 const existing: CartItem[] = [{ ...milk, qty: 2 }];
@@ -44,4 +44,21 @@ test("client quantity and line limits match the server basket limits", () => {
   const full = Array.from({ length: 20 }, (_, i) => ({ ...milk, id: String(i), qty: 1 }));
   assert.equal(nextCartAddition(full, { ...milk, id: "extra" }).ok, false);
   assert.equal(nextCartAddition(full, { ...milk, id: "0" }).ok, true);
+});
+
+test("a failed meal-plan addition or replacement preserves the entire original basket", () => {
+  const previous = useSession.getState();
+  try {
+    useSession.setState({ cart: existing });
+    const add = useSession.getState().addSelectionToCart;
+    const batch = [milk, { ...milk, id: "bread", qty: 21 }];
+    assert.equal(add(batch, false).ok, false);
+    assert.equal(add(batch, true).ok, false);
+    assert.equal(add([], true).ok, false);
+    assert.deepEqual(useSession.getState().cart, existing);
+    assert.equal(add([{ ...milk, id: "bread" }], true).ok, true);
+    assert.deepEqual(useSession.getState().cart.map(item => item.id), ["bread"]);
+  } finally {
+    useSession.setState(previous);
+  }
 });

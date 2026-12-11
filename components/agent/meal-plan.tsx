@@ -27,20 +27,15 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
     Object.fromEntries(plan.stores.flatMap((s) => s.items.map((i) => [i.productId, i.quantity]))));
   const [added, setAdded] = useState<Record<string, string>>({});
   const cart = useSession((s) => s.cart);
-  const addToCart = useSession((s) => s.addToCart);
-  const clearCart = useSession((s) => s.clearCart);
+  const addSelection = useSession((s) => s.addSelectionToCart);
 
-  function put(store: MealPlan["stores"][number], replace = false) {
-    if (replace) clearCart();
-    const items = store.items.filter((i) => (quantities[i.productId] ?? 0) > 0);
-    for (const item of items) {
-      const result = addToCart({
-        id: item.productId, name: item.name, price: item.unitCents / 100, qty: quantities[item.productId],
-        vendor: store.merchant, vendorId: store.vendorId, category: item.category,
-      });
-      if (!result.ok) { setAdded((a) => ({ ...a, [store.vendorId]: `error:${result.message}` })); return; }
-    }
-    setAdded((a) => ({ ...a, [store.vendorId]: "ok" }));
+  function put(store: MealPlan["stores"][number], items: MealPlan["stores"][number]["items"], replace = false) {
+    if (store.proposalOnly || plan.constraintIssue) return;
+    const result = addSelection(items.map(item => ({
+      id: item.productId, name: item.name, price: item.unitCents / 100, qty: quantities[item.productId],
+      vendor: store.merchant, vendorId: store.vendorId, category: item.category,
+    })), replace);
+    setAdded(previous => ({ ...previous, [store.vendorId]: result.ok ? "ok" : `error:${result.message}` }));
   }
 
   const otherStoreInBasket = (vendorId: string) => cart.length > 0 && cart.some((line) => line.vendorId !== vendorId);
@@ -70,8 +65,11 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
       {plan.notes.map((note) => <p key={note} role="note" className="meal-plan-note">{note}</p>)}
 
       {plan.stores.map((store, index) => {
-        const subtotal = store.items.reduce((sum, i) => sum + (quantities[i.productId] ?? 0) * i.unitCents, 0);
-        const count = store.items.filter((i) => (quantities[i.productId] ?? 0) > 0).length;
+        const selected = store.items.filter(item => (quantities[item.productId] ?? 0) > 0);
+        const eligible = selected.filter(item => !item.indicative);
+        const count = eligible.length;
+        const estimate = selected.reduce((sum, item) => sum + quantities[item.productId] * item.unitCents, 0);
+        const subtotal = eligible.reduce((sum, item) => sum + quantities[item.productId] * item.unitCents, 0);
         const state = added[store.vendorId];
         return (
           <div key={store.vendorId} className="meal-plan-store">
@@ -97,9 +95,13 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
                 </li>
               ))}
             </ul>
-            <p className="meal-plan-subtotal">Items {formatZar(subtotal / 100)} <small>before delivery, which you’ll see at checkout</small></p>
+            {(store.proposalOnly || selected.length > count) && <p className="meal-plan-sub">Plan estimate {formatZar(estimate / 100)}</p>}
+            {!store.proposalOnly && <p className="meal-plan-subtotal">Basket subtotal {formatZar(subtotal / 100)} <small>before delivery</small></p>}
+            {!store.proposalOnly && selected.length > count && <p className="meal-plan-sub">Items with unconfirmed prices stay in your plan.</p>}
             {store.proposalOnly ? (
               <p className="meal-plan-note">{pilotProposalNote(store.merchant)}</p>
+            ) : plan.constraintIssue ? (
+              <p className="meal-plan-note">{plan.constraintIssue}</p>
             ) : state === "ok" ? (
               <p role="status" className="meal-plan-added"><Check size={16} aria-hidden /> In your basket. <Link href="/order" className="underline">Review and pay at {store.merchant}</Link></p>
             ) : (
@@ -107,13 +109,13 @@ export function MealPlanView({ plan }: { plan: MealPlan }) {
                 {otherStoreInBasket(store.vendorId) ? (
                   <>
                     <p className="meal-plan-note">Your basket holds another store’s items. Pay for those first, or replace them.</p>
-                    <button type="button" className="action-secondary" onClick={() => { if (window.confirm("Replace the items in your basket with these?")) put(store, true); }}>
+                    <button type="button" className="action-secondary" disabled={!count} onClick={() => { if (window.confirm("Replace the items in your basket with these?")) put(store, eligible, true); }}>
                       Replace my basket with {count === 1 ? "this item" : `these ${count} items`}
                     </button>
                   </>
                 ) : (
-                  <button type="button" className="action-primary" disabled={!count} onClick={() => put(store)}>
-                    <ShoppingBasket size={18} aria-hidden /> {count === 1 ? "Put this item in my basket" : `Put these ${count} items in my basket`}
+                  <button type="button" className="action-primary" disabled={!count} onClick={() => put(store, eligible)}>
+                    <ShoppingBasket size={18} aria-hidden /> {count === 1 ? "Put this item in my basket" : count ? `Put these ${count} items in my basket` : "No confirmed items selected"}
                   </button>
                 )}
               </div>
