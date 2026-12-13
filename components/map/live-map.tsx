@@ -4,6 +4,7 @@ import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { getMapboxToken } from "@/lib/mapbox";
 import { apiFetch } from "@/lib/store";
+import { RouteFallback } from "@/components/map/route-fallback";
 import { useTheme } from "@/components/theme/theme-provider";
 import { GLIDE_MS, cameraFor, ease, interpolate, sameSpot, stillness, type LngLat } from "@/lib/map-animation";
 
@@ -67,8 +68,21 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
       return () => clearTimeout(fallback);
     }
     if (!compact) created.addControl(new mapboxgl.NavigationControl({ showCompass: false }));
-    created.on("error", () => setMapFailed(true));
-    created.on("load", () => { map.current = created; setReady(true); });
+    let loaded = false;
+    let resizeFrame: number | undefined;
+    // Startup may fail and then recover on the same provider session. A tile
+    // failing after the initial load must not hide the still-usable map.
+    created.on("error", () => { if (!loaded) setMapFailed(true); });
+    created.on("load", () => {
+      loaded = true;
+      map.current = created;
+      setReady(true);
+      setMapFailed(false);
+      if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(() => {
+        if (map.current === created) created.resize();
+      });
+    });
     // A style swap drops every source and layer the map held, so the route is
     // drawn again once the new one is in place.
     created.on("style.load", () => { if (map.current === created) drawRoute(created, line.current); });
@@ -79,6 +93,7 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
     return () => {
       setReady(false);
       map.current = null;
+      if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame);
       for (const { frame } of following.values()) if (frame) cancelAnimationFrame(frame);
       following.clear();
       placed.forEach((p) => p.remove());
@@ -209,16 +224,22 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
 
   // Said in one place, so the panel cannot contradict itself: a preview has no
   // General to report on, and a live request has whatever polling last learned.
-  const caption = mapFailed
-    ? "The map is unavailable. Use the written order updates below."
-    : !bookingId
-      ? "Route preview. A General has not been assigned."
-      : !following
-        ? "Live location is not shown for this request."
-        : live || "Waiting for the first location update.";
-
-  if (!token?.startsWith("pk.")) return <div className={`card-surface flex flex-col items-center justify-center gap-3 p-6 text-center ${className}`} style={{ height }}><p className="font-medium">Map unavailable</p><p className="max-w-sm text-sm text-muted">You can still review written addresses and order updates. No live location is being shown.</p></div>;
-  return <div className={`overflow-hidden rounded-2xl border border-border bg-surface ${className}`}><div ref={container} style={{ height: mapFailed ? 0 : height, width: "100%" }} aria-label="Route and last reported location map" /><div className="px-4 py-3" role="status">{mapFailed && <><p className="font-medium">Map unavailable</p><p className="text-sm text-muted">Continue using the address fields and written updates.</p><p className="text-sm">Pickup: {pickup?.address || "Choose a pickup address"}</p><p className="text-sm">Destination: {dropoff?.address || "Choose a destination"}</p></>}<p className="text-xs text-muted">{caption}</p></div></div>;
+  const caption = !bookingId
+    ? "Route preview. A General has not been assigned."
+    : !following
+      ? "Live location is not shown for this request."
+      : live || "Waiting for the first location update.";
+  const hasToken = !!token?.startsWith("pk.");
+  return (
+    <div className={`overflow-hidden rounded-2xl border border-border bg-surface ${className}`}>
+      {hasToken && <div ref={container} style={{ height: mapFailed ? 0 : height, width: "100%" }}
+        aria-label="Route and last reported location map" aria-hidden={mapFailed || undefined} />}
+      {!hasToken || mapFailed
+        ? <RouteFallback pickup={pickup?.address} destination={dropoff?.address}
+            coordinates={routeCoords} tracking={!!bookingId} compact={compact} />
+        : <p className="px-4 py-3 text-xs text-muted" role="status">{caption}</p>}
+    </div>
+  );
 }
 
 /** Add the route, or update the one already drawn. */
