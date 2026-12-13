@@ -195,7 +195,7 @@ if(draft.color !== undefined) setColor(draft.color);}
       step={step}
       title={
         [
-          "Drive & deliver with nowww",
+          "Drive & deliver as an Admiral",
           "Admiral profile",
           "Your vehicle",
           "Documents checklist",
@@ -204,7 +204,7 @@ if(draft.color !== undefined) setColor(draft.color);}
       }
       subtitle={
         [
-          "Be your own boss. Earn on rides and multi-vertical deliveries - food, beauty, liquor and more. Peak bonuses and flexible hours, ops for SA.",
+          "Admirals are NOWWW’s independent drivers and delivery partners. Choose when to go online and review available work.",
           "We use this for trip matching, support and payouts.",
           "Choose the product tier you want to serve (Go, Comfort, XL…).",
           "Have your identity, licence and vehicle documents ready. Upload them after creating your account.",

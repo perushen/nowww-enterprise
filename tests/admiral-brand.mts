@@ -28,4 +28,5 @@ test("new names reach onboarding, tracking, merchant, ops and notifications with
   assert.match(read("lib/notifications.ts"), /audience: "GENERAL"/, "Existing push payloads must stay compatible.");
   assert.match(read("app/join/page.tsx"), /href:"\/onboard\/driver"[\s\S]*label:"ADMIRALS"/);
   assert.match(read("app/admin/users/page.tsx"), /DRIVER: "Admiral"/);
+  assert.match(read("components/onboarding/driver-onboarding.tsx"), /Drive & deliver as an Admiral/);
 });
