@@ -411,7 +411,7 @@ function PartyCard({
         <div className="min-w-0">
           <h3 className="truncate text-lg font-semibold">{party.name}</h3>
           <p className="text-xs uppercase tracking-wide text-muted">
-            {party.actor === "MERCHANT" ? "Merchant" : "General"}
+            {party.actor === "MERCHANT" ? "Merchant" : "Admiral"}
           </p>
         </div>
         <span className="shrink-0 text-right">

@@ -76,7 +76,7 @@ export function goLiveChecks(s: GoLiveSnapshot, supabase = hasSupabase()): Readi
       id: "pickup",
       label: "Pickup point confirmed at the shop door",
       ok: s.pickupVerified,
-      detail: s.pickupVerified ? "Confirmed" : "A General would be sent to a pin nobody has checked. Once someone has stood at the shop door and the pin is right, confirm it below.",
+      detail: s.pickupVerified ? "Confirmed" : "An Admiral would be sent to a pin nobody has checked. Once someone has stood at the shop door and the pin is right, confirm it below.",
     },
     {
       id: "prices",

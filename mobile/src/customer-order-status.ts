@@ -39,14 +39,14 @@ export function customerOrderLine(order: CustomerOrder): string {
     }
   }
   switch (order.status) {
-    case "ASSIGNED": return ride ? "A General has accepted your ride." : "A General is on the way to collect your order.";
+    case "ASSIGNED": return ride ? "An Admiral has accepted your ride." : "An Admiral is on the way to collect your order.";
     case "IN_PROGRESS": return ride ? "You are on your way." : "Your order is on its way.";
-    case "ARRIVED": return "Your General is outside.";
+    case "ARRIVED": return "Your Admiral is outside.";
   }
-  if (ride) return "Looking for a General near you.";
+  if (ride) return "Looking for an Admiral near you.";
   switch (order.merchantStatus) {
     case "PREPARING": return "The store is preparing your order.";
-    case "READY": return order.fulfillment === "delivery" ? "Your order is ready. Finding a General to bring it." : "Your order is ready to collect.";
+    case "READY": return order.fulfillment === "delivery" ? "Your order is ready. Finding an Admiral to bring it." : "Your order is ready to collect.";
     default: return "Paid. Waiting for the store to accept.";
   }
 }

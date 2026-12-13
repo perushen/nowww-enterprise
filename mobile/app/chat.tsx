@@ -17,7 +17,7 @@ import { ApiError } from "../src/driver-api";
  * changed hands a second ago must fail closed, with the reason shown.
  */
 
-const ROLE: Record<string, string> = { CUSTOMER: "Customer", MERCHANT: "Store", DRIVER: "General" };
+const ROLE: Record<string, string> = { CUSTOMER: "Customer", MERCHANT: "Store", DRIVER: "Admiral" };
 const PRESENCE: Record<string, string> = { now: "Active now", recent: "Active recently", away: "Not active" };
 
 const time = (iso: string) =>

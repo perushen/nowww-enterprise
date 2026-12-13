@@ -38,7 +38,7 @@ export function merchantOrderLabel(order: MerchantOrder) {
   if (order.paymentStatus !== "PAID") return "Not paid yet — do not prepare";
   switch (order.merchantStatus) {
     case "PREPARING": return "Preparing";
-    case "READY": return order.fulfillment === "delivery" ? "Ready — waiting for the General" : "Ready for collection";
+    case "READY": return order.fulfillment === "delivery" ? "Ready — waiting for the Admiral" : "Ready for collection";
     default: return "Paid — waiting for you to accept";
   }
 }

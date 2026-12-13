@@ -101,7 +101,7 @@ export async function confirmTransport(quote:TransportQuote) {
   const id="trip_"+quote.id;
   const existing=await prisma.booking.findUnique({where:{id}});
   if(existing){if(existing.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(existing.status))throw new Error("Order closed");return existing;}
-  if (!(await nearbyDrivers(quote.pickup,quote.service==="RIDE"?quote.productId:undefined)).length) throw new Error("No nearby General is available. No request has been created.");
+  if (!(await nearbyDrivers(quote.pickup,quote.service==="RIDE"?quote.productId:undefined)).length) throw new Error("No nearby Admiral is available. No request has been created.");
   const created=await prisma.booking.upsert({where:{id},update:{},create:{
     id,userId:quote.userId,type:quote.service,total:quote.totalCents/100,totalCents:quote.totalCents,currency:"zar",pickup:quote.pickup,dropoff:quote.dropoff,fulfillment:"delivery",dispatchReady:true,otpCode:generateOtp(6),pickupCode:quote.service==="DELIVERY"?generateOtp(6):null,
     aiAgentLog:{source:"transport",productId:quote.productId,fare:quote.fare||null,route:quote.route,totalCents:quote.totalCents,transportCents:quote.totalCents,testMode:quote.testMode,approvedAt:new Date().toISOString()},

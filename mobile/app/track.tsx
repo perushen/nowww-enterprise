@@ -36,7 +36,7 @@ const POLL_MS = 5_000;
 
 const DELIVERY_STEPS = [
   { key: "PENDING", label: "Request received" },
-  { key: "ASSIGNED", label: "General assigned" },
+  { key: "ASSIGNED", label: "Admiral assigned" },
   { key: "IN_PROGRESS", label: "On the way" },
   { key: "ARRIVED", label: "Outside — handover code" },
   { key: "COMPLETED", label: "Completed" },
@@ -280,7 +280,7 @@ export default function TrackScreen() {
           {showCode ? (
             <View style={[styles.card, styles.codeCard]}>
               <Text style={styles.eyebrow}>Handover code</Text>
-              <Text style={styles.sub}>Show this code to your General when they arrive. Never share it in chat.</Text>
+              <Text style={styles.sub}>Show this code to your Admiral when they arrive. Never share it in chat.</Text>
               <Text style={styles.code} selectable accessibilityLabel={`Handover code ${booking.otpCode?.split("").join(" ")}`}>
                 {booking.otpCode}
               </Text>
@@ -298,7 +298,7 @@ export default function TrackScreen() {
                 {booking.merchantStatus === "PREPARING"
                   ? "Preparing your order"
                   : booking.merchantStatus === "READY"
-                    ? isCollection ? "Ready to collect" : "Ready for the General to collect"
+                    ? isCollection ? "Ready to collect" : "Ready for the Admiral to collect"
                     : "Waiting for the store to accept"}
               </Text>
             </View>
@@ -345,20 +345,20 @@ export default function TrackScreen() {
               </>
             )}
             {isCollection ? (
-              <Text style={styles.sub}>You collect this order from the store. No General is involved.</Text>
+              <Text style={styles.sub}>You collect this order from the store. No Admiral is involved.</Text>
             ) : booking.driver ? (
               <Text style={styles.body}>
-                {booking.driver.user?.name ?? "Your General"}
+                {booking.driver.user?.name ?? "Your Admiral"}
                 {booking.driver.vehicle ? ` · ${booking.driver.vehicle}` : ""}
               </Text>
             ) : (
-              <Text style={styles.sub}>No General has been assigned yet.</Text>
+              <Text style={styles.sub}>No Admiral has been assigned yet.</Text>
             )}
             {!ended && (booking.driver || booking.vendorId) ? (
               <View style={styles.row}>
                 {booking.driver && !isCollection ? (
                   <Pressable style={styles.secondary} onPress={() => void message("CUSTOMER_DRIVER")} disabled={busy !== null} accessibilityRole="button">
-                    <Text style={styles.secondaryText}>Message General</Text>
+                    <Text style={styles.secondaryText}>Message Admiral</Text>
                   </Pressable>
                 ) : null}
                 {booking.vendorId ? (

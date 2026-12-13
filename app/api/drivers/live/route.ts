@@ -47,7 +47,7 @@ export async function GET(req: Request) {
       const { roadRoute, validPlace } = await import("@/lib/transport");
       const target = booking.status === "ASSIGNED" ? booking.pickup : booking.dropoff;
       if (validPlace(target)) {
-        const from = { address: "General location", lat: driver.currentLat!, lng: driver.currentLng! };
+        const from = { address: "Admiral location", lat: driver.currentLat!, lng: driver.currentLng! };
         const cached = await cachedEta(
           etaCacheKey({ bookingId: booking.id, stage: booking.status, lat: from.lat, lng: from.lng }),
           async () => Math.ceil((await roadRoute(from, target)).durationMin),

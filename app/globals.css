@@ -734,7 +734,7 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
 @media(max-height:620px) and (min-width:768px){.app-shell-fit .agent-workspace{padding-block:12px}}
 
 /* Booking chat. Borrows the Noah thread's bubble language so a message from a
-   General looks like it belongs to the same product, not a bolted-on widget. */
+   Admiral looks like it belongs to the same product, not a bolted-on widget. */
 .chat-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-soft)}
 .chat-panel-quiet{flex-direction:row;align-items:center;gap:10px;padding:18px;font-size:13px;color:var(--muted)}
 .chat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border)}

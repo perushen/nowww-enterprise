@@ -144,8 +144,8 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
      <h2 className="text-xl">{review.quote.testMode?"Test fare":"Confirmed fare"} {formatZar(review.quote.totalCents/100)}</h2>
      <p>{review.quote.route.distanceKm.toFixed(1)} km · Road travel estimate {Math.ceil(review.quote.route.durationMin)} min</p>
      {review.quote.fare&&<FareBreakdown fare={review.quote.fare} distanceKm={review.quote.route.distanceKm}/>}
-     <p>{review.quote.availableDrivers} nearby available General{review.quote.availableDrivers===1?"":"s"}. Assignment is confirmed only when a General accepts.</p>
-     {!review.quote.availableDrivers&&<p className="text-sm text-muted">No nearby General is currently available. Refresh your quote after a General goes online.</p>}
+     <p>{review.quote.availableDrivers} nearby available Admiral{review.quote.availableDrivers===1?"":"s"}. Assignment is confirmed only when an Admiral accepts.</p>
+     {!review.quote.availableDrivers&&<p className="text-sm text-muted">No nearby Admiral is currently available. Refresh your quote after an Admiral goes online.</p>}
      <p className="text-sm">Quote valid for 10 minutes. {review.quote.testMode?"Test payment mode; no real payment will be collected.":""}</p>
      <label className="noah-confirm"><input type="checkbox" disabled={busy} checked={approved} onChange={e=>setApproved(e.target.checked)}/>I approve this route and fare and want to request {service==="RIDE"?"a ride":"parcel delivery"}.</label>
      <button className="action-primary w-full" disabled={!approved||busy||!review.quote.availableDrivers} onClick={()=>void confirm()}>{busy?"Opening checkout…":bookingId?"Retry payment":"Confirm & continue to payment"}</button>
@@ -158,7 +158,7 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
    <aside className="journey-map" aria-label="Route map">
     <div className="journey-map-top"><h2>Route map</h2><span>{review ? "Reviewed route" : "Add pickup and destination"}</span></div>
     <LiveMap pickup={from||undefined} dropoff={to||undefined} routeCoords={review?.quote.route.geometry.coordinates} height={460}/>
-    <p className="text-sm text-muted">After assignment, tracking updates while your <span title={GENERAL_MEANS}>General (driver)</span> is connected.</p>
+    <p className="text-sm text-muted">After assignment, tracking updates while your <span title={GENERAL_MEANS}>Admiral (driver)</span> is connected.</p>
    </aside>
   </div>
  </main></AppShell>;

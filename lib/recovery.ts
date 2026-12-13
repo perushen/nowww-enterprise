@@ -91,7 +91,7 @@ async function failDispatch(booking: {
     userId: booking.userId,
     bookingId: booking.id,
     href: "/orders",
-    title: "We could not find a General",
+    title: "We could not find an Admiral",
     body: "Nobody was available for your request, so it has been cancelled and your payment is being returned.",
     type: "DISPATCH_FAILED",
   });
@@ -106,15 +106,15 @@ async function failDispatch(booking: {
     if (vendor) {
       await createNotification({
         userId: vendor.userId,
-        title: "Order cancelled: no General available",
-        body: "No General took this order in time, so it was cancelled and the customer is being refunded. Do not hand it over.",
+        title: "Order cancelled: no Admiral available",
+        body: "No Admiral took this order in time, so it was cancelled and the customer is being refunded. Do not hand it over.",
         type: "DISPATCH_FAILED",
         data: { bookingId: booking.id, href: "/merchant" },
       });
     }
     await notifyOperators({
-      title: "An order was cancelled: no General took it",
-      body: "A ready order waited past the dispatch window and was cancelled with a refund. Check Generals are online.",
+      title: "An order was cancelled: no Admiral took it",
+      body: "A ready order waited past the dispatch window and was cancelled with a refund. Check Admirals are online.",
       type: "DISPATCH_FAILED",
       data: { bookingId: booking.id, href: "/admin/operations" },
     });

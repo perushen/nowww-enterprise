@@ -19,14 +19,14 @@ export default function PrivacyPage() {
       <li><a href="#contact">Contact us</a></li>
     </ul></nav>
     <section id="about"><h2>1. Who we are</h2>
-      <p>nowww is a South African service. This policy covers our website at <a href="https://nowww.co.za">nowww.co.za</a>, Noah, our WhatsApp integration, and customer, merchant and General (driver or delivery partner) services. For questions or privacy requests, email <a href={PRIVACY_REQUEST_URL}>{PRIVACY_EMAIL}</a>.</p>
+      <p>nowww is a South African service. This policy covers our website at <a href="https://nowww.co.za">nowww.co.za</a>, Noah, our WhatsApp integration, and customer, merchant and Admiral (driver or delivery partner) services. For questions or privacy requests, email <a href={PRIVACY_REQUEST_URL}>{PRIVACY_EMAIL}</a>.</p>
       <p>Other businesses, including merchants, payment providers and WhatsApp, also process information under their own privacy policies. This policy explains our handling of information, including information received through those services.</p>
     </section>
     <section id="information"><h2>2. Information we collect</h2><ul>
       <li><strong>Account and contact details:</strong> your name, email address, phone number, account identifiers, role, saved addresses and sign-in information. Authentication providers manage passwords and sign-in credentials.</li>
       <li><strong>Orders and services:</strong> requests, selected products, bookings, delivery or collection details, location you supply, order history, payment references, refunds, rewards and referral records.</li>
       <li><strong>Conversations and support:</strong> messages to Noah, WhatsApp messages and phone number, conversation state, account-linking information, support requests, attachments you submit and communications about your orders.</li>
-      <li><strong>Partner onboarding:</strong> business details and documents supplied for merchant or General verification, such as identity, licence, vehicle, business registration, banking or regulated-goods documents. We collect these where relevant to the service or verification process.</li>
+      <li><strong>Partner onboarding:</strong> business details and documents supplied for merchant or Admiral verification, such as identity, licence, vehicle, business registration, banking or regulated-goods documents. We collect these where relevant to the service or verification process.</li>
       <li><strong>Device and usage information:</strong> technical request logs, IP addresses and browser information where logged by our infrastructure, authentication events, notification permissions and push-device tokens. Your browser shares precise location only when you grant permission to a location request.</li>
     </ul><p>Please share only information needed for your request. Do not put passwords, payment-card details, identity documents or unnecessary sensitive information in a Noah or WhatsApp conversation. Requests about dietary needs, health or safety may reveal sensitive information if you choose to include it.</p></section>
     <section id="purposes"><h2>3. Why we use information</h2>
@@ -34,7 +34,7 @@ export default function PrivacyPage() {
       <p>Depending on the activity, processing is necessary to provide the service you request or perform a contract, meet a legal obligation, protect a legitimate interest, or act on your consent. Optional permissions can be withdrawn through your device or browser. Withdrawing permission may limit the feature that needs it. Marketing communications require an appropriate permission or other lawful basis and an available opt-out.</p>
     </section>
     <section id="sharing"><h2>4. Who receives information</h2><ul>
-      <li><strong>Merchants and Generals:</strong> the contact, order and location details needed to fulfil your chosen service.</li>
+      <li><strong>Merchants and Admirals:</strong> the contact, order and location details needed to fulfil your chosen service.</li>
       <li><strong>Infrastructure providers:</strong> services that host the app and store or authenticate data, including Vercel and Supabase, and Resend for email delivery.</li>
       <li><strong>Payment providers:</strong> the configured payment processor, such as Paystack, receives information needed to complete payment. Payment-card entry is handled by the processor; nowww retains transaction references and payment status rather than full card numbers or CVV codes.</li>
       <li><strong>Messaging, maps and AI providers:</strong> Meta/WhatsApp handles WhatsApp communications; configured mapping services handle location searches; Google Cloud Vertex AI may process conversation content when external AI assistance is enabled, as described below.</li>

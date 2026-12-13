@@ -54,7 +54,7 @@ type Booking = {
 
 const TIMELINE = [
   { key: "PENDING", label: "Request received" },
-  { key: "ASSIGNED", label: "General assigned" },
+  { key: "ASSIGNED", label: "Admiral assigned" },
   { key: "IN_PROGRESS", label: "Trip / delivery in progress" },
   { key: "ARRIVED", label: "Outside - handover OTP" },
   { key: "COMPLETED", label: "Completed" },
@@ -331,9 +331,9 @@ export default function TrackPage() {
           <div className="space-y-5">
             {isOutside && (
               <div role="status" className="rounded-2xl border border-violet-400/40 bg-violet-500/15 px-4 py-3 text-sm text-foreground">
-                <p className="font-semibold">General is outside</p>
+                <p className="font-semibold">Admiral is outside</p>
                 <p className="mt-1">
-                  Your General marked arrival. Share your code only when
+                  Your Admiral marked arrival. Share your code only when
                   you meet them face-to-face.
                 </p>
               </div>
@@ -390,7 +390,7 @@ export default function TrackPage() {
                       Handover OTP
                     </p>
                     <p className="mt-1 text-sm text-muted">
-                      Show this code to your General when they arrive - never
+                      Show this code to your Admiral when they arrive - never
                       share in chat with strangers.
                     </p>
                   </div>
@@ -436,7 +436,7 @@ export default function TrackPage() {
                 on the road yet. Before payment the store has nothing to do, and
                 its old fallback said "Awaiting payment" for any state it did
                 not know, including on paid orders. */}
-            {booking.vendorId && booking.status === "PENDING" && booking.paymentStatus === "PAID" && <div className="card-surface p-5"><h2>Merchant preparation</h2><p>{booking.merchantStatus==="PREPARING"?"Preparing your order":booking.merchantStatus==="READY"?(isCollection?"Ready to collect":"Ready for the General to collect"):"Awaiting merchant acceptance"}</p></div>}{booking.type==="DELIVERY"&&!booking.vendorId&&booking.pickupCode&&<div className="card-surface p-5"><h2>Sender pickup code</h2><p className="font-mono text-2xl">{booking.pickupCode}</p><p>Share with the General only when the parcel is collected. The recipient uses the separate handover code.</p><button className="text-link" onClick={()=>void resendOtp("pickup")}>Refresh pickup code</button>{actionError?.at==="pickup"&&<p role="alert" className="mt-2 text-sm text-danger">{actionError.message}</p>}</div>}
+            {booking.vendorId && booking.status === "PENDING" && booking.paymentStatus === "PAID" && <div className="card-surface p-5"><h2>Merchant preparation</h2><p>{booking.merchantStatus==="PREPARING"?"Preparing your order":booking.merchantStatus==="READY"?(isCollection?"Ready to collect":"Ready for the Admiral to collect"):"Awaiting merchant acceptance"}</p></div>}{booking.type==="DELIVERY"&&!booking.vendorId&&booking.pickupCode&&<div className="card-surface p-5"><h2>Sender pickup code</h2><p className="font-mono text-2xl">{booking.pickupCode}</p><p>Share with the Admiral only when the parcel is collected. The recipient uses the separate handover code.</p><button className="text-link" onClick={()=>void resendOtp("pickup")}>Refresh pickup code</button>{actionError?.at==="pickup"&&<p role="alert" className="mt-2 text-sm text-danger">{actionError.message}</p>}</div>}
 {/* Trip status timeline */}
             <div className="card-surface p-5">
               {booking.status === "CANCELLED" ? (
@@ -550,7 +550,7 @@ export default function TrackPage() {
               )}
               {isCollection ? (
                 <p className="border-t border-foreground/10 pt-3 text-muted">
-                  You collect this order from the store. No General is involved.
+                  You collect this order from the store. No Admiral is involved.
                 </p>
               ) : booking.driver ? (
                 <div className="border-t border-foreground/10 pt-3">
@@ -558,24 +558,24 @@ export default function TrackPage() {
                       and deliberately not their number, so one could only ever
                       render disabled. Messaging is the channel, just below. */}
                   <p className="font-medium">
-                    {booking.driver.user?.name ?? "General"}
+                    {booking.driver.user?.name ?? "Admiral"}
                   </p>
                   <p className="text-xs text-muted">
                     {booking.driver.vehicle}
                     {isOutside ? " · Outside now" : ""}
                   </p>
-                  <p className="text-xs text-muted">Your General: {GENERAL_MEANS}.</p>
+                  <p className="text-xs text-muted">Your Admiral: {GENERAL_MEANS}.</p>
                 </div>
               ) : (
                 <p className="border-t border-foreground/10 pt-3 text-muted">
-                  No General has been assigned yet. A General is {GENERAL_MEANS}.
+                  No Admiral has been assigned yet. An Admiral is {GENERAL_MEANS}.
                 </p>
               )}
               {/* Messaging keeps the conversation on NOWWW, where support and the
                   audit trail can see it. */}
               <div className="flex flex-wrap gap-2 border-t border-foreground/10 pt-3">
                 {booking.driver ? (
-                  <ChatOpenButton bookingId={booking.id} kind="CUSTOMER_DRIVER" label="Message General" />
+                  <ChatOpenButton bookingId={booking.id} kind="CUSTOMER_DRIVER" label="Message Admiral" />
                 ) : null}
                 {booking.vendorId ? (
                   <ChatOpenButton bookingId={booking.id} kind="CUSTOMER_MERCHANT" label="Message store" />
@@ -626,7 +626,7 @@ export default function TrackPage() {
             )}
           </div>
         )}
-        <p className="text-sm text-muted mt-8">Need help? Keep your request reference when contacting your merchant or assigned General. <Link className="text-primary underline" href="/orders">Return to your orders</Link>.</p>
+        <p className="text-sm text-muted mt-8">Need help? Keep your request reference when contacting your merchant or assigned Admiral. <Link className="text-primary underline" href="/orders">Return to your orders</Link>.</p>
       </div>
     </AppShell>
   );

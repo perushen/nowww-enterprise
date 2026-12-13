@@ -11,19 +11,19 @@ test("each state says exactly what is true, never 'Done'", () => {
   assert.equal(customerOrderLine(order({})), "Paid. Waiting for the store to accept.");
   assert.equal(customerOrderLine(order({ merchantStatus: "PREPARING" })), "The store is preparing your order.");
   assert.equal(customerOrderLine(order({ merchantStatus: "READY", fulfillment: "collection" })), "Your order is ready to collect.");
-  assert.equal(customerOrderLine(order({ merchantStatus: "READY", fulfillment: "delivery" })), "Your order is ready. Finding a General to bring it.");
-  assert.equal(customerOrderLine(order({ status: "ASSIGNED" })), "A General is on the way to collect your order.");
+  assert.equal(customerOrderLine(order({ merchantStatus: "READY", fulfillment: "delivery" })), "Your order is ready. Finding an Admiral to bring it.");
+  assert.equal(customerOrderLine(order({ status: "ASSIGNED" })), "An Admiral is on the way to collect your order.");
   assert.equal(customerOrderLine(order({ status: "IN_PROGRESS" })), "Your order is on its way.");
-  assert.equal(customerOrderLine(order({ status: "ARRIVED" })), "Your General is outside.");
-  assert.equal(customerOrderLine(order({ type: "RIDE", status: "PENDING" })), "Looking for a General near you.");
-  assert.equal(customerOrderLine(order({ type: "RIDE", status: "ASSIGNED" })), "A General has accepted your ride.");
+  assert.equal(customerOrderLine(order({ status: "ARRIVED" })), "Your Admiral is outside.");
+  assert.equal(customerOrderLine(order({ type: "RIDE", status: "PENDING" })), "Looking for an Admiral near you.");
+  assert.equal(customerOrderLine(order({ type: "RIDE", status: "ASSIGNED" })), "An Admiral has accepted your ride.");
   assert.equal(customerOrderLine(order({ status: "COMPLETED" })), "Your order is complete.");
   for (const s of ["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED"]) {
     assert.doesNotMatch(customerOrderLine(order({ status: s })), /\bdone\b|minutes?|\bsoon\b/i, "promises something unknown");
   }
 });
 
-test("a collection order describes the store, never a General", () => {
+test("a collection order describes the store, never an Admiral", () => {
   // The store's acknowledgement moves a collection order to IN_PROGRESS while
   // preparing and ARRIVED once ready. Read as a delivery, that told a customer
   // standing at home that a General was outside.
@@ -34,10 +34,10 @@ test("a collection order describes the store, never a General", () => {
   assert.equal(customerOrderLine(collection({})), "Paid. Waiting for the store to accept.");
   assert.equal(customerOrderLine(collection({ status: "IN_PROGRESS", paymentStatus: "UNPAID" })), "Payment is waiting.");
   for (const s of ["PENDING", "IN_PROGRESS", "ARRIVED"]) {
-    assert.doesNotMatch(customerOrderLine(collection({ status: s })), /General/);
+    assert.doesNotMatch(customerOrderLine(collection({ status: s })), /Admiral/);
   }
   // A delivery keeps its own wording.
-  assert.equal(customerOrderLine(order({ status: "ARRIVED", fulfillment: "delivery" })), "Your General is outside.");
+  assert.equal(customerOrderLine(order({ status: "ARRIVED", fulfillment: "delivery" })), "Your Admiral is outside.");
 });
 
 test("only open orders are offered on the home page", () => {

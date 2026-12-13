@@ -18,7 +18,7 @@ type Case = {
 };
 
 const LABELS: Record<string, string> = {
-  NO_DRIVER: "No General was assigned",
+  NO_DRIVER: "No Admiral was assigned",
   MERCHANT_ISSUE: "Problem with the merchant",
   DELIVERY_ISSUE: "Problem with the delivery",
   PAYMENT_ISSUE: "Payment problem",

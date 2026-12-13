@@ -338,7 +338,7 @@ export default function DriverScreen() {
   if (!signedIn) {
     return (
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.h1}>General sign in</Text>
+        <Text style={styles.h1}>Admiral sign in</Text>
         <Text style={styles.sub}>Use the email and password from your NOWWW onboarding.</Text>
         <TextInput
           style={styles.input}
@@ -374,11 +374,11 @@ export default function DriverScreen() {
   if (notGeneral) {
     return (
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.h1}>Jobs are for Generals</Text>
+        <Text style={styles.h1}>Jobs are for Admirals</Text>
         <View style={styles.card}>
           <Text style={styles.sub}>
-            The account signed in on this phone is not a General’s, so there are no jobs to show.
-            If you drive or deliver for NOWWW, sign out and sign in with your General account.
+            The account signed in on this phone is not an Admiral’s, so there are no jobs to show.
+            If you drive or deliver for NOWWW, sign out and sign in with your Admiral account.
           </Text>
           <Pressable accessibilityRole="button" style={styles.primary} onPress={() => router.push("/account")}>
             <Text style={styles.primaryText}>Your account</Text>
@@ -402,7 +402,7 @@ export default function DriverScreen() {
     >
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.h1}>General</Text>
+          <Text style={styles.h1}>Admiral</Text>
           <Text style={styles.sub}>
             {driver?.vehicle || "Vehicle"} · {driver?.status?.toLowerCase() || "…"}
           </Text>
@@ -413,7 +413,7 @@ export default function DriverScreen() {
       </View>
 
       {/* Only once the profile has loaded: with no answer yet (or no signal)
-          an approved General was told they were awaiting approval. */}
+          an approved Admiral was told they were awaiting approval. */}
       {driver && !approved && (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>
@@ -492,7 +492,7 @@ export default function DriverScreen() {
           </View>
           {active.store ? <Text style={styles.sub}>Collect from {active.store}</Text> : null}
           {/* The customer's name and number arrive with the assignment, for
-              the handover, and only for the General holding the job. */}
+              the handover, and only for the Admiral holding the job. */}
           {active.user?.name ? (
             <Text style={styles.sub}>
               {active.user.name}
@@ -579,7 +579,7 @@ export default function DriverScreen() {
         return (
           <View key={job.id} style={styles.card}>
             {/* Before accepting: where to collect, the area it goes to, how far
-                and what this General earns. The customer's name and exact
+                and what this Admiral earns. The customer's name and exact
                 address come with the job once it is theirs (lib/driver-view.ts). */}
             <View style={styles.row}>
               <Text style={[styles.cardTitle, styles.grow]}>
@@ -600,7 +600,7 @@ export default function DriverScreen() {
               </Text>
             ) : null}
             {offeredElsewhere ? (
-              <Text style={styles.sub}>Offered to another General first. It comes to you if they pass.</Text>
+              <Text style={styles.sub}>Offered to another Admiral first. It comes to you if they pass.</Text>
             ) : null}
             <View style={styles.actions}>
               {job.offer ? (

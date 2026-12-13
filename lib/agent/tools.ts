@@ -209,7 +209,7 @@ const orderStatus = define({
       generalAssigned: Boolean(booking.driverId),
       merchant: booking.vendor?.businessName ?? null,
       limits: [
-        "This tool cannot tell you where the General is. Live tracking is on the order's own page.",
+        "This tool cannot tell you where the Admiral is. Live tracking is on the order's own page.",
         "Handover codes are never returned here, to anyone.",
       ],
     });

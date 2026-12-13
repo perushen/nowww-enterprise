@@ -71,7 +71,7 @@ export async function openDriverChat(bookingId: string) {
   return open(
     bookingId,
     "CUSTOMER_DRIVER",
-    "Your General can message you about this delivery here. Phone numbers and links are removed automatically.",
+    "Your Admiral can message you about this delivery here. Phone numbers and links are removed automatically.",
   );
 }
 
@@ -110,7 +110,7 @@ export async function driverLeftChat(bookingId: string) {
     }
     await postSystemMessage(
       conversation.id,
-      "This General released the job. We are finding another one — the new General will pick up the conversation from here.",
+      "This Admiral released the job. We are finding another one — the new Admiral will pick up the conversation from here.",
     );
   } catch (e) {
     logError("[chat.driverLeft]", e, bookingId);

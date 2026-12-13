@@ -117,7 +117,7 @@ export default function AdminDashboard() {
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${s.onlineDrivers > 0 && s.freshGpsDrivers === 0 ? "bg-amber-400/15 text-warning" : "bg-primary/15 text-primary"}`}
             >
               <Car className="h-3.5 w-3.5" />
-              {s.onlineDrivers} General{s.onlineDrivers === 1 ? "" : "s"} online
+              {s.onlineDrivers} Admiral{s.onlineDrivers === 1 ? "" : "s"} online
               {s.freshGpsDrivers != null ? ` · ${s.freshGpsDrivers} with fresh GPS` : ""}
             </a>
           )}
@@ -283,7 +283,7 @@ export default function AdminDashboard() {
             <h2 className="mb-2 font-semibold text-primary">Ops insight</h2>
             <p className="text-sm leading-relaxed text-muted">
               {s && s.bookingsToday > 0
-                ? `${s.bookingsToday} booking${s.bookingsToday === 1 ? "" : "s"} today · ${s.paidCount} paid · ${s.onlineDrivers} General${s.onlineDrivers === 1 ? "" : "s"} online, ${s.freshGpsDrivers ?? 0} with fresh GPS.`
+                ? `${s.bookingsToday} booking${s.bookingsToday === 1 ? "" : "s"} today · ${s.paidCount} paid · ${s.onlineDrivers} Admiral${s.onlineDrivers === 1 ? "" : "s"} online, ${s.freshGpsDrivers ?? 0} with fresh GPS.`
                 : "No bookings yet today. Seed the DB or place a ride to populate the dashboard."}
             </p>
           </div>

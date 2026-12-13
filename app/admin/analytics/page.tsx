@@ -32,7 +32,7 @@ type Report = {
 const FUNNEL_LABELS: Record<string, string> = {
   paymentConversion: "Requests that were paid",
   merchantAcceptance: "Paid orders a merchant started",
-  dispatchSuccess: "Dispatches that found a General",
+  dispatchSuccess: "Dispatches that found an Admiral",
   deliveryCompletion: "Deliveries completed",
   rideCompletion: "Rides completed",
   cancellation: "Orders cancelled",
@@ -128,8 +128,8 @@ export default function AdminAnalyticsPage() {
             {[
               ["Registrations", report.people.registrations],
               ["Merchants approved", report.people.merchantsApproved],
-              ["Generals approved", report.people.driversApproved],
-              ["Generals active (24h)", report.people.driversActiveLast24h],
+              ["Admirals approved", report.people.driversApproved],
+              ["Admirals active (24h)", report.people.driversActiveLast24h],
               ["Order requests", report.funnel.orderRequests],
               ["Paid orders", report.funnel.paidOrders],
               ["Awaiting approval", report.people.merchantsAwaiting + report.people.driversAwaiting],
@@ -182,7 +182,7 @@ export default function AdminAnalyticsPage() {
                   ["Gross taken from customers", report.money.grossCents],
                   ["Owed to merchants", report.money.merchandiseCents],
                   ["Transport held", report.money.transportHeldCents],
-                  ["General earnings", report.money.driverEarningsCents],
+                  ["Admiral earnings", report.money.driverEarningsCents],
                   ["Platform revenue", report.money.platformRevenueCents],
                   ["Refunded", report.money.refundedCents],
                 ].map(([label, cents]) => (

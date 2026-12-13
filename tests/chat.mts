@@ -320,12 +320,12 @@ test("chat does not open before the order is paid", async () => {
   assert.match(data.error, /paid/i);
 });
 
-test("customer to General does not open until a General is assigned", async () => {
+test("customer to Admiral does not open until an Admiral is assigned", async () => {
   reset();
   booking = newBooking({ driverId: null, driver: null, status: "PENDING" });
   const { res, data } = await openThread();
   assert.equal(res.status, 409);
-  assert.match(data.error, /General is assigned/i);
+  assert.match(data.error, /Admiral is assigned/i);
 
   // The merchant thread is available on the same order, because the store has a
   // paid order to prepare.
@@ -392,7 +392,7 @@ test("nothing in a thread response carries a phone number or an email address", 
 
 // ------------------------------------------------------- authority is re-derived
 
-test("a General released from the job loses the thread immediately", async () => {
+test("an Admiral released from the job loses the thread immediately", async () => {
   reset();
   const { id: conversationId } = await openThread();
   assert.equal((await read("driverUser", conversationId)).res.status, 200);
@@ -408,7 +408,7 @@ test("a General released from the job loses the thread immediately", async () =>
   assert.equal(stillCustomer.res.status, 200, "the customer keeps the thread");
 });
 
-test("a replacement General sees the thread from the moment they joined, not before", async () => {
+test("a replacement Admiral sees the thread from the moment they joined, not before", async () => {
   reset();
   const { id: conversationId } = await openThread();
   await send("customer", conversationId, { body: "Ring the bell twice please" });
@@ -452,7 +452,7 @@ test("a late joiner's history starts strictly after the thread's last message", 
   assert.equal(joinFloor(null, later).getTime(), later.getTime());
 });
 
-test("a General cannot post once the booking no longer says they hold it", async () => {
+test("an Admiral cannot post once the booking no longer says they hold it", async () => {
   reset();
   const { id: conversationId } = await openThread();
   booking = newBooking({ driverId: null, driver: null, status: "PENDING" });

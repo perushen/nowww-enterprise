@@ -222,7 +222,7 @@ export function TechBriefView() {
                 <p>
                   nowww is a multi-vertical super-app for South Africa:
                   customers order rides, food, parcels and licensed 18+ goods;
-                  <strong className="text-foreground"> Generals </strong>
+                  <strong className="text-foreground"> Admirals </strong>
                   fulfil trips and deliveries; merchants supply catalogue.
                   This brief is the source of truth for technical state, pilot
                   design, and funding for the South Coast corridor.
@@ -233,7 +233,7 @@ export function TechBriefView() {
                   <li>
                     <span className="text-primary">Pilot-ready:</span> join
                     flows, bookings, payments (Stripe + webhook), maps, OTP
-                    handover, admin, Generals job lifecycle.
+                    handover, admin, Admirals job lifecycle.
                   </li>
                   <li>
                     <span className="text-warning">Not open-public yet:</span>{" "}
@@ -241,7 +241,7 @@ export function TechBriefView() {
                     not productionised; mobile stores not submitted.
                   </li>
                   <li>
-                    Branding uses <strong className="text-foreground">Generals</strong>{" "}
+                    Branding uses <strong className="text-foreground">Admirals</strong>{" "}
                     (not competitor-derived field titles). Competitor names are
                     excluded from product marketing.
                   </li>
@@ -319,7 +319,7 @@ export function TechBriefView() {
                   {[
                     "/ · /join · /onboard/*",
                     "/ride · /order · /track/[id]",
-                    "/driver (Generals) · /merchant · /customer",
+                    "/driver (Admirals) · /merchant · /customer",
                     "/tech-brief (this doc) · /admin",
                     "POST /api/bookings · /api/drivers/jobs",
                     "POST /api/bookings/[id]/otp · /api/webhooks/stripe",

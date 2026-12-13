@@ -22,7 +22,7 @@ test("every state is named in plain words, and unpaid says not to prepare", () =
   assert.equal(merchantOrderLabel(order({ paymentStatus: "PAID", merchantStatus: "PENDING" })), "Paid — waiting for you to accept");
   assert.equal(merchantOrderLabel(order({ paymentStatus: "UNPAID" })), "Not paid yet — do not prepare");
   assert.equal(merchantOrderLabel(order({ paymentStatus: "PAID", merchantStatus: "PREPARING" })), "Preparing");
-  assert.equal(merchantOrderLabel(order({ paymentStatus: "PAID", merchantStatus: "READY", fulfillment: "delivery" })), "Ready — waiting for the General");
+  assert.equal(merchantOrderLabel(order({ paymentStatus: "PAID", merchantStatus: "READY", fulfillment: "delivery" })), "Ready — waiting for the Admiral");
   assert.equal(merchantOrderLabel(order({ paymentStatus: "PAID", merchantStatus: "READY", fulfillment: "collection" })), "Ready for collection");
   assert.equal(merchantOrderLabel(order({ paymentStatus: "PAID", status: "CANCELLED" })), "Cancelled");
   assert.equal(merchantOrderLabel(order({ paymentStatus: "REFUNDED" })), "Refunded");

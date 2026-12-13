@@ -18,8 +18,8 @@ export async function POST(req:Request,{params}:Params){
  const assigned=actor.role==="DRIVER"&&booking.driver?.userId===actor.userId;
  if(!owner&&!assigned&&!merchant&&actor.role!=="ADMIN")return jsonError("Booking not found",404);
  if(body?.action!=="resend"){
-   if(!assigned&&actor.role!=="ADMIN")return jsonError("Assigned General required",403);
-   return jsonError("Verify the code through the pickup or completion action in the General app",409);
+   if(!assigned&&actor.role!=="ADMIN")return jsonError("Assigned Admiral required",403);
+   return jsonError("Verify the code through the pickup or completion action in the Admiral app",409);
  }
  const pickup=body.stage==="pickup";
  if(body.stage && !["pickup","delivery"].includes(body.stage))return jsonError("Invalid handover stage",400);

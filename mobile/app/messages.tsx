@@ -13,7 +13,7 @@ import { ApiError } from "../src/driver-api";
  * still find the message here.
  */
 
-const ROLE: Record<string, string> = { CUSTOMER: "Customer", MERCHANT: "Store", DRIVER: "General" };
+const ROLE: Record<string, string> = { CUSTOMER: "Customer", MERCHANT: "Store", DRIVER: "Admiral" };
 
 function when(iso: string | null) {
   if (!iso) return "";

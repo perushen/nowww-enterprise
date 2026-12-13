@@ -325,7 +325,7 @@ if(draft.interests !== undefined) setInterests(draft.interests);}
           </div>
           <p className="text-muted">
             Next: open your home, talk to Noah, or book a ride. Live alerts
-            track Generals and store preparation in real time.
+            track Admirals and store preparation in real time.
           </p>
         </div>
       )}

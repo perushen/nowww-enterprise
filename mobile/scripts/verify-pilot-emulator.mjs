@@ -156,7 +156,7 @@ export async function main() {
     const routes = [
       ["account", ["Sign in", "Email", "Password"]],
       ["merchant", ["Sign in to see your shop"]],
-      ["driver", ["General sign in"]],
+      ["driver", ["Admiral sign in"]],
       ["ride", ["Pickup", "Dropoff", "Choose a ride"]],
     ];
     for (const [route, labels] of routes) {

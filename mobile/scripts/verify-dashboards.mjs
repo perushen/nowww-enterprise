@@ -96,7 +96,7 @@ async function open(kind, theme, state = fixture()) {
   await page.clock.install();
   await page.goto(`${BASE}/${kind}`, { waitUntil: "load", timeout: 120000 });
   await visible(page, kind === "merchant" ? "Synthetic pilot shop" : "Synthetic test vehicle");
-  const heading = page.getByText(kind === "merchant" ? "Synthetic pilot shop" : "General", { exact: true }).first();
+  const heading = page.getByText(kind === "merchant" ? "Synthetic pilot shop" : "Admiral", { exact: true }).first();
   assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), theme === "dark" ? "rgb(244, 239, 248)" : "rgb(36, 32, 46)", "Native screen did not apply its theme text colour");
   await observeDashboardPollTimers(page);
   return { page, context, state, errors };
@@ -211,7 +211,7 @@ try {
         await visible(page, "Synthetic action unavailable.");
         await waitForDashboardPoll(page);
         const reads = state.profileReads; await page.clock.fastForward(11000);
-        await waitFor(() => state.profileReads > reads, "General poll did not resume");
+        await waitFor(() => state.profileReads > reads, "Admiral poll did not resume");
         await visible(page, "Synthetic action unavailable.");
         state.feedFails = false;
         await page.getByRole("button", { name: "Retry updates", exact: true }).click();
@@ -242,7 +242,7 @@ try {
       try {
         await page.getByRole("textbox", { name: "Pickup code", exact: true }).fill("123456");
         await page.getByRole("button", { name: "Confirm pickup", exact: true }).click();
-        await waitFor(() => state.actionResponse, "General action did not begin");
+        await waitFor(() => state.actionResponse, "Admiral action did not begin");
         assert.equal(await page.getByRole("textbox", { name: "Pickup code", exact: true }).isEditable(), false);
         await state.actionResponse(); await visible(page, "Synthetic action unavailable.");
         assert.equal(await page.getByRole("textbox", { name: "Pickup code", exact: true }).isEditable(), true);
@@ -256,7 +256,7 @@ try {
           localStorage.setItem(key, JSON.stringify(value));
           const channel = new BroadcastChannel(key); channel.postMessage({ event: "SIGNED_IN", session: value }); channel.close();
         }, { key: STORAGE, value: session("00000000-0000-4000-8000-000000000003") });
-        await visible(page, "Jobs are for Generals");
+        await visible(page, "Jobs are for Admirals");
         assert.ok(!(await page.locator("body").innerText()).includes("Synthetic passenger"));
         assert.equal(await page.getByRole("textbox", { name: "Pickup code", exact: true }).count(), 0);
       } finally { await context.close(); }

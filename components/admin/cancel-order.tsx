@@ -60,7 +60,7 @@ export function CancelOrder({ bookingId, paid, onDone }: { bookingId: string; pa
             maxLength={300}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="For the audit trail, e.g. General unreachable for an hour"
+            placeholder="For the audit trail, e.g. Admiral unreachable for an hour"
           />
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="default" className="bg-danger text-white" disabled={busy || reason.trim().length < 3} onClick={() => void submit()}>

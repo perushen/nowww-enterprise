@@ -167,7 +167,7 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
         for (const { marker } of drivers.current.values()) marker.getElement().style.opacity = "0.45";
         const at = lastFix?.toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" });
         setLive(drivers.current.size && at
-          ? `No connection. The pin shows where the General was at ${at}; it will move again when you are back online.`
+          ? `No connection. The pin shows where the Admiral was at ${at}; it will move again when you are back online.`
           : "No connection. Location updates will resume when you are back online.");
         return;
       }
@@ -185,7 +185,7 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
           const held = drivers.current.get(key);
           held?.marker.getElement().style.removeProperty("opacity");
           if (!held) {
-            drivers.current.set(key, { marker: new mapboxgl.Marker({ color: DRIVER }).setLngLat(at).setPopup(new mapboxgl.Popup().setText("General location")).addTo(map.current) });
+            drivers.current.set(key, { marker: new mapboxgl.Marker({ color: DRIVER }).setLngLat(at).setPopup(new mapboxgl.Popup().setText("Admiral location")).addTo(map.current) });
           } else {
             glide(held, at);
           }
@@ -202,7 +202,7 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
 
         // A reused estimate is labelled rather than presented as current.
         const eta = data.etaMin == null ? "" : data.etaFresh === false ? " Estimated arrival in " + data.etaMin + " min, calculated " + (data.etaAgeSeconds ?? 0) + "s ago; routing is currently unavailable." : " Estimated arrival in " + data.etaMin + " min.";
-        setLive(drivers.current.size ? (data.freshness === "fresh" ? "GPS updated " + (data.ageSeconds ?? 0) + "s ago." + eta : "Location is " + (data.freshness || "unverified") + ". Last update " + (data.ageSeconds ?? "unknown") + "s ago; waiting for the driver device.") : "No General location is available for this request.");
+        setLive(drivers.current.size ? (data.freshness === "fresh" ? "GPS updated " + (data.ageSeconds ?? 0) + "s ago." + eta : "Location is " + (data.freshness || "unverified") + ". Last update " + (data.ageSeconds ?? "unknown") + "s ago; waiting for the driver device.") : "No Admiral location is available for this request.");
       } catch {
         if (cancelled) return;
         for (const { marker, frame } of drivers.current.values()) { if (frame) cancelAnimationFrame(frame); marker.remove(); }
@@ -225,7 +225,7 @@ export function LiveMap({ bookingId, pickup, dropoff, routeCoords, className = "
   // Said in one place, so the panel cannot contradict itself: a preview has no
   // General to report on, and a live request has whatever polling last learned.
   const caption = !bookingId
-    ? "Route preview. A General has not been assigned."
+    ? "Route preview. An Admiral has not been assigned."
     : !following
       ? "Live location is not shown for this request."
       : live || "Waiting for the first location update.";

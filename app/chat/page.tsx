@@ -30,7 +30,7 @@ type Conversation = {
 
 const ROLE_LABEL: Record<string, string> = {
   CUSTOMER: "Customer",
-  DRIVER: "General",
+  DRIVER: "Admiral",
   MERCHANT: "Store",
 };
 
@@ -100,7 +100,7 @@ export default function ChatInboxPage() {
           <MessageSquare className="mx-auto h-6 w-6 text-muted" aria-hidden="true" />
           <p className="font-semibold">No messages</p>
           <p className="text-sm text-muted">
-            When a store is preparing your order or a General is on the way, the chat appears here.
+            When a store is preparing your order or an Admiral is on the way, the chat appears here.
           </p>
           <Link href="/orders" className={buttonClassName({ variant: "outline", size: "sm" })}>Your orders</Link>
         </div>

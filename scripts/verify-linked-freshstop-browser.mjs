@@ -53,7 +53,7 @@ try {
       ...order, pickup, dropoff, vendor: { businessName: "Synthetic FreshStop merchant" },
       otpCode: order.status !== "COMPLETED" ? deliveryCode : null,
       otpVerified: order.status === "COMPLETED",
-      driver: assigned ? { vehicle: general.vehicle, user: { name: "Synthetic General" } } : null,
+      driver: assigned ? { vehicle: general.vehicle, user: { name: "Synthetic Admiral" } } : null,
     } } : { error: "No synthetic booking seeded" }, seeded ? 200 : 404);
   });
   await customer.goto(new URL("/merchants/" + vendorId, base).href);
@@ -166,7 +166,7 @@ try {
     assertActor(route, "ADMIN");
     return json(route, { bookings: [{ ...order, pickup, dropoff,
       vendor: { businessName: "Synthetic FreshStop merchant" },
-      driver: assigned ? { user: { name: "Synthetic General" } } : null,
+      driver: assigned ? { user: { name: "Synthetic Admiral" } } : null,
     }], scope: "admin" });
   });
   const operatorPath = new URL("/synthetic-operator-orders", base).href;
@@ -200,10 +200,10 @@ try {
   await ready.click();
   await merchant.getByText(new RegExp("Pickup code: " + pickupCode)).waitFor();
   assert.equal(await merchant.getByText(deliveryCode, { exact: false }).count(), 0);
-  await customer.getByText("Ready for the General to collect", { exact: true }).waitFor();
+  await customer.getByText("Ready for the Admiral to collect", { exact: true }).waitFor();
   await merchant.screenshot({ path: fixtures.output + "/02-merchant-ready.png", fullPage: true, mask: [merchant.getByText(new RegExp("Pickup code: " + pickupCode))] });
 
-  await verifyOperatorState("Paid — waiting for a General");
+  await verifyOperatorState("Paid — waiting for an Admiral");
   await claim.click();
   const start = driver.getByRole("button", { name: "Verify pickup & start", exact: true });
   await start.waitFor();
@@ -220,7 +220,7 @@ try {
   await arrive.waitFor();
   await merchant.getByText(new RegExp("Pickup code: " + pickupCode)).waitFor({ state: "hidden" });
   await arrive.click();
-  await customer.getByText(/Your General marked arrival/).waitFor();
+  await customer.getByText(/Your Admiral marked arrival/).waitFor();
   await screenshot(driver, fixtures.output + "/03-general-arrived.png");
   const complete = driver.getByRole("button", { name: "Verify delivery & complete", exact: true });
   await complete.waitFor();
@@ -233,12 +233,12 @@ try {
   assert.equal(checkoutCalls, 0);
   assert.deepEqual(actions, [["merchant", "prepare", bookingId], ["merchant", "ready", bookingId], ["general", "accept", bookingId], ["general", "start", bookingId], ["general", "arrive", bookingId], ["general", "complete", bookingId]]);
   await verifyOperatorState("Completed");
-  await operatorCard.getByText("Synthetic General", { exact: true }).waitFor();
+  await operatorCard.getByText("Synthetic Admiral", { exact: true }).waitFor();
   assert.equal(await operator.getByText(pickupCode, { exact: false }).count(), 0);
   assert.equal(await operator.getByText(deliveryCode, { exact: false }).count(), 0);
   for (const c of contexts) assert.deepEqual(c.errors, []);
   results.push({ flow: "linked-post-payment-freshstop-delivery", passed: true, proposalOrderingDisabled: true, seedWasNotCheckout: true, sharedSyntheticBooking: bookingId, operatorOrderStatesVerified: true, roleScopedFixtureCodes: true, checkoutRequests: checkoutCalls, actions: actions.map(a => a.slice(0, 2)) });
-  console.log("PASS: proposal browse-only; one separately seeded delivery tracked across customer, merchant and General");
+  console.log("PASS: proposal browse-only; one separately seeded delivery tracked across customer, merchant and Admiral");
 } finally {
   await Promise.all(contexts.map(c => c.context.close()));
   await fixtures.browser.close();

@@ -113,7 +113,7 @@ async function partiesOwed() {
     drivers.map(async (driver) => ({
       actor: "DRIVER" as const,
       id: driver.id,
-      name: driver.user?.name ?? "General",
+      name: driver.user?.name ?? "Admiral",
       contact: null,
       balance: await owedToDriver(driver.id),
       account: await payoutRecipientFor({ driverId: driver.id }),
@@ -303,7 +303,7 @@ async function _post(req: Request) {
       recipientCode: account.recipientCode,
       amountCents: pending.amountCents,
       reference: pending.reference,
-      reason: actor === "MERCHANT" ? "nowww merchant payout" : "nowww General payout",
+      reason: actor === "MERCHANT" ? "nowww merchant payout" : "nowww Admiral payout",
     });
     const status = payoutStatusFor(outcome.status);
     // Kept whatever the status, so a transfer waiting for a pin can still be

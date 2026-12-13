@@ -286,11 +286,11 @@ const cases = [
     await page.waitForTimeout(80);
     assert.deepEqual(await page.evaluate(() => window.fixture.navigation), []);
   }],
-  ["no available General cannot be confirmed", async page => {
+  ["no available Admiral cannot be confirmed", async page => {
     await page.evaluate(() => { window.fixture.drivers = 0; });
     await fare(page);
     assert.equal(await page.getByRole("button", { name: "Confirm ride", exact: true }).count(), 0);
-    await page.getByText(/No General is available/).waitFor();
+    await page.getByText(/No Admiral is available/).waitFor();
     await page.getByRole("button", { name: "Refresh fare", exact: true }).waitFor();
   }],
   ["expired quote asks for a new fare without confirmation", async page => {

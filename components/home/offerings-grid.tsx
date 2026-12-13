@@ -129,7 +129,7 @@ const LICENSED: Tile[] = [
 ];
 
 const TABS = [
-  { id: "general", label: "General" },
+  { id: "general", label: "Everyday" },
   { id: "licensed", label: "Licensed 18+" },
 ] as const;
 

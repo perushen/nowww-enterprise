@@ -82,6 +82,6 @@ export function attentionLabel(b: AttentionBooking): string | null {
   if (b.status !== "PENDING") return null;
   if (b.merchantStatus === "PENDING") return "Paid — waiting for the store to accept";
   if (b.merchantStatus === "PREPARING") return "Paid — store preparing";
-  if (!hasDriver) return "Paid — waiting for a General";
+  if (!hasDriver) return "Paid — waiting for an Admiral";
   return null;
 }
