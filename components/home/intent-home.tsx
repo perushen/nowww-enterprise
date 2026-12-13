@@ -78,14 +78,15 @@ export function IntentHome() {
     void noah.send(text);
   }
 
-  return <AppShell><main id="main-content" className="home-content container-app">
+  return <AppShell iris><main id="main-content" className="home-content container-app iris-home">
     <div className="home-utility"><span className="eyebrow"><span className="tiny-mark" /> {moment ? moment.greeting.toUpperCase() : "YOUR EVERYDAY, REIMAGINED"}</span><button className="location-button" onClick={() => setLocationOpen(!locationOpen)} aria-expanded={locationOpen} aria-controls="home-location-panel"><MapPin size={16} aria-hidden />{saved ? location : city || "Set your location"}<ChevronDown size={15} aria-hidden /></button></div>
     {locationOpen && <form id="home-location-panel" className="location-sheet surface-panel" onSubmit={(e) => { e.preventDefault(); if (location.trim()) { setProfile({ city: location.trim() }); setSaved(true); setLocationOpen(false); } }}><label htmlFor="home-location">Where should we look?</label><div className="flex gap-2"><input className="input-field" id="home-location" value={location} onChange={(e) => setLocation(e.target.value)} required placeholder="Enter a city or area" /><button className="action-primary">Save</button></div><button type="button" className="location-chip mt-3" disabled={locating} onClick={() => { const request = ++locationGeneration.current; const owner = useSession.getState().userId; const current = () => request === locationGeneration.current && owner === useSession.getState().userId; setLocating(true); setLocateNote(""); void locateDevice().then(found => { if (!current()) return; setLocation(found.area || found.address); setProfile({ location: { lat: found.lat, lng: found.lng, label: found.area || found.address } }); setLocateNote(found.area ? "" : "We could not name your area, so the full address is shown. Edit it if you prefer."); }).catch(e => { if (current()) setLocateNote(e instanceof LocateError ? e.message : locateMessage("unavailable")); }).finally(() => { if (current()) setLocating(false); }); }}><Crosshair size={13} aria-hidden />{locating ? "Locating…" : "Use my location"}</button>{locateNote && <p role="status" className="text-sm text-muted">{locateNote}</p>}<p className="text-sm text-muted">We use this to show the stores that can deliver to you.</p></form>}
 
-    <section className={"home-heading fade-up" + (working ? " is-working" : "")}><h1>What do you need<br /><span>done?</span></h1><p>Anything. Anytime. Anywhere. <br />You bring the need. Noah brings the solution.</p></section>
+    <section className={"home-heading fade-up" + (working ? " is-working" : "")}><h1>What do you need<br /><span>done?</span></h1><p>From one thing to the whole list. <br />Plan dinner, browse local shops or work out your next ride.</p></section>
 
     <ActiveOrder />
 
+    <nav className="iris-home-shortcuts" aria-label="Quick actions"><Link prefetch={false} href="/explore"><ShoppingBag size={16} aria-hidden /> Shop</Link><Link prefetch={false} href="/ride"><Car size={16} aria-hidden /> Rides</Link><Link prefetch={false} href="/agent">Ask Noah <ArrowUpRight size={15} aria-hidden /></Link></nav>
     <section className={"intent-layout fade-up-delay" + (working ? " is-working" : "")} aria-label="Plan with Noah">
       <div className={"intent-panel" + (working ? " is-working " + styles.homeWorkspace : "")} ref={workspace}>
         <div className="intent-panel-top">

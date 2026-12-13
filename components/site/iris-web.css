@@ -1,0 +1,72 @@
+/* Web presentation only. Other surfaces keep their existing palette and navigation. */
+@font-face{font-family:"Nowww Inter";src:url("/fonts/inter-variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+.iris-web{--bg:#f7f5fa;--surface:#fdfcfe;--surface-elevated:#fff;--card:#fdfcfe;--glass:#fdfcfef0;--text:#24202e;--text-muted:#655b71;--muted-strong:#483e56;--border:#ded7e7;--border-strong:#978ba5;--accent:#5436a6;--intent:#ede7fb;--on-primary:#fff;color:var(--text);background:var(--bg);font-family:"Nowww Inter",system-ui,sans-serif}
+[data-theme=dark] .iris-web{--bg:#16141d;--surface:#211d2a;--surface-elevated:#292334;--card:#1d1925;--glass:#211d2af0;--text:#f4eff8;--text-muted:#bcb1c7;--muted-strong:#d8cde2;--border:#393242;--border-strong:#797084;--accent:#ddc9ff;--intent:#2e2340;--on-primary:#241735}
+.iris-web :is(.navigation,.mobile-menu){background:var(--glass);border-color:var(--border);box-shadow:0 8px 30px #231b3812}
+.iris-web .navigation{min-height:59px}
+.iris-web .navigation .wordmark{color:var(--text)}
+.iris-web .home-heading :is(h1,p){letter-spacing:-.04em}
+.iris-web .home-heading h1{font-weight:650}
+.iris-web .home-heading p{font-size:15px;letter-spacing:-.01em}
+.iris-web .home-heading h1 span{color:var(--accent)}
+.iris-web :is(.intent-panel,.ideas-panel){background:var(--surface);border-color:var(--border);box-shadow:none}
+.iris-web .iris-home .intent-panel-top{align-items:center}
+.iris-web .iris-home .agent-identity{gap:12px}
+.iris-web .iris-home .agent-identity strong{font-weight:650}
+.iris-web .iris-home-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 17px}
+.iris-web .iris-home-shortcuts a{min-height:44px;display:inline-flex;align-items:center;gap:7px;padding:0 14px;border:1px solid var(--border);border-radius:999px;color:var(--text);background:var(--surface);font-size:13px;font-weight:550}
+.iris-web .iris-home-shortcuts a:hover{background:var(--intent)}
+.iris-web .iris-agent .conversation-panel{background:transparent;border:0;border-radius:0;box-shadow:none;min-width:0}
+.iris-web .iris-agent .conversation-header{background:transparent;border:0}
+.iris-web .iris-agent .conversation-header[data-presence=welcome]{padding-block:0;min-height:44px}
+.iris-web .iris-agent .conversation-header[data-presence=welcome] .agent-identity{visibility:hidden}
+.iris-web .iris-agent .conversation-welcome h2{font-size:clamp(25px,6vw,39px);font-weight:625;letter-spacing:-.055em;line-height:1.12;margin-block:4px 8px}
+.iris-web .iris-agent .conversation-welcome{padding-block:0;min-height:0}
+.iris-web .iris-agent .conversation-welcome p{font-size:14px;line-height:1.45}
+.iris-web .iris-agent .conversation-starters{max-width:380px;margin-top:14px}
+.iris-web .iris-agent .conversation-starters button{min-height:44px;background:var(--surface);border-color:var(--border);border-radius:999px;text-align:left;font-size:13px;font-weight:550}
+.iris-web .iris-agent .conversation-composer{border:0;box-shadow:none;background:transparent;padding:0}
+.iris-web .iris-agent-compose-field{display:flex;align-items:flex-end;gap:7px;padding:4px 4px 4px 13px;min-height:52px;border:1px solid var(--border);border-radius:28px;background:var(--surface)}
+.iris-web .iris-agent-compose-field:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.iris-web .iris-agent-compose-field textarea{display:block;flex:1;min-width:0;margin:0;padding:9px 2px;font-size:16px;line-height:1.35;outline:none}
+.iris-web .iris-agent-compose-field .send-button{flex:none;width:44px;height:44px;min-width:44px;border-radius:50%;padding:0;background:var(--intent);color:var(--accent)}
+.iris-web .iris-agent-compose-tools{display:flex;justify-content:flex-end;margin-top:2px}
+.iris-web .iris-agent-compose-tools button{min-height:44px}
+.iris-web .mobile-dock{background:var(--glass);border-color:var(--border);box-shadow:0 8px 24px #231b3819}
+.iris-web .mobile-dock a{color:var(--text-muted);font-size:10px;font-weight:550}
+.iris-web .mobile-dock a[aria-current]{color:var(--text);background:var(--surface-elevated);font-weight:650}
+.iris-web .mobile-dock a .dock-icon{background:none;color:currentColor;border:0;box-shadow:none}
+.iris-web :is(.iris-home-shortcuts a,.conversation-starters button,.mobile-dock a):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:767px){
+ .iris-web .dock-float{padding-inline:14px}
+ .iris-web .navigation{padding-inline:14px}
+ .iris-web .iris-agent .conversation-header[data-presence=welcome]{min-height:44px;padding-inline:8px}
+ .iris-web .iris-agent .conversation-scroll{padding-inline:10px}
+ .iris-web .iris-agent .conversation-composer{margin-inline:10px}
+ .iris-web .iris-agent .conversation-disclaimer{margin-block:3px 7px}
+ .iris-web .iris-home-shortcuts{margin-top:8px}
+}
+@media(max-height:620px){
+ .iris-web .iris-agent .conversation-welcome h2{font-size:24px}
+ .iris-web .iris-agent .conversation-starters{margin-top:8px}
+ .iris-web .iris-agent-compose-tools button{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.iris-web :is(.fade-up,.fade-up-delay){animation:none;transition:none}}
+.iris-web{--accent-dark:#402884;--intent-input:#fdfcfe;--peach:#eee7f2;--blue:#ebe8f5;--rose:#f2e8f1;--mint:#ece9f3}
+[data-theme=dark] .iris-web{--accent-dark:#eee2ff;--intent-input:#1d1925;--peach:#332738;--blue:#282439;--rose:#352738;--mint:#2a2635}
+.iris-web .iris-agent .conversation-welcome > [data-large="true"]{width:clamp(142px,38vw,194px);height:clamp(142px,38vw,194px)}
+.iris-web .iris-agent .conversation-welcome > [data-large="true"]::before{content:"";grid-area:1/1;width:95%;height:95%;background:radial-gradient(ellipse,#a384db36,transparent 69%);pointer-events:none}
+.iris-web .iris-agent .conversation-welcome > [data-large="true"] button{grid-area:1/1;position:relative}
+.iris-web .iris-agent .conversation-header[data-presence="welcome"] .conversation-new{background:transparent;border:0}
+.iris-web .iris-agent .iris-more-ideas{margin:8px auto 0;max-width:380px;color:var(--text-muted);font-size:13px}
+.iris-web .iris-agent .iris-more-ideas summary{cursor:pointer;min-height:44px;display:list-item;align-content:center}
+.iris-web .iris-agent .iris-more-ideas summary:focus-visible{outline:2px solid var(--accent)}
+@media(max-height:680px){.iris-web .iris-agent .conversation-welcome > [data-large="true"]{width:92px;height:92px}}
+@media(max-height:520px){.iris-web .iris-agent .conversation-welcome > [data-large="true"]{width:70px;height:70px}}
+.iris-web .mobile-dock a .dock-icon::after{display:none}
+.iris-web .mobile-dock a .dock-icon svg{filter:none}
+@media(max-width:767px){
+ .iris-web .iris-home .home-heading h1{font-size:clamp(30px,10vw,43px);letter-spacing:-.055em}
+ .iris-web .iris-home .home-heading{padding-block:22px 17px}
+ .iris-web .iris-home .home-heading p{margin-top:10px}
+}
