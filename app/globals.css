@@ -5,10 +5,10 @@
 /* NOWWW web materials: iOS-inspired surfaces, not Apple's native Liquid Glass. */
 :root {
   color-scheme: light;
-  --bg:#f7f5fa; --surface:#fdfcfe; --surface-elevated:#fff; --card:#fdfcfe;
+  --bg:#f7f5fa; --surface:#fdfcfe; --surface-elevated:#ffffff; --card:#fdfcfe;
   --text:#24202e; --text-muted:#655b71; --muted-strong:#483e56;
   --border:#ded7e7; --border-strong:#978ba5;
-  --accent:#5436a6; --accent-dark:#402884; --on-primary:#fff;
+  --accent:#5436a6; --accent-dark:#402884; --on-primary:#ffffff;
   --glass:#fdfcfef0; --glass-highlight:#ffffffed;
   --intent:#ede7fb; --intent-input:#fdfcfe; --danger:#ab323a; --warning:#805811;
   --peach:#eee7f2; --blue:#ebe8f5; --rose:#f2e8f1; --mint:#ece9f3;
