@@ -19,7 +19,7 @@ export function AppShell({
     <div className={"flex min-h-[100dvh] flex-col bg-bg text-foreground" + (fitViewport ? " app-shell-fit" : "") + (iris ? " iris-web" : "")}>
       {showNav && <Navbar />}
       <div className={fitViewport ? "app-shell-fit-content" : "flex-1 pb-24 md:pb-0"}>{children}</div>
-      {showNav && <BottomNav iris={iris} />}
+      {showNav && <BottomNav />}
       <CommandPalette />
       <LiveToasts />
     </div>
