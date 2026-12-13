@@ -102,3 +102,11 @@
  .transport-screen .ride-option>.ride-option-mark{flex-basis:38px;width:38px;height:38px}
  .transport-screen .ride-option-badge{margin-inline-start:4px}
 }
+
+/* Ask Noah only: reclaim the dock space while the keyboard is open. */
+@media(max-width:767px){
+ .iris-web.app-shell-fit[data-noah-keyboard]{height:var(--noah-usable-height,100dvh)}
+ .iris-web.app-shell-fit[data-noah-keyboard]>.dock-float{display:none}
+ .iris-web.app-shell-fit[data-noah-keyboard]>.app-shell-fit-content{padding-bottom:0}
+ .iris-web.app-shell-fit[data-noah-keyboard] .iris-agent .conversation-composer textarea{max-height:85px}
+}
