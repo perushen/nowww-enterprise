@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { base, fixtureContext, json, launchFixtures, screenshot } from "./browser-fixtures.mjs";
 
@@ -156,18 +158,52 @@ try {
   await driver.getByText("No open jobs. Customers booking rides and deliveries appear here.", { exact: true }).waitFor();
   assert.equal(await claim.count(), 0, "Paid but unprepared order must not show as claimable in the fixture");
 
+  // Run the actual Orders component in its own loopback browser fixture.
+  // Production admin sign-in and the operator API are outside this UI proof.
+  const operator = await role("ADMIN");
+  await operator.route("**/api/bookings?scope=admin", route => {
+    assert.equal(route.request().method(), "GET");
+    assertActor(route, "ADMIN");
+    return json(route, { bookings: [{ ...order, pickup, dropoff,
+      vendor: { businessName: "Synthetic FreshStop merchant" },
+      driver: assigned ? { user: { name: "Synthetic General" } } : null,
+    }], scope: "admin" });
+  });
+  const operatorPath = new URL("/synthetic-operator-orders", base).href;
+  await operator.route(operatorPath, route => route.fulfill({ contentType: "text/html", body: '<div id="root"></div>' }));
+  const bundle = await build({
+    stdin: { contents: 'import React from "react"; import {createRoot} from "react-dom/client"; import Orders from "./app/admin/orders/page"; createRoot(document.getElementById("root")).render(<Orders/>);',
+      resolveDir: fileURLToPath(new URL("../", import.meta.url)), loader: "tsx" },
+    bundle: true, write: false, platform: "browser", jsx: "automatic",
+    define: { "process.env.NODE_ENV": '"test"' },
+  });
+  await operator.goto(operatorPath);
+  await operator.addScriptTag({ content: bundle.outputFiles[0].text });
+  const operatorCard = operator.getByRole("listitem").filter({ hasText: "#" + bookingId.slice(-8) });
+  const operatorRow = operator.getByRole("row").filter({ hasText: "#" + bookingId.slice(-8) });
+  async function verifyOperatorState(label) {
+    await operator.getByRole("button", { name: "Refresh" }).click();
+    for (const record of [operatorCard, operatorRow]) {
+      await record.getByText(label, { exact: true }).waitFor();
+      await record.getByText("Paid", { exact: true }).waitFor();
+      await record.getByText("R 50.00", { exact: true }).waitFor();
+    }
+  }
+  await verifyOperatorState("Paid — waiting for the store to accept");
   await acceptOrder.click();
   const ready = merchant.getByRole("button", { name: "Ready for pickup", exact: true });
   await ready.waitFor();
   await customer.getByText("Preparing your order", { exact: true }).waitFor();
   await arrivedResponse(driver, "/api/drivers/jobs");
   assert.equal(await claim.count(), 0, "Preparing must not show as dispatchable");
+  await verifyOperatorState("Paid — store preparing");
   await ready.click();
   await merchant.getByText(new RegExp("Pickup code: " + pickupCode)).waitFor();
   assert.equal(await merchant.getByText(deliveryCode, { exact: false }).count(), 0);
   await customer.getByText("Ready for the General to collect", { exact: true }).waitFor();
   await merchant.screenshot({ path: fixtures.output + "/02-merchant-ready.png", fullPage: true, mask: [merchant.getByText(new RegExp("Pickup code: " + pickupCode))] });
 
+  await verifyOperatorState("Paid — waiting for a General");
   await claim.click();
   const start = driver.getByRole("button", { name: "Verify pickup & start", exact: true });
   await start.waitFor();
@@ -196,8 +232,12 @@ try {
   await screenshot(customer, fixtures.output + "/04-customer-complete.png");
   assert.equal(checkoutCalls, 0);
   assert.deepEqual(actions, [["merchant", "prepare", bookingId], ["merchant", "ready", bookingId], ["general", "accept", bookingId], ["general", "start", bookingId], ["general", "arrive", bookingId], ["general", "complete", bookingId]]);
+  await verifyOperatorState("Completed");
+  await operatorCard.getByText("Synthetic General", { exact: true }).waitFor();
+  assert.equal(await operator.getByText(pickupCode, { exact: false }).count(), 0);
+  assert.equal(await operator.getByText(deliveryCode, { exact: false }).count(), 0);
   for (const c of contexts) assert.deepEqual(c.errors, []);
-  results.push({ flow: "linked-post-payment-freshstop-delivery", passed: true, proposalOrderingDisabled: true, seedWasNotCheckout: true, sharedSyntheticBooking: bookingId, roleScopedFixtureCodes: true, checkoutRequests: checkoutCalls, actions: actions.map(a => a.slice(0, 2)) });
+  results.push({ flow: "linked-post-payment-freshstop-delivery", passed: true, proposalOrderingDisabled: true, seedWasNotCheckout: true, sharedSyntheticBooking: bookingId, operatorOrderStatesVerified: true, roleScopedFixtureCodes: true, checkoutRequests: checkoutCalls, actions: actions.map(a => a.slice(0, 2)) });
   console.log("PASS: proposal browse-only; one separately seeded delivery tracked across customer, merchant and General");
 } finally {
   await Promise.all(contexts.map(c => c.context.close()));
