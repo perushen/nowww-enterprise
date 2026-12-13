@@ -97,7 +97,7 @@ async function open(kind, theme, state = fixture()) {
   await page.goto(`${BASE}/${kind}`, { waitUntil: "load", timeout: 120000 });
   await visible(page, kind === "merchant" ? "Synthetic pilot shop" : "Synthetic test vehicle");
   const heading = page.getByText(kind === "merchant" ? "Synthetic pilot shop" : "General", { exact: true }).first();
-  assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), theme === "dark" ? "rgb(237, 242, 245)" : "rgb(25, 33, 39)", "Native screen did not apply its theme text colour");
+  assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), theme === "dark" ? "rgb(244, 239, 248)" : "rgb(36, 32, 46)", "Native screen did not apply its theme text colour");
   await observeDashboardPollTimers(page);
   return { page, context, state, errors };
 }
