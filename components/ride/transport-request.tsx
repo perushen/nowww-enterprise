@@ -1,7 +1,7 @@
 "use client";
 import { safeCheckoutUrl } from "@/lib/checkout-url";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/site/app-shell";
 import { AddressSearch } from "@/components/map/address-search";
@@ -13,7 +13,7 @@ import { apiFetch, useSession } from "@/lib/store";
 import type { FareOption, Place, TransportQuote } from "@/lib/transport";
 import { formatZar } from "@/lib/utils";
 import { GENERAL_MEANS } from "@/lib/terms";
-function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
+function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId:string}){
  const search=useSearchParams();
  const promptPickup=search.get("pickup")?.slice(0,300)||"",promptDestination=search.get("destination")?.slice(0,300)||"";
  const [pickup,setPickup]=useState(""),[destination,setDestination]=useState("");
@@ -61,14 +61,14 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   setAutoPickup(!claimed);
  },0);return()=>clearTimeout(timer);},[service,promptPickup,promptDestination]);
  function saveRoute(){try{sessionStorage.setItem("nowww-route-"+service,JSON.stringify({from,to,product,savedAt:Date.now()}));}catch{/* Optional draft recovery */}}
- async function request(path:string,body:object,signal?:AbortSignal){
-  saveRoute();
+ async function request(path:string,body:object,signal?:AbortSignal,persistDraft=true){
+  if(persistDraft)saveRoute();
   const res=await apiFetch(path,{method:"POST",body:JSON.stringify(body),signal});const data=await res.json();
   if(!active.current||signal?.aborted)throw new DOMException("Request superseded","AbortError");
   if(!res.ok){if(res.status===401)setLogin(true);throw new Error(data.error||"Please try again.");}return data;
  }
- async function quote(){if(!from||!to||busy)return;const controller=new AbortController();quoteRequest.current=controller;setBusy(true);setError("");setLogin(false);try{
-  const data=await request("/api/transport/quote",{service,productId:product,pickup:from,dropoff:to},controller.signal);
+ async function quote(automatic=false){if(!from||!to||busy||quoteRequest.current)return;const controller=new AbortController();quoteRequest.current=controller;setBusy(true);setError("");setLogin(false);try{
+  const data=await request("/api/transport/quote",{service,productId:product,pickup:from,dropoff:to},controller.signal,!automatic);
   if(controller.signal.aborted||quoteRequest.current!==controller)return;
   setReview({quote:data.quote,token:data.token});
   // Payment retry belongs to the quote that created its request. A refreshed
@@ -77,6 +77,17 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
   setOptions(Array.isArray(data.options)?data.options:null);
   setApproved(false);
  }catch(e){if(!controller.signal.aborted&&active.current)setError(e instanceof Error?e.message:"Quote unavailable");}finally{if(quoteRequest.current===controller){quoteRequest.current=null;if(active.current)setBusy(false);}}}
+ // The route provider is billed, so wait for two selected addresses, request
+ // once per route, and never issue a background lookup for a signed-out visitor.
+ // An initial quote also prices the other tiers without more directions calls.
+ const autoQuote = useEffectEvent(() => {
+  if(!review&&!options&&!quoteRequest.current)void quote(true);
+ });
+ useEffect(()=>{
+  if(service!=="RIDE"||!userId||!from||!to)return;
+  const timer=setTimeout(()=>autoQuote(),350);
+  return()=>clearTimeout(timer);
+ },[service,userId,from,to]);
  async function confirm(){
   if(!review||!approved||busy)return;setBusy(true);setConfirming(true);setError("");
   try{
@@ -96,12 +107,12 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
  const quotedId=review?review.quote.productId:null;
  const selectedName=getRideProduct(product)?.name??"this ride";
  const needsFare=service==="RIDE"&&Boolean(prices)&&quotedId!==product;
- const cta=busy?"Working…":needsFare?"Get fare for "+selectedName:quotedId===product?"Refresh fare":"Get route & fare";
+ const cta=busy?(confirming?"Opening checkout…":"Calculating route and fare…"):needsFare?"Get fare for "+selectedName:quotedId===product?"Refresh fare":"Get route & fare";
  return <AppShell><main id="main-content" className="container-app pb-24 transport-screen">
   <div className="page-intro transport-intro">
    <span className="eyebrow">{service==="RIDE"?"REQUEST A TRIP":"PARCEL DELIVERY"}</span>
    <h1>{service==="RIDE"?"Where to next?":"Send a parcel."}</h1>
-   <p>Set your pickup and destination, then review the fare before you request.</p>
+   <p>{service==="RIDE"?"Select pickup and destination. When signed in, you’ll see a road-route estimate automatically.":"Set your pickup and destination, then review the fare before you request."}</p>
   </div>
   <div className="ride-layout">
    <section className="surface-panel journey-panel" aria-label="Route and fare"><div className="space-y-5">
@@ -126,6 +137,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
     {service==="DELIVERY"&&<p className="text-sm text-muted">For ordinary parcels only. The sender provides a pickup code; the recipient provides a delivery code. Arrange for both to be available.</p>}
 
     <button className="action-primary w-full journey-quote-action" disabled={!from||!to||busy} onClick={()=>void quote()}>{cta}</button>
+    {busy&&!confirming&&<p role="status" className="text-sm text-muted">Calculating road distance and fare.</p>}
     {needsFare&&<p className="text-xs text-muted">Every fare above is priced off your measured route. {selectedName} needs a confirmed fare of its own before you can request it.</p>}
 
     {review&&quotedId===product&&<div className="noah-review">
@@ -153,4 +165,4 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
 }
 
 
-export function TransportRequest({service}:{service:"RIDE"|"DELIVERY"}){const userId=useSession(s=>s.userId);return <Suspense fallback={<p className="p-8">Preparing your route…</p>}><TransportRequestForm key={`${service}:${userId}`} service={service}/></Suspense>;}
+export function TransportRequest({service}:{service:"RIDE"|"DELIVERY"}){const userId=useSession(s=>s.userId);return <Suspense fallback={<p className="p-8">Preparing your route…</p>}><TransportRequestForm key={`${service}:${userId}`} service={service} userId={userId}/></Suspense>;}
