@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { palettePixels } from "../mobile/scripts/verify-pilot-emulator.mjs";
 
 /**
  * The app looks like nowww.co.za.
@@ -41,6 +42,13 @@ test("the app's colours are the website's, in light and in dark", () => {
       assert.ok(site[token], `the website has no --${token} in its ${scheme} theme; the test is reading the wrong block`);
       assert.equal(app[key], site[token], `${scheme} ${key} is ${app[key]}, the website's --${token} is ${site[token]}`);
     }
+  }
+});
+
+test("the Android emulator recognises the current app backgrounds", () => {
+  for (const [scheme, name] of [["light", "LIGHT"], ["dark", "DARK"]] as const) {
+    const pixel = Buffer.from(palette(name).bg.slice(1), "hex");
+    assert.equal(palettePixels(pixel, 3, scheme), 1, scheme);
   }
 });
 

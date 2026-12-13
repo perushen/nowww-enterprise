@@ -15,7 +15,7 @@ test("native launch evidence requires visible nodes rather than a process or hid
 });
 
 test("emulator evidence distinguishes the installed app's two background palettes", () => {
-  const image = Buffer.from([246, 247, 249, 16, 20, 24, 255, 255, 255]);
+  const image = Buffer.from([247, 245, 250, 22, 20, 29, 255, 255, 255]);
   assert.equal(palettePixels(image, 3, "light"), 1);
   assert.equal(palettePixels(image, 3, "dark"), 1);
   assert.equal(palettePixels(Buffer.alloc(900, 255), 3, "dark"), 0);
