@@ -74,7 +74,7 @@ export async function PATCH(req: Request) {
   if(body.status && driver.status==="BUSY")throw new Error("Finish or release your current job first");
   if(body.rideProduct && !["go","comfort","xl","black","moto"].includes(body.rideProduct))throw new Error("Invalid vehicle category");
   if(body.rideProduct && driver.status==="BUSY")throw new Error("Cannot change vehicle category during a job");
-  if(body.status==="ONLINE"&&driver.approvalStatus!=="APPROVED")throw new Error(driver.approvalStatus==="SUSPENDED"?"Your General account is suspended. Contact NOWWW support.":"Your General account is awaiting NOWWW approval. You cannot go online yet.");
+  if(body.status==="ONLINE"&&driver.approvalStatus!=="APPROVED")throw new Error(driver.approvalStatus==="SUSPENDED"?"Your Admiral account is suspended. Contact NOWWW support.":"Your Admiral account is awaiting NOWWW approval. You cannot go online yet.");
   // Approval covers a specific vehicle and category. Changing either returns the
   // account to review and takes it offline rather than silently keeping approval.
   const vehicleChanged=typeof body.vehicle==="string"&&body.vehicle.slice(0,100)!==driver.vehicle;

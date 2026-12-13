@@ -245,7 +245,7 @@ export default function RootLayout() {
         <Tabs.Screen
           name="driver"
           options={{
-            title: "General",
+            title: "Admiral",
             // Only Generals have a job screen. A customer seeing a tab for it is confusing, and it is reached from Your account.
             href: null,
           }}

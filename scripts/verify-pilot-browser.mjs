@@ -160,7 +160,7 @@ async function driverFlow(width, theme, type) {
     await page.getByRole("link", { name: "All portals", exact: true }).click();
     await page.route("**/api/auth/config", route => json(route, { configured: true, emailEnabled: true, providers: [] }));
     await page.route("**/api/auth/email", route => json(route, { destination: "/auth/complete" }));
-    await page.route("**/api/auth/sync", route => json(route, { user: { id: "synthetic-second-driver", role: "DRIVER", name: "Synthetic second General", email: "second@example.test", phone: "+27710000000" }, onboarded: true }));
+    await page.route("**/api/auth/sync", route => json(route, { user: { id: "synthetic-second-driver", role: "DRIVER", name: "Synthetic second Admiral", email: "second@example.test", phone: "+27710000000" }, onboarded: true }));
     await page.getByRole("link", { name: "Sign in", exact: true }).last().click();
     await page.getByRole("button", { name: "Password", exact: true }).click();
     await page.getByLabel("Email address", { exact: true }).fill("second@example.test");
@@ -295,7 +295,7 @@ async function rideFlow(width, theme) {
 // this order. The same tracker must clear its live callout after handover.
 async function trackArrivalRegression(page, theme) {
   const id = "synthetic-arrival-regression";
-  const alert = page.getByText("General is outside", { exact: true });
+  const alert = page.getByText("Admiral is outside", { exact: true });
   let state = "IN_PROGRESS";
   await page.route("**/api/bookings/" + id, route => json(route, { booking: {
     id, type: "GROCERY", status: state, paymentStatus: "PAID", fulfillment: "delivery",
@@ -306,8 +306,8 @@ async function trackArrivalRegression(page, theme) {
   assert.equal(await alert.count(), 0);
   state = "ARRIVED";
   await alert.waitFor();
-  await page.getByRole("status").filter({ hasText: "General is outside" }).waitFor();
-  const contrast = await page.getByText(/Your General marked arrival/).evaluate(element => {
+  await page.getByRole("status").filter({ hasText: "Admiral is outside" }).waitFor();
+  const contrast = await page.getByText(/Your Admiral marked arrival/).evaluate(element => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
     const context = canvas.getContext("2d", { willReadFrequently: true });

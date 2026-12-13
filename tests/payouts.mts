@@ -59,7 +59,7 @@ test("a payout names who it went to", async () => {
   );
   await assert.rejects(
     () => recordPayout({ recipient: "DRIVER", amountCents: 100, reference: "no-driver", recordedById: "op" }),
-    (err: Error) => /General/i.test(err.message),
+    (err: Error) => /Admiral/i.test(err.message),
   );
 });
 

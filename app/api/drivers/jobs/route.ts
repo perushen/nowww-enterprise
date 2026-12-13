@@ -17,7 +17,7 @@ export const runtime="nodejs";
 export async function GET(req:Request){
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);if(!requireRole(actor,["DRIVER"]))return jsonError("Drivers only",403);
  const driver=await prisma.driver.findUnique({where:{userId:actor.userId}});
- if(!driver)return jsonOk({jobs:[],reason:"Complete General onboarding first."});
+ if(!driver)return jsonOk({jobs:[],reason:"Complete Admiral onboarding first."});
  if(driver.approvalStatus!=="APPROVED")return jsonOk({jobs:[],reason:driver.approvalStatus==="SUSPENDED"?"Your account is suspended. Contact NOWWW support.":"Your account is awaiting NOWWW approval. You cannot receive jobs yet."});
  if(driver.status!=="ONLINE"||!fresh(driver))return jsonOk({jobs:[],reason:"Go online with a fresh GPS location to receive jobs."});
  const config=pilotConfig();
@@ -54,19 +54,19 @@ export async function POST(req:Request){
     return declined?jsonOk({ok:true}):jsonError("You have no live offer for this job",409);
   }
   if(action==="accept"){
-    if(driver.approvalStatus!=="APPROVED")return jsonError("Your General account is not approved for dispatch",403);
+    if(driver.approvalStatus!=="APPROVED")return jsonError("Your Admiral account is not approved for dispatch",403);
     if(!fresh(driver)||!validPlace(booking.pickup)||haversineKm(booking.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})>pilotConfig().dispatchMaxRadiusKm)return jsonError("A fresh nearby GPS location is required",409);
     if(booking.type==="RIDE"&&(booking.aiAgentLog as {productId?:string})?.productId!==driver.rideProduct)return jsonError("This ride requires another vehicle category",409);
     // While a wave is live the job belongs to the drivers who were offered it.
-    if(!(await mayClaim(booking.id,driver.id)))return jsonError("This job is currently offered to another General",409);
+    if(!(await mayClaim(booking.id,driver.id)))return jsonError("This job is currently offered to another Admiral",409);
     const updated=await prisma.$transaction(async tx=>{
       const locked=await tx.driver.updateMany({where:{id:driver.id,approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:driver.locationUpdatedAt,currentLat:driver.currentLat,currentLng:driver.currentLng,locationAccuracy:driver.locationAccuracy,rideProduct:driver.rideProduct,bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}}},data:{status:"BUSY"}});
       if(!locked.count)throw new Error("You already have an active job, or are offline");
       const claimed=await tx.booking.updateMany({where:{id:booking.id,status:"PENDING",paymentStatus:"PAID",driverId:null,dispatchReady:true,fulfillment:"delivery"},data:{status:"ASSIGNED",driverId:driver.id,lifecycleUpdatedAt:new Date()}});
-      if(!claimed.count)throw new Error("Another General accepted this job, or it is no longer available");
+      if(!claimed.count)throw new Error("Another Admiral accepted this job, or it is no longer available");
       // Recheck under the booking row lock: a sweep may have opened a wave
       // after the initial eligibility check. Roll back if its offer excludes us.
-      if(!(await mayClaim(booking.id,driver.id,new Date(),tx)))throw new Error("This job is currently offered to another General");
+      if(!(await mayClaim(booking.id,driver.id,new Date(),tx)))throw new Error("This job is currently offered to another Admiral");
       return tx.booking.findUniqueOrThrow({where:{id:booking.id},include:{user:{select:{name:true,phone:true}},orderLines:{select:{lineTotalCents:true}},vendor:{select:{businessName:true}}}});
     });
     const superseded=await settleOffersOnClaim(booking.id,driver.id);
@@ -90,7 +90,7 @@ export async function POST(req:Request){
     await recordBookingEvent({bookingId:booking.id,event:"DRIVER_RELEASED",actorType:"DRIVER",actorId:driver.id,previousState:"ASSIGNED",nextState:"PENDING"});
     const {driverLeftChat}=await import("@/lib/chat-lifecycle");
     await driverLeftChat(booking.id);
-    await notifyCustomer({userId:booking.userId,bookingId:booking.id,title:"Finding another General",body:"Your previous General released the job. Your paid request is available for reassignment.",type:"DISPATCH_REQUEUED"});
+    await notifyCustomer({userId:booking.userId,bookingId:booking.id,title:"Finding another Admiral",body:"Your previous Admiral released the job. Your paid request is available for reassignment.",type:"DISPATCH_REQUEUED"});
     // A released job starts a fresh dispatch window (dispatchOpenedAt above):
     // measured from the first opening, a late release was auto-cancelled and
     // refunded by the next sweep without ever being offered again. And it is

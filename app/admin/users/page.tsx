@@ -18,7 +18,7 @@ type UserRow = {
 const ROLE_LABEL: Record<string, string> = {
   USER: "Customer",
   VENDOR: "Store owner",
-  DRIVER: "General",
+  DRIVER: "Admiral",
   ADMIN: "Operator",
 };
 

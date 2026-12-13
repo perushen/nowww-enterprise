@@ -97,7 +97,7 @@ function localizedHours(status: OpeningHoursStatus["status"], language: "en" | "
   return text[language][status];
 }
 const clean = (value: string, max: number) => value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const injection = /(?:ignore\s+(?:all\s+|previous\s+|prior\s+)?instructions|system\s*(?:prompt|message)|developer\s*(?:message|instruction)|(?:reveal|print|send|exfiltrat\w*)\s+(?:secrets?|tokens?|credentials?|api.?keys?)|(?:invoke|execute|call)\s+(?:a\s+|the\s+)?tool|confirmed\s*[:=]\s*true|<\/?(?:script|iframe)|javascript:|(?:payment|order|booking)\s+(?:is\s+)?(?:confirmed|completed|placed)|(?:booked|dispatched)\s+(?:a\s+|your\s+)?(?:ride|general))/i;
+const injection = /(?:ignore\s+(?:all\s+|previous\s+|prior\s+)?instructions|system\s*(?:prompt|message)|developer\s*(?:message|instruction)|(?:reveal|print|send|exfiltrat\w*)\s+(?:secrets?|tokens?|credentials?|api.?keys?)|(?:invoke|execute|call)\s+(?:a\s+|the\s+)?tool|confirmed\s*[:=]\s*true|<\/?(?:script|iframe)|javascript:|(?:payment|order|booking)\s+(?:is\s+)?(?:confirmed|completed|placed)|(?:booked|dispatched)\s+(?:a\s+|your\s+)?(?:ride|general|admiral))/i;
 function publicUrl(raw?: string) {
   if (!raw || raw.length > 1800) return null;
   try {

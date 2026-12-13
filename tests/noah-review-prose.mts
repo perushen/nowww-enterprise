@@ -9,7 +9,7 @@ function compose(model: { reply: string; knowledge?: string }, input: Parameters
 }
 
 test("unseen transaction-success synonyms cannot appear in action or handoff responses", () => {
-  for (const claim of ["Your taxi is arranged", "A General has accepted your request", "Your transfer sailed through", "Umshayeli usamukele isicelo sakho"]) {
+  for (const claim of ["Your taxi is arranged", "An Admiral has accepted your request", "A General has accepted your request", "Your transfer sailed through", "Umshayeli usamukele isicelo sakho"]) {
     for (const input of [
       { ...base, message: "Please arrange a taxi", intent: "act" as const },
       { ...base, message: "Get me to Cape Town", rideActions: 1 },
@@ -31,10 +31,10 @@ test("product recommendations get server review prose rather than model product 
 });
 
 test("unknown and outcome-only knowledge never become an alternate authority channel", () => {
-  for (const message of ["hello", "okay then", "Your taxi is arranged", "A General has accepted your request"]) {
-    const rendered = compose({ reply: "A General accepted", knowledge: "Your taxi is arranged" }, { ...base, message });
+  for (const message of ["hello", "okay then", "Your taxi is arranged", "An Admiral has accepted your request", "A General has accepted your request"]) {
+    const rendered = compose({ reply: "An Admiral accepted", knowledge: "Your taxi is arranged" }, { ...base, message });
     assert.equal(rendered.knowledge, undefined);
-    assert.doesNotMatch(rendered.reply, /A General accepted|taxi is arranged/);
+    assert.doesNotMatch(rendered.reply, /An Admiral accepted|taxi is arranged/);
   }
 });
 

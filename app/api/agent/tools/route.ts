@@ -33,7 +33,7 @@ export async function GET(req: Request) {
     rules: [
       "A tool that is not in this list does not exist.",
       "Anything that changes state needs the customer's explicit confirmation and leaves an audit event.",
-      "No tool can create an order, take a payment, dispatch a General, or approve anybody.",
+      "No tool can create an order, take a payment, dispatch an Admiral, or approve anybody.",
       "No tool returns a handover code, a phone number, an email address or a street address.",
       "Prices and availability come from the server. A tool never accepts a price from its caller.",
     ],

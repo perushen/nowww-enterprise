@@ -43,7 +43,7 @@ export async function linkStoreOwner(input: { vendorId: string; email: string; f
   // Linking makes the account a merchant. An operator or a General linked by
   // mistake would lose what they are.
   if (user.role !== "USER" && user.role !== "VENDOR") {
-    throw new PilotAccountError(`${email} has the role ${user.role}. Link the store owner's own account, never an operator's or a General's.`);
+    throw new PilotAccountError(`${email} has the role ${user.role}. Link the store owner's own account, never an operator's or an Admiral's.`);
   }
   // With Supabase on, an account with no identity cannot sign in, so the
   // console could never be opened: fail now rather than produce that dead end.

@@ -25,7 +25,7 @@ test("the customer portal names the service and payment in words", () => {
   assert.doesNotMatch(source, /poll \{liveTick\}/, "debug poll counter shown to customers");
 });
 
-test("the General's job card names the service in words", () => {
+test("the Admiral's job card names the service in words", () => {
   const source = read("../app/driver/page.tsx");
   assert.doesNotMatch(source, /\{j\.type\}/);
   assert.match(source, /typeLabel\(j\.type\)/);
@@ -110,5 +110,5 @@ test("the operator desk names services and roles in words", () => {
   const users = read("../app/admin/users/page.tsx");
   assert.doesNotMatch(users, /^\s*\{u\.role\}\s*$/m);
   assert.match(users, /\{ROLE_LABEL\[u\.role\] \?\? u\.role\}/);
-  assert.match(users, /VENDOR: "Store owner",\s*DRIVER: "General",\s*ADMIN: "Operator"/);
+  assert.match(users, /VENDOR: "Store owner",\s*DRIVER: "Admiral",\s*ADMIN: "Operator"/);
 });

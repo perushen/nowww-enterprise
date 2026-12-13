@@ -228,7 +228,7 @@ export async function recordPayout(input: PayoutRecord) {
     throw new PayoutError("A payout must be a whole number of cents above zero.");
   }
   if (input.recipient === "MERCHANT" && !input.vendorId) throw new PayoutError("A merchant payout needs a merchant.");
-  if (input.recipient === "DRIVER" && !input.driverId) throw new PayoutError("A General payout needs a General.");
+  if (input.recipient === "DRIVER" && !input.driverId) throw new PayoutError("An Admiral payout needs an Admiral.");
   if (!input.reference.trim()) throw new PayoutError("A payout needs the bank reference it was made under.");
   if (!input.recordedById.trim()) throw new PayoutError("A payout must record who entered it.");
 
@@ -306,7 +306,7 @@ export async function rememberRecipient(input: {
   createdById: string;
 }) {
   if (input.recipient === "MERCHANT" && !input.vendorId) throw new PayoutError("A merchant account needs a merchant.");
-  if (input.recipient === "DRIVER" && !input.driverId) throw new PayoutError("A General's account needs a General.");
+  if (input.recipient === "DRIVER" && !input.driverId) throw new PayoutError("An Admiral's account needs an Admiral.");
 
   const key = input.recipient === "MERCHANT" ? { vendorId: input.vendorId! } : { driverId: input.driverId! };
   const data = {
@@ -370,7 +370,7 @@ export async function beginTransferPayout(input: {
     throw new PayoutError("A payout must be a whole number of cents above zero.");
   }
   if (input.recipient === "MERCHANT" && !input.vendorId) throw new PayoutError("A merchant payout needs a merchant.");
-  if (input.recipient === "DRIVER" && !input.driverId) throw new PayoutError("A General payout needs a General.");
+  if (input.recipient === "DRIVER" && !input.driverId) throw new PayoutError("An Admiral payout needs an Admiral.");
   if (!input.recordedById.trim()) throw new PayoutError("A payout must record who entered it.");
   if (!input.recipientCode.trim()) throw new PayoutError("A transfer needs the account it is going to.");
 

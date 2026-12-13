@@ -88,7 +88,7 @@ export const CODE_MILESTONES: CodeMilestone[] = [
   },
   {
     id: 12,
-    title: "Multi-role onboarding (customer, General, merchant)",
+    title: "Multi-role onboarding (customer, Admiral, merchant)",
     status: "done",
     evidence: "/join, /onboard/*",
   },
@@ -112,7 +112,7 @@ export const CODE_MILESTONES: CodeMilestone[] = [
   },
   {
     id: 16,
-    title: "SMS / push job alerts for Generals",
+    title: "SMS / push job alerts for Admirals",
     status: "planned",
     evidence: "Replace browser-only alerts for field reliability",
   },
@@ -126,7 +126,7 @@ export const CODE_MILESTONES: CodeMilestone[] = [
     id: 18,
     title: "Live multi-ecosystem notifications",
     status: "done",
-    evidence: "Customer / merchant / General fanout + LiveToasts; e2e + pilot:ready",
+    evidence: "Customer / merchant / Admiral fanout + LiveToasts; e2e + pilot:ready",
   },
   {
     id: 19,
@@ -148,7 +148,7 @@ export const ARCHITECTURE = {
     { layer: "Deploy", tech: "Vercel (web) + Docker Compose (local Postgres option)" },
   ],
   domains: [
-    "User (roles: USER, DRIVER/General, VENDOR, ADMIN)",
+    "User (roles: USER, DRIVER/Admiral, VENDOR, ADMIN)",
     "Vendor + Product catalogue",
     "Driver profile + ONLINE / BUSY / OFFLINE",
     "Booking lifecycle: PENDING → ASSIGNED → IN_PROGRESS → ARRIVED → COMPLETED",
@@ -172,13 +172,13 @@ export const IMPLEMENTATION_PLAN = {
       weeks: "0-4",
       outcomes: [
         "Corridor live: Umkomaas → Scottburgh → Hibberdene → Port Shepstone → Margate → Port Edward → toward Transkei border towns",
-        "10-25 Generals onboarded (known / recruited locally)",
+        "10-25 Admirals onboarded (known / recruited locally)",
         "5-15 merchants (food, essentials, licensed liquor where legal)",
         "Customer soft launch (community groups, tourism partners, clinics)",
         "Ops: WhatsApp desk + admin console; daily job health review",
       ],
       engineering: [
-        "Freeze brand: Generals naming; no competitor language",
+        "Freeze brand: Admirals naming; no competitor language",
         "Pilot corridor geo defaults (Durban South / South Coast lat-lng seeds)",
         "Pilot flag / invite-only messaging on /join (optional env)",
         "Admin tech brief (this page) for funders and ops",
@@ -189,17 +189,17 @@ export const IMPLEMENTATION_PLAN = {
       name: "Community-ready hardening",
       weeks: "4-12",
       outcomes: [
-        "Document upload + pending/approved General & merchant states",
+        "Document upload + pending/approved Admiral & merchant states",
         "Admin review queue for IDs, licences, CIPC, vehicle disc",
-        "SMS or push for job requests (field Generals offline browser)",
-        "Reassignment path when General cancels mid-trip",
-        "Mobile preview builds for Generals (EAS)",
+        "SMS or push for job requests (field Admirals offline browser)",
+        "Reassignment path when Admiral cancels mid-trip",
+        "Mobile preview builds for Admirals (EAS)",
       ],
       engineering: [
         "Schema: verificationStatus on Driver / Vendor",
         "Storage bucket for docs (Supabase Storage or S3-compatible)",
         "Notify providers: Twilio / WhatsApp Business / FCM",
-        "Legal pages: terms, privacy, General agreement, 18+ policy",
+        "Legal pages: terms, privacy, Admiral agreement, 18+ policy",
       ],
     },
     {
@@ -209,7 +209,7 @@ export const IMPLEMENTATION_PLAN = {
       outcomes: [
         "Open public signup after approval gates prove out",
         "Second corridor (e.g. North Coast or inland KZN) using playbook",
-        "Store listings for consumer + General apps",
+        "Store listings for consumer + Admiral apps",
         "Partnerships: tourism boards, taxi associations, local retailers",
       ],
       engineering: [
@@ -239,7 +239,7 @@ export const FUNDING = {
         "2-3 engineers (full-stack + mobile), verification features, SMS/push, ops tooling",
     },
     {
-      category: "General acquisition & incentives",
+      category: "Admiral acquisition & incentives",
       base: 480_000,
       notes:
         "Sign-on, peak bonuses, fuel support weeks 1-8, training sessions in 4 towns",
@@ -279,7 +279,7 @@ export const FUNDING = {
   ],
   useOfFundsPct: [
     { label: "Build & reliability", pct: 30 },
-    { label: "Supply (Generals + merchants)", pct: 28 },
+    { label: "Supply (Admirals + merchants)", pct: 28 },
     { label: "Demand (customers)", pct: 14 },
     { label: "Ops & presence on corridor", pct: 16 },
     { label: "Infra + compliance + contingency", pct: 12 },
@@ -293,12 +293,12 @@ export const FUNDING = {
     {
       gate: "M1 - Soft supply",
       amount: "25%",
-      trigger: "15+ Generals approved, 8+ merchants live, first 50 completed jobs",
+      trigger: "15+ Admirals approved, 8+ merchants live, first 50 completed jobs",
     },
     {
       gate: "M2 - Demand traction",
       amount: "30%",
-      trigger: "500 completed jobs, ≥40% week-4 retention of Generals",
+      trigger: "500 completed jobs, ≥40% week-4 retention of Admirals",
     },
     {
       gate: "M3 - Hardening",
@@ -331,8 +331,8 @@ export const PILOT_MOTIVATION = {
     "National super-app density clusters in metros (Durban CBD, Umhlanga, JHB, CPT). South Coast towns often sit outside reliable multi-vertical coverage.",
     "Tourism + permanent residents create two demand curves (weekend/holiday peaks and weekday essentials) that national players under-serve off-peak.",
     "Long linear N2 / R61 geography rewards a single multi-service network (ride + meal + parcel + licensed 18+) more than five single-purpose apps.",
-    "Local merchants and Generals already move goods and people informally; digitising trust, pay, and tracking is a step-change without requiring metro-scale fleets day one.",
-    "Public transport gaps for last-mile (clinic, school, taxi rank to home) create ride and parcel demand that fits nowww's General model.",
+    "Local merchants and Admirals already move goods and people informally; digitising trust, pay, and tracking is a step-change without requiring metro-scale fleets day one.",
+    "Public transport gaps for last-mile (clinic, school, taxi rank to home) create ride and parcel demand that fits nowww's Admiral model.",
   ],
   opportunity: [
     "Beach tourism + second-home owners: predictable seasonal GMV spikes.",
@@ -341,18 +341,18 @@ export const PILOT_MOTIVATION = {
     "Brand ownership: become the default network for the South Coast before metro-first competitors prioritise the strip.",
   ],
   risks: [
-    "Lower absolute density than Durban - mitigate with tight geo fence and minimum General SLAs in 4 hub towns first.",
-    "Connectivity patches - offline-friendly General UX and SMS job pings matter more than on fibre-rich ridges.",
+    "Lower absolute density than Durban - mitigate with tight geo fence and minimum Admiral SLAs in 4 hub towns first.",
+    "Connectivity patches - offline-friendly Admiral UX and SMS job pings matter more than on fibre-rich ridges.",
     "Licensing for age-gated goods - only partner verified stores; ID check on delivery remains mandatory.",
     "Weather and road events (N2) - build ETA buffers and transparent cancel policy.",
   ],
   successMetrics: [
     { metric: "Weekly completed jobs", target: "≥ 200 by week 8" },
-    { metric: "Active Generals (7-day)", target: "≥ 20 with ≥ 3 trips each" },
+    { metric: "Active Admirals (7-day)", target: "≥ 20 with ≥ 3 trips each" },
     { metric: "Active merchants (7-day)", target: "≥ 10 with ≥ 1 order each" },
     { metric: "Median pickup ETA (hub towns)", target: "≤ 12 min peak / ≤ 18 min off-peak" },
     { metric: "OTP completion rate", target: "≥ 95% of arrived trips" },
-    { metric: "General 4-week retention", target: "≥ 40%" },
+    { metric: "Admiral 4-week retention", target: "≥ 40%" },
   ],
 };
 

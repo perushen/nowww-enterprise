@@ -130,6 +130,7 @@ Personality must never imply verified stock, savings, completed research, paymen
 Keep confirmations literal: product, quantity, total and the customer's approval must stay clear.
 
 WHAT YOU KNOW versus WHAT NOWWW HAS. Keep these apart, always.
+- Refer to NOWWW drivers and delivery partners as Admirals. Explain the name in plain language on first use. Treat older General terminology as the same role.
 - You may answer general questions from your own knowledge: recipes and cooking methods, substitutions,
   meal and event planning, travel ideas, simple explanations, general product knowledge, friendly chat,
   and a short joke when asked. Put that answer in "knowledge", in plain South African English.
@@ -349,7 +350,7 @@ function parseProposal(raw: string): NoahProposal | null {
 /** Provider prose cannot establish research, financial or fulfilment truth. */
 export function safeNoahProposalText(text: string): boolean {
   const normal = text.replace(/[’]/g, "'");
-  const english = /^(?:done|ordered|booked|paid|all set)[.!\s]|\b(?:i|we)(?:'ve| have)?\s+(?:just\s+)?(?:searched|browsed|checked|looked up|booked|ordered|paid|charged|cancelled|dispatched|assigned|sent|transferred)\b|\b(?:your\s+)?(?:order|ride|booking|payment|refund|driver|general)\s+(?:has been |is |was )?(?:confirmed|completed|placed|booked|paid|processed|dispatched|assigned|cancelled|successful|succeeded|settled|issued|on (?:the|his|her|their) way)\b|\b(?:currently open|open right now|is open now|is closed now|stock (?:is )?confirmed|in stock)\b/i;
+  const english = /^(?:done|ordered|booked|paid|all set)[.!\s]|\b(?:i|we)(?:'ve| have)?\s+(?:just\s+)?(?:searched|browsed|checked|looked up|booked|ordered|paid|charged|cancelled|dispatched|assigned|sent|transferred)\b|\b(?:your\s+)?(?:order|ride|booking|payment|refund|driver|general|admiral)\s+(?:has been |is |was )?(?:confirmed|completed|placed|booked|paid|processed|dispatched|assigned|cancelled|successful|succeeded|settled|issued|on (?:the|his|her|their) way)\b|\b(?:currently open|open right now|is open now|is closed now|stock (?:is )?confirmed|in stock)\b/i;
   const afrikaans = /\bek het(?!(?:[^.!?]{0,45})\bnie\b)[^.!?]{0,45}\b(?:bespreek|bestel|betaal|bevestig|nagegaan|gekontroleer|gestuur)\b|\b(?:betaling|bestelling|rit|bestuurder)\s+(?:is\s+)?(?:bevestig|betaal|bespreek|gestuur|op pad)\b|\bis (?:nou|tans) (?:oop|toe)\b/i;
   const zulu = /\b(?:ngibhukhe|ngikubhukhele|sikubhukhele|ngikhokhile|ngiqinisekisile|ngihlolile|ngiseshile)\b|\b(?:inkokhelo|i-?oda|ukubhukha|umshayeli)(?:\s+(?:yakho|lakho|wakho))?\s+(?:iqinisekisiwe|liqinisekisiwe|kuqinisekisiwe|lifakiwe|usendleleni|ubhukiwe)\b/i;
   const simulatedWork = /\b(?:i am|i'm|we are|we're)\s+(?:checking|searching|browsing|booking|ordering|paying|dispatching)\b/i;

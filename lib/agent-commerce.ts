@@ -180,7 +180,7 @@ export async function confirmQuote(quote: CommerceQuote) {
     const merchant = await prisma.vendor.findUnique({where:{id:quote.vendorId},include:{user:{select:{address:true}}}});
     const currentPickup = merchant?.user.address;
     if (!validPlace(currentPickup) || currentPickup.address !== quote.pickup.address || currentPickup.lat !== quote.pickup.lat || currentPickup.lng !== quote.pickup.lng) throw new CommerceError("Merchant pickup address changed. Request a new quote.");
-    if (!(await nearbyDrivers(quote.pickup)).length) throw new CommerceError("No nearby General is available for delivery. Try again shortly.");
+    if (!(await nearbyDrivers(quote.pickup)).length) throw new CommerceError("No nearby Admiral is available for delivery. Try again shortly.");
   }
   // The signed quote ID is also the booking key: concurrent retries cannot create duplicate orders.
   // A checkout must never see a booking whose immutable basket failed to save.

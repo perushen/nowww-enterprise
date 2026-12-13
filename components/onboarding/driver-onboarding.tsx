@@ -189,14 +189,14 @@ if(draft.color !== undefined) setColor(draft.color);}
 
   return (
     <OnboardingShell
-      roleLabel="General"
+      roleLabel="Admiral"
       accent="#60a5fa"
       steps={STEPS}
       step={step}
       title={
         [
-          "Drive & deliver with nowww",
-          "General profile",
+          "Drive & deliver as an Admiral",
+          "Admiral profile",
           "Your vehicle",
           "Documents checklist",
           "Review and finish",
@@ -204,7 +204,7 @@ if(draft.color !== undefined) setColor(draft.color);}
       }
       subtitle={
         [
-          "Be your own boss. Earn on rides and multi-vertical deliveries - food, beauty, liquor and more. Peak bonuses and flexible hours, ops for SA.",
+          "Admirals are NOWWW’s independent drivers and delivery partners. Choose when to go online and review available work.",
           "We use this for trip matching, support and payouts.",
           "Choose the product tier you want to serve (Go, Comfort, XL…).",
           "Have your identity, licence and vehicle documents ready. Upload them after creating your account.",
@@ -227,7 +227,7 @@ if(draft.color !== undefined) setColor(draft.color);}
           {step === STEPS.length - 1 && (
             <Button className="flex-1" onClick={() => void finish()} disabled={loading}>
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Open General app
+              Open Admiral app
             </Button>
           )}
         </div>
@@ -368,7 +368,7 @@ if(draft.color !== undefined) setColor(draft.color);}
             />
             <span>
               I commit to safe driving, valid insurance, and treating riders with
-              respect - the nowww General standard.
+              respect - the nowww Admiral standard.
             </span>
           </label>
         </div>

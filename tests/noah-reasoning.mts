@@ -522,7 +522,7 @@ test("without reasoning, a general or live question gets an honest limit rather 
 
 test("actual HTTP answers use server review prose for unseen transaction-success synonyms", async () => {
   await withReasoning(true, async () => {
-    for (const claim of ["Your taxi is arranged.", "A General has accepted your request.", "Your transfer sailed through."]) {
+    for (const claim of ["Your taxi is arranged.", "An Admiral has accepted your request.", "A General has accepted your request.", "Your transfer sailed through."]) {
       reply=JSON.stringify({reply:claim,knowledge:claim,picks:[{productId:"p_chips",quantity:1}],services:[{type:"RIDE",title:claim,destinationQuery:"Durban"}],needsClarification:false});
       const payload=await(await order.POST(req("Chips and a ride to Durban please"))).json();
       assert.ok(payload.products.length>0);

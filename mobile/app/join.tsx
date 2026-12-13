@@ -31,7 +31,7 @@ type Role = "USER" | "DRIVER" | "VENDOR";
 
 const ROLES: Array<{ id: Role; label: string; blurb: string }> = [
   { id: "USER", label: "Customer", blurb: "Order, ride and track." },
-  { id: "DRIVER", label: "General", blurb: "Earn by delivering and driving." },
+  { id: "DRIVER", label: "Admiral", blurb: "Earn by delivering and driving." },
   { id: "VENDOR", label: "Merchant", blurb: "Sell from your shop." },
 ];
 

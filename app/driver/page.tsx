@@ -287,7 +287,7 @@ function DriverDashboard() {
   if (!signedIn) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted">
-        Opening General onboarding…
+        Opening Admiral onboarding…
       </div>
     );
   }
@@ -297,7 +297,7 @@ function DriverDashboard() {
   const busyStatus = driver?.status === "BUSY";
 
   return (
-    <PortalShell title="General" accent="#60a5fa" nav={nav}>
+    <PortalShell title="Admiral" accent="#60a5fa" nav={nav}>
       <div className="space-y-8">
         <DashboardSync error={syncError} lastUpdated={lastUpdated} onRetry={refresh} />
         {(online || busyStatus) && (
@@ -341,7 +341,7 @@ function DriverDashboard() {
                 Rides and deliveries
               </span>
             </div>
-            <h1 className="text-3xl font-bold tracking-tight">General</h1>
+            <h1 className="text-3xl font-bold tracking-tight">Admiral</h1>
             <p className="mt-1 text-sm text-muted">
               {driver?.vehicle || "Vehicle"} ·{" "}
               <span className="font-medium text-primary">
@@ -629,7 +629,7 @@ function DriverDashboard() {
                         const left = Math.max(0, Math.ceil((new Date(j.offer.expiresAt).getTime() - now) / 1000));
                         return <p className="mt-1 text-xs font-semibold text-warning" role="timer">Offered to you · {left > 0 ? `${left}s to accept` : "expiring"}</p>;
                       })()}
-                      {j.claimable === false && <p className="mt-1 text-xs text-muted">Offered to another General first. It comes to you if they pass.</p>}
+                      {j.claimable === false && <p className="mt-1 text-xs text-muted">Offered to another Admiral first. It comes to you if they pass.</p>}
                     </div>
                     <div className="flex gap-2">
                       {j.offer && (

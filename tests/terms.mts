@@ -17,7 +17,7 @@ test("each place a customer first meets the word explains it", async () => {
   const { readFileSync } = await import("node:fs");
   for (const path of ["components/ride/transport-request.tsx", "app/track/[id]/page.tsx", "components/home/intent-home.tsx"]) {
     const source = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-    assert.match(source, /GENERAL_MEANS/, `${path} names a General without saying what one is`);
+    assert.match(source, /GENERAL_MEANS/, `${path} names an Admiral without saying what one is`);
   }
 });
 

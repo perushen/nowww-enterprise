@@ -18,7 +18,7 @@ const COOKING_QUESTION = /\b(?:recipes?|how (?:do|to|can|would|should) (?:i |we 
 const ACTION_REQUEST = /\b(?:book|booking|reserve|reservation|pay|payment|charge|refund|cancel|dispatch|track|order status|checkout|buy|purchase|order|taxi|ride|parcel|courier)\b/i;
 // These are account/domain facts. Even an explanatory-looking prompt cannot
 // delegate authoritative status, stock, price or research to model recall.
-const DOMAIN_FACT = /\b(?:my|our|your)\s+(?:order|booking|taxi|ride|payment|refund|driver|general|account)\b|\b(?:stock|in stock|open now|opening hours|weather|forecast|traffic|latest|current price|today'?s price|arranged|accepted your request|confirmed|paid|dispatched)\b/i;
+const DOMAIN_FACT = /\b(?:my|our|your)\s+(?:order|booking|taxi|ride|payment|refund|driver|general|admiral|account)\b|\b(?:stock|in stock|open now|opening hours|weather|forecast|traffic|latest|current price|today'?s price|arranged|accepted your request|confirmed|paid|dispatched)\b/i;
 const positiveCount = (count: number) => Number.isSafeInteger(count) && count > 0;
 
 /**

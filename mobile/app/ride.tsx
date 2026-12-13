@@ -319,7 +319,7 @@ export default function RideScreen() {
           <Text style={styles.fareDetail}>
             {quote.distanceKm.toFixed(1)} km · about {Math.round(quote.durationMin)} min
           </Text>
-          <Text style={styles.fareDetail}>{expired ? "This fare has expired. Get a new fare before confirming." : quote.availableDrivers > 0 ? `${quote.availableDrivers} ${quote.availableDrivers === 1 ? "General" : "Generals"} available for this ride.` : "No General is available for this ride. Refresh the fare or choose another ride."}</Text>
+          <Text style={styles.fareDetail}>{expired ? "This fare has expired. Get a new fare before confirming." : quote.availableDrivers > 0 ? `${quote.availableDrivers} ${quote.availableDrivers === 1 ? "Admiral" : "Admirals"} available for this ride.` : "No Admiral is available for this ride. Refresh the fare or choose another ride."}</Text>
           {canConfirm ? <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: approved, disabled: confirming }} disabled={confirming}
             onPress={() => setApproved(value => !value)} style={styles.approval}>
             <Text style={styles.approvalText}>{approved ? "☑" : "☐"} I have checked the pickup, destination and fare.</Text>

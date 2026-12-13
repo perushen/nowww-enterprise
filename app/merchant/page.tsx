@@ -547,7 +547,7 @@ function MerchantDashboard() {
                     </p>
                     <p className="text-[11px] text-muted">
                       {d.fulfillment === "delivery" ? "Delivery" : "Collection"}{d.createdAt ? ` · placed ${placedAgo(d.createdAt)}` : ""} · Ref {d.id.slice(-6).toUpperCase()}
-                      {d.fulfillment==="delivery" && d.merchantStatus==="READY" && d.pickupCode && <span className="block">Pickup code: {d.pickupCode}. Share only with your assigned General at handover. <button type="button" disabled={busy} className="underline" onClick={()=>void renewPickup(d.id)}>Refresh pickup code</button></span>}
+                      {d.fulfillment==="delivery" && d.merchantStatus==="READY" && d.pickupCode && <span className="block">Pickup code: {d.pickupCode}. Share only with your assigned Admiral at handover. <button type="button" disabled={busy} className="underline" onClick={()=>void renewPickup(d.id)}>Refresh pickup code</button></span>}
 {d.aiAgentLog?.items?.map((item, i) => <span className="block" key={i}>{item.quantity} × {item.name}</span>)}
                     </p>
                   </div>

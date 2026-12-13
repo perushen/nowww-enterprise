@@ -29,7 +29,7 @@ const route = (o: Booking) =>
   `${o.pickup?.address ?? "—"} → ${o.dropoff?.address ?? "—"}`;
 
 function general(o: Booking) {
-  if (o.driver) return o.driver.user?.name || "General";
+  if (o.driver) return o.driver.user?.name || "Admiral";
   return o.fulfillment === "collection" ? "Collection" : "—";
 }
 
@@ -138,7 +138,7 @@ export default function AdminOrdersPage() {
                   <dd className="min-w-0 truncate">{o.user?.name ?? "—"}</dd>
                   <dt className="text-muted">Store</dt>
                   <dd className="min-w-0 truncate">{o.vendor?.businessName ?? "—"}</dd>
-                  <dt className="text-muted">General</dt>
+                  <dt className="text-muted">Admiral</dt>
                   <dd className="min-w-0 truncate">{general(o)}</dd>
                   <dt className="text-muted">Route</dt>
                   <dd className="min-w-0 break-words text-muted">{route(o)}</dd>
@@ -156,7 +156,7 @@ export default function AdminOrdersPage() {
                   <th className="px-4 py-3 font-medium">Customer</th>
                   <th className="px-4 py-3 font-medium">Type</th>
                   <th className="px-4 py-3 font-medium">Store</th>
-                  <th className="px-4 py-3 font-medium">General</th>
+                  <th className="px-4 py-3 font-medium">Admiral</th>
                   <th className="px-4 py-3 font-medium">Route</th>
                   <th className="px-4 py-3 font-medium">Status</th>
                   <th className="px-4 py-3 font-medium">Payment</th>

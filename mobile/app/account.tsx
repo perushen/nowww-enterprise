@@ -22,7 +22,7 @@ function audienceFor(role: string | undefined): PushAudience {
 function roleLabel(role: string | undefined) {
   switch (role) {
     case "VENDOR": return "Store owner";
-    case "DRIVER": return "General";
+    case "DRIVER": return "Admiral";
     case "ADMIN": return "NOWWW operator";
     default: return null;
   }

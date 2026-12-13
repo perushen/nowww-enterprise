@@ -152,7 +152,7 @@ export function conversationEligibility(booking: ChatBooking, kind: Conversation
   }
 
   if (!booking.driverId || !booking.driver) {
-    return { ok: false, reason: "Chat opens once a General is assigned.", status: 409 };
+    return { ok: false, reason: "Chat opens once an Admiral is assigned.", status: 409 };
   }
   return { ok: true };
 }
@@ -184,7 +184,7 @@ export function conversationEligibility(booking: ChatBooking, kind: Conversation
     {
       userId: booking.driver.userId,
       actorType: "DRIVER" as ActorType,
-      displayName: firstName(booking.driver.user?.name) || "General",
+      displayName: firstName(booking.driver.user?.name) || "Admiral",
     },
   ];
 }

@@ -22,7 +22,7 @@ const failures = [];
 const flows = [
   { role: "customer", nameLabel: "Full name", finish: "Enter nowww", accountRole: "USER" },
   { role: "merchant", nameLabel: "Owner full name", finish: "Open merchant app", accountRole: "VENDOR" },
-  { role: "driver", nameLabel: "Full name", finish: "Open General app", accountRole: "DRIVER" },
+  { role: "driver", nameLabel: "Full name", finish: "Open Admiral app", accountRole: "DRIVER" },
 ];
 
 try {

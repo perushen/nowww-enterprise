@@ -226,7 +226,7 @@ export default function AdminOperationsPage() {
             <Stat label="Active trips" value={report.attention.activeTrips} />
             <Stat label="Awaiting dispatch" value={report.attention.awaitingDispatch} />
             <Stat
-              label="Generals online"
+              label="Admirals online"
               value={report.fleet.online + report.fleet.busy}
               sub={`${report.fleet.freshGps} with fresh GPS · ${report.fleet.busy} on a job`}
               href="#fleet"
@@ -247,15 +247,15 @@ export default function AdminOperationsPage() {
 
           {report.fleet.staleGps > 0 && (
             <p className="rounded-xl border border-amber-400/40 bg-amber-400/[0.06] p-4 text-sm text-warning">
-              {report.fleet.staleGps} General{report.fleet.staleGps === 1 ? " is" : "s are"} online with stale
+              {report.fleet.staleGps} Admiral{report.fleet.staleGps === 1 ? " is" : "s are"} online with stale
               GPS. Dispatch cannot offer them anything, and they probably do not know.
             </p>
           )}
 
           <section id="fleet" className="scroll-mt-20 space-y-3">
-            <h2 className="text-lg font-semibold">Generals on shift</h2>
+            <h2 className="text-lg font-semibold">Admirals on shift</h2>
             {report.fleet.drivers.length === 0 ? (
-              <div className="card-surface p-6 text-center text-muted">No approved General is online.</div>
+              <div className="card-surface p-6 text-center text-muted">No approved Admiral is online.</div>
             ) : (
               <>
               {/* Phone: one line per General, freshness first, nothing off-screen. */}
@@ -263,7 +263,7 @@ export default function AdminOperationsPage() {
                 {report.fleet.drivers.map((d) => (
                   <li key={d.id} className={`rounded-xl border p-3 text-sm ${d.gpsFresh ? "border-foreground/10 bg-foreground/[0.03]" : "border-danger/40 bg-danger/[0.05]"}`}>
                     <div className="flex items-baseline justify-between gap-2">
-                      <p className="font-medium">{d.name || "General"}</p>
+                      <p className="font-medium">{d.name || "Admiral"}</p>
                       <span className={d.gpsFresh ? "text-primary" : "text-danger"}>{d.gpsFresh ? "Fresh" : "Stale"}</span>
                     </div>
                     <p className="mt-0.5 text-xs text-muted">
@@ -282,7 +282,7 @@ export default function AdminOperationsPage() {
                 <table className="w-full min-w-[560px] text-left text-sm">
                   <thead className="text-xs uppercase tracking-wider text-muted">
                     <tr className="border-b border-foreground/10">
-                      <th className="px-4 py-2.5 font-medium">General</th>
+                      <th className="px-4 py-2.5 font-medium">Admiral</th>
                       <th className="px-4 py-2.5 font-medium">Vehicle</th>
                       <th className="px-4 py-2.5 font-medium">Status</th>
                       <th className="px-4 py-2.5 font-medium">Last GPS</th>
@@ -292,7 +292,7 @@ export default function AdminOperationsPage() {
                   <tbody>
                     {report.fleet.drivers.map((d) => (
                       <tr key={d.id} className="border-b border-foreground/5 last:border-0">
-                        <td className="px-4 py-2.5 font-medium">{d.name || "General"}</td>
+                        <td className="px-4 py-2.5 font-medium">{d.name || "Admiral"}</td>
                         <td className="px-4 py-2.5 text-muted">
                           {d.vehicle}
                           {d.plate && !d.vehicle.replace(/\s|-/g, "").includes(d.plate) ? ` · ${d.plate}` : ""}
@@ -348,7 +348,7 @@ export default function AdminOperationsPage() {
                     </p>
                     {trip.driver ? (
                       <p className="mt-2 text-sm">
-                        {trip.driver.name || "General"} · {trip.driver.vehicle} ·{" "}
+                        {trip.driver.name || "Admiral"} · {trip.driver.vehicle} ·{" "}
                         {trip.driver.gpsFresh ? (
                           <span className="text-primary">
                             GPS {duration(trip.driver.gpsAgeSeconds)} old
@@ -361,9 +361,9 @@ export default function AdminOperationsPage() {
                         )}
                       </p>
                     ) : trip.fulfillment === "collection" ? (
-                      <p className="mt-2 text-sm text-muted">Collection order — the customer collects, no General.</p>
+                      <p className="mt-2 text-sm text-muted">Collection order — the customer collects, no Admiral.</p>
                     ) : (
-                      <p className="mt-2 text-sm text-danger">No General assigned.</p>
+                      <p className="mt-2 text-sm text-danger">No Admiral assigned.</p>
                     )}
                     {trip.fulfillment === "delivery" && !trip.pickupVerified && trip.status !== "ASSIGNED" && (
                       <p className="mt-1 text-sm text-warning">Pickup was never verified.</p>
@@ -400,7 +400,7 @@ export default function AdminOperationsPage() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-lg font-semibold">Waiting for a General</h2>
+            <h2 className="text-lg font-semibold">Waiting for an Admiral</h2>
             {report.awaitingDispatch.length === 0 ? (
               <div className="card-surface p-6 text-center text-muted">Nothing is waiting for dispatch.</div>
             ) : (

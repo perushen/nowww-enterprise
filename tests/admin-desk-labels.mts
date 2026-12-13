@@ -14,11 +14,11 @@ test("an unpaid checkout is not called 'awaiting assignment'", () => {
   assert.equal(attentionLabel({ status: "PENDING", paymentStatus: "FAILED" }), "Payment failed");
 });
 
-test("a paid order's label follows the store, then the General", () => {
+test("a paid order's label follows the store, then the Admiral", () => {
   assert.match(String(attentionLabel({ status: "PENDING", paymentStatus: "PAID", merchantStatus: "PENDING" })), /waiting for the store/);
   assert.match(String(attentionLabel({ status: "PENDING", paymentStatus: "PAID", merchantStatus: "PREPARING" })), /store preparing/);
-  assert.match(String(attentionLabel({ status: "PENDING", paymentStatus: "PAID", merchantStatus: "READY" })), /waiting for a General/);
-  assert.match(String(attentionLabel({ status: "PENDING", paymentStatus: "PAID", merchantStatus: "NOT_REQUIRED", type: "RIDE" })), /waiting for a General/);
+  assert.match(String(attentionLabel({ status: "PENDING", paymentStatus: "PAID", merchantStatus: "READY" })), /waiting for an Admiral/);
+  assert.match(String(attentionLabel({ status: "PENDING", paymentStatus: "PAID", merchantStatus: "NOT_REQUIRED", type: "RIDE" })), /waiting for an Admiral/);
   assert.equal(attentionLabel({ status: "ASSIGNED", paymentStatus: "PAID", merchantStatus: "READY", driverId: "g" }), null);
   assert.match(
     String(attentionLabel({ status: "ARRIVED", paymentStatus: "PAID", merchantStatus: "READY", fulfillment: "collection" })),
@@ -54,7 +54,7 @@ test("an operator alert opens the admin page it names, even for a MERCHANT_ type
   assert.equal(notificationHref({ type: "DISPATCH_FAILED", data: { href: "/admin/operations" } }, "ADMIN"), "/admin/operations");
 });
 
-test("merchants, Generals and customers route exactly as before", () => {
+test("merchants, Admirals and customers route exactly as before", () => {
   // The merchant's copy of the same alert still opens the merchant portal.
   assert.equal(notificationHref({ type: "MERCHANT_OVERDUE", data: { bookingId: "b1", href: "/merchant" } }, "VENDOR"), "/merchant");
   assert.equal(notificationHref({ type: "ORDER_PAID", data: { bookingId: "b1" } }, "VENDOR"), "/merchant");

@@ -17,7 +17,7 @@ import { DocumentUpload } from "@/components/onboarding/document-upload";
 export default function DriverDocumentsPage() {
   return (
     <PortalShell
-      title="General"
+      title="Admiral"
       accent="driver"
       nav={[
         { href: "/driver", label: "Dashboard" },

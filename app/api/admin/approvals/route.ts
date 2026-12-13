@@ -181,7 +181,7 @@ export async function POST(req: Request) {
             where: { id },
             select: { user: { select: { documents: { select: { kind: true, uploadedAt: true } } } } },
           });
-    if (!applicantUser) return jsonError(actor === "MERCHANT" ? "Merchant not found" : "General not found", 404);
+    if (!applicantUser) return jsonError(actor === "MERCHANT" ? "Merchant not found" : "Admiral not found", 404);
 
     const verdict = gateApproval({
       uploads: readUploads(applicantUser.user?.documents, actor),
@@ -223,7 +223,7 @@ export async function POST(req: Request) {
     }
 
     const driver = await prisma.driver.findUnique({ where: { id }, select: { userId: true, status: true } });
-    if (!driver) return jsonError("General not found", 404);
+    if (!driver) return jsonError("Admiral not found", 404);
     // Losing approval must also remove the account from dispatch immediately.
     const offline = next !== "APPROVED" && driver.status !== "BUSY";
     await prisma.driver.update({
@@ -232,10 +232,10 @@ export async function POST(req: Request) {
     });
     await notifyCustomer({
       userId: driver.userId,
-      title: next === "APPROVED" ? "General account approved" : `General account ${next.toLowerCase().replace("_", " ")}`,
+      title: next === "APPROVED" ? "Admiral account approved" : `Admiral account ${next.toLowerCase().replace("_", " ")}`,
       body: next === "APPROVED"
         ? "You can now go online and receive jobs."
-        : note || "Open the General app for details.",
+        : note || "Open the Admiral app for details.",
       type: `DRIVER_${next}`,
       href: "/driver",
     });

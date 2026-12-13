@@ -50,7 +50,7 @@ const PRESENCE: Record<string, string> = {
 
 const ROLE_LABEL: Record<string, string> = {
   CUSTOMER: "Customer",
-  DRIVER: "General",
+  DRIVER: "Admiral",
   MERCHANT: "Store",
   SYSTEM: "NOWWW",
   OPERATOR: "NOWWW support",

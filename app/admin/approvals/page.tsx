@@ -313,7 +313,7 @@ export default function AdminApprovalsPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Approvals</h1>
           <p className="mt-1 text-muted">
-            {pending.merchants} merchant{pending.merchants === 1 ? "" : "s"} and {pending.drivers} General
+            {pending.merchants} merchant{pending.merchants === 1 ? "" : "s"} and {pending.drivers} Admiral
             {pending.drivers === 1 ? "" : "s"} awaiting a decision. Nothing trades or dispatches until it is approved here.
           </p>
         </div>
@@ -394,7 +394,7 @@ export default function AdminApprovalsPage() {
                     <ApplicationDocuments actor="MERCHANT" id={m.id} uploads={m.uploads} />
                     {!m.proposalOnly && m.approvalStatus === "APPROVED" && m.pickupVerified === false && (
                       <div className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="note">
-                        <p><strong>Pickup not confirmed at the door.</strong> Generals are sent to this pin. Check it on site, then confirm it here.</p>
+                        <p><strong>Pickup not confirmed at the door.</strong> Admirals are sent to this pin. Check it on site, then confirm it here.</p>
                         <ConfirmPickup vendorId={m.id} onDone={() => void load()} />
                       </div>
                     )}
@@ -408,9 +408,9 @@ export default function AdminApprovalsPage() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-lg font-semibold">Generals</h2>
+            <h2 className="text-lg font-semibold">Admirals</h2>
             {drivers.length === 0 ? (
-              <div className="card-surface p-8 text-center text-muted">No General accounts yet.</div>
+              <div className="card-surface p-8 text-center text-muted">No Admiral accounts yet.</div>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {drivers.map((d) => (

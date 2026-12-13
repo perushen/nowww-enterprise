@@ -69,7 +69,7 @@ try {
         await p.waitForFunction(()=>window.mapFixture.resizes===1);
         assert.equal(await map.evaluate(el=>el.offsetHeight),200);
         await p.evaluate(()=>window.mapFixture.emit("error"));
-        await p.getByText(/Route preview. A General has not been assigned/).waitFor();
+        await p.getByText(/Route preview. An Admiral has not been assigned/).waitFor();
         assert.equal(await fallback.count(),0,"a late tile failure hid the recovered map");
       }
       assert.deepEqual(errors,[]);

@@ -417,7 +417,7 @@ export default function MerchantScreen() {
             {item.fulfillment === "delivery" && item.merchantStatus === "READY" && item.pickupCode && open ? (
               <View style={styles.codeRow}>
                 <Text style={styles.body}>
-                  Pickup code <Text style={styles.code}>{item.pickupCode}</Text>. Share it only with your assigned General at handover.
+                  Pickup code <Text style={styles.code}>{item.pickupCode}</Text>. Share it only with your assigned Admiral at handover.
                 </Text>
                 <Pressable style={{ minHeight: 44, justifyContent: "center" }} onPress={() => void newPickupCode(item)} disabled={Boolean(busyId)} accessibilityRole="button">
                   <Text style={styles.link}>Refresh pickup code</Text>

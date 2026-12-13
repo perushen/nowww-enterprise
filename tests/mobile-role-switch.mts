@@ -10,15 +10,15 @@ import test from "node:test";
  */
 const read = (path: string) => readFileSync(new URL(`../mobile/${path}`, import.meta.url), "utf8");
 
-test("the General's screen drops the last General's jobs when the account is not a General's", () => {
+test("the Admiral's screen drops the last Admiral's jobs when the account is not an Admiral's", () => {
   const driver = read("app/driver.tsx");
   const handler = driver.slice(driver.indexOf("e.status === 401 || e.status === 403"));
-  assert.ok(handler.length > 0, "a 403 (not a General) is not handled");
+  assert.ok(handler.length > 0, "a 403 (not an Admiral) is not handled");
   const cleared = handler.slice(0, handler.indexOf("return;"));
   for (const reset of ["setDriver(null)", "setJobs([])", "setEarnings(null)", "setDispatch(null)"]) {
-    assert.ok(cleared.includes(reset), `${reset} missing: the previous General's data stays on screen`);
+    assert.ok(cleared.includes(reset), `${reset} missing: the previous Admiral's data stays on screen`);
   }
-  assert.match(driver, /Jobs are for Generals/);
+  assert.match(driver, /Jobs are for Admirals/);
   assert.match(driver, /useFocusEffect\(useCallback\(\(\) => \{\s*let cancelled/, "the screen only checks who is signed in on first mount");
 });
 

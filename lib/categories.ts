@@ -76,7 +76,7 @@ const META: Record<
   },
   DELIVERY: {
     title: "Parcels & retail",
-    headline: "General delivery partners",
+    headline: "Parcel and retail partners",
     description: "Parcel and general retail merchants.",
     emptyLead: "No delivery merchants listed yet. List your business.",
     accent: "#a1a1aa",
