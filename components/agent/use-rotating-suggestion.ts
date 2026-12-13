@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 
 const suggestions = [
-  "Plan a mutton curry for 8; I already have rice…",
+  "Help me plan dinner around what I already have…",
   "Build a braai list for 10, including charcoal…",
   "Find a cooked chicken and drinks at FreshStop…",
   "Find bread, milk and eggs at Food Lover’s…",
