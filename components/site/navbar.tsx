@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Menu, X, Search } from "lucide-react";
+import { ArrowUpRight, Menu, X, Search, MessageSquare } from "lucide-react";
 import { Logo } from "./logo";
 import { NotificationBell } from "./notification-bell";
 import { ThemeSelector } from "@/components/theme/theme-provider";
@@ -51,11 +51,12 @@ export function Navbar() {
     await disableBrowserPush(apiFetch).catch(() => undefined); if (isSupabaseConfigured()) await createClient().auth.signOut(); clearSession(); setEmail(null); router.push("/"); router.refresh(); }
   return <div ref={navigationRef} className="nav-float-wrap">
     <header className="navigation glass-nav">
-      <Logo height={34} />
+      <Logo height={22} />
       <nav aria-label="Main navigation" className="desktop-links">{links.map((item) => <Link prefetch={false} key={item.href} href={item.href} aria-current={isCurrent(item.href) ? "page" : undefined}>{item.label}</Link>)}</nav>
       <div className="nav-actions">
         <button className="icon-button nav-search" aria-label="Search platform" onClick={() => window.dispatchEvent(new Event("nowww:open-cmdk"))}><Search size={18} aria-hidden="true" /></button>
         <ThemeSelector />
+        <Link prefetch={false} href="/chat" className="icon-button nav-inbox-mobile" aria-label="Messages" title="Messages" aria-current={isCurrent("/chat") ? "page" : undefined}><MessageSquare size={18} aria-hidden /></Link>
         {email && <Link className="nav-signin" href="/profile" aria-current={isCurrent("/profile") ? "page" : undefined}>Profile</Link>}
         {email && <NotificationBell compact />}
         {email ? <button className="nav-signin" onClick={() => void signOut()}>Sign out</button> : <Link prefetch={false} className="nav-signin" href="/auth/sign-in">Sign in <ArrowUpRight size={15} aria-hidden="true" /></Link>}

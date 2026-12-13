@@ -2,7 +2,7 @@ import { Appearance } from "react-native";
 
 /**
  * NOWWW's colours, taken from the website (app/globals.css) so the app looks
- * like nowww.co.za: the same light surfaces and teal, and the same dark theme
+ * like nowww.co.za: the same iris palette in light mode, and the same dark theme
  * when the phone is set to dark.
  *
  * The app used to have its own look -- black with a neon green -- that
@@ -15,45 +15,45 @@ import { Appearance } from "react-native";
  */
 
 const LIGHT = {
-  primary: "#007f78",
-  primaryDark: "#00655f",
+  primary: "#5436a6",
+  primaryDark: "#402884",
   onPrimary: "#ffffff",
-  bg: "#f6f7f9",
-  surface: "#ffffff",
+  bg: "#f7f5fa",
+  surface: "#fdfcfe",
   surfaceElevated: "#ffffff",
-  border: "#dfe5e9",
-  borderStrong: "#b6c1c9",
-  text: "#192127",
-  muted: "#59656e",
+  border: "#ded7e7",
+  borderStrong: "#978ba5",
+  text: "#24202e",
+  muted: "#655b71",
   danger: "#ab323a",
   onDanger: "#ffffff",
   dangerSoft: "rgba(171,50,58,0.08)",
   dangerBorder: "rgba(171,50,58,0.3)",
   warning: "#805811",
-  intent: "#edf5f4",
-  intentInput: "#ffffff",
+  intent: "#ede7fb",
+  intentInput: "#fdfcfe",
   /** Behind a dialog: the site's .product-dialog::backdrop, rgb(0 0 0 / .4). */
   scrim: "rgba(0,0,0,0.4)",
 };
 
 const DARK: typeof LIGHT = {
-  primary: "#5de4d3",
-  primaryDark: "#8beee0",
-  onPrimary: "#082e2a",
-  bg: "#101418",
-  surface: "#191f25",
-  surfaceElevated: "#252d35",
-  border: "#303b45",
-  borderStrong: "#536572",
-  text: "#edf2f5",
-  muted: "#a8b4be",
+  primary: "#ddc9ff",
+  primaryDark: "#eee2ff",
+  onPrimary: "#241735",
+  bg: "#16141d",
+  surface: "#211d2a",
+  surfaceElevated: "#292334",
+  border: "#393242",
+  borderStrong: "#797084",
+  text: "#f4eff8",
+  muted: "#bcb1c7",
   danger: "#ffa5a8",
   onDanger: "#2b0b0d",
   dangerSoft: "rgba(255,165,168,0.1)",
   dangerBorder: "rgba(255,165,168,0.3)",
   warning: "#e6c488",
-  intent: "#1c2b30",
-  intentInput: "#151e24",
+  intent: "#2e2340",
+  intentInput: "#1d1925",
   scrim: "rgba(0,0,0,0.4)",
 };
 
@@ -68,17 +68,17 @@ const LIGHT_MATERIAL = {
   rim: "rgba(255,255,255,0.78)",
   shade: "rgba(28,40,50,0.12)",
   shadow: "rgba(24,34,44,0.13)",
-  iconFront: "#e0f2ee",
-  iconEdge: "#94beb7",
-  iconInk: "#146b62",
+  iconFront: "#ede7fb",
+  iconEdge: "#b9abcf",
+  iconInk: "#5436a6",
 };
 const DARK_MATERIAL: typeof LIGHT_MATERIAL = {
   rim: "rgba(240,247,255,0.16)",
   shade: "rgba(0,0,0,0.32)",
   shadow: "rgba(0,0,0,0.38)",
-  iconFront: "#345e59",
-  iconEdge: "#183531",
-  iconInk: "#bef7ec",
+  iconFront: "#382c4d",
+  iconEdge: "#251c33",
+  iconInk: "#ddc9ff",
 };
 
 export const scheme: "light" | "dark" = Appearance.getColorScheme() === "dark" ? "dark" : "light";

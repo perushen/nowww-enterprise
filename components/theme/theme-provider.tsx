@@ -25,7 +25,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const next = preference === "system" ? (media.matches ? "dark" : "light") : preference;
       document.documentElement.dataset.theme = next;
       document.documentElement.style.colorScheme = next;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#111714" : "#f4f6f2");
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#16141d" : "#f7f5fa");
       setResolved(next);
     };
     // Synchronize with the pre-paint script through a subscription callback.

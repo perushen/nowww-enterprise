@@ -329,7 +329,7 @@ try {
           muted: getComputedStyle(element).color,
           surface: getComputedStyle(document.querySelector("#root > div")).backgroundColor,
         }));
-        assert.deepEqual(appearance, scheme === "light" ? { muted: "rgb(89, 101, 110)", surface: "rgb(246, 247, 249)" } : { muted: "rgb(168, 180, 190)", surface: "rgb(16, 20, 24)" });
+        assert.deepEqual(appearance, scheme === "light" ? { muted: "rgb(101, 91, 113)", surface: "rgb(247, 245, 250)" } : { muted: "rgb(188, 177, 199)", surface: "rgb(22, 20, 29)" });
         await run(page); assert.deepEqual(errors, []);
         results.push({ name, scheme, passed: true });
         console.log(`PASS ${scheme}: ${name}`);

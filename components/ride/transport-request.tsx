@@ -97,19 +97,19 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
  const selectedName=getRideProduct(product)?.name??"this ride";
  const needsFare=service==="RIDE"&&Boolean(prices)&&quotedId!==product;
  const cta=busy?"Working…":needsFare?"Get fare for "+selectedName:quotedId===product?"Refresh fare":"Get route & fare";
- return <AppShell><main id="main-content" className="container-app pb-24">
-  <div className="page-intro">
-   <span className="eyebrow">{service==="RIDE"?"YOUR NEXT JOURNEY":"FROM HERE TO THERE"}</span>
+ return <AppShell><main id="main-content" className="container-app pb-24 transport-screen">
+  <div className="page-intro transport-intro">
+   <span className="eyebrow">{service==="RIDE"?"REQUEST A TRIP":"PARCEL DELIVERY"}</span>
    <h1>{service==="RIDE"?"Where to next?":"Send a parcel."}</h1>
-   <p>Choose your route. Review the fare. Follow your General — {GENERAL_MEANS} — from pickup to arrival.</p>
+   <p>Set your pickup and destination, then review the fare before you request.</p>
   </div>
   <div className="ride-layout">
-   <section className="surface-panel p-6 sm:p-8"><div className="space-y-5">
+   <section className="surface-panel journey-panel" aria-label="Route and fare"><div className="space-y-5">
     {(promptPickup||promptDestination)&&<p role="status" className="text-sm text-primary">Your ride request is started. Select the matching address below and confirm your pickup to get a fare.</p>}
 
     {/* The two ends of one journey, joined, rather than two unrelated fields. */}
     <fieldset disabled={confirming}>
-     <legend className="sr-only">Your route</legend>
+     <legend className="journey-legend">Your route</legend>
      <div className="route-rail">
      <span className="route-rail-track" aria-hidden><i className="route-dot-from"/><i className="route-line"/><i className="route-dot-to"/></span>
      <div className="route-rail-fields">
@@ -125,7 +125,7 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
     </div>}
     {service==="DELIVERY"&&<p className="text-sm text-muted">For ordinary parcels only. The sender provides a pickup code; the recipient provides a delivery code. Arrange for both to be available.</p>}
 
-    <button className="action-primary w-full" disabled={!from||!to||busy} onClick={()=>void quote()}>{cta}</button>
+    <button className="action-primary w-full journey-quote-action" disabled={!from||!to||busy} onClick={()=>void quote()}>{cta}</button>
     {needsFare&&<p className="text-xs text-muted">Every fare above is priced off your measured route. {selectedName} needs a confirmed fare of its own before you can request it.</p>}
 
     {review&&quotedId===product&&<div className="noah-review">
@@ -143,9 +143,10 @@ function TransportRequestForm({service}:{service:"RIDE"|"DELIVERY"}){
     {login&&<Link onClick={saveRoute} className="text-link" href={`/auth/sign-in?next=${service==="RIDE"?"/ride":"/delivery"}`}>Sign in to continue</Link>}
     {bookingId&&<Link className="text-link" href={`/track/${bookingId}`}>View your request and payment status</Link>}
    </div></section>
-   <aside>
+   <aside className="journey-map" aria-label="Route map">
+    <div className="journey-map-top"><h2>Route map</h2><span>{review ? "Reviewed route" : "Add pickup and destination"}</span></div>
     <LiveMap pickup={from||undefined} dropoff={to||undefined} routeCoords={review?.quote.route.geometry.coordinates} height={460}/>
-    <p className="text-sm text-muted mt-4">Track actual driver location and order status after assignment. GPS updates require the General’s device to stay connected.</p>
+    <p className="text-sm text-muted">After assignment, tracking updates while your <span title={GENERAL_MEANS}>General (driver)</span> is connected.</p>
    </aside>
   </div>
  </main></AppShell>;
