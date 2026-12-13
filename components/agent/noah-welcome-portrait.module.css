@@ -12,9 +12,12 @@
 @keyframes once { 0%,100% { transform:none } 38% { transform:rotate(-5deg) translateY(-3%) } }
 @media (max-height:610px) { .portrait[data-large=true] { width:76px; height:76px } }
 .shape::after {
- content:""; position:absolute; inset:0; mask:var(--noah-surface) center / contain no-repeat;
+ content:""; position:absolute; inset:0; mask:url('/noah/iris-calm.webp') center / contain no-repeat;
  background:radial-gradient(ellipse 52% 42% at 36% 24%,rgba(255,250,255,.45),transparent 77%),
   radial-gradient(ellipse 54% 45% at 65% 81%,rgba(64,33,124,.22),transparent 82%);
  opacity:.58;
 }
 .portrait[data-large=true] .shape img[data-current=true] { filter:drop-shadow(0 6px 9px rgba(46,23,80,.2)) }
+
+.portrait[data-pose=curious] .shape::after { mask-image:url('/noah/iris-curious.webp') }
+.portrait[data-pose=thinking] .shape::after { mask-image:url('/noah/iris-thinking.webp') }
