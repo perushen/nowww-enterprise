@@ -70,3 +70,6 @@
  .iris-web .iris-home .home-heading{padding-block:22px 17px}
  .iris-web .iris-home .home-heading p{margin-top:10px}
 }
+@media(min-width:768px){
+ .iris-web .iris-agent{grid-template-columns:minmax(0,1fr);width:100%;max-width:820px;margin-inline:auto}
+}

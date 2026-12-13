@@ -1,15 +1,13 @@
 "use client";
 import { NoahCustomerProfile } from "./noah-customer-profile";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { NoahMark } from "@/components/site/noah-mark";
 import { NoahWelcomePortrait } from "./noah-welcome-portrait";
 import { useRotatingSuggestion } from "@/components/agent/use-rotating-suggestion";
 import { useNoah } from "@/components/agent/use-noah";
 import { useNoahScroll } from "@/components/agent/use-noah-scroll";
 import { NoahThread } from "@/components/agent/noah-thread";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowUpRight, ArrowRight, Plus, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, Plus, SlidersHorizontal } from "lucide-react";
 import { NoahSendControl } from "./noah-composer-controls";
 import styles from "./noah-conversation.module.css";
 import { useNoahComposer } from "./use-noah-composer";
@@ -77,7 +75,7 @@ export function AgentOrder() {
     void noah.send(text, { budget: budget || undefined });
   }
 
-  return <AppShell fitViewport iris><main id="main-content" className="agent-workspace container-app iris-agent"><aside className="agent-sidebar"><span className="eyebrow">YOUR PERSONAL ASSISTANT</span><h1>Room for<br />possibility.</h1><p>A little clarity for whatever comes next.</p><button className="action-secondary" onClick={noah.reset} disabled={noah.loading}><Plus size={17} /> New conversation</button><div className="agent-side-note"><span className="noah-symbol"><NoahMark size={24} /></span><h2>Plan with Noah.<br />Decide for yourself.</h2><p>Find listed products, plan a ride or parcel, and review the total before anything is ordered.</p><Link href="/explore" className="text-link">Explore on your own <ArrowRight size={16} /></Link></div></aside>
+  return <AppShell fitViewport iris><main id="main-content" className="agent-workspace container-app iris-agent">
     <section className="conversation-panel" aria-label="Noah conversation"><header className="conversation-header iris-agent-header" data-presence={inConversation || noah.loading ? "thread" : "welcome"}><div className="agent-identity">{(inConversation || noah.loading) && <NoahWelcomePortrait thinking={noah.loading} />}<div><strong>Noah</strong><span>Let&apos;s think it through.</span></div></div><button className="conversation-new" aria-label="New conversation" title="New conversation" disabled={noah.loading} onClick={noah.reset}><Plus size={19} /></button></header>
       <div ref={scrollRef} onScroll={onScroll} className={"conversation-scroll" + (!noah.messages.length && !noah.loading && !noah.error ? " is-welcome" : "")} tabIndex={0} role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversation messages">
         {!noah.messages.length && !noah.loading && <NoahCustomerProfile autoInvite />}
