@@ -55,6 +55,9 @@ export function IntentHome() {
   const setProfile = useSession((s) => s.setProfile);
   const city = useSession((s) => s.city);
   const noah = useNoah({ city: city || undefined });
+  const newest = noah.messages.at(-1);
+  const noahReplyTurn = !noah.error && newest?.role === "agent" && !newest.safety &&
+    newest.taskState?.status !== "failed" && newest.taskState?.status !== "cancelled" ? noah.messages.length : 0;
   const working = noah.messages.length > 0 || noah.loading;
   const suggestion = useRotatingSuggestion(composerFocused || intent.length > 0 || working);
   const momentKey = useSyncExternalStore(noSubscription, minuteKey, serverKey);
@@ -90,7 +93,7 @@ export function IntentHome() {
     <section className={"intent-layout fade-up-delay" + (working ? " is-working" : "")} aria-label="Plan with Noah">
       <div className={"intent-panel" + (working ? " is-working " + styles.homeWorkspace : "")} ref={workspace}>
         <div className="intent-panel-top">
-          <div className="agent-identity"><NoahWelcomePortrait thinking={noah.loading} large={!working} /><div><strong>{working ? "Noah" : "Meet Noah"}</strong><span>{working ? "Working on it with you" : "Your personal planning assistant"}</span></div></div>
+          <div className="agent-identity"><NoahWelcomePortrait thinking={noah.loading} replyTurn={noahReplyTurn} large={!working} /><div><strong>{working ? "Noah" : "Meet Noah"}</strong><span>{working ? "Working on it with you" : "Your personal planning assistant"}</span></div></div>
           {working
             ? <button type="button" className="conversation-new" aria-label="Start again" title="Start again" disabled={noah.loading} onClick={noah.reset}><Plus size={19} /></button>
             : <span className="quiet-badge">YOU&apos;RE IN CONTROL</span>}

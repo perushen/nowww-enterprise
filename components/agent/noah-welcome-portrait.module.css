@@ -7,9 +7,40 @@
 .shape img[data-current=true] { opacity:1 }
 @media (prefers-reduced-motion:no-preference) {
  .shape img { transition:opacity 100ms ease-out }
- .portrait[data-pose=curious] .shape { animation:once 520ms ease-out both }
+ .shape[data-gesture=hello] { animation:iris-drift 4.2s ease-in-out both }
+ .shape[data-gesture=think] { animation:iris-think 850ms ease-in-out both }
+ .shape[data-gesture=reply] { animation:iris-nod 560ms ease-out both }
+ .shape[data-gesture=giggle] { animation:iris-giggle 760ms ease-in-out both }
+ .lids { animation:iris-blink 170ms 1.8s ease-in-out both }
+ .portrait:not([data-visible=true]) :is(.shape,.lids) { animation-play-state:paused }
 }
-@keyframes once { 0%,100% { transform:none } 38% { transform:rotate(-5deg) translateY(-3%) } }
+/* Brief gestures leave the planner still while the customer types or reads. */
+@keyframes iris-drift {
+ 0%,100% { transform:none }
+ 22% { transform:perspective(160px) translateY(-3%) rotate(-3deg) rotateY(-5deg) }
+ 64% { transform:perspective(160px) translateY(-2%) rotate(2deg) rotateY(5deg) }
+}
+@keyframes iris-think {
+ 0%,100% { transform:none }
+ 54% { transform:perspective(160px) translateY(-2%) rotate(3deg) rotateY(7deg) }
+}
+@keyframes iris-nod {
+ 0%,100% { transform:none }
+ 35% { transform:translateY(3%) rotate(-2deg) scaleY(.97) }
+}
+@keyframes iris-giggle {
+ 0%,100% { transform:none }
+ 19% { transform:translateY(-5%) rotate(-4deg) scaleY(1.025) }
+ 37% { transform:translateY(1%) scaleY(.975) }
+ 56% { transform:translateY(-3%) rotate(3deg) scaleY(1.015) }
+ 78% { transform:translateY(1%) }
+}
+.lids { position:absolute; inset:0; z-index:1; opacity:0 }
+.lids i { position:absolute; width:8%; height:9%; border-radius:50%; filter:blur(.2px) }
+.lids i:first-child { left:34.3%; top:47%; background:linear-gradient(#9a8ec9,#8579c3) }
+.lids i:last-child { left:53%; top:44.6%; background:linear-gradient(#9d96cd,#8e85c8) }
+.lids i::after { content:""; position:absolute; top:47%; left:23%; width:54%; height:24%; border-bottom:1px solid #40366a; border-radius:50% }
+@keyframes iris-blink { 0%,100% { opacity:0 } 42%,58% { opacity:1 } }
 @media (max-height:610px) { .portrait[data-large=true] { width:76px; height:76px } }
 .shape::after {
  content:""; position:absolute; inset:0; mask:url('/noah/iris-calm.webp') center / contain no-repeat;
