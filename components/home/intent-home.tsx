@@ -1,6 +1,6 @@
 "use client";
 import { PolishedIcon } from "@/components/ui/polished-icon";
-import { NoahMark } from "@/components/site/noah-mark";
+import { NoahWelcomePortrait } from "@/components/agent/noah-welcome-portrait";
 import { useRotatingSuggestion } from "@/components/agent/use-rotating-suggestion";
 import { useNoah } from "@/components/agent/use-noah";
 import { useNoahScroll } from "@/components/agent/use-noah-scroll";
@@ -89,7 +89,7 @@ export function IntentHome() {
     <section className={"intent-layout fade-up-delay" + (working ? " is-working" : "")} aria-label="Plan with Noah">
       <div className={"intent-panel" + (working ? " is-working " + styles.homeWorkspace : "")} ref={workspace}>
         <div className="intent-panel-top">
-          <div className="agent-identity"><span className="noah-symbol"><NoahMark size={24} strokeWidth={1.5} /></span><div><strong>{working ? "Noah" : "Meet Noah"}</strong><span>{working ? "Working on it with you" : "Your personal planning assistant"}</span></div></div>
+          <div className="agent-identity"><NoahWelcomePortrait thinking={noah.loading} large={!working} /><div><strong>{working ? "Noah" : "Meet Noah"}</strong><span>{working ? "Working on it with you" : "Your personal planning assistant"}</span></div></div>
           {working
             ? <button type="button" className="conversation-new" aria-label="Start again" title="Start again" disabled={noah.loading} onClick={noah.reset}><Plus size={19} /></button>
             : <span className="quiet-badge">YOU&apos;RE IN CONTROL</span>}
