@@ -5,7 +5,7 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { apiFetch } from "@/lib/store";
-import { shortId, typeLabel } from "@/components/admin/labels";
+import { attentionLabel, shortId, typeLabel } from "@/components/admin/labels";
 
 type Booking = {
   id: string;
@@ -13,6 +13,7 @@ type Booking = {
   status: string;
   total: number;
   paymentStatus?: string;
+  merchantStatus?: string | null;
   fulfillment?: string | null;
   createdAt: string;
   user?: { name: string; email: string };
@@ -30,6 +31,16 @@ const route = (o: Booking) =>
 function general(o: Booking) {
   if (o.driver) return o.driver.user?.name || "General";
   return o.fulfillment === "collection" ? "Collection" : "—";
+}
+
+function OrderStatus({ order }: { order: Booking }) {
+  const detail = attentionLabel(order);
+  return (
+    <div className="space-y-1">
+      <StatusBadge status={order.status} />
+      {detail && <p className="text-xs text-muted">{detail}</p>}
+    </div>
+  );
 }
 
 export default function AdminOrdersPage() {
@@ -119,7 +130,7 @@ export default function AdminOrdersPage() {
                   <span className="shrink-0 font-medium">R {Number(o.total).toFixed(2)}</span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <StatusBadge status={o.status} />
+                  <OrderStatus order={o} />
                   <StatusBadge status={o.paymentStatus ?? "UNPAID"} />
                 </div>
                 <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
@@ -173,7 +184,7 @@ export default function AdminOrdersPage() {
                     <td className="max-w-[220px] truncate px-4 py-3 text-muted" title={route(o)}>
                       {route(o)}
                     </td>
-                    <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
+                    <td className="px-4 py-3"><OrderStatus order={o} /></td>
                     <td className="px-4 py-3"><StatusBadge status={o.paymentStatus ?? "UNPAID"} /></td>
                     <td className="px-4 py-3 text-right font-medium">R {Number(o.total).toFixed(2)}</td>
                   </tr>
