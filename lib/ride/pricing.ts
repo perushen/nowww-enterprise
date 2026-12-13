@@ -5,7 +5,7 @@ import {
   type LatLng,
 } from "@/lib/ride/geo";
 import {
-  getRideProduct,
+  isActiveRideProductId,
   RIDE_PRODUCTS,
   type RideProduct,
   type RideProductId,
@@ -117,8 +117,7 @@ export function quoteProduct(
   dropoff: LatLng,
   options?: { pickupEtaBase?: number; now?: Date },
 ): RideQuote | null {
-  const product = getRideProduct(productId);
-  if (!product) return null;
+  if (!isActiveRideProductId(productId)) return null;
   const { quotes } = quoteAllProducts(pickup, dropoff, options);
-  return quotes.find((q) => q.productId === product.id) ?? null;
+  return quotes.find((q) => q.productId === productId) ?? null;
 }

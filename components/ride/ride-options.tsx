@@ -1,6 +1,6 @@
 "use client";
-import { Bike, Bus, Car, Users } from "lucide-react";
-import { RIDE_PRODUCTS, type RideProductId } from "@/lib/ride/products";
+import { Bus, Car, Users } from "lucide-react";
+import { RIDE_PRODUCTS, type ActiveRideProductId } from "@/lib/ride/products";
 import { formatZar } from "@/lib/utils";
 
 /**
@@ -30,12 +30,10 @@ import { formatZar } from "@/lib/utils";
  * guessing.
  */
 
-const SEAT_ICON: Record<RideProductId, typeof Car> = {
+const SEAT_ICON: Record<ActiveRideProductId, typeof Car> = {
   go: Car,
   comfort: Car,
   xl: Bus,
-  black: Car,
-  moto: Bike,
 };
 
 export function RideOptions({
@@ -48,7 +46,7 @@ export function RideOptions({
   disabled = false,
 }: {
   selected: string;
-  onSelect: (id: RideProductId) => void;
+  onSelect: (id: ActiveRideProductId) => void;
   prices?: Record<string, number> | null;
   quotedId?: string | null;
   disabled?: boolean;

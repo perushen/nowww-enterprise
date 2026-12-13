@@ -4,7 +4,7 @@ import test from "node:test";
 /**
  * Prices for every tier, off one measured route.
  *
- * The point is to show what each ride costs without asking for five quotes and
+ * The point is to show what each ride costs without asking for separate quotes and
  * paying Mapbox for five routes. The thing that has to stay true is that these
  * are not a second, looser pricing path: each one must be the number a real
  * quote for that tier would produce, and none of them may end up inside the

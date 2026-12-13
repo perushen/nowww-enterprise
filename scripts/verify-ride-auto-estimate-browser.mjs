@@ -38,6 +38,11 @@ try {
         return json(route,{error:"Fixture: no booking or payment"},503);
       });
       await page.goto(new URL(path,base).href,{timeout:95000});
+      if(path==="/ride"){
+        const tiers=page.getByRole("group",{name:"Ride options"}).getByRole("button");
+        assert.equal(await tiers.count(),3);
+        for(const [i, name] of ["Go","Comfort","XL"].entries()) assert.match(await tiers.nth(i).innerText(),new RegExp("nowww "+name));
+      } else assert.equal(await page.getByRole("group",{name:"Ride options"}).count(),0);
       const from=page.getByRole("combobox",{name:"Pickup"}), to=page.getByRole("combobox",{name:"Destination"});
       async function find(input,term){
         await input.fill(term);
