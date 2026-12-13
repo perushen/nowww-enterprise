@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 
 const execute = promisify(execFile);
 const packageId = "co.za.nowww.app.pilot";
-const palettes = { light: [246, 247, 249], dark: [16, 20, 24] };
+const palettes = { light: [247, 245, 250], dark: [22, 20, 29] };
 let stage = "inputs";
 let failedScreen = null;
 const uiDump = "/data/local/tmp/nowww-pilot-window.xml";
