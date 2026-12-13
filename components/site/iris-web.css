@@ -103,9 +103,19 @@
  .transport-screen .ride-option-badge{margin-inline-start:4px}
 }
 
+/* The passenger form scrolls in its own mobile space. The dock gets its own
+   row, so a visible fare or approval button cannot sit behind a dock link. */
+@media(max-width:767px){
+ .app-shell-dock-row{height:100dvh;min-height:0;overflow:hidden}
+ .app-shell-dock-row>.nav-float-wrap{flex-shrink:0}
+ .app-shell-dock-row>.app-shell-dock-content{min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scroll-padding-bottom:12px;padding-bottom:0}
+ .app-shell-dock-row>.dock-float{position:relative;flex-shrink:0}
+ .app-shell-dock-content .transport-screen{padding-bottom:0}
+}
+
 /* Ask Noah only: reclaim the dock space while the keyboard is open. */
 @media(max-width:767px){
- .iris-web.app-shell-fit[data-noah-keyboard]{height:var(--noah-usable-height,100dvh)}
+ .iris-web.app-shell-fit[data-noah-keyboard]{--noah-usable-height:100dvh;height:var(--noah-usable-height)}
  .iris-web.app-shell-fit[data-noah-keyboard]>.dock-float{display:none}
  .iris-web.app-shell-fit[data-noah-keyboard]>.app-shell-fit-content{padding-bottom:0}
  .iris-web.app-shell-fit[data-noah-keyboard] .iris-agent .conversation-composer textarea{max-height:85px}

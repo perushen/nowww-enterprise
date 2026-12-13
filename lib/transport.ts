@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getMapboxToken } from "@/lib/mapbox";
 import { fareForDistance } from "@/lib/ride/tariffs";
-import { RIDE_PRODUCTS } from "@/lib/ride/products";
+import { isActiveRideProductId, RIDE_PRODUCTS } from "@/lib/ride/products";
 import { haversineKm } from "@/lib/ride/geo";
 import { signQuote, verifyQuote } from "@/lib/agent-commerce";
 import { generateOtp } from "@/lib/otp";
@@ -53,7 +53,8 @@ export async function prepareTransport(userId:string, body:{pickup?:unknown;drop
   if (!validPlace(body.pickup)||!validPlace(body.dropoff)) throw new ValidationError("Choose pickup and destination from the address suggestions.");
   if (!["RIDE","DELIVERY"].includes(String(body.service))) throw new ValidationError("Choose a ride or parcel delivery.");
   const service=body.service as "RIDE"|"DELIVERY";
-  const productId=service==="DELIVERY"?"go":String(body.productId||"go");
+  const productId=service==="DELIVERY"?"go":body.productId??"go";
+  if (!isActiveRideProductId(productId)) throw new ValidationError("Choose nowww Go, Comfort or XL for a new ride.");
   const testMode=testTransportMode();
   const route=await roadRoute(body.pickup,body.dropoff);
   const drivers=await nearbyDrivers(body.pickup,service==="RIDE"?productId:undefined);
@@ -64,8 +65,8 @@ export type FareOption = { productId: string; totalCents: number };
 /**
  * Every tier priced off the route that was already measured.
  *
- * So a person can see what each ride costs without asking for five quotes and
- * paying Mapbox for five routes. There is nothing estimated about these: the
+ * So a person can see what each ride costs without asking for separate quotes and
+ * paying Mapbox for separate routes. There is nothing estimated about these: the
  * distance is the same measured road distance the signed quote used, and the
  * price comes from the same fareForDistance call, so the number against a tier
  * here is the number a quote for that tier would produce.
@@ -101,6 +102,7 @@ export async function confirmTransport(quote:TransportQuote) {
   const id="trip_"+quote.id;
   const existing=await prisma.booking.findUnique({where:{id}});
   if(existing){if(existing.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(existing.status))throw new Error("Order closed");return existing;}
+  if (quote.service==="RIDE"&&!isActiveRideProductId(quote.productId)) throw new ValidationError("That ride category is no longer available. Get a new fare for nowww Go, Comfort or XL.");
   if (!(await nearbyDrivers(quote.pickup,quote.service==="RIDE"?quote.productId:undefined)).length) throw new Error("No nearby Admiral is available. No request has been created.");
   const created=await prisma.booking.upsert({where:{id},update:{},create:{
     id,userId:quote.userId,type:quote.service,total:quote.totalCents/100,totalCents:quote.totalCents,currency:"zar",pickup:quote.pickup,dropoff:quote.dropoff,fulfillment:"delivery",dispatchReady:true,otpCode:generateOtp(6),pickupCode:quote.service==="DELIVERY"?generateOtp(6):null,

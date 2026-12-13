@@ -7,7 +7,7 @@ import { AppShell } from "@/components/site/app-shell";
 import { AddressSearch } from "@/components/map/address-search";
 import { LiveMap } from "@/components/map/live-map";
 import { RideOptions } from "@/components/ride/ride-options";
-import { getRideProduct } from "@/lib/ride/products";
+import { getRideProduct, isActiveRideProductId } from "@/lib/ride/products";
 import { FareBreakdown } from "@/components/ride/fare-breakdown";
 import { apiFetch, useSession } from "@/lib/store";
 import type { FareOption, Place, TransportQuote } from "@/lib/transport";
@@ -24,7 +24,7 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
   *
   * Kept when the tier changes and dropped when an address does, because these
   * belong to the route rather than to the choice: switching tier must not blank
-  * five prices that are still correct, and changing an address must not leave
+  * prices that are still correct, and changing an address must not leave
   * prices on screen for a journey nobody asked about.
   */
  const [options,setOptions]=useState<FareOption[]|null>(null);
@@ -53,7 +53,7 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
    const draft=JSON.parse(raw);if(Date.now()-draft.savedAt>3600000)return false;
    if(!draft.from||!draft.to)return false;
    setFrom(draft.from);setTo(draft.to);setPickup(draft.from.address);setDestination(draft.to.address);
-   if(["go","comfort","xl","black","moto"].includes(draft.product))setProduct(draft.product);
+   setProduct(isActiveRideProductId(draft.product)?draft.product:"go");
    return true;
   };
   let claimed=true;
@@ -108,7 +108,7 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
  const selectedName=getRideProduct(product)?.name??"this ride";
  const needsFare=service==="RIDE"&&Boolean(prices)&&quotedId!==product;
  const cta=busy?(confirming?"Opening checkout…":"Calculating route and fare…"):needsFare?"Get fare for "+selectedName:quotedId===product?"Refresh fare":"Get route & fare";
- return <AppShell><main id="main-content" className="container-app pb-24 transport-screen">
+ return <AppShell reserveMobileDock={service==="RIDE"}><main id="main-content" className="container-app pb-24 transport-screen">
   <div className="page-intro transport-intro">
    <span className="eyebrow">{service==="RIDE"?"REQUEST A TRIP":"PARCEL DELIVERY"}</span>
    <h1>{service==="RIDE"?"Where to next?":"Send a parcel."}</h1>

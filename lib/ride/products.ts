@@ -10,6 +10,8 @@ export type RideProductId =
   | "black"
   | "moto";
 
+export type ActiveRideProductId = Exclude<RideProductId, "black" | "moto">;
+
 export type RideProduct = {
   id: RideProductId;
   name: string;
@@ -30,7 +32,7 @@ export type RideProduct = {
   badge?: string;
 };
 
-export const RIDE_PRODUCTS: RideProduct[] = [
+export const RIDE_PRODUCTS: readonly (RideProduct & {id: ActiveRideProductId})[] = [
   {
     id: "go",
     name: "nowww Go",
@@ -80,6 +82,10 @@ export const RIDE_PRODUCTS: RideProduct[] = [
       minimum: 75,
     },
   },
+];
+
+// Keep historical labels and fare metadata without offering these tiers for a new request.
+const RETIRED_RIDE_PRODUCTS: readonly RideProduct[] = [
   {
     id: "black",
     name: "nowww Black",
@@ -115,6 +121,10 @@ export const RIDE_PRODUCTS: RideProduct[] = [
   },
 ];
 
+export function isActiveRideProductId(id: unknown): id is ActiveRideProductId {
+  return RIDE_PRODUCTS.some(product => product.id === id);
+}
+
 export function getRideProduct(id: string): RideProduct | undefined {
-  return RIDE_PRODUCTS.find((p) => p.id === id);
+  return RIDE_PRODUCTS.find(p => p.id === id) ?? RETIRED_RIDE_PRODUCTS.find(p => p.id === id);
 }

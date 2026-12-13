@@ -37,10 +37,12 @@ const render = (props: {
 }) => renderToStaticMarkup(React.createElement(RideOptions, { onSelect: () => {}, ...props }));
 
 /** Every tier priced, as one quote now returns. */
-const ALL = { go: 16780, comfort: 22300, xl: 28220, black: 40580, moto: 11460 };
+const ALL = { go: 16780, comfort: 22300, xl: 28220 };
 
 test("every configured tier is offered, and only those", () => {
-  const html = render({ selected: "go" });
+  const html = render({ selected: "go", prices: { ...ALL, black: 40580, moto: 11460 } });
+  assert.deepEqual(RIDE_PRODUCTS.map(product => product.id), ["go", "comfort", "xl"]);
+  assert.doesNotMatch(html, /nowww (?:Black|Moto)/);
   assert.equal((html.match(/<button/g) || []).length, RIDE_PRODUCTS.length);
   for (const product of RIDE_PRODUCTS) {
     assert.ok(html.includes(product.name), `${product.name} was not offered`);
@@ -57,8 +59,7 @@ test("the chosen tier is the pressed one", () => {
 });
 
 test("one quote prices every card, so nothing is left blank", () => {
-  // The whole point of fareOptions: five fares from one measured route rather
-  // than five quotes and five billed Mapbox calls.
+  // All three fares come from one measured route, not three billed calls.
   const html = render({ selected: "comfort", prices: ALL, quotedId: "comfort" });
   assert.equal((html.match(/ride-option-fare/g) || []).length, RIDE_PRODUCTS.length);
   for (const [id, cents] of Object.entries(ALL)) {
@@ -77,7 +78,7 @@ test("only the tier a signed quote exists for is called a confirmed fare", () =>
   assert.ok(confirmed?.includes("nowww Go"), "the confirmed marker is on the wrong tier");
 
   // Selecting a tier does not make it confirmed: quotedId does, and only that.
-  const switched = render({ selected: "black", prices: ALL, quotedId: "go" });
+  const switched = render({ selected: "comfort", prices: ALL, quotedId: "go" });
   const marked = switched.split("<button").find((chunk) => chunk.includes("confirmed fare"));
   assert.ok(marked?.includes("nowww Go"), "switching tier moved the confirmed marker");
   assert.equal((switched.match(/aria-pressed="true"/g) || []).length, 1);

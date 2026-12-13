@@ -15,13 +15,11 @@ import * as Location from "expo-location";
 import { currentSession, supabase } from "../src/session";
 import { awaitWithSignal, requestSignal } from "../src/request-signal";
 
-// Display metadata mirrors lib/ride/products.ts. Fares come only from the API.
+// Display metadata mirrors the active entries in lib/ride/products.ts. Fares come only from the API.
 const PRODUCTS = [
   { id: "go", name: "nowww Go", capacity: 4 },
   { id: "comfort", name: "nowww Comfort", capacity: 4 },
   { id: "xl", name: "nowww XL", capacity: 6 },
-  { id: "black", name: "nowww Black", capacity: 4 },
-  { id: "moto", name: "nowww Moto", capacity: 1 },
 ];
 
 type Field = "pickup" | "dropoff";

@@ -38,6 +38,27 @@ try {
         return json(route,{error:"Fixture: no booking or payment"},503);
       });
       await page.goto(new URL(path,base).href,{timeout:95000});
+      if(path==="/ride"){
+        const tiers=page.getByRole("group",{name:"Ride options"}).getByRole("button");
+        assert.equal(await tiers.count(),3);
+        for(const [i, name] of ["Go","Comfort","XL"].entries()) assert.match(await tiers.nth(i).innerText(),new RegExp("nowww "+name));
+        const geometry = await page.evaluate(() => {
+          const content = document.querySelector(".app-shell-dock-content");
+          const dock = document.querySelector(".dock-float");
+          return content && dock && {
+            scrollBottom: content.getBoundingClientRect().bottom,
+            dockTop: dock.getBoundingClientRect().top,
+            contentScrolls: content.scrollHeight > content.clientHeight,
+          };
+        });
+        assert.ok(geometry?.contentScrolls && geometry.scrollBottom <= geometry.dockTop, "the dock must not cover the ride scroll area");
+        const quoteAction = page.locator(".journey-quote-action");
+        await quoteAction.scrollIntoViewIfNeeded();
+        assert.equal(await quoteAction.evaluate(button => {
+          const rect = button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+        }), true, "the dock must not intercept the fare action");
+      } else assert.equal(await page.getByRole("group",{name:"Ride options"}).count(),0);
       const from=page.getByRole("combobox",{name:"Pickup"}), to=page.getByRole("combobox",{name:"Destination"});
       async function find(input,term){
         await input.fill(term);
