@@ -108,7 +108,7 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
  const selectedName=getRideProduct(product)?.name??"this ride";
  const needsFare=service==="RIDE"&&Boolean(prices)&&quotedId!==product;
  const cta=busy?(confirming?"Opening checkout…":"Calculating route and fare…"):needsFare?"Get fare for "+selectedName:quotedId===product?"Refresh fare":"Get route & fare";
- return <AppShell><main id="main-content" className="container-app pb-24 transport-screen">
+ return <AppShell reserveMobileDock={service==="RIDE"}><main id="main-content" className="container-app pb-24 transport-screen">
   <div className="page-intro transport-intro">
    <span className="eyebrow">{service==="RIDE"?"REQUEST A TRIP":"PARCEL DELIVERY"}</span>
    <h1>{service==="RIDE"?"Where to next?":"Send a parcel."}</h1>
