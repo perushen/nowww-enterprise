@@ -41,7 +41,7 @@ export const RIDE_PRODUCTS: RideProduct[] = [
     surgeWeight: 1,
     pricing: {
       base: 12,
-      perKm: 9.5,
+      perKm: 9.55,
       perMin: 0,
       bookingFee: 0,
       minimum: 35,
@@ -57,7 +57,7 @@ export const RIDE_PRODUCTS: RideProduct[] = [
     surgeWeight: 1,
     pricing: {
       base: 18,
-      perKm: 12.5,
+      perKm: 15.55,
       perMin: 0,
       bookingFee: 0,
       minimum: 48,
@@ -74,7 +74,7 @@ export const RIDE_PRODUCTS: RideProduct[] = [
     surgeWeight: 1,
     pricing: {
       base: 28,
-      perKm: 15.5,
+      perKm: 25.55,
       perMin: 0,
       bookingFee: 0,
       minimum: 75,

@@ -1,6 +1,7 @@
 import { getRideProduct } from "@/lib/ride/products";
- const TARIFF_VERSION = "nowww-interim-2026-09-08";
- const DELIVERY_TARIFF = { base: 12, perKm: 6.5, minimum: 25 };
+const RIDE_TARIFF_VERSION = "nowww-passenger-2026-12-13";
+const DELIVERY_TARIFF_VERSION = "nowww-interim-2026-09-08";
+const DELIVERY_TARIFF = { base: 12, perKm: 6.5, minimum: 25 };
 export class RouteDistanceError extends RangeError {}
 
 export function fareForDistance(distanceKm: number, productId: string, service: "RIDE" | "DELIVERY" = "RIDE") {
@@ -11,5 +12,5 @@ export function fareForDistance(distanceKm: number, productId: string, service: 
   const distanceCents = Math.round(tariff.perKm * 100 * distanceKm);
   const minimumCents = Math.round(tariff.minimum * 100);
   const minimumAdjustmentCents = Math.max(0, minimumCents - baseCents - distanceCents);
-  return { version: TARIFF_VERSION, baseCents, perKmCents: Math.round(tariff.perKm * 100), distanceCents, minimumCents, minimumAdjustmentCents, totalCents: baseCents + distanceCents + minimumAdjustmentCents };
+  return { version: service === "RIDE" ? RIDE_TARIFF_VERSION : DELIVERY_TARIFF_VERSION, baseCents, perKmCents: Math.round(tariff.perKm * 100), distanceCents, minimumCents, minimumAdjustmentCents, totalCents: baseCents + distanceCents + minimumAdjustmentCents };
 }
