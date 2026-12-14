@@ -1,9 +1,13 @@
 // Existing APKs run their original assertions; fresh APKs run current source.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { observeAdbFailures } from "./pilot-adb-diagnostics.mjs";
+import { collectPilotForeground } from "./pilot-foreground-diagnostics.mjs";
+
+const execute = promisify(execFile);
 
 const existing = process.env.NOWWW_PILOT_REUSE_ARTIFACT === "true";
 let runtime;
@@ -47,6 +51,15 @@ try {
     observed.matched >= 0 && observed.matched < observed.required && observed.required <= 10
     ? ` screenObservation=${observed.state} expectedLabelsSeen=${observed.matched}/${observed.required}`
     : "";
+  let foreground = "";
+  if (runtimeSdk && reason === "screen_not_rendered" && /^home_(?:light|dark)$/.test(safePhase)) {
+    const state = await collectPilotForeground(async args => {
+      const { stdout } = await execute(path.join(runtimeSdk, "platform-tools", "adb"), args,
+        { encoding: "utf8", timeout: 5000, maxBuffer: 2 * 1024 * 1024 });
+      return stdout;
+    });
+    foreground = ` foregroundActivity=${state.activity} focusedWindow=${state.focus} pilotProcess=${state.process}`;
+  }
   let crashCheck = "unavailable";
   if (runtimeSdk && typeof runtime?.nativeCrash === "function") {
     try {
@@ -59,7 +72,7 @@ try {
   const command = failure
     ? ` adbCommand=${failure.command} commandReason=${failure.reason} exitCode=${failure.exitCode ?? "none"} commandSignal=${failure.signal ?? "none"}`
     : " adbCommand=unavailable";
-  console.error(`::error title=Android pilot runtime::reason=${reason} phase=${safePhase} source=${existing ? "archived_apk" : "current_apk"}${command}${screen} nativeCrash=${crashCheck}; no raw logs or screen contents were exported`);
+  console.error(`::error title=Android pilot runtime::reason=${reason} phase=${safePhase} source=${existing ? "archived_apk" : "current_apk"}${command}${screen}${foreground} nativeCrash=${crashCheck}; no raw logs or screen contents were exported`);
   process.exitCode = 1;
 } finally {
   adbDiagnostics?.dispose();
