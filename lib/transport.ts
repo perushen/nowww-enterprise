@@ -37,7 +37,7 @@ export async function roadRoute(pickup: Place, dropoff: Place): Promise<RoadRout
   const token = getMapboxToken();
   if (!token) throw new Error("Routing is unavailable. No fare has been issued.");
   const url = new URL(`https://api.mapbox.com/directions/v5/mapbox/driving/${pickup.lng},${pickup.lat};${dropoff.lng},${dropoff.lat}`);
-  url.searchParams.set("geometries","geojson");url.searchParams.set("overview","full");url.searchParams.set("access_token",token);
+  url.searchParams.set("geometries","geojson");url.searchParams.set("overview","simplified");url.searchParams.set("access_token",token);
   let res: Response;
   try { res = await fetch(url,{signal:AbortSignal.timeout(12000)}); }
   catch { throw new Error("Road routing is unavailable. Please try again."); }
@@ -51,7 +51,13 @@ export async function roadRoute(pickup: Place, dropoff: Place): Promise<RoadRout
   if (!route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration) || route.distance<=0 || route.duration<=0 || !isRoadGeometry(route.geometry)) throw new Error("No drivable route was found.");
   const distanceKm=route.distance/1000;
   if (distanceKm>pilotConfig().maxTripKm) throw new ValidationError("This trip is outside the configured service distance. Choose a closer destination.");
-  return {distanceKm,durationMin:route.duration/60,geometry:route.geometry};
+  // The preview and signed quote share this road line. Keep the measured fare
+  // inputs intact and bound only diagram detail so a long line fits checkout.
+  const points: [number, number][] = route.geometry.coordinates;
+  const last = points.length - 1;
+  const stride = Math.ceil(last / 127);
+  const coordinates = stride === 1 ? points : points.filter((_, i) => i % stride === 0 || i === last);
+  return {distanceKm, durationMin: route.duration / 60, geometry: { type: "LineString", coordinates }};
 }
 export function transportFare(route: RoadRoute, productId: string, service: "RIDE" | "DELIVERY" = "RIDE") {
   return fareForDistance(route.distanceKm, productId, service).totalCents;

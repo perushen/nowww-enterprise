@@ -73,3 +73,22 @@ test("one synthetic road response prices and signs the rider's selected Go trip"
   assert.equal(signed.availableDrivers, 0);
   assert.equal(signed.productId, "go");
 });
+
+test("a dense provider line can be reviewed and verified with the same fare and endpoints", async () => {
+  const coordinates = Array.from({ length: 901 }, (_, i) => [
+    +(pickup.lng + 0.001 * Math.sin(i / 90)).toFixed(5),
+    +(pickup.lat + (dropoff.lat - pickup.lat) * i / 900).toFixed(5),
+  ]);
+  coordinates[900] = [dropoff.lng, dropoff.lat];
+  globalThis.fetch = async url => {
+    assert.equal(new URL(String(url)).searchParams.get("overview"), "simplified");
+    return Response.json({ code: "Ok", routes: [{ distance: 12500, duration: 900, geometry: { type: "LineString", coordinates } }] });
+  };
+  const quote = await prepareTransport("synthetic-rider", { service: "RIDE", productId: "go", pickup, dropoff });
+  const signed = verifyTransport(signTransport(quote), "synthetic-rider");
+  assert.deepEqual(signed.route, quote.route);
+  assert.deepEqual(signed.route.geometry.coordinates[0], coordinates[0]);
+  assert.deepEqual(signed.route.geometry.coordinates.at(-1), coordinates.at(-1));
+  assert.equal(signed.route.distanceKm, 12.5);
+  assert.equal(signed.totalCents, 13138);
+});
