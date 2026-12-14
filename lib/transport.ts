@@ -24,9 +24,16 @@ export function testTransportMode() {
   if (process.env.NOWWW_LIVE_TRANSPORT !== "true") throw new Error("Live transport is not enabled. Pilot area and fares must be approved first.");
   return false;
 }
+function isRoadGeometry(value: RoadRoute["geometry"] | null | undefined): boolean {
+  return value?.type === "LineString" && Array.isArray(value.coordinates) && value.coordinates.length >= 2 &&
+    value.coordinates.every(point => Array.isArray(point) && point.length === 2 &&
+      Number.isFinite(point[0]) && Math.abs(point[0]) <= 180 &&
+      Number.isFinite(point[1]) && Math.abs(point[1]) <= 90);
+}
+
 export async function roadRoute(pickup: Place, dropoff: Place): Promise<RoadRoute> {
   if (!validPlace(pickup) || !validPlace(dropoff)) throw new Error("Select valid pickup and destination addresses.");
-  if (haversineKm(pickup,dropoff)<0.05) throw new Error("Pickup and destination must be different.");
+  if (haversineKm(pickup,dropoff)<0.05) throw new ValidationError("Pickup and destination must be different.");
   const token = getMapboxToken();
   if (!token) throw new Error("Routing is unavailable. No fare has been issued.");
   const url = new URL(`https://api.mapbox.com/directions/v5/mapbox/driving/${pickup.lng},${pickup.lat};${dropoff.lng},${dropoff.lat}`);
@@ -36,10 +43,14 @@ export async function roadRoute(pickup: Place, dropoff: Place): Promise<RoadRout
   catch { throw new Error("Road routing is unavailable. Please try again."); }
   if (!res.ok) throw new Error("Road routing is unavailable. Please try again.");
   const data = await res.json();
-  const route = data.routes?.[0];
-  if (!route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration) || route.distance<=0 || route.duration<=0 || !Array.isArray(route.geometry?.coordinates)) throw new Error("No drivable route was found.");
+  if (data?.code === "NoRoute" || data?.code === "NoSegment") {
+    throw new ValidationError("No drivable route connects these addresses. Choose another pickup or destination.");
+  }
+  if (data?.code && data.code !== "Ok") throw new Error("Road routing is unavailable. Please try again.");
+  const route = data?.routes?.[0];
+  if (!route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration) || route.distance<=0 || route.duration<=0 || !isRoadGeometry(route.geometry)) throw new Error("No drivable route was found.");
   const distanceKm=route.distance/1000;
-  if (distanceKm>pilotConfig().maxTripKm) throw new Error("This trip is outside the configured service distance.");
+  if (distanceKm>pilotConfig().maxTripKm) throw new ValidationError("This trip is outside the configured service distance. Choose a closer destination.");
   return {distanceKm,durationMin:route.duration/60,geometry:route.geometry};
 }
 export function transportFare(route: RoadRoute, productId: string, service: "RIDE" | "DELIVERY" = "RIDE") {
