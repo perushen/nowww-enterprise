@@ -107,6 +107,14 @@ try{
  await denied("ELIGIBILITY",service.review(buyer,first.id));
  await prisma.vendor.update({where:{id:vendorId},data:{proposalOnly:false}});
  const review=await service.review(buyer,first.id);
+ await prisma.vendor.update({where:{id:vendorId},data:{acceptingOrders:false}});
+ try {
+   await denied("ELIGIBILITY",service.review(buyer,first.id));
+   await denied("ELIGIBILITY",service.select(buyer,first.id,consent(review)));
+   assert.equal((await prisma.booking.findUniqueOrThrow({where:{id:first.id}})).paymentProvider,null);
+   assert.equal(await prisma.bookingEvent.count({where:{bookingId:first.id,event:"LIVE_CASH_SELECTED"}}),0);
+ } finally { await prisma.vendor.update({where:{id:vendorId},data:{acceptingOrders:true}}); }
+ pass("pause blocks selecting cash even with a previously reviewed legacy order");
  assert.deepEqual([review.goodsCents,review.deliveryCents,review.totalCents,review.currency],[2500,2565,5065,"zar"]);
  await denied("REVIEW_CHANGED",service.select(buyer,first.id,{...consent(review),totalCents:5064}));
  const alteredTerms={...cashEnv,NOWWW_LIVE_COD_TERMS:cashEnv.NOWWW_LIVE_COD_TERMS.replace("contract-v1","contract-v2")};
@@ -283,6 +291,9 @@ try{
  const lastDrop=cashStaffHandler("collect",{...transitStaff,identify:async()=>general});
  const lastOffice=cashStaffHandler("remit",{...transitStaff,identify:async()=>ops});
  const last=(route:string,body:unknown)=>new Request(origin+route,{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify(body)});
+ const savedCashReview=await flowSvc.checkoutState(buyer,transitId);
+ await prisma.vendor.update({where:{id:vendorId},data:{acceptingOrders:false}});
+ assert.deepEqual(await flowSvc.checkoutState(buyer,transitId),savedCashReview);
  assert.equal((await lastDrop(last("/api/drivers/jobs/cash-collect",{bookingId:transitId,amountCents:5065,confirmed:true,pin:"980521"}))).status,200);
  assert.equal((await lastOffice(last("/api/admin/operations/cash-remit",{bookingId:transitId,amountCents:5065,confirmed:true,receiptRef:"CASH-FLOW-HTTP"}))).status,200);
  assert.equal((await prisma.booking.findUniqueOrThrow({where:{id:transitId}})).paymentStatus,"PAID");
@@ -292,6 +303,7 @@ try{
  assert.equal(await prisma.dispatchOffer.count({where:{bookingId:transitId}}),0);
  assert.deepEqual(await Promise.all([prisma.ledgerEntry.count(),prisma.payout.count(),prisma.paymentEvent.count()]),[0,0,0]);
  pass("same local order moves from checkout through store, General PINs and Ops reconciliation with no electronic payout");
+ await prisma.vendor.update({where:{id:vendorId},data:{acceptingOrders:true}});
  // Simulate a real cash quote obtained without any card provider. The only
  // routing double stands in for a road-routing response; networking is blocked.
  const {cashQuoteService}=await import("../lib/cash-live/quote");
@@ -344,6 +356,20 @@ try{
  assert.equal((await prisma.booking.findMany({select:{id:true}})).filter(b=>b.id.startsWith("cod_")).length,0);
  pass("cash quote is independent of card setup, requires a staffed eligible lane and road route, and does not create an order");
  const qConfirm={action:"confirm",token:quoted.token,totalCents:13499,confirmed:true};
+ const beforePause=routing;
+ await prisma.vendor.update({where:{id:vendorId},data:{acceptingOrders:false}});
+ try {
+   for (const request of [basketRequest,qConfirm]) {
+     const stopped=await call(request);
+     assert.equal(stopped.status,409);
+     assert.match((await stopped.json()).error,/not accepting cash deliveries/);
+   }
+   assert.equal(routing,beforePause);
+   assert.equal((await prisma.booking.findMany({select:{id:true}})).filter(b=>b.id.startsWith("cod_")).length,0);
+   assert.equal(await prisma.inventoryReservation.count({where:{productId:family.id}}),0);
+ } finally { await prisma.vendor.update({where:{id:vendorId},data:{acceptingOrders:true}}); }
+ pass("pause blocks quotes and prior confirmations before order or inventory reservation");
+
  assert.equal((await call({...qConfirm,totalCents:13498})).status,409);
  assert.equal((await call({...qConfirm,confirmed:false})).status,400);
  assert.equal((await call({...qConfirm,token:"A"+quoted.token.slice(1)})).status,409);

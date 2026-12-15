@@ -157,6 +157,14 @@ function recoveryTerms(row:Row,env:Record<string,string|undefined>) {
   return terms;
 }
 
+/** Serialize new cash intake against merchant pause without affecting existing custody. */
+async function assertIntakeOpen(tx: Prisma.TransactionClient, vendorId: string) {
+  const [outlet]=await tx.$queryRaw<Array<{acceptingOrders:boolean}>>`
+    SELECT "acceptingOrders" FROM "Vendor" WHERE id=${vendorId} FOR SHARE
+  `;
+  if (!outlet?.acceptingOrders) return cashFail("ELIGIBILITY","This store has paused new cash deliveries.");
+}
+
 /** Transactional cash workflow; no provider, push, or payout calls. */
 export function liveCashService(db:Db,env:Record<string,string|undefined>=process.env,clock:()=>Date=()=>new Date()) {
   function context(actor:Identity,role:AppRole) {
@@ -173,6 +181,7 @@ export function liveCashService(db:Db,env:Record<string,string|undefined>=proces
           return cashFail("ORDER","Cash is unavailable for this order.");
         }
         verifiedOutlet(row,x.terms);
+        await assertIntakeOpen(tx,x.terms.vendorId);
         return reviewedBasket(tx,row,x.terms,x.now);
       });
     },
@@ -203,6 +212,7 @@ export function liveCashService(db:Db,env:Record<string,string|undefined>=proces
           return { ...review,reused:true, paymentStatus:"UNPAID" as const };
         }
         if(row.paymentProvider)return cashFail("PROVIDER","This order already uses another payment method.");
+        await assertIntakeOpen(tx,x.terms.vendorId);
         const review=await reviewedBasket(tx,row,x.terms,x.now);
         verifyCashConsent(review,consent);
         // The standard providers and this reservation serialize on the same row.
