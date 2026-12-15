@@ -87,7 +87,7 @@ export function cashQuoteService(db:Pick<PrismaClient,"$transaction">,d:Options)
     await tx.$queryRaw`SELECT id FROM "Vendor" WHERE id=${terms.vendorId} FOR SHARE`;
     await tx.$queryRaw`SELECT id FROM "User" WHERE id=${terms.merchantOwnerId} FOR SHARE`;
     const vendor=await tx.vendor.findUnique({where:{id:terms.vendorId},include:{user:{select:{address:true,supabaseId:true,role:true}}}});
-    if(!vendor?.pickupVerified||vendor.approvalStatus!=="APPROVED"||vendor.proposalOnly||
+    if(!vendor?.pickupVerified||vendor.approvalStatus!=="APPROVED"||vendor.proposalOnly||!vendor.acceptingOrders||
        vendor.userId!==terms.merchantOwnerId||vendor.user.role!=="VENDOR"||!vendor.user.supabaseId||
        !vendor.services.includes("GROCERY"))return cashFail("ELIGIBILITY","This store is not accepting cash deliveries.");
     const ids=basket.map(l=>l.productId);
