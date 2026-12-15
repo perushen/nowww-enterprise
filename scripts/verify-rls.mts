@@ -195,6 +195,7 @@ async function main() {
     await admin.query(migration("003_revoke_anon_execute.sql"));
     await admin.query(migration("004_onboarding_documents_storage.sql"));
     await admin.query(migration("005_product_images_storage.sql"));
+    await admin.query(migration("006_restrict_signup_trigger.sql"));
 
     await client.query("begin");
     await asUser(client, ALICE, async () => {
@@ -386,6 +387,18 @@ async function main() {
       `emitted ${rows.length} row(s): ${rows.join(", ") || "none"}`);
     const problems = rows.filter((r) => r !== "ok_marker");
     check("and reports no problem against correctly applied policies", problems.length === 0, problems.join(", "));
+
+    // Recreate both direct grants, then check the incremental migration
+    // independently of the dashboard file.
+    await after.query("grant execute on function public.handle_new_user() to anon, authenticated");
+    const exposed = await after.query<{ problem: string }>(checks);
+    for (const role of ["anon", "authenticated"]) {
+      check(`a direct signup trigger grant to ${role} is detected`,
+        exposed.rows.some(r => r.problem === `signup_trigger_callable_by: ${role}`));
+    }
+    await after.query(migration("006_restrict_signup_trigger.sql"));
+    const repaired = await after.query<{ problem: string }>(checks);
+    check("006 removes both direct grants", repaired.rows.map(r => r.problem).join() === "ok_marker");
 
     // And it must actually detect the defect, or it is decoration. 001's
     // policies are put back deliberately and the query is asked again.

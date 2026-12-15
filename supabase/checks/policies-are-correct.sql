@@ -27,9 +27,9 @@ with problems as (
        or coalesce(pg_get_expr(polwithcheck, polrelid), '') ~ 'profiles')
 
   union all
-  -- Both helpers must exist: the policies call them.
+  -- The policies need both helpers and profile creation needs its trigger function.
   select 'missing_function: ' || expected
-    from (values ('public.is_admin()'), ('public.my_role()')) as f(expected)
+    from (values ('public.is_admin()'), ('public.my_role()'), ('public.handle_new_user()')) as f(expected)
    where to_regprocedure(expected) is null
 
   union all
@@ -44,6 +44,13 @@ with problems as (
    where n.nspname = 'public'
      and p.proname in ('is_admin', 'my_role')
      and has_function_privilege('anon', p.oid, 'execute')
+
+  union all
+  -- Test effective privileges, including PUBLIC and inherited grants.
+  select 'signup_trigger_callable_by: ' || r.rolname
+    from pg_roles r
+   where r.rolname in ('anon', 'authenticated')
+     and has_function_privilege(r.oid, to_regprocedure('public.handle_new_user()'), 'execute')
 
   union all
   -- A signed-in caller must be able to run them, or every policy denies.

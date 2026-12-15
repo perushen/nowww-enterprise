@@ -441,3 +441,8 @@ create policy "product_images_operator_removes"
 -- Read is open because the bucket is public: the public URL bypasses policies
 -- entirely, so a narrower select policy would protect nothing and would only
 -- stop the application's existence check from seeing a photo it just stored.
+
+-- ======================== 006_restrict_signup_trigger.sql ========================
+-- Only the auth.users trigger creates a profile. API clients need no
+-- direct EXECUTE privilege, including grants from Supabase defaults.
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
