@@ -1,0 +1,82 @@
+import { isDeepStrictEqual } from "node:util";
+import type { Prisma } from "@prisma/client";
+import { jsonError, jsonOk } from "@/lib/api";
+import { resolveIdentity } from "@/lib/auth/identity";
+import { localFreshStop, fixturePackId as productId } from "@/lib/freshstop-pilot";
+import { generateOtp } from "@/lib/otp";
+import { prisma } from "@/lib/prisma";
+
+const vendorId = "vendor_freshstop_umkomaas";
+const dropoff = { address: "Fixture door", lat: -30.2131, lng: 30.8042 };
+const pickup = { address: "Fixture shop", lat: -30.2061, lng: 30.7951 };
+
+// Lock all three inputs until the booking and debit commit. PostgreSQL row
+// versions also invalidate reviews if stock or price changes and changes back.
+async function shelf(tx: Prisma.TransactionClient) {
+  const [row] = await tx.$queryRaw<{
+    name: string; price: number; units: number; revision: string;
+  }[]>`
+    SELECT p.name, p.price, s.units,
+           concat_ws('/', p.xmin::text, s.xmin::text, v.xmin::text) AS revision
+    FROM "PilotStock" s JOIN "Product" p ON s."productId" = p.id
+    JOIN "Vendor" v ON p."vendorId" = v.id
+    WHERE p.id = ${productId} AND v.id = ${vendorId}
+      AND NOT s.paused AND s.units > 0 AND p.available AND p."priceConfirmed"
+      AND p.category = 'GROCERY' AND 'GROCERY' = ANY(v.services)
+      AND NOT v."proposalOnly" AND v."pickupVerified" AND v."approvalStatus" = 'APPROVED'
+    FOR UPDATE OF s, p, v`;
+  if (!row) return null;
+  const unitCents = Math.round(row.price * 100);
+  if (!Number.isSafeInteger(unitCents) || unitCents < 50 || unitCents > 10000000 ||
+      unitCents / 100 !== row.price) return null;
+  const deliveryCents = 1500;
+  return { vendorId, productId, name: row.name, units: row.units, revision: row.revision,
+    pickup, dropoff, unitCents, deliveryCents, totalCents: unitCents + deliveryCents };
+}
+
+export async function POST(req: Request) {
+  if (!localFreshStop()) return jsonError("Unavailable", 404);
+  const actor = await resolveIdentity(req);
+  if (actor?.mode !== "demo" || actor.role !== "USER" || actor.userId !== "fixture-buyer")
+    return jsonError("Fixture customer required", 403);
+  const userId = actor.userId;
+  const body = await req.json().catch(() => null);
+  const keys = Object.keys(body ?? {}).sort().join(",");
+  const review = keys === "action" && body.action === "review";
+  if (!review && !(keys === "confirmed,reviewId" && body.confirmed === true &&
+      typeof body.reviewId === "string" && body.reviewId.length === 36))
+    return jsonError("Review and explicitly confirm one pack.", 400);
+
+  const stale = () => jsonError("Unavailable or changed. Review the pack again.", 409);
+  return prisma.$transaction(async tx => {
+    if (review) {
+      const snapshot = await shelf(tx);
+      if (!snapshot) return stale();
+      const expiresAt = new Date(Date.now() + 300000);
+      const { id } = await tx.pilotReview.create({ data: { userId, snapshot, expiresAt } });
+      return jsonOk({ reviewId: id, expiresAt, ...snapshot });
+    }
+    // Serialize duplicate confirmations before checking expiry or intake.
+    await tx.$queryRaw`SELECT id FROM "PilotReview" WHERE id = ${body.reviewId} AND "userId" = ${userId} FOR UPDATE`;
+    const prior = await tx.pilotReview.findUnique({ where: { id: body.reviewId, userId } });
+    if (!prior) return stale();
+    if (prior.bookingId) return jsonOk({ bookingId: prior.bookingId });
+    const pack = await shelf(tx);
+    if (!pack || prior.expiresAt.getTime() <= Date.now() || !isDeepStrictEqual(pack, prior.snapshot))
+      return stale();
+
+    await tx.pilotStock.update({ where: { productId }, data: { units: { decrement: 1 } } });
+    const { name, unitCents, totalCents, deliveryCents } = pack;
+    const items = [{ name, productId, quantity: 1, unitCents }];
+    const booking = await tx.booking.create({ data: {
+      userId, vendorId, pickup, dropoff, type: "GROCERY", fulfillment: "delivery",
+      merchantStatus: "AWAITING_PAYMENT", totalCents, total: totalCents / 100,
+      pickupCode: generateOtp(6), otpCode: generateOtp(6),
+      aiAgentLog: { source: "freshstop-fixture", testMode: true, items, transportCents: deliveryCents, totalCents },
+      orderLines: { create: { productId, vendorId, nameSnapshot: name, categorySnapshot: "GROCERY",
+        unitCents, quantity: 1, lineTotalCents: unitCents } },
+    } });
+    await tx.pilotReview.update({ where: { id: prior.id }, data: { bookingId: booking.id } });
+    return jsonOk({ bookingId: booking.id });
+  });
+}
