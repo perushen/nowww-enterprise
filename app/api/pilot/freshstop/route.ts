@@ -64,7 +64,10 @@ export async function POST(req: Request) {
       if (!snapshot) return stale();
       const expiresAt = new Date(Date.now() + 300000);
       const { id } = await tx.pilotReview.create({ data: { userId, snapshot, expiresAt } });
-      return jsonOk({ reviewId: id, expiresAt, ...snapshot });
+      // Keep internal row versions, stock counts and pickup coordinates server-side.
+      const { name, unitCents, deliveryCents, totalCents } = snapshot;
+      return jsonOk({ reviewId: id, expiresAt, name, unitCents, deliveryCents, totalCents,
+        dropoff: { address: dropoff.address } });
     }
     // Serialize duplicate confirmations before checking expiry or intake.
     await tx.$queryRaw`SELECT id FROM "PilotReview" WHERE id = ${reviewId} AND "userId" = ${userId} FOR UPDATE`;

@@ -16,7 +16,9 @@ node -e 'const url = new URL(process.env.DATABASE_URL); const db = new (require(
 git show 45412e99143fd57b3c96b69d0ae2136c6276e476:prisma/schema.prisma >"$tmp/base.prisma"
 prisma db push --schema "$tmp/base.prisma"
 prisma db execute --file prisma/migrations/20261215_freshstop_review/migration.sql
+prisma db execute --file prisma/migrations/20261216_freshstop_access/migration.sql
 prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
 prisma generate
+NOWWW_INTEGRATION_TEST=1 node --import tsx --test tests/integration/freshstop-access-postgres.mts
 env -i PATH="$PATH" DATABASE_URL="$DATABASE_URL" NODE_ENV=test ENTERPRISE_DEMO=true \
   ADMIN_REQUIRE_AUTH=true FRESHSTOP_FIXTURE=true tsx scripts/verify-freshstop-local.mts

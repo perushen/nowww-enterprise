@@ -83,6 +83,9 @@ try {
   await db.pilotStock.update({ where, data: { units: 2 } });
   const quote = await review();
   assert.deepEqual([quote.unitCents, quote.deliveryCents, quote.totalCents], [7000,1500,8500]);
+  assert.deepEqual(Object.keys(quote).sort(),
+    ["deliveryCents", "dropoff", "expiresAt", "name", "reviewId", "totalCents", "unitCents"]);
+  assert.deepEqual(Object.keys(quote.dropoff), ["address"]);
   const [a,b] = await Promise.all([confirm(quote.reviewId),confirm(quote.reviewId)]);
   assert.equal(a.bookingId, b.bookingId);
   assert.equal(await stock(), 1);
