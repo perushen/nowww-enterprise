@@ -47,7 +47,7 @@ export default function Review() {
       <p>1 × {quote.name} · {formatZar(quote.unitCents / 100)}</p>
       <p>Delivery to {quote.dropoff.address} · {formatZar(quote.deliveryCents / 100)}</p>
       <strong>Total {formatZar(quote.totalCents / 100)}</strong>
-      {!order && <p>Confirm by {new Date(quote.expiresAt).toLocaleTimeString()}.</p>}
+      {!order && <p>Confirm by {new Date(quote.expiresAt).toLocaleTimeString("en-ZA", { timeZone: "Africa/Johannesburg" })} SAST.</p>}
     </section>}
     {order ? <p role="status">Order …{order.slice(-6)} created. Demo checkout pending.</p> :
       <button className="action-primary" disabled={busy} onClick={submit}>

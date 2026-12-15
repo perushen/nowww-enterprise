@@ -4,6 +4,7 @@ import { jsonError, jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { localFreshStop, fixturePackId as productId } from "@/lib/freshstop-pilot";
 import { generateOtp } from "@/lib/otp";
+import { only, readJsonObject, ValidationError } from "@/lib/validate";
 import { prisma } from "@/lib/prisma";
 
 const vendorId = "vendor_freshstop_umkomaas";
@@ -40,16 +41,25 @@ export async function POST(req: Request) {
   if (actor?.mode !== "demo" || actor.role !== "USER" || actor.userId !== "fixture-buyer")
     return jsonError("Fixture customer required", 403);
   const userId = actor.userId;
-  const body = await req.json().catch(() => null);
-  const keys = Object.keys(body ?? {}).sort().join(",");
-  const review = keys === "action" && body.action === "review";
-  if (!review && !(keys === "confirmed,reviewId" && body.confirmed === true &&
-      typeof body.reviewId === "string" && body.reviewId.length === 36))
-    return jsonError("Review and explicitly confirm one pack.", 400);
+  let reviewId: string | null = null;
+  try {
+    const body = await readJsonObject(req);
+    if (body.action === "review") {
+      only(body, ["action"]);
+    } else {
+      only(body, ["confirmed", "reviewId"]);
+      if (body.confirmed !== true || typeof body.reviewId !== "string" || body.reviewId.length !== 36)
+        return jsonError("Review and explicitly confirm one pack.", 400);
+      reviewId = body.reviewId;
+    }
+  } catch (error) {
+    if (error instanceof ValidationError) return jsonError(error.message, 400);
+    throw error;
+  }
 
   const stale = () => jsonError("Unavailable or changed. Review the pack again.", 409);
   return prisma.$transaction(async tx => {
-    if (review) {
+    if (reviewId === null) {
       const snapshot = await shelf(tx);
       if (!snapshot) return stale();
       const expiresAt = new Date(Date.now() + 300000);
@@ -57,8 +67,8 @@ export async function POST(req: Request) {
       return jsonOk({ reviewId: id, expiresAt, ...snapshot });
     }
     // Serialize duplicate confirmations before checking expiry or intake.
-    await tx.$queryRaw`SELECT id FROM "PilotReview" WHERE id = ${body.reviewId} AND "userId" = ${userId} FOR UPDATE`;
-    const prior = await tx.pilotReview.findUnique({ where: { id: body.reviewId, userId } });
+    await tx.$queryRaw`SELECT id FROM "PilotReview" WHERE id = ${reviewId} AND "userId" = ${userId} FOR UPDATE`;
+    const prior = await tx.pilotReview.findUnique({ where: { id: reviewId, userId } });
     if (!prior) return stale();
     if (prior.bookingId) return jsonOk({ bookingId: prior.bookingId });
     const pack = await shelf(tx);

@@ -54,6 +54,10 @@ try {
   await db.vendor.update({ where: { id: vendorId }, data: { proposalOnly: true } });
   await review(409);
   await db.vendor.update({ where: { id: vendorId }, data: { proposalOnly: false } });
+  for (const body of ["{", "null", "[]", "42", '{"action":"review","total":1}']) {
+    await check(pack(new Request(request(buyer, {}), { body })), 400);
+  }
+  assert.equal(await db.pilotReview.count(), 0);
   const first = await review();
   await check(pack(request(buyer, { reviewId: first.reviewId, confirmed: false })), 400);
   await check(pack(request(buyer, { reviewId: first.reviewId, confirmed: true, total: 1 })), 400);
