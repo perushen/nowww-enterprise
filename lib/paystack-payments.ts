@@ -139,11 +139,25 @@ export async function reconcilePaystackRefund(attempt: PaystackAttempt, refund: 
     await paymentRecord(`paystack:refund:${refund.id}`,attempt.bookingId,{type:`refund.${refund.status}`,status:["failed","needs-attention"].includes(refund.status)?"NEEDS_REVIEW":"RECEIVED",amountCents:refund.amount,detail:"Refund has not yet completed."});
     return false;
   }
-  await prisma.booking.updateMany({where:{id:attempt.bookingId,paymentProvider:"paystack",paymentStatus:"PAID"},data:{paymentStatus:"REFUNDED"}});
+  // Cancellation, the webhook and recovery can all observe the same refund.
+  // Commit its audit event with the single PAID -> REFUNDED transition.
+  await prisma.$transaction(async tx => {
+    const changed = await tx.booking.updateMany({
+      where: { id: attempt.bookingId, paymentProvider: "paystack", paymentStatus: "PAID" },
+      data: { paymentStatus: "REFUNDED" },
+    });
+    if (changed.count) {
+      await tx.bookingEvent.create({ data: {
+        bookingId: attempt.bookingId, event: "REFUND_SUCCEEDED",
+        actorType: "PROVIDER", actorId: String(refund.id),
+        previousState: "PAID", nextState: "REFUNDED", metadata: { provider: "paystack" },
+      } });
+    }
+  });
+  // A retry must still repair any missing ledger entries and provider receipt.
   await postFullRefundReversal(attempt.bookingId,"Paystack full refund");
   await prisma.paymentEvent.updateMany({where:{providerEventId:`paystack:refund-review:${attempt.reference}`},data:{status:"IGNORED",detail:"Resolved by a verified full refund",processedAt:new Date()}});
   await paymentRecord(`paystack:refund:${refund.id}`,attempt.bookingId,{type:"refund.processed",status:"PROCESSED",amountCents:refund.amount,paymentIntentId:attempt.transactionId!});
-  await recordBookingEvent({bookingId:attempt.bookingId,event:"REFUND_SUCCEEDED",actorType:"PROVIDER",actorId:String(refund.id),previousState:"PAID",nextState:"REFUNDED",metadata:{provider:"paystack"}});
   return true;
 }
 
