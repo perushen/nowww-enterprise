@@ -12,10 +12,14 @@ import { MerchantLogo } from "@/components/marketplace/merchant-logo";
 import { storefrontArea, storefrontBrandName } from "@/lib/storefront-identity";
 import { filterStorefrontProducts } from "@/lib/storefront-search";
 import { productDetail, storefrontImage, storefrontSelection, storefrontBrowseOrder, type StorefrontSort } from "@/lib/storefront-design";
+import { readStorefrontMerchant, type StorefrontMerchant, type StorefrontProduct } from "@/lib/storefront-response";
 import "./storefront.css";
 
-type Product = { id: string; name: string; price: number; category: string; aisle?: string | null; description?: string | null; imageUrl?: string | null; servedHot?: boolean; priceConfirmed?: boolean };
-type Merchant = { id: string; businessName: string; city?: string; services: string[]; products: Product[]; productCount: number; proposalOnly?: boolean; featured?: boolean; logoUrl?: string | null; logoOnDark?: boolean };
+type CatalogueState =
+  | { status: "loading" | "unavailable" | "unlisted" }
+  | { status: "ready"; merchant: StorefrontMerchant };
+
+const CATALOGUE_TIMEOUT_MS = 8_000;
 const aisleIcons: Record<string, LucideIcon> = { All: Grid2X2, "Fast food": Hamburger, "Ready meals": CookingPot, Bakery: Croissant, "Fresh produce": Carrot, Butchery: Beef, Deli: Beef, "Dairy & eggs": Milk, Beverages: Wine, Snacks: ShoppingBasket, "Sweets & chocolate": Candy, "Chilled treats": Snowflake, Frozen: Snowflake, Pantry: Package, Groceries: ShoppingBasket, Household: Sparkles, "Personal care": Sparkles, "Health & beauty": Sparkles };
 const PAGE_SIZE = 24;
 const coverImages: Record<string, string> = { vendor_freshstop_umkomaas: "freshstop-cover", vendor_foodlovers_proposal: "foodlovers-cover" };
@@ -25,9 +29,10 @@ export function Storefront({ merchantId }: { merchantId: string }) {
 }
 
 function MerchantStorefront({ merchantId }: { merchantId: string }) {
-  const [merchant, setMerchant] = useState<Merchant | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [catalogue, setCatalogue] = useState<CatalogueState>({ status: "loading" });
+  const merchant = catalogue.status === "ready" ? catalogue.merchant : null;
+  const responseHeading = useRef<HTMLHeadingElement>(null);
+  const focusAfterRetry = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [selectedAisle, setSelectedAisle] = useState("All");
@@ -51,18 +56,38 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/vendors/catalog?merchant=${encodeURIComponent(merchantId)}`, { signal: controller.signal })
-      .then(async (res) => { if (!res.ok) throw new Error("unavailable"); return res.json(); })
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        const found = Array.isArray(data.merchants) ? data.merchants.find((m: Merchant) => m.id === merchantId) : null;
-        setMerchant(found ?? null);
-        setError(found ? "" : "This merchant is not listed.");
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setCatalogue({ status: "unavailable" });
+    }, CATALOGUE_TIMEOUT_MS);
+    fetch(`/api/vendors/catalog?merchant=${encodeURIComponent(merchantId)}`, {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Catalogue unavailable");
+        return res.json();
       })
-      .catch((err) => { if (!controller.signal.aborted && err.name !== "AbortError") setError("We couldn’t load this store. Please try again in a moment."); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+      .then((data: unknown) => {
+        if (controller.signal.aborted) return;
+        const found = readStorefrontMerchant(data, merchantId);
+        setCatalogue(found ? { status: "ready", merchant: found } : { status: "unlisted" });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCatalogue({ status: "unavailable" });
+      })
+      .finally(() => window.clearTimeout(timeout));
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [merchantId, attempt]);
+
+  useEffect(() => {
+    if (catalogue.status === "loading" || !focusAfterRetry.current) return;
+    focusAfterRetry.current = false;
+    if (document.activeElement === document.body) responseHeading.current?.focus();
+  }, [catalogue.status]);
 
   const products = useMemo(() => merchant?.id === merchantId ? storefrontBrowseOrder(merchant.products, merchantId, merchant.proposalOnly) : [], [merchant, merchantId]);
   const aisles = useMemo(() => presentAisles(products.map((p) => p.aisle)), [products]);
@@ -71,13 +96,14 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
   const shown = visible.slice(0, limit);
   const hasIllustrations = products.some((p) => storefrontImage(p, merchant?.proposalOnly)?.illustration);
   function clearSearch(all = false) { setQuery(""); setLimit(PAGE_SIZE); if (all) setSelectedAisle("All"); searchRef.current?.focus(); }
-  function add(product: Product) {
+  function add(product: StorefrontProduct) {
     if (!merchant || merchant.proposalOnly) { setAdded(PILOT_PROPOSAL_NO_ORDERS); return; }
     const result = addToCart({ id: product.id, name: product.name, price: product.price, vendor: displayName, vendorId: merchant.id, category: product.category });
     setAdded(result.ok ? `${product.name} added to your basket` : result.message);
   }
-  if (loading || (!error && merchant?.id !== merchantId)) return <AppShell><main id="main-content" className="container-app"><div className="empty-panel" role="status"><RefreshCw className="animate-spin" size={24} /><h2>Opening the store…</h2></div></main></AppShell>;
-  if (error || !merchant) return <AppShell><main id="main-content" className="container-app"><div className="empty-panel" role="alert"><Store size={34} /><h2>A moment, please.</h2><p>{error || "This merchant is not listed."}</p><button className="action-secondary" onClick={() => { setLoading(true); setAttempt((previous) => previous + 1); }}><RefreshCw size={15} /> Try again</button></div></main></AppShell>;
+  if (catalogue.status === "loading") return <AppShell><main id="main-content" className="container-app"><div className="empty-panel" role="status"><RefreshCw className="animate-spin" size={24} aria-hidden /><h2>Opening the store…</h2></div></main></AppShell>;
+  if (catalogue.status === "unlisted") return <AppShell><main id="main-content" className="container-app"><div className="empty-panel"><Store size={34} aria-hidden /><h2 ref={responseHeading} tabIndex={-1}>Store not listed</h2><p>This store is not listed in the marketplace.</p><Link className="action-secondary" href="/explore">Browse Marketplace</Link></div></main></AppShell>;
+  if (!merchant) return <AppShell><main id="main-content" className="container-app"><div className="empty-panel"><Store size={34} aria-hidden /><div role="alert"><h2 ref={responseHeading} tabIndex={-1}>Couldn’t load the store</h2><p>We couldn’t check this store’s catalogue. Please try again.</p></div><button type="button" className="action-secondary" onClick={() => { focusAfterRetry.current = true; setCatalogue({ status: "loading" }); setAttempt((previous) => previous + 1); }}><RefreshCw size={15} aria-hidden /> Try again</button></div></main></AppShell>;
 
   return <AppShell><main id="main-content" className="container-app storefront-design">
     <header className="sf-header">
@@ -86,7 +112,7 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
           {/* eslint-disable-next-line @next/next/no-img-element -- responsive static art direction without an image proxy */}
           <img src={`/images/storefront/${cover}.webp`} srcSet={`/images/storefront/${cover}-small.webp 960w, /images/storefront/${cover}.webp 1920w`} sizes="(max-width: 760px) 100vw, 1200px" width={1920} height={768} alt="" fetchPriority="high" decoding="async" onError={() => setCoverFailed(true)} />
         </div>}
-      <div className="sf-identity"><MerchantLogo name={displayName} logoUrl={merchant.logoUrl} onDark={merchant.logoOnDark} size="lg" /><div><h1>{displayName}</h1><p className="sf-meta"><MapPin size={13} aria-hidden />{brandName ? (area ? `Shopping for ${area}` : "Choose your shopping area") : merchant.city || "Location to be confirmed"}<span aria-hidden>·</span>{merchant.productCount} items</p></div></div>
+      <div className="sf-identity"><MerchantLogo name={displayName} logoUrl={merchant.logoUrl} onDark={merchant.logoOnDark} size="lg" /><div><h1 ref={responseHeading} tabIndex={-1}>{displayName}</h1><p className="sf-meta"><MapPin size={13} aria-hidden />{brandName ? (area ? `Shopping for ${area}` : "Choose your shopping area") : merchant.city || "Location to be confirmed"}<span aria-hidden>·</span>{merchant.productCount} items</p></div></div>
       </div>
       {brandName && <div className="sf-area">
         <button type="button" className="action-secondary sf-area-toggle" aria-expanded={areaOpen} aria-controls="storefront-area-form" onClick={() => { setAreaDraft(area); setAreaOpen(!areaOpen); }}><MapPin size={15} aria-hidden />{area ? "Change shopping area" : "Set your location"}</button>
