@@ -848,3 +848,6 @@ textarea{resize:vertical}svg{flex-shrink:0}h1,h2,h3,p{overflow-wrap:break-word}
   .meal-plan-store li .input-field { width: 4rem; max-width: 100%; }
   .meal-plan-price { white-space: nowrap; }
 }
+
+/* Mobile Ask Noah: inline visual-viewport height overrides this default. */
+.iris-web.app-shell-fit[data-noah-keyboard]{--noah-usable-height:100dvh}

@@ -11,6 +11,7 @@ import { ArrowUpRight, Plus, SlidersHorizontal } from "lucide-react";
 import { NoahSendControl } from "./noah-composer-controls";
 import styles from "./noah-conversation.module.css";
 import { useNoahComposer } from "./use-noah-composer";
+import { useNoahKeyboardViewport } from "./use-noah-keyboard-viewport";
 import { AppShell } from "@/components/site/app-shell";
 import { apiFetch, useSession } from "@/lib/store";
 import { HELP_NOW, noahWelcome, returningGreeting } from "@/lib/noah-welcome";
@@ -40,6 +41,7 @@ export function AgentOrder() {
     newest.taskState?.status !== "failed" && newest.taskState?.status !== "cancelled" ? noah.messages.length : 0;
   const [input, setInput] = useState(search.get("prompt") || "");
   const inputRef = useNoahComposer(input);
+  useNoahKeyboardViewport(inputRef);
   const [budget, setBudget] = useState("");
   const [preferences, setPreferences] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);

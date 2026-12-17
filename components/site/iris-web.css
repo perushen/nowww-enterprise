@@ -112,3 +112,11 @@
  .app-shell-dock-row>.dock-float{position:relative;flex-shrink:0}
  .app-shell-dock-content .transport-screen{padding-bottom:0}
 }
+
+/* Ask Noah only: reclaim the dock space while the keyboard is open. */
+@media(max-width:767px){
+ .iris-web.app-shell-fit[data-noah-keyboard]{height:var(--noah-usable-height)}
+ .iris-web.app-shell-fit[data-noah-keyboard]>.dock-float{display:none}
+ .iris-web.app-shell-fit[data-noah-keyboard]>.app-shell-fit-content{padding-bottom:0}
+ .iris-web.app-shell-fit[data-noah-keyboard] .iris-agent .conversation-composer textarea{max-height:85px}
+}
