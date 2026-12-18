@@ -7,6 +7,7 @@ import { recordBookingEvent } from "@/lib/booking-events";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 import { storefrontBrandName } from "@/lib/storefront-identity";
 import { pilotMerchantVisible, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
+import { fixturePackId } from "@/lib/freshstop-pilot";
 
 /**
  * A message this module wrote for the customer to read.
@@ -87,7 +88,9 @@ async function eligibleCommerceProducts(productIds?: string[]): Promise<Commerce
     orderBy: { name: "asc" },
     include: { vendor: true },
   });
-  return products.filter(p => pilotMerchantVisible(p.vendorId))
+  // Only the FreshStop review handler locks and debits pilot stock. Exclude
+  // its reserved pack from discovery, generic quotes and their revalidation.
+  return products.filter(p => p.id !== fixturePackId && pilotMerchantVisible(p.vendorId))
     .filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
     .filter(p => !/^(e2e|smoke|pilot)\b/i.test(p.vendor.businessName))
     .flatMap(p => {

@@ -3,6 +3,7 @@ import { GET as recovery } from "../app/api/cron/recovery/route";
 import { prisma as db } from "../lib/prisma";
 import { localFreshStop } from "../lib/freshstop-pilot";
 import { POST as pack } from "../app/api/pilot/freshstop/route";
+import { POST as basketQuote } from "../app/api/agent/quote/route";
 import { POST as checkout } from "../app/api/checkout/route";
 import { GET as merchantView } from "../app/api/vendors/me/route";
 import { GET as orders } from "../app/api/bookings/route";
@@ -34,6 +35,13 @@ const confirm = (reviewId: string, status = 200) =>
   check(pack(request(buyer, { reviewId, confirmed: true })), status);
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 const stock = async () => (await db.pilotStock.findUniqueOrThrow({ where })).units;
+async function rejectGenericBasket() {
+  const rejected = await check(basketQuote(request(buyer, {
+    fulfillment: "collection", items: [{ productId, quantity: 2 }],
+  })), 400);
+  // A missing signing key would also give a 400. Assert the catalogue refusal.
+  assert.match(rejected.error, /product is no longer available/);
+}
 try {
   assert.equal(await db.user.count(), 0);
   for (const [id, role] of [[buyer,"USER"],["shop","VENDOR"],["courier","DRIVER"],["ops","ADMIN"]] as const) {
@@ -49,6 +57,7 @@ try {
 
   process.env.FRESHSTOP_FIXTURE = "false";
   await review(404);
+  await rejectGenericBasket();
   process.env.FRESHSTOP_FIXTURE = "true";
   await check(pack(request("shop", { action: "review" })), 403);
   await db.vendor.update({ where: { id: vendorId }, data: { proposalOnly: true } });
@@ -74,6 +83,7 @@ try {
   const cancelled = await confirm((await review()).reviewId);
   await confirm(rival.reviewId, 409);
   await review(409);
+  await rejectGenericBasket();
   for (let i = 0; i < 2; i++)
     await check(cancel(request(buyer, {}), params(cancelled.bookingId)));
   assert.equal(await stock(), 1);
@@ -94,9 +104,21 @@ try {
   const next = await review();
   await db.pilotStock.update({ where, data: { paused: true } });
   await review(409);
+  await rejectGenericBasket();
   await confirm(next.reviewId, 409);
   assert.equal((await confirm(quote.reviewId)).bookingId, bookingId);
-  await check(checkout(request(buyer, { bookingId, provider: "demo" })));
+  const pay = (provider: string) => checkout(request(buyer, { bookingId, provider }));
+  for (const provider of ["stripe", "paystack", "auto"]) await check(pay(provider), 409);
+  process.env.FRESHSTOP_FIXTURE = "false";
+  await check(pay("paystack"), 409);
+  await check(pay("demo"), 409);
+  process.env.FRESHSTOP_FIXTURE = "true";
+  const demo = await check(pay("demo"));
+  assert.equal(demo.booking.id, bookingId);
+  assert.equal(demo.provider, "demo");
+  assert.equal(demo.booking.pickupCode, undefined);
+  assert.equal(demo.booking.otpCode, undefined);
+  console.log("PASS reserved pack, demo-only checkout, no handover codes in checkout response");
   for (const action of ["prepare","ready"]) await check(merchant(request("shop", { bookingId, action })));
   const job = (action: string, otp?: string, status = 200) =>
     check(driver(request("courier", { bookingId, action, otp })), status);
