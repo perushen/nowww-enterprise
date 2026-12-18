@@ -22,16 +22,20 @@ export function observeHeartbeats(observation, health, now = Date.now()) {
   for (const [worker, state] of Object.entries(observation)) {
     const value = paths[worker](health);
     const time = typeof value === "string" ? Date.parse(value) : NaN;
-    const valid = Number.isFinite(time) && time <= now + 60_000;
+    const valid = Number.isFinite(time) && time <= now;
     const previous = state.lastRanAt ? Date.parse(state.lastRanAt) : NaN;
-    // Seeing a heartbeat once (or a cached response repeatedly) is not cadence
-    // evidence. Count only advances after the initial sample, never regressions.
-    if (valid && Number.isFinite(previous) && time > previous) state.advances++;
-    if (valid && (!Number.isFinite(previous) || time > previous)) state.lastRanAt = value;
-    state.recent = valid && now - time <= 15 * 60_000 && (!Number.isFinite(previous) || time >= previous);
-    state.workerHealthy = worker === "operations"
-      ? health?.pilot?.operationsSweep?.errorCount === 0 && !health?.pilot?.operationsSweep?.unreadable
+    const priorHealthy = state.recent && state.workerHealthy;
+    const sweep = worker === "operations" ? health?.pilot?.operationsSweep : health?.pilot?.recoverySweep;
+    state.workerHealthy = worker === "operations" || worker === "recovery"
+      ? sweep?.errorCount === 0 && !sweep.unreadable && !sweep.stalled
       : worker === "push" ? !health?.push?.error : true;
+    state.recent = valid && now - time <= 15 * 60_000 && (!Number.isFinite(previous) || time >= previous);
+    // Two consecutive, healthy advances. The first good sample after a
+    // gap establishes a new baseline. Cached values never count as runs.
+    if (!state.recent || !state.workerHealthy || !priorHealthy || time - previous > 15 * 60_000) {
+      state.advances = 0;
+    } else if (time > previous) state.advances++;
+    if (valid && (!Number.isFinite(previous) || time > previous)) state.lastRanAt = value;
   }
   return observation;
 }
@@ -68,7 +72,7 @@ export async function main() {
       observeHeartbeats(observation, health);
     } catch {
       readFailures++;
-      for (const state of Object.values(observation)) state.recent = false;
+      for (const state of Object.values(observation)) { state.recent = false; state.advances = 0; }
       console.error("Health sample unavailable; no worker response or credential was logged.");
     }
     console.log(JSON.stringify(schedulerResult(observation)));

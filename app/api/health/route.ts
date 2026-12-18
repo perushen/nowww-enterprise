@@ -125,18 +125,21 @@ export async function GET() {
     : { proven: false, lastAt: null, paymentAlertLastAt: null, merchantAckLastAt: null, pushDeliveredLastAt: null };
 
   const SWEEP_STALE_MINUTES = 120;
-  let sweep: { lastRanAt: string | null; minutesAgo: number | null; stalled: boolean; unreadable?: true } =
-    { lastRanAt: null, minutesAgo: null, stalled: false };
+  let sweep: { errorCount: number | null; lastRanAt: string | null; minutesAgo: number | null; stalled: boolean; unreadable?: true } =
+    { errorCount: null, lastRanAt: null, minutesAgo: null, stalled: false };
   if (db === "up") {
     try {
       const beat = await prisma.opsHeartbeat.findUnique({ where: { name: "recovery" } });
       const minutesAgo = beat ? Math.floor((Date.now() - beat.ranAt.getTime()) / 60_000) : null;
+      // A partial sweep also writes a heartbeat. Expose only the count.
+      const detail = beat?.detail as { errors?: unknown } | null;
       sweep = {
+        errorCount: Array.isArray(detail?.errors) ? detail.errors.length : null,
         lastRanAt: beat ? beat.ranAt.toISOString() : null,
         minutesAgo,
         // Never having run is stalled. A deployment whose sweep has not run
         // once is exactly the case this exists to catch.
-        stalled: minutesAgo === null || minutesAgo > SWEEP_STALE_MINUTES,
+        stalled: minutesAgo === null || minutesAgo < 0 || minutesAgo > SWEEP_STALE_MINUTES,
       };
     } catch {
       /**
@@ -146,7 +149,7 @@ export async function GET() {
        * that says the sweep has never run disappeared. Production was seen in
        * exactly that state: CRON_SECRET set, `lastRanAt: null`, not stalled.
        */
-      sweep = { lastRanAt: null, minutesAgo: null, stalled: false, unreadable: true };
+      sweep = { errorCount: null, lastRanAt: null, minutesAgo: null, stalled: false, unreadable: true };
     }
   }
 
@@ -197,6 +200,9 @@ export async function GET() {
     // proven, and the blockers they would clear can never clear on their own.
     ...(sweep.unreadable
       ? ["Operations receipts cannot be read — the OpsHeartbeat table is missing or unreachable, which usually means database migrations have not been applied. Until it can, the recovery sweep, the Paystack webhook and email sign-in can never be shown to be working."]
+      : []),
+    ...(cronConfigured && sweep.lastRanAt && !sweep.stalled && sweep.errorCount !== 0
+      ? ["The latest recovery sweep reported errors or lacks a result. Check the protected worker logs."]
       : []),
     ...(cronConfigured && sweep.stalled
       ? [
