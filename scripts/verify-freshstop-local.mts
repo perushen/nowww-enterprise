@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { GET as recovery } from "../app/api/cron/recovery/route";
 import { prisma as db } from "../lib/prisma";
 import { localFreshStop } from "../lib/freshstop-pilot";
-import { POST as pack } from "../app/api/pilot/freshstop/route";
+import { GET as preview, POST as pack } from "../app/api/pilot/freshstop/route";
 import { POST as basketQuote } from "../app/api/agent/quote/route";
 import { POST as checkout } from "../app/api/checkout/route";
 import { GET as merchantView } from "../app/api/vendors/me/route";
@@ -49,7 +49,7 @@ try {
   }
   await db.vendor.create({ data: { id: vendorId, userId: "shop", businessName: "Fixture FreshStop",
     services: ["GROCERY"], pickupVerified: true, approvalStatus: "APPROVED",
-    products: { create: { id: productId, price: 65, name: "Fixture pack", category: "GROCERY" } } } });
+    products: { create: { id: productId, price: 65, name: "FreshStop test pack", category: "GROCERY" } } } });
   await db.pilotStock.create({ data: { productId, units: 2, paused: false } });
   await db.driver.create({ data: { userId: "courier", vehicle: "Fixture", status: "ONLINE",
     approvalStatus: "APPROVED", currentLat: -30.2061, currentLng: 30.7951,
@@ -57,6 +57,7 @@ try {
 
   process.env.FRESHSTOP_FIXTURE = "false";
   await review(404);
+  await check(preview(request(buyer)), 404);
   await rejectGenericBasket();
   process.env.FRESHSTOP_FIXTURE = "true";
   await check(pack(request("shop", { action: "review" })), 403);
@@ -66,6 +67,8 @@ try {
   for (const body of ["{", "null", "[]", "42", '{"action":"review","total":1}']) {
     await check(pack(new Request(request(buyer, {}), { body })), 400);
   }
+  assert.equal(await db.pilotReview.count(), 0);
+  assert.equal((await check(preview(request(buyer)))).pack.totalCents, 8000);
   assert.equal(await db.pilotReview.count(), 0);
   const first = await review();
   await check(pack(request(buyer, { reviewId: first.reviewId, confirmed: false })), 400);
@@ -102,11 +105,20 @@ try {
   assert.equal(await db.booking.count(), 2);
   const { bookingId } = a;
   const next = await review();
+  await confirm(next.reviewId, 409);
+  assert.equal(await stock(), 1);
   await db.pilotStock.update({ where, data: { paused: true } });
   await review(409);
   await rejectGenericBasket();
   await confirm(next.reviewId, 409);
   assert.equal((await confirm(quote.reviewId)).bookingId, bookingId);
+  const recovered = await check(preview(request(buyer)));
+  assert.equal(recovered.order.id, bookingId);
+  assert.equal(recovered.pack, null);
+  assert.equal(recovered.order.pickupCode, undefined);
+  await db.user.create({ data: { id: "other-buyer", role: "USER", email: "other@example.invalid", name: "other", phone: "other" } });
+  await check(preview(request("other-buyer")), 403);
+  await db.user.delete({ where: { id: "other-buyer" } });
   const pay = (provider: string) => checkout(request(buyer, { bookingId, provider }));
   for (const provider of ["stripe", "paystack", "auto"]) await check(pay(provider), 409);
   process.env.FRESHSTOP_FIXTURE = "false";
@@ -139,6 +151,7 @@ try {
   const done = await receipt();
   assert.deepEqual([done.id, done.status, done.paymentProvider, done.totalCents, done.orderLines[0].lineTotalCents],
     [bookingId, "COMPLETED", "demo", 8500, 7000]);
+  assert.equal((await check(preview(request(buyer)))).order, null);
   const history = await check(orders(request(buyer)));
   assert(history.bookings.some((row: { id: string }) => row.id === bookingId));
   assert.equal(await bookingLedgerBalance(bookingId), 0);

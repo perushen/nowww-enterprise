@@ -1,0 +1,104 @@
+.shell {
+  width: min(100% - 80px, 1192px);
+  margin: 0 auto;
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
+}
+.header, .header a, .location, .pilot, .stage, .stage span, .item, .total, .action, .time, .accept {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.header { height: 100px; gap: 22px; }
+.header a { min-height: 44px; font-weight: 550; font-size: 14px; }
+.header a:first-child { margin-right: auto; }
+.main {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 32px;
+  overflow: hidden;
+  box-shadow: var(--shadow-elevated);
+}
+.cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  min-height: clamp(580px, 72svh, 760px);
+  padding: clamp(28px, 3.4vw, 54px);
+  color: white;
+  background: linear-gradient(0deg, #171022f5 0%, #19101c99 24%, transparent 57%),
+    #312334 url("/images/storefront/freshstop-cover.webp") center / cover;
+}
+.pilot {
+  font-weight: 600;
+  font-size: 13px;
+  padding: 10px 15px;
+  color: #231d33;
+  background: #fffaf3;
+  border-radius: 99px;
+}
+.location { font-size: 17px; font-weight: 550; }
+.cover h1 { font-size: clamp(50px, 6.5vw, 92px); font-weight: 600; line-height: 1.12; letter-spacing: -.055em; margin: 6px 0 16px; }
+.caption { color: #f7f1ef; font-size: 12px; }
+.summary {
+  padding: clamp(30px, 4.8vw, 76px);
+  align-self: center;
+  min-width: 0;
+}
+.stage { font-size: 13px; color: var(--muted); gap: 12px; font-weight: 550; }
+.stage span:not(:last-child) { flex: 1; }
+.stage span:not(:last-child)::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.stage b { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--intent); font-size: 12px; }
+.stage [aria-current] { color: var(--accent); }
+.stage [aria-current] b, .action { color: var(--on-primary); background: var(--accent); }
+.summary h2 { font-size: clamp(32px, 3.2vw, 48px); font-weight: 570; line-height: 1.12; letter-spacing: -.045em; margin: 40px 0 26px; outline: none; }
+.item, .total { font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 560; }
+.item { padding-block: 13px; gap: 15px; }
+.item svg { color: var(--accent); background: var(--intent); padding: 12px; width: 46px; height: 46px; border-radius: 16px; }
+.item div { min-width: 0; overflow-wrap: anywhere; }
+.item small { display: block; color: var(--muted); font-size: 13px; font-weight: 430; margin-top: 2px; }
+.item span { margin-left: auto; }
+.total { justify-content: space-between; padding-top: 20px; margin: 18px 0; border-top: 1px dashed var(--border-strong); }
+.total strong { font-size: 28px; letter-spacing: -.045em; font-weight: 620; }
+.note, .time, .summary p { font-size: 14px; line-height: 1.55; color: var(--muted); }
+.summary .alert { border-left: 3px solid currentColor; color: var(--danger); padding-left: 12px; margin: 14px 0; }
+.accept { min-height: 48px; cursor: pointer; margin-top: 10px; font-size: 14px; }
+.accept input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent-dark); }
+.action {
+  width: 100%; justify-content: space-between; min-height: 58px;
+  margin-top: 22px; padding: 15px 24px; border-radius: 18px;
+  font-size: 16px; font-weight: 580; transition: background .18s;
+}
+.action:not(:disabled):hover { background: var(--accent-dark); }
+@media (prefers-reduced-motion: no-preference) {
+  .action svg { transition: transform .22s var(--ease-out); }
+  .action:not(:disabled):hover svg { transform: translateX(4px); }
+}
+@media (max-width: 930px) {
+  .shell { width: calc(100% - 40px); }
+  .main { grid-template-columns: .85fr 1fr; }
+}
+@media (max-width: 760px) {
+  .shell { width: min(100% - 28px, 520px); }
+  .header { gap: 6px; height: 70px; }
+  .header a { font-size: 13px; gap: 5px; }
+  .main { display: block; border-radius: 24px; }
+  .cover {
+    padding: 18px 22px; min-height: clamp(174px, 25svh, 232px);
+    background-image: linear-gradient(0deg, #140e1df5, #170e1c80 49%, transparent 80%), url("/images/storefront/freshstop-cover-small.webp");
+  }
+  .cover h1 { font-size: 42px; margin: 0 0 5px; }
+  .pilot { padding: 7px 10px; font-size: 12px; }
+  .caption { font-size: 11px; }
+  .location { font-size: 14px; }
+  .summary { padding: 24px clamp(15px, 5vw, 28px); }
+  .summary h2 { margin: 22px 0 12px; }
+  .stage, .stage span { gap: 6px; font-size: 12px; }
+  .item { padding-block: 10px; gap: 10px; font-size: 14px; }
+  .item svg { width: 37px; height: 37px; padding: 9px; border-radius: 12px; }
+  .total { margin: 10px 0; padding-top: 12px; }
+  .total strong { font-size: 24px; }
+  .action { margin-top: 16px; min-height: 52px; }
+}

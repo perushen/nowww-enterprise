@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { jsonError, jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { localFreshStop, fixturePackId as productId } from "@/lib/freshstop-pilot";
@@ -8,12 +8,12 @@ import { only, readJsonObject, ValidationError } from "@/lib/validate";
 import { prisma } from "@/lib/prisma";
 
 const vendorId = "vendor_freshstop_umkomaas";
-const dropoff = { address: "Fixture door", lat: -30.2131, lng: 30.8042 };
+const dropoff = { address: "Test address, Umkomaas", lat: -30.2131, lng: 30.8042 };
 const pickup = { address: "Fixture shop", lat: -30.2061, lng: 30.7951 };
 
 // Lock all three inputs until the booking and debit commit. PostgreSQL row
 // versions also invalidate reviews if stock or price changes and changes back.
-async function shelf(tx: Prisma.TransactionClient) {
+async function shelf(tx: Prisma.TransactionClient, lock = true) {
   const [row] = await tx.$queryRaw<{
     name: string; price: number; units: number; revision: string;
   }[]>`
@@ -25,7 +25,7 @@ async function shelf(tx: Prisma.TransactionClient) {
       AND NOT s.paused AND s.units > 0 AND p.available AND p."priceConfirmed"
       AND p.category = 'GROCERY' AND 'GROCERY' = ANY(v.services)
       AND NOT v."proposalOnly" AND v."pickupVerified" AND v."approvalStatus" = 'APPROVED'
-    FOR UPDATE OF s, p, v`;
+    ${lock ? Prisma.sql`FOR UPDATE OF s, p, v` : Prisma.empty}`;
   if (!row) return null;
   const unitCents = Math.round(row.price * 100);
   if (!Number.isSafeInteger(unitCents) || unitCents < 50 || unitCents > 10000000 ||
@@ -35,12 +35,41 @@ async function shelf(tx: Prisma.TransactionClient) {
     pickup, dropoff, unitCents, deliveryCents, totalCents: unitCents + deliveryCents };
 }
 
-export async function POST(req: Request) {
+async function buyer(req: Request) {
   if (!localFreshStop()) return jsonError("Unavailable", 404);
   const actor = await resolveIdentity(req);
   if (actor?.mode !== "demo" || actor.role !== "USER" || actor.userId !== "fixture-buyer")
     return jsonError("Fixture customer required", 403);
-  const userId = actor.userId;
+  return actor.userId;
+}
+
+function summary({ name, unitCents, deliveryCents, totalCents }: NonNullable<Awaited<ReturnType<typeof shelf>>>) {
+  return { name, unitCents, deliveryCents, totalCents, dropoff: { address: dropoff.address } };
+}
+
+// Recover by authenticated ownership even when a tab lost the confirmation
+// response, the shelf has changed or intake is paused. No browser storage.
+function activeOrder(tx: Prisma.TransactionClient, userId: string) {
+  return tx.booking.findFirst({
+    where: { userId, vendorId, orderLines: { some: { productId } },
+      status: { notIn: ["CANCELLED", "COMPLETED"] } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, totalCents: true, type: true, status: true,
+      paymentStatus: true, merchantStatus: true, fulfillment: true },
+  });
+}
+
+export async function GET(req: Request) {
+  const userId = await buyer(req);
+  if (typeof userId !== "string") return userId;
+  const order = await activeOrder(prisma, userId);
+  const pack = order ? null : await shelf(prisma, false);
+  return jsonOk({ order, pack: pack && summary(pack) }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
+export async function POST(req: Request) {
+  const userId = await buyer(req);
+  if (typeof userId !== "string") return userId;
   let reviewId: string | null = null;
   try {
     const body = await readJsonObject(req);
@@ -65,9 +94,7 @@ export async function POST(req: Request) {
       const expiresAt = new Date(Date.now() + 300000);
       const { id } = await tx.pilotReview.create({ data: { userId, snapshot, expiresAt } });
       // Keep internal row versions, stock counts and pickup coordinates server-side.
-      const { name, unitCents, deliveryCents, totalCents } = snapshot;
-      return jsonOk({ reviewId: id, expiresAt, name, unitCents, deliveryCents, totalCents,
-        dropoff: { address: dropoff.address } });
+      return jsonOk({ reviewId: id, expiresAt, ...summary(snapshot) });
     }
     // Serialize duplicate confirmations before checking expiry or intake.
     await tx.$queryRaw`SELECT id FROM "PilotReview" WHERE id = ${reviewId} AND "userId" = ${userId} FOR UPDATE`;
@@ -78,6 +105,10 @@ export async function POST(req: Request) {
     if (!pack || prior.expiresAt.getTime() <= Date.now() || !isDeepStrictEqual(pack, prior.snapshot))
       return stale();
 
+    // Serialize against the stock debit before checking for a second active
+    // delivery from another tab. Never silently substitute a different order.
+    if (await activeOrder(tx, userId))
+      return jsonError("You already have a delivery in progress. Check your orders.", 409);
     await tx.pilotStock.update({ where: { productId }, data: { units: { decrement: 1 } } });
     const { name, unitCents, totalCents, deliveryCents } = pack;
     const items = [{ name, productId, quantity: 1, unitCents }];
