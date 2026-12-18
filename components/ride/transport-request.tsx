@@ -67,7 +67,17 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
   if(!active.current||signal?.aborted)throw new DOMException("Request superseded","AbortError");
   if(!res.ok){if(res.status===401)setLogin(true);throw new Error(data.error||"Please try again.");}return data;
  }
- async function quote(automatic=false){if(!from||!to||busy||quoteRequest.current)return;const controller=new AbortController();quoteRequest.current=controller;setBusy(true);setError("");setLogin(false);try{
+ async function quote(automatic=false){if(!from||!to||busy||quoteRequest.current)return;const controller=new AbortController();quoteRequest.current=controller;setBusy(true);setError("");setLogin(false);
+  // Bound only the read-only quote, including a stalled response body. Never
+  // automatically replay a metered route lookup or interrupt checkout.
+  const deadline=setTimeout(()=>{
+   if(!active.current||quoteRequest.current!==controller)return;
+   quoteRequest.current=null;
+   controller.abort();
+   setBusy(false);
+   setError("The fare took too long. Your addresses are saved on this screen. Try again.");
+  },20000);
+  try{
   const data=await request("/api/transport/quote",{service,productId:product,pickup:from,dropoff:to},controller.signal,!automatic);
   if(controller.signal.aborted||quoteRequest.current!==controller)return;
   setReview({quote:data.quote,token:data.token});
@@ -76,7 +86,7 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
   setBookingId("");
   setOptions(Array.isArray(data.options)?data.options:null);
   setApproved(false);
- }catch(e){if(!controller.signal.aborted&&active.current)setError(e instanceof Error?e.message:"Quote unavailable");}finally{if(quoteRequest.current===controller){quoteRequest.current=null;if(active.current)setBusy(false);}}}
+ }catch(e){if(!controller.signal.aborted&&active.current)setError(e instanceof Error?e.message:"Quote unavailable");}finally{clearTimeout(deadline);if(quoteRequest.current===controller){quoteRequest.current=null;if(active.current)setBusy(false);}}}
  // The route provider is billed, so wait for two selected addresses, request
  // once per route, and never issue a background lookup for a signed-out visitor.
  // An initial quote also prices the other tiers without more directions calls.
