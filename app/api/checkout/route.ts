@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { appUrl, paymentMode, paymentProvider } from "@/lib/env";
 import { getErrorMessage } from "@/lib/api";
+import { localFreshStop } from "@/lib/freshstop-pilot";
 
 import { enforceShared } from "@/lib/rate-limit-store";
 import {
@@ -70,6 +71,16 @@ const _post = async (req: Request) => {
       return NextResponse.json({ error: "Already paid" }, { status: 400 });
     }
 
+    // Fixture provenance persists even when the rehearsal is switched off.
+    // Never resolve auto or resume an external session for a no-charge order.
+    const log = booking.aiAgentLog;
+    if (log && typeof log === "object" && !Array.isArray(log) && log.source === "freshstop-fixture") {
+      if (!localFreshStop() || identity.mode !== "demo" || requestedProvider !== "demo" ||
+          booking.stripeSessionId || (booking.paymentProvider && booking.paymentProvider !== "demo")) {
+        return NextResponse.json({ error: "This order is only available for local demo checkout." }, { status: 409 });
+      }
+    }
+
     // A proposal merchant is listed so the business can be shown its own
     // storefront. It has not agreed to supply anything, so no card may be
     // charged against it and no order may run against it. This used to settle
@@ -104,7 +115,7 @@ const _post = async (req: Request) => {
         mode: "demo",
         provider: "demo",
         available,
-        booking: updated,
+        booking: updated && { ...updated, pickupCode: undefined, otpCode: undefined },
         url: `${appUrl()}/checkout/success?booking_id=${bookingId}&demo=1&provider=demo`,
       });
     }
