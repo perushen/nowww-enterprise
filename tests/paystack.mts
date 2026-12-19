@@ -145,8 +145,28 @@ test("pending refunds never appear completed and concurrent requests do not dupl
 test("uncertain refund responses are reconciled instead of submitted again",async()=>{
  await payments.createPaystackCheckout("booking");await payments.confirmPaystackPayment(String(transaction.reference));
  refundTimeout=true;await assert.rejects(payments.requestPaystackRefund("booking"));
+ assert.equal(attempt?.refundStatus,"unknown");
+ assert.equal(events.filter(e=>e.type==="refund.unconfirmed"&&e.status==="NEEDS_REVIEW").length,1);
  refundTimeout=false;refund.status="processed";assert.equal(await payments.requestPaystackRefund("booking"),true);
+ assert.equal(events.filter(e=>e.status==="NEEDS_REVIEW").length,0);
  assert.equal(calls.filter(c=>c.path==="/refund").length,1);
+});
+test("a timeout after the verified refund cannot reopen Ops review", async t => {
+  await payments.createPaystackCheckout("booking");
+  await payments.confirmPaystackPayment(transaction.reference);
+  let posts = 0;
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    assert.equal(new URL(input).pathname, "/refund");
+    posts++;
+    refund.status = "processed";
+    await payments.reconcilePaystackRefund(attempt as never, refund as never);
+    throw new Error("original POST timed out after webhook settlement");
+  });
+  assert.equal(await payments.requestPaystackRefund("booking"), true);
+  assert.equal(posts, 1);
+  assert.equal(booking.paymentStatus, "REFUNDED");
+  assert.equal(attempt?.refundStatus, "processed");
+  assert(!events.some(e => e.status === "NEEDS_REVIEW"));
 });
 test("payment after cancellation is refunded without reopening fulfillment",async()=>{
  await payments.createPaystackCheckout("booking");booking.status="CANCELLED";refund.status="processed";
