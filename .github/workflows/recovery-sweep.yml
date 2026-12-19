@@ -1,7 +1,9 @@
 # Source-enabled operational scheduler, authorised 12 October 2026.
 # Private-repository runs consume Actions minutes. Emergency opt-out: set
 # NOWWW_GITHUB_SCHEDULER_ENABLED=false or disable this workflow in Actions.
-# WhatsApp retains its existing external owner; payment recovery is excluded.
+# Restore WhatsApp's durable inbox recovery to the five-minute source scheduler.
+# Queue leases and provider-ID deduplication protect against overlapping invocations.
+# Payment recovery remains excluded; no financial retries are scheduled.
 name: Scheduled workers
 
 on:
@@ -51,5 +53,5 @@ jobs:
         env:
           APP_URL: ${{ secrets.NOWWW_APP_URL }}
           CRON_SECRET: ${{ secrets.NOWWW_CRON_SECRET }}
-          NOWWW_SCHEDULED_WORKERS: ${{ github.event_name == 'schedule' && 'operations push' || inputs.workers }}
+          NOWWW_SCHEDULED_WORKERS: ${{ github.event_name == 'schedule' && 'operations push whatsapp' || inputs.workers }}
         run: bash scripts/run-scheduled-workers.sh
