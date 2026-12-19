@@ -44,8 +44,8 @@ export function evaluatePilotHealth(payload: unknown, options: { whatsapp: boole
   }
   if (options.livePayments) check("live_payment_mode", enterprise.paymentMode === "live", "The approved live pilot needs verified live credentials");
   check("recovery", pilot.recoverySweepConfigured === true && recovery.stalled === false && !recovery.unreadable &&
-    recent(recovery.lastRanAt) && count(recovery.minutesAgo) && recovery.minutesAgo <= 15,
-    "Require a recovery heartbeat within 15 minutes; separately measure dispatch timing against its operational SLA");
+    recovery.errorCount === 0 && recent(recovery.lastRanAt) && count(recovery.minutesAgo) && recovery.minutesAgo <= 15,
+    "Require a successful recovery run within 15 minutes. Verify dispatch timing separately.");
   const push = object(health.push);
   check("push", !push.error && push.workerStalled === false && push.schedulerStalled === false &&
     recent(push.workerLastRanAt) && push.abandoned === 0,

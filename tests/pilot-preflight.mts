@@ -8,7 +8,7 @@ const clean = () => ({ db: "up", enterprise: {
   ready: true, blocking: [], adminLocked: true, emailSignInProven: true, emailSignInLastAt: "2026-10-05T12:00:00Z",
   paymentsConfigured: true, paymentProvider: "paystack", paymentMode: "live",
   paystackWebhookProven: true, paystackWebhookLastAt: "2026-10-05T12:00:00Z", paystackWebhookMode: "live",
-}, pilot: { recoverySweepConfigured: true, recoverySweep: { stalled: false, lastRanAt: "2026-10-05T12:00:00Z", minutesAgo: 4 } },
+}, pilot: { recoverySweepConfigured: true, recoverySweep: { errorCount: 0, stalled: false, lastRanAt: "2026-10-05T12:00:00Z", minutesAgo: 4 } },
 push: { workerStalled: false, abandoned: 0, schedulerStalled: false, workerLastRanAt: "2026-10-05T12:00:00Z" },
 whatsapp: { configured: true, inboundConfigured: true, webhookLastAt: "2026-10-05T12:00:00Z", customerInboundLastAt: "2026-10-05T12:00:00Z", queue: {
   workerStalled: false, workerLastRanAt: "2026-10-05T12:00:00Z", pending: 0, failed: 0, reviewRequired: 0,
@@ -103,4 +103,12 @@ test("WhatsApp status callbacks cannot clear customer-inbound readiness", () => 
   assert.equal(result.checks.find(c => c.id === "whatsapp_webhook")?.ok, true);
   assert.equal(result.checks.find(c => c.id === "whatsapp_customer_inbound")?.ok, false);
   assert.equal(evaluatePilotHealth(input, { ...options, whatsapp: false }).ok, true);
+});
+
+test("recent recovery requires a proven zero error count", () => {
+  for (const errorCount of [undefined, null, 1, "0"]) {
+    const value = clean();
+    Object.assign(value.pilot.recoverySweep, { errorCount });
+    assert.equal(evaluatePilotHealth(value, options).ok, false);
+  }
 });

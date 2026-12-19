@@ -24,7 +24,7 @@ type Row = Record<string, unknown>;
  * a deployment whose worker is running -- which is the state they are about.
  */
 let heartbeat: { name: string; ranAt: Date; detail: unknown } | null =
-  { name: "recovery", ranAt: new Date(), detail: null };
+  { name: "recovery", ranAt: new Date(), detail: { errors: [] } };
 /** Proof a signed provider webhook reached this deployment. */
 let webhookReceipt: { name: string; ranAt: Date; detail: unknown } | null = null;
 
@@ -197,12 +197,12 @@ test("a sweep that has never run is blocking, not quietly fine", async () => {
     assert.ok(e.blocking.some((g) => /recovery sweep has never run/i.test(g)), e.blocking.join(" | "));
     assert.equal(e.ready, false, "a deployment whose worker never ran is not ready");
   } finally {
-    heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
+    heartbeat = { name: "recovery", ranAt: new Date(), detail: { errors: [] } };
   }
 });
 
 test("a sweep that ran minutes ago raises nothing, and says when", async () => {
-  heartbeat = { name: "recovery", ranAt: new Date(Date.now() - 4 * 60_000), detail: null };
+  heartbeat = { name: "recovery", ranAt: new Date(Date.now() - 4 * 60_000), detail: { errors: [] } };
   try {
     const e = await read(CLEAN);
     assert.equal(e.blocking.some((g) => /recovery sweep/i.test(g)), false, e.blocking.join(" | "));
@@ -211,18 +211,18 @@ test("a sweep that ran minutes ago raises nothing, and says when", async () => {
     assert.equal(pilot.recoverySweep.stalled, false);
     assert.equal(pilot.recoverySweep.minutesAgo, 4);
   } finally {
-    heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
+    heartbeat = { name: "recovery", ranAt: new Date(), detail: { errors: [] } };
   }
 });
 
 test("a sweep that has stopped is caught, and says how long it has been", async () => {
-  heartbeat = { name: "recovery", ranAt: new Date(Date.now() - 200 * 60_000), detail: null };
+  heartbeat = { name: "recovery", ranAt: new Date(Date.now() - 200 * 60_000), detail: { errors: [] } };
   try {
     const e = await read(CLEAN);
     assert.ok(e.blocking.some((g) => /last ran 200 minutes ago/i.test(g)), e.blocking.join(" | "));
     assert.equal(e.ready, false);
   } finally {
-    heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
+    heartbeat = { name: "recovery", ranAt: new Date(), detail: { errors: [] } };
   }
 });
 
@@ -230,12 +230,12 @@ test("the daily backstop alone does not read as healthy", async () => {
   // Vercel's cron is 0 2 * * *. This repository's own workflow comment calls a
   // daily cadence useless for a 45-second offer TTL, so a 12-hour-old sweep
   // must not look fine just because something ran.
-  heartbeat = { name: "recovery", ranAt: new Date(Date.now() - 12 * 60 * 60_000), detail: null };
+  heartbeat = { name: "recovery", ranAt: new Date(Date.now() - 12 * 60 * 60_000), detail: { errors: [] } };
   try {
     const e = await read(CLEAN);
     assert.ok(e.blocking.some((g) => /recovery sweep/i.test(g)), e.blocking.join(" | "));
   } finally {
-    heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
+    heartbeat = { name: "recovery", ranAt: new Date(), detail: { errors: [] } };
   }
 });
 
@@ -248,7 +248,7 @@ test("without CRON_SECRET the missing-secret gap is raised, not the staleness on
     assert.ok(e.blocking.some((g) => /CRON_SECRET missing/i.test(g)), e.blocking.join(" | "));
     assert.equal(e.blocking.some((g) => /recovery sweep has never run/i.test(g)), false);
   } finally {
-    heartbeat = { name: "recovery", ranAt: new Date(), detail: null };
+    heartbeat = { name: "recovery", ranAt: new Date(), detail: { errors: [] } };
   }
 });
 
@@ -384,4 +384,18 @@ test("a missing quote-signing secret is blocking: no basket can be priced withou
   }
   const ok = await read(CLEAN);
   assert.equal(ok.blocking.some((g) => /NOAH_QUOTE_SECRET/.test(g)), false);
+});
+
+test("failed or malformed recovery receipts block release without exposing errors", async () => {
+  const previous = heartbeat;
+  try {
+    for (const detail of [null, { errors: "malformed" }, { errors: ["fixture-sensitive-error"] }]) {
+      heartbeat = { name: "recovery", ranAt: new Date(), detail };
+      const body = await readFull(CLEAN);
+      const pilot = body.pilot as { recoverySweep: { errorCount: number | null } };
+      assert.equal(pilot.recoverySweep.errorCount, Array.isArray(detail?.errors) ? 1 : null);
+      assert(!JSON.stringify(body).includes("fixture-sensitive-error"));
+      assert((await read(CLEAN)).blocking.some(message => /recovery sweep/i.test(message)));
+    }
+  } finally { heartbeat = previous; }
 });

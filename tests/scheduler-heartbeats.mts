@@ -4,7 +4,7 @@ import { createObservation, observeHeartbeats, schedulerResult } from "../script
 
 const start = Date.parse("2026-10-12T05:00:00Z");
 const health = (recovery: number | null, push: number | null) => ({
-  pilot: { recoverySweep: { lastRanAt: recovery === null ? null : new Date(recovery).toISOString() } },
+  pilot: { recoverySweep: { errorCount: 0, lastRanAt: recovery === null ? null : new Date(recovery).toISOString() } },
   push: { workerLastRanAt: push === null ? null : new Date(push).toISOString() },
 });
 
@@ -75,8 +75,27 @@ test("recurring partial or unreadable operational runs cannot pass worker health
       const at = start + minutes * 60000;
       observeHeartbeats(observation, { ...health(null, at), pilot: { operationsSweep: { ...sweep, lastRanAt: new Date(at).toISOString() } } }, at);
     }
-    assert.equal(observation.operations.advances, 2);
+    assert.equal(observation.operations.advances, 0);
     assert.equal(schedulerResult(observation).status, "CADENCE_UNPROVEN");
     assert.equal(observation.operations.workerHealthy, false);
   }
+});
+
+test("failed, unreadable and stale recovery runs break consecutive cadence", () => {
+  for (const bad of [{ errorCount: 2 }, { unreadable: true }, { errorCount: null }, { stalled: true }]) {
+    const observation = createObservation(["recovery"]);
+    for (const minute of [0, 5, 10, 15, 20, 25]) {
+      const now = start + minute * 60_000;
+      const sample = health(now, null);
+      if (minute === 10) Object.assign(sample.pilot.recoverySweep, bad);
+      observeHeartbeats(observation, sample, now);
+      assert.equal(schedulerResult(observation).status, minute === 25 ? "CADENCE_OBSERVED" : "CADENCE_UNPROVEN");
+    }
+  }
+  const observation = createObservation(["recovery"]);
+  for (const minute of [0, 30, 100]) {
+    const at = start + minute * 60_000;
+    observeHeartbeats(observation, health(at, null), at);
+  }
+  assert.equal(schedulerResult(observation).status, "CADENCE_UNPROVEN");
 });
