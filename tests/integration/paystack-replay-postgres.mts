@@ -30,6 +30,8 @@ test("simulated signed Paystack callbacks settle and reverse one PostgreSQL orde
   const amount = 8500, currency = "ZAR", domain = "test";
   let reference = "", refundPosts = 0;
   const refund = { id: refundId, amount, currency, domain, transaction, status: "pending" };
+  const pendingRead = Promise.withResolvers<void>();
+  const releasePending = Promise.withResolvers<void>();
   const heartbeat = { name: "webhook:paystack:test" };
   const previous = await prisma.opsHeartbeat.findUnique({ where: heartbeat });
   const beforeLive = await lastWebhookAt("paystack:live");
@@ -54,8 +56,14 @@ test("simulated signed Paystack callbacks settle and reverse one PostgreSQL orde
         assert.equal(body.amount, amount);
         refundPosts++;
         return ok(refund);
-      case "/refund/" + refundId:
-        return ok(refund);
+      case "/refund/" + refundId: {
+        const snapshot = ok(refund);
+        if (refund.status === "pending") {
+          pendingRead.resolve();
+          await releasePending.promise;
+        }
+        return snapshot;
+      }
       default:
         throw Error("Unexpected external call");
     }
@@ -97,9 +105,22 @@ test("simulated signed Paystack callbacks settle and reverse one PostgreSQL orde
     assert.deepEqual(await lastWebhookAt("paystack:live"), beforeLive);
     assert.equal((await cancel(req(userId, {}), context)).status, 200);
     assert.equal((await details()).paymentStatus, "PAID", "pending refund must remain pending");
-    refund.status = "processed";
+    // The first lookup starts before settlement but returns after both retries.
+    const delayed = send("refund.pending", { id: refundId });
     const processed = () => send("refund.processed", { id: refundId });
-    await Promise.all([processed(), processed()]);
+    try {
+      await Promise.race([pendingRead.promise, delayed.then(() => assert.fail("no pending lookup"))]);
+      refund.status = "processed";
+      await Promise.all([processed(), processed()]);
+    } finally {
+      releasePending.resolve();
+      await delayed;
+    }
+    const attempt = await prisma.paystackAttempt.findUniqueOrThrow({ where: { bookingId } });
+    const event = await prisma.paymentEvent.findUniqueOrThrow({
+      where: { providerEventId: "paystack:refund:" + refundId },
+    });
+    assert.deepEqual([attempt.refundStatus, event.type, event.status], ["processed", "refund.processed", "PROCESSED"]);
     // A lost ledger write must be repairable even after the booking was refunded.
     const missing = await prisma.ledgerEntry.deleteMany({
       where: { bookingId, reference: bookingId + ":charge:reversal" },

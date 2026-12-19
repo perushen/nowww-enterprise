@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Booking, PaystackAttempt } from "@prisma/client";
+import type { Booking, PaystackAttempt, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { appUrl, hasPaystack, paystackMode } from "@/lib/env";
 import { markBookingPaid, PaymentMismatchError } from "@/lib/payments";
@@ -93,8 +93,8 @@ export async function createPaystackCheckout(bookingId: string) {
   return { url, reference: attempt.reference, reused: false, testMode: mode === "test" };
 }
 
-async function paymentRecord(reference: string, bookingId: string, data: { type:string; status:"PROCESSED"|"NEEDS_REVIEW"|"RECEIVED"; amountCents:number; detail?:string; paymentIntentId?:string }) {
-  await prisma.paymentEvent.upsert({ where: { providerEventId: reference }, create: {provider:"paystack",providerEventId:reference,bookingId,currency:"zar",...data,processedAt:new Date()}, update: {...data,processedAt:new Date()} });
+async function paymentRecord(reference: string, bookingId: string, data: { type:string; status:"PROCESSED"|"NEEDS_REVIEW"|"RECEIVED"; amountCents:number; detail?:string; paymentIntentId?:string }, db: Pick<Prisma.TransactionClient, "paymentEvent"> = prisma) {
+  await db.paymentEvent.upsert({ where: { providerEventId: reference }, create: {provider:"paystack",providerEventId:reference,bookingId,currency:"zar",...data,processedAt:new Date()}, update: {...data,processedAt:new Date()} });
 }
 
 export async function confirmPaystackPayment(reference: string) {
@@ -134,14 +134,28 @@ export async function reconcilePaystackRefund(attempt: PaystackAttempt, refund: 
     await paymentRecord(`paystack:refund:${refund.id}`,attempt.bookingId,{type:"refund.mismatch",status:"NEEDS_REVIEW",amountCents:refund.amount,detail:"Refund does not match the full payment"});
     throw new PaymentMismatchError("Refund requires reconciliation.");
   }
-  await prisma.paystackAttempt.update({ where: { id: attempt.id }, data: { refundId: String(refund.id), refundStatus: refund.status } });
+  const data = { refundId: String(refund.id), refundStatus: refund.status };
   if (refund.status !== "processed") {
-    await paymentRecord(`paystack:refund:${refund.id}`,attempt.bookingId,{type:`refund.${refund.status}`,status:["failed","needs-attention"].includes(refund.status)?"NEEDS_REVIEW":"RECEIVED",amountCents:refund.amount,detail:"Refund has not yet completed."});
-    return false;
+    // The provider read can predate a concurrent settlement. Keep the row
+    // lock through the Ops write so an old observation cannot win either race.
+    return prisma.$transaction(async tx => {
+      const changed = await tx.paystackAttempt.updateMany({
+        where: { id: attempt.id, OR: [{ refundStatus: null }, { refundStatus: { notIn: ["processed"] } }] },
+        data,
+      });
+      if (!changed.count) return alreadyRefunded(tx, attempt.bookingId);
+      await paymentRecord(`paystack:refund:${refund.id}`, attempt.bookingId, {
+        type: `refund.${refund.status}`,
+        status: ["failed", "needs-attention"].includes(refund.status) ? "NEEDS_REVIEW" : "RECEIVED",
+        amountCents: refund.amount, detail: "Refund has not yet completed.",
+      }, tx);
+      return false;
+    });
   }
   // Cancellation, the webhook and recovery can all observe the same refund.
   // Commit its audit event with the single PAID -> REFUNDED transition.
   await prisma.$transaction(async tx => {
+    await tx.paystackAttempt.update({ where: { id: attempt.id }, data });
     const changed = await tx.booking.updateMany({
       where: { id: attempt.bookingId, paymentProvider: "paystack", paymentStatus: "PAID" },
       data: { paymentStatus: "REFUNDED" },
@@ -159,6 +173,27 @@ export async function reconcilePaystackRefund(attempt: PaystackAttempt, refund: 
   await prisma.paymentEvent.updateMany({where:{providerEventId:`paystack:refund-review:${attempt.reference}`},data:{status:"IGNORED",detail:"Resolved by a verified full refund",processedAt:new Date()}});
   await paymentRecord(`paystack:refund:${refund.id}`,attempt.bookingId,{type:"refund.processed",status:"PROCESSED",amountCents:refund.amount,paymentIntentId:attempt.transactionId!});
   return true;
+}
+
+async function alreadyRefunded(tx: Prisma.TransactionClient, id: string) {
+  const booking = await tx.booking.findUnique({ where: { id }, select: { paymentStatus: true } });
+  return booking?.paymentStatus === "REFUNDED";
+}
+
+// A timeout or an empty lookup is weaker evidence than any provider response.
+// Only unresolved requests may (re)open review, even if the caller read an old attempt.
+async function recordUnconfirmedRefund(attempt: PaystackAttempt, detail: string) {
+  return prisma.$transaction(async tx => {
+    const changed = await tx.paystackAttempt.updateMany({
+      where: { id: attempt.id, refundId: null, refundStatus: { in: ["requesting", "unknown"] } },
+      data: { refundStatus: "unknown" },
+    });
+    if (!changed.count) return alreadyRefunded(tx, attempt.bookingId);
+    await paymentRecord(`paystack:refund-review:${attempt.reference}`, attempt.bookingId, {
+      type: "refund.unconfirmed", status: "NEEDS_REVIEW", amountCents: attempt.amountCents, detail,
+    }, tx);
+    return false;
+  });
 }
 
 /**
@@ -182,17 +217,16 @@ export async function requestPaystackRefund(bookingId: string, opts: { recordReq
     const refunds = await paystackRequest<PaystackRefund[]>(`/refund?transaction=${encodeURIComponent(attempt.transactionId)}&perPage=100`);
     const matches = refunds.filter(r => r.amount === attempt.amountCents && r.currency === attempt.currency);
     if (matches.length === 1) return reconcilePaystackRefund(attempt,matches[0]);
-    await paymentRecord(`paystack:refund-review:${attempt.reference}`,bookingId,{type:"refund.unconfirmed",status:"NEEDS_REVIEW",amountCents:attempt.amountCents,detail:"Refund request is uncertain; verify in Paystack before retrying."});
-    return false;
+    return recordUnconfirmedRefund(attempt, "Refund request is uncertain; verify in Paystack before retrying.");
   }
+  let refund: PaystackRefund;
   try {
-    const refund = await paystackRequest<PaystackRefund>("/refund",{transaction:attempt.transactionId,amount:attempt.amountCents,currency:attempt.currency,merchant_note:`NOWWW cancellation ${bookingId}`});
-    return await reconcilePaystackRefund(attempt,refund);
+    refund = await paystackRequest<PaystackRefund>("/refund",{transaction:attempt.transactionId,amount:attempt.amountCents,currency:attempt.currency,merchant_note:`NOWWW cancellation ${bookingId}`});
   } catch (e) {
-    await prisma.paystackAttempt.update({where:{id:attempt.id},data:{refundStatus:"unknown"}});
-    await paymentRecord(`paystack:refund-review:${attempt.reference}`,bookingId,{type:"refund.unconfirmed",status:"NEEDS_REVIEW",amountCents:attempt.amountCents,detail:"Refund response was not confirmed. Check the provider before retrying."});
+    if (await recordUnconfirmedRefund(attempt, "Refund response was not confirmed. Check the provider before retrying.")) return true;
     throw e;
   }
+  return reconcilePaystackRefund(attempt, refund);
 }
 
 export async function handlePaystackWebhook(event: {event?:string;data?:Record<string,unknown>}) {
