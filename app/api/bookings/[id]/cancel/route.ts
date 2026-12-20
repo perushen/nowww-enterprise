@@ -1,3 +1,4 @@
+import { localFreshStop, fixturePackId } from "@/lib/freshstop-pilot";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { getStripe } from "@/lib/stripe";
@@ -59,6 +60,9 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
   if(booking.status!=="CANCELLED")await prisma.$transaction(async tx=>{
    const changed=await tx.booking.updateMany({where:{id,userId:booking.userId,status:booking.status,driverId:booking.driverId,paymentStatus:booking.paymentStatus,merchantStatus:booking.merchantStatus},data:{status:"CANCELLED",dispatchReady:false,lifecycleUpdatedAt:new Date()}});
    if(!changed.count)throw new Error("Order status changed. Refresh before cancelling.");
+   if(localFreshStop() && !storeHasStarted(booking) && !midTrip && await tx.pilotReview.findUnique({where:{bookingId:id}})) {
+    await tx.pilotStock.update({where:{productId:fixturePackId},data:{units:{increment:1}}});
+   }
    if(booking.driverId)await tx.driver.update({where:{id:booking.driverId},data:{status:"ONLINE"}});
   });
   const actorType=operator?"OPERATOR":"CUSTOMER";

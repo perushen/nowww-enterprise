@@ -1269,3 +1269,17 @@ model SafetyCaseEvent {
 
   @@index([caseId, createdAt])
 }
+
+model PilotStock {
+  productId String @id
+  units     Int
+  paused    Boolean @default(true)
+}
+
+model PilotReview {
+  id        String @id @default(uuid())
+  userId    String
+  snapshot  Json
+  expiresAt DateTime
+  bookingId String? @unique
+}
