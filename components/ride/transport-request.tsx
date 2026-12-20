@@ -30,6 +30,22 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
  const [options,setOptions]=useState<FareOption[]|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[login,setLogin]=useState(false),[approved,setApproved]=useState(false),[bookingId,setBookingId]=useState("");
  const [confirming,setConfirming]=useState(false);
+ const [expiredId,setExpiredId]=useState("");
+ const expired=!!review&&!bookingId&&expiredId===review.quote.id;
+ useEffect(()=>{
+  if(!review||bookingId)return;
+  const {expiresAt,id}=review.quote;
+  const check=()=>{
+   if(!Number.isFinite(expiresAt)||Date.now()>=expiresAt){
+    setExpiredId(id);
+    setOptions(null);
+    setApproved(false);
+   }
+  };
+  const timer=setTimeout(check,Math.max(0,expiresAt-Date.now()));
+  document.addEventListener("visibilitychange",check);
+  return()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",check);};
+ },[review,bookingId]);
  const quoteRequest=useRef<AbortController|null>(null),active=useRef(true);
  useEffect(()=>{active.current=true;return()=>{active.current=false;quoteRequest.current?.abort();};},[]);
  /**
@@ -99,7 +115,15 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
   return()=>clearTimeout(timer);
  },[service,userId,from,to]);
  async function confirm(){
-  if(!review||!approved||busy)return;setBusy(true);setConfirming(true);setError("");
+  if(!review||!approved||busy)return;
+  // A backgrounded phone can delay the expiry timer. Keep existing payment retries.
+  if(!bookingId&&(expired||!Number.isFinite(review.quote.expiresAt)||Date.now()>=review.quote.expiresAt)){
+   setExpiredId(review.quote.id);
+   setOptions(null);
+   setApproved(false);
+   return;
+  }
+  setBusy(true);setConfirming(true);setError("");
   try{
    const result=bookingId?{bookingId,paymentStatus:"UNPAID"}:await request("/api/transport/confirm",{token:review.token,confirmed:true});setBookingId(result.bookingId);
    if(result.paymentStatus==="PAID"){window.location.assign("/track/"+result.bookingId);return;}
@@ -108,7 +132,7 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
    window.location.assign(url);
   }catch(e){if(active.current)setError(e instanceof Error?e.message:"Request failed");}finally{if(active.current){setBusy(false);setConfirming(false);}}
  }
- const prices=options?.length?Object.fromEntries(options.map(o=>[o.productId,o.totalCents])):null;
+ const prices=!expired&&options?.length?Object.fromEntries(options.map(o=>[o.productId,o.totalCents])):null;
  /**
   * The tier a signed, payable quote exists for. Only ever the tier that quote
   * was actually issued against, so the confirmed fare cannot be attributed to a
@@ -117,7 +141,7 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
  const quotedId=review?review.quote.productId:null;
  const selectedName=getRideProduct(product)?.name??"this ride";
  const needsFare=service==="RIDE"&&Boolean(prices)&&quotedId!==product;
- const cta=busy?(confirming?"Opening checkout…":"Calculating route and fare…"):needsFare?"Get fare for "+selectedName:quotedId===product?"Refresh fare":"Get route & fare";
+ const cta=busy?(confirming?"Opening checkout…":"Calculating route and fare…"):expired?"Get a new fare":needsFare?"Get fare for "+selectedName:quotedId===product?"Refresh fare":"Get route & fare";
  return <AppShell reserveMobileDock={service==="RIDE"}><main id="main-content" className="container-app pb-24 transport-screen">
   <div className="page-intro transport-intro">
    <span className="eyebrow">{service==="RIDE"?"REQUEST A TRIP":"PARCEL DELIVERY"}</span>
@@ -150,13 +174,14 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
     {busy&&!confirming&&<p role="status" className="text-sm text-muted">Calculating road distance and fare.</p>}
     {needsFare&&<p className="text-xs text-muted">Every fare above is priced off your measured route. {selectedName} needs a confirmed fare of its own before you can request it.</p>}
 
-    {review&&quotedId===product&&<div className="noah-review">
+    {expired&&<p role="status">Your fare expired. Get a new fare for the same addresses and review it before confirming.</p>}
+    {!expired&&review&&quotedId===product&&<div className="noah-review">
      <h2 className="text-xl">{review.quote.testMode?"Test fare":"Confirmed fare"} {formatZar(review.quote.totalCents/100)}</h2>
      <p>{review.quote.route.distanceKm.toFixed(1)} km · Road travel estimate {Math.ceil(review.quote.route.durationMin)} min</p>
      {review.quote.fare&&<FareBreakdown fare={review.quote.fare} distanceKm={review.quote.route.distanceKm}/>}
      <p>{review.quote.availableDrivers} nearby available Admiral{review.quote.availableDrivers===1?"":"s"}. Assignment is confirmed only when an Admiral accepts.</p>
      {!review.quote.availableDrivers&&<p className="text-sm text-muted">No nearby Admiral is currently available. Refresh your quote after an Admiral goes online.</p>}
-     <p className="text-sm">Quote valid for 10 minutes. {review.quote.testMode?"Test payment mode; no real payment will be collected.":""}</p>
+     <p className="text-sm">{bookingId?"Request created.":"Quote valid for 10 minutes."} {review.quote.testMode?"Test payment mode; no real payment will be collected.":""}</p>
      <label className="noah-confirm"><input type="checkbox" disabled={busy} checked={approved} onChange={e=>setApproved(e.target.checked)}/>I approve this route and fare and want to request {service==="RIDE"?"a ride":"parcel delivery"}.</label>
      <button className="action-primary w-full" disabled={!approved||busy||!review.quote.availableDrivers} onClick={()=>void confirm()}>{busy?"Opening checkout…":bookingId?"Retry payment":"Confirm & continue to payment"}</button>
     </div>}
