@@ -1,5 +1,7 @@
 "use client";
 
+import pilot from "@/components/site/pilot-visuals.module.css";
+import { isPilotDiscoveryMerchant, NOT_IN_PILOT } from "@/lib/pilot-discovery-scope";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Flame, Package, Plus } from "lucide-react";
@@ -32,10 +34,10 @@ export function OfferingArt({ product, compact = false }: { product: ExploreProd
 export function ProductObject({ product, merchant, onAdd }: { product: ExploreProduct; merchant: ExploreMerchant; onAdd: () => void }) {
   const demo = merchant.proposalOnly === true;
   return (
-    <li className={styles.product}>
+    <li className={styles.product + " " + pilot.muted}>
       <OfferingArt product={product} compact />
       <div className={styles.productBody}>
-        <strong>{product.name}</strong>
+        <strong>{product.name}</strong><small className={pilot.note}>{isPilotDiscoveryMerchant(merchant.id) ? "Rehearsal item not yet confirmed" : NOT_IN_PILOT}</small>
         <Link href={"/merchants/" + encodeURIComponent(merchant.id)}>{merchant.businessName}</Link>
         <span className={styles.productDetail}>
           {demo ? PILOT_PROPOSAL_TAG : product.servedHot ? "Served hot" : product.aisle || "Listed by merchant"}

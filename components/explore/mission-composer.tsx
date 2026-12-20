@@ -1,4 +1,6 @@
 "use client";
+import pilot from "@/components/site/pilot-visuals.module.css";
+import { NOT_IN_PILOT } from "@/lib/pilot-discovery-scope";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { MISSIONS, type Mission } from "@/lib/explore/missions";
@@ -13,8 +15,8 @@ export function MissionComposer({ selected, onSelect, data, onPlan, disabled }: 
 }) {
   const mission = MISSIONS.find((m) => m.id === selected) ?? MISSIONS[0];
   const known = !data.loading && !data.error;
-  return <section className="mission-composer" aria-labelledby="mission-title">
-    <div className="mission-intro"><span className="eyebrow">ONE NEED. A FEW GOOD NEXT STEPS.</span><h2 id="mission-title">Make a plan of it.</h2><p>Some things need more than one store. Start with the occasion.</p></div>
+  return <section className={"mission-composer " + pilot.muted} aria-labelledby="mission-title">
+    <div className="mission-intro"><span className="eyebrow">ONE NEED. A FEW GOOD NEXT STEPS.</span><h2 id="mission-title">Make a plan of it.</h2><small className={pilot.note}>{NOT_IN_PILOT}</small><p>Some things need more than one store. Start with the occasion.</p></div>
     <div className="mission-switch" aria-label="Choose a plan">{MISSIONS.map((m) => <button type="button" key={m.id} aria-pressed={mission.id === m.id} onClick={() => onSelect(m.id)}><ExploreIcon name={m.icon} size={18} raised />{m.title}</button>)}</div>
     <div className="mission-route" aria-label={mission.title + " steps"}>
       {mission.steps.map((step, i) => {

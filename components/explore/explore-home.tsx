@@ -1,4 +1,6 @@
 "use client";
+import pilot from "@/components/site/pilot-visuals.module.css";
+import { isPilotDiscoveryCategory, NOT_IN_PILOT } from "@/lib/pilot-discovery-scope";
 import Link from "next/link";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Search, X } from "lucide-react";
@@ -47,6 +49,10 @@ import {
  * stores. Noah opens in place, knowing what the customer was doing.
  */
 
+function pilotChip(id: string) { return "need-chip" + (isPilotDiscoveryCategory(id) ? "" : " " + pilot.muted); }
+function PilotChipText({label, categoryId}: {label: string; categoryId: string}) {
+  return <span className={pilot.chipText}>{label}{!isPilotDiscoveryCategory(categoryId) && <small className={pilot.note}>{NOT_IN_PILOT}</small>}</span>;
+}
 const minuteKey = () => String(Math.floor(Date.now() / 60_000));
 const serverKey = () => "";
 const HOME_CONTEXT = "The customer is on the NOWWW Explore page.";
@@ -99,7 +105,7 @@ export function ExploreHome() {
           <div>
             <span className="eyebrow">EXPLORE</span>
             <h1>What do you need?</h1>
-            <p className="explore-intro">Food, essentials, services and somewhere to go. Start anywhere.</p>
+            <p className="explore-intro">Browse the marketplace. The proposed first rehearsal is limited to FreshStop Umkomaas.</p>
           </div>
           <PlaceLine data={data} />
         </header>
@@ -142,9 +148,9 @@ export function ExploreHome() {
                   {problem.subcategoryIds.map((id) => {
                     const sub = problemCategory.subcategories.find((s) => s.id === id);
                     return sub ? (
-                      <Link key={id} className="need-chip" href={categoryHref(problemCategory.id, id)}>
+                      <Link key={id} className={pilotChip(problemCategory.id)} href={categoryHref(problemCategory.id, id)}>
                         <ExploreIcon name={sub.icon} size={16} raised />
-                        {sub.label}
+                        <PilotChipText label={sub.label} categoryId={problemCategory.id} />
                       </Link>
                     ) : null;
                   })}
@@ -157,9 +163,9 @@ export function ExploreHome() {
                 <h2 id="named-title">Categories</h2>
                 <div className="need-rail">
                   {named.map((hit) => (
-                    <Link key={hit.categoryId + (hit.subcategoryId ?? "")} className="need-chip" href={categoryHref(hit.categoryId, hit.subcategoryId)}>
+                    <Link key={hit.categoryId + (hit.subcategoryId ?? "")} className={pilotChip(hit.categoryId)} href={categoryHref(hit.categoryId, hit.subcategoryId)}>
                       <ExploreIcon name={hit.icon} size={16} raised />
-                      {hit.label}
+                      <PilotChipText label={hit.label} categoryId={hit.categoryId} />
                     </Link>
                   ))}
                 </div>
@@ -208,7 +214,7 @@ export function ExploreHome() {
           <>
             <section aria-labelledby="for-now-title" className="moment-section">
               <div className="explore-section-title"><h2 id="for-now-title">For right now</h2><span>Chosen for the time of day</span></div>
-              <div className="moment-rail">{shortcuts.map((s) => <Link key={s.label} className="need-chip" href={categoryHref(s.categoryId, s.subcategoryId)}><ExploreIcon name={s.icon} size={18} raised />{s.label}</Link>)}</div>
+              <div className="moment-rail">{shortcuts.map((s) => <Link key={s.label} className={pilotChip(s.categoryId)} href={categoryHref(s.categoryId, s.subcategoryId)}><ExploreIcon name={s.icon} size={18} raised /><PilotChipText label={s.label} categoryId={s.categoryId} /></Link>)}</div>
             </section>
             <CategoryMap expanded={allOpen} onToggle={() => update({ categories: allOpen ? null : "all" }, true)} />
             <MissionComposer selected={params.get("mission") ?? "braai"} onSelect={(id) => update({ mission: id }, true)} data={data} disabled={noah.loading} onPlan={(mission) => ask(mission.prompt, HOME_CONTEXT + " The customer chose the " + mission.title + " plan. Treat each merchant checkout separately and confirm availability before any action.")} />
@@ -217,9 +223,9 @@ export function ExploreHome() {
               <div className="explore-section-title"><h2 id="need-title">I need…</h2></div>
               <div className="need-rail">
                 {NEEDS.map((need) => (
-                  <Link key={need.id} className="need-chip" href={categoryHref(need.categoryId, need.subcategoryId)}>
+                  <Link key={need.id} className={pilotChip(need.categoryId)} href={categoryHref(need.categoryId, need.subcategoryId)}>
                     <ExploreIcon name={need.icon} size={16} raised />
-                    {need.label}
+                    <PilotChipText label={need.label} categoryId={need.categoryId} />
                   </Link>
                 ))}
               </div>

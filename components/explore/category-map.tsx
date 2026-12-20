@@ -1,4 +1,6 @@
 "use client";
+import pilot from "@/components/site/pilot-visuals.module.css";
+import { isPilotDiscoveryCategory, NOT_IN_PILOT, PILOT_GROCERY_NOTE } from "@/lib/pilot-discovery-scope";
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { CATEGORIES } from "@/lib/explore/taxonomy";
@@ -14,8 +16,8 @@ export function CategoryMap({ expanded, onToggle }: { expanded: boolean; onToggl
   return <section aria-labelledby="category-map-title" className="category-map-section">
     <div className="explore-section-title"><h2 id="category-map-title">Your everyday. And beyond.</h2><span>{CATEGORIES.length} ways in</span></div>
     <nav id="category-map" className="category-map" aria-label="Explore categories">
-      {(expanded ? ordered : ordered.slice(0, 8)).map((c) => <Link key={c.id} href={categoryHref(c.id)} className="category-door" data-category={c.id}>
-        <span className="category-door-copy"><strong>{c.label}</strong><small>{c.blurb}</small></span>
+      {(expanded ? ordered : ordered.slice(0, 8)).map((c) => <Link key={c.id} href={categoryHref(c.id)} className={"category-door" + (isPilotDiscoveryCategory(c.id) ? "" : " " + pilot.muted)} data-category={c.id}>
+        <span className="category-door-copy"><strong>{c.label}</strong><small>{c.blurb}</small><span className={pilot.tileNote}>{isPilotDiscoveryCategory(c.id) ? PILOT_GROCERY_NOTE : NOT_IN_PILOT}</span></span>
         <span className="category-door-art"><ExploreSculptedIcon name={c.icon} categoryId={c.id} /></span>
         <ArrowUpRight className="category-door-arrow" size={14} aria-hidden />
       </Link>)}

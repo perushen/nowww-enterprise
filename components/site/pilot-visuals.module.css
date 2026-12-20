@@ -1,0 +1,26 @@
+/* Presentation only: no opacity, pointer changes or disabled semantics. */
+.muted {
+  filter: grayscale(1);
+}
+.muted:focus-visible,
+.muted :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.note {
+  color: var(--muted);
+  font-size: .76rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.chipText {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.tileNote {
+  composes: note;
+  display: block;
+  margin-top: .3rem;
+}

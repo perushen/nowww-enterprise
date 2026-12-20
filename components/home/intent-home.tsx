@@ -1,4 +1,6 @@
 "use client";
+import pilot from "@/components/site/pilot-visuals.module.css";
+import { NOT_IN_PILOT, PILOT_GROCERY_NOTE } from "@/lib/pilot-discovery-scope";
 import { PolishedIcon } from "@/components/ui/polished-icon";
 import { NoahWelcomePortrait } from "@/components/agent/noah-welcome-portrait";
 import { useRotatingSuggestion } from "@/components/agent/use-rotating-suggestion";
@@ -89,7 +91,7 @@ export function IntentHome() {
 
     <ActiveOrder />
 
-    <nav className="iris-home-shortcuts" aria-label="Quick actions"><Link prefetch={false} href="/explore"><ShoppingBag size={16} aria-hidden /> Shop</Link><Link prefetch={false} href="/ride"><Car size={16} aria-hidden /> Rides</Link><Link prefetch={false} href="/agent">Ask Noah <ArrowUpRight size={15} aria-hidden /></Link></nav>
+    <nav className="iris-home-shortcuts" aria-label="Quick actions"><Link prefetch={false} href="/explore"><ShoppingBag size={16} aria-hidden /> Shop</Link><Link prefetch={false} href="/ride" className={pilot.muted}><Car size={16} aria-hidden /><span>Rides <small className={pilot.note}>{NOT_IN_PILOT}</small></span></Link><Link prefetch={false} href="/agent">Ask Noah <ArrowUpRight size={15} aria-hidden /></Link></nav>
     <section className={"intent-layout fade-up-delay" + (working ? " is-working" : "")} aria-label="Plan with Noah">
       <div className={"intent-panel" + (working ? " is-working " + styles.homeWorkspace : "")} ref={workspace}>
         <div className="intent-panel-top">
@@ -128,7 +130,7 @@ export function IntentHome() {
       </aside>
     </section>
 
-    <section className="explore-section"><div className="section-heading"><div><span className="eyebrow">OR, GO YOUR OWN WAY</span><h2>A world of possibilities.</h2></div><Link prefetch={false} href="/explore" className="text-link">Explore the marketplace <ArrowUpRight size={16} /></Link></div><div className="discovery-grid">{categories.map(({ icon: Icon, name, detail, href, color }) => <Link prefetch={false} href={href} className={`discovery-item ${color}`} key={name}><div className="discovery-art"><PolishedIcon icon={Icon} tone={color} /><ArrowUpRight size={19} /></div><h3>{name}</h3><p>{detail}</p></Link>)}</div></section>
+    <section className="explore-section"><div className="section-heading"><div><span className="eyebrow">OR, GO YOUR OWN WAY</span><h2>A world of possibilities.</h2></div><Link prefetch={false} href="/explore" className="text-link">Explore the marketplace <ArrowUpRight size={16} /></Link></div><div className="discovery-grid">{categories.map(({ icon: Icon, name, detail, href, color }) => <Link prefetch={false} href={href} className={`discovery-item ${color} ${name === "Food & groceries" ? "" : pilot.muted}`} key={name}><div className="discovery-art"><PolishedIcon icon={Icon} tone={color} /><ArrowUpRight size={19} /></div><h3>{name}</h3><p>{detail}</p><small className={pilot.note}>{name === "Food & groceries" ? PILOT_GROCERY_NOTE : NOT_IN_PILOT}</small></Link>)}</div></section>
     <section className="how-it-works"><div><span className="eyebrow">A LITTLE HELP. A LOT MORE DAY.</span><h2>From “I need” <br />to delivered.</h2></div><ol><li><span>01</span><div><h3>Tell Noah</h3><p>Start with what you need, in your own words.</p></div></li><li><span>02</span><div><h3>Shape your plan</h3><p>Review suggestions. Adjust the details.</p></div></li><li><span>03</span><div><h3>Choose what happens next</h3><p>Check availability and continue when you&apos;re ready.</p></div></li></ol></section>
     <footer className="home-footer"><span>nowww <span className="text-muted">/ Your world, handled.</span></span><div><Link prefetch={false} href="/onboard/merchant"><Store size={15} /> Become a merchant</Link><Link prefetch={false} href="/onboard/driver" title={"An Admiral is " + GENERAL_MEANS}><Route size={15} /> Drive or deliver as an Admiral</Link><Link prefetch={false} href="/privacy">Privacy</Link></div></footer>
   </main></AppShell>;

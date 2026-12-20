@@ -1,5 +1,7 @@
 "use client";
 
+import pilot from "@/components/site/pilot-visuals.module.css";
+import { isPilotDiscoveryMerchant, NOT_IN_PILOT, PILOT_GROCERY_NOTE } from "@/lib/pilot-discovery-scope";
 import { useId, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronRight, MapPin, Plus, Store, Truck, Wrench, Info } from "lucide-react";
@@ -33,15 +35,16 @@ export function MerchantObject({ merchant, kind, reason, preview = [], onAdd, he
   const href = "/merchants/" + encodeURIComponent(merchant.id);
   const shelf = kind === "commerce" || kind === "location";
   const demo = merchant.proposalOnly === true;
+  const inScope = isPilotDiscoveryMerchant(merchant.id);
   const trueReason = reason === "Delivers to you" && merchant.deliversToYou !== true ? merchant.productCount + " items listed" : reason;
   const offerings = preview.slice(0, 6);
   const services = [...new Set(merchant.services)].filter(Boolean).slice(0, 3);
 
   return (
-    <article className={styles.merchant + (hero ? " " + styles.hero : "") + (kind === "urgent" ? " " + styles.urgent : "")} aria-labelledby={headingId} data-kind={kind}>
+    <article className={styles.merchant + (hero ? " " + styles.hero : "") + (kind === "urgent" ? " " + styles.urgent : "") + (inScope ? "" : " " + pilot.muted)} aria-labelledby={headingId} data-kind={kind}>
       <div className={styles.topline}>
         <span className={styles.reason}><KindIcon size={13} aria-hidden="true" />{trueReason}</span>
-        {demo && <span className={styles.demoBadge}>{PILOT_PROPOSAL}</span>}
+        <small className={pilot.note}>{inScope ? PILOT_GROCERY_NOTE : NOT_IN_PILOT}</small>{demo && <span className={styles.demoBadge}>{PILOT_PROPOSAL}</span>}
       </div>
       <Link href={href} className={styles.merchantHead}>
         <span className={styles.identity} onErrorCapture={() => setFailedLogo(merchant.logoUrl ?? null)}>
@@ -73,9 +76,10 @@ export function MerchantObject({ merchant, kind, reason, preview = [], onAdd, he
           <div className={styles.shelfHeading}><span>{label}</span><Link href={href}>View all <ChevronRight size={13} aria-hidden="true" /></Link></div>
           <ul className={styles.previews} aria-label={"Offerings from " + merchant.businessName}>
             {offerings.map((product) => (
-              <li className={styles.preview} key={product.id}>
+              <li className={styles.preview + " " + pilot.muted} key={product.id}>
                 <OfferingArt product={product} />
                 <strong>{product.name}</strong>
+                <small className={pilot.note}>{inScope ? "Rehearsal item not yet confirmed" : NOT_IN_PILOT}</small>
                 <div className={styles.previewBottom}>
                   <span className={styles.price}>{formatZar(product.price)}{(product.priceConfirmed === false || demo) && <small>Indicative</small>}</span>
                   {demo ? <Link className={styles.add} href={href} aria-label={"View " + product.name + " in " + merchant.businessName + " pilot proposal"}><ArrowUpRight size={18} aria-hidden="true" /></Link>
