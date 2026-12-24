@@ -302,7 +302,7 @@ export type ListItem = {
   unit?: Unit;
 };
 
-const LIST_CUE = /^(?:\s*(?:hi|hey|hello|noah)[,!.\s]*)*(?:(?:can|could) you\s+)?(?:please\s+)?(?:i need|i want|we need|get me|buy me|buy|order|grab me|pick up|my shopping list|shopping list|groceries|i'd like|i would like|add)\b[:\s-]*/;
+const LIST_CUE = /^(?:\s*(?:hi|hey|hello|noah)[,!.\s]*)*(?:(?:can|could) i\s+(?:please\s+)?(?:get|order|buy)|(?:(?:can|could) you\s+)?(?:please\s+)?(?:i need|i want|we need|get me|buy me|buy|order|grab me|pick up|my shopping list|shopping list|groceries|i'd like|i would like|add))\b[:\s-]*/;
 const FILLER = /^(?:and|also|plus|some|a few|a couple of|a pack of|a packet of|a bag of|a box of|a tin of|a can of|a bottle of|a loaf of|a tray of|a carton of|a jar of|a|an|the|of|please|x)\s+/;
 const DROP_TAIL = /\s+(?:please|thanks|thank you|asap|today|tonight|now)\.?$/;
 
@@ -323,7 +323,7 @@ export function readShoppingList(message: string): ListItem[] | null {
   const body = (cued ? raw.replace(LIST_CUE, "") : lines.join(", "));
   const parts = body
     .split(/\s*(?:,|;|\n|\band also\b|\bplus\b|\band\b|&)\s*/)
-    .map((p) => p.trim().replace(DROP_TAIL, "").replace(/[.!?]+$/, ""))
+    .map((p) => p.trim().replace(DROP_TAIL, "").replace(/[.!?]+$/, "").trim())
     .filter(Boolean);
 
   const items: ListItem[] = [];
