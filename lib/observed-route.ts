@@ -39,12 +39,17 @@ import { getErrorReason, logEvent, newRequestId } from "@/lib/observability";
 type Handler<C> = (req: Request, context: C, requestId: string) => Promise<Response> | Response;
 
 /**
- * The context is optional on the way out. Next always supplies one, but a route
- * with no dynamic segment never reads it, and the suite calls these handlers
- * directly with a request alone. Requiring it would have meant editing
- * nineteen call sites in tests to pass a value none of them use.
+ * Next's dynamic route validator requires a concrete context, not a union with
+ * undefined. Static handlers infer unknown (or do not use a context), so they
+ * remain callable with just a Request, including in direct tests.
  */
+type ContextArgs<C> = undefined extends C ? [context?: C] : [context: C];
+
 export function observed<C = unknown>(
+  route: string,
+  handler: Handler<C>,
+): (req: Request, ...args: ContextArgs<C>) => Promise<Response>;
+export function observed<C>(
   route: string,
   handler: Handler<C>,
 ): (req: Request, context?: C) => Promise<Response> {

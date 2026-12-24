@@ -116,7 +116,7 @@ export function taskStateForAnswer(state: NoahTaskState, answer: {
   needsClarification?: boolean;
   plan?: { constraintIssue?: string; stores: Array<{ vendorId: string; merchant: string; proposalOnly: boolean; items: Array<{ productId: string; quantity: number; unitCents: number }> }> };
   actions?: Array<{ type: string; title: string; pickupQuery?: string; destinationQuery?: string }>;
-  products?: Array<{ id: string; vendorId: string; merchant: string; priceCents: number }>;
+  products?: Array<{ id: string; vendorId: string; merchant: string; priceCents: number; proposalOnly?: boolean }>;
   picks?: Array<{ productId: string; quantity: number }>;
 }): NoahTaskState {
   if (state.status === "cancelled" || state.unresolvedInputs.some(item => item.key === "cancellation_target")) return state;
@@ -128,7 +128,7 @@ export function taskStateForAnswer(state: NoahTaskState, answer: {
   if (!answer.plan && answer.products?.length) {
     const product = answer.products[0];
     const picks = answer.picks?.length ? answer.picks : answer.products.map(item => ({ productId: item.id, quantity: 1 }));
-    drafts.push({ id: `cart:${product.vendorId}:${JSON.stringify(picks)}`.slice(0, 2000), kind: "cart", title: `Review ${product.merchant} options`, reviewRequired: true, status: "needs_review" });
+    drafts.push({ id: `cart:${product.vendorId}:${JSON.stringify(picks)}`.slice(0, 2000), kind: "cart", title: `Review ${product.merchant} options`, reviewRequired: true, status: answer.products.every(item => item.proposalOnly) ? "blocked" : "needs_review" });
   }
   for (const action of (answer.actions ?? []).slice(0, 8)) {
     const kind = action.type === "RIDE" ? "ride" : action.type === "DELIVERY" ? "parcel" : "handoff";

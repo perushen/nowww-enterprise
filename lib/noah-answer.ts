@@ -17,6 +17,7 @@ import { coarseNoahArea } from "@/lib/noah/privacy";
 import { noahArea } from "@/lib/noah-context";
 import { noahAppKnowledge } from "@/lib/noah/knowledge";
 import { noahReviewProse } from "@/lib/noah/review-prose";
+import { storefrontBrandName } from "@/lib/storefront-identity";
 import { getMapboxToken } from "@/lib/mapbox";
 import { hasPayments, paymentMode } from "@/lib/env";
 
@@ -87,6 +88,37 @@ async function catalogueAnswer(input: {
     const sourceCatalogue = await commerceCatalogue();
     const route = process.env.NOWWW_PILOT_MERCHANT_SCOPE === "all" ? { catalogue: sourceCatalogue, notes: [] }
       : routedCatalogue(resolvedShoppingMessage(message, history), history, sourceCatalogue, signature ? "cook" : undefined);
+    // The proposal catalogues deliberately have no selected branch. If an
+    // exact named merchant is absent, a location-qualified request may preview
+    // the same brand's proposal, never a different merchant or a nearby live
+    // branch. Keep the literal customer constraint and make the caveat explicit.
+    const requested = constraints.merchant;
+    const qualified = requested?.scope === "all" && !sourceCatalogue.some(p => sameMerchant(p.merchant, requested.name))
+      ? /^(.+?)\s+(?:in|at)\s+([\p{L}][\p{L} '.-]{0,79})$/iu.exec(requested.name)
+      : null;
+    const preview = qualified && !/\b(?:or|and|from|instead)\b/i.test(qualified[2]) ? sourceCatalogue.filter(p => p.proposalOnly &&
+      sameMerchant(p.merchant, qualified[1]) &&
+      sameMerchant(storefrontBrandName(p.vendorId, true) ?? "", qualified[1])) : [];
+    if (preview.length && requested && !signature && !route.notes.length) {
+      const note = `This is the ${preview[0].merchant} brand proposal, not confirmed stock or pricing from ${requested.name}. Ordering is not available.`;
+      const effective = { ...constraints, merchant: { ...requested, name: preview[0].merchant } };
+      const query = withoutConstraintClauses(resolvedShoppingMessage(message, history));
+      const list = readShoppingList(query);
+      // Prefer line-level evidence and do not fall through to a model or a
+      // broad grocery suggestion when some requested items are missing.
+      const base = { products: [] as CommerceProduct[], actions, agent: "Noah", bookingId: null, bookingIds: [], bookings: [], model: "catalogue-proposal", catalogueAvailable: true };
+      if (list) {
+        const plan = buildListPlan(list, preview, effective);
+        plan.constraints = constraints;
+        plan.notes = [`Requested merchant: ${requested.name}.`, note, ...plan.notes.slice(1)];
+        return { ...base, reply: (plan.constraintIssue || plan.stores.length ? planSummary(plan) : "I couldn't find those items in this brand proposal.") + " " + note, plan, needsClarification: Boolean(plan.constraintIssue) || !plan.stores.length };
+      }
+      const products = constraints.invalidBudget ? [] : keywordMatches(query, preview).filter(p =>
+        !productConstraintIssue(p, effective) &&
+        (!constraints.budget || fitsNoahBudget(p.priceCents, constraints.budget))).slice(0,6);
+      const reply = products.length ? "I found these catalogue options. " : "I couldn't find a matching item in this brand proposal. ";
+      return { ...base, reply: reply + note, products, picks: [], needsClarification: !products.length };
+    }
     const catalogue = route.catalogue;
 
     // A meal Noah knows how to plan -- "a braai for 10, halaal, with dessert",

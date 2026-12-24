@@ -91,10 +91,13 @@ test("a forged request id is not carried through", async () => {
 });
 
 test("the route context is passed through untouched", async () => {
-  const handler = observed<{ params: Promise<{ id: string }> }>("/api/x/[id]", async (_req, ctx) => {
+  const handler = observed("/api/x/[id]", async (_req: Request, ctx: { params: Promise<{ id: string }> }) => {
     const { id } = await ctx.params;
     return new Response(JSON.stringify({ id }), { status: 200 });
   });
+  // Match Next's route validator: the second argument must not allow undefined.
+  const contextRequired: undefined extends Parameters<typeof handler>[1] ? false : true = true;
+  assert.equal(contextRequired, true);
   const { response } = await capture(() =>
     Promise.resolve(handler(new Request("https://x/api/x/7"), { params: Promise.resolve({ id: "7" }) })),
   );
@@ -133,7 +136,15 @@ test("a handler that ignores the extra argument still compiles and runs", async 
   // (req, ctx) and must keep working untouched.
   const handler = observed("/api/thing", async (req: Request) => new Response(req.method, { status: 200 }));
   const { response } = await capture(() =>
-    Promise.resolve(handler(new Request("https://x/api/thing", { method: "POST" }), {})),
+    Promise.resolve(handler(new Request("https://x/api/thing", { method: "POST" }))),
   );
   assert.equal(await response.text(), "POST");
+});
+
+test("a static request-id handler permits an omitted context", async () => {
+  const handler = observed("/api/thing", async (_req: Request, _ctx: unknown, requestId: string) =>
+    new Response(requestId, { status: 200 }),
+  );
+  const { response } = await capture(() => handler(new Request("https://x/api/thing")));
+  assert.equal(await response.text(), response.headers.get("x-request-id"));
 });
