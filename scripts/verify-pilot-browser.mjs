@@ -187,7 +187,7 @@ async function rideFlow(width, theme) {
   await context.addInitScript(({ from, to }) => {
     sessionStorage.setItem("nowww-route-RIDE", JSON.stringify({ from, to, product: "go", savedAt: Date.now() }));
   }, { from: place, to: destination });
-  let slow = true, releaseQuote, quoteSettled, pendingConfirm, releaseConfirm, checkoutCalls = 0, confirmCalls = 0, product;
+  let slow = false, releaseQuote, quoteSettled, pendingConfirm, releaseConfirm, checkoutCalls = 0, confirmCalls = 0, product;
   let refreshedFare = false;
   const confirmedTokens = [], checkoutBookingIds = [];
   const quoteRelease = new Promise(resolve => { releaseQuote = resolve; });
@@ -196,10 +196,11 @@ async function rideFlow(width, theme) {
   try {
     await page.route("**/api/transport/quote", async route => {
       const body = route.request().postDataJSON(); product = body.productId;
-      if (slow) await quoteRelease;
+      const delayed = slow;
+      if (delayed) await quoteRelease;
       const quote = { kind: "transport", id: refreshedFare ? "synthetic-refreshed-quote" : "synthetic-quote", userId: "synthetic-browser-user", expiresAt: Date.now() + 600000, service: "RIDE", productId: body.productId, pickup: body.pickup, dropoff: body.dropoff, route: { distanceKm: refreshedFare ? 6 : 5, durationMin: 10, geometry: { type: "LineString", coordinates: [[place.lng, place.lat], [destination.lng, destination.lat]] } }, totalCents: refreshedFare ? 7000 : 5000, testMode: true, availableDrivers: 1 };
       try { await json(route, { quote, token: refreshedFare ? "synthetic-refreshed-token" : "synthetic-not-a-real-signed-token", options: [{ productId: "go", totalCents: 5000 }, { productId: "comfort", totalCents: refreshedFare ? 7000 : 6500 }] }); }
-      finally { quoteSettled(); }
+      finally { if (delayed) quoteSettled(); }
     });
     await page.route("**/api/transport/confirm", async route => {
       confirmCalls++;
@@ -211,10 +212,14 @@ async function rideFlow(width, theme) {
       await json(route, { bookingId: token === "synthetic-refreshed-token" ? "synthetic-refreshed-trip-request" : "synthetic-trip-request", paymentStatus: "UNPAID" });
     });
     await page.route("**/api/checkout", route => { checkoutCalls++; checkoutBookingIds.push(route.request().postDataJSON().bookingId); return json(route, { error: "Synthetic checkout unavailable; no money was collected" }, 503); });
-    await page.goto(new URL("/ride", base).href);
+    const isQuoteRequest = r => new URL(r.url()).pathname === "/api/transport/quote" && r.method() === "POST";
+    // Signed-in riders automatically receive an estimate for restored addresses.
+    // Complete the initial estimate before arming the deliberately slow request.
+    await Promise.all([page.waitForRequest(isQuoteRequest), page.goto(new URL("/ride", base).href)]);
+    await page.getByRole("heading", { name: /Test fare/ }).waitFor();
     await page.waitForFunction(() => document.querySelector('input[placeholder="Choose a pickup address"]')?.value === "Synthetic pickup location");
     // A rider edits the pickup while the device is still locating. Serve any
-    // reverse lookup locally and release the late fix before requesting a fare.
+    // reverse lookup locally and release the late fix before testing another fare.
     await page.evaluate(() => {
       navigator.geolocation.getCurrentPosition = resolve => {
         window.releasePickupFix = () => resolve({
@@ -236,20 +241,17 @@ async function rideFlow(width, theme) {
     });
     assert.equal(await pickup.inputValue(), "Manually edited pickup");
     assert.equal(await page.getByRole("button", { name: "Get route & fare", exact: true }).isDisabled(), true);
-    await page.reload();
-    await Promise.all([
-      page.waitForRequest(r => new URL(r.url()).pathname === "/api/transport/quote"),
-      page.getByRole("button", { name: "Get route & fare", exact: true }).click(),
-    ]);
+    slow = true;
+    await Promise.all([page.waitForRequest(isQuoteRequest), page.reload()]);
     // A route edit while the provider is slow invalidates both signed review
     // and comparison prices. The old response cannot reintroduce either.
     await page.getByRole("combobox", { name: "Destination", exact: true }).fill("Synthetic changed destination");
-    releaseQuote(); slow = false;
+    slow = false; releaseQuote();
     await quoteFinished;
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await page.getByRole("heading", { name: /Test fare/ }).count(), 0);
-    await page.reload();
-    await page.getByRole("button", { name: "Get route & fare", exact: true }).click();
+    assert.equal(await page.locator(".ride-option-fare").count(), 0, "A stale route must not restore comparison prices");
+    await Promise.all([page.waitForRequest(isQuoteRequest), page.reload()]);
     await page.getByRole("heading", { name: /Test fare/ }).waitFor();
     const confirm = page.getByRole("button", { name: "Confirm & continue to payment", exact: true });
     assert.equal(await confirm.isDisabled(), true);
