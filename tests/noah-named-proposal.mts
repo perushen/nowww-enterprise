@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { NoahAnswer } from "../lib/noah-answer";
 
 Object.assign(process.env, { NODE_ENV: "test", NOWWW_ALLOW_EXTERNAL_AI: "false", NOAH_PUBLIC_RESEARCH_ENABLED: "false", NOWWW_PILOT_MERCHANT_SCOPE: "pilot" });
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -18,7 +19,7 @@ const { POST } = await import("../app/api/agent/order/route");
 const ask = async (message: string) => {
   const response = await POST(new Request("https://nowww.invalid/api/agent/order", { method: "POST", body: JSON.stringify({ message }) }));
   assert.equal(response.status, 200);
-  const answer = await response.json();
+  const answer: NoahAnswer = await response.json();
   assert.equal(answer.bookingId, null);
   assert.deepEqual(answer.actions, []);
   return answer;
@@ -26,17 +27,20 @@ const ask = async (message: string) => {
 
 test("named branch question previews only real matching proposal rows with no branch or order claim", async () => {
   const answer = await ask("Can I order milk and bread from FreshStop in Umkomaas?");
+  assert.ok(answer.constraints.merchant);
+  assert.ok(answer.plan);
   assert.equal(answer.constraints.merchant.name, "FreshStop in Umkomaas");
-  assert.deepEqual(answer.plan.stores.flatMap((s: any) => s.items.map((i: any) => i.productId)).sort(), ["bread", "milk"]);
+  assert.deepEqual(answer.plan.stores.flatMap(s => s.items.map(i => i.productId)).sort(), ["bread", "milk"]);
   assert.ok(answer.plan.stores[0].proposalOnly);
-  assert.ok(answer.taskState.draftActions.every((a: any) => a.status === "blocked"));
-  assert.ok(answer.plan.stores[0].items.every((i: any) => i.indicative));
+  assert.ok(answer.taskState.draftActions.every(a => a.status === "blocked"));
+  assert.ok(answer.plan.stores[0].items.every(i => i.indicative));
   assert.match(answer.reply, /not confirmed stock or pricing from FreshStop in Umkomaas/);
   assert.match(answer.reply, /Ordering is not available/);
 });
 
 test("missing named-merchant item cannot be substituted with another merchant", async () => {
   const answer = await ask("Could I get milk and eggs from FreshStop in Umkomaas?");
+  assert.ok(answer.plan);
   assert.equal(answer.plan.stores[0].items[0].productId, "milk");
   assert.equal(answer.plan.missing[0].item, "Eggs");
   assert.match(answer.reply, /Ordering is not available/);
@@ -44,9 +48,9 @@ test("missing named-merchant item cannot be substituted with another merchant", 
 
 test("single product and unrelated names cannot imply a branch is eligible", async () => {
   const single = await ask("Can I order milk from FreshStop in Umkomaas?");
-  assert.deepEqual(single.products.map((p: any) => p.id), ["milk"]);
+  assert.deepEqual(single.products.map(p => p.id), ["milk"]);
   assert.match(single.reply, /Ordering is not available/);
-  assert.ok(single.taskState.draftActions.every((a: any) => a.status === "blocked"));
+  assert.ok(single.taskState.draftActions.every(a => a.status === "blocked"));
   for (const name of ["New Store in Umkomaas", "FreshStop Express in Umkomaas", "FreshStop in Umkomaas or Checkers"]) {
     const unknown = await ask(`Can I order milk and bread from ${name}?`);
     assert.deepEqual(unknown.products, []);
@@ -60,7 +64,8 @@ test("an exact named live branch wins over the brand proposal, even when items a
   rows = [...rows, product("exact-milk", "Synthetic milk", "exact", "FreshStop in Umkomaas", false)];
   try {
     const answer = await ask("Can I order milk and bread from FreshStop in Umkomaas?");
-    assert.deepEqual(answer.plan.stores.flatMap((s: any) => s.items.map((i: any) => i.productId)), ["exact-milk"]);
+    assert.ok(answer.plan);
+    assert.deepEqual(answer.plan.stores.flatMap(s => s.items.map(i => i.productId)), ["exact-milk"]);
     assert.equal(answer.plan.missing[0].item, "Bread");
     assert.doesNotMatch(answer.reply, /brand proposal/);
   } finally { rows = rows.filter(p => p.id !== "exact-milk"); process.env.NOWWW_PILOT_MERCHANT_SCOPE = "pilot"; }
