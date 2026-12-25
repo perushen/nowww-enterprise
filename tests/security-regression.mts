@@ -18,6 +18,7 @@ const booking = { id: 'booking', userId: 'owner', status: 'ASSIGNED', paymentSta
   total: 249.99, currency: 'zar', otpCode: '1234', otpVerified: false, stripeSessionId: 'session',
   driver: { id: 'general', userId: 'driver', currentLat: -29.7, currentLng: 31.1, user: { name: 'General' } } };
 const fake = {
+  paymentEvent:{findFirst:async()=>null,findMany:async()=>[]},
   user: {
     findUnique: async ({ where }: { where: { id?: string } }) => { reads++; return users[where.id || ''] || null; },
     create: async () => { writes++; throw new Error('Unexpected account write'); },
@@ -107,17 +108,17 @@ test('completed checkout with unpaid async payment never settles', async () => {
   assert.equal(writes, 0);
 });
 test('provider settlement rejects incorrect amount, currency, owner or session', async () => {
-  const session = { id: 'session', payment_status: 'paid', amount_total: 24999, currency: 'zar',
+  const session = { id: 'session', payment_status: 'paid', amount_total: 24999, currency: 'zar',livemode:true,
     metadata: { bookingId: 'booking', userId: 'owner' } };
   assert.equal((await payments.validatePaidSession(session as never, 'booking')).id, 'booking');
-  for (const patch of [{ amount_total: 1 }, { currency: 'usd' }, { id: 'different' },
+  for (const patch of [{livemode:undefined},{ amount_total: 1 }, { currency: 'usd' }, { id: 'different' },
     { metadata: { bookingId: 'booking', userId: 'other' } }]) {
     await assert.rejects(payments.validatePaidSession({ ...session, ...patch } as never, 'booking'));
   }
 });
 test('late paid events never resurrect refunded bookings', async () => {
   booking.paymentStatus = 'REFUNDED';
-  await payments.markBookingPaid({ bookingId: 'booking', mode: 'webhook' });
+  await payments.markBookingPaid({ bookingId: 'booking', mode: 'webhook',verifiedPaymentMode:'live' });
   assert.equal(writes, 0);
   booking.paymentStatus = 'UNPAID';
 });

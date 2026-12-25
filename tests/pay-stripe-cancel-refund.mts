@@ -1,3 +1,4 @@
+import {syntheticReservedRewardRows} from "./support/synthetic-reward-reservation";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -19,7 +20,7 @@ import test from "node:test";
  * Isolated: no database, no provider.
  */
 Object.assign(process.env, {
-  NODE_ENV: "test", ENTERPRISE_DEMO: "true", STRIPE_SECRET_KEY: "sk_test_isolated",
+  NODE_ENV: "test", ENTERPRISE_DEMO: "true", STRIPE_SECRET_KEY: "sk_live_isolated",
   PAYMENT_PROVIDER: "stripe", NEXT_PUBLIC_APP_URL: "https://nowww.co.za",
 });
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -74,9 +75,11 @@ function matches(row: Row, where: Row): boolean {
 }
 
 const db = {
+  rewardEntry:{findMany:async({where}:{where:Row})=>syntheticReservedRewardRows(where,String(booking.userId),String(booking.id),5000)},
   booking: {
-    findUnique: async () => {
+    findUnique: async (args?:{select?:Row}) => {
       const copy = structuredClone(booking);
+      if(args?.select?.paymentEvents)Object.assign(copy,{paymentEvents:[...paymentEvents.values()].filter(row=>row.bookingId===booking.id)});
       const hook = afterFirstRead;
       afterFirstRead = null;
       hook?.();
@@ -94,6 +97,7 @@ const db = {
     findFirst: async () => null,
   },
   paymentEvent: {
+    findFirst:async({where}:{where:Row})=>[...paymentEvents.values()].find(e=>matches(e,where))??null,
     create: async ({ data }: { data: Row }) => {
       const key = String(data.providerEventId);
       if (paymentEvents.has(key)) throw Object.assign(new Error("duplicate"), { code: "P2002" });
@@ -124,9 +128,9 @@ Object.assign(globalThis, {
           trail.push("provider:session.create");
           duringCreate?.();
           return {
-            id: "cs_new", url: "https://checkout.stripe.com/c/pay/cs_new", status: "open", payment_status: "unpaid",
+            id: "cs_live_new", url: "https://checkout.stripe.com/c/pay/cs_live_new", status: "open", payment_status: "unpaid",
             amount_total: params.line_items[0].price_data.unit_amount, currency: params.line_items[0].price_data.currency,
-            metadata: params.metadata, livemode: false,
+            metadata: params.metadata, livemode: true,
           };
         },
         retrieve: async () => { throw new Error("not expected"); },
@@ -147,14 +151,14 @@ Object.assign(globalThis, {
 const payments = await import("../lib/payments");
 
 const paidSession = () => ({
-  id: "cs_new", status: "complete", payment_status: "paid", amount_total: 25_000, currency: "zar",
-  payment_intent: "pi_paid", metadata: { bookingId: "booking", userId: "customer" }, livemode: false,
+  id: "cs_live_new", status: "complete", payment_status: "paid", amount_total: 25_000, currency: "zar",
+  payment_intent: "pi_paid", metadata: { bookingId: "booking", userId: "customer" }, livemode: true,
 });
 const completed = (id: string) => ({ id, type: "checkout.session.completed", data: { object: paidSession() } }) as never;
 
 test("a session paid after the order was cancelled is refunded exactly once", async () => {
   reset();
-  Object.assign(booking, { status: "CANCELLED", paymentStatus: "PENDING", paymentProvider: "stripe", stripeSessionId: "cs_new" });
+  Object.assign(booking, { status: "CANCELLED", paymentStatus: "PENDING", paymentProvider: "stripe", stripeSessionId: "cs_live_new" });
 
   const outcome = await payments.receiveStripeEvent(completed("evt_1"));
   assert.equal(outcome.status, "PROCESSED");
@@ -173,7 +177,7 @@ test("a session paid after the order was cancelled is refunded exactly once", as
   // arriving afterwards ask for nothing more.
   await payments.receiveStripeEvent(completed("evt_1"));
   await payments.receiveStripeEvent(completed("evt_2"));
-  await payments.markBookingPaid({ bookingId: "booking", stripeSessionId: "cs_new", stripePaymentIntentId: "pi_paid", mode: "stripe" });
+  await payments.markBookingPaid({ bookingId: "booking", stripeSessionId: "cs_live_new", stripePaymentIntentId: "pi_paid", mode: "stripe",verifiedPaymentMode:"live" });
   assert.equal(refundCalls.length, 1);
   assert.equal(events.filter((e) => e.event === "REFUND_REQUESTED").length, 1);
 });
@@ -181,7 +185,7 @@ test("a session paid after the order was cancelled is refunded exactly once", as
 test("if the provider refuses the refund, the request is left where the sweep retries it", async () => {
   reset();
   refundOutcome = "throw";
-  Object.assign(booking, { status: "CANCELLED", paymentStatus: "PENDING", paymentProvider: "stripe", stripeSessionId: "cs_new" });
+  Object.assign(booking, { status: "CANCELLED", paymentStatus: "PENDING", paymentProvider: "stripe", stripeSessionId: "cs_live_new" });
 
   await payments.receiveStripeEvent(completed("evt_3"));
   assert.equal(refundCalls.length, 1);
@@ -196,7 +200,7 @@ test("if the provider refuses the refund, the request is left where the sweep re
 
 test("a live order paid normally asks for no refund", async () => {
   reset();
-  Object.assign(booking, { paymentStatus: "PENDING", paymentProvider: "stripe", stripeSessionId: "cs_new" });
+  Object.assign(booking, { paymentStatus: "PENDING", paymentProvider: "stripe", stripeSessionId: "cs_live_new" });
   await payments.receiveStripeEvent(completed("evt_4"));
   assert.equal(booking.paymentStatus, "PAID");
   assert.equal(refundCalls.length, 0);
@@ -207,7 +211,7 @@ test("a cancellation during session creation expires the session and the checkou
   duringCreate = () => { booking.status = "CANCELLED"; };
 
   await assert.rejects(payments.createStripeCheckout("booking"), /changed while checkout was opening/);
-  assert.deepEqual(expired, ["cs_new"], "the session nobody should pay is expired");
+  assert.deepEqual(expired, ["cs_live_new"], "the session nobody should pay is expired");
   assert.equal(booking.stripeSessionId, null, "the session is not saved onto the cancelled order");
 });
 
@@ -215,8 +219,8 @@ test("a checkout nothing interrupted is saved and nothing is expired", async () 
   reset();
   const { session, reused } = await payments.createStripeCheckout("booking");
   assert.equal(reused, false);
-  assert.equal(session.id, "cs_new");
-  assert.equal(booking.stripeSessionId, "cs_new");
+  assert.equal(session.id, "cs_live_new");
+  assert.equal(booking.stripeSessionId, "cs_live_new");
   assert.deepEqual(expired, []);
 });
 
@@ -238,5 +242,5 @@ test("credit applied while checkout is opening fails the claim instead of overch
 test("checkout answers an order that changed underneath it with 409, not a provider outage", async () => {
   const { readFileSync } = await import("node:fs");
   const route = readFileSync(new URL("../app/api/checkout/route.ts", import.meta.url), "utf8");
-  assert.match(route, /\^Order changed\|changed while checkout was opening\/\.test\(message\)\s*\?\s*409/);
+  assert.match(route, /\^Order changed\|[^/]*changed while checkout was opening\/\.test\(message\)\s*\?\s*409/);
 });

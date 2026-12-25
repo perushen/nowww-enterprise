@@ -103,6 +103,7 @@ const notificationCalls: Row[] = [];
 const PII_ERROR = `Invalid \`prisma.product.findMany()\` invocation: { where: { name: "${CUSTOMER_PHONE}", note: "thandi@example.test" } } Can't reach database server at db.internal:5432`;
 
 const specific: Record<string, Row> = {
+  paymentEvent:{findMany:async()=>[]},
   user: { findUnique: async ({ where }: { where: Row }) => users[where.id as string] ?? null },
   booking: {
     findUnique: async ({ where, select, include }: { where: Row; select?: Row; include?: Row }) => {

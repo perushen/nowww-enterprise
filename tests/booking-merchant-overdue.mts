@@ -26,6 +26,7 @@ let booking: Row = { ...base };
 Object.assign(globalThis, {
   prisma: {
     user: { findUnique: async ({ where }: { where: Row }) => (where.id === "customer" ? { id: "customer", email: "c@test.invalid", name: "C", role: "USER", supabaseId: null } : null) },
+    paymentEvent:{findMany:async()=>[]},
     booking: { findUnique: async () => ({ ...booking, user: { name: "C", email: "c@test.invalid", phone: null }, driver: null }) },
   },
 });

@@ -131,7 +131,9 @@ SMOKE_BASE_URL=https://nowww.co.za NOWWW_PILOT_LIVE_PAYMENTS=true NOWWW_PILOT_WH
 
 For a website-only canary, omit `NOWWW_PILOT_WHATSAPP`. Passing reports
 `CHECKS_PASSED_UAT_REQUIRED`, not launch approval. `pilot:ready` is a different,
-fixture-writing rehearsal and must never be pointed at production.
+fixture-writing rehearsal and must never be pointed at production. Its verdict
+is FIXTURE_BLOCKED, FIXTURE_INCOMPLETE, or FIXTURE_CHECKS_PASSED_UAT_REQUIRED;
+none authorises trading. Missing/skipped required observations cannot pass.
 
 ### 5. A named operator
 
@@ -166,7 +168,10 @@ the rule that a merchant may only upload into their own folder. It needs the
    > it outstanding, it did not arrive — retry rather than proceed.
 3. Operator reviews at `/admin/approvals` and approves.
 4. **Products go in.** `/merchant` → add products one at a time, or load a
-   whole catalogue from a spreadsheet: the page offers a CSV template and an
+   whole catalogue from a spreadsheet. In the CSV, use explicit decimal prices
+   (20.50, quoted "R 20,50", or quoted "1 299,00") and yes/no availability.
+   Ambiguous separators, duplicate supported headers, malformed quotes and
+   unknown availability values are rejected instead of guessed. The page offers a CSV template and an
    import (`/api/vendors/products/import`). Each product can carry a
    description and an aisle from the shared list, which is how the storefront
    groups it; without an aisle it lands under "Other". The import is all-or-nothing — a

@@ -19,6 +19,8 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const identity = await resolveIdentity(req);
   if (!identity) return jsonError("Unauthorized", 401);
+  const expectedOwner=req.headers.get("x-nowww-user-id");
+  if(expectedOwner&&expectedOwner!==identity.userId)return jsonError("Account changed. Refresh rewards.",409);
 
   // A null body used to reach `body.code` outside the try below and become a
   // 500. `readJsonObject` refuses it as a 400, and `only` refuses a field this
@@ -45,10 +47,12 @@ export async function POST(req: Request) {
     const outcome = await claimReferral({ refereeId: identity.userId, code });
     if (!outcome.ok) return jsonError(outcome.reason, outcome.status);
 
-    return jsonCreated({
+    const response=jsonCreated({
+      scope:"self",ownerId:identity.userId,authSubject:identity.supabaseId,
       referral: { id: outcome.referralId, status: outcome.status },
-      notice: `Recorded. Credit arrives after your first completed order, plus ${config.referralHoldDays} days.`,
+      notice: `Recorded. Referral credit requires a verified first completed order and at least ${config.referralHoldDays} days of review.`,
     });
+    response.headers.set("Cache-Control","private, no-store");return response;
   } catch (err) {
     return jsonError(getErrorMessage(err, "Could not record that referral"), 500);
   }

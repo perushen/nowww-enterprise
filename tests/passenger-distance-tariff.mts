@@ -9,7 +9,7 @@ Object.assign(process.env, {
   NOAH_QUOTE_SECRET: "local-fixture-only-".repeat(3),
 });
 let downstreamCalls = 0;
-const existingBooking = { id: "trip_legacy-existing", userId: "rider", status: "PENDING", paymentStatus: "UNPAID" };
+const existingBooking:Record<string,unknown> = { id: "trip_legacy-existing", userId: "rider", status: "PENDING", paymentStatus: "UNPAID" };
 Object.assign(globalThis, { prisma: {
   driver: { findMany: async () => { downstreamCalls++; return []; } },
   booking: { findUnique: async ({where}:{where:{id:string}}) => where.id === existingBooking.id ? existingBooking : null },
@@ -83,6 +83,7 @@ test("retired and unknown products cannot quote or create new rides; existing bo
       type: "LineString" as const, coordinates: [[30.8,-30.2],[30.83,-30.23]] as [number,number][],
     } },
   };
+  Object.assign(existingBooking,{type:"RIDE",totalCents:legacy.totalCents,total:legacy.totalCents/100,currency:"zar",vendorId:null,fulfillment:"delivery",pickup,dropoff,aiAgentLog:{source:"transport",productId:"black",fare:null,route:legacy.route,totalCents:legacy.totalCents,transportCents:legacy.totalCents,testMode:true}});
   const existing = verifyTransport(signTransport({...legacy,id:"legacy-existing"}),"rider");
   const newRequest = verifyTransport(signTransport({...legacy,id:"legacy-new"}),"rider");
   assert.equal(await confirmTransport(existing), existingBooking);

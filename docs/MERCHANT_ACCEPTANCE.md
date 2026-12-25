@@ -29,8 +29,12 @@ illustration never counts as a merchant upload.
 Authenticated checks cover the actual pickup pin and door-verification flag,
 application/proposal state, latest required upload records and operator link
 receipts, available confirmed prices, the complete public shelf matching the
-merchant dashboard, at least one nonempty uploaded photo served from the
-configured bucket, and operator/storage role alignment. An incomplete public
+merchant dashboard, at least one complete, size-bounded JPEG, PNG or WebP container served from the
+configured bucket under the current authenticated merchant and product path,
+with its declared MIME, extension and container structure agreeing, and
+operator/storage role alignment. This does not decode the image or prove that
+it depicts the correct product: the real device upload and visual storefront
+check remain mandatory. An incomplete public
 shelf (including the endpoint's 300-product cap) fails closed. Passing returns
 `CHECKS_PASSED_UAT_REQUIRED`; it cannot establish physical activity or prove
 an uploaded document is genuine. Opening a document is deliberately left to

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { syntheticLivePayment } from "./support/verified-live-payment";
 
 // Isolated: no database. Proves that a wave of offers has a deadline, that a
 // live wave makes the job exclusive to the drivers holding an offer, that a
@@ -28,7 +29,7 @@ const km = 0.009;
 
 function reset() {
   booking = {
-    id: "order", userId: "customer", type: "GROCERY", status: "PENDING",
+    ...syntheticLivePayment("order",12000,"PENDING"),userId: "customer", type: "GROCERY",
     paymentStatus: "PAID", dispatchReady: true, driverId: null,
     fulfillment: "delivery", pickup, aiAgentLog: null,
     dispatchWave: 0, dispatchOpenedAt: null, total: 120, totalCents: 12000,
@@ -255,4 +256,10 @@ test("an expired offer cannot be declined as if it were still live", async () =>
   await dispatch.openWave("order");
   assert.equal(await dispatch.rejectOffer("order", "near", new Date(Date.now() + 60_000)), 0);
   assert.equal(events.filter(e => e.event === "DRIVER_RELEASED").length, 0);
+});
+
+test("a historical paid state with missing provenance never opens a driver wave",async()=>{
+ reset();booking.paymentEvents=[];
+ const outcome=await dispatch.openWave("order");
+ assert.equal(outcome.offered,0);assert.match(outcome.reason??"",/reconciliation/);assert.equal(offers.length,0);assert.equal(notifications.length,0);
 });

@@ -1,3 +1,4 @@
+import { knownTestPayment,isTestPaymentStatus } from "@/lib/test-payment";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent } from "@/lib/booking-events";
 import { rewardsConfig } from "@/lib/rewards/config";
@@ -58,8 +59,8 @@ export async function applyCreditToBooking(input: {
   const config = rewardsConfig();
   if (!config.enabled) return { ok: false, reason: "Rewards are not running.", status: 409 };
 
-  const requested = Math.floor(input.requestedCents);
-  if (!Number.isFinite(requested) || requested <= 0) {
+  const requested=input.requestedCents;
+  if (!Number.isSafeInteger(requested) || requested <= 0) {
     return { ok: false, reason: "Choose how much credit to use.", status: 400 };
   }
 
@@ -68,7 +69,7 @@ export async function applyCreditToBooking(input: {
     select: {
       id: true, userId: true, status: true, paymentStatus: true, total: true,
       totalCents: true, creditAppliedCents: true, vendorId: true,
-      stripeSessionId: true, paymentProvider: true,
+      stripeSessionId: true, paymentProvider: true, aiAgentLog:true,
       vendor: { select: { proposalOnly: true, businessName: true } },
     },
   });
@@ -76,6 +77,7 @@ export async function applyCreditToBooking(input: {
   if (!booking || booking.userId !== input.userId) {
     return { ok: false, reason: "Order not found", status: 404 };
   }
+  if(knownTestPayment(booking))return {ok:false,reason:"Reward credit is not available for test payments.",status:409};
   if (["CANCELLED", "COMPLETED"].includes(booking.status) || booking.paymentStatus === "REFUNDED") {
     return { ok: false, reason: "This order is closed.", status: 409 };
   }
@@ -140,7 +142,7 @@ export async function applyCreditToBooking(input: {
           userId: input.userId,
           paymentStatus: { in: ["UNPAID", "FAILED"] },
           creditAppliedCents: 0,
-          stripeSessionId: null,
+          stripeSessionId:null,paymentProvider:null,status:booking.status,totalCents:booking.totalCents,total:booking.total,
         },
         data: { creditAppliedCents: amountCents },
       });
@@ -168,10 +170,11 @@ export async function removeCreditFromBooking(input: { bookingId: string; userId
     where: { id: input.bookingId },
     select: {
       id: true, userId: true, paymentStatus: true, status: true, total: true,
-      totalCents: true, creditAppliedCents: true, stripeSessionId: true, paymentProvider: true,
+      totalCents: true, creditAppliedCents: true, stripeSessionId: true, paymentProvider: true, aiAgentLog:true,
     },
   });
   if (!booking || booking.userId !== input.userId) return { ok: false, reason: "Order not found", status: 404 };
+  if(isTestPaymentStatus(booking.paymentStatus))return {ok:false,reason:"Reward credit is not available for test payments.",status:409};
   if (booking.paymentStatus === "PAID") return { ok: false, reason: "This order is already paid.", status: 409 };
   /**
    * Refused once a provider session exists, for the same reason applying is.
@@ -206,7 +209,8 @@ export async function removeCreditFromBooking(input: { bookingId: string; userId
    */
   const cleared = await prisma.$transaction(async (tx) => {
     const updated = await tx.booking.updateMany({
-      where: { id: booking.id, userId: input.userId, paymentStatus: { in: ["UNPAID", "FAILED"] } },
+      where:{id:booking.id,userId:input.userId,paymentStatus:{in:["UNPAID","FAILED"]},status:booking.status,
+        stripeSessionId:null,paymentProvider:null,creditAppliedCents:booking.creditAppliedCents},
       data: { creditAppliedCents: 0 },
     });
     if (!updated.count) return false;

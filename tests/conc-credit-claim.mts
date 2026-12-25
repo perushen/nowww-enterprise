@@ -55,7 +55,8 @@ function reset() {
     }],
     entries: [{
       id: "lot1", userId: "customer", amountCents: 10_000, kind: "OPERATOR_GRANT", status: "POSTED",
-      lotId: null, reference: "grant-1", expiresAt: null, createdAt: new Date(), bookingId: null,
+      lotId:null,currency:"zar",reference:"grant-1",expiresAt:null,createdAt:new Date(),bookingId:null,referralId:null,
+      detail:{awardProof:{version:"reward-award-v1",source:"OPERATOR_AUTHORIZED",actor:"fixture@example.invalid",userId:"customer",amountCents:10000,kind:"OPERATOR_GRANT",reference:"grant-1",bookingId:null}},
     }],
     events: [],
   };

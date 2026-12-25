@@ -189,6 +189,7 @@ export function NoahAnswer({ proposal, turn, noah, latest }: { proposal: NoahPro
       {quote ? (
         <>
           <Text style={[styles.cardLabel, styles.quoteLabel]}>{quote.merchant} · collection</Text>
+          {quote.testMode?<Text style={styles.result}>Test quote · no real payment</Text>:null}
           {quote.items.map((item, i) => <Text key={i} style={styles.result}>{item.quantity} × {item.name} · R {((item.quantity * item.unitCents) / 100).toFixed(2)}</Text>)}
           {quote.deliveryCents ? <Text style={styles.result}>Delivery: R {(quote.deliveryCents / 100).toFixed(2)}</Text> : null}
           <Text style={styles.total}>R {(quote.totalCents / 100).toFixed(2)}</Text>

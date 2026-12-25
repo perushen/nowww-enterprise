@@ -18,14 +18,14 @@ const bundle = await build({
   plugins: [{ name: "synthetic-mutation-boundaries", setup(builder) {
     builder.onResolve({ filter: /^\.\/(session|api-base)$/ }, args => ({ path: args.path, namespace: "synthetic" }));
     builder.onLoad({ filter: /.*/, namespace: "synthetic" }, args => ({ loader: "js", contents:
-      args.path === "./session" ? "export const accessToken = () => fixture.token();"
+      args.path === "./session" ? "export const accessToken = () => fixture.token(); export const supabase=null; export const currentSession=async()=>({user:{id:'synthetic-owner'},access_token:await fixture.token()});"
         : "export const API_BASE = 'https://synthetic.invalid';",
     }));
   } }],
 });
 
 type Service = {
-  confirmRide: (token: string, signal: AbortSignal) => Promise<unknown>;
+  confirmRide: (token: string,quoteId:string,subject:string, signal: AbortSignal) => Promise<unknown>;
   acknowledgeOrder: (id: string, action: "prepare", signal: AbortSignal) => Promise<unknown>;
   renewCode: (id: string, stage: "pickup", signal: AbortSignal) => Promise<unknown>;
   confirmPrices: (items: { id: string; price: number }[], signal: AbortSignal) => Promise<unknown>;
@@ -49,7 +49,7 @@ const mutations: Array<{
   call: (client: Service, signal: AbortSignal) => Promise<unknown>;
 }> = [
   { name: "ride confirmation", path: "/api/transport/confirm", body: { token: "synthetic-quote", confirmed: true },
-    call: (client, signal) => client.confirmRide("synthetic-quote", signal) },
+    call: (client, signal) => client.confirmRide("synthetic-quote","q1","synthetic-owner",signal) },
   { name: "General pickup", path: "/api/drivers/jobs", body: { bookingId: "synthetic-job", action: "start", otp: "123456" },
     call: (client, signal) => client.driverApi.act("synthetic-job", "start", "123456", signal) },
   { name: "merchant preparing", path: "/api/vendors/orders/ack", body: { bookingId: "synthetic-job", action: "prepare" },
@@ -107,12 +107,13 @@ for (const mutation of mutations) {
       requests++;
       assert.equal(new URL(url).pathname, mutation.path);
       assert.equal(init.method ?? "GET", mutation.method ?? "POST");
-      assert.equal((init.headers as Record<string, string>).Authorization, "Bearer synthetic-token");
+      assert.equal(new Headers(init.headers).get("authorization"), "Bearer synthetic-token");
       assert.deepEqual(init.body === undefined ? undefined : JSON.parse(String(init.body)), mutation.body);
       assert.equal(init.signal!.aborted, false);
+      if(mutation.path==="/api/transport/confirm")return {status:200,ok:true,url,redirected:false,headers:new Headers({"content-type":"application/json"}),json:async()=>({bookingId:"trip_q1",paymentStatus:"UNPAID"})} as Response;
       return new Response('{"ok":true}', { status: 200 });
     });
-    assert.deepEqual(await mutation.call(client, new AbortController().signal), { ok: true });
+    assert.deepEqual(await mutation.call(client, new AbortController().signal), mutation.path==="/api/transport/confirm"?{bookingId:"trip_q1",paymentStatus:"UNPAID"}:{ ok: true });
     assert.equal(requests, 1);
   });
 }

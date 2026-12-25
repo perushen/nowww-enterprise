@@ -9,7 +9,7 @@ import { isActiveRideProductId, RIDE_PRODUCTS } from "@/lib/ride/products";
 import { haversineKm } from "@/lib/ride/geo";
 import { signQuote, verifyQuote } from "@/lib/agent-commerce";
 import { generateOtp } from "@/lib/otp";
-import { recordBookingEvent } from "@/lib/booking-events";
+import { requireReviewedBooking,uniqueConfirmationConflict } from "@/lib/reviewed-confirmation";
 import { ValidationError } from "@/lib/validate";
 export type Place = { address: string; lat: number; lng: number };
 export type RoadRoute = { distanceKm: number; durationMin: number; geometry: { type: "LineString"; coordinates: [number,number][] } };
@@ -108,24 +108,41 @@ export function fareOptions(distanceKm: number, service: "RIDE" | "DELIVERY"): F
   return options;
 }
 
+export class TransportConfirmationRejected extends Error {}
 export const signTransport=(quote:TransportQuote)=>signQuote(quote as never);
 export function verifyTransport(token:unknown,userId:string) {
   const quote=verifyQuote(token,userId) as unknown as TransportQuote;
-  if (quote.kind!=="transport"||!["RIDE","DELIVERY"].includes(quote.service)||!validPlace(quote.pickup)||!validPlace(quote.dropoff)) throw new Error("Invalid transport quote");
+  if (quote.kind!=="transport"||!["RIDE","DELIVERY"].includes(quote.service)||!validPlace(quote.pickup)||!validPlace(quote.dropoff)) throw new TransportConfirmationRejected("Invalid transport quote");
   return quote;
 }
 export async function confirmTransport(quote:TransportQuote) {
-  if (quote.testMode!==testTransportMode()) throw new Error("Payment mode changed. Request a new quote.");
   const id="trip_"+quote.id;
+  const log={source:"transport",productId:quote.productId,fare:quote.fare||null,route:quote.route,totalCents:quote.totalCents,transportCents:quote.totalCents,testMode:quote.testMode};
+  const binding={id,userId:quote.userId,type:quote.service,totalCents:quote.totalCents,vendorId:null,fulfillment:"delivery",pickup:quote.pickup,dropoff:quote.dropoff,log,legacyTransportQuoteId:quote.id};
   const existing=await prisma.booking.findUnique({where:{id}});
-  if(existing){if(existing.userId!==quote.userId||["CANCELLED","COMPLETED"].includes(existing.status))throw new Error("Order closed");return existing;}
-  if (quote.service==="RIDE"&&!isActiveRideProductId(quote.productId)) throw new ValidationError("That ride category is no longer available. Get a new fare for nowww Go, Comfort or XL.");
-  if (!(await nearbyDrivers(quote.pickup,quote.service==="RIDE"?quote.productId:undefined)).length) throw new Error("No nearby Admiral is available. No request has been created.");
-  const created=await prisma.booking.upsert({where:{id},update:{},create:{
-    id,userId:quote.userId,type:quote.service,total:quote.totalCents/100,totalCents:quote.totalCents,currency:"zar",pickup:quote.pickup,dropoff:quote.dropoff,fulfillment:"delivery",dispatchReady:true,otpCode:generateOtp(6),pickupCode:quote.service==="DELIVERY"?generateOtp(6):null,
-    aiAgentLog:{source:"transport",productId:quote.productId,fare:quote.fare||null,route:quote.route,totalCents:quote.totalCents,transportCents:quote.totalCents,testMode:quote.testMode,approvedAt:new Date().toISOString()},
-  }});
-  await recordBookingEvent({bookingId:id,event:"CREATED",actorType:"CUSTOMER",actorId:quote.userId,nextState:"PENDING",metadata:{source:"transport",service:quote.service,productId:quote.productId,totalCents:quote.totalCents}});
-  return created;
+  if(existing)return requireReviewedBooking(existing,binding);
+  if (quote.testMode!==testTransportMode()) throw new TransportConfirmationRejected("Payment mode changed. Request a new quote.");
+  if (quote.service==="RIDE"&&!isActiveRideProductId(quote.productId)) throw new TransportConfirmationRejected("That ride category is no longer available. Get a new fare for nowww Go, Comfort or XL.");
+  if (!(await nearbyDrivers(quote.pickup,quote.service==="RIDE"?quote.productId:undefined)).length) throw new TransportConfirmationRejected("No nearby Admiral is available. No request has been created.");
+  // A new booking and its CREATED history are one commit. A concurrent loser
+  // must recover the already-committed original, never append another event.
+  try{
+    return await prisma.$transaction(async tx=>{
+      const created=await tx.booking.create({data:{
+        id,userId:quote.userId,type:quote.service,total:quote.totalCents/100,totalCents:quote.totalCents,currency:"zar",pickup:quote.pickup,dropoff:quote.dropoff,fulfillment:"delivery",dispatchReady:true,otpCode:generateOtp(6),pickupCode:quote.service==="DELIVERY"?generateOtp(6):null,
+        aiAgentLog:{...log,quoteId:quote.id,approvedAt:new Date().toISOString()},
+      }});
+      requireReviewedBooking(created,binding);
+      await tx.bookingEvent.create({data:{id:"created:"+id,bookingId:id,event:"CREATED",actorType:"CUSTOMER",actorId:quote.userId,nextState:"PENDING",metadata:{source:"transport",service:quote.service,productId:quote.productId,totalCents:quote.totalCents,quoteId:quote.id}}});
+      return created;
+    });
+  }catch(error){
+    if(uniqueConfirmationConflict(error)){
+      const winner=await prisma.booking.findUnique({where:{id}});
+      if(winner)return requireReviewedBooking(winner,binding);
+    }
+    // Unknown commit acknowledgement is not a rejection or permission to
+    // create a different request. An exact owned read can recover it later.
+    throw error;
+  }
 }
-

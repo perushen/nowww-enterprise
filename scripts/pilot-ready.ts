@@ -1,11 +1,11 @@
 /**
- * Pilot readiness gate — scores production against soft-pilot criteria.
+ * Legacy fixture rehearsal — scores isolated synthetic observations only.
  *
  * Usage:
- *   SMOKE_BASE_URL=https://nowww-enterprise.vercel.app npx tsx scripts/pilot-ready.ts
+ *   SMOKE_BASE_URL=http://127.0.0.1:3000 ALLOW_MOCK_DATA=true npx tsx scripts/pilot-ready.ts
  *
- * Exit 0 = soft pilot GO
- * Exit 1 = blocking gaps remain
+ * Exit 0 = fixture checks passed; independent UAT and release approval required
+ * Exit 1 = failed or incomplete fixture evidence
  */
 import "dotenv/config";
 // Fixture writers must be explicitly enabled against an isolated test environment.
@@ -16,25 +16,12 @@ if (process.env.ALLOW_MOCK_DATA !== "true" || process.env.NODE_ENV === "producti
 import { fixtureBaseUrl, assertFixtureDatabase } from "./fixture-target";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { evaluateFixtureVerdict, type FixtureGate as Gate } from "./pilot-fixture-verdict";
 
 // The destination is vetted separately from the intent: ALLOW_MOCK_DATA says
 // fabricated data is wanted, these say where it is allowed to go.
 const base = fixtureBaseUrl();
 assertFixtureDatabase();
-
-type Gate = {
-  id: string;
-  /**
-   * `skipped` is not a pass and not a failure: it is a gate this environment
-   * cannot answer, such as a fare that needs a Mapbox token. Counting it either
-   * way lies -- as a failure it reads as a broken product, and as a pass it
-   * claims something nobody checked.
-   */
-  category: "blocker" | "pilot" | "nice" | "skipped";
-  title: string;
-  ok: boolean;
-  detail: string;
-};
 
 const gates: Gate[] = [];
 
@@ -53,6 +40,7 @@ function gate(
 async function json(path: string, init?: RequestInit) {
   const res = await fetch(`${base}${path}`, {
     ...init,
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...(init?.headers as Record<string, string>),
@@ -69,12 +57,12 @@ async function json(path: string, init?: RequestInit) {
 
 async function main() {
   const stamp = Date.now();
-  console.log(`\n═══ nowww PILOT READINESS ═══`);
+  console.log(`\n═══ NOWWW FIXTURE REHEARSAL ═══`);
   console.log(`base: ${base}`);
   console.log(`time: ${new Date().toISOString()}\n`);
 
   // ── Health / enterprise ──────────────────────────────────
-  console.log("1) Production health & enterprise lock");
+  console.log("1) Isolated health & enterprise lock");
   const { res: hRes, data: health } = await json("/api/health");
   const ent = (health.enterprise || {}) as Record<string, unknown>;
   const flags = (health.integrations || {}) as Record<string, boolean>;
@@ -712,6 +700,7 @@ async function main() {
   if (merchApproved) {
     const imported = await fetch(`${base}/api/vendors/products/import`, {
       method: "POST",
+      redirect: "error",
       headers: { ...asMerchant(), "Content-Type": "text/csv" },
       body: "name,price,category,available,description\n"
         + "Pilot readiness fixture - not for sale,25.00,Grocery,true,Created by scripts/pilot-ready.ts\n",
@@ -896,8 +885,8 @@ async function main() {
         const o = await prisma.booking.findUnique({ where: { id: orderId } });
         gate(
           "db.order",
-          "pilot",
-          "DB liquor order paid",
+          "blocker",
+          "DB catalogue order paid",
           Boolean(o && o.paymentStatus === "PAID"),
           o ? `${o.status}/${o.paymentStatus}` : "missing",
         );
@@ -975,11 +964,11 @@ async function main() {
       await prisma.$disconnect();
     }
   } else {
-    console.log("\n7) Database integrity skipped (no DATABASE_URL)");
+    gate("db.integrity", "skipped", "Database integrity", false, "No DATABASE_URL; no database observations were made");
   }
 
   // ── Score ────────────────────────────────────────────────
-  console.log("\n═══ PILOT SCORECARD ═══\n");
+  console.log("\n═══ FIXTURE SCORECARD ═══\n");
 
   const skipped = gates.filter((g) => g.category === "skipped");
   const blockers = gates.filter((g) => g.category === "blocker");
@@ -994,7 +983,7 @@ async function main() {
   const pFail = pilot.filter((g) => !g.ok);
 
   console.log(
-    `Blockers:  ${bPass}/${blockers.length}  ${bFail.length ? "← MUST FIX" : "GO"}`,
+    `Blockers:  ${bPass}/${blockers.length}  ${bFail.length ? "← MUST FIX" : "OBSERVED CHECKS PASS"}`,
   );
   console.log(`Pilot:     ${pPass}/${pilot.length}`);
   console.log(`Nice:      ${nPass}/${nice.length}`);
@@ -1004,12 +993,11 @@ async function main() {
     for (const g of bFail) console.log(`  ✗ ${g.title}: ${g.detail}`);
   }
   if (pFail.length) {
-    console.log("\nPilot gaps (non-blocking for closed cohort):");
+    console.log("\nOther fixture gaps:");
     for (const g of pFail) console.log(`  ○ ${g.title}: ${g.detail}`);
   }
 
-  const softPilotGo = bFail.length === 0;
-  const openCommunityGo = softPilotGo && pFail.length === 0 && gaps.length === 0;
+  const verdict = evaluateFixtureVerdict(gates);
 
     if (skipped.length) {
     console.log("\nCould not be evaluated here (neither passed nor failed):");
@@ -1018,41 +1006,15 @@ async function main() {
     console.log("  and they are not evidence that anything works either.");
   }
 
-console.log("\n─── VERDICT ───");
-  if (softPilotGo) {
-    console.log("SOFT PILOT: READY ✓");
-    console.log(
-      "Closed cohort OK: recruited Generals, partner stores, invited customers.",
-    );
-    console.log(
-      "Ops: /join onboard · live in-app alerts · Stripe cards · OTP handover · admin locked.",
-    );
-  } else {
-    console.log("SOFT PILOT: NOT READY ✗");
-  }
-
-  console.log(
-    openCommunityGo
-      ? "OPEN COMMUNITY: READY ✓"
-      : "OPEN COMMUNITY: NOT YET — needs SMS/FCM, formal KYC/doc approval queue, optional legal pages.",
-  );
-
-  console.log(`\nKnown residual gaps from /api/health:`);
-  for (const g of gaps.length ? gaps : ["(none critical)"]) {
-    console.log(`  · ${g}`);
-  }
-
-  console.log(`
-Pilot SOP (closed cohort):
-  1. Invite 5–15 merchants → /onboard/merchant
-  2. Recruit 10–25 Generals → /onboard/driver → Go online
-  3. Soft-launch customers → /join or /agent (Noah)
-  4. Ops desk watches /admin (ADMIN_EMAILS only)
-  5. Use WhatsApp/phone backup while SMS/FCM not live
-  6. Liquor/cannabis: age-gate + licence checklist (attestations)
-`);
-
-  process.exit(softPilotGo ? 0 : 1);
+  console.log("\n─── FIXTURE VERDICT ───");
+  console.log(verdict.status);
+  if (verdict.missing.length) console.log("Required observations not passed:", verdict.missing.join(", "));
+  if (verdict.duplicate.length) console.log("Duplicate observation IDs:", verdict.duplicate.join(", "));
+  console.log("No live trading, merchant approval, settlement, staffing, or launch is certified by this script.");
+  console.log("Use the read-only pilot:preflight and separately approved merchant-to-customer rehearsal; see docs/PILOT.md.");
+  console.log("\nKnown residual gaps from isolated /api/health:");
+  for (const g of gaps.length ? gaps : ["(none reported)"]) console.log(`  · ${g}`);
+  process.exit(verdict.exitCode);
 }
 
 main().catch((e) => {

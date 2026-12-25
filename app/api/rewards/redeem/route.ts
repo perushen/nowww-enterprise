@@ -1,3 +1,5 @@
+import {verifyRewardReservation} from "@/lib/rewards/lot-provenance";
+import {knownTestPayment} from "@/lib/test-payment";
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/identity";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
@@ -21,7 +23,9 @@ export const dynamic = "force-dynamic";
 /** How much credit this order could take, and how much is available. */
 export async function GET(req: Request) {
   const identity = await resolveIdentity(req);
-  if (!identity) return jsonError("Unauthorized", 401);
+  if (!identity) return jsonError("Unauthorized",401);
+  const expectedOwner=req.headers.get("x-nowww-user-id");
+  if(expectedOwner&&expectedOwner!==identity.userId)return jsonError("Account changed. Refresh your order.",409);
 
   const bookingId = new URL(req.url).searchParams.get("bookingId")?.trim();
   if (!bookingId) return jsonError("bookingId required", 400);
@@ -32,10 +36,10 @@ export async function GET(req: Request) {
       select: {
         id: true, userId: true, total: true, totalCents: true,
         creditAppliedCents: true, paymentStatus: true, stripeSessionId: true,
-        paymentProvider: true, vendor: { select: { proposalOnly: true } },
+        paymentProvider:true,status:true,aiAgentLog:true, vendor: { select: { proposalOnly: true } },
       },
     });
-    if (!booking || booking.userId !== identity.userId) return jsonError("Order not found", 404);
+    if (!booking || booking.id!==bookingId||booking.userId !== identity.userId) return jsonError("Order not found", 404);
 
     const config = rewardsConfig();
     const totalCents = booking.totalCents ?? Math.round(booking.total * 100);
@@ -43,12 +47,15 @@ export async function GET(req: Request) {
     const ceiling = creditCeilingFor(totalCents, config);
     const checkoutStarted = Boolean(booking.stripeSessionId || booking.paymentProvider);
 
+    const reservationReviewRequired=booking.creditAppliedCents>0&&!await verifyRewardReservation(prisma,booking);
     return jsonOk({
+      scope:"self",ownerId:identity.userId,bookingId,
       enabled: config.enabled,
       totalCents,
       creditAppliedCents: booking.creditAppliedCents,
       amountDueCents: totalCents - booking.creditAppliedCents,
-      availableCents: balance.availableCents,
+      availableCents:balance.availableCents,reviewCents:balance.reviewCents,reservationReviewRequired,
+      canRemove:!checkoutStarted&&booking.creditAppliedCents>0&&["UNPAID","FAILED"].includes(booking.paymentStatus)&&!["CANCELLED","COMPLETED"].includes(booking.status),
       // The lower of what the policy allows, what the order can take and what
       // this person actually has.
       maxApplicableCents: Math.min(ceiling, balance.availableCents),
@@ -56,20 +63,22 @@ export async function GET(req: Request) {
       canApply:
         config.enabled &&
         !checkoutStarted &&
-        booking.paymentStatus !== "PAID" &&
+        ["UNPAID","FAILED"].includes(booking.paymentStatus)&&!["CANCELLED","COMPLETED"].includes(booking.status)&&!knownTestPayment(booking)&&
         !booking.vendor?.proposalOnly &&
         booking.creditAppliedCents === 0 &&
         ceiling > 0 &&
         balance.availableCents > 0,
-    });
+    },{headers:{"Cache-Control":"private, no-store"}});
   } catch (err) {
-    return jsonError(getErrorMessage(err, "Could not load credit for this order"), 500);
+    const response=jsonError(getErrorMessage(err, "Could not load credit for this order"), 503);response.headers.set("Cache-Control","private, no-store");return response;
   }
 }
 
 export async function POST(req: Request) {
   const identity = await resolveIdentity(req);
-  if (!identity) return jsonError("Unauthorized", 401);
+  if (!identity) return jsonError("Unauthorized",401);
+  const expectedOwner=req.headers.get("x-nowww-user-id");
+  if(expectedOwner&&expectedOwner!==identity.userId)return jsonError("Account changed. Refresh your order.",409);
 
   let bookingId: string;
   let creditCents: number;
@@ -98,9 +107,9 @@ export async function POST(req: Request) {
     });
     return outcome.ok
       ? jsonOk({
-          creditAppliedCents: outcome.creditAppliedCents,
+          scope:"self",ownerId:identity.userId,bookingId,creditAppliedCents: outcome.creditAppliedCents,
           amountDueCents: outcome.amountDueCents,
-        })
+        },{headers:{"Cache-Control":"private, no-store"}})
       : jsonError(outcome.reason, outcome.status);
   } catch (err) {
     return jsonError(getErrorMessage(err, "Could not apply your credit"), 500);
@@ -109,7 +118,9 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   const identity = await resolveIdentity(req);
-  if (!identity) return jsonError("Unauthorized", 401);
+  if (!identity) return jsonError("Unauthorized",401);
+  const expectedOwner=req.headers.get("x-nowww-user-id");
+  if(expectedOwner&&expectedOwner!==identity.userId)return jsonError("Account changed. Refresh your order.",409);
 
   const bookingId = new URL(req.url).searchParams.get("bookingId")?.trim();
   if (!bookingId) return jsonError("bookingId required", 400);
@@ -117,7 +128,7 @@ export async function DELETE(req: Request) {
   try {
     const outcome = await removeCreditFromBooking({ bookingId, userId: identity.userId });
     return outcome.ok
-      ? jsonOk({ creditAppliedCents: 0, amountDueCents: outcome.amountDueCents })
+      ? jsonOk({scope:"self",ownerId:identity.userId,bookingId,creditAppliedCents:0,amountDueCents:outcome.amountDueCents},{headers:{"Cache-Control":"private, no-store"}})
       : jsonError(outcome.reason, outcome.status);
   } catch (err) {
     return jsonError(getErrorMessage(err, "Could not remove your credit"), 500);

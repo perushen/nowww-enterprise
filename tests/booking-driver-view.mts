@@ -30,6 +30,7 @@ const users: Record<string, Row> = {
 };
 const specific: Record<string, Row> = {
   user: { findUnique: async ({ where }: { where: { id: string } }) => users[where.id] ?? null },
+  paymentEvent:{findMany:async()=>[]},
   booking: { findUnique: async () => ({ ...booking }) },
 };
 const harmless = new Proxy({}, { get: () => async () => null });

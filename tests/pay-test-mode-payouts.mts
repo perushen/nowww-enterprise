@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { syntheticLivePayment } from "./support/verified-live-payment";
 
 /**
  * Test-mode money is not owed to anybody.
@@ -16,11 +17,11 @@ Object.assign(process.env, { NODE_ENV: "test", NOWWW_REWARDS_ENABLED: "true", NO
 
 type Row = Record<string, unknown>;
 
-const live = { status: "COMPLETED", paymentProvider: "paystack", aiAgentLog: {}, paystackAttempt: { mode: "live" } };
+const live = syntheticLivePayment("verified-live",25000);
 const paystackTest = { status: "COMPLETED", paymentProvider: "paystack", aiAgentLog: {}, paystackAttempt: { mode: "test" } };
 const demo = { status: "COMPLETED", paymentProvider: "demo", aiAgentLog: null, paystackAttempt: null };
 const quotedInTest = { status: "COMPLETED", paymentProvider: "stripe", aiAgentLog: { testMode: true }, paystackAttempt: null };
-// Older rows with nothing recorded about the mode: treated as live.
+// Older rows with nothing recorded about the mode remain held.
 const unknown = { status: "COMPLETED", paymentProvider: null, aiAgentLog: null, paystackAttempt: null };
 
 let ledger: Row[] = [];
@@ -29,6 +30,7 @@ let rewardWrites: Row[] = [];
 
 Object.assign(globalThis, {
   prisma: {
+    $transaction:async(fn:(tx:unknown)=>Promise<unknown>)=>fn((globalThis as unknown as {prisma:unknown}).prisma),
     ledgerEntry: {
       findMany: async ({ where }: { where: Row }) =>
         structuredClone(ledger.filter((e) => e.account === where.account &&
@@ -38,9 +40,10 @@ Object.assign(globalThis, {
     booking: {
       findUnique: async ({ where }: { where: Row }) => structuredClone(bookings.find((b) => b.id === where.id) ?? null),
       count: async () => 0,
-      findMany: async () => [],
+      findMany: async ({where}:{where:Row}) => structuredClone(bookings.filter(b=>b.userId===where.userId&&b.status===where.status)),
     },
     rewardEntry: {
+      createManyAndReturn:async({data}:{data:Row})=>{rewardWrites.push(data);return [{id:`re${rewardWrites.length}`,...data}];},
       create: async ({ data }: { data: Row }) => { rewardWrites.push(data); return { id: `re${rewardWrites.length}`, ...data }; },
       findFirst: async () => null,
       findMany: async () => [],
@@ -70,18 +73,17 @@ test("a test-mode order is not money the platform owes; a live one is", async ()
   assert.equal(driver.owedCents, 4_000);
 });
 
-test("demo settlements and test-mode quotes are excluded too; an unknown mode counts as live", async () => {
+test("demo settlements and test-mode quotes are excluded too; an unknown allocation cannot become payable", async () => {
   ledger = [
     entry("MERCHANT", -10_000, demo),
     entry("MERCHANT", -10_000, quotedInTest),
     entry("MERCHANT", -7_000, unknown),
   ];
-  assert.equal((await owedToMerchant("ven1")).readyCents, 7_000);
+  const balance=await owedToMerchant("ven1");assert.equal(balance.readyCents,0);assert.equal(balance.reviewAllocationCents,7000);assert.equal(balance.sandboxAllocationCents,20000);assert.equal(balance.requiresReconciliation,true);
 });
 
-test("a live Paystack charge counts even if the quote said test mode", () => {
-  // The provider's record of the charge describes what actually happened.
-  assert.equal(paidInTestMode({ ...live, aiAgentLog: { testMode: true } }), false);
+test("a test quote conflicting with live provider evidence cannot clear a payout", () => {
+  assert.equal(paidInTestMode({ ...live, aiAgentLog: { testMode: true } }), true);
   assert.equal(paidInTestMode({ paymentProvider: "demo", paystackAttempt: { mode: "live" } }), true, "demo never moves money");
   assert.equal(paidInTestMode(null), false);
   assert.equal(paidInTestMode({}), false);
@@ -95,12 +97,11 @@ test("a cancelled test order is not held as unsettled either", async () => {
   assert.equal(merchant.readyCents, 5_000);
 });
 
-function order(id: string, mode: Row): Row {
-  return {
-    id, userId: "customer", status: "COMPLETED", paymentStatus: "PAID", type: "GROCERY",
-    total: 250, totalCents: 25_000, vendorId: "ven1", vendor: { businessName: "Corner Store" },
-    paymentProvider: mode.paymentProvider, aiAgentLog: mode.aiAgentLog, paystackAttempt: mode.paystackAttempt,
-  };
+function order(id:string,mode:Row):Row{
+ const payment=mode===live?syntheticLivePayment(id,25000):{
+   id,status:"COMPLETED",paymentStatus:"PAID",total:250,totalCents:25000,
+   paymentProvider:mode.paymentProvider,aiAgentLog:mode.aiAgentLog,paystackAttempt:mode.paystackAttempt};
+ return {...payment,userId:"customer",type:"GROCERY",vendorId:"ven1",vendor:{businessName:"Corner Store"},createdAt:new Date(),fulfillment:"delivery"};
 }
 
 test("a test-mode order earns no reward credit; a live one does", async () => {
@@ -122,3 +123,13 @@ test("a test-mode order earns no reward credit; a live one does", async () => {
   assert.ok(fromLive.cashbackCents > 0, "a live order earns cashback");
   assert.ok(rewardWrites.some((w) => w.kind === "ORDER_CASHBACK" && w.bookingId === "live-order"));
 });
+
+test("historical provider marker alone is not verified money",async()=>{
+ ledger=[entry("MERCHANT",-10000,{status:"COMPLETED",paymentProvider:"paystack",paystackAttempt:{mode:"live"}})];
+ assert.equal((await owedToMerchant("ven1")).readyCents,0);
+});
+
+ test("pending refund freezes payout even on a matched live charge",async()=>{
+  ledger=[entry("MERCHANT",-5000,{...live,aiAgentLog:{payment:{receiptMode:"live",provider:"stripe"},refund:{status:"pending"}}})];
+  const held=await owedToMerchant("ven1");assert.equal(held.readyCents,0);assert.equal(held.reviewAllocationCents,5000);assert.equal(held.requiresReconciliation,true);
+ });

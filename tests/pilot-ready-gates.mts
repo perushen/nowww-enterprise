@@ -114,3 +114,19 @@ test("every value a gate compares a health field to is one health can emit", () 
       "A gate that cannot pass is red forever, and red forever is learned and ignored.",
   );
 });
+
+test("fixture runner never advertises a launch verdict or wider recruitment plan", () => {
+  assert.doesNotMatch(script, /SOFT PILOT: READY|OPEN COMMUNITY: READY|Closed cohort OK|Invite 5–15 merchants/);
+  assert.match(script, /FIXTURE REHEARSAL/);
+  assert.match(script, /process\.exit\(verdict\.exitCode\)/);
+});
+
+test("fixture runner reports missing database as a skipped gate instead of hiding it", () => {
+  assert.match(script, /gate\(\s*"db\.integrity",\s*"skipped"/);
+});
+
+test("technical document never directs fixture writes to a production origin", () => {
+  const doc = read("../docs/PLATFORM_TECHNICAL_DOCUMENT.md");
+  assert.doesNotMatch(doc, /SMOKE_BASE_URL=https:\/\/nowww[^\s]*\s+npm run pilot:ready/);
+  assert.match(doc, /Historical snapshot/);
+});

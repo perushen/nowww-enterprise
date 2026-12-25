@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { apiFetch, useSession } from "@/lib/store";
-import { customerOrderLine, isOpenOrder, type CustomerOrder } from "@/lib/customer-order-status";
+import { customerOrderLine, isOpenOrder, isDirectOrderJson, matchesCustomerOrders, type CustomerOrder } from "@/lib/customer-order-status";
 
 type Listed = CustomerOrder & { createdAt: string };
 
@@ -18,16 +18,20 @@ type Listed = CustomerOrder & { createdAt: string };
  */
 export function ActiveOrder() {
   const userId = useSession((s) => s.userId);
-  const [orders, setOrders] = useState<Listed[]>([]);
+  return <AccountActiveOrder key={userId} userId={userId}/>;
+}
+function AccountActiveOrder({userId}:{userId:string}) {
+  const [orders,setOrders]=useState<Listed[]>([]);
 
   useEffect(() => {
     if (!userId) return;
     let active = true;
     void (async () => {
       try {
-        const res = await apiFetch("/api/bookings?take=10", { cache: "no-store" });
+        const path = "/api/bookings?take=10";
+        const res = await apiFetch(path, { cache: "no-store", redirect:"error" });
         const data = await res.json();
-        if (!active || !res.ok || data.scope !== "self" || !Array.isArray(data.bookings)) return;
+        if (!active || userId !== useSession.getState().userId || !isDirectOrderJson(res,new URL(path,window.location.origin).href) || data.scope !== "self" || !matchesCustomerOrders(data,userId)) return;
         setOrders((data.bookings as Listed[]).filter(isOpenOrder)
           .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
       } catch {

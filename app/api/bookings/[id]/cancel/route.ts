@@ -1,5 +1,10 @@
+import { readFinancialProvenance } from "@/lib/payment-provenance-server";
+import { stripeMode } from "@/lib/env";
+import { isTestPaymentStatus, knownTestPayment, TEST_PAYMENT_MESSAGE } from "@/lib/test-payment";
+import { requireNoSettlementSnapshotReview,CommerceSettlementReviewError,isCommerce,SNAPSHOT_REVIEW_TYPE } from "@/lib/commerce-payment-snapshot";
+import { localFreshStop, fixturePackId } from "@/lib/freshstop-pilot";
 import { prisma } from "@/lib/prisma";
-import { resolveIdentity } from "@/lib/auth/identity";
+import { resolveIdentity, type Identity } from "@/lib/auth/identity";
 import { getStripe } from "@/lib/stripe";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { recordBookingEvent } from "@/lib/booking-events";
@@ -23,7 +28,17 @@ function storeHasStarted(b:{vendorId:string|null;merchantStatus:string|null;stat
  * API, and they were unlimited. The provider round trip is what the checkout
  * policy exists to bound, so it is the one used here.
  */
+function selfReceipt(after: {id:string;userId:string;status:string;paymentStatus:string}|null, actor:Identity, id:string, refundFollowUp=false) {
+ if(!after||after.id!==id||after.userId!==actor.userId||after.status!=="CANCELLED"||!["UNPAID","PENDING","PAID","FAILED","REFUNDED"].includes(after.paymentStatus)) return jsonError("Could not verify cancellation. Refresh your order.",409);
+ const pending=refundFollowUp||after.paymentStatus==="PAID";
+ return jsonOk({scope:"self",ownerId:actor.userId,...(actor.mode==="supabase"?{authSubject:actor.supabaseId}:{}),
+   booking:{id:after.id,userId:after.userId,status:after.status,paymentStatus:after.paymentStatus,otpCode:null,pickupCode:null,canConfirmCollection:false},
+   ...(pending?{message:"Your order is cancelled. The refund has not been verified; contact support if needed."}:{})});
+}
 const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
+ const selectors=new URL(req.url).searchParams.getAll("scope");
+ if(selectors.length>1||(selectors.length===1&&selectors[0]!=="self"))return jsonError("Invalid order scope",400);
+ const self=selectors[0]==="self";
  const actor=await resolveIdentity(req);if(!actor)return jsonError("Unauthorized",401);
  const limited=await enforceShared(req,"checkout",actor.userId);
  if(limited)return limited;
@@ -32,9 +47,13 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
  // an address in ADMIN_EMAILS (a production operator's role may still be USER).
  // Not the local demo's open admin ("public_admin"): there every visitor
  // passes the admin check, and a customer must never get an operator's powers.
- const operator=actor.role==="ADMIN"||await (async()=>{const s=await getAdminSession(req);return s.ok&&s.reason!=="public_admin";})();
+ const operator=!self&&(actor.role==="ADMIN"||await (async()=>{const s=await getAdminSession(req);return s.ok&&s.reason!=="public_admin";})());
  const booking=await prisma.booking.findUnique({where:{id}});
- if(!booking||(booking.userId!==actor.userId&&!operator))return jsonError("Booking not found",404);
+ if(!booking||booking.id!==id||(booking.userId!==actor.userId&&!operator))return jsonError("Booking not found",404);
+ if(isTestPaymentStatus(booking.paymentStatus)||(["PAID","REFUNDED"].includes(booking.paymentStatus)&&knownTestPayment(booking)))return jsonError(TEST_PAYMENT_MESSAGE,409);
+ if(!operator){try{await requireNoSettlementSnapshotReview(booking)}catch(error){return error instanceof CommerceSettlementReviewError?jsonError(error.message,409):jsonError("Could not verify payment review status. Refresh your order.",503)}}
+ // Explicit customer retries are read-only, not another refund or notification attempt.
+ if(self&&booking.status==="CANCELLED")return selfReceipt(booking,actor,id);
  // An operator can also end a trip that is stuck after pickup (a General gone
  // quiet, a customer who cannot give the code), which nothing else could: it
  // sat paid forever and kept the General BUSY. With a written reason, kept on
@@ -57,8 +76,11 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
    if(session.status==="open")await getStripe().checkout.sessions.expire(session.id);
   }
   if(booking.status!=="CANCELLED")await prisma.$transaction(async tx=>{
-   const changed=await tx.booking.updateMany({where:{id,userId:booking.userId,status:booking.status,driverId:booking.driverId,paymentStatus:booking.paymentStatus,merchantStatus:booking.merchantStatus},data:{status:"CANCELLED",dispatchReady:false,lifecycleUpdatedAt:new Date()}});
-   if(!changed.count)throw new Error("Order status changed. Refresh before cancelling.");
+   const changed=await tx.booking.updateMany({where:{id,userId:booking.userId,status:booking.status,driverId:booking.driverId,paymentStatus:booking.paymentStatus,merchantStatus:booking.merchantStatus,...(!operator&&isCommerce(booking)?{paymentEvents:{none:{type:SNAPSHOT_REVIEW_TYPE}}}:{})},data:{status:"CANCELLED",dispatchReady:false,lifecycleUpdatedAt:new Date()}});
+   if(changed.count!==1)throw new Error("Order status changed. Refresh before cancelling.");
+   if(localFreshStop() && !storeHasStarted(booking) && !midTrip && await tx.pilotReview.findUnique({where:{bookingId:id}})) {
+    await tx.pilotStock.update({where:{productId:fixturePackId},data:{units:{increment:1}}});
+   }
    if(booking.driverId)await tx.driver.update({where:{id:booking.driverId},data:{status:"ONLINE"}});
   });
   const actorType=operator?"OPERATOR":"CUSTOMER";
@@ -71,11 +93,13 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
   // everything below still runs.
   let refundFollowUp=false;
   if(booking.paymentStatus==="PAID")try{
+   if((await readFinancialProvenance(id)).verdict.kind!=="LIVE_VERIFIED")throw new Error("Order cancelled. Payment evidence requires reconciliation before refund.");
    if (booking.paymentProvider === "paystack") {
     const { requestPaystackRefund } = await import("@/lib/paystack-payments");
     await requestPaystackRefund(id);
    } else {
    if(!booking.stripePaymentIntentId)throw new Error("Order cancelled. Refund needs support: payment reference is unavailable.");
+   if(stripeMode()!=="live")throw new Error("Order cancelled. Refund requires the live payment provider.");
    const base=(booking.aiAgentLog&&typeof booking.aiAgentLog==="object"&&!Array.isArray(booking.aiAgentLog))?booking.aiAgentLog:{};
    await prisma.booking.update({where:{id},data:{aiAgentLog:{...base,refund:{status:"requested",requestedAt:new Date().toISOString()}}}});
    await recordBookingEvent({bookingId:id,event:"REFUND_REQUESTED",actorType,actorId:actor.userId,previousState:"PAID",metadata:{reason:"cancellation"}});
@@ -104,24 +128,32 @@ const _post = async (req:Request,{params}:{params:Promise<{id:string}>})=>{
     await prisma.booking.updateMany({where:{id,paymentStatus:{not:"PAID"}},data:{creditAppliedCents:0}});
    }catch(e){logError("[cancel.credit]", e);}
   }
-  const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
-  await closeChatsForBooking(id,"order cancelled");
-  const {notifyBookingLifecycle}=await import("@/lib/notifications");
+  try { const {closeChatsForBooking}=await import("@/lib/chat-lifecycle");
+    await closeChatsForBooking(id,"order cancelled");
+  } catch(e) { logError("[cancel.chat]",e); }
+  const notify=async()=>{const {notifyBookingLifecycle}=await import("@/lib/notifications");
   // The General driving to it is told too: without their id the job simply
   // vanished from their screen on the way to the store.
   // Only on the cancellation itself: a retry of one already cancelled tells nobody twice.
   const driverUserId=booking.driverId&&booking.status!=="CANCELLED"?(await prisma.driver.findUnique({where:{id:booking.driverId},select:{userId:true}}))?.userId:undefined;
-  await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId,cancelledBy:operator?"operator":"customer",refund:booking.paymentStatus==="PAID"});
+  await notifyBookingLifecycle({userId:booking.userId,bookingId:id,event:"CANCELLED",bookingType:booking.type,driverUserId,cancelledBy:operator?"operator":"customer",refund:booking.paymentStatus==="PAID"});};
+  try { await notify(); } catch(e) { logError("[cancel.notice]",e); }
   // Still a success: the order is cancelled. The customer is told the refund
   // is being followed up rather than shown an error that reads as "not cancelled".
   // The same view as the order's own page: a store order's pickup code is the
   // store's, for the General, and never the customer's to see.
   const after=await prisma.booking.findUnique({where:{id}});
   // Nor the payment provider's references: those are the operator's.
+  if(self){if(after)await requireNoSettlementSnapshotReview(after);return selfReceipt(after,actor,id,refundFollowUp);}
   const owner=after&&after.userId===actor.userId&&!operator;
   return jsonOk({booking:owner?{...after,...(after.vendorId?{pickupCode:undefined}:{}),stripeSessionId:undefined,stripePaymentIntentId:undefined,ozowTransactionId:undefined,ozowReference:undefined}:after,...(refundFollowUp?{message:"Your order is cancelled. We could not confirm the refund just now; our team will follow it up."}:{})});
  }catch(e){return jsonError(getErrorMessage(e,"We could not cancel that. Refresh and check its current status."),409);}
 }
 
-export const POST = observed("/api/bookings/[id]/cancel", _post);
+const observedPost=observed("/api/bookings/[id]/cancel", _post);
+export async function POST(req:Request,params:{params:Promise<{id:string}>}){
+ const response=await observedPost(req,params);
+ response.headers.set("Cache-Control","private, no-store");
+ return response;
+}
 

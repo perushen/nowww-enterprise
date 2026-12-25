@@ -1,3 +1,4 @@
+import {usePrivateOrderAccount} from "../src/use-private-order-account";
 import { useCallback, useRef, useState } from "react";
 import {
   View, Text, Pressable, StyleSheet, ActivityIndicator, ScrollView, Linking, RefreshControl,
@@ -6,18 +7,20 @@ import { useFocusEffect, useLocalSearchParams, router } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { ApiError } from "../src/request";
 import { checkout, getBooking, verifyPayment, type CheckoutOpened, type CustomerBooking } from "../src/api";
-import { customerOrderLine } from "../src/customer-order-status";
+import { customerOrderLine,canReviewCustomerPayment,paymentReviewHeld,paymentReviewClear,isTestPaymentStatus } from "../src/customer-order-status";
 import { nativeHostedCheckoutUrl } from "../../lib/checkout-url";
+import { reviewedCheckoutAmount } from "../../lib/checkout-receipt";
 
 /**
  * Paying for an order.
  *
- * WHAT THIS SCREEN DOES NOT DO IS THE POINT. It never sends an amount, never
- * decides one, and never shows a total it worked out itself. The server prices
+ * The reviewed payable amount is only a comparison guard, never a price override.
+ * It displays the server’s total and credit exactly. The server prices
  * the booking it already holds, so nothing typed or stored in this app can
  * change what is charged -- which is the same rule the ride quote follows, for
  * the same reason.
  *
+ * Idempotent server review is repeated immediately before opening a verified link.
  * The provider's page opens in the system browser rather than a web view. A
  * card form inside an app's own web view is exactly what a phishing screen
  * looks like, and people are right to distrust it; the browser shows a real
@@ -32,11 +35,17 @@ function messageOf(e: unknown, fallback: string) {
 }
 
 export default function CheckoutScreen() {
+  const {bookingId}=useLocalSearchParams<{bookingId?:string}>();
+  const account=usePrivateOrderAccount();
+  if (!account) return <View style={{flex:1,justifyContent:"center",alignItems:"center"}}><ActivityIndicator color={colors.primary}/></View>;
+  return <AccountCheckoutScreen subject={account.id} key={account.generation+":"+String(bookingId??"")}/>;
+}
+function AccountCheckoutScreen({subject}:{subject:string|null}) {
   const { bookingId } = useLocalSearchParams<{ bookingId?: string }>();
   const [booking, setBooking] = useState<CustomerBooking | null>(null);
   const [opened, setOpened] = useState<CheckoutOpened | null>(null);
   /** The provider's answer about the attempt opened from this screen. */
-  const [attempt, setAttempt] = useState<"pending" | "failed" | null>(null);
+  const [attempt, setAttempt] = useState<"pending" | "failed" | "unverified" | "cancelled" | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,58 +53,82 @@ export default function CheckoutScreen() {
   const [needsSignIn, setNeedsSignIn] = useState(false);
   // Read inside the focus effect without making it re-run on every change.
   const openedRef = useRef<CheckoutOpened | null>(null);
+  const busyRef=useRef(false);
+  const revision=useRef(0);
+  const focused=useRef(false);
+  const [readyToOpen,setReadyToOpen]=useState(false);
 
   const load = useCallback(async () => {
     if (!bookingId) { setLoading(false); return; }
+    const read=++revision.current;
+    setReadyToOpen(false);setLoading(true);
+    const current=()=>focused.current&&revision.current===read;
     setError(null);
     try {
       // Back from the provider's page: ask the provider, through NOWWW, before
       // reading the order. A declined card otherwise reads as "pending" until
       // a webhook arrives, and the customer is left with nothing to do.
-      const tried = openedRef.current;
+      let next=await getBooking(bookingId,subject);
+      if(!current())return;
+      const tried = paymentReviewClear(next)?openedRef.current:null;
+      let verdict:Awaited<ReturnType<typeof verifyPayment>>|"unverified"|null=null;
       if (tried) {
-        const verdict = await verifyPayment(tried).catch(() => null);
-        if (verdict) setAttempt(verdict === "paid" ? null : verdict);
+        try {
+          verdict = await verifyPayment(tried,subject);
+        } catch {
+          verdict="unverified";
+        }
       }
-      setBooking(await getBooking(bookingId));
-      setNeedsSignIn(false);
+      if(tried)next=await getBooking(bookingId,subject);
+      if(current()){setBooking(next);if(!paymentReviewClear(next)){openedRef.current=null;setOpened(null);setReadyToOpen(false);}setNeedsSignIn(false);setAttempt(verdict==="paid"? ((["PAID","REFUNDED"].includes(next.paymentStatus||"")||isTestPaymentStatus(next.paymentStatus))?null:"unverified"):verdict);}
     } catch (e) {
+      if(!current())return;
+      setBooking(null);
       setNeedsSignIn(e instanceof ApiError && e.status === 401);
       setError(messageOf(e, "Could not load that order"));
     } finally {
-      setLoading(false);
+      if(current())setLoading(false);
     }
-  }, [bookingId]);
+  }, [bookingId,subject]);
 
   // Re-read on every focus. Coming back from the browser is the main way this
   // screen learns anything, and the server is the only thing that knows.
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(useCallback(() => {focused.current=true;void load();return()=>{focused.current=false;revision.current++;};}, [load]));
 
   async function pay() {
-    if (!bookingId) return;
-    setBusy(true);
-    setError(null);
+    const cents=reviewedCheckoutAmount(booking);
+    if (!bookingId || !booking || !canReviewCustomerPayment(booking) || cents===null || loading || busyRef.current || !focused.current || attempt==="unverified" || attempt==="cancelled" ||
+        ["CANCELLED","COMPLETED"].includes(booking.status)||["PAID","REFUNDED"].includes(booking.paymentStatus||"")) return;
+    busyRef.current=true;const action=++revision.current;setBusy(true);setError(null);
     try {
-      // The same order reopens the same provider attempt and reference, so a
-      // second press after a decline or a dropped page cannot charge twice.
-      const result = await checkout(bookingId);
-      const hostedUrl = nativeHostedCheckoutUrl(result);
-      setOpened(result);
-      openedRef.current = result;
-      setAttempt(null);
-      // The local demo provider settles on the server before it answers, and
-      // its link is the website's receipt page, so there is nothing to open.
-      if (hostedUrl) {
-        await Linking.openURL(hostedUrl);
+      const currentOrder=await getBooking(bookingId,subject);
+      if(!focused.current||revision.current!==action)return;
+      setBooking(currentOrder);
+      if(!canReviewCustomerPayment(currentOrder)||reviewedCheckoutAmount(currentOrder)!==cents){openedRef.current=null;setOpened(null);setReadyToOpen(false);setError(paymentReviewHeld(currentOrder)?customerOrderLine(currentOrder):"Payment eligibility or amount changed. Refresh before paying.");return;}
+      if(readyToOpen&&openedRef.current&&openedRef.current.amountCents===cents){
+        // A deliberate second tap opens only the currently displayed, verified
+        // provider attempt, including its test/live flag. Never open stale links.
+        const prior=openedRef.current;
+        const fresh=await checkout(bookingId,subject,cents);
+        if(!focused.current||revision.current!==action)return;
+        // A provider may expire an attempt while the review is on screen.
+        // A different session, URL or test/live mode requires another review.
+        const same=prior.provider===fresh.provider&&prior.reference===fresh.reference&&prior.sessionId===fresh.sessionId
+          &&prior.testMode===fresh.testMode&&prior.url===fresh.url&&prior.ownerId===fresh.ownerId;
+        const url=nativeHostedCheckoutUrl(fresh);
+        setOpened(fresh);openedRef.current=fresh;
+        if(same&&url){setReadyToOpen(false);await Linking.openURL(url);}
+        else setReadyToOpen(true);
       } else {
-        await load();
+        const result=await checkout(bookingId,subject,cents);
+        if(!focused.current||revision.current!==action)return;
+        nativeHostedCheckoutUrl(result);
+        setOpened(result);openedRef.current=result;setAttempt(null);setReadyToOpen(true);
       }
-    } catch (e) {
-      // A pilot proposal, an unapproved store or a closed order is refused by
-      // the server, and its sentence is the one the customer should read.
-      setError(messageOf(e, "Could not open the payment page"));
+    } catch(e) {
+      if(focused.current&&revision.current===action){setReadyToOpen(false);setError(messageOf(e,"Could not open the payment page"));setAttempt("unverified");}
     } finally {
-      setBusy(false);
+      busyRef.current=false;setBusy(false);
     }
   }
 
@@ -138,8 +171,12 @@ export default function CheckoutScreen() {
     );
   }
 
-  const paid = booking.paymentStatus === "PAID";
-  const closed = ["CANCELLED", "COMPLETED"].includes(booking.status) || booking.paymentStatus === "REFUNDED";
+  const due=reviewedCheckoutAmount(booking);
+  const held=paymentReviewHeld(booking);
+  const clear=paymentReviewClear(booking);
+  const paid = clear&&booking.paymentStatus === "PAID";
+  const sandbox=isTestPaymentStatus(booking.paymentStatus);
+  const closed = sandbox||["CANCELLED", "COMPLETED"].includes(booking.status) || booking.paymentStatus === "REFUNDED" || attempt==="cancelled";
   const failed = attempt === "failed" || booking.paymentStatus === "FAILED";
   // A started attempt the provider has not settled. Paying again reopens it.
   const started = !failed && (attempt === "pending" || booking.paymentStatus === "PENDING");
@@ -152,14 +189,12 @@ export default function CheckoutScreen() {
     >
       <View style={styles.card}>
         <Text style={styles.heading}>
-          {paid ? "Paid" : closed ? "This order is closed" : failed ? "Payment did not go through" : "Pay for your order"}
+          {held?"Payment under review":sandbox?(booking.paymentStatus==="TEST_REFUNDED"?"Test refund recorded":"Test payment confirmed"):!clear?"Payment status unavailable":closed ? "This order is closed" : paid ? "Paid" : failed ? "Payment did not go through" : "Pay for your order"}
         </Text>
         <Text style={styles.muted}>{customerOrderLine(booking)}</Text>
 
-        {/* The server's total for this booking, displayed and never computed. */}
-        {typeof booking.total === "number" ? (
-          <Text style={styles.total}>R {booking.total.toFixed(2)}</Text>
-        ) : null}
+        {held||sandbox?null:due!==null ? <Text style={styles.total}>R {(due/100).toFixed(2)}</Text> : <Text style={styles.warn}>Exact payable amount is unverified. Refresh your order.</Text>}
+        {!held&&!sandbox&&due!==null&&(booking.creditAppliedCents??0)>0 ? <Text style={styles.muted}>Order R {(booking.totalCents!/100).toFixed(2)} · credit R {(booking.creditAppliedCents!/100).toFixed(2)}</Text>:null}
 
         {opened?.notice ? <Text style={styles.notice}>{opened.notice}</Text> : null}
 
@@ -170,30 +205,35 @@ export default function CheckoutScreen() {
           </Text>
         ) : null}
 
-        {!paid && !closed && failed ? (
+        {clear&&!paid && !closed && failed ? (
           <Text style={styles.warn} accessibilityRole="alert">
             The payment service told us this payment was not completed. Your order is still open, and you can try paying again.
           </Text>
         ) : null}
-        {!paid && !closed && started ? (
+        {clear&&!paid && !closed && started ? (
           <Text style={styles.notice}>
-            A payment was started for this order and has not been confirmed yet. If you did not finish it, continue below: it reopens the same payment, so you cannot be charged twice.
+            A payment was started for this order but is not confirmed. Check its status before trying again.
           </Text>
         ) : null}
 
+        {!held&&attempt==="unverified"&&!closed&&!paid?<Text style={styles.warn}>Payment status is unverified. Refresh before attempting another payment.</Text>:null}
         {error ? (
           <Text style={styles.error} accessibilityLiveRegion="assertive" accessibilityRole="alert">
             {error}
           </Text>
         ) : null}
 
-        {paid || closed ? (
+        {held||paid || closed ? (
           <Pressable
             style={styles.button}
             onPress={() => router.push({ pathname: "/track", params: { id: booking.id } })}
             accessibilityRole="button"
           >
             <Text style={styles.buttonLabel}>See your order</Text>
+          </Pressable>
+        ) : !clear||attempt==="unverified"||due===null ? (
+          <Pressable style={styles.button} onPress={()=>{setReadyToOpen(false);void load();}} accessibilityRole="button">
+            <Text style={styles.buttonLabel}>Refresh order and payment status</Text>
           </Pressable>
         ) : (
           <>
@@ -205,11 +245,11 @@ export default function CheckoutScreen() {
             >
               {busy ? <ActivityIndicator color={colors.onPrimary} /> : (
                 <Text style={styles.buttonLabel}>
-                  {failed ? "Try paying again" : started || opened ? "Continue payment" : "Pay now"}
+                  {readyToOpen ? (opened?.testMode ? "Open test payment" : "Open secure payment") : failed ? "Try paying again" : started || opened ? "Continue payment" : "Review payment"}
                 </Text>
               )}
             </Pressable>
-            {opened?.url && opened.mode !== "demo" ? (
+            {opened?.url ? (
               <Text style={styles.note}>
                 Choose from the payment methods offered in your browser. Return here when done;
                 we only mark it paid after the provider confirms it.

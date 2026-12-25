@@ -10,7 +10,11 @@ try {
   const response = await fetch(new URL("/api/health", base), {
     signal: AbortSignal.timeout(15_000), redirect: "error", cache: "no-store",
   });
-  if (!response.ok) throw new Error(`Health HTTP ${response.status}`);
+  if (response.status !== 200 || response.redirected || response.url !== new URL("/api/health", base).href) {
+    throw new Error(`Health HTTP ${response.status}`);
+  }
+  const mediaType = response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  if (mediaType !== "application/json") throw new Error("Health media type is not JSON");
   const result = evaluatePilotHealth(await response.json(), {
     whatsapp: process.env.NOWWW_PILOT_WHATSAPP === "true",
     livePayments: process.env.NOWWW_PILOT_LIVE_PAYMENTS === "true",

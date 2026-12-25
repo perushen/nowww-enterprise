@@ -16,7 +16,8 @@ import test from "node:test";
 Object.assign(process.env, {
   NODE_ENV: "test",
   PAYMENT_PROVIDER: "paystack",
-  PAYSTACK_SECRET_KEY: "sk_test_transfers_for_tests",
+  PAYSTACK_SECRET_KEY: "sk_live_transfers_for_tests",
+  PAYSTACK_LIVE_ENABLED: "true",
   PAYSTACK_TRANSFERS_ENABLED: "true",
 });
 delete process.env.VERCEL_ENV;
@@ -31,7 +32,6 @@ function reset() {
 }
 reset();
 
-const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.startsWith("https://api.paystack.co")) {
@@ -44,7 +44,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       headers: { "content-type": "application/json" },
     });
   }
-  return realFetch(input, init);
+  throw new Error("Unexpected outbound call in synthetic transfer test");
 }) as typeof fetch;
 
 const transfers = await import("../lib/paystack-transfers");
@@ -255,4 +255,20 @@ test("a refused pin leaves the transfer unresolved rather than written off", asy
   // Writing it off would let the same money be sent a second time; treating it
   // as sent would lose it. It stays pending, which is what the route does.
   assert.equal(transfers.payoutStatusFor("otp"), "PENDING");
+});
+
+test("test key never opens or reconciles a commercial transfer despite enabled flags",async()=>{
+ reset();const original=process.env.PAYSTACK_SECRET_KEY;
+ try{
+  process.env.PAYSTACK_SECRET_KEY="sk_test_no_real_transfer";
+  assert.equal(transfersConfigured(),false);
+  await assert.rejects(transfers.initiateTransfer({recipientCode:"RCP_fixture",amountCents:1000,reference:"nowww-payout-fixture",reason:"fixture"}),/not enabled/i);
+  await assert.rejects(transfers.verifyTransfer("nowww-payout-fixture"),/not enabled/i);
+  assert.deepEqual(sent,[]);
+ }finally{process.env.PAYSTACK_SECRET_KEY=original;}
+});
+
+test("live-configured provider rejects an explicit test transfer response",async()=>{
+ reset();reply=()=>({payload:{status:true,data:{transfer_code:"TRF_fixture",reference:"nowww-payout-fixture",status:"success",amount:1000,currency:"ZAR",domain:"test"}}});
+ await assert.rejects(transfers.verifyTransfer("nowww-payout-fixture"),/non-live transfer/);
 });

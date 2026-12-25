@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { paymentEvidenceRequiresReconciliation } from "@/lib/payment-evidence-types";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/store";
@@ -93,7 +95,7 @@ function EventCard({
         Received {new Date(event.receivedAt).toLocaleString("en-ZA")}
       </p>
       {event.detail && <p className="mt-2 text-sm">{event.detail}</p>}
-      <div className="mt-4 space-y-2">
+      {paymentEvidenceRequiresReconciliation(event.type)?<p className="text-sm text-warning mt-4">Charge or refund evidence requires reconciliation. A note alone cannot clear it. <Link href="/admin/payment-provenance" className="underline">Review provenance</Link>.</p>:<div className="mt-4 space-y-2">
         <label className="sr-only" htmlFor={`note-${event.id}`}>
           What was done about this
         </label>
@@ -113,7 +115,7 @@ function EventCard({
             No action needed
           </Button>
         </div>
-      </div>
+      </div>}
     </article>
   );
 }
@@ -127,11 +129,10 @@ function RefundsOwed({ items }: { items: OwedRefund[] }) {
     <section className="space-y-3" aria-labelledby="refunds-owed">
       <h2 id="refunds-owed" className="text-lg font-semibold">Refunds not yet confirmed</h2>
       <p className="text-sm text-muted">
-        Cancelled orders that are still marked paid: a refund was asked for and the provider has not confirmed it.
-        The recovery sweep retries these on its own — this list is for knowing who is still owed money.
+        Cancelled orders still recorded as paid. The amounts below are recorded order values, not proven refund liabilities. Only independently reconciled payment evidence may reach the provider.
       </p>
       {items.length === 0 ? (
-        <div className="card-surface p-6 text-center text-muted">Every requested refund has been confirmed.</div>
+        <div className="card-surface p-6 text-center text-muted">No matching cancelled PAID records were returned by this check.</div>
       ) : (
         <ul className="space-y-2">
           {items.map((r) => (
@@ -148,7 +149,7 @@ function RefundsOwed({ items }: { items: OwedRefund[] }) {
                 <span className="font-medium">{money(r.amountCents, r.currency)}</span>
               </div>
               <p className="mt-1 text-muted">
-                {r.state === "failed" ? "Refund failed" : r.state === "not_requested" ? "Cancelled and paid, no refund requested" : "Refund requested, not confirmed"}
+                {r.state === "failed" ? "Refund failed" : r.state === "not_requested" ? "Cancelled, recorded as paid; refund evidence needed" : "Refund requested, not confirmed"}
                 {r.requestReason ? ` · after ${r.requestReason}` : ""} · asked{" "}
                 {new Date(r.requestedAt).toLocaleString("en-ZA")}
                 {r.attempts > 1 ? ` · ${r.attempts} attempts` : ""}
@@ -264,6 +265,7 @@ export default function AdminPaymentsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Payments</h1>
+        <Link href="/admin/payment-provenance" className="text-sm underline">Read-only payment provenance inventory</Link>
           <p className="mt-1 text-muted">
             {report
               ? report.exceptions === 0

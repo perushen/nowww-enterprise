@@ -1,6 +1,8 @@
 "use client";
-import { safeCheckoutUrl } from "@/lib/checkout-url";
-import { Suspense, useState } from "react";
+import { useConfirmationRecovery } from "@/lib/use-confirmation-recovery";
+import { definiteInitialRejection } from "@/lib/confirmation-recovery";
+import { confirmedBookingId } from "@/lib/web-checkout-review";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Loader2, ShieldCheck } from "lucide-react";
@@ -30,7 +32,10 @@ import { PILOT_PROPOSAL } from "@/lib/pilot-proposal";
 
 const money = (cents: number) => formatZar(cents / 100);
 
-function ReviewRequest() {
+function ReviewRequest({owner}:{owner:string}) {
+  const active=useRef(true),generation=useRef(0),confirming=useRef(false);
+  useEffect(()=>{active.current=true;const unsubscribe=useSession.subscribe((next,prev)=>{if(next.userId!==prev.userId){generation.current++;confirming.current=false;if(active.current){setBusy(false);setReview(null);}}});return()=>{active.current=false;generation.current++;unsubscribe();};},[]);
+  const recovery=useConfirmationRecovery(owner,"commerce");
   const search = useSearchParams();
   const cart = useSession((s) => s.cart);
   const clearCart = useSession((s) => s.clearCart);
@@ -50,7 +55,7 @@ function ReviewRequest() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [signIn, setSignIn] = useState(false);
-  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+
 
   const items = cart.map((line) => ({ productId: line.id, quantity: line.qty }));
   const ownSubtotal = cart.reduce((sum, line) => sum + line.price * line.qty, 0);
@@ -63,6 +68,8 @@ function ReviewRequest() {
   const fresh = review && review.signature === signature ? review : null;
 
   async function quote() {
+    if(recovery.blocked||confirming.current||busy)return;
+    const run=generation.current;const current=()=>active.current&&run===generation.current&&useSession.getState().userId===owner;
     setBusy(true); setError(""); setSignIn(false);
     try {
       const res = await apiFetch("/api/agent/quote", {
@@ -71,62 +78,52 @@ function ReviewRequest() {
         body: JSON.stringify({ items, fulfillment, destination: fulfillment === "delivery" ? destination : undefined }),
       });
       const data = await res.json();
+      if(!current())return;
       if (res.status === 401) { setSignIn(true); return; }
       if (!res.ok) throw new Error(data.error || "Could not price this basket");
       setReview({ quote: data.quote, token: data.token, signature });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not price this basket");
-    } finally { setBusy(false); }
+      if(current())setError(e instanceof Error ? e.message : "Could not price this basket");
+    } finally { if(current())setBusy(false); }
   }
 
   async function placeAndPay() {
-    if (!fresh || fresh.quote.proposalOnly) return;
+    if (recovery.blocked || !fresh || fresh.quote.proposalOnly || confirming.current || !owner || useSession.getState().userId!==owner) return;
+    confirming.current=true;const run=generation.current;const current=()=>active.current&&run===generation.current&&useSession.getState().userId===owner;
     setBusy(true); setError("");
     try {
-      const confirmRes = await apiFetch("/api/agent/confirm", {
-        method: "POST",
+      await recovery.reserve(fresh.quote.id,current);
+      if(!current())return;
+      const path="/api/agent/confirm";
+      const confirmRes = await apiFetch(path, {
+        method: "POST",redirect:"error",signal:AbortSignal.timeout(45000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token: fresh.token, confirmed: true }),
       });
       const confirmed = await confirmRes.json();
-      if (!confirmRes.ok) throw new Error(confirmed.error || "Could not place this order");
-
-      const payRes = await apiFetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId: confirmed.bookingId }),
-      });
-      const payment = await payRes.json();
-      if (!payRes.ok) throw new Error(payment.error || "Payment could not be opened");
-
-      // Defensive handling if a merchant becomes proposal-only after quotation.
-      // A demonstration response is never presented as a placed live order.
-      if (payment.mode === "proposal") {
-        setPreviewNotice(payment.notice || "This merchant is a pilot proposal. No card was charged and nothing will be delivered.");
-        return;
+      if(!current())return;
+      if (!confirmRes.ok) {
+        if(definiteInitialRejection(confirmRes,new URL(path,window.location.origin).href,confirmed)){await recovery.reject(fresh.quote.id,current);if(current())setReview(null);}
+        throw new Error(confirmed.error || "Could not place this order. Check Orders.");
       }
-      if (typeof payment.url !== "string" || !payment.url) throw new Error("Payment could not be opened");
-      clearCart();
-      window.location.href = safeCheckoutUrl(payment.url, payment.provider);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not place this order");
-    } finally { setBusy(false); }
+      const id=confirmedBookingId(confirmRes,confirmed,new URL(path,window.location.origin).href,"noah_"+fresh.quote.id);
+      const recovered=await recovery.recover(fresh.quote.id,current);
+      if(current()&&recovered===id){clearCart();window.location.assign("/track/"+encodeURIComponent(id));}
+    } catch(e) {
+      if(current())setError(e instanceof Error?e.message:"Could not verify the original order. Check Orders.");
+    } finally {if(current()){confirming.current=false;setBusy(false);}}
   }
 
+  async function checkOriginal(){
+    if(!recovery.quoteId||busy||confirming.current)return;
+    const run=generation.current;const current=()=>active.current&&run===generation.current&&useSession.getState().userId===owner;
+    confirming.current=true;setBusy(true);setError("");
+    try{const id=await recovery.recover(recovery.quoteId,current);if(current())window.location.assign("/track/"+encodeURIComponent(id));}
+    catch{if(current())setError("The original order is not verified yet. No new confirmation was sent.");}
+    finally{if(current()){confirming.current=false;setBusy(false);setReview(null);}}
+  }
   const canQuote = cart.length > 0 && (fulfillment === "collection" || Boolean(destination));
 
-  if (previewNotice) {
-    return (
-      <main id="main-content" className="container-app pb-12">
-        <div className="confirmation-panel">
-          <ShieldCheck size={40} />
-          <h1>{PILOT_PROPOSAL}</h1>
-          <p>{previewNotice}</p>
-          <Link className="action-primary" href="/explore">Back to Explore <ArrowUpRight size={16} /></Link>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main id="main-content" className="container-app pb-12">
@@ -163,6 +160,7 @@ function ReviewRequest() {
 
           <section className="card-surface p-6">
             <h2 className="text-xl mb-5">Price review</h2>
+            {recovery.blocked&&<div className="status-note" role="status"><div><p>{recovery.quoteId?"An original order needs checking before you can place another.":"Order recovery is unavailable on this browser."}</p>{recovery.quoteId&&<button type="button" className="action-secondary" disabled={busy} onClick={()=>void checkOriginal()}>Check original order</button>} <Link href="/orders">View Orders</Link></div></div>}
 
             {!cart.length ? (
               <div className="text-sm text-muted">
@@ -187,7 +185,7 @@ function ReviewRequest() {
                     Your basket adds up to {formatZar(ownSubtotal)} at the listed prices. We check the current catalogue and your fulfillment details before showing a quote. Delivery uses a road route; the quoted total can differ.
                   </span>
                 </div>
-                <button className="action-primary w-full mt-4" disabled={busy || !canQuote} onClick={() => void quote()}>
+                <button className="action-primary w-full mt-4" disabled={recovery.blocked || busy || !canQuote} onClick={() => void quote()}>
                   {busy ? <><Loader2 size={17} className="animate-spin" /> Pricing your basket…</> : "Review the price"}
                 </button>
                 {fulfillment === "delivery" && !destination && (
@@ -224,8 +222,8 @@ function ReviewRequest() {
                 ) : (
                   <>
                     {fresh.quote.testMode === true && <p className="text-sm mt-4" role="note">Pilot test checkout. Use test payment details; this is not a live purchase.</p>}
-                    <button className="action-primary w-full mt-4" disabled={busy} onClick={() => void placeAndPay()}>
-                      {busy ? <><Loader2 size={17} className="animate-spin" /> Opening checkout…</> : fresh.quote.testMode === true ? `Continue to test checkout · ${money(fresh.quote.totalCents)}` : `Confirm request · ${money(fresh.quote.totalCents)}`}
+                    <button className="action-primary w-full mt-4" disabled={recovery.blocked || busy} onClick={() => void placeAndPay()}>
+                      {busy ? <><Loader2 size={17} className="animate-spin" /> Confirming order…</> : fresh.quote.testMode === true ? `Confirm test request · ${money(fresh.quote.totalCents)}` : `Confirm request · ${money(fresh.quote.totalCents)}`}
                     </button>
                   </>
                 )}
@@ -253,10 +251,11 @@ function ReviewRequest() {
 }
 
 export default function OrderPage() {
+  const owner=useSession(s=>s.userId);
   return (
     <AppShell>
       <Suspense fallback={<div className="loading-page">Loading your basket…</div>}>
-        <ReviewRequest />
+        <ReviewRequest owner={owner} key={owner}/>
       </Suspense>
     </AppShell>
   );

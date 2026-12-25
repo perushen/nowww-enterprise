@@ -22,6 +22,16 @@ export async function getAdminSession(req?: Request): Promise<{
   email?: string;
   reason?: string;
 }> {
+  // A native request explicitly chooses its verified bearer subject. Do not
+  // fall back to an ambient web admin cookie or public demo on an invalid or
+  // non-admin bearer; that would authorize an action as a different person.
+  if (req && req.headers.has("x-nowww-auth-mode")) {
+    const identity = await resolveIdentity(req);
+    if (!identity) return { ok: false, reason: "unauthenticated" };
+    return identity.role === "ADMIN"
+      ? { ok: true, email: identity.email, reason: "identity_admin" }
+      : { ok: false, email: identity.email, reason: "not_admin" };
+  }
   if (isPublicAdminAllowed()) {
     return { ok: true, reason: "public_admin" };
   }

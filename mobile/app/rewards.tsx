@@ -1,8 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { View, Text, StyleSheet, ActivityIndicator, ScrollView, RefreshControl } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { rewards } from "../src/api";
+import {usePrivateOrderAccount} from "../src/use-private-order-account";
 
 /**
  * Reward credit.
@@ -19,22 +20,31 @@ import { rewards } from "../src/api";
 type Data = Awaited<ReturnType<typeof rewards>> | null;
 
 export default function RewardsScreen() {
+  const account=usePrivateOrderAccount();
+  if(!account)return <View style={[styles.root,styles.centre]}><ActivityIndicator color={colors.primary}/></View>;
+  return <AccountRewards key={account.generation} subject={account.id}/>;
+}
+function AccountRewards({subject}:{subject:string|null}) {
   const [data, setData] = useState<Data>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const revision=useRef(0);
   const load = useCallback(async () => {
-    setError(null);
+    const run=++revision.current;
+    setData(null);setError(null);setLoading(true);
     try {
-      setData(await rewards());
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load your credit");
+      if(!subject)throw new Error("Sign in to see your rewards.");
+      const result=await rewards(subject);
+      if(run===revision.current)setData(result);
+    } catch(e) {
+      if(run===revision.current)setError(e instanceof Error?e.message:"Could not load your credit");
     } finally {
-      setLoading(false);
+      if(run===revision.current)setLoading(false);
     }
-  }, []);
+  },[subject]);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(useCallback(()=>{void load();return()=>{revision.current++;};},[load]));
 
   if (loading) {
     return (
@@ -58,11 +68,12 @@ export default function RewardsScreen() {
         <View style={styles.card}>
           <Text style={styles.heading}>Rewards are not running yet</Text>
           <Text style={styles.muted}>
-            No credit is being earned or held. When rewards start, your balance appears here.
+            No new credit is being earned. Existing recorded balances are retained for review.
           </Text>
         </View>
       ) : data ? (
         <>
+          {data.historyReviewRequired?<Text style={styles.muted} accessibilityLiveRegion="polite">Reward progress counts only verified paid orders. Some earlier orders need review.</Text>:null}
           <View style={styles.card}>
             <Text style={styles.label}>Available to spend</Text>
             <Text style={styles.big}>R {(data.balance.availableCents / 100).toFixed(2)}</Text>
@@ -73,6 +84,8 @@ export default function RewardsScreen() {
                 R {(data.balance.pendingCents / 100).toFixed(2)} earned but not yet available
               </Text>
             ) : null}
+            {data.balance.reviewCents>0?<Text style={styles.muted}>R {(data.balance.reviewCents/100).toFixed(2)} recorded credit under review; not spendable.</Text>:null}
+            {data.balance.reviewReservedCents>0?<Text style={styles.muted}>Applied credit requires verification before checkout.</Text>:null}
             {data.balance.reservedCents > 0 ? (
               <Text style={styles.muted}>
                 R {(data.balance.reservedCents / 100).toFixed(2)} held against an unpaid order
@@ -84,7 +97,7 @@ export default function RewardsScreen() {
             <Text style={styles.label}>Your tier</Text>
             <Text style={styles.heading}>{data.tier.label}</Text>
             <Text style={styles.muted}>
-              {data.tier.ordersInWindow} orders in the last {data.tier.windowDays} days
+              {data.tier.ordersInWindow} verified paid orders in the last {data.tier.windowDays} days
             </Text>
           </View>
 
@@ -98,10 +111,10 @@ export default function RewardsScreen() {
             </View>
           ) : null}
 
-          {data.terms?.length ? (
+          {data.terms.lines.length ? (
             <View style={styles.card}>
               <Text style={styles.label}>Terms</Text>
-              {data.terms.map((t) => <Text key={t} style={styles.muted}>· {t}</Text>)}
+              {data.terms.lines.map((t) => <Text key={t} style={styles.muted}>· {t}</Text>)}
             </View>
           ) : null}
         </>

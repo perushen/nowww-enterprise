@@ -39,9 +39,9 @@ const users: Row[] = [
 ];
 
 const bookings: Row[] = [
-  { id: "b-op", userId: "op", type: "RIDE", status: "PENDING", otpCode: "1111", pickupCode: "2222" },
-  { id: "b-cust", userId: "cust", type: "GROCERY", status: "ASSIGNED", otpCode: "3333", pickupCode: "4444" },
-  { id: "b-other", userId: "other", type: "GROCERY", status: "PENDING", otpCode: "5555", pickupCode: "6666" },
+  { id: "b-op", userId: "op", type: "RIDE", status:"PENDING",creditAppliedCents:0,otpCode: "1111", pickupCode: "2222" },
+  { id: "b-cust", userId: "cust", type: "GROCERY", status:"ASSIGNED",creditAppliedCents:0,otpCode: "3333", pickupCode: "4444" },
+  { id: "b-other", userId: "other", type: "GROCERY", status:"PENDING",creditAppliedCents:0,otpCode: "5555", pickupCode: "6666" },
 ];
 
 /** Who the browser session cookie belongs to in the current test. */
@@ -98,6 +98,7 @@ Object.assign(globalThis, {
       findFirst: async ({ where }: { where: Row }) => users.find((u) => u.supabaseId === where.supabaseId) ?? null,
       findUnique: async ({ where }: { where: Row }) => users.find((u) => u.id === where.id) ?? null,
     },
+    paymentEvent:{findFirst:async()=>null,findMany:async()=>[]},
     booking: {
       findMany: async ({ where }: { where?: Row }) => {
         bookingReads++;

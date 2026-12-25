@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Gift, Loader2, Share2 } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { AppShell } from "@/components/site/app-shell";
-import { apiFetch } from "@/lib/store";
+import { apiFetch,useSession } from "@/lib/store";
+import {matchesRewardSummary} from "@/lib/rewards/receipt";
+import {isDirectOrderJson} from "@/lib/customer-order-status";
 
 /**
  * What you have earned, what it is worth, and when it runs out.
@@ -21,7 +23,7 @@ import { apiFetch } from "@/lib/store";
 type Lot = {
   id: string; kind: string; reason: string;
   grantedCents: number; remainingCents: number;
-  expiresAt: string | null; createdAt: string;
+  expiresAt: string | null; createdAt: string;reviewReason:string|null;
 };
 
 type HistoryRow = {
@@ -36,7 +38,8 @@ type Mission = {
 
 type Rewards = {
   enabled: boolean;
-  balance: { availableCents: number; pendingCents: number; reservedCents: number; currency: string; lots: Lot[] };
+  historyReviewRequired: boolean;
+  balance: { availableCents: number; pendingCents: number; reservedCents: number; reviewCents:number;reviewReservedCents:number;reviewLotCount:number; currency: string; lots: Lot[] };
   history: HistoryRow[];
   tier: { tier: string; label: string; ordersInWindow: number; windowDays: number; nextTier: { label: string; ordersNeeded: number } | null };
   missions: Mission[];
@@ -51,6 +54,10 @@ const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : null;
 
 export default function RewardsPage() {
+  const owner=useSession(state=>state.userId);
+  return <AccountRewards key={owner} owner={owner}/>;
+}
+function AccountRewards({owner}:{owner:string}) {
   const [data, setData] = useState<Rewards | null>(null);
   const [loading, setLoading] = useState(true);
   const [signedOut, setSignedOut] = useState(false);
@@ -59,49 +66,55 @@ export default function RewardsPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const revision=useRef(0);
+  const invalidate=useCallback(()=>{revision.current++;},[]);
   const load = useCallback(async () => {
-    const res = await apiFetch("/api/rewards", { cache: "no-store" });
-    if (res.status === 401) { setSignedOut(true); return; }
-    const payload = await res.json();
-    if (!res.ok) throw new Error(payload.error || "Could not load your rewards");
-    setData(payload as Rewards);
-    setSignedOut(false);
-  }, []);
+    const run=++revision.current;
+    const current=()=>run===revision.current&&useSession.getState().userId===owner;
+    setData(null);setError(null);setLoading(true);
+    try{
+      if(!owner){if(current())setSignedOut(true);return;}
+      const path="/api/rewards",res=await apiFetch(path,{cache:"no-store",redirect:"error"});
+      if(!current())return;
+      if(res.status===401){setSignedOut(true);return;}
+      if(!isDirectOrderJson(res,new URL(path,window.location.origin).href))throw new Error("Could not verify your rewards. Refresh before trying again.");
+      const payload=await res.json();
+      if(!current())return;
+      if(!matchesRewardSummary(payload,{ownerId:owner})||!Array.isArray((payload as unknown as Rewards).balance.lots)||
+        !Array.isArray((payload as unknown as Rewards).history)||!Array.isArray((payload as unknown as Rewards).missions)||
+        !Array.isArray((payload as unknown as Rewards).badges))throw new Error("Could not verify your rewards. Refresh before trying again.");
+      setData(payload as unknown as Rewards);setSignedOut(false);
+    }catch(e){if(current()){setData(null);setError(e instanceof Error?e.message:"Could not load your rewards");}}
+    finally{if(current())setLoading(false);}
+  },[owner]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        if (!cancelled) await load();
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Could not load your rewards");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [load]);
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>void load(),0);
+    const unsubscribe=useSession.subscribe((state,previous)=>{
+      if(state.userId!==previous.userId){revision.current++;setData(null);setBusy(false);setNotice(null);setCode("");setSignedOut(!state.userId);
+        if(state.userId===owner)void load();}
+    });
+    return()=>{window.clearTimeout(timer);unsubscribe();invalidate();};
+  },[load,owner,invalidate]);
 
-  async function claim() {
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await apiFetch("/api/rewards/referral", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      const payload = await res.json();
-      if (!res.ok) throw new Error(payload.error || "Could not record that code");
-      setNotice(payload.notice as string);
-      setCode("");
+  async function claim(){
+    if(!owner||useSession.getState().userId!==owner||busy)return;
+    const run=revision.current;
+    const current=()=>run===revision.current&&useSession.getState().userId===owner;
+    setBusy(true);setError(null);setNotice(null);
+    try{
+      const path="/api/rewards/referral",res=await apiFetch(path,{method:"POST",redirect:"error",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
+      const payload=await res.json();
+      if(!current())return;
+      if(res.status!==201||res.redirected||res.url!==new URL(path,window.location.origin).href||
+        res.headers.get("content-type")?.split(";")[0]!=="application/json"||payload.scope!=="self"||payload.ownerId!==owner||
+        typeof payload.notice!=="string"||typeof payload.referral?.id!=="string")
+        throw new Error("Could not verify the referral receipt. Check before trying again.");
+      setNotice(payload.notice);setCode("");setBusy(false);
       await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not record that code");
-    } finally {
-      setBusy(false);
-    }
+    }catch(e){if(current())setError(e instanceof Error?e.message:"Could not record that code");}
+    finally{if(current())setBusy(false);}
   }
 
   if (loading) {
@@ -150,19 +163,25 @@ export default function RewardsPage() {
 
       {!data.enabled ? (
         <p className="rounded-xl border border-foreground/10 bg-foreground/[0.04] p-4 text-sm text-muted" role="status">
-          Rewards are not running in this pilot yet. Nothing is being earned, and nothing here is owed to you.
+          Rewards are not running in this pilot yet. No new credit is being earned. Existing recorded balances are retained for review.
         </p>
       ) : null}
 
+      {data.historyReviewRequired ? <p role="status" className="rounded-xl border border-foreground/10 p-4 text-sm text-muted">Reward progress counts only verified paid orders. Some earlier orders need review; existing credit history has not been changed.</p> : null}
+
       <section className="card-surface space-y-3 p-5">
-        <p className="text-sm text-muted">Available credit</p>
+        <p className="text-sm text-muted">{data.enabled?"Available credit":"Verified credit · programme paused"}</p>
         <p className="text-4xl font-semibold tracking-tight">{rand(data.balance.availableCents)}</p>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
           {data.balance.pendingCents > 0 ? <span>{rand(data.balance.pendingCents)} on hold</span> : null}
+          {data.balance.reviewCents>0?<span>{rand(data.balance.reviewCents)} recorded credit under review</span>:null}
+          {data.balance.reviewReservedCents>0?<span>{rand(data.balance.reviewReservedCents)} applied credit requires verification</span>:null}
           {data.balance.reservedCents > 0 ? <span>{rand(data.balance.reservedCents)} applied to an order</span> : null}
           <span>Covers up to {data.redeemMaxPercent}% of an order</span>
         </div>
       </section>
+
+      {data.balance.reviewLotCount>0?<p role="status" className="rounded-xl border border-foreground/10 p-4 text-sm text-muted">Credit under review is retained in your history but is not available for checkout.</p>:null}
 
       {data.balance.lots.length ? (
         <section className="space-y-2">
@@ -172,7 +191,7 @@ export default function RewardsPage() {
               <li key={lot.id} className="rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-4">
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-sm">{lot.reason}</p>
-                  <p className="shrink-0 font-semibold">{rand(lot.remainingCents)}</p>
+                  <div className="shrink-0 text-right"><p className="font-semibold">{rand(lot.remainingCents)}</p>{lot.reviewReason?<p className="text-xs text-muted">Under review</p>:null}</div>
                 </div>
                 <p className="mt-1 text-xs text-muted">
                   {lot.remainingCents < lot.grantedCents ? `${rand(lot.grantedCents)} granted · ` : ""}
@@ -190,7 +209,7 @@ export default function RewardsPage() {
           <h2 className="font-semibold">{data.tier.label}</h2>
         </div>
         <p className="text-sm text-muted">
-          {data.tier.ordersInWindow} completed {data.tier.ordersInWindow === 1 ? "order" : "orders"} in the last{" "}
+          {data.tier.ordersInWindow} verified paid {data.tier.ordersInWindow === 1 ? "order" : "orders"} in the last{" "}
           {data.tier.windowDays} days.
           {data.tier.nextTier
             ? ` ${data.tier.nextTier.ordersNeeded} more for ${data.tier.nextTier.label}.`
@@ -241,9 +260,9 @@ export default function RewardsPage() {
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               placeholder="NW______"
-              className="flex-1 rounded-lg border border-foreground/10 bg-background/40 px-3 py-2 font-mono text-sm uppercase outline-none focus:border-primary/40"
+              className="min-w-0 w-full flex-1 rounded-lg border border-foreground/10 bg-background/40 px-3 py-2 font-mono text-base uppercase outline-none focus:border-primary/40"
             />
-            <Button size="sm" disabled={busy || code.trim().length < 6} onClick={() => void claim()}>
+            <Button size="sm" className="shrink-0 min-h-11" disabled={busy || code.trim().length < 6} onClick={() => void claim()}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               Use code
             </Button>

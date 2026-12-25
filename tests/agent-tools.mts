@@ -364,7 +364,8 @@ test("applying credit through the agent is the same guarded path as the button",
   reset();
   rewardEntries.push({
     id: "lot", userId: "customer", amountCents: 5000, status: "POSTED", lotId: null,
-    kind: "OPERATOR_GRANT", reason: "Test", reference: "seed", expiresAt: null, createdAt: new Date(),
+    kind:"OPERATOR_GRANT",reason:"Test",reference:"seed",expiresAt:null,createdAt:new Date(),currency:"zar",bookingId:null,referralId:null,
+    detail:{awardProof:{version:"reward-award-v1",source:"OPERATOR_AUTHORIZED",actor:"fixture@example.invalid",userId:"customer",amountCents:5000,kind:"OPERATOR_GRANT",reference:"seed",bookingId:null}},
   });
   bookings[0].status = "PENDING";
 
@@ -379,7 +380,8 @@ test("applying credit through the agent is the same guarded path as the button",
   reset();
   rewardEntries.push({
     id: "lot", userId: "customer", amountCents: 5000, status: "POSTED", lotId: null,
-    kind: "OPERATOR_GRANT", reason: "Test", reference: "seed", expiresAt: null, createdAt: new Date(),
+    kind:"OPERATOR_GRANT",reason:"Test",reference:"seed",expiresAt:null,createdAt:new Date(),currency:"zar",bookingId:null,referralId:null,
+    detail:{awardProof:{version:"reward-award-v1",source:"OPERATOR_AUTHORIZED",actor:"fixture@example.invalid",userId:"customer",amountCents:5000,kind:"OPERATOR_GRANT",reference:"seed",bookingId:null}},
   });
   bookings[0].stripeSessionId = "cs_live";
   const started = await call("customer", "apply_reward_credit", { bookingId: "order", creditCents: 5000 }, true);
@@ -392,7 +394,8 @@ test("no tool returns a handover code, a phone number, an email address or an ad
   reset();
   rewardEntries.push({
     id: "lot", userId: "customer", amountCents: 5000, status: "POSTED", lotId: null,
-    kind: "OPERATOR_GRANT", reason: "Test", reference: "seed", expiresAt: null, createdAt: new Date(),
+    kind:"OPERATOR_GRANT",reason:"Test",reference:"seed",expiresAt:null,createdAt:new Date(),currency:"zar",bookingId:null,referralId:null,
+    detail:{awardProof:{version:"reward-award-v1",source:"OPERATOR_AUTHORIZED",actor:"fixture@example.invalid",userId:"customer",amountCents:5000,kind:"OPERATOR_GRANT",reference:"seed",bookingId:null}},
   });
 
   // Every tool, with arguments that would reach the seeded row holding exactly the

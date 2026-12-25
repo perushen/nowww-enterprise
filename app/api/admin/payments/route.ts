@@ -1,3 +1,4 @@
+import { paymentEvidenceRequiresReconciliation } from "@/lib/payment-evidence-types";
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { requireAdminApi, getAdminSession } from "@/lib/auth/admin";
@@ -283,8 +284,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const event = await prisma.paymentEvent.findUnique({ where: { id }, select: { id: true, detail: true } });
+    const event = await prisma.paymentEvent.findUnique({ where: { id }, select: { id: true, detail: true, type: true } });
     if (!event) return jsonError("Payment event not found", 404);
+    if(paymentEvidenceRequiresReconciliation(event.type))return jsonError("Reconcile the provider charge or verified refund before closing this held settlement. A note alone cannot release the order.",409);
 
     const who = session.email || "operator";
     const updated = await prisma.paymentEvent.update({

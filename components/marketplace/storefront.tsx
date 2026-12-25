@@ -12,7 +12,7 @@ import { MerchantLogo } from "@/components/marketplace/merchant-logo";
 import { storefrontArea, storefrontBrandName } from "@/lib/storefront-identity";
 import { filterStorefrontProducts } from "@/lib/storefront-search";
 import { productDetail, storefrontImage, storefrontSelection, storefrontBrowseOrder, type StorefrontSort } from "@/lib/storefront-design";
-import { readStorefrontMerchant, type StorefrontMerchant, type StorefrontProduct } from "@/lib/storefront-response";
+import { readStorefrontReceipt, storefrontCanAdd, type StorefrontMerchant, type StorefrontProduct } from "@/lib/storefront-response";
 import "./storefront.css";
 
 type CatalogueState =
@@ -60,17 +60,15 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
       controller.abort();
       setCatalogue({ status: "unavailable" });
     }, CATALOGUE_TIMEOUT_MS);
-    fetch(`/api/vendors/catalog?merchant=${encodeURIComponent(merchantId)}`, {
+    const url = new URL(`/api/vendors/catalog?merchant=${encodeURIComponent(merchantId)}`, window.location.origin);
+    fetch(url.href, {
       signal: controller.signal,
       cache: "no-store",
+      redirect: "error",
     })
-      .then((res) => {
-        if (!res.ok) throw new Error("Catalogue unavailable");
-        return res.json();
-      })
-      .then((data: unknown) => {
+      .then(res => readStorefrontReceipt(res, url.href, merchantId))
+      .then(found => {
         if (controller.signal.aborted) return;
-        const found = readStorefrontMerchant(data, merchantId);
         setCatalogue(found ? { status: "ready", merchant: found } : { status: "unlisted" });
       })
       .catch(() => {
@@ -97,7 +95,9 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
   const hasIllustrations = products.some((p) => storefrontImage(p, merchant?.proposalOnly)?.illustration);
   function clearSearch(all = false) { setQuery(""); setLimit(PAGE_SIZE); if (all) setSelectedAisle("All"); searchRef.current?.focus(); }
   function add(product: StorefrontProduct) {
-    if (!merchant || merchant.proposalOnly) { setAdded(PILOT_PROPOSAL_NO_ORDERS); return; }
+    if (!merchant || !storefrontCanAdd(merchant, product)) {
+      setAdded(merchant?.proposalOnly ? PILOT_PROPOSAL_NO_ORDERS : "This price is not confirmed for ordering."); return;
+    }
     const result = addToCart({ id: product.id, name: product.name, price: product.price, vendor: displayName, vendorId: merchant.id, category: product.category });
     setAdded(result.ok ? `${product.name} added to your basket` : result.message);
   }
@@ -132,8 +132,8 @@ function MerchantStorefront({ merchantId }: { merchantId: string }) {
       {!visible.length ? <div className="empty-panel"><Search size={32} /><h2>{query || selectedAisle !== "All" ? "Nothing matches just yet." : "No products listed yet."}</h2>{query || selectedAisle !== "All" ? <button className="action-secondary" onClick={() => clearSearch(true)}>Reset search and aisle</button> : <Link className="action-secondary" href="/explore">Browse other merchants <ArrowUpRight size={16} /></Link>}</div> : <><div className="sf-grid">{shown.map((product) => { const image = failedImages.has(product.id) ? null : storefrontImage(product, merchant.proposalOnly); const Icon = aisleIcons[aisleOf(product.aisle)] ?? Package; const detail = productDetail(product.description); return <article className="sf-card" key={product.id}><div className="sf-art">
         {/* eslint-disable-next-line @next/next/no-img-element -- retain merchant control of external photography */}
         {image ? <img src={image.src} alt="" loading="lazy" decoding="async" onError={() => setFailedImages((previous) => new Set(previous).add(product.id))} /> : <div className="sf-image-pending"><Icon size={40} strokeWidth={1.25} aria-hidden /><span>Product image pending</span></div>}
-        {image?.illustration && <span className="sf-illustration">Illustration</span>}{product.servedHot && <span className="sf-hot"><Flame size={12} aria-hidden />Served hot</span>}{!merchant.proposalOnly && <button type="button" className="sf-add" aria-label={`Add ${product.name} to basket`} onClick={() => add(product)}><Plus size={20} aria-hidden /></button>}
-      </div><div className="sf-card-copy"><h3>{product.name}</h3><p className="sf-price">{formatZar(product.price)}{(product.priceConfirmed === false || merchant.proposalOnly) && <small>Indicative</small>}</p>{detail && <p className="sf-detail">{detail}</p>}<p className="sf-product-aisle">{aisleOf(product.aisle)}</p></div></article>; })}</div><div className="sf-loadmore"><p role="status" aria-live="polite">Showing {shown.length} of {visible.length} items</p>{shown.length < visible.length && <button type="button" className="action-secondary" onClick={() => setLimit((previous) => previous + PAGE_SIZE)}>Show more products <Plus size={16} aria-hidden /></button>}</div></>}
+        {image?.illustration && <span className="sf-illustration">Illustration</span>}{product.servedHot && <span className="sf-hot"><Flame size={12} aria-hidden />Served hot</span>}{storefrontCanAdd(merchant, product) && <button type="button" className="sf-add" aria-label={`Add ${product.name} to basket`} onClick={() => add(product)}><Plus size={20} aria-hidden /></button>}
+      </div><div className="sf-card-copy"><h3>{product.name}</h3><p className="sf-price">{formatZar(product.price)}{(product.priceConfirmed !== true || merchant.proposalOnly) && <small>Indicative</small>}</p>{detail && <p className="sf-detail">{detail}</p>}<p className="sf-product-aisle">{aisleOf(product.aisle)}</p></div></article>; })}</div><div className="sf-loadmore"><p role="status" aria-live="polite">Showing {shown.length} of {visible.length} items</p>{shown.length < visible.length && <button type="button" className="action-secondary" onClick={() => setLimit((previous) => previous + PAGE_SIZE)}>Show more products <Plus size={16} aria-hidden /></button>}</div></>}
     </div>{!merchant.proposalOnly && <CartSummary href={"/order?fulfillment=" + fulfillment} />}</div>
     <p className="sr-only" role="status" aria-live="polite">{visible.length} {visible.length === 1 ? "item" : "items"}{query.trim() ? ` matching ${query.trim()}` : " listed"} in {selectedAisle === "All" ? "all aisles" : selectedAisle}.</p>{added && <p className="sr-only" role="status">{added}</p>}
   </main></AppShell>;

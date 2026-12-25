@@ -863,6 +863,8 @@ enum PaymentStatus {
   PAID
   FAILED
   REFUNDED
+  TEST_PAID
+  TEST_REFUNDED
 }
 
 /// One provider reference per booking prevents duplicate checkout and refund requests.
@@ -1268,4 +1270,18 @@ model SafetyCaseEvent {
   createdAt     DateTime   @default(now())
 
   @@index([caseId, createdAt])
+}
+
+model PilotStock {
+  productId String @id
+  units     Int
+  paused    Boolean @default(true)
+}
+
+model PilotReview {
+  id        String @id @default(uuid())
+  userId    String
+  snapshot  Json
+  expiresAt DateTime
+  bookingId String? @unique
 }

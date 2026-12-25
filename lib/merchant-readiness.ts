@@ -1,42 +1,66 @@
 import { MERCHANT_DOC_CHECKLIST } from "./onboarding";
+import { isOwnProductImagePath, PRODUCT_IMAGES_BUCKET } from "./product-images";
+import { servedProductPhoto } from "./merchant-photo-evidence";
 
 type Row = Record<string, unknown>;
 const object = (value: unknown): Row => value && typeof value === "object" && !Array.isArray(value) ? value as Row : {};
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value.map(object) : [];
-const timestamp = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));
+const timestamp = (value: unknown, now: number) => typeof value === "string" && Number.isFinite(Date.parse(value)) && Date.parse(value) <= now;
+const id = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value === value.trim();
+const uniqueIds = (list: Row[]) => list.every(row => id(row.id)) && new Set(list.map(row => row.id)).size === list.length;
+const nullableText = (value: unknown): value is string | null => value === null || typeof value === "string";
+const shelfMetadata = (row: Row) => typeof row.category === "string" && row.category.trim().length > 0 &&
+  typeof row.servedHot === "boolean" && nullableText(row.description) && nullableText(row.aisle);
+const wholeCentPrice = (price: unknown) => typeof price === "number" && Number.isFinite(price) &&
+  price >= 0.5 && price <= 100000 && Math.abs(price * 100 - Math.round(price * 100)) <= 0.000001;
 
 export type MerchantAcceptanceCheck = { id: string; ok: boolean; detail: string };
 
 /** Summaries only: never return owner details, document names, paths or prices. */
 export function evaluateMerchantAcceptance(merchantPayload: unknown, documentsPayload: unknown, cataloguePayload: unknown) {
+  const now = Date.now();
   const vendor = object(object(merchantPayload).vendor);
   const products = rows(vendor.products);
   const available = products.filter(p => p.available === true);
   const address = object(object(vendor.user).address);
   const docs = rows(object(documentsPayload).checklist);
-  const publicMerchant = rows(object(cataloguePayload).merchants).find(m => m.id === vendor.id);
+  const publicMatches = rows(object(cataloguePayload).merchants).filter(m => id(vendor.id) && m.id === vendor.id);
+  const publicMerchant = publicMatches.length === 1 ? publicMatches[0] : undefined;
   const publicProducts = rows(publicMerchant?.products);
   const required = MERCHANT_DOC_CHECKLIST.filter(c => c.required);
-  const uploaded = required.filter(c => docs.some(d => d.id === c.id && d.required === true && d.uploaded === true && timestamp(d.uploadedAt)));
-  const linksIssued = uploaded.filter(c => docs.some(d => d.id === c.id && timestamp(d.linkIssuedAt) && Date.parse(String(d.linkIssuedAt)) >= Date.parse(String(d.uploadedAt))));
+  const requiredRows = required.map(c => docs.filter(d => d.id === c.id))
+    .filter(list => list.length === 1).map(list => list[0]);
+  const uploaded = requiredRows.filter(d => d.required === true && d.uploaded === true && timestamp(d.uploadedAt, now));
+  const linksIssued = uploaded.filter(d => timestamp(d.linkIssuedAt, now) && Date.parse(String(d.linkIssuedAt)) >= Date.parse(String(d.uploadedAt)));
+  const completePrivate = Array.isArray(vendor.products) && uniqueIds(products) &&
+    products.every(p => typeof p.available === "boolean");
   const unconfirmed = available.filter(p => p.priceConfirmed !== true).length;
-  const invalid = available.filter(p => typeof p.price !== "number" || !Number.isFinite(p.price) || p.price <= 0 || typeof p.name !== "string" || !p.name.trim()).length;
+  const invalid = available.filter(p => !wholeCentPrice(p.price) || typeof p.name !== "string" || !p.name.trim()).length;
   const checks: MerchantAcceptanceCheck[] = [];
   const check = (id: string, ok: boolean, detail: string) => checks.push({ id, ok, detail });
-  check("account", typeof vendor.id === "string" && Boolean(vendor.id) && object(merchantPayload).onboarded === true, "The authenticated merchant must have a store account");
+  check("account", id(vendor.id) && object(merchantPayload).onboarded === true, "The authenticated merchant must have a store account");
   check("approval", vendor.approvalStatus === "APPROVED", "An operator must approve the application after document review");
   check("agreement_activation", vendor.proposalOnly === false, "A proposal remains closed until the merchant agrees and the operator uses the existing go-live checks");
   check("pickup_saved", typeof address.address === "string" && Boolean(address.address.trim()) && typeof address.lat === "number" && Number.isFinite(address.lat) && Math.abs(address.lat) <= 90 && typeof address.lng === "number" && Number.isFinite(address.lng) && Math.abs(address.lng) <= 180, "A pickup address and valid numeric pin must be saved; coordinates are not printed");
   check("pickup_verified", vendor.pickupVerified === true, "An operator must confirm the pin at the shop door");
   check("required_uploads", uploaded.length === required.length, `${uploaded.length}/${required.length} required merchant document uploads recorded; this does not establish document validity`);
   check("document_links_issued", linksIssued.length === required.length, `${linksIssued.length}/${required.length} latest required uploads have an operator link receipt; issuing a link does not prove the file was read`);
-  check("catalogue", available.length > 0 && invalid === 0 && unconfirmed === 0, `${available.length} available products, ${unconfirmed} unconfirmed prices, ${invalid} invalid names/prices; verify availability with the merchant`);
+  check("catalogue", completePrivate && available.length > 0 && invalid === 0 && unconfirmed === 0, `${available.length} available products, ${unconfirmed} unconfirmed prices, ${invalid} invalid names/prices; verify availability with the merchant; malformed or duplicate rows block acceptance`);
   check("public_storefront", Boolean(publicMerchant) && publicMerchant?.proposalOnly === false, "The store must appear in the current public pilot scope with ordering activated");
   // A storefront is capped at 300. A truncated read cannot establish that the
   // complete public shelf matches the merchant's own catalogue.
-  const complete = publicMerchant?.productCount === publicProducts.length && publicProducts.length === available.length;
-  const matches = complete && available.every(p => publicProducts.some(q => q.id === p.id && q.name === p.name && q.price === p.price && q.priceConfirmed === true && q.category === p.category && (q.aisle ?? null) === (p.aisle ?? null) && (!p.imageUrl || q.imageUrl === p.imageUrl)));
-  check("catalogue_matches", Boolean(publicMerchant) && matches, "The complete public shelf must match the merchant's available products, names, prices, aisles and uploaded photos; a truncated shelf fails closed");
+  const complete = completePrivate && Array.isArray(publicMerchant?.products) && uniqueIds(publicProducts) &&
+    publicMerchant?.productCount === publicProducts.length && publicProducts.length === available.length;
+  // The public projection deliberately omits available (it selects available
+  // rows server-side). If an explicit availability value is present it must be
+  // true. Never certify stale serving conditions or merchant wording: the
+  // description can identify pack size and servedHot changes trip advice.
+  const matches = complete && available.every(p => shelfMetadata(p) && publicProducts.some(q =>
+    shelfMetadata(q) && q.id === p.id && q.name === p.name && q.price === p.price &&
+    q.priceConfirmed === true && (q.available === undefined || q.available === true) &&
+    q.category === p.category && q.aisle === p.aisle && q.description === p.description &&
+    q.servedHot === p.servedHot && (!p.imageUrl || q.imageUrl === p.imageUrl)));
+  check("catalogue_matches", Boolean(publicMerchant) && matches, "The complete public shelf must match the merchant's available products, names, prices, aisles, descriptions, serving conditions and uploaded photos; truncated or untyped shelves fail closed");
   return { checks, counts: { products: products.length, available: available.length, hidden: products.filter(p => p.available === false).length, unconfirmed, uploaded: uploaded.length, linksIssued: linksIssued.length }, vendorId: typeof vendor.id === "string" ? vendor.id : null };
 }
 
@@ -49,12 +73,13 @@ export function acceptanceOrigin(raw: string): URL {
 }
 
 /** Only fetch an application-issued product photo, never an arbitrary URL. */
-export function acceptancePhotoUrl(value: unknown, productId: unknown, storageOrigin: URL | undefined): URL | null {
-  if (typeof value !== "string" || typeof productId !== "string" || !storageOrigin) return null;
+export function acceptancePhotoUrl(value: unknown, productId: unknown, storageOrigin: URL | undefined, ownerId: unknown): URL | null {
+  if (typeof value !== "string" || typeof productId !== "string" || typeof ownerId !== "string" || !storageOrigin) return null;
   try {
     const url = new URL(value);
-    const parts = url.pathname.split("/");
-    return url.origin === storageOrigin.origin && !url.username && !url.password && !url.search && !url.hash && /^\/storage\/v1\/object\/public\/product-images\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}\/[0-9a-f-]{36}\.(jpg|png|webp)$/.test(url.pathname) && parts[7] === productId ? url : null;
+    const prefix = `/storage/v1/object/public/${PRODUCT_IMAGES_BUCKET}/`;
+    return url.origin === storageOrigin.origin && url.href === value && !url.username && !url.password && !url.search && !url.hash &&
+      url.pathname.startsWith(prefix) && isOwnProductImagePath(url.pathname.slice(prefix.length), ownerId, productId) ? url : null;
   } catch { return null; }
 }
 
@@ -67,7 +92,7 @@ export async function auditMerchantAcceptance(options: { base: URL; merchantToke
   const read = async (path: string, token?: string): Promise<unknown | null> => {
     try {
       const response = await get(new URL(path, options.base), { method: "GET", headers: token ? { authorization: `Bearer ${token}` } : {}, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15_000) });
-      if (!response.ok) return null;
+      if (response.status !== 200 || response.redirected || !/^application\/json(?:\s*;|\s*$)/i.test(response.headers.get("content-type") ?? "")) return null;
       return await response.json();
     } catch { return null; }
   };
@@ -81,13 +106,26 @@ export async function auditMerchantAcceptance(options: { base: URL; merchantToke
     const docs = await read("/api/onboarding/documents", options.merchantToken);
     check("merchant_read", merchant !== null, "Merchant session must read its own dashboard; HTTP failures and expired sessions fail closed");
     check("documents_read", docs !== null, "Merchant session must read its own recorded uploads");
-    const vendorId = object(object(merchant).vendor).id;
+    const vendor = object(object(merchant).vendor);
+    const vendorId = vendor.id;
     const shelf = typeof vendorId === "string" ? await read(`/api/vendors/catalog?merchant=${encodeURIComponent(vendorId)}`) : null;
     const evaluation = evaluateMerchantAcceptance(merchant, docs, shelf);
     checks.push(...evaluation.checks);
     counts = evaluation.counts;
-    const products = rows(object(object(merchant).vendor).products).filter(p => p.available === true);
-    const photos = products.map(p => acceptancePhotoUrl(p.imageUrl, p.id, options.storageOrigin)).filter((url): url is URL => url !== null);
+    const products = rows(vendor.products).filter(p => p.available === true);
+    // Product upload paths begin with the verified Supabase subject, not the
+    // vendor's database ID. Bind the same authenticated merchant's self read
+    // to the current dashboard before fetching any anonymous bucket object.
+    const self = object(await read("/api/me", options.merchantToken));
+    const selfUser = object(self.user);
+    const profile = object(selfUser.vendorProfile);
+    const owner = selfUser.supabaseId;
+    const ownerBound = self.mode === "supabase" && selfUser.role === "VENDOR" &&
+      object(self.portals).merchant === true && id(vendorId) && id(vendor.userId) &&
+      selfUser.id === vendor.userId && profile.id === vendorId && profile.userId === vendor.userId &&
+      typeof owner === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(owner);
+    check("photo_owner", ownerBound, "The merchant's full signed-in identity and current outlet must match the upload ownership path; IDs are not printed");
+    const photos = ownerBound ? products.map(p => acceptancePhotoUrl(p.imageUrl, p.id, options.storageOrigin, owner)).filter((url): url is URL => url !== null) : [];
     check("photo_config", Boolean(options.storageOrigin), "Bind the deployment's public NEXT_PUBLIC_SUPABASE_URL to verify its own product-images bucket");
     let served = 0;
     // One uploaded merchant photo is the pilot acceptance minimum. A logo or
@@ -95,14 +133,11 @@ export async function auditMerchantAcceptance(options: { base: URL; merchantToke
     for (const url of photos.slice(0, 10)) {
       try {
         const response = await get(url, { method: "GET", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15_000) });
-        const reader = response.body?.getReader();
-        const first = await reader?.read();
-        if (response.ok && /^image\/(jpeg|png|webp)(;|$)/i.test(response.headers.get("content-type") ?? "") && first?.value?.byteLength) served++;
-        await reader?.cancel();
+        if (await servedProductPhoto(response, url)) served++;
       } catch { /* Deliberately no private URL or provider error in output. */ }
       if (served) break;
     }
-    check("merchant_photo_served", served > 0, "At least one available product's uploaded photo must be served from this deployment's product-images bucket; confirm the photograph with the merchant");
+    check("merchant_photo_served", served > 0, "At least one available product's bounded JPEG/PNG/WebP container must be served from this deployment's product-images bucket; confirm actual rendering and photograph with the merchant");
   }
   check("operator_session", Boolean(options.operatorToken), "Bind MERCHANT_ACCEPTANCE_OPERATOR_TOKEN for the named operator's existing session to inspect document access");
   if (options.operatorToken) {

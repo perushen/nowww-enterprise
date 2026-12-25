@@ -1,22 +1,59 @@
 "use client";
-import { safeCheckoutUrl } from "@/lib/checkout-url";
-import { useEffect, useState } from "react";
-import { CreditCard, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-type Provider = "stripe" | "paystack" | "demo";
-/**
- * A dropped connection at the pay button showed "Failed to fetch". This call
- * only opens the provider's hosted page -- nothing is charged until the
- * customer completes it there, and a second attempt on a paid order is refused
- * ("Already paid") -- so the message can say plainly that no money moved.
- */
-const CONNECTION_LOST = "No connection. Nothing has been charged — payment only happens on the secure payment page. Check your signal and try again.";
-export function CheckoutButton({ bookingId, className = "", defaultProvider }: { bookingId: string; className?: string; defaultProvider?: Provider | "auto" }) {
-  const [provider, setProvider] = useState<Provider | null>(null);
-  const [checking, setChecking] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => { let active = true; fetch("/api/checkout").then(async (res) => { if (!res.ok) throw new Error(); return res.json(); }).then((data) => { if (!active) return; const providers: Provider[] = Array.isArray(data.available) ? data.available.filter((p: string) => p === "stripe" || p === "paystack" || p === "demo") : []; setProvider(defaultProvider && defaultProvider !== "auto" && providers.includes(defaultProvider) ? defaultProvider : providers[0] || null); }).catch(() => { if (active) setError("Payment options could not be loaded. Please refresh to try again."); }).finally(() => { if (active) setChecking(false); }); return () => { active = false; }; }, [defaultProvider]);
-  async function pay() { if (!provider || loading) return; setLoading(true); setError(""); try { let res: Response; try { res = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingId, provider }) }); } catch { throw new Error(CONNECTION_LOST); } const data = await res.json(); if (!res.ok || !data.url) throw new Error(data.error || "Checkout could not be opened."); if (data.provider === "stripe" || data.provider === "paystack") window.location.assign(safeCheckoutUrl(data.url,data.provider)); else { const url=new URL(data.url,window.location.origin); if(url.origin!==window.location.origin)throw new Error("Unexpected checkout address"); window.location.assign(url.href); } } catch (e) { setError(e instanceof Error ? e.message : "Payment failed"); setLoading(false); } }
-  return <div className={`space-y-3 ${className}`}><Button size="lg" className="w-full" onClick={() => void pay()} disabled={checking || loading || !provider}>{checking || loading ? <Loader2 className="animate-spin" size={17} /> : <CreditCard size={17} />}{checking ? "Checking payment options…" : loading ? "Opening secure checkout…" : provider === "stripe" || provider === "paystack" ? "Continue to secure payment" : provider === "demo" ? "Simulate payment (local demo)" : "Payment unavailable"}</Button>{!provider && !checking && !error && <p className="text-xs text-muted text-center">Payments are not available at the moment. Your request remains unpaid.</p>}{error && <p role="alert" className="text-sm text-danger">{error}</p>}</div>;
+
+import {useEffect,useRef,useState} from "react";
+import {CreditCard,Loader2} from "lucide-react";
+import {Button} from "@/components/ui/button";
+import {apiFetch,useSession} from "@/lib/store";
+import {reviewedCheckoutAmount,type PrivateCheckoutReceipt} from "@/lib/checkout-receipt";
+import {reviewWebCheckout,sameReviewedCheckout} from "@/lib/web-checkout-review";
+import {canReviewCustomerPayment,paymentReviewHeld,REVIEW_PAYMENT_MESSAGE} from "@/lib/customer-order-status";
+import {safeCheckoutUrl} from "@/lib/checkout-url";
+
+/** The verified current order, not a cached quote, is the amount shown. */
+type Props={bookingId:string;booking:unknown;className?:string;defaultProvider?:"stripe"|"paystack"|"auto"};
+export function CheckoutButton(props:Props){
+ const owner=useSession(s=>s.userId);
+ const due=reviewedCheckoutAmount(props.booking);
+ if(paymentReviewHeld(props.booking))return <p role="status" className="text-sm">{REVIEW_PAYMENT_MESSAGE}</p>;
+ if(!canReviewCustomerPayment(props.booking))return <p role="status" className="text-sm text-muted">Payment eligibility is not verified. Refresh your order.</p>;
+ return <AccountCheckoutButton key={owner+":"+props.bookingId+":"+String(due)+":"+String(props.defaultProvider??"auto")} {...props} owner={owner} due={due}/>;
+}
+function AccountCheckoutButton({owner,bookingId,due,className="",defaultProvider}:Props&{owner:string;due:number|null}){
+ const [preview,setPreview]=useState<PrivateCheckoutReceipt|null>(null);
+ const [loading,setLoading]=useState(false);
+ const [error,setError]=useState("");
+ const busy=useRef(false),generation=useRef(0),active=useRef(true),pending=useRef<AbortController|null>(null);
+ useEffect(()=>{
+  active.current=true;
+  const invalidate=()=>{generation.current++;pending.current?.abort();pending.current=null;busy.current=false;};
+  const unsubscribe=useSession.subscribe((next,previous)=>{if(next.userId!==previous.userId){invalidate();if(active.current){setPreview(null);setLoading(false);setError("");}}});
+  return()=>{active.current=false;invalidate();unsubscribe();};
+ },[]);
+ async function pay(){
+  if(!owner||due===null||busy.current||useSession.getState().userId!==owner)return;
+  const controller=new AbortController(),run=++generation.current;
+  pending.current=controller;busy.current=true;setLoading(true);setError("");
+  const current=()=>active.current&&run===generation.current&&useSession.getState().userId===owner&&!controller.signal.aborted;
+  try{
+   const fresh=await reviewWebCheckout({origin:window.location.origin,owner,bookingId,expectedAmountCents:due,provider:defaultProvider,
+     fetcher:apiFetch,isCurrent:current,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(30_000)])});
+   if(!current())return;
+   if(preview&&sameReviewedCheckout(preview,fresh)){
+     // The exact same amount, test/live mode, account, provider and attempt
+     // was reviewed on screen. A changed response needs a new review.
+     window.location.assign(safeCheckoutUrl(fresh.url,fresh.provider));
+   }else setPreview(fresh);
+  }catch(error){
+   if(current()){setPreview(null);setError(error instanceof Error?error.message:"Checkout could not be verified. Refresh your order.");}
+  }finally{
+   if(current()){pending.current=null;busy.current=false;setLoading(false);}
+  }
+ }
+ return <div className={`space-y-3 ${className}`}>
+  {due!==null&&owner?<p className="text-sm">Payable amount: <strong>R {(due/100).toFixed(2)}</strong></p>:<p role="status" className="text-sm text-muted">Sign in and refresh your order to verify the exact amount.</p>}
+  {preview&&<p role="status" className="text-sm">{preview.testMode?"Test payment: no real money moves.":"Review complete. Your payment will open securely with "+(preview.provider==="paystack"?"Paystack":"Stripe")+"."}</p>}
+  <Button size="lg" className="w-full" onClick={()=>void pay()} disabled={!owner||due===null||loading}>{loading?<Loader2 className="animate-spin" size={17}/>:<CreditCard size={17}/>}
+   {loading?"Checking secure payment…":preview?(preview.testMode?"Open test payment":"Open secure payment")+" · R "+(due!/100).toFixed(2):due!==null?"Review payment · R "+(due/100).toFixed(2):"Review payment"}</Button>
+  {error&&<p role="alert" className="text-sm text-danger">{error}</p>}
+ </div>;
 }

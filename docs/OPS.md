@@ -9,6 +9,10 @@ and `docs/OWNER_TODO.md`. Noah WhatsApp activation and recovery are in
 `SMOKE_BASE_URL=https://nowww.co.za npm run pilot:preflight` reads health only.
 Set `NOWWW_PILOT_LIVE_PAYMENTS=true` for a live-payment canary, and
 `NOWWW_PILOT_WHATSAPP=true` when that channel is part of the pilot.
+The response must be a direct HTTP 200 JSON receipt from the requested health URL,
+identify NOWWW Enterprise, and explicitly report both database health and
+CONFIG_CLEAN_UNVERIFIED with no blocking configuration. Pending, partial,
+redirected, wrong-service or contradictory receipts do not pass.
 It creates no accounts or orders. Passing automated checks still requires
 merchant approval, device UAT, provider-mode checks, staffing and rollback.
 The separate `pilot:ready` script writes fixtures and is for isolated rehearsal.

@@ -201,8 +201,8 @@ test("only an operator can check or switch a store live, never its owner", async
   }
 });
 
-const confirmAs = (user: string, ids: unknown) => confirm_api.POST(new Request("https://nowww.invalid/api/vendors/products/confirm", {
-  method: "POST", headers: { "content-type": "application/json", "x-nowww-user-id": user }, body: JSON.stringify({ ids }),
+const confirmAs = (user: string, items: unknown) => confirm_api.POST(new Request("https://nowww.invalid/api/vendors/products/confirm", {
+  method: "POST", headers: { "content-type": "application/json", "x-nowww-user-id": user }, body: JSON.stringify({ items }),
 }));
 
 test("the owner confirms checked prices in one go, and only their own unconfirmed ones change", async () => {
@@ -210,7 +210,7 @@ test("the owner confirms checked prices in one go, and only their own unconfirme
   vendor.proposalOnly = false;
   products[1].available = false; // hidden when the store went live
   products.push({ id: "other", vendorId: "v2", name: "Not theirs", price: 5, category: "grocery", available: false, priceConfirmed: false });
-  const res = await confirmAs("owner", ["p1", "p2", "other"]);
+  const res = await confirmAs("owner", [{id:"p1",price:39.99},{id:"p2",price:149.99},{id:"other",price:5}]);
   assert.equal(res.status, 200);
   assert.equal((await res.json()).confirmed, 1, "only p2 was theirs and still unconfirmed");
   assert.deepEqual(
@@ -222,8 +222,8 @@ test("the owner confirms checked prices in one go, and only their own unconfirme
 test("confirming prices needs the store's owner and a list", async () => {
   reset();
   // An operator has no store of their own, so there is nothing of theirs to confirm.
-  assert.equal((await confirmAs("admin", ["p2"])).status, 404);
-  assert.equal((await confirmAs("nobody", ["p2"])).status, 401);
+  assert.equal((await confirmAs("admin", [{id:"p2",price:149.99}])).status, 404);
+  assert.equal((await confirmAs("nobody", [{id:"p2",price:149.99}])).status, 401);
   assert.equal((await confirmAs("owner", [])).status, 400);
   assert.equal((await confirmAs("owner", "p2")).status, 400);
   assert.equal(products[1].priceConfirmed, false);

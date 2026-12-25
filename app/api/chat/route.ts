@@ -65,7 +65,7 @@ const _get = async (req: Request) => {
             senderId: { not: identity.userId },
             createdAt: {
               gte: row.joinedAt,
-              ...(row.lastReadAt && row.lastReadAt > row.joinedAt ? { gt: row.lastReadAt } : {}),
+              ...(row.lastReadAt && row.lastReadAt >= row.joinedAt ? { gt: row.lastReadAt } : {}),
             },
           },
         }),

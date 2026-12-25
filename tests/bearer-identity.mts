@@ -154,3 +154,19 @@ test("demo headers are still ignored while a real auth service is configured", a
   assert.equal(await resolveIdentity(request({ "x-nowww-email": "driver@test.invalid" })), null);
 });
 
+
+test("explicit private bearer mode never lets an ambient cookie override the native actor", async () => {
+  reset();
+  cookieUser = {id:"sb-other",email:"other@test.invalid",emailConfirmed:true};
+  users.push({id:"other",email:"other@test.invalid",name:"Other",phone:"",role:"USER",supabaseId:"sb-other"});
+  const identity=await resolveIdentity(request({authorization:`Bearer ${TOKEN}`,"x-nowww-auth-mode":"bearer"}));
+  assert.equal(identity?.userId,"driver");
+  assert.deepEqual(tokensSeen,[TOKEN]);
+});
+test("explicit bearer mode never falls back to cookie or demo",async()=>{
+  reset();cookieUser=subject;authError="invalid";
+  assert.equal(await resolveIdentity(request({authorization:`Bearer ${TOKEN}`,"x-nowww-auth-mode":"bearer"})),null);
+  reset();cookieUser=subject;
+  assert.equal(await resolveIdentity(request({"x-nowww-auth-mode":"bearer"})),null);
+  assert.equal(await resolveIdentity(request({"x-nowww-auth-mode":"unknown"})),null);
+});

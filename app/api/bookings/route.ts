@@ -1,3 +1,5 @@
+import { customerPaymentReviews,CustomerPaymentReviewUnavailable } from "@/lib/customer-payment-review";
+import { collectionReadyForOwner } from "@/lib/customer-order-status";
 import { listBookings } from "@/lib/bookings";
 import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { resolveIdentity } from "@/lib/auth/identity";
@@ -37,13 +39,18 @@ export function POST() {
  * - Anonymous: empty list
  */
 export async function GET(req: Request) {
+  const response = await readBookings(req);
+  response.headers.set("Cache-Control","private, no-store");
+  return response;
+}
+
+async function readBookings(req: Request) {
   const search = new URL(req.url).searchParams;
   const scope = search.get("scope") ?? "self";
-  if (!["self", "admin"].includes(scope)) return jsonError("Invalid order scope", 400);
-  const take = Math.min(
-    100,
-    Math.max(1, Number(search.get("take") || 40)),
-  );
+  if (search.getAll("scope").length > 1 || !["self", "admin"].includes(scope)) return jsonError("Invalid order scope", 400);
+  const rawTake = search.get("take") ?? "40";
+  const take = Number(rawTake);
+  if (search.getAll("take").length > 1 || !/^[1-9]\d*$/.test(rawTake) || !Number.isSafeInteger(take) || take > 100) return jsonError("Invalid order limit",400);
 
   try {
     const identity = await resolveIdentity(req);
@@ -66,20 +73,26 @@ export async function GET(req: Request) {
       userId: identity.userId,
       includeOtp: false,
     });
+    // Treat even a malformed repository result as unknown, not a private order list.
+    if (rows.some(b=>b.userId !== identity.userId)) return jsonError("Could not verify your orders",503);
     // A General's position is the customer's to see only while that General is
     // on the job (the live map reads it from /api/drivers/live, which applies
     // the same rule). On every finished order in this list it was still their
     // current whereabouts, refreshed for as long as they keep driving. The
     // payment provider's references are for the operator, not this screen.
+    const reviews=await customerPaymentReviews(identity.userId,rows.map(b=>b.id),rows);
     const bookings = rows.map((b) => ({
       ...b,
+      paymentReview:reviews.get(b.id),
+      canConfirmCollection: reviews.get(b.id)==="CLEAR"&&collectionReadyForOwner(b, identity.userId),
       stripeSessionId: undefined, stripePaymentIntentId: undefined, ozowTransactionId: undefined, ozowReference: undefined,
       driver: b.driver && (ACTIVE_TRIP.includes(b.status)
         ? b.driver
         : { id: b.driver.id, vehicle: b.driver.vehicle, user: b.driver.user }),
     }));
-    return jsonOk({ bookings, scope: "self" });
+    return jsonOk({ bookings, scope: "self", ownerId: identity.userId, ...(identity.mode === "supabase" ? {authSubject: identity.supabaseId} : {}) });
   } catch (err) {
+    if(err instanceof CustomerPaymentReviewUnavailable)return jsonError(err.message,503);
     return jsonError(getErrorMessage(err, "Failed to list bookings"), 500);
   }
 }

@@ -3,10 +3,11 @@ import type { Place, RoadRoute } from "@/lib/transport";
 import { paymentMode } from "@/lib/env";
 import { generateOtp } from "@/lib/otp";
 import { prisma } from "@/lib/prisma";
-import { recordBookingEvent } from "@/lib/booking-events";
+import { requireReviewedBooking,uniqueConfirmationConflict,sameReviewedJson } from "@/lib/reviewed-confirmation";
 import { PILOT_PROPOSAL_NO_ORDERS } from "@/lib/pilot-proposal";
 import { storefrontBrandName } from "@/lib/storefront-identity";
 import { pilotMerchantVisible, pilotMerchantWhere } from "@/lib/pilot-merchant-scope";
+import { fixturePackId } from "@/lib/freshstop-pilot";
 
 /**
  * A message this module wrote for the customer to read.
@@ -87,7 +88,9 @@ async function eligibleCommerceProducts(productIds?: string[]): Promise<Commerce
     orderBy: { name: "asc" },
     include: { vendor: true },
   });
-  return products.filter(p => pilotMerchantVisible(p.vendorId))
+  // Only the FreshStop review handler locks and debits pilot stock. Exclude
+  // its reserved pack from discovery, generic quotes and their revalidation.
+  return products.filter(p => p.id !== fixturePackId && pilotMerchantVisible(p.vendorId))
     .filter(p => commerceType(p.category) && p.vendor.services.includes(commerceType(p.category)!))
     .filter(p => !/^(e2e|smoke|pilot)\b/i.test(p.vendor.businessName))
     .flatMap(p => {
@@ -161,12 +164,23 @@ export function verifyQuote(token: unknown, userId: string): CommerceQuote {
 }
 export async function confirmQuote(quote: CommerceQuote) {
   const id = "noah_" + quote.id;
-  const existing = await prisma.booking.findUnique({ where: { id } });
-  if (existing) {
-    if (existing.userId !== quote.userId) throw new CommerceError("Order unavailable");
-    if (["CANCELLED", "COMPLETED"].includes(existing.status)) throw new CommerceError("Order is closed");
-    return existing;
+  const pickup=quote.pickup||{address:quote.merchant,fulfillment:"collection"};
+  const log={source:"noah-commerce",vendorId:quote.vendorId,fulfillment:quote.fulfillment,transportCents:quote.deliveryCents||0,route:quote.route||null,testMode:quote.testMode||false,quoteId:quote.id,items:quote.items,totalCents:quote.totalCents};
+  const binding={id,userId:quote.userId,type:quote.type,totalCents:quote.totalCents,vendorId:quote.vendorId,fulfillment:quote.fulfillment,pickup,dropoff:quote.dropoff??null,log};
+  const expectedLines=quote.items.map((item,index)=>({
+    id:`${id}:line:${index}`,bookingId:id,productId:item.productId,vendorId:quote.vendorId,nameSnapshot:item.name,
+    categorySnapshot:quote.type,unitCents:item.unitCents,quantity:item.quantity,lineTotalCents:item.unitCents*item.quantity,
+  }));
+  async function recoverOriginal<T>(row:T):Promise<T>{
+    requireReviewedBooking(row,binding);
+    const lines=await prisma.orderLine.findMany({where:{bookingId:id},select:{id:true,bookingId:true,productId:true,vendorId:true,nameSnapshot:true,categorySnapshot:true,unitCents:true,quantity:true,lineTotalCents:true}});
+    const byId=new Map(lines.map(line=>[line.id,line]));
+    if(lines.length!==expectedLines.length||byId.size!==expectedLines.length||
+       !expectedLines.every(line=>sameReviewedJson(byId.get(line.id),line)))throw new Error("Could not verify the original request snapshot. Check Orders.");
+    return row;
   }
+  const existing = await prisma.booking.findUnique({ where: { id } });
+  if(existing)return recoverOriginal(existing);
   // A pilot proposal has not agreed to supply anything, and a price its owner
   // has not confirmed is a guess: neither becomes an order, whatever a basket
   // or an old quote says. Every screen already says so; this is where it holds.
@@ -182,63 +196,28 @@ export async function confirmQuote(quote: CommerceQuote) {
     if (!validPlace(currentPickup) || currentPickup.address !== quote.pickup.address || currentPickup.lat !== quote.pickup.lat || currentPickup.lng !== quote.pickup.lng) throw new CommerceError("Merchant pickup address changed. Request a new quote.");
     if (!(await nearbyDrivers(quote.pickup)).length) throw new CommerceError("No nearby Admiral is available for delivery. Try again shortly.");
   }
-  // The signed quote ID is also the booking key: concurrent retries cannot create duplicate orders.
-  // A checkout must never see a booking whose immutable basket failed to save.
-  // Commit both together so a network/database failure can be safely retried.
-  const booking = await prisma.$transaction(async tx => {
-    const booking = await tx.booking.upsert({
-      where: { id }, update: {}, create: {
-        id, userId: quote.userId, type: quote.type, total: quote.totalCents / 100, totalCents: quote.totalCents, currency: "zar",
+  // The signed quote ID is the booking key. Create precisely once, and
+  // include immutable basket lines and the creation audit in the same commit.
+  // Unlike an upsert, a concurrent loser cannot write lines or events over a winner.
+  try {
+    return await prisma.$transaction(async tx => {
+      const booking=await tx.booking.create({data:{
+        id,userId:quote.userId,type:quote.type,total:quote.totalCents/100,totalCents:quote.totalCents,currency:"zar",
         vendorId:quote.vendorId,fulfillment:quote.fulfillment,merchantStatus:"AWAITING_PAYMENT",dispatchReady:false,otpCode:quote.fulfillment==="delivery"?generateOtp(6):null,pickupCode:quote.fulfillment==="delivery"?generateOtp(6):null,
-        pickup: quote.pickup || { address: quote.merchant, fulfillment: "collection" },dropoff:quote.dropoff,
-        aiAgentLog: { source: "noah-commerce", vendorId: quote.vendorId, fulfillment: quote.fulfillment, transportCents:quote.deliveryCents||0, route:quote.route||null, testMode:quote.testMode||false, quoteId: quote.id, items: quote.items, totalCents: quote.totalCents, approvedAt: new Date().toISOString() },
-      },
+        pickup,dropoff:quote.dropoff,aiAgentLog:{...log,approvedAt:new Date().toISOString()},
+      }});
+      requireReviewedBooking(booking,binding);
+      const lines=await tx.orderLine.createMany({data:expectedLines});
+      if(lines.count!==quote.items.length)throw new Error("The original order snapshot did not commit completely.");
+      await tx.bookingEvent.create({data:{id:"created:"+id,bookingId:id,event:"CREATED",actorType:"CUSTOMER",actorId:quote.userId,nextState:"PENDING",
+        metadata:{source:"noah-commerce",fulfillment:quote.fulfillment,vendorId:quote.vendorId,totalCents:quote.totalCents,quoteId:quote.id}}});
+      return booking;
     });
-    // Immutable snapshot of what was approved. skipDuplicates makes a concurrent
-    // retry a no-op rather than a doubled order. Nothing updates these rows later,
-    // so a later price or name change cannot rewrite what the customer agreed to.
-    await tx.orderLine.createMany({
-      data: quote.items.map((item, index) => ({
-        id: `${id}:line:${index}`,
-        bookingId: id,
-        productId: item.productId,
-        vendorId: quote.vendorId,
-        nameSnapshot: item.name,
-        categorySnapshot: quote.type,
-        unitCents: item.unitCents,
-        quantity: item.quantity,
-        lineTotalCents: item.unitCents * item.quantity,
-      })),
-      skipDuplicates: true,
-    });
-    return booking;
-  }).catch(async (error: unknown) => {
-    // Prisma can emulate an upsert with SELECT then INSERT (notably with an
-    // empty update). PostgreSQL then rejects a concurrent loser with P2002.
-    // The winner committed both the booking and immutable lines atomically;
-    // recover that exact order instead of misreporting a failed confirmation.
-    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
-      const winner = await prisma.booking.findUnique({ where: { id } });
-      if (winner) {
-        if (winner.userId !== quote.userId) throw new CommerceError("Order unavailable");
-        if (["CANCELLED", "COMPLETED"].includes(winner.status)) throw new CommerceError("Order is closed");
-        return winner;
-      }
+  }catch(error){
+    if(uniqueConfirmationConflict(error)){
+      const winner=await prisma.booking.findUnique({where:{id}});
+      if(winner)return recoverOriginal(winner);
     }
     throw error;
-  });
-
-  await recordBookingEvent({
-    bookingId: id,
-    event: "CREATED",
-    actorType: "CUSTOMER",
-    actorId: quote.userId,
-    nextState: "PENDING",
-    metadata: { source: "noah-commerce", fulfillment: quote.fulfillment, vendorId: quote.vendorId, totalCents: quote.totalCents, quoteId: quote.id },
-  });
-
-
-  return booking;
+  }
 }
-
-

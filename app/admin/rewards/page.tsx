@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -16,6 +17,7 @@ import { apiFetch } from "@/lib/store";
 type Held = {
   id: string; code: string; status: string; createdAt: string;
   qualifiedAt: string | null; qualifiedBookingId: string | null;
+  heldForReview:boolean; approvalState:string;
   riskFlags: { flags?: string[]; velocity?: number } | null;
   referrer: { id: string; name: string; email: string };
   referee: { id: string; name: string; email: string };
@@ -34,6 +36,8 @@ type Data = {
 };
 
 const rand = (cents: number) => `R${(cents / 100).toFixed(2)}`;
+
+const APPROVAL_LABEL:Record<string,string>={REWARDS_OFF:"Rewards are disabled",AWAITING_ORDER:"Awaiting verified completion",PAYMENT_REVIEW:"Payment evidence requires review",PLAN_REVIEW:"Historical reward plan requires reconciliation",HOLD_ACTIVE:"Refund hold is active",READY:"Eligible for operator review",AUTOMATIC_REVIEW:"Awaiting automatic release verification"};
 
 const FLAG_LABEL: Record<string, string> = {
   SHARED_DEVICE: "Both accounts have used the same handset",
@@ -100,6 +104,7 @@ export default function AdminRewardsPage() {
     <div className="space-y-6">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Rewards</h1>
+        <Link href="/admin/reward-credit-review" className="inline-block text-sm underline">Review a customer’s credit</Link>
         <p className="text-sm text-muted">
           {data.config.enabled
             ? `Running. Figures cover the last ${data.window.days} days.`
@@ -117,7 +122,7 @@ export default function AdminRewardsPage() {
         <div className="card-surface p-4">
           <p className="text-xs text-muted">Outstanding liability</p>
           <p className="mt-1 text-2xl font-semibold">{rand(data.outstandingLiabilityCents)}</p>
-          <p className="mt-1 text-xs text-muted">All time · spendable and not yet spent</p>
+          <p className="mt-1 text-xs text-muted">Recorded ledger balance · not a verified payable total</p>
         </div>
         <div className="card-surface p-4">
           <p className="text-xs text-muted">Granted</p>
@@ -137,9 +142,9 @@ export default function AdminRewardsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Referrals waiting on a person</h2>
+        <h2 className="text-lg font-semibold">Referrals awaiting verification</h2>
         <p className="text-sm text-muted">
-          These pay nothing until decided. {rand(data.onHold.cents)} is on hold across {data.onHold.entries} rewards.
+          No referral releases without a matched completed order, an expired hold and exact credit records. {rand(data.onHold.cents)} is on hold across {data.onHold.entries} rewards.
         </p>
 
         {data.heldReferrals.length === 0 ? (
@@ -170,6 +175,7 @@ export default function AdminRewardsPage() {
                 These are signals, not verdicts. Families share phones and phones get sold.
               </p>
 
+              <p className="mt-3 text-sm text-muted" role="status">{APPROVAL_LABEL[row.approvalState]??"Verification unavailable"}</p>
               <label className="mt-3 block text-sm text-muted" htmlFor={`reason-${row.id}`}>
                 Reason (the customer sees this)
               </label>
@@ -181,10 +187,10 @@ export default function AdminRewardsPage() {
                 className="mt-1 w-full rounded-lg border border-foreground/10 bg-background/40 px-3 py-2 text-sm outline-none focus:border-primary/40"
               />
               <div className="mt-2 flex gap-2">
-                <Button size="sm" disabled={busy || (reason[row.id] ?? "").trim().length < 5} onClick={() => void decide(row.id, true)}>
-                  Pay it
+                <Button size="sm" disabled={busy || !row.heldForReview || row.approvalState!=="READY" || (reason[row.id] ?? "").trim().length < 5} onClick={() => void decide(row.id, true)}>
+                  Approve release
                 </Button>
-                <Button size="sm" variant="outline" disabled={busy || (reason[row.id] ?? "").trim().length < 5} onClick={() => void decide(row.id, false)}>
+                <Button size="sm" variant="outline" disabled={busy || !row.heldForReview || (reason[row.id] ?? "").trim().length < 5} onClick={() => void decide(row.id, false)}>
                   Refuse
                 </Button>
               </div>

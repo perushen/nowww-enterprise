@@ -1,3 +1,7 @@
+import {matchesRewardSummary,type RewardSummaryReceipt} from "../../lib/rewards/receipt";
+import { matchesPrivateCheckout, matchesPrivatePaymentResult, privateCheckoutHttp, validCheckoutCents, type PrivateCheckoutReceipt } from "../../lib/checkout-receipt";
+import { matchesCollectionReceipt, matchesCancellationReceipt, matchesHandoverReceipt, isDirectOrderJson, matchesCustomerOrders, matchesCustomerBooking } from "../../lib/customer-order-status";
+import { API_BASE } from "./api-base";
 import { ApiError, publicFetch, request } from "./request";
 import { accessToken } from "./session";
 import { awaitWithSignal, requestSignal, throwIfCancelled } from "./request-signal";
@@ -44,6 +48,8 @@ export async function searchRidePlaces(query: string, signal?: AbortSignal): Pro
  */
 export type RideQuote = {
   token: string;
+  id: string;
+  testMode:boolean;
   totalCents: number;
   distanceKm: number;
   durationMin: number;
@@ -57,10 +63,10 @@ export async function quoteRide(input: {
   pickup: { address: string; lat: number; lng: number };
   dropoff: { address: string; lat: number; lng: number };
   productId?: string;
-}, signal?: AbortSignal): Promise<RideQuote> {
+}, subject:string, signal?: AbortSignal): Promise<RideQuote> {
   const data = await request<{
     token: string;
-    quote: { totalCents: number; productId: string; availableDrivers: number; expiresAt: number; route: { distanceKm: number; durationMin: number } };
+    quote: { id:string; testMode:boolean; totalCents: number; productId: string; availableDrivers: number; expiresAt: number; route: { distanceKm: number; durationMin: number } };
     options?: Array<{ productId: string; totalCents: number }>;
   }>("/api/transport/quote", {
     method: "POST",
@@ -71,8 +77,11 @@ export async function quoteRide(input: {
       pickup: input.pickup,
       dropoff: input.dropoff,
     }),
-  });
+  }, (response,payload)=>isDirectOrderJson(response,API_BASE+"/api/transport/quote") && validNativeQuote(payload), {subject});
+  if(!validNativeQuote(data)||data.quote.productId!==(input.productId??"go")||!Number.isSafeInteger(data.quote.availableDrivers)||data.quote.availableDrivers<0||!data.quote.route||!Number.isFinite(data.quote.route.distanceKm)||data.quote.route.distanceKm<=0||!Number.isFinite(data.quote.route.durationMin)||data.quote.route.durationMin<=0)throw new ApiError(502,"Could not verify the fare.","UNVERIFIED_RESPONSE");
   return {
+    id:data.quote.id,
+    testMode:data.quote.testMode,
     token: data.token,
     totalCents: data.quote.totalCents,
     distanceKm: data.quote.route.distanceKm,
@@ -84,13 +93,31 @@ export async function quoteRide(input: {
   };
 }
 
-/** Confirm exactly the quote that was shown. The price rides in the token. */
-export async function confirmRide(token: string, signal?: AbortSignal) {
-  return request<{ bookingId: string; paymentStatus: string }>("/api/transport/confirm", {
-    method: "POST",
-    body: JSON.stringify({ token, confirmed: true }),
-    signal,
-  });
+const recoveryId=(value:unknown):value is string=>typeof value==="string"&&/^[a-z0-9_-]{1,160}$/i.test(value);
+function validNativeQuote(value:unknown){
+ if(!value||typeof value!=="object"||Array.isArray(value))return false;
+ const v=value as {token?:unknown;quote?:{id?:unknown;totalCents?:unknown;expiresAt?:unknown;testMode?:unknown}};
+ return typeof v.token==="string"&&v.token.length>0&&!!v.quote&&recoveryId(v.quote.id)&&typeof v.quote.totalCents==="number"&&Number.isSafeInteger(v.quote.totalCents)&&v.quote.totalCents>0&&typeof v.quote.expiresAt==="number"&&Number.isFinite(v.quote.expiresAt)&&v.quote.expiresAt>Date.now()&&typeof v.quote.testMode==="boolean";
+}
+function exactConfirmation(payload:unknown,id:string){
+ if(!payload||typeof payload!=="object"||Array.isArray(payload))return false;
+ const value=payload as {bookingId?:unknown;paymentStatus?:unknown};
+ return value.bookingId===id&&typeof value.paymentStatus==="string"&&["UNPAID","PENDING","FAILED","PAID","TEST_PAID","TEST_REFUNDED"].includes(value.paymentStatus);
+}
+async function confirmReviewed(path:string,prefix:string,token:string,quoteId:string,subject:string,signal?:AbortSignal){
+ if(!recoveryId(quoteId)||!subject)throw new ApiError(400,"The original quote or account is unavailable.");
+ const expected=prefix+quoteId;
+ const result=await request<{bookingId:string;paymentStatus:string}>(path,{method:"POST",body:JSON.stringify({token,confirmed:true}),signal},
+  (response,payload)=>isDirectOrderJson(response,API_BASE+path)&&exactConfirmation(payload,expected),{subject});
+ if(!exactConfirmation(result,expected))throw new ApiError(502,"Could not verify the original request.","UNVERIFIED_RESPONSE");
+ return result;
+}
+/** Only an exact direct initial rejection proves this attempt was refused. */
+export function nativeInitialRejection(error:unknown){
+ return error instanceof ApiError&&error.direct&&([400,401].includes(error.status)||(error.status===409&&error.code==="confirmation_rejected"));
+}
+export async function confirmRide(token:string,quoteId:string,subject:string,signal?:AbortSignal){
+ return confirmReviewed("/api/transport/confirm","trip_",token,quoteId,subject,signal);
 }
 
 /**
@@ -104,11 +131,16 @@ export async function confirmRide(token: string, signal?: AbortSignal) {
  * sends it.
  */
 export type CustomerBooking = {
+  canConfirmCollection?: boolean;
   id: string;
   type: string;
   status: string;
   total: number;
+  totalCents?: number | null;
+  creditAppliedCents?: number;
+  currency?: string;
   paymentStatus?: string;
+  paymentReview?: import("../../lib/customer-order-status").PaymentReviewState;
   merchantStatus?: string | null;
   fulfillment?: string | null;
   createdAt: string;
@@ -125,13 +157,22 @@ export type CustomerBooking = {
   driver?: { vehicle?: string; user?: { name?: string } | null } | null;
 };
 
-export async function listBookings() {
-  const data = await request<{ bookings: CustomerBooking[] }>("/api/bookings?take=40");
-  return data.bookings ?? [];
+function matchesSubject(payload: unknown, subject: string | null) {
+  return !!subject && !!payload && typeof payload === "object" && "authSubject" in payload && payload.authSubject === subject;
 }
 
-export async function getBooking(id: string) {
-  const data = await request<{ booking: CustomerBooking }>(`/api/bookings/${encodeURIComponent(id)}`);
+export async function listBookings(subject: string | null) {
+  const path = "/api/bookings?take=40";
+  const data = await request<{ bookings: CustomerBooking[]; scope: string }>(path,{cache:"no-store",redirect:"error"},(response,payload)=>isDirectOrderJson(response,API_BASE+path) && matchesCustomerOrders(payload) && matchesSubject(payload,subject), {subject});
+  if (data?.scope === "anonymous") throw new ApiError(401,"Sign in to continue");
+  if (data?.scope !== "self" || !Array.isArray(data.bookings)) throw new ApiError(502,"Could not verify your orders. Refresh before trying again.","UNVERIFIED_RESPONSE");
+  return data.bookings;
+}
+
+export async function getBooking(id: string, subject: string | null,signal?:AbortSignal) {
+  const path = `/api/bookings/${encodeURIComponent(id)}?scope=self`;
+  const data = await request<{ booking: CustomerBooking }>(path,{cache:"no-store",redirect:"error",signal},(response,payload)=>isDirectOrderJson(response,API_BASE+path) && matchesCustomerBooking(payload,id) && matchesSubject(payload,subject), {subject});
+  if (!data?.booking || data.booking.id !== id) throw new ApiError(502,"Could not verify this order. Refresh before trying again.","UNVERIFIED_RESPONSE");
   return data.booking;
 }
 
@@ -142,10 +183,12 @@ export async function getBooking(id: string) {
  * confirmed: it is still cancelled, and the customer is told it is being
  * followed up rather than shown an error that reads as "not cancelled".
  */
-export async function cancelBooking(id: string) {
+export async function cancelBooking(id: string, subject: string | null) {
+  const path=`/api/bookings/${encodeURIComponent(id)}/cancel?scope=self`;
   return request<{ booking: Partial<CustomerBooking> | null; message?: string }>(
-    `/api/bookings/${encodeURIComponent(id)}/cancel`,
-    { method: "POST" },
+    path, {method:"POST"},
+    (response,payload)=>matchesCancellationReceipt(response,payload,id,API_BASE+path)&&matchesSubject(payload,subject),
+    {subject},
   );
 }
 
@@ -154,19 +197,21 @@ export async function cancelBooking(id: string) {
  * "pickup" is the store's code for the General collecting a ready delivery.
  * The server allows one a minute, and only while the order is paid and open.
  */
-export async function renewCode(bookingId: string, stage: "delivery" | "pickup", signal?: AbortSignal) {
+export async function renewCode(bookingId: string, stage: "delivery" | "pickup", signal?: AbortSignal, privateAccount?: {subject:string|null}) {
+  const path=`/api/bookings/${encodeURIComponent(bookingId)}/otp${privateAccount?"?scope=self":""}`;
   return request<{ ok: true; otpCode?: string; pickupCode?: string }>(
-    `/api/bookings/${encodeURIComponent(bookingId)}/otp`,
-    { method: "POST", body: JSON.stringify({ action: "resend", stage }), signal },
+    path, {method:"POST",body:JSON.stringify({action:"resend",stage}),signal},
+    privateAccount?(response,payload)=>matchesHandoverReceipt(response,payload,bookingId,stage,API_BASE+path)&&matchesSubject(payload,privateAccount.subject):undefined, privateAccount,
   );
 }
 
 /** The customer says they have the collection order in hand, which completes it. */
-export async function confirmCollected(bookingId: string) {
-  return request<{ ok: true }>("/api/agent/collected", {
+export async function confirmCollected(bookingId: string, subject: string | null) {
+  return request<{ ok: true; bookingId: string; status: "COMPLETED" }>("/api/agent/collected", {
     method: "POST",
     body: JSON.stringify({ bookingId, confirmed: true }),
-  });
+    redirect: "error",
+  }, (response,payload) => matchesCollectionReceipt(response,payload,bookingId,API_BASE+"/api/agent/collected") && matchesSubject(payload,subject), {subject});
 }
 
 /**
@@ -177,15 +222,15 @@ export async function confirmCollected(bookingId: string) {
  * routes verify with the provider and settle idempotently, so asking again is
  * always safe and never charges anything.
  */
-export async function verifyPayment(opened: CheckoutOpened) {
-  const path = opened.mode === "paystack" && opened.reference
-    ? `/api/checkout/paystack/confirm?reference=${encodeURIComponent(opened.reference)}`
-    : opened.mode === "stripe" && opened.sessionId
-      ? `/api/checkout/confirm?session_id=${encodeURIComponent(opened.sessionId)}`
-      : null;
-  if (!path) return null;
-  const data = await request<{ paymentStatus?: string }>(path);
-  return data.paymentStatus === "paid" ? "paid" : data.paymentStatus === "failed" ? "failed" : "pending";
+export async function verifyPayment(opened: CheckoutOpened, subject: string | null) {
+  if(!matchesPrivateCheckout(opened,opened.bookingId,subject,opened.amountCents))throw new ApiError(502,"Could not verify the payment attempt.","UNVERIFIED_RESPONSE");
+  const booking=`&bookingId=${encodeURIComponent(opened.bookingId)}&scope=self`;
+  const path=opened.provider==="paystack"
+    ? `/api/checkout/paystack/confirm?reference=${encodeURIComponent(opened.reference!)}${booking}`
+    : `/api/checkout/confirm?session_id=${encodeURIComponent(opened.sessionId!)}${booking}`;
+  const data=await request<{paymentStatus:string;bookingStatus:string}>(path,{},(response,payload)=>privateCheckoutHttp(response,API_BASE+path)&&matchesPrivatePaymentResult(payload,opened,subject),{subject});
+  if(data.bookingStatus==="CANCELLED")return "cancelled";
+  return data.paymentStatus==="paid"?"paid":data.paymentStatus==="failed"?"failed":"pending";
 }
 
 /**
@@ -195,26 +240,18 @@ export async function verifyPayment(opened: CheckoutOpened) {
  * because the server scopes the booking to the caller -- an unauthenticated
  * checkout is one that cannot prove the order is yours.
  *
- * `url` is the provider's hosted page. The amount is never sent from here: the
+ * `url` is the provider's hosted page. The reviewed amount is sent only as a comparison guard: the
  * server prices the booking it already holds, so nothing this app says can
  * change what is charged.
  */
-export type CheckoutOpened = {
-  mode: "paystack" | "stripe" | "demo" | string;
-  url?: string;
-  /** Paystack's reference for this order's attempt; a retry reuses it. */
-  reference?: string;
-  /** Stripe's checkout session. */
-  sessionId?: string;
-  testMode?: boolean;
-  notice?: string;
-};
+export type CheckoutOpened=PrivateCheckoutReceipt & {notice?:string};
 
-export async function checkout(bookingId: string) {
-  return request<CheckoutOpened>("/api/checkout", {
-    method: "POST",
-    body: JSON.stringify({ bookingId }),
-  });
+export async function checkout(bookingId: string, subject: string | null, expectedAmountCents:number) {
+  if(!validCheckoutCents(expectedAmountCents))throw new ApiError(409,"Refresh and review the exact order amount.","UNVERIFIED_RESPONSE");
+  const path="/api/checkout?scope=self";
+  return request<CheckoutOpened>(path, {
+    method:"POST",body:JSON.stringify({bookingId,expectedAmountCents}),
+  },(response,payload)=>privateCheckoutHttp(response,API_BASE+path)&&matchesPrivateCheckout(payload,bookingId,subject,expectedAmountCents),{subject});
 }
 
 export async function health() {
@@ -612,13 +649,14 @@ function privateNoahProposal(proposal: NoahProposal): NoahProposal {
 
 export type BasketQuote = {
   token: string;
-  id?: string;
-  expiresAt?: number;
-  fulfillment?: "collection" | "delivery";
+  id: string;
+  expiresAt: number;
+  fulfillment: "collection" | "delivery";
+  testMode:boolean;
   deliveryCents?: number;
   totalCents: number;
   merchant: string;
-  items: Array<{ name: string; quantity: number; unitCents: number }>;
+  items: Array<{ productId:string; name: string; quantity: number; unitCents: number }>;
   /**
    * The facts confirmation acts on, carried on the server's quote. Either one
    * means /api/agent/confirm will refuse the order, so the app says so beside
@@ -632,35 +670,36 @@ export async function quoteBasket(input: {
   items: NoahPick[];
   fulfillment: "delivery" | "collection";
   destination?: { address: string; lat: number; lng: number };
-}, signal?: AbortSignal) {
+}, subject:string,signal?: AbortSignal) {
   const data = await request<{
     token: string;
     quote: Omit<BasketQuote, "token">;
-  }>("/api/agent/quote", { method: "POST", body: JSON.stringify(input), signal });
-  return { token: data.token, ...data.quote } as BasketQuote;
-}
-
-/** Confirm exactly the basket that was priced. */
-export async function confirmBasket(token: string, signal?: AbortSignal) {
-  return request<{ bookingId: string; paymentStatus: string }>("/api/agent/confirm", {
-    method: "POST",
-    signal,
-    body: JSON.stringify({ token, confirmed: true }),
-  });
-}
-
-/** A read of the exact original request. A 404 is not proof an in-flight write failed. */
-export async function readBasketConfirmation(quoteId: string, signal?: AbortSignal) {
-  if (!/^[a-z0-9-]{1,100}$/i.test(quoteId)) throw new Error("The original order reference is unavailable. Check your orders.");
-  const id = `noah_${quoteId}`;
-  try {
-    const data = await request<{ booking: { id: string; status: string; paymentStatus?: string } }>(`/api/bookings/${encodeURIComponent(id)}`, { signal });
-    if (data?.booking?.id !== id || !["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "COMPLETED", "CANCELLED"].includes(data.booking.status)) throw new Error("The original order status could not be verified.");
-    return data.booking;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return null;
-    throw error;
+  }>("/api/agent/quote", { method: "POST", body: JSON.stringify(input), signal },(response,payload)=>isDirectOrderJson(response,API_BASE+"/api/agent/quote")&&validNativeQuote(payload),{subject});
+  const q=data?.quote;
+  if(!validNativeQuote(data)||!q||q.fulfillment!==input.fulfillment||typeof q.merchant!=="string"||!q.merchant.trim()||!Array.isArray(q.items)||q.items.length!==input.items.length||!q.items.length||q.items.length>20)
+    throw new ApiError(502,"Could not verify the basket quote.","UNVERIFIED_RESPONSE");
+  const requested=new Map(input.items.map(item=>[item.productId,item.quantity]));
+  let subtotal=0;
+  for(const item of q.items){
+    if(!item||!requested.has(item.productId)||requested.get(item.productId)!==item.quantity||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>20||!Number.isSafeInteger(item.unitCents)||item.unitCents<1||typeof item.name!=="string"||!item.name.trim())throw new ApiError(502,"Could not verify the basket contents.","UNVERIFIED_RESPONSE");
+    requested.delete(item.productId);subtotal+=item.unitCents*item.quantity;
   }
+  const fee=q.deliveryCents??0;
+  if(requested.size||!Number.isSafeInteger(fee)||fee<0||(q.fulfillment==="collection"&&fee!==0)||(q.fulfillment==="delivery"&&fee<=0)||subtotal+fee!==q.totalCents)throw new ApiError(502,"Could not verify the basket total.","UNVERIFIED_RESPONSE");
+  return {...q,token:data.token};
+}
+
+/** Confirm only the displayed signed quote and exact current account. */
+export async function confirmBasket(token:string,quoteId:string,subject:string,signal?:AbortSignal){
+ return confirmReviewed("/api/agent/confirm","noah_",token,quoteId,subject,signal);
+}
+/** Read the exact owned persisted request. A 404 is never proof a write failed. */
+export async function readNativeConfirmation(quoteId:string,subject:string,kind:"commerce"|"transport",signal?:AbortSignal){
+ if(!recoveryId(quoteId)||!subject)throw new Error("The original request reference is unavailable.");
+ const id=(kind==="commerce"?"noah_":"trip_")+quoteId;
+ const booking=await getBooking(id,subject,signal);
+ if(kind==="transport"&&!["RIDE","DELIVERY"].includes(booking.type))throw new ApiError(502,"Could not verify the original transport request.","UNVERIFIED_RESPONSE");
+ return booking;
 }
 
 /** One of the signed-in person's own notifications (/api/notifications). */
@@ -688,14 +727,10 @@ export async function whoAmI() {
 }
 
 /** Reward credit, as the platform accounts for it. */
-export async function rewards() {
-  return request<{
-    enabled: boolean;
-    balance: { availableCents: number; pendingCents: number; reservedCents: number };
-    tier: { label: string; ordersInWindow: number; windowDays: number };
-    referral: { code: string | null; note: string };
-    terms: string[];
-  }>("/api/rewards");
+export async function rewards(subject:string|null,signal?:AbortSignal) {
+  const path="/api/rewards";
+  return request<RewardSummaryReceipt>(path,{cache:"no-store",redirect:"error",signal},
+    (response,payload)=>isDirectOrderJson(response,API_BASE+path)&&Boolean(subject)&&matchesRewardSummary(payload,{authSubject:subject??""}),{subject});
 }
 
 /** Your own support cases, and the categories a new one may use. */

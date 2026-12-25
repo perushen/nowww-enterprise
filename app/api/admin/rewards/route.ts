@@ -3,7 +3,8 @@ import { getErrorMessage, jsonError, jsonOk } from "@/lib/api";
 import { requireAdminApi, getAdminSession } from "@/lib/auth/admin";
 import { publishedTerms, rewardsConfig } from "@/lib/rewards/config";
 import { grantReward } from "@/lib/rewards/ledger";
-import { decideHeldReferral } from "@/lib/rewards/referrals";
+import { rewardPaymentSelect } from "@/lib/rewards/payment-qualification";
+import { decideHeldReferral, referralApprovalState,referralSelect } from "@/lib/rewards/referrals";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,12 +38,11 @@ export async function GET(req: Request) {
         where: { kind: "CLAWBACK", createdAt: { gte: since } },
       }),
       prisma.referral.findMany({
-        where: { heldForReview: true, status: { in: ["PENDING", "QUALIFIED"] } },
+        where: {status:{in:["PENDING","QUALIFIED"]},OR:[{heldForReview:true},{status:"QUALIFIED"}]},
         orderBy: { createdAt: "asc" },
         take: 100,
         select: {
-          id: true, code: true, status: true, riskFlags: true, createdAt: true,
-          qualifiedAt: true, qualifiedBookingId: true,
+          ...referralSelect,code:true,createdAt:true,
           referrer: { select: { id: true, name: true, email: true } },
           referee: { select: { id: true, name: true, email: true } },
         },
@@ -58,6 +58,9 @@ export async function GET(req: Request) {
       }),
     ]);
 
+    const qualifyingIds=[...new Set(held.flatMap(row=>row.qualifiedBookingId?[row.qualifiedBookingId]:[]))];
+    const qualifying=qualifyingIds.length?await prisma.booking.findMany({where:{id:{in:qualifyingIds}},select:{...rewardPaymentSelect,userId:true}}):[];
+    const byId=new Map(qualifying.map(row=>[row.id,row]));
     return jsonOk({
       config: {
         enabled: config.enabled,
@@ -85,8 +88,8 @@ export async function GET(req: Request) {
        * marketing cost that has already been paid.
        */
       outstandingLiabilityCents: outstanding._sum.amountCents ?? 0,
-      heldReferrals: held,
-    });
+      heldReferrals: await Promise.all(held.map(async row=>({...row,approvalState:await referralApprovalState(row,byId.get(row.qualifiedBookingId??"")??null)}))),
+    },{headers:{"Cache-Control":"private, no-store"}});
   } catch (err) {
     return jsonError(getErrorMessage(err, "Could not load rewards"), 500);
   }
@@ -124,20 +127,23 @@ export async function POST(req: Request) {
     if (action === "referral") {
       const referralId = typeof body.referralId === "string" ? body.referralId.trim() : "";
       if (!referralId) return jsonError("referralId required", 400);
+      if(typeof body.approve!=="boolean")return jsonError("An explicit approve or refuse decision is required",400);
       const outcome = await decideHeldReferral({ referralId, approve: body.approve === true, reason });
       if (!outcome) return jsonError("No held referral with that id", 404);
+      if("blocked" in outcome&&typeof outcome.blocked==="string")return jsonError(outcome.blocked,409);
       return jsonOk({ ok: true, approved: outcome.approved });
     }
 
     if (action === "grant") {
       const userId = typeof body.userId === "string" ? body.userId.trim() : "";
-      const amountCents = Math.floor(Number(body.amountCents));
+      const amountCents = typeof body.amountCents==="number"?body.amountCents:NaN;
       if (!userId) return jsonError("userId required", 400);
-      if (!Number.isFinite(amountCents) || amountCents <= 0 || amountCents > 500_000) {
+      if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > 500_000) {
         return jsonError("Amount must be between 1 cent and R5000", 400);
       }
       if (!rewardsConfig().enabled) return jsonError("Rewards are not running in this pilot.", 409);
 
+      if(!session.email)return jsonError("A verified operator identity is required.",409);
       const granted = await grantReward({
         userId,
         amountCents,
@@ -146,7 +152,8 @@ export async function POST(req: Request) {
         // The operator's identity is in the reference, so two operators granting
         // the same apology do not silently collapse into one.
         reference: `operator:${session.email ?? "unknown"}:${Date.now()}:${userId}`,
-        detail: { grantedBy: session.email ?? null },
+        detail: { grantedBy: session.email },
+        authorization:{source:"OPERATOR_AUTHORIZED",actor:session.email},
       });
       return granted
         ? jsonOk({ ok: true, entryId: granted.id })

@@ -49,6 +49,7 @@ function transferConfiguration() {
   const missing: string[] = [];
   if (paymentProvider() !== "paystack") missing.push("PAYMENT_PROVIDER must be paystack");
   if (paystackMode() === "unset") missing.push("PAYSTACK_SECRET_KEY is not set, or is not a Paystack key");
+  if(paystackMode()==="test")missing.push("PAYSTACK_SECRET_KEY must be a verified live key; test transfers cannot settle commercial payouts");
   if (paystackMode() === "live" && process.env.PAYSTACK_LIVE_ENABLED !== "true") {
     missing.push("the key is live but PAYSTACK_LIVE_ENABLED is not true");
   }
@@ -124,7 +125,7 @@ async function partiesOwed() {
   // Only parties with money in play. A list of every approved merchant at zero
   // is a list nobody reads, and the ones that matter get lost in it.
   return [...merchants, ...generals].filter(
-    (row) => row.balance.owedCents !== 0 || row.balance.inFlightCents !== 0 || row.balance.paidCents !== 0,
+    (row) => row.balance.owedCents !== 0 || row.balance.inFlightCents !== 0 || row.balance.paidCents !== 0||row.balance.requiresReconciliation||row.balance.sandboxAllocationCents!==0,
   );
 }
 
@@ -212,9 +213,9 @@ async function _post(req: Request) {
   const readBalance = () => (actor === "MERCHANT" ? owedToMerchant(id) : owedToDriver(id));
   const notReady = (balance: Awaited<ReturnType<typeof readBalance>>) =>
     jsonError(
-      `Only ${(balance.readyCents / 100).toFixed(2)} is ready to pay. Money still in progress or already moving cannot be sent.`,
+      balance.requiresReconciliation?"Payout held: historical payment evidence or ledger entries require reconciliation.":`Only ${(balance.readyCents / 100).toFixed(2)} is ready to pay. Money still in progress or already moving cannot be sent.`,
       409,
-      { readyCents: balance.readyCents, inFlightCents: balance.inFlightCents, unsettledCents: balance.unsettledCents },
+      { readyCents: balance.readyCents, inFlightCents: balance.inFlightCents, unsettledCents: balance.unsettledCents,requiresReconciliation:balance.requiresReconciliation,reviewBookingCount:balance.reviewBookingCount },
     );
 
   // Paying more than is ready is how an operator sends money for an order that

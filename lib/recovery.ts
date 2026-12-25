@@ -1,6 +1,10 @@
+import { operationalPaymentGuard,readFinancialProvenance } from "@/lib/payment-provenance-server";
+import type { VerifiedCommerceSettlementReceipt } from "@/lib/commerce-payment-snapshot";
+import type { Prisma } from "@prisma/client";
+import { knownTestPayment } from "@/lib/test-payment";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
-import { hasStripe } from "@/lib/env";
+import { stripeMode } from "@/lib/env";
 import { pilotConfig, dispatchExhausted, merchantOverdue, chatConfig } from "@/lib/pilot-config";
 import { expireLapsedOffers, openWave } from "@/lib/dispatch-offers";
 import { recordBookingEvent } from "@/lib/booking-events";
@@ -35,6 +39,8 @@ import { logError } from "@/lib/observability";
   rewardLotsExpired: number;
   referralsReleased: number;
   referralsRejected: number;
+  lateReferralRefundsReconciled:number;
+  lateReferralRefundShortfallCents:number;
   /** Pending transfers asked about, resolved, and still unexplained. */
   transfersChecked: number;
   transfersSettled: number;
@@ -57,7 +63,7 @@ async function awaitingDispatch(take = 50) {
     select: {
       id: true, userId: true, type: true, total: true, totalCents: true,
       dispatchOpenedAt: true, dispatchWave: true, stripePaymentIntentId: true,
-      paymentStatus: true, vendorId: true,
+      paymentStatus: true,vendorId:true,paymentProvider:true,currency:true,creditAppliedCents:true,stripeSessionId:true,aiAgentLog:true,
     },
   });
 }
@@ -71,9 +77,9 @@ async function awaitingDispatch(take = 50) {
  */
 async function failDispatch(booking: {
   id: string; userId: string; stripePaymentIntentId: string | null; vendorId?: string | null;
-}) {
+},paymentGuard:Prisma.BookingWhereInput) {
   const cancelled = await prisma.booking.updateMany({
-    where: { id: booking.id, status: "PENDING", driverId: null },
+    where: {...paymentGuard,id: booking.id,status:"PENDING",driverId:null},
     data: { status: "CANCELLED", dispatchReady: false, lifecycleUpdatedAt: new Date() },
   });
   if (!cancelled.count) return false;
@@ -183,8 +189,10 @@ export async function requestRefund(
   bookingId: string,
   paymentIntentId: string | null,
   reason: string,
-  opts: { retry?: boolean } = {},
+  opts: { retry?: boolean;verifiedLiveReceipt?:VerifiedCommerceSettlementReceipt } = {},
 ) {
+  const booking = await prisma.booking.findUnique({where:{id:bookingId}});
+  if(booking&&knownTestPayment(booking))return false;
   const retry = opts.retry === true;
   if (!retry) {
     await recordBookingEvent({
@@ -193,7 +201,6 @@ export async function requestRefund(
   }
   const failed = (failure: RefundFailure) => recordRefundFailure(bookingId, failure, retry);
 
-  const booking = await prisma.booking.findUnique({where:{id:bookingId}});
   if (booking?.paymentProvider === "paystack") {
     try {
       const { requestPaystackRefund } = await import("@/lib/paystack-payments");
@@ -205,10 +212,22 @@ export async function requestRefund(
       return false;
     }
   }
-  if (!paymentIntentId || !hasStripe()) {
+  // Recovery must not infer live money from PAID or a currently configured key.
+  const evidence=await readFinancialProvenance(bookingId);
+  const fresh=opts.verifiedLiveReceipt;
+  const immediate=!!booking&&booking.paymentStatus==="PAID"&&booking.paymentProvider==="stripe"&&
+    evidence.verdict.kind==="UNKNOWN"&&evidence.verdict.reason==="PROCESSED_CHARGE_MISSING"&&
+    fresh?.provider==="stripe"&&fresh.mode==="live"&&fresh.reference===booking.stripeSessionId&&
+    fresh.paymentIntentId===booking.stripePaymentIntentId&&paymentIntentId===booking.stripePaymentIntentId&&
+    fresh.currency.toLowerCase()===booking.currency.toLowerCase()&&fresh.amountCents===(booking.totalCents??Math.round(booking.total*100))-booking.creditAppliedCents;
+  if(evidence.verdict.kind!=="LIVE_VERIFIED"&&!immediate){
+    await failed({actorType:"SYSTEM",metadata:{reason:"Payment provenance requires reconciliation; no refund was requested from the provider."}});
+    return false;
+  }
+  if (!paymentIntentId || paymentIntentId!==booking?.stripePaymentIntentId||stripeMode()!=="live") {
     await failed({
       actorType: "SYSTEM",
-      metadata: { reason: paymentIntentId ? "payment provider unavailable" : "no payment reference" },
+      metadata: { reason: paymentIntentId ? "live payment provider unavailable" : "no payment reference" },
     });
     return false;
   }
@@ -364,14 +383,14 @@ async function flagMerchantTimeouts(take = 50) {
     orderBy: { paidAt: "asc" },
     take,
     select: {
-      id: true, userId: true, vendorId: true, paidAt: true,
+      id:true,userId:true,vendorId:true,paidAt:true,paymentStatus:true,paymentProvider:true,totalCents:true,creditAppliedCents:true,currency:true,stripeSessionId:true,stripePaymentIntentId:true,aiAgentLog:true,
       events: { where: { event: "MERCHANT_PREPARING" }, select: { id: true }, take: 1 },
     },
   });
 
   let flagged = 0;
   for (const booking of overdue) {
-    if (!merchantOverdue(booking.paidAt, Date.now(), config)) continue;
+    if (!merchantOverdue(booking.paidAt, Date.now(), config)||!await operationalPaymentGuard(booking)) continue;
     // The escalation is recorded once. A repeated sweep must not re-alert.
     const alreadyFlagged = await prisma.bookingEvent.findFirst({
       where: { bookingId: booking.id, event: "REFUND_REQUESTED", metadata: { path: ["reason"], equals: "merchant timeout" } },
@@ -480,7 +499,7 @@ export async function runRecoverySweep(): Promise<SweepResult> {
     merchantTimeouts: 0, refundsRetried: 0, refundsRecovered: 0,
     pushSent: 0, pushFailed: 0, pushAbandoned: 0,
     chatsClosed: 0, chatsPurged: 0,
-    rewardLotsExpired: 0, referralsReleased: 0, referralsRejected: 0,
+    rewardLotsExpired:0,referralsReleased:0,referralsRejected:0,lateReferralRefundsReconciled:0,lateReferralRefundShortfallCents:0,
     transfersChecked: 0, transfersSettled: 0, transfersUnknown: 0, errors: [],
   };
 
@@ -492,9 +511,11 @@ export async function runRecoverySweep(): Promise<SweepResult> {
 
   try {
     for (const booking of await awaitingDispatch()) {
+      const paymentGuard=await operationalPaymentGuard(booking);
+      if(!paymentGuard)continue;
       // Out of budget: stop pretending a driver is coming.
       if (dispatchExhausted(booking.dispatchOpenedAt, Date.now(), config)) {
-        if (await failDispatch(booking)) result.dispatchFailures++;
+        if (await failDispatch(booking,paymentGuard)) result.dispatchFailures++;
         continue;
       }
       const wave = await openWave(booking.id, config);
@@ -561,6 +582,13 @@ export async function runRecoverySweep(): Promise<SweepResult> {
   } catch (e) {
     result.errors.push(`referrals: ${e instanceof Error ? e.message : "failed"}`);
   }
+
+  try {
+    const {reconcileLateReferralRefunds}=await import("@/lib/rewards/referrals");
+    const late=await reconcileLateReferralRefunds();
+    result.lateReferralRefundsReconciled=late.reconciled;
+    result.lateReferralRefundShortfallCents=late.shortfallCents;
+  } catch(e) {result.errors.push(`lateReferralRefunds: ${e instanceof Error?e.message:"failed"}`);}
 
   // Push last: everything above may have produced notifications, and sending
   // them in the same pass means a lapsed offer or a refund reaches the device

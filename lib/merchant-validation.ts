@@ -12,6 +12,12 @@ export type MerchantProductInput = {
 
 /** Long enough for ingredients or a size note, short enough to stay a line. */
 export const MAX_DESCRIPTION = 500;
+
+/** Merchant prices must match the exact whole-cent amounts shown for sale. */
+export function validMerchantPrice(price: unknown): price is number {
+  return typeof price === "number" && Number.isFinite(price) && price >= 0.5 && price <= 100000
+    && Math.abs(price * 100 - Math.round(price * 100)) <= 0.000001;
+}
 export function validateProduct(value: unknown, services: string[], partial = false): MerchantProductInput {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Invalid product");
   const body = value as Record<string, unknown>;
@@ -23,7 +29,7 @@ export function validateProduct(value: unknown, services: string[], partial = fa
   }
   if (!partial || "price" in body) {
     const price = body.price;
-    if (typeof price !== "number" || !Number.isFinite(price) || price < 0.5 || price > 100000 || Math.abs(price * 100 - Math.round(price * 100)) > 0.000001) throw Error("Use a price from R0.50 to R100,000 with at most two decimals");
+    if (!validMerchantPrice(price)) throw Error("Use a price from R0.50 to R100,000 with at most two decimals");
     result.price = Math.round(price * 100) / 100;
   }
   if (!partial || "category" in body) {

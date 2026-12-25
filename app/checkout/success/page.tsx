@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Clock, ShieldCheck, ArrowRight, Loader2, WifiOff, RefreshCw, XCircle } from "lucide-react";
 import { AppShell } from "@/components/site/app-shell";
-import { apiFetch } from "@/lib/store";
+import { apiFetch, useSession } from "@/lib/store";
 import { checkPayment, returnParams, type PaymentReturn } from "@/lib/payment-return";
 
 const TITLE: Record<PaymentReturn["status"], string> = {
@@ -13,17 +13,21 @@ const TITLE: Record<PaymentReturn["status"], string> = {
   pending: "Your payment is pending.",
   failed: "Your payment did not go through.",
   cancelled: "This request was cancelled.",
+  review: "Payment under review.",
+  test_refunded: "Test refund recorded.",
   unverified: "Payment not confirmed.",
   offline: "We could not check your payment.",
 };
 
 const BODY: Record<PaymentReturn["status"], string> = {
+  test_refunded: "No real money was returned. This test did not create a commercial order.",
+  review: "Do not pay again. Your payment or refund evidence needs reconciliation. Contact support with your order reference.",
   checking: "Waiting for a verified status from the payment service.",
   paid: "Your payment has been recorded. Check your request for the latest fulfilment status.",
   pending: "We haven’t received a successful payment confirmation yet. Check your orders for updates before trying again.",
   // The provider has answered that this attempt failed or was abandoned, so
   // there is nothing to wait for. Paying again uses the same checkout.
-  failed: "The payment service told us this payment was not completed. Your order is still open, and you can try paying again.",
+  failed: "The payment service reports failure and your order is still unpaid. Review the order before trying again.",
   cancelled: "Do not pay again. Check your order for the latest payment status.",
   unverified: "We couldn’t verify a successful payment. Sign in and check your order before making another payment.",
   // Nothing is known, so nothing is claimed -- only that paying again now
@@ -31,7 +35,12 @@ const BODY: Record<PaymentReturn["status"], string> = {
   offline: "No connection, so we could not ask whether your payment went through. Do not pay again yet. This page checks again as soon as you are back online.",
 };
 
-function Confirmation() {
+function Confirmation(){
+ const owner=useSession(s=>s.userId);
+ const search=useSearchParams();
+ return <AccountConfirmation key={owner+":"+search.toString()} owner={owner}/>;
+}
+function AccountConfirmation({owner}:{owner:string}) {
   const search = useSearchParams();
   const params = useMemo(() => returnParams(new URLSearchParams(search.toString())), [search]);
   const [result, setResult] = useState<PaymentReturn>({ status: "checking" });
@@ -41,9 +50,10 @@ function Confirmation() {
   // overwrite a later one.
   const verify = useCallback(async () => {
     const run = ++latest.current;
-    const next = await checkPayment(params, (url) => apiFetch(url, { cache: "no-store" }));
-    if (run === latest.current) setResult(next);
-  }, [params]);
+    const current=()=>run===latest.current&&useSession.getState().userId===owner;
+    const next = await checkPayment(params, (url) => apiFetch(url, { cache: "no-store",redirect:"error",signal:AbortSignal.timeout(20_000) }), {owner,origin:window.location.origin,isCurrent:current});
+    if (current()) setResult(next);
+  }, [params,owner]);
 
   const recheck = useCallback(() => {
     setResult({ status: "checking" });
@@ -55,15 +65,17 @@ function Confirmation() {
     // Back online is the moment an answer becomes possible; do not make the
     // customer find a button to get it.
     window.addEventListener("online", recheck);
-    return () => window.removeEventListener("online", recheck);
+    const unsubscribe=useSession.subscribe((next,prev)=>{if(next.userId!==prev.userId){latest.current++;setResult({status:"unverified"});}});
+    const invalidate=()=>{latest.current++;};
+    return () => {invalidate();unsubscribe();window.removeEventListener("online", recheck);};
   }, [verify, recheck]);
 
   const { status } = result;
   const id = "id" in result ? result.id : undefined;
   const testMode = "testMode" in result && result.testMode;
   const title = status === "paid" && testMode ? "Test payment confirmed." : TITLE[status];
-  const canRetry = status === "offline" || status === "pending";
-  const body = result.status === "cancelled" && result.paymentObserved
+  const canRetry = !!owner&&(status === "offline" || status === "pending" || status==="unverified");
+  const body = testMode&&status==="paid"?"No merchant will prepare this request and no Admiral will be dispatched.":testMode&&status==="cancelled"?"This was a test request. No real money was charged or refunded.":result.status === "cancelled" && result.paymentObserved
     ? "The payment service confirmed a payment on this cancelled request. Do not pay again. Check your order for refund updates."
     : BODY[status];
 

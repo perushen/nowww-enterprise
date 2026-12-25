@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import type { Prisma } from "@prisma/client";
+import {syntheticLivePayment} from "../support/verified-live-payment";
 
 const destination = new URL(process.env.DATABASE_URL || "postgresql://localhost/missing");
 assert.equal(process.env.NOWWW_INTEGRATION_TEST, "1");
@@ -25,6 +26,10 @@ test("PostgreSQL operational dispatch advances an eligible job beyond 60 deferre
       dispatchReady: true, fulfillment: "delivery", pickup: { lat: 0, lng: 0 },
       dispatchOpenedAt: bookingId === eligible ? null : new Date(0),
     })) });
+    const proof=syntheticLivePayment(eligible,1000,"PENDING");
+    await tx.booking.update({where:{id:eligible},data:{paymentProvider:"stripe",stripeSessionId:proof.stripeSessionId,stripePaymentIntentId:proof.stripePaymentIntentId,aiAgentLog:proof.aiAgentLog}});
+    const event=proof.paymentEvents[0];
+    await tx.paymentEvent.create({data:{bookingId:eligible,provider:"stripe",providerEventId:event.providerEventId,type:event.type,status:"PROCESSED",sessionId:event.sessionId,paymentIntentId:event.paymentIntentId,amountCents:1000,currency:"zar"}});
     const globals = globalThis as unknown as { prisma?: unknown };
     const previous = globals.prisma;
     // Actual Prisma/PostgreSQL predicates and wave CAS, scoped to this fixture.

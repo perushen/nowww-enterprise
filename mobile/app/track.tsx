@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {usePrivateOrderAccount} from "../src/use-private-order-account";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, ScrollView, RefreshControl,
 } from "react-native";
@@ -9,7 +10,7 @@ import {
   cancelBooking, confirmCollected, getBooking, renewCode, type CustomerBooking,
 } from "../src/api";
 import { chatApi } from "../src/chat-api";
-import { customerOrderLine } from "../src/customer-order-status";
+import { customerOrderLine, canConfirmCollection, canReviewCustomerPayment,paymentReviewHeld,paymentReviewClear,isTestPaymentStatus } from "../src/customer-order-status";
 
 /**
  * One order, as its customer follows it: the app's version of the website's
@@ -59,6 +60,11 @@ function messageOf(e: unknown, fallback: string) {
 }
 
 export default function TrackScreen() {
+  const account=usePrivateOrderAccount();
+  if (!account) return <View style={{flex:1,justifyContent:"center",alignItems:"center"}}><ActivityIndicator color={colors.primary}/></View>;
+  return <AccountTrackScreen subject={account.id} key={account.generation}/>;
+}
+function AccountTrackScreen({subject}:{subject:string|null}) {
   const params = useLocalSearchParams<{ id?: string }>();
   const [lookup, setLookup] = useState("");
   const [lookedUp, setLookedUp] = useState<string | null>(null);
@@ -78,18 +84,27 @@ export default function TrackScreen() {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const ended = booking ? ["COMPLETED", "CANCELLED"].includes(booking.status) : false;
+  const ended = booking ? isTestPaymentStatus(booking.paymentStatus)||["COMPLETED", "CANCELLED"].includes(booking.status) : false;
   const endedRef = useRef(false);
-  useEffect(() => { endedRef.current = ended; }, [ended]);
+  const held=paymentReviewHeld(booking);
+  useEffect(() => { endedRef.current = ended&&!held; }, [ended,held]);
 
+  const readRevision=useRef(0);
+  const privateAction=useRef(false);
+  const routeId=useRef(id);
+  useLayoutEffect(()=>{routeId.current=id;readRevision.current++;},[id]);
   const load = useCallback(async (bookingId: string) => {
+    if(privateAction.current)return;
+    const revision=++readRevision.current;
     try {
-      const next = await getBooking(bookingId);
+      const next = await getBooking(bookingId,subject);
+      if(revision!==readRevision.current||routeId.current!==bookingId)return;
       setBooking(next);
       setError(null);
       setNeedsSignIn(false);
       setOffline(false);
     } catch (e) {
+      if(revision!==readRevision.current||routeId.current!==bookingId)return;
       if (e instanceof ApiError && e.status === 0) {
         // No answer at all. This screen is open at the door, with the code on
         // it, which is exactly where signal drops: keep what is known.
@@ -102,7 +117,7 @@ export default function TrackScreen() {
         ? "Sign in with the account that placed this order to follow it."
         : messageOf(e, "This order is unavailable."));
     }
-  }, []);
+  }, [subject]);
 
   // Asked every few seconds while this screen is in front and the order is
   // still moving; a finished order has nothing left to change.
@@ -114,53 +129,64 @@ export default function TrackScreen() {
     const timer = setInterval(() => {
       if (!endedRef.current) void load(id);
     }, POLL_MS);
-    return () => { active = false; clearInterval(timer); };
+    return () => { active = false;readRevision.current++;clearInterval(timer); };
   }, [id, load]));
 
   async function cancel() {
-    if (!booking) return;
+    if (!booking || offline || !paymentReviewClear(booking) || privateAction.current) return;
+    privateAction.current=true;readRevision.current++;const bookingId=booking.id;
+    setBooking(b=>b?.id===bookingId?{...b,otpCode:null,pickupCode:null}:b);
     setBusy("cancel");
     setActionError(null);
     setNotice(null);
     try {
-      const result = await cancelBooking(booking.id);
+      const result = await cancelBooking(booking.id,subject);
       // Merged, not replaced: the cancel answer is the bare order, without the
       // General's details or the fields the detail route works out.
-      setBooking((b) => (b ? { ...b, ...(result.booking ?? {}), status: result.booking?.status ?? "CANCELLED" } : b));
-      if (result.message) setNotice(result.message);
+      setBooking((b) => (b && result.booking?.id === b.id && result.booking.status === "CANCELLED" ? { ...b, ...result.booking } : b));
+      if (routeId.current===bookingId && result.message) setNotice(result.message);
       setConfirmingCancel(false);
     } catch (e) {
       setActionError(messageOf(e, "We could not cancel that. Refresh and check its current status."));
     } finally {
-      setBusy(null);
+      privateAction.current=false;setBusy(null);
+      if(routeId.current===bookingId)void load(bookingId);
     }
   }
 
+  const collectingRef = useRef(false);
   async function collected() {
-    if (!booking) return;
+    if (!booking || offline || !paymentReviewClear(booking) || busy !== null || privateAction.current || collectingRef.current || !canConfirmCollection(booking)) return;
+    collectingRef.current = true;
     setBusy("collect");
     setActionError(null);
+    setBooking(b=>b?.id===booking.id?{...b,canConfirmCollection:false}:b);
     try {
-      await confirmCollected(booking.id);
+      await confirmCollected(booking.id,subject);
       await load(booking.id);
     } catch (e) {
       setActionError(messageOf(e, "Could not confirm collection"));
+      await load(booking.id);
     } finally {
+      collectingRef.current = false;
       setBusy(null);
     }
   }
 
   async function newCode() {
-    if (!booking) return;
+    if (!booking || offline || !paymentReviewClear(booking) || privateAction.current || booking.fulfillment==="collection") return;
+    privateAction.current=true;readRevision.current++;const bookingId=booking.id;
+    setBooking(b=>b?.id===bookingId?{...b,otpCode:null}:b);
     setBusy("code");
     setActionError(null);
     try {
-      const result = await renewCode(booking.id, "delivery");
-      if (result.otpCode) setBooking((b) => (b ? { ...b, otpCode: result.otpCode, otpVerified: false } : b));
+      const result = await renewCode(booking.id, "delivery",undefined,{subject});
+      if (result.otpCode) setBooking((b) => (b?.id===bookingId ? { ...b, otpCode: result.otpCode, otpVerified: false } : b));
     } catch (e) {
       setActionError(messageOf(e, "Could not renew the code"));
     } finally {
-      setBusy(null);
+      privateAction.current=false;setBusy(null);
+      if(routeId.current===bookingId)void load(bookingId);
     }
   }
 
@@ -181,19 +207,27 @@ export default function TrackScreen() {
 
   const isCollection = booking?.fulfillment === "collection";
   const steps = isCollection ? COLLECTION_STEPS : DELIVERY_STEPS;
-  const stepIndex = booking ? Math.max(0, steps.findIndex((s) => s.key === booking.status)) : 0;
-  const unpaid = !booking?.paymentStatus || booking.paymentStatus === "UNPAID" || booking.paymentStatus === "FAILED";
-  const canPay = booking && !ended && booking.paymentStatus !== "REFUNDED" && (unpaid || booking.paymentStatus === "PENDING");
+  const stepIndex = booking ? Math.max(0, steps.findIndex((s) => s.key === (isCollection && booking.status === "ARRIVED" && (offline || !canConfirmCollection(booking)) ? "PENDING" : booking.status))) : 0;
+  const canPay = booking && !ended && !offline && canReviewCustomerPayment(booking);
   // Once the store has started on it, or a General has taken it, cancelling
   // goes through support (the server refuses it here): no button that can
   // only fail.
   const storeStarted = Boolean(booking?.vendorId) &&
     (booking?.merchantStatus === "PREPARING" || booking?.merchantStatus === "READY" || booking?.status === "ASSIGNED");
-  const canCancel = booking && ["PENDING", "ASSIGNED"].includes(booking.status) && !storeStarted;
-  const showCode = Boolean(booking?.otpCode) && booking?.paymentStatus === "PAID" && !isCollection && !booking?.otpVerified && !ended;
-  const readyToCollect = isCollection && booking?.status === "ARRIVED" && booking.paymentStatus === "PAID";
-  const paidThenCancelled = booking?.status === "CANCELLED" && (booking.paymentStatus === "PAID" || booking.paymentStatus === "REFUNDED");
+  const canCancel = booking && paymentReviewClear(booking) && ["PENDING", "ASSIGNED"].includes(booking.status) && !storeStarted;
+  const showCode = !held&&Boolean(booking?.otpCode) && booking?.paymentStatus === "PAID" && !isCollection && !booking?.otpVerified && !ended;
+  const readyToCollect = !offline && canConfirmCollection(booking);
+  const paidThenCancelled = !held&&booking?.status === "CANCELLED" && (booking.paymentStatus === "PAID" || booking.paymentStatus === "REFUNDED");
 
+  if(booking&&isTestPaymentStatus(booking.paymentStatus))return <ScrollView style={styles.root} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={false} onRefresh={()=>{if(id)void load(id);}} tintColor={colors.primary}/>}>
+    <View style={styles.card}>
+      <Text style={styles.eyebrow}>TEST RECEIPT</Text>
+      <Text style={styles.headline} accessibilityLiveRegion="polite">{paymentReviewHeld(booking)?"Payment under review":booking.paymentStatus==="TEST_REFUNDED"?"Test refund recorded":"Test payment confirmed"}</Text>
+      <Text style={styles.sub}>{paymentReviewHeld(booking)?customerOrderLine(booking):booking.paymentStatus==="TEST_REFUNDED"?"No real money was received or returned.":"No real money was charged. No order will be prepared or dispatched."}</Text>
+      <Text style={styles.meta}>Ref {booking.id}</Text>
+      <Pressable style={styles.btn} onPress={()=>router.push("/orders")} accessibilityRole="button"><Text style={styles.btnText}>View orders</Text></Pressable>
+    </View>
+  </ScrollView>;
   return (
     <ScrollView
       style={styles.root}
@@ -259,7 +293,7 @@ export default function TrackScreen() {
         <>
           <View style={styles.card}>
             <Text style={styles.eyebrow}>{trackingLabel(booking.type)}</Text>
-            <Text style={styles.headline} accessibilityLiveRegion="polite">{customerOrderLine(booking)}</Text>
+            <Text style={styles.headline} accessibilityLiveRegion="polite">{customerOrderLine({...booking,canConfirmCollection:readyToCollect})}</Text>
             {booking.vendor?.businessName ? <Text style={styles.sub}>{booking.vendor.businessName}</Text> : null}
             {/* A General following a job gets the booking without its total, and this read "R NaN". */}
             {Number.isFinite(booking.total) ? <Text style={styles.total}>R {booking.total.toFixed(2)}</Text> : null}
@@ -291,14 +325,14 @@ export default function TrackScreen() {
           ) : null}
 
           {/* While the store's part is the whole story: paid, nobody on the road yet. */}
-          {booking.vendorId && booking.status === "PENDING" && booking.paymentStatus === "PAID" ? (
+          {!held&&booking.vendorId && booking.status === "PENDING" && booking.paymentStatus === "PAID" ? (
             <View style={styles.card}>
               <Text style={styles.eyebrow}>The store</Text>
               <Text style={styles.body}>
                 {booking.merchantStatus === "PREPARING"
                   ? "Preparing your order"
                   : booking.merchantStatus === "READY"
-                    ? isCollection ? "Ready to collect" : "Ready for the Admiral to collect"
+                    ? isCollection ? "Awaiting confirmation of collection readiness" : "Ready for the Admiral to collect"
                     : "Waiting for the store to accept"}
               </Text>
             </View>

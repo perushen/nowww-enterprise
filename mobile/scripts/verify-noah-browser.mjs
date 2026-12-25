@@ -17,7 +17,7 @@ const sourceHashes = Object.fromEntries(await Promise.all(sourcePaths.map(async 
 const adapters = `
 import React from "react";
 const f = window.fixture;
-export class ApiError extends Error { constructor(status, message, code) { super(message); this.status = status; this.code = code; } }
+export class ApiError extends Error { constructor(status, message, code, direct=false) { super(message); this.status = status; this.code = code; this.direct=direct; } }
 export const router = { push: value => f.navigation.push(value) };
 export const WHEN_UNLOCKED_THIS_DEVICE_ONLY = 6;
 export async function getItemAsync() { throw new Error("Native keystore is not exercised by this browser fixture"); }
@@ -47,18 +47,19 @@ export async function request(path, init) {
     f.statusReads.push({ path, method: init.method || "GET" });
     if (f.holdRecovery) await new Promise(resolve => { f.releaseRecovery = resolve; });
     if (f.recovery === "missing") throw new ApiError(404, "Booking not found");
-    return { booking: { id: f.recovery === "wrong" ? "another-booking" : "noah_fixture-quote", status: "PENDING", paymentStatus: "PENDING" } };
+    return { booking: { id: f.recovery === "wrong" ? "another-booking" : "noah_fixture-quote", status: "PENDING", paymentStatus: "PENDING", type:"GROCERY", total:40, createdAt:"2026-12-24T00:00:00Z" } };
   }
   if (path === "/api/agent/quote") {
     f.quotes.push(JSON.parse(init.body));
     if (f.holdQuote) await new Promise(resolve => { f.releaseQuote = resolve; });
-    return { token: "synthetic-signed-quote", quote: { id: "fixture-quote", merchant: "Fixture shop", items: [{ name: "Fixture bread", quantity: 2, unitCents: 2000 }], totalCents: 4000, expiresAt: Date.now() + f.expiry } };
+    return { token: "synthetic-signed-quote", quote: { id: "fixture-quote", testMode:true, fulfillment:"collection", merchant: "Fixture shop", items: [{ productId:"fixture-bread",name: "Fixture bread", quantity: 2, unitCents: 2000 }], totalCents: 4000, expiresAt: Date.now() + f.expiry } };
   }
   if (path === "/api/agent/confirm") {
     f.confirms.push(JSON.parse(init.body));
     if (f.holdConfirm) await new Promise(resolve => { f.releaseConfirm = resolve; });
-    if (f.confirmStatus) throw new ApiError(f.confirmStatus, f.confirmCode ? "Quote expired." : "Synthetic older deployment rejected confirmation without a typed code", f.confirmCode);
+    if (f.confirmStatus) throw new ApiError(f.confirmStatus, f.confirmCode ? "Quote expired." : "Synthetic older deployment rejected confirmation without a typed code", f.confirmCode,true);
     if (f.failConfirm) throw new Error("Synthetic timeout after submission");
+    if(!f.wrongConfirmation)f.recovery="found";
     return { bookingId: f.wrongConfirmation ? "different-booking" : "noah_fixture-quote", paymentStatus: "PENDING" };
   }
   throw new Error("Unexpected fixture call " + path);
@@ -169,6 +170,8 @@ const cases = [
     await page.getByText(/We could not save this order's recovery reference/).waitFor();
     assert.equal(await page.evaluate(() => window.fixture.confirms.length), 0);
     await page.evaluate(() => { window.fixture.failRecoveryWrite = false; });
+    await page.getByRole("button", { name: "Retry recovery check", exact:true }).click();
+    await page.getByRole("button", { name: "Price this basket", exact:true }).click();
     await page.getByRole("button", { name: "Place this order", exact: true }).click();
     await page.waitForFunction(() => window.fixture.navigation.length === 1);
     assert.equal(await page.evaluate(() => window.fixture.confirms.length), 1);
@@ -302,7 +305,7 @@ const cases = [
     await page.waitForFunction(() => window.fixture.navigation.length === 1);
     assert.deepEqual(await page.evaluate(() => window.fixture.navigation[0]), { pathname: "/track", params: { id: "noah_fixture-quote" } });
     assert.equal(await page.evaluate(() => window.fixture.confirms.length), 1);
-    assert.ok((await page.evaluate(() => window.fixture.statusReads)).every(read => read.method === "GET" && read.path === "/api/bookings/noah_fixture-quote"));
+    assert.ok((await page.evaluate(() => window.fixture.statusReads)).every(read => read.method === "GET" && read.path === "/api/bookings/noah_fixture-quote?scope=self"));
   }],
   ["account changes retire a late original-request recovery", async page => {
     await uncertainOrder(page);

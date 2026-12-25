@@ -1,3 +1,5 @@
+import { operationalPaymentGuard } from "@/lib/payment-provenance-server";
+import { knownTestPayment } from "@/lib/test-payment";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { freshLocation, nearPickup } from "@/lib/dispatch";
@@ -94,18 +96,20 @@ export async function openWave(bookingId: string, config = pilotConfig()) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
     select: {
-      id: true, type: true, pickup: true, aiAgentLog: true, status: true,
+      id: true, type: true, pickup: true, aiAgentLog: true, stripeSessionId:true,status: true,
       paymentStatus: true, dispatchReady: true, driverId: true, fulfillment: true,
-      dispatchWave: true, dispatchOpenedAt: true, total: true,
+      dispatchWave: true, dispatchOpenedAt: true, total: true,totalCents:true,creditAppliedCents:true,paymentProvider:true,currency:true,stripePaymentIntentId:true,
     },
   });
   if (!booking) return { offered: 0, wave: 0, reason: "not found" };
   if (
-    booking.status !== "PENDING" || booking.paymentStatus !== "PAID" ||
+    knownTestPayment(booking)||booking.status !== "PENDING" || booking.paymentStatus !== "PAID" ||
     !booking.dispatchReady || booking.driverId || booking.fulfillment !== "delivery"
   ) {
     return { offered: 0, wave: booking.dispatchWave, reason: "not dispatchable" };
   }
+  const paymentGuard=await operationalPaymentGuard(booking);
+  if(!paymentGuard)return {offered:0,wave:booking.dispatchWave,reason:"payment evidence needs reconciliation"};
   if ((await liveOffers(booking.id)).length) {
     return { offered: 0, wave: booking.dispatchWave, reason: "a wave is still live" };
   }
@@ -118,7 +122,7 @@ export async function openWave(bookingId: string, config = pilotConfig()) {
   const opened = await prisma.$transaction(async (tx) => {
     const advanced = await tx.booking.updateMany({
       where: {
-        id: booking.id, dispatchWave: booking.dispatchWave,
+        ...paymentGuard,id: booking.id, dispatchWave: booking.dispatchWave,
         status: "PENDING", paymentStatus: "PAID", dispatchReady: true,
         driverId: null, fulfillment: "delivery",
       },

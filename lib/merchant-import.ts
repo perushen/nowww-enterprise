@@ -44,37 +44,61 @@ export const MAX_IMPORT_BYTES = 1_000_000;
  * imports at a price nobody typed. Quoted fields, doubled quotes inside them,
  * and both line endings are handled for that reason alone.
  */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
+type CsvRow = { cells: string[]; line: number };
+
+function parseCsvRows(text: string): CsvRow[] {
+  const rows: CsvRow[] = [];
   let row: string[] = [];
   let field = "";
   let quoted = false;
-  let i = 0;
-  // A byte order mark survives Excel's "Save as CSV" and would otherwise
-  // become part of the first header, so the header would not match "name".
-  if (text.charCodeAt(0) === 0xfeff) i = 1;
+  let closedQuote = false;
+  let line = 1;
+  let rowLine = 1;
+  let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
 
-  const endField = () => { row.push(field); field = ""; };
-  const endRow = () => { endField(); rows.push(row); row = []; };
+  const endField = () => { row.push(field); field = ""; closedQuote = false; };
+  const endRow = () => {
+    endField();
+    if (row.some(c => c.trim() !== "")) rows.push({ cells: row, line: rowLine });
+    row = [];
+  };
+  const failQuote = () => {
+    throw new ImportError(`Invalid CSV quote on line ${line}. Quote the entire field and double any quotes inside it.`);
+  };
 
   while (i < text.length) {
     const ch = text[i];
+    const newline = ch === "\r" || ch === "\n";
+    const crlf = ch === "\r" && text[i + 1] === "\n";
     if (quoted) {
       if (ch === '"') {
         if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
-        quoted = false; i++; continue;
+        quoted = false; closedQuote = true; i++; continue;
+      }
+      if (newline) {
+        field += crlf ? "\r\n" : ch;
+        line++; i += crlf ? 2 : 1; continue;
       }
       field += ch; i++; continue;
     }
-    if (ch === '"' && field === "") { quoted = true; i++; continue; }
     if (ch === ",") { endField(); i++; continue; }
-    if (ch === "\r") { i++; continue; }
-    if (ch === "\n") { endRow(); i++; continue; }
+    if (newline) {
+      endRow(); line++; rowLine = line; i += crlf ? 2 : 1; continue;
+    }
+    if (closedQuote) failQuote();
+    if (ch === '"') {
+      if (field !== "") failQuote();
+      quoted = true; i++; continue;
+    }
     field += ch; i++;
   }
-  // A file not ending in a newline still has a last row.
-  if (field !== "" || row.length) endRow();
-  return rows.filter((r) => r.some((c) => c.trim() !== ""));
+  if (quoted) failQuote();
+  if (field !== "" || row.length || closedQuote) endRow();
+  return rows;
+}
+
+export function parseCsv(text: string): string[][] {
+  return parseCsvRows(text).map(row => row.cells);
 }
 
 /** Accepts the header in any order and any casing, since spreadsheets vary. */
@@ -82,7 +106,10 @@ function headerIndex(header: string[]): Record<string, number> {
   const index: Record<string, number> = {};
   header.forEach((raw, i) => {
     const key = raw.trim().toLowerCase();
-    if ((IMPORT_COLUMNS as readonly string[]).includes(key)) index[key] = i;
+    if ((IMPORT_COLUMNS as readonly string[]).includes(key)) {
+      if (key in index) throw new ImportError(`Duplicate "${key}" column. Keep just one of each supported column.`);
+      index[key] = i;
+    }
   });
   return index;
 }
@@ -93,7 +120,22 @@ function readBoolean(raw: string | undefined): boolean | undefined {
   if (v === "") return undefined;
   if (["true", "yes", "y", "1"].includes(v)) return true;
   if (["false", "no", "n", "0"].includes(v)) return false;
-  return undefined;
+  throw new ImportError("Availability must be yes/no, true/false or 1/0.");
+}
+
+/** Parse only unambiguous decimal money. The shared product validator still
+ * owns price ranges and cent precision. Never strip arbitrary separators,
+ * whitespace or locale punctuation and guess the resulting price. */
+function readPrice(raw: string | undefined): number {
+  const value = (raw ?? "").trim().replace(/^R[ \u00a0\u202f]*/i, "");
+  if (/^\d+(?:[.,]\d{1,2})?$/.test(value)) return Number(value.replace(",", "."));
+  // South African grouped spaces, with an optional decimal point or comma.
+  if (/^\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d{1,2})?$/.test(value)) {
+    return Number(value.replace(/[ \u00a0\u202f]/g, "").replace(",", "."));
+  }
+  // Comma-thousands only when the decimal point explicitly disambiguates it.
+  if (/^\d{1,3}(?:,\d{3})+\.\d{1,2}$/.test(value)) return Number(value.replace(/,/g, ""));
+  return NaN;
 }
 
  type ImportPlan = {
@@ -115,10 +157,10 @@ export function planImport(text: string, services: string[]): ImportPlan {
   if (text.length > MAX_IMPORT_BYTES) {
     throw new ImportError(`That file is too large. Split it into files under ${Math.round(MAX_IMPORT_BYTES / 1000)}KB.`, 413);
   }
-  const rows = parseCsv(text);
+  const rows = parseCsvRows(text);
   if (!rows.length) throw new ImportError("That file is empty.");
 
-  const index = headerIndex(rows[0]);
+  const index = headerIndex(rows[0].cells);
   for (const required of ["name", "price", "category"] as const) {
     if (!(required in index)) {
       throw new ImportError(`The file needs a "${required}" column. Expected columns: ${IMPORT_COLUMNS.join(", ")}.`);
@@ -135,11 +177,7 @@ export function planImport(text: string, services: string[]): ImportPlan {
   const problems: RowProblem[] = [];
   const seen = new Map<string, number>();
 
-  body.forEach((row, n) => {
-    // +2: one for the header, one because people count lines from 1. A row
-    // number that does not match what the merchant sees in their editor is a
-    // row number that costs more than it saves.
-    const line = n + 2;
+  body.forEach(({ cells: row, line }) => {
     const cell = (key: string) => (index[key] === undefined ? undefined : row[index[key]]);
 
     /**
@@ -150,22 +188,23 @@ export function planImport(text: string, services: string[]): ImportPlan {
      * is true and completely unhelpful, and it cost me a wrong test before it
      * could cost anybody a wrong afternoon.
      */
-    if (row.length > rows[0].length) {
+    if (row.length > rows[0].cells.length) {
       problems.push({
         line,
-        reason: `This row has ${row.length} values but the header has ${rows[0].length}. `
+        reason: `This row has ${row.length} values but the header has ${rows[0].cells.length}. `
           + `A value containing a comma must be in quotes -- write "R 49,99" or 49.99, and "Rice, 2kg" rather than Rice, 2kg.`,
       });
       return;
     }
 
-    const rawPrice = (cell("price") ?? "").trim()
-      // "R 49,99" and "1 299.00" are what people actually type. The currency
-      // symbol, thousands separators and spaces are removed; a decimal comma
-      // becomes a point. Nothing here invents a value -- an unreadable price
-      // still fails below rather than being guessed at.
-      .replace(/^R\s*/i, "").replace(/\s/g, "").replace(/(\d),(\d{2})$/, "$1.$2").replace(/,/g, "");
-    const price = rawPrice === "" ? NaN : Number(rawPrice);
+    const price = readPrice(cell("price"));
+    let available: boolean;
+    try {
+      available = readBoolean(cell("available")) ?? true;
+    } catch (e) {
+      problems.push({ line, reason: e instanceof Error ? e.message : "Invalid availability" });
+      return;
+    }
 
     const candidate = {
       name: (cell("name") ?? "").trim(),
@@ -177,7 +216,7 @@ export function planImport(text: string, services: string[]): ImportPlan {
        * empty shop. Importing a price list means intending to sell it, so this
        * says so out loud instead of letting a default disagree with intent.
        */
-      available: readBoolean(cell("available")) ?? true,
+      available,
       // Optional columns, sent only when the file has them, so an older
       // four-column file imports exactly as it did.
       ...(cell("description") !== undefined ? { description: cell("description") } : {}),

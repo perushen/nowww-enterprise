@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { askNoah, quoteBasket, confirmBasket, readBasketConfirmation, type NoahProposal, type BasketQuote, type NoahPick } from "./api";
+import { askNoah, quoteBasket, confirmBasket, readNativeConfirmation, nativeInitialRejection, type NoahProposal, type BasketQuote, type NoahPick } from "./api";
 import { NOAH_HISTORY_LIMIT } from "../../lib/noah-context";
 import { redactNoahPrompt } from "../../lib/noah/privacy";
 import { currentSession, supabase } from "./session";
-import { loadNoahRecovery, saveNoahRecovery, clearNoahRecovery } from "./noah-recovery";
-import { ApiError } from "./request";
+import { loadNativeRecovery, reserveNativeRecovery, clearNativeRecovery } from "./noah-recovery";
 import { awaitWithSignal, requestSignal } from "./request-signal";
 
 export type Turn = { role: "user"; text: string } | { role: "noah"; proposal: NoahProposal };
@@ -58,7 +57,7 @@ export function useNoah(options: { onPlaced?: () => void } = {}) {
     initialized.current = false; setReady(false); setRecoveryBlocked(false);
     const scope = ++revision.current;
     try {
-      const marker = id ? await loadNoahRecovery(id) : null;
+      const marker = id ? await loadNativeRecovery(id,"commerce") : null;
       if (!focused.current || revision.current !== scope || identity.current !== id) return;
       uncertain.current = Boolean(marker); setRequiresOrderCheck(Boolean(marker)); setOriginalQuoteId(marker?.quoteId ?? null);
       if (marker) { quoteRef.current = null; setQuote(null); setError("A previous confirmation needs checking before another basket. Check the original request or open your orders."); }
@@ -128,10 +127,16 @@ export function useNoah(options: { onPlaced?: () => void } = {}) {
   async function price(turn: number, items: NoahPick[] | undefined) {
     if (!items?.length) return;
     if (uncertain.current) { setError("Check your orders first. The previous confirmation may have reached NOWWW."); return; }
+    const owner=identity.current;if(!owner){setError("Sign in to review your basket.");return;}
     const work = begin("quote"); if (!work) return;
     review(null);
     try {
-      const priced = await quoteBasket({ items, fulfillment: "collection" }, work.signal);
+      let marker;
+      try{marker=await awaitWithSignal(loadNativeRecovery(owner,"commerce"),work.signal);}
+      catch(e){if(work.current()){uncertain.current=true;initialized.current=false;setReady(false);setRecoveryBlocked(true);setRequiresOrderCheck(true);}throw e;}
+      if(!work.current())return;
+      if(marker){uncertain.current=true;setRequiresOrderCheck(true);setOriginalQuoteId(marker.quoteId);setError("A previous confirmation needs checking before another basket. Check the original request.");return;}
+      const priced = await quoteBasket({ items, fulfillment: "collection" },owner,work.signal);
       if (work.current()) review({ turn, quote: priced });
     } catch (e) { if (work.current()) setError(e instanceof Error ? e.message : "That basket could not be priced"); }
     finally { finish(work); }
@@ -148,22 +153,25 @@ export function useNoah(options: { onPlaced?: () => void } = {}) {
     const work = begin("submit"); if (!work) return false;
     const quoteId = reviewed.quote.id;
     try {
-      const saved = await awaitWithSignal(saveNoahRecovery(owner, quoteId), work.signal);
+      const saved = await awaitWithSignal(reserveNativeRecovery(owner,"commerce",quoteId,work.current), work.signal);
       if (!work.current()) return false;
-      if (saved.quoteId !== quoteId) {
-        uncertain.current = true; setRequiresOrderCheck(true); setOriginalQuoteId(saved.quoteId); review(null);
+      if (!saved.acquired) {
+        uncertain.current = true; setRequiresOrderCheck(true); setOriginalQuoteId(saved.marker.quoteId); review(null);
         setError("A previous confirmation needs checking before another basket. Check the original request."); finish(work); return false;
       }
     } catch {
-      if (work.current()) setError("We could not save this order's recovery reference. Confirmation was not sent. Retry this same reviewed order when storage is available.");
+      if (work.current()) {uncertain.current=true;initialized.current=false;setReady(false);setRecoveryBlocked(true);setRequiresOrderCheck(true);review(null);setError("We could not save this order's recovery reference. Confirmation was not sent. Retry the recovery check before continuing.");}
       finish(work); return false;
     }
     setOriginalQuoteId(quoteId);
+    let confirmed=false;
     try {
-      const result = await confirmBasket(reviewed.quote.token, work.signal);
+      const result = await confirmBasket(reviewed.quote.token,quoteId,owner,work.signal);
       if (!work.current()) return false;
-      if (result?.bookingId !== `noah_${quoteId}`) throw new Error("Confirmation did not return the original order reference. Check your orders.");
-      await awaitWithSignal(clearNoahRecovery(owner, quoteId), work.signal);
+      confirmed=true;
+      const booking=await readNativeConfirmation(quoteId,owner,"commerce",work.signal);
+      if(!work.current()||booking.id!==result.bookingId)return false;
+      await awaitWithSignal(clearNativeRecovery(owner,"commerce",quoteId,work.current), work.signal);
       if (!work.current()) return false;
       setOriginalQuoteId(null); commit([]); review(null); options.onPlaced?.();
       router.push({ pathname: "/checkout", params: { bookingId: result.bookingId } });
@@ -173,15 +181,15 @@ export function useNoah(options: { onPlaced?: () => void } = {}) {
         review(null);
         // Only an explicit server rejection establishes that this attempt did
         // not create an order. An old untyped 409 remains ambiguous.
-        if (error instanceof ApiError && ((error.status === 409 && error.code === "confirmation_rejected") || error.status === 401 || error.status === 403)) {
-          try { await awaitWithSignal(clearNoahRecovery(owner, quoteId), work.signal); }
+        if (!confirmed && nativeInitialRejection(error)) {
+          try { await awaitWithSignal(clearNativeRecovery(owner,"commerce",quoteId,work.current), work.signal); }
           catch {
             if (work.current()) { uncertain.current = true; setRequiresOrderCheck(true); setError("Confirmation was rejected, but the saved recovery reference could not be cleared. Check the original request before continuing."); }
             return false;
           }
           if (!work.current()) return false;
           uncertain.current = false; setRequiresOrderCheck(false); setOriginalQuoteId(null);
-          setError(error.status === 401 || error.status === 403 ? "Sign in again before reviewing this basket." : `${redactNoahPrompt(error.message)} Price the basket again and review the new quote before confirming.`);
+          setError(`${redactNoahPrompt(error instanceof Error?error.message:"Confirmation rejected.")} Price the basket again and review the new quote before confirming.`);
         } else {
           uncertain.current = true; setRequiresOrderCheck(true);
           setError("We could not verify confirmation. Check your orders before starting another basket. Payment is not confirmed here.");
@@ -195,18 +203,14 @@ export function useNoah(options: { onPlaced?: () => void } = {}) {
     const owner = identity.current; if (!owner) return;
     const work = begin("recover"); if (!work) return;
     try {
-      const booking = await readBasketConfirmation(originalQuoteId, work.signal);
+      const booking = await readNativeConfirmation(originalQuoteId,owner,"commerce",work.signal);
       if (!work.current()) return;
-      if (!booking) {
-        setError("The original order is not visible yet and may still complete. Check again or open your orders. No new order was sent.");
-        return;
-      }
-      await awaitWithSignal(clearNoahRecovery(owner, originalQuoteId), work.signal);
+      await awaitWithSignal(clearNativeRecovery(owner,"commerce",originalQuoteId,work.current), work.signal);
       if (!work.current()) return;
       uncertain.current = false; setRequiresOrderCheck(false); setOriginalQuoteId(null);
       router.push({ pathname: "/track", params: { id: booking.id } });
-    } catch {
-      if (work.current()) setError("We could not verify the original order yet. Check again or open your orders. No new order was sent.");
+    } catch (e) {
+      if (work.current()) setError(e instanceof Error&&"status" in e&&e.status===404?"The original order is not visible yet and may still complete. Check again or open your orders. No new order was sent.":"We could not verify the original order yet. Check again or open your orders. No new order was sent.");
     } finally { finish(work); }
   }
   return { turns, accountRevision, requiresOrderCheck, recoveryBlocked, retryRecovery: () => void acceptIdentity(identity.current ?? null), canCheckOriginal: Boolean(originalQuoteId), checkOriginal, loading: busy !== null || !ready, operation: busy, error, quote, send, retry, reset, price, place,

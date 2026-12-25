@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { rewardsConfig, REWARD_RULES_VERSION } from "@/lib/rewards/config";
+import {readRewardLotInventory,rewardAwardMarker,type AwardAuthorization,type LotReviewReason} from "@/lib/rewards/lot-provenance";
 import type { Prisma, RewardKind } from "@prisma/client";
 
 /**
@@ -28,6 +29,7 @@ import type { Prisma, RewardKind } from "@prisma/client";
   remainingCents: number;
   expiresAt: Date | null;
   createdAt: Date;
+  reviewReason:LotReviewReason;
 };
 
  type RewardBalance = {
@@ -35,6 +37,10 @@ import type { Prisma, RewardKind } from "@prisma/client";
   availableCents: number;
   /** Earned but not yet spendable, such as a referral inside its hold. */
   pendingCents: number;
+  /** Recorded remaining credit held for reconciliation, not spendable. */
+  reviewCents:number;
+  reviewReservedCents:number;
+  reviewLotCount:number;
   /** Committed to an order that has not been paid for yet. */
   reservedCents: number;
   currency: string;
@@ -43,81 +49,27 @@ import type { Prisma, RewardKind } from "@prisma/client";
 
 const CURRENCY = "zar";
 
-/** Grants that are still alive: posted, positive, and not past their date. */
-function liveLotWhere(userId: string, now: Date): Prisma.RewardEntryWhereInput {
-  return {
-    userId,
-    status: "POSTED",
-    lotId: null,
-    amountCents: { gt: 0 },
-    OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-  };
-}
-
 /**
  * What this person has, and where each part of it came from.
  *
  * One query for the lots and one for everything drawn against them, rather than a
  * query per lot: an inbox-style screen should not fan out.
  */
-export async function rewardBalance(userId: string, now = new Date()): Promise<RewardBalance> {
-  const [grants, pending] = await Promise.all([
-    prisma.rewardEntry.findMany({
-      where: liveLotWhere(userId, now),
-      orderBy: [{ expiresAt: "asc" }, { createdAt: "asc" }],
-      select: {
-        id: true, kind: true, reason: true, ruleId: true,
-        amountCents: true, expiresAt: true, createdAt: true,
-      },
-    }),
-    prisma.rewardEntry.findMany({
-      where: { userId, status: "PENDING", amountCents: { gt: 0 } },
-      select: { amountCents: true },
-    }),
-  ]);
-
-  const consumers = grants.length
-    ? await prisma.rewardEntry.findMany({
-        where: {
-          lotId: { in: grants.map((g) => g.id) },
-          status: { in: ["POSTED", "RESERVED"] },
-        },
-        select: { lotId: true, amountCents: true, status: true },
-      })
-    : [];
-
-  let availableCents = 0;
-  let reservedCents = 0;
-
-  const lots: LotView[] = grants.map((grant) => {
-    const drawn = consumers.filter((c) => c.lotId === grant.id);
-    const spent = drawn.reduce((sum, c) => sum + c.amountCents, 0);
-    // Clamped at zero: a lot can never lend the balance a negative amount, and a
-    // clawback that could not be fully taken back is recorded, not carried.
-    const remaining = Math.max(0, grant.amountCents + spent);
-    availableCents += remaining;
-    reservedCents += drawn
-      .filter((c) => c.status === "RESERVED")
-      .reduce((sum, c) => sum - c.amountCents, 0);
-    return {
-      id: grant.id,
-      kind: grant.kind,
-      reason: grant.reason,
-      ruleId: grant.ruleId,
-      grantedCents: grant.amountCents,
-      remainingCents: remaining,
-      expiresAt: grant.expiresAt,
-      createdAt: grant.createdAt,
-    };
-  });
-
-  return {
-    availableCents,
-    pendingCents: pending.reduce((sum, row) => sum + row.amountCents, 0),
-    reservedCents,
-    currency: CURRENCY,
-    lots: lots.filter((lot) => lot.remainingCents > 0),
-  };
+export async function rewardBalance(userId:string,now=new Date()):Promise<RewardBalance>{
+ return prisma.$transaction(async tx=>{
+   const inventory=await readRewardLotInventory(tx,userId,now);
+   const pending=await tx.rewardEntry.findMany({where:{userId,status:"PENDING",amountCents:{gt:0}},select:{userId:true,amountCents:true},take:501});
+   if(pending.length>500||pending.some(row=>row.userId!==userId||!Number.isSafeInteger(row.amountCents)||row.amountCents<=0))
+     throw new Error("Pending credit inventory needs reconciliation.");
+   const sum=(key:"availableCents"|"reviewCents"|"reservedCents"|"reviewReservedCents")=>inventory.reduce((total,lot)=>total+lot[key],0);
+   const pendingCents=pending.reduce((total,row)=>total+row.amountCents,0);
+   const totals={availableCents:sum("availableCents"),reviewCents:sum("reviewCents"),reservedCents:sum("reservedCents"),
+     reviewReservedCents:sum("reviewReservedCents"),pendingCents};
+   if(Object.values(totals).some(n=>!Number.isSafeInteger(n)))throw new Error("Credit inventory totals need reconciliation.");
+   return {...totals,currency:CURRENCY,reviewLotCount:inventory.filter(l=>l.reviewReason!==null).length,
+    lots:inventory.filter(l=>l.remainingCents>0).map(l=>({id:l.grant.id,kind:l.grant.kind,reason:l.grant.reason,ruleId:l.grant.ruleId,
+      grantedCents:l.grant.amountCents,remainingCents:l.remainingCents,expiresAt:l.grant.expiresAt,createdAt:l.grant.createdAt,reviewReason:l.reviewReason}))};
+ },{isolationLevel:"RepeatableRead"});
 }
 
  type GrantInput = {
@@ -137,6 +89,8 @@ export async function rewardBalance(userId: string, now = new Date()): Promise<R
   /** Overrides the configured expiry. Null means it never expires. */
   expiresAt?: Date | null;
   detail?: Prisma.InputJsonValue;
+  /** Internal award decision, never populated from a customer request. */
+  authorization?:AwardAuthorization;
 };
 
 /**
@@ -147,21 +101,19 @@ export async function rewardBalance(userId: string, now = new Date()): Promise<R
  * or the amount rounds to nothing — a no-op rather than a zero-value entry
  * cluttering someone's history.
  */
-export async function grantReward(input: GrantInput) {
+export async function grantReward(input: GrantInput, tx?: Prisma.TransactionClient) {
   const config = rewardsConfig();
   if (!config.enabled) return null;
 
-  const amount = Math.floor(input.amountCents);
-  if (amount <= 0) return null;
+  const amount=input.amountCents;
+  if (!Number.isSafeInteger(amount)||amount<=0) return null;
 
   const expiresAt =
     input.expiresAt === null
       ? null
       : (input.expiresAt ?? new Date(Date.now() + config.expiryDays * 86_400_000));
 
-  try {
-    return await prisma.rewardEntry.create({
-      data: {
+  const data:Prisma.RewardEntryUncheckedCreateInput = {
         userId: input.userId,
         amountCents: amount,
         currency: CURRENCY,
@@ -174,9 +126,16 @@ export async function grantReward(input: GrantInput) {
         bookingId: input.bookingId ?? null,
         referralId: input.referralId ?? null,
         vendorId: input.vendorId ?? null,
-        detail: input.detail,
-      },
-    });
+        detail:input.authorization?{...(input.detail&&typeof input.detail==="object"&&!Array.isArray(input.detail)?input.detail:{}),awardProof:rewardAwardMarker(input,input.authorization)}:input.detail,
+      };
+  // ON CONFLICT DO NOTHING preserves idempotency inside a PostgreSQL
+  // transaction without aborting it with a caught unique-key error.
+  if(tx){
+    const [created]=await tx.rewardEntry.createManyAndReturn({data,skipDuplicates:true});
+    return created??null;
+  }
+  try {
+    return await prisma.rewardEntry.create({data});
   } catch (err) {
     const duplicate = typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
     // Already granted for this cause. That is the desired end state.
@@ -291,7 +250,8 @@ export async function reserveCredit(input: {
   if (!config.enabled) return { ok: false, reason: "Rewards are not running.", availableCents: 0, code: "NOT_ENOUGH" };
 
   const ceiling = redeemableCeiling(input.orderTotalCents, config);
-  const wanted = Math.min(Math.floor(input.requestedCents), ceiling);
+  if(!Number.isSafeInteger(input.requestedCents)||!Number.isSafeInteger(input.orderTotalCents)||input.orderTotalCents<=0)return {ok:false,reason:"Invalid credit amount.",availableCents:0,code:"NOT_ENOUGH"};
+  const wanted = Math.min(input.requestedCents, ceiling);
   if (wanted <= 0) {
     return {
       ok: false,
@@ -335,30 +295,13 @@ async function reserveOnce(
   return await prisma.$transaction(
     async (tx) => {
       const now = new Date();
-      const grants = await tx.rewardEntry.findMany({
-        where: liveLotWhere(input.userId, now),
-        orderBy: [{ expiresAt: "asc" }, { createdAt: "asc" }],
-        select: { id: true, amountCents: true },
-      });
-      const consumers = grants.length
-        ? await tx.rewardEntry.findMany({
-            where: { lotId: { in: grants.map((g) => g.id) }, status: { in: ["POSTED", "RESERVED"] } },
-            select: { lotId: true, amountCents: true },
-          })
-        : [];
-
-      const remaining = grants.map((grant) => ({
-        id: grant.id,
-        left: Math.max(
-          0,
-          grant.amountCents +
-            consumers.filter((c) => c.lotId === grant.id).reduce((sum, c) => sum + c.amountCents, 0),
-        ),
-      }));
-      const available = remaining.reduce((sum, lot) => sum + lot.left, 0);
-
-      if (available < wanted) {
-        return { ok: false as const, reason: "Not enough credit.", availableCents: available, code: "NOT_ENOUGH" as const };
+      const inventory=await readRewardLotInventory(tx,input.userId,now);
+      const remaining=inventory.map(l=>({id:l.grant.id,left:l.availableCents}));
+      const available=remaining.reduce((sum,lot)=>sum+lot.left,0);
+      if(!Number.isSafeInteger(available))throw new Error("Credit inventory totals need reconciliation.");
+      if(available<wanted){
+        return {ok:false as const,reason:inventory.some(l=>l.reviewReason)?"Some credit is under review. Not enough verified credit.":"Not enough credit.",
+          availableCents:available,code:"NOT_ENOUGH" as const};
       }
 
       const groupReference = `redeem:${input.bookingId}`;
@@ -407,9 +350,9 @@ async function reserveOnce(
         skipDuplicates: true,
       });
 
+      // Every entry the order is about to rely on must actually exist.
+      if(written.count!==taken.length)throw new ReservationRolledBack("CLAIM_REFUSED");
       if (input.claim) {
-        // Every entry the order is about to rely on must actually exist.
-        if (written.count !== taken.length) throw new ReservationRolledBack("CLAIM_REFUSED");
         if (!(await input.claim(tx, wanted))) throw new ReservationRolledBack("CLAIM_REFUSED");
       }
 
@@ -593,16 +536,17 @@ export async function clawbackEarnedCredit(bookingId: string) {
 export async function expireLots(now = new Date(), take = 200) {
   const due = await prisma.rewardEntry.findMany({
     where: { status: "POSTED", lotId: null, amountCents: { gt: 0 }, expiresAt: { lt: now } },
-    select: { id: true },
+    select: { id:true,detail:true,expiresAt:true },
     take,
   });
-  if (!due.length) return 0;
-
-  const result = await prisma.rewardEntry.updateMany({
-    where: { id: { in: due.map((row) => row.id) }, status: "POSTED" },
-    data: { status: "VOIDED", detail: { voidReason: "expired" } },
-  });
-  return result.count;
+  let expired=0;
+  for(const row of due){
+    const detail=row.detail&&typeof row.detail==="object"&&!Array.isArray(row.detail)?row.detail:{};
+    const result=await prisma.rewardEntry.updateMany({where:{id:row.id,status:"POSTED",expiresAt:row.expiresAt},
+      data:{status:"VOIDED",detail:{...detail,voidReason:"expired"}}});
+    expired+=result.count;
+  }
+  return expired;
 }
 
 /** Everything that happened, newest first, for the customer's own screen. */

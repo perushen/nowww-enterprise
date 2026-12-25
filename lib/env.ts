@@ -63,7 +63,7 @@ export function hasPaystack() {
 export function transfersConfigured() {
   return (
     paymentProvider() === "paystack" &&
-    hasPaystack() &&
+    paystackMode()==="live" && hasPaystack() &&
     process.env.PAYSTACK_TRANSFERS_ENABLED === "true"
   );
 }

@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import {usePrivateOrderAccount} from "../src/use-private-order-account";
+import { useCallback, useRef, useState } from "react";
 import {
   View, Text, FlatList, StyleSheet, RefreshControl, Pressable, ActivityIndicator,
 } from "react-native";
@@ -6,7 +7,7 @@ import { router, useFocusEffect } from "expo-router";
 import { colors, fonts } from "../src/theme";
 import { ApiError } from "../src/request";
 import { confirmCollected, listBookings, type CustomerBooking } from "../src/api";
-import { customerOrderLine, isOpenOrder } from "../src/customer-order-status";
+import { customerOrderLine, isOpenOrder, canConfirmCollection, canReviewCustomerPayment, paymentReviewHeld } from "../src/customer-order-status";
 
 /**
  * Your orders, as the website's /orders lists them: what is in progress first,
@@ -29,6 +30,11 @@ function placed(createdAt: string) {
 }
 
 export default function OrdersScreen() {
+  const account=usePrivateOrderAccount();
+  if (!account) return <View style={{flex:1,justifyContent:"center",alignItems:"center"}}><ActivityIndicator color={colors.primary}/></View>;
+  return <AccountOrdersScreen subject={account.id} key={account.generation}/>;
+}
+function AccountOrdersScreen({subject}:{subject:string|null}) {
   const [items, setItems] = useState<CustomerBooking[]>([]);
   const [tab, setTab] = useState<"active" | "history">("active");
   const [error, setError] = useState<string | null>(null);
@@ -36,42 +42,54 @@ export default function OrdersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const collectingRef = useRef(false);
+  const [actionError,setActionError] = useState<string|null>(null);
 
+  const readRevision=useRef(0);
   const load = useCallback(async () => {
+    const revision=++readRevision.current;
     try {
-      setItems(await listBookings());
+      const next=await listBookings(subject);
+      if(revision!==readRevision.current)return;
+      setItems(next);
       setError(null);
       setSignedOut(false);
     } catch (e) {
+      if(revision!==readRevision.current)return;
       if (e instanceof ApiError && e.status === 401) {
         setSignedOut(true);
         setItems([]);
       } else {
+        setItems([]);
         setError(e instanceof Error ? e.message : "Your orders could not be refreshed. Please try again.");
       }
     } finally {
-      setLoaded(true);
+      if(revision===readRevision.current)setLoaded(true);
     }
-  }, []);
+  }, [subject]);
 
   // While in front, as the website's list does: a paid order moving along
   // should not need a pull to show it.
   useFocusEffect(useCallback(() => {
     void load();
     const timer = setInterval(() => void load(), POLL_MS);
-    return () => clearInterval(timer);
+    return () => {readRevision.current++;clearInterval(timer);};
   }, [load]));
 
   async function collected(id: string) {
+    if (collectingRef.current || error || signedOut || !canConfirmCollection(items.find(item => item.id === id))) return;
+    collectingRef.current = true;
     setBusyId(id);
-    setError(null);
+    setActionError(null);
+    setItems(rows=>rows.map(b=>b.id===id?{...b,canConfirmCollection:false}:b));
     try {
-      await confirmCollected(id);
+      await confirmCollected(id,subject);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not confirm collection");
+      setActionError(e instanceof Error ? e.message : "Could not verify collection. Refresh before trying again.");
+      await load();
     } finally {
-      setBusyId(null);
+      collectingRef.current = false; setBusyId(null);
     }
   }
 
@@ -127,6 +145,7 @@ export default function OrdersScreen() {
                 </Pressable>
               ))}
             </View>
+            {actionError && <Text style={styles.error} accessibilityRole="alert">{actionError}</Text>}
             {error ? (
               <View style={styles.errorBox}>
                 <Text style={styles.error} accessibilityRole="alert">{error}</Text>
@@ -148,21 +167,21 @@ export default function OrdersScreen() {
         }
         renderItem={({ item }) => {
           const collection = item.fulfillment === "collection";
-          const readyToCollect = collection && item.status === "ARRIVED" && item.paymentStatus === "PAID";
-          const payable = isOpenOrder(item) && ["UNPAID", "PENDING", "FAILED"].includes(item.paymentStatus ?? "UNPAID");
+          const readyToCollect = !error && canConfirmCollection(item);
+          const payable = canReviewCustomerPayment(item);
           return (
             <Pressable
               style={styles.card}
               onPress={() => router.push({ pathname: "/track", params: { id: item.id } })}
               accessibilityRole="button"
-              accessibilityLabel={`${customerOrderLine(item)} Open this order.`}
+              accessibilityLabel={`${customerOrderLine({...item,canConfirmCollection:readyToCollect})} Open this order.`}
             >
               <View style={styles.row}>
                 <Text style={styles.type}>{item.vendor?.businessName ?? (item.type === "RIDE" ? "Ride" : "Order")}</Text>
                 <Text style={styles.total}>R {Number(item.total).toFixed(2)}</Text>
               </View>
-              <Text style={styles.status}>{customerOrderLine(item)}</Text>
-              {item.status === "CANCELLED" && (item.paymentStatus === "PAID" || item.paymentStatus === "REFUNDED") ? (
+              <Text style={styles.status}>{customerOrderLine({...item,canConfirmCollection:readyToCollect})}</Text>
+              {!paymentReviewHeld(item)&&item.status === "CANCELLED" && (item.paymentStatus === "PAID" || item.paymentStatus === "REFUNDED") ? (
                 <Text style={styles.sub}>
                   {item.paymentStatus === "REFUNDED" ? "Refund sent to your bank. Your bank decides when it shows." : "We're arranging your refund."}
                 </Text>

@@ -27,8 +27,9 @@ export function evaluatePilotHealth(payload: unknown, options: { whatsapp: boole
     const age = evidenceAge(value, now);
     return Number.isFinite(age) && age >= 0 && age <= MAX_WORKER_AGE_MS;
   };
-  check("database", health.db === "up", "Postgres must be reachable");
-  check("configuration", enterprise.ready === true && Array.isArray(enterprise.blocking) && enterprise.blocking.length === 0,
+  check("service", health.service === "nowww-enterprise", "The receipt must identify NOWWW Enterprise");
+  check("database", health.ok === true && health.db === "up", "Health must explicitly confirm Postgres is reachable");
+  check("configuration", enterprise.ready === true && enterprise.readinessStatus === "CONFIG_CLEAN_UNVERIFIED" && Array.isArray(enterprise.blocking) && enterprise.blocking.length === 0,
     "Health must report no blocking configuration gaps");
   check("admin", enterprise.adminLocked === true, "Production admin access must be locked");
   check("login", enterprise.emailSignInProven === true && observed(enterprise.emailSignInLastAt),

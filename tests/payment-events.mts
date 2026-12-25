@@ -20,8 +20,8 @@ let bookingMissing: boolean;
 function reset() {
   bookingRow = {
     id: "booking", userId: "owner", type: "RIDE", status: "PENDING",
-    paymentStatus: "UNPAID", total: 249.99, currency: "zar",
-    stripeSessionId: "session", stripePaymentIntentId: "pi",
+    paymentStatus: "UNPAID", total: 249.99,totalCents:24999,creditAppliedCents:0,currency: "zar",paymentProvider:"stripe",
+    stripeSessionId:"cs_live_session",stripePaymentIntentId:"pi_fixture",
     vendorId: null, aiAgentLog: null, orderLines: [],
   };
   events = new Map();
@@ -40,6 +40,8 @@ function duplicate() {
 Object.assign(globalThis, {
   prisma: {
     paymentEvent: {
+      findFirst:async({where}:{where:Row})=>[...events.values()].find(row=>Object.entries(where).every(([key,value])=>row[key]===value))??null,
+      findMany:async({where}: {where:Row})=>[...events.values()].filter(row=>Object.entries(where).every(([key,value])=>row[key]===value)),
       create: async ({ data }: { data: Row }) => {
         const key = String(data.providerEventId);
         if (events.has(key)) throw duplicate();
@@ -56,15 +58,16 @@ Object.assign(globalThis, {
       },
     },
     booking: {
-      findUnique: async () => {
+      findUnique: async (args?:{select?:Row}) => {
         if (failBookingReads) throw new Error("Database unavailable");
-        return bookingMissing ? null : structuredClone(bookingRow);
+        return bookingMissing ? null : structuredClone(args?.select?.paymentEvents?{...bookingRow,paymentEvents:[...events.values()].filter(e=>e.bookingId===bookingRow.id)}:bookingRow);
       },
       findFirst: async () => {
         if (failBookingReads) throw new Error("Database unavailable");
         return bookingMissing ? null : structuredClone(bookingRow);
       },
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        if(where.paymentEvents&&[...events.values()].some(e=>e.bookingId===bookingRow.id&&Object.entries((where.paymentEvents as {none:Row}).none).every(([key,value])=>e[key]===value)))return {count:0};
         if (typeof where.paymentStatus === "string" && where.paymentStatus !== bookingRow.paymentStatus) return { count: 0 };
         if (where.stripeSessionId && where.stripeSessionId !== bookingRow.stripeSessionId) return { count: 0 };
         if (where.stripePaymentIntentId && where.stripePaymentIntentId !== bookingRow.stripePaymentIntentId) return { count: 0 };
@@ -91,14 +94,14 @@ Object.assign((globalThis as unknown as { prisma: Record<string, unknown> }).pri
 const payments = await import("../lib/payments");
 
 const paidSession = (patch: Row = {}) => ({
-  id: "session", status: "complete", payment_status: "paid",
-  amount_total: 24999, currency: "zar", payment_intent: "pi",
+  id: "cs_live_session", status: "complete", payment_status: "paid",
+  amount_total: 24999, currency: "zar", payment_intent: "pi_fixture",livemode:true,
   metadata: { bookingId: "booking", userId: "owner" },
   ...patch,
 });
 
 const stripeEvent = (id: string, type: string, object: Row) =>
-  ({ id, type, data: { object } }) as never;
+  ({ id, type, livemode:object.livemode, data: { object } }) as never;
 
 test("a first delivery is recorded, processed and settled", async () => {
   reset();
@@ -191,7 +194,7 @@ test("a partial refund is queued with its amount and never marks the order refun
   reset();
   bookingRow.paymentStatus = "PAID";
   const result = await payments.receiveStripeEvent(
-    stripeEvent("evt_6", "charge.refunded", { payment_intent: "pi", refunded: false, amount_refunded: 5000 }),
+    stripeEvent("evt_6", "charge.refunded", { payment_intent: "pi_fixture", refunded: false, amount_refunded: 5000 }),
   );
   assert.equal(result.status, "NEEDS_REVIEW");
   assert.match(String(result.detail), /5000 cents/);
@@ -200,17 +203,18 @@ test("a partial refund is queued with its amount and never marks the order refun
 
 test("a full refund settles, but mismatched amounts never mark the order refunded", async () => {
   reset();
-  bookingRow.paymentStatus = "PAID";
+  await payments.receiveStripeEvent(stripeEvent("evt_original","checkout.session.completed",paidSession()));
   const exact = await payments.receiveStripeEvent(
-    stripeEvent("evt_7", "charge.refunded", { payment_intent: "pi", refunded: true, amount_refunded: 24999 }),
+    stripeEvent("evt_7", "charge.refunded", { payment_intent: "pi_fixture", refunded: true, amount_refunded: 24999,amount:24999,currency:"zar",livemode:true }),
   );
   assert.equal(exact.status, "PROCESSED");
+  assert.equal(events.get("evt_7")?.detail,"Verified full live refund.");
   assert.equal(bookingRow.paymentStatus, "REFUNDED");
 
   reset();
   bookingRow.paymentStatus = "PAID";
   const odd = await payments.receiveStripeEvent(
-    stripeEvent("evt_8", "charge.refunded", { payment_intent: "pi", refunded: true, amount_refunded: 20000 }),
+    stripeEvent("evt_8", "charge.refunded", { payment_intent: "pi_fixture", refunded: true, amount_refunded: 20000,amount:24999,currency:"zar",livemode:true }),
   );
   assert.equal(odd.status, "NEEDS_REVIEW");
   assert.match(String(odd.detail), /20000 cents against an order of 24999 cents/);
@@ -229,25 +233,37 @@ test("an unrelated event type is recorded and ignored", async () => {
 test("repeat visits to the success page record one confirmation", async () => {
   reset();
   const receipt = {
-    sessionId: "session", bookingId: "booking", paymentIntentId: "pi",
+    sessionId: "cs_live_session", bookingId: "booking", paymentIntentId: "pi_fixture",
     amountCents: 24999, currency: "zar", status: "PROCESSED" as const,
   };
   await payments.recordClientConfirmation(receipt);
   await payments.recordClientConfirmation(receipt);
   assert.equal(events.size, 1);
-  assert.equal(events.get("session_confirm:session")!.status, "PROCESSED");
+  assert.equal(events.get("session_confirm:cs_live_session")!.status, "PROCESSED");
 });
 
  test("a delayed failure for an old checkout cannot fail a newer payment attempt", async () => {
   reset(); bookingRow.paymentStatus="PENDING"; bookingRow.stripeSessionId="new_session";
-  await payments.receiveStripeEvent(stripeEvent("stale_failure", "checkout.session.expired", {id:"old_session",metadata:{bookingId:"booking"}}));
+  await payments.receiveStripeEvent(stripeEvent("stale_failure", "checkout.session.expired", {id:"old_session",livemode:true,metadata:{bookingId:"booking"}}));
   assert.equal(bookingRow.paymentStatus,"PENDING");
   assert.equal(notifications.length,0);
-  await payments.receiveStripeEvent(stripeEvent("current_failure", "checkout.session.expired", {id:"new_session",metadata:{bookingId:"booking"}}));
+  await payments.receiveStripeEvent(stripeEvent("current_failure", "checkout.session.expired", {id:"new_session",livemode:true,metadata:{bookingId:"booking"}}));
   assert.equal(bookingRow.paymentStatus,"FAILED");
  });
  test("a payment-intent failure cannot affect a different intent", async () => {
   reset(); bookingRow.paymentStatus="PENDING";
   await payments.receiveStripeEvent(stripeEvent("stale_intent", "payment_intent.payment_failed", {id:"old_pi",metadata:{bookingId:"booking"}}));
   assert.equal(bookingRow.paymentStatus,"PENDING");
+ });
+
+test("live refund observation without verified original charge remains operator review",async()=>{
+ reset();bookingRow.paymentStatus="PAID";
+ const r=await payments.receiveStripeEvent(stripeEvent("evt_unproven_refund","charge.refunded",{payment_intent:"pi_fixture",refunded:true,amount:24999,amount_refunded:24999,currency:"zar",livemode:true}));
+ assert.equal(r.status,"NEEDS_REVIEW");assert.equal(bookingRow.paymentStatus,"PAID");assert.match(r.detail??"",/provenance/);
+});
+
+ test("contradictory Stripe refund envelope cannot mark a live refund verified",async()=>{
+  reset();await payments.receiveStripeEvent(stripeEvent("evt_charge","checkout.session.completed",paidSession()));
+  const event={id:"evt_wrong_mode",type:"charge.refunded",livemode:false,data:{object:{payment_intent:"pi_fixture",refunded:true,amount:24999,amount_refunded:24999,currency:"zar",livemode:true}}};
+  const r=await payments.receiveStripeEvent(event as never);assert.equal(r.status,"NEEDS_REVIEW");assert.equal(bookingRow.paymentStatus,"PAID");
  });

@@ -18,7 +18,7 @@ const require = createRequire(resolve(mobile, "package.json"));
 const output = resolve(mobile, "../coverage/native-ride-browser");
 const shared = `
 const f = window.fixture;
-export class ApiError extends Error { constructor(status, message, code) { super(message); this.status = status; this.code = code; } }
+export class ApiError extends Error { constructor(status, message, code, direct=false) { super(message); this.status = status; this.code = code; this.direct=direct; } }
 export default { expoConfig: { extra: { apiUrl: "http://127.0.0.1:59999" } } };
 export const router = { push: (value) => f.navigation.push(value) };
 export function useLocalSearchParams() { return {}; }
@@ -32,6 +32,9 @@ export const supabase = { auth: { onAuthStateChange(callback) {
   f.accountListeners.push(callback);
   return { data: { subscription: { unsubscribe() { f.accountListeners = f.accountListeners.filter(x => x !== callback); } } } };
 } } };
+export const WHEN_UNLOCKED_THIS_DEVICE_ONLY=6;
+export const getItemAsync=async()=>{throw Error("Native keystore not exercised")};
+export const setItemAsync=getItemAsync;export const deleteItemAsync=getItemAsync;
 export const Accuracy = { High: 4 };
 export async function requestForegroundPermissionsAsync() { f.permissionRequests++; return { granted: f.allowLocation }; }
 export async function geocodeAsync() { return [{ latitude: -30.21, longitude: 30.8 }]; }
@@ -49,6 +52,10 @@ export async function request(path, init) {
     if (f.holdSearch) await new Promise(resolve => { f.releaseSearch = resolve; });
     return { places: [{ id: "synthetic-place", address: query, lat: -30.21, lng: query.includes("pickup") ? 30.80 : 30.81 }] };
   }
+  if(path.startsWith("/api/bookings/")){
+    if(!f.recoveryFound)throw new ApiError(404,"Not yet visible");
+    return {booking:{id:"trip_synthetic-quote",type:"RIDE",status:"PENDING",paymentStatus:"UNPAID",total:123.45,createdAt:"2026-12-24T00:00:00Z"}};
+  }
   const input = JSON.parse(init.body);
   if (path === "/api/transport/quote") {
     f.quotes.push({ input, aborted: false });
@@ -56,7 +63,7 @@ export async function request(path, init) {
     init.signal?.addEventListener("abort", () => { recorded.aborted = true; });
     if (f.holdQuote) await new Promise(resolve => { f.releaseQuote = resolve; });
     return { token: "synthetic-signed-" + input.productId,
-      quote: { totalCents: input.productId === "comfort" ? 23456 : 12345, route: { distanceKm: 12.3, durationMin: 18 },
+      quote: { id:"synthetic-quote",testMode:true,totalCents: input.productId === "comfort" ? 23456 : 12345, route: { distanceKm: 12.3, durationMin: 18 },
         productId: input.productId, availableDrivers: f.drivers, expiresAt: Date.now() + f.expiry },
       options: [{ productId: "go", totalCents: 12345 }, { productId: "comfort", totalCents: 23456 }] };
   }
@@ -65,7 +72,7 @@ export async function request(path, init) {
     f.confirms.push(input.token);
     if (f.holdConfirm) await new Promise(resolve => { f.releaseConfirm = resolve; });
     if (f.confirmError) throw new Error("Synthetic service unavailable. Try again.");
-    return { bookingId: "synthetic-booking", paymentStatus: "PENDING" };
+    f.recoveryFound=true;return { bookingId: "trip_synthetic-quote", paymentStatus: "PENDING" };
   }
   throw new Error("Unexpected synthetic request: " + path);
 }
@@ -98,7 +105,7 @@ const result = await build({
         resolveDir: dirname(args.path), loader: "tsx",
       }));
     }
-    build.onResolve({ filter: /^(expo-router|expo-location|expo-constants)$|^(?:\.\.\/src|\.)\/session$|^\.\/request$/ }, args => ({ path: args.path, namespace: "synthetic" }));
+    build.onResolve({ filter: /^(expo-router|expo-location|expo-constants|expo-secure-store)$|^(?:\.\.\/src|\.)\/session$|^\.\/request$/ }, args => ({ path: args.path, namespace: "synthetic" }));
     build.onLoad({ filter: /.*/, namespace: "synthetic" }, () => ({ contents: `import React from "react";\n${shared}`, resolveDir: mobile, loader: "js" }));
   } }],
 });
@@ -242,19 +249,24 @@ const cases = [
     await page.evaluate(() => window.fixture.releaseConfirm());
     await page.waitForFunction(() => window.fixture.navigation.length === 1);
   }],
-  ["failed confirmation keeps fare and retries the same token", async page => {
+  ["lost confirmation is locked across reload; exact read recovers without another write", async page => {
     await fare(page); await approve(page);
     await page.evaluate(() => { window.fixture.confirmError = true; });
     await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
-    await page.getByRole("alert").filter({ hasText: "Synthetic service unavailable" }).waitFor();
-    await page.getByText("Your fare", { exact: true }).waitFor();
-    assert.equal(await page.getByRole("textbox", { name: "Pickup", exact: true }).inputValue(), "Synthetic pickup");
-    await page.evaluate(() => { window.fixture.confirmError = false; });
-    await page.getByRole("button", { name: "Confirm ride", exact: true }).click();
-    await page.waitForFunction(() => window.fixture.navigation.length === 1);
-    const tokens = await page.evaluate(() => window.fixture.confirms);
-    assert.equal(tokens.length, 2); assert.equal(tokens[0], tokens[1]);
-    assert.deepEqual(await page.evaluate(() => window.fixture.navigation[0]), { pathname: "/checkout", params: { bookingId: "synthetic-booking" } });
+    await page.getByRole("alert").filter({ hasText: "We could not verify the original request" }).waitFor();
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("transport.pending.synthetic-rider-a"))),{quoteId:"synthetic-quote"});
+    assert.equal(await page.evaluate(()=>window.fixture.confirms.length),1);
+    await page.reload();
+    await page.getByRole("button",{name:"Check original request",exact:true}).waitFor();
+    await page.getByRole("button",{name:"Check original request",exact:true}).click();
+    await page.getByRole("alert").filter({hasText:"The original request could not be verified yet"}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("transport.pending.synthetic-rider-a"))),{quoteId:"synthetic-quote"});
+    await page.evaluate(()=>{window.fixture.recoveryFound=true;});
+    await page.getByRole("button",{name:"Check original request",exact:true}).click();
+    await page.waitForFunction(()=>window.fixture.navigation.length===1);
+    assert.equal(await page.evaluate(()=>window.fixture.confirms.length),0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("transport.pending.synthetic-rider-a")),null);
+    assert.deepEqual(await page.evaluate(()=>window.fixture.navigation[0]),{pathname:"/track",params:{id:"trip_synthetic-quote"}});
   }],
   ["account switch drops signed fare and old fields", async page => {
     await fare(page);

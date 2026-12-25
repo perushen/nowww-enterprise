@@ -32,6 +32,7 @@ export function waitingForMerchant(order: MerchantOrder) {
 
 /** One plain phrase for where an order stands, from the merchant's side. */
 export function merchantOrderLabel(order: MerchantOrder) {
+  if(order.paymentStatus==="TEST_PAID"||order.paymentStatus==="TEST_REFUNDED")return "Test receipt — do not prepare";
   if (order.status === "CANCELLED") return "Cancelled";
   if (order.status === "COMPLETED") return "Completed";
   if (order.paymentStatus === "REFUNDED") return "Refunded";

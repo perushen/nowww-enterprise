@@ -28,6 +28,7 @@ const users: Record<string, Row> = {
 
 Object.assign(globalThis, {
   prisma: {
+    paymentEvent: { findFirst: async () => null },
     user: { findUnique: async ({ where }: { where: Row }) => users[String(where.id ?? "")] ?? null },
     vendor: { findUnique: async ({ where }: { where: Row }) => vendors[String(where.id ?? "")] ?? null },
     booking: {
@@ -68,7 +69,7 @@ function seed(proposalOnly: boolean) {
   bookings = {
     b1: {
       id: "b1", userId: CUSTOMER, vendorId: "v1", type: "GROCERY", status: "PENDING",
-      paymentStatus: "UNPAID", totalCents: 8700, total: 87, currency: "zar",
+      paymentStatus:"UNPAID",creditAppliedCents:0,totalCents:8700, total: 87, currency: "zar",
       dispatchReady: true, fulfillment: "delivery", aiAgentLog: {},
       // createStripeCheckout reads the buyer off the booking.
       user: users[CUSTOMER],

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { resolveIdentity, requireRole } from "@/lib/auth/identity";
 import { jsonError, jsonOk } from "@/lib/api";
+import { validMerchantPrice } from "@/lib/merchant-validation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ function validId(id: unknown): id is string {
 }
 function validItem(item: unknown): item is CheckedItem {
   return typeof item === "object" && item !== null && "id" in item && validId(item.id)
-    && "price" in item && typeof item.price === "number" && Number.isFinite(item.price) && item.price >= 0;
+    && "price" in item && validMerchantPrice(item.price);
 }
 
 export async function POST(req: Request) {
@@ -34,21 +35,14 @@ export async function POST(req: Request) {
 
   let body: { items?: unknown; ids?: unknown };
   try { body = await req.json(); } catch { return jsonError("Invalid JSON", 400); }
-  let checked: { OR: CheckedItem[] } | { id: { in: string[] } };
-  if (body?.items !== undefined) {
-    const items = body.items;
-    if (!Array.isArray(items) || !items.length || items.length > 1000 || !items.every(validItem)) {
-      return jsonError("Choose the products and shelf prices you have checked.", 400);
-    }
-    checked = { OR: items.map(({ id, price }) => ({ id, price })) };
-  } else {
-    // Installed clients from before price snapshots sent only product IDs.
-    const ids = body?.ids;
-    if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(validId)) {
-      return jsonError("Choose the products whose prices you have checked.", 400);
-    }
-    checked = { id: { in: ids } };
+  // An ID alone is not a price confirmation. Old installed clients must
+  // refresh/update rather than unknowingly confirm a changed shelf price.
+  const items = body?.items;
+  if (body?.ids !== undefined || !Array.isArray(items) || !items.length || items.length > 1000
+      || !items.every(validItem) || new Set(items.map(({ id }) => id)).size !== items.length) {
+    return jsonError("Review the current shelf prices and select each product once. Update your app if needed.", 400);
   }
+  const checked = { OR: items.map(({ id, price }) => ({ id, price })) };
 
   const result = await prisma.product.updateMany({
     where: { vendorId: vendor.id, priceConfirmed: false, ...checked },

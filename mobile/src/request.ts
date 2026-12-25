@@ -1,5 +1,5 @@
 import { API_BASE } from "./api-base";
-import { accessToken } from "./session";
+import { accessToken, currentSession, supabase } from "./session";
 import { awaitWithSignal, requestSignal, throwIfCancelled } from "./request-signal";
 
 /**
@@ -14,7 +14,7 @@ import { awaitWithSignal, requestSignal, throwIfCancelled } from "./request-sign
  */
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public readonly code?: string) {
+  constructor(public status: number, message: string, public readonly code?: string, public readonly direct=false) {
     super(message);
     this.name = "ApiError";
   }
@@ -60,24 +60,54 @@ function connectionLost(method: string | undefined) {
  * Shared by every authenticated caller in the app, chat included, so there is one
  * place that decides what a missing token, a timeout and a non-2xx body mean.
  */
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}, validate?: (response: Response, payload: unknown) => boolean, privateAccount?: {subject: string | null}): Promise<T> {
   throwIfCancelled(init.signal);
   const cancellation = requestSignal(init.signal);
+  let changed = false;
+  const subject = privateAccount?.subject;
+  const subscription = privateAccount && supabase?.auth.onAuthStateChange((_event, session) => {
+    if (session?.user.id !== subject) changed = true;
+  });
+  function assertAccount() {
+    if (privateAccount && (changed || !subject)) {
+      throw new ApiError(401, "Your account changed. Sign in or refresh before continuing.", "ACCOUNT_CHANGED");
+    }
+  }
   try {
+    assertAccount();
     let token: string | null;
     try {
-      token = await awaitWithSignal(accessToken(), cancellation.signal);
-    } catch {
+      if (privateAccount) {
+        // Bind the token to the account rendered by the calling screen. A
+        // refresh may replace a token, but must not replace the subject.
+        let session = await awaitWithSignal(currentSession(), cancellation.signal);
+        if (!session || session.user.id !== subject) changed = true;
+        assertAccount();
+        if (session?.expires_at && session.expires_at * 1000 - Date.now() < 60_000 && supabase) {
+          const { data, error } = await awaitWithSignal(supabase.auth.refreshSession(), cancellation.signal);
+          session = error ? null : data.session;
+          if (!session || session.user.id !== subject) changed = true;
+          assertAccount();
+        }
+        token = session?.access_token ?? null;
+      } else {
+        token = await awaitWithSignal(accessToken(), cancellation.signal);
+      }
+    } catch (error) {
       throwIfCancelled(init.signal);
+      assertAccount();
+      if (error instanceof ApiError) throw error;
       throw new ApiError(0, connectionLost(init.method));
     }
+    assertAccount();
     throwIfCancelled(init.signal);
     if (!token) throw new ApiError(401, "Sign in to continue");
     let res: Response;
     try {
       res = await fetch(`${API_BASE}${path}`, {
         ...init,
-        headers: {
+        ...(privateAccount ? {credentials:"omit" as const, redirect:"error" as const, cache:"no-store" as const} : {}),
+        headers: privateAccount ? privateHeaders(init.headers, token) : {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
           ...(init.headers ?? {}),
@@ -93,18 +123,22 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       // a General's Accept that timed out after reaching the server was
       // reported as never sent.
       throwIfCancelled(init.signal);
+      assertAccount();
       throw new ApiError(0, connectionLost(init.method));
     }
+    assertAccount();
 
     let payload: unknown = null;
     try {
-      payload = await res.json();
+      payload = await awaitWithSignal(res.json(), cancellation.signal);
     } catch {
       throwIfCancelled(init.signal);
+      assertAccount();
       if (cancellation.signal.aborted) throw new ApiError(0, connectionLost(init.method));
       payload = null;
     }
     throwIfCancelled(init.signal);
+    assertAccount();
 
     if (!res.ok) {
       const message =
@@ -112,10 +146,26 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
           ? String((payload as { error: unknown }).error)
           : `Request failed (${res.status})`;
       const code = payload && typeof payload === "object" && "code" in payload && typeof payload.code === "string" ? payload.code : undefined;
-      throw new ApiError(res.status, message, code);
+      const direct=!!privateAccount && res.redirected===false && res.url===API_BASE+path && res.headers.get("content-type")?.split(";")[0].trim().toLowerCase()==="application/json" && !!payload && typeof payload==="object" && !Array.isArray(payload);
+      throw new ApiError(res.status, message, code,direct);
     }
+    if (privateAccount && (res.status !== 200 || res.redirected !== false || res.url !== API_BASE+path
+        || res.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json"
+        || !payload || typeof payload !== "object" || Array.isArray(payload))) {
+      throw new ApiError(502, "Could not verify the response. Refresh before trying again.","UNVERIFIED_RESPONSE");
+    }
+    if (validate && !validate(res,payload)) throw new ApiError(502, "Could not verify the response. Refresh before trying again.","UNVERIFIED_RESPONSE");
     return payload as T;
   } finally {
+    if (subscription) subscription.data.subscription.unsubscribe();
     cancellation.dispose();
   }
+}
+
+function privateHeaders(input: HeadersInit | undefined, token: string) {
+  const headers = new Headers(input);
+  headers.set("Content-Type","application/json");
+  headers.set("Authorization",`Bearer ${token}`);
+  headers.set("X-NOWWW-Auth-Mode","bearer");
+  return headers;
 }

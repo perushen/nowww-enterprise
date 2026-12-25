@@ -1,5 +1,7 @@
 "use client";
-import { safeCheckoutUrl } from "@/lib/checkout-url";
+import { useConfirmationRecovery } from "@/lib/use-confirmation-recovery";
+import { definiteInitialRejection } from "@/lib/confirmation-recovery";
+import { confirmedBookingId } from "@/lib/web-checkout-review";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
@@ -14,7 +16,9 @@ import type { FareOption, Place, TransportQuote } from "@/lib/transport";
 import { formatZar } from "@/lib/utils";
 import { GENERAL_MEANS } from "@/lib/terms";
 function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId:string}){
+ const recovery=useConfirmationRecovery(userId,"transport");
  const search=useSearchParams();
+ const routeDraftKey="nowww-route-"+service+":owner:"+(userId||"guest");
  const promptPickup=search.get("pickup")?.slice(0,300)||"",promptDestination=search.get("destination")?.slice(0,300)||"";
  const [pickup,setPickup]=useState(""),[destination,setDestination]=useState("");
  const [from,setFrom]=useState<Place|null>(null),[to,setTo]=useState<Place|null>(null);
@@ -46,8 +50,8 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
   document.addEventListener("visibilitychange",check);
   return()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",check);};
  },[review,bookingId]);
- const quoteRequest=useRef<AbortController|null>(null),active=useRef(true);
- useEffect(()=>{active.current=true;return()=>{active.current=false;quoteRequest.current?.abort();};},[]);
+ const quoteRequest=useRef<AbortController|null>(null),active=useRef(true),confirmingRef=useRef(false),accountGeneration=useRef(0);
+ useEffect(()=>{active.current=true;const unsubscribe=useSession.subscribe((next,previous)=>{if(next.userId!==previous.userId){accountGeneration.current++;quoteRequest.current?.abort();confirmingRef.current=false;if(active.current){setBusy(false);setConfirming(false);setReview(null);setApproved(false);setBookingId("");}}});return()=>{active.current=false;accountGeneration.current++;quoteRequest.current?.abort();unsubscribe();};},[]);
  /**
   * Whether the pickup field may fill itself in from the device.
   *
@@ -65,8 +69,9 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
   // in which case the field must be left exactly as it was found.
   const restore=()=>{
    if(promptPickup||promptDestination){setPickup(promptPickup);setDestination(promptDestination);setFrom(null);setTo(null);setReview(null);setApproved(false);setBookingId("");return Boolean(promptPickup);}
-   const raw=sessionStorage.getItem("nowww-route-"+service);if(!raw)return false;
-   const draft=JSON.parse(raw);if(Date.now()-draft.savedAt>3600000)return false;
+   sessionStorage.removeItem("nowww-route-"+service);
+   const raw=sessionStorage.getItem(routeDraftKey);if(!raw)return false;
+   const draft=JSON.parse(raw);if(draft.owner!==userId||!Number.isFinite(draft.savedAt)||draft.savedAt>Date.now()||Date.now()-draft.savedAt>3600000)return false;
    if(!draft.from||!draft.to)return false;
    setFrom(draft.from);setTo(draft.to);setPickup(draft.from.address);setDestination(draft.to.address);
    setProduct(isActiveRideProductId(draft.product)?draft.product:"go");
@@ -75,15 +80,15 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
   let claimed=true;
   try{claimed=restore();}catch{claimed=false;/* Optional draft recovery */}
   setAutoPickup(!claimed);
- },0);return()=>clearTimeout(timer);},[service,promptPickup,promptDestination]);
- function saveRoute(){try{sessionStorage.setItem("nowww-route-"+service,JSON.stringify({from,to,product,savedAt:Date.now()}));}catch{/* Optional draft recovery */}}
+ },0);return()=>clearTimeout(timer);},[service,userId,routeDraftKey,promptPickup,promptDestination]);
+ function saveRoute(){if(useSession.getState().userId!==userId)return;try{sessionStorage.setItem(routeDraftKey,JSON.stringify({owner:userId,from,to,product,savedAt:Date.now()}));}catch{/* Optional draft recovery */}}
  async function request(path:string,body:object,signal?:AbortSignal,persistDraft=true){
   if(persistDraft)saveRoute();
   const res=await apiFetch(path,{method:"POST",body:JSON.stringify(body),signal});const data=await res.json();
   if(!active.current||signal?.aborted)throw new DOMException("Request superseded","AbortError");
   if(!res.ok){if(res.status===401)setLogin(true);throw new Error(data.error||"Please try again.");}return data;
  }
- async function quote(automatic=false){if(!from||!to||busy||quoteRequest.current)return;const controller=new AbortController();quoteRequest.current=controller;setBusy(true);setError("");setLogin(false);
+ async function quote(automatic=false){if(recovery.blocked||!from||!to||busy||quoteRequest.current)return;const controller=new AbortController();quoteRequest.current=controller;setBusy(true);setError("");setLogin(false);
   // Bound only the read-only quote, including a stalled response body. Never
   // automatically replay a metered route lookup or interrupt checkout.
   const deadline=setTimeout(()=>{
@@ -110,12 +115,12 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
   if(!review&&!options&&!quoteRequest.current)void quote(true);
  });
  useEffect(()=>{
-  if(service!=="RIDE"||!userId||!from||!to)return;
+  if(recovery.blocked||service!=="RIDE"||!userId||!from||!to)return;
   const timer=setTimeout(()=>autoQuote(),350);
   return()=>clearTimeout(timer);
- },[service,userId,from,to]);
+ },[service,userId,from,to,recovery.blocked]);
  async function confirm(){
-  if(!review||!approved||busy)return;
+  if(recovery.blocked||!review||!approved||busy||confirmingRef.current||!userId||useSession.getState().userId!==userId)return;
   // A backgrounded phone can delay the expiry timer. Keep existing payment retries.
   if(!bookingId&&(expired||!Number.isFinite(review.quote.expiresAt)||Date.now()>=review.quote.expiresAt)){
    setExpiredId(review.quote.id);
@@ -123,14 +128,27 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
    setApproved(false);
    return;
   }
+  confirmingRef.current=true;const run=accountGeneration.current;
+  const current=()=>active.current&&accountGeneration.current===run&&useSession.getState().userId===userId;
   setBusy(true);setConfirming(true);setError("");
   try{
-   const result=bookingId?{bookingId,paymentStatus:"UNPAID"}:await request("/api/transport/confirm",{token:review.token,confirmed:true});setBookingId(result.bookingId);
-   if(result.paymentStatus==="PAID"){window.location.assign("/track/"+result.bookingId);return;}
-   const payment=await request("/api/checkout",{bookingId:result.bookingId,provider:"auto"});
-   const url=safeCheckoutUrl(payment.url,payment.provider);
-   window.location.assign(url);
-  }catch(e){if(active.current)setError(e instanceof Error?e.message:"Request failed");}finally{if(active.current){setBusy(false);setConfirming(false);}}
+   const expected="trip_"+review.quote.id;
+   let exact=bookingId;
+   if(!exact){await recovery.reserve(review.quote.id,current);if(!current())return;const path="/api/transport/confirm";const res=await apiFetch(path,{method:"POST",redirect:"error",signal:AbortSignal.timeout(45000),body:JSON.stringify({token:review.token,confirmed:true})});const data=await res.json();
+    if(!current())return;if(!res.ok){if(definiteInitialRejection(res,new URL(path,window.location.origin).href,data)){await recovery.reject(review.quote.id,current);if(current()){setReview(null);setApproved(false);}}throw new Error(data.error||"Could not confirm transport. Check Orders.");}
+    exact=confirmedBookingId(res,data,new URL(path,window.location.origin).href,expected);}
+   if(exact!==expected)throw new Error("Could not verify the original request.");
+   const recovered=await recovery.recover(review.quote.id,current);
+   if(current()&&recovered===exact){setBookingId(exact);window.location.assign("/track/"+encodeURIComponent(exact));}
+  }catch(e){if(current())setError(e instanceof Error?e.message:"Request failed");}finally{if(current()){confirmingRef.current=false;setBusy(false);setConfirming(false);}}
+ }
+ async function checkOriginal(){
+  if(!recovery.quoteId||busy||confirmingRef.current)return;const run=accountGeneration.current;
+  const current=()=>active.current&&accountGeneration.current===run&&useSession.getState().userId===userId;
+  confirmingRef.current=true;setBusy(true);setError("");
+  try{const id=await recovery.recover(recovery.quoteId,current);if(current())window.location.assign("/track/"+encodeURIComponent(id));}
+  catch{if(current())setError("The original request is not verified yet. No new confirmation was sent.");}
+  finally{if(current()){confirmingRef.current=false;setBusy(false);setReview(null);setApproved(false);}}
  }
  const prices=!expired&&options?.length?Object.fromEntries(options.map(o=>[o.productId,o.totalCents])):null;
  /**
@@ -141,7 +159,7 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
  const quotedId=review?review.quote.productId:null;
  const selectedName=getRideProduct(product)?.name??"this ride";
  const needsFare=service==="RIDE"&&Boolean(prices)&&quotedId!==product;
- const cta=busy?(confirming?"Opening checkout…":"Calculating route and fare…"):expired?"Get a new fare":needsFare?"Get fare for "+selectedName:quotedId===product?"Refresh fare":"Get route & fare";
+ const cta=busy?(confirming?"Confirming request…":"Calculating route and fare…"):expired?"Get a new fare":needsFare?"Get fare for "+selectedName:quotedId===product?"Refresh fare":"Get route & fare";
  return <AppShell reserveMobileDock={service==="RIDE"}><main id="main-content" className="container-app pb-24 transport-screen">
   <div className="page-intro transport-intro">
    <span className="eyebrow">{service==="RIDE"?"REQUEST A TRIP":"PARCEL DELIVERY"}</span>
@@ -153,7 +171,8 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
     {(promptPickup||promptDestination)&&<p role="status" className="text-sm text-primary">Your ride request is started. Select the matching address below and confirm your pickup to get a fare.</p>}
 
     {/* The two ends of one journey, joined, rather than two unrelated fields. */}
-    <fieldset disabled={confirming}>
+    {recovery.blocked&&<div className="status-note" role="status"><div><p>{recovery.quoteId?"An original ride or parcel request needs checking before you can request another.":"Request recovery is unavailable on this browser."}</p>{recovery.quoteId&&<button type="button" className="action-secondary" disabled={busy} onClick={()=>void checkOriginal()}>Check original request</button>} <Link href="/orders">View Orders</Link></div></div>}
+    <fieldset disabled={confirming||recovery.blocked}>
      <legend className="journey-legend">Your route</legend>
      <div className="route-rail">
      <span className="route-rail-track" aria-hidden><i className="route-dot-from"/><i className="route-line"/><i className="route-dot-to"/></span>
@@ -166,11 +185,11 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
 
     {service==="RIDE"&&<div className="space-y-2">
      <p className="text-sm text-muted">Ride option</p>
-     <RideOptions selected={product} onSelect={id=>{setProduct(id);reset();}} prices={prices} quotedId={quotedId} disabled={busy}/>
+     <RideOptions selected={product} onSelect={id=>{setProduct(id);reset();}} prices={prices} quotedId={quotedId} disabled={busy||recovery.blocked}/>
     </div>}
     {service==="DELIVERY"&&<p className="text-sm text-muted">For ordinary parcels only. The sender provides a pickup code; the recipient provides a delivery code. Arrange for both to be available.</p>}
 
-    <button className="action-primary w-full journey-quote-action" disabled={!from||!to||busy} onClick={()=>void quote()}>{cta}</button>
+    <button className="action-primary w-full journey-quote-action" disabled={recovery.blocked||!from||!to||busy} onClick={()=>void quote()}>{cta}</button>
     {busy&&!confirming&&<p role="status" className="text-sm text-muted">Calculating road distance and fare.</p>}
     {needsFare&&<p className="text-xs text-muted">Every fare above is priced off your measured route. {selectedName} needs a confirmed fare of its own before you can request it.</p>}
 
@@ -183,7 +202,7 @@ function TransportRequestForm({service,userId}:{service:"RIDE"|"DELIVERY";userId
      {!review.quote.availableDrivers&&<p className="text-sm text-muted">No nearby Admiral is currently available. Refresh your quote after an Admiral goes online.</p>}
      <p className="text-sm">{bookingId?"Request created.":"Quote valid for 10 minutes."} {review.quote.testMode?"Test payment mode; no real payment will be collected.":""}</p>
      <label className="noah-confirm"><input type="checkbox" disabled={busy} checked={approved} onChange={e=>setApproved(e.target.checked)}/>I approve this route and fare and want to request {service==="RIDE"?"a ride":"parcel delivery"}.</label>
-     <button className="action-primary w-full" disabled={!approved||busy||!review.quote.availableDrivers} onClick={()=>void confirm()}>{busy?"Opening checkout…":bookingId?"Retry payment":"Confirm & continue to payment"}</button>
+     <button className="action-primary w-full" disabled={recovery.blocked||!approved||busy||!review.quote.availableDrivers} onClick={()=>void confirm()}>{busy?"Confirming request…":bookingId?"Review payment":"Confirm & continue to payment"}</button>
     </div>}
 
     {error&&<p role="alert" className="text-danger text-sm">{error}</p>}

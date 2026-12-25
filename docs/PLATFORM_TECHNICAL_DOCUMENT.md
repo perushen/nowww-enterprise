@@ -1,6 +1,6 @@
 # nowww — Platform Technical Document
 
-**Document type:** Technical platform summary (form / application ready)  
+**Document type:** Historical snapshot (July 2026), not current release evidence
 **Product:** nowww multi-vertical super-app (rides, commerce, delivery)  
 **Brand roles:** Customers · Merchants (stores) · Generals (fulfilimodal operators) · Admin/ops  
 **AI concierge:** Noah (powered by Grok / xAI)  
@@ -8,7 +8,7 @@
 **Production URL:** https://nowww-enterprise.vercel.app  
 **Live tech brief (HTML):** https://nowww-enterprise.vercel.app/tech-brief  
 **Health API:** https://nowww-enterprise.vercel.app/api/health  
-**Version / status:** Soft pilot ready (closed cohort) · enterprise.ready = true  
+**Version / status:** Historical claims below are unverified for the current release. See docs/PILOT.md and docs/OPS.md for current gates.
 **Document date:** 2026-07-18  
 
 ---
@@ -171,14 +171,14 @@ Events are written to the notification store and surfaced via ~3.5–4s polling,
 
 ## 8. Verification and quality
 
-Automated verification against production includes:
+Historical verification notes (not current evidence; fixture-writing commands must only run against isolated test environments):
 
 1. **Platform E2E** (`npm run e2e`) — surfaces, onboarding, ride lifecycle, liquor/merchant prepare, payments, notifications, security, DB assertions (58 checks, all passing).  
 2. **Smoke** (`npm run smoke`) — health, pages, booking create, isolation.  
 3. **Notify lifecycle** (`npm run smoke:notify`) — driver notify, merchant notify, arrive → outside alert, OTP complete.  
-4. **Pilot readiness gate** (`npm run pilot:ready`) — blocker scorecard; soft pilot GO when all blockers pass.
+4. **Fixture rehearsal** (`npm run pilot:ready`) — isolated synthetic scorecard; skipped/missing required evidence is incomplete, and even a complete fixture suite requires independent UAT.
 
-**Latest verified posture:** Soft pilot READY; open community NOT YET (SMS/FCM and formal KYC queue remaining).
+**Current release posture:** Not established by this historical document or fixture scorecard. Recheck the actual release and pilot gates before any launch decision.
 
 ---
 
@@ -282,8 +282,8 @@ nowww is a production multi-vertical marketplace (rides + commerce + delivery) f
 
 - **Admin access:** allowlisted emails only (`ADMIN_EMAILS`) via Supabase sign-in  
 - **Join network:** https://nowww-enterprise.vercel.app/join  
-- **Re-verify readiness:** `SMOKE_BASE_URL=https://nowww-enterprise.vercel.app npm run pilot:ready`  
-- **Classification:** Suitable for funder, partner, and pilot application forms  
+- **Read-only release checks:** `SMOKE_BASE_URL=https://nowww.co.za npm run pilot:preflight`; never run fixture-writing commands against production.
+- **Classification:** Historical internal reference; revalidate before external use
 
 ---
 

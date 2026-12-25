@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { syntheticLivePayment } from "./support/verified-live-payment";
 
 /**
  * Two things that made the operator's payments screen say the wrong thing.
@@ -12,7 +13,7 @@ import test from "node:test";
  * Isolated: no database, no provider.
  */
 Object.assign(process.env, {
-  NODE_ENV: "test", ENTERPRISE_DEMO: "true", STRIPE_SECRET_KEY: "sk_test_isolated",
+  NODE_ENV: "test", ENTERPRISE_DEMO: "true", STRIPE_SECRET_KEY: "sk_live_isolated",
   NOWWW_DISPATCH_MAX_SECONDS: "600", NOWWW_MERCHANT_RESPONSE_SECONDS: "600",
 });
 delete process.env.ADMIN_REQUIRE_AUTH;
@@ -117,8 +118,7 @@ const count = (id: string, name: string) => names(id).filter((n) => n === name).
 test("a refund still pending at the provider is retried every sweep but recorded once", async () => {
   paidBookings = [];
   bookings = [{
-    id: "owed", userId: "customer", status: "CANCELLED", paymentStatus: "PAID", paymentProvider: "stripe",
-    stripePaymentIntentId: "pi_owed", lifecycleUpdatedAt: new Date(),
+    ...syntheticLivePayment("owed",25000,"CANCELLED"),userId:"customer",lifecycleUpdatedAt:new Date(),
   }];
   events = [{ bookingId: "owed", event: "REFUND_REQUESTED", actorType: "CUSTOMER", metadata: { reason: "cancellation" } }];
   refundCalls = 0;
@@ -149,8 +149,7 @@ test("a refund still pending at the provider is retried every sweep but recorded
 
 test("a first refund request outside the sweep is still recorded in full", async () => {
   bookings = [{
-    id: "fresh", userId: "customer", status: "CANCELLED", paymentStatus: "PAID", paymentProvider: "stripe",
-    stripePaymentIntentId: "pi_fresh", lifecycleUpdatedAt: new Date(),
+    ...syntheticLivePayment("fresh",25000,"CANCELLED"),userId:"customer",lifecycleUpdatedAt:new Date(),
   }];
   events = [];
   refundOutcome = "pending";
@@ -159,4 +158,12 @@ test("a first refund request outside the sweep is still recorded in full", async
   // Not a retry: every request and every answer is on record, as before.
   assert.equal(count("fresh", "REFUND_REQUESTED"), 2);
   assert.equal(count("fresh", "REFUND_FAILED"), 2);
+});
+
+test("historical paid refund without matched charge never contacts Stripe",async()=>{
+ bookings=[{id:"legacy",status:"CANCELLED",paymentStatus:"PAID",paymentProvider:"stripe",stripePaymentIntentId:"pi_legacy",total:100,totalCents:10000,currency:"zar",creditAppliedCents:0}];
+ events=[];refundCalls=0;
+ assert.equal(await recovery.requestRefund("legacy","pi_legacy","historical review"),false);
+ assert.equal(refundCalls,0);assert.equal(bookings[0].paymentStatus,"PAID");
+ assert.ok(events.some(e=>e.event==="REFUND_FAILED"));
 });

@@ -14,9 +14,12 @@ import test from "node:test";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("the app's order wording is the website's, byte for byte", () => {
-  assert.equal(read("../mobile/src/customer-order-status.ts"), read("../lib/customer-order-status.ts"),
-    "mobile/src/customer-order-status.ts has drifted from lib/customer-order-status.ts -- copy it again");
+test("the app uses the website's exact shared order wording and review gates", async () => {
+  const web=await import("../lib/customer-order-status");
+  const mobile=await import("../mobile/src/customer-order-status");
+  assert.equal(mobile.customerOrderLine,web.customerOrderLine);
+  assert.equal(mobile.canReviewCustomerPayment,web.canReviewCustomerPayment);
+  assert.equal(mobile.canConfirmCollection,web.canConfirmCollection);
 });
 
 /** A function's body, without comments or whitespace, so wording about it may differ. */

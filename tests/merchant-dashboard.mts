@@ -6,7 +6,7 @@ delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 delete process.env.VERCEL_ENV;
 
-type Query = { where: { vendorId: string; status?: unknown; createdAt?: unknown; paymentStatus?: string }; take?: number };
+type Query = { where: { vendorId: string; status?: unknown; createdAt?: unknown; paymentStatus?: string|{notIn:string[]} }; take?: number };
 const merchant = { id: "store", services: ["BEAUTY"], _count: { products: 5 } };
 const queries: Query[] = [];
 const oldActive = { id: "old", type: "GROCERY", status: "IN_PROGRESS", paymentStatus: "PAID", total: 50 };
@@ -39,7 +39,9 @@ test("merchant metrics cover the complete week while active orders survive age a
   const active = queries.find(q => q.where.status)!;
   assert.equal(active.where.createdAt, undefined, "old unresolved orders remain actionable");
   assert.equal("type" in active.where, false, "changed store services must not hide accepted orders");
-  const aggregate = queries.find(q => q.where.paymentStatus)!;
+  const aggregate = queries.find(q => q.where.paymentStatus==="PAID")!;
+  assert.deepEqual(active.where.paymentStatus,{notIn:["TEST_PAID","TEST_REFUNDED"]});
+  assert.ok(queries.filter(q=>typeof q.where.paymentStatus==="object").length>=3);
   assert.equal(aggregate.where.paymentStatus, "PAID");
   assert.equal(aggregate.take, undefined, "weekly totals must not be page limited");
 });
@@ -70,4 +72,10 @@ test("the store's console offers Accept only on an order still waiting for it", 
   const page = readFileSync(new URL("../app/merchant/page.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(page, /d\.paymentStatus === "PAID" && d\.merchantStatus === "PENDING" && \(/);
   assert.match(page, /\{waitingForMerchant\(d\) && \(/);
+});
+
+test("terminal test receipt rows are not passed to a merchant even if read adapter returns them",async()=>{
+ const old=prismaBooking.findMany;
+ prismaBooking.findMany=async(q:Query)=>{queries.push(q);return [oldActive,{...oldActive,id:"sim",paymentStatus:"TEST_PAID"},{...oldActive,id:"refund",paymentStatus:"TEST_REFUNDED"}]};
+ try{const data=await(await GET(request("merchant"))).json();assert.deepEqual(data.recentDemand.map((x:{id:string})=>x.id),["old"]);}finally{prismaBooking.findMany=old;}
 });

@@ -10,10 +10,11 @@ import {
 } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { colors, fonts } from "../src/theme";
-import { confirmRide, quoteRide, searchRidePlaces, type RidePlace, type RideQuote } from "../src/api";
+import { confirmRide, quoteRide, searchRidePlaces, readNativeConfirmation, nativeInitialRejection, type RidePlace, type RideQuote } from "../src/api";
 import * as Location from "expo-location";
 import { currentSession, supabase } from "../src/session";
 import { awaitWithSignal, requestSignal } from "../src/request-signal";
+import { loadNativeRecovery, reserveNativeRecovery, clearNativeRecovery } from "../src/noah-recovery";
 
 // Display metadata mirrors the active entries in lib/ride/products.ts. Fares come only from the API.
 const PRODUCTS = [
@@ -45,10 +46,13 @@ export default function RideScreen() {
   const [approved, setApproved] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [identityReady, setIdentityReady] = useState(false);
+  const recoveryRef=useRef<{ready:boolean;quoteId:string|null}>({ready:false,quoteId:null});
+  const [recovery,setRecovery]=useState(recoveryRef.current);
+  const publishRecovery=useCallback((ready:boolean,quoteId:string|null)=>{const value={ready,quoteId};recoveryRef.current=value;setRecovery(value);},[]);
   const [now, setNow] = useState(() => Date.now());
   // Native geocoding cannot be aborted. The same identity guard protects it
   // and HTTP replies, including errors and finally blocks from older work.
-  const inFlight = useRef<{ kind: "location" | "places" | "quote" | "confirm"; controller: AbortController } | null>(null);
+  const inFlight = useRef<{ kind: "location" | "places" | "quote" | "confirm" | "recover"; controller: AbortController } | null>(null);
   const account = useRef<string | null | undefined>(undefined);
 
   const invalidate = useCallback(() => {
@@ -58,7 +62,7 @@ export default function RideScreen() {
     setQuote(null); setApproved(false); setMatches(null); setPickupNotice(null);
   }, []);
 
-  function start(kind: "location" | "places" | "quote" | "confirm") {
+  function start(kind: "location" | "places" | "quote" | "confirm" | "recover") {
     if (inFlight.current) return null;
     const work = { kind, controller: new AbortController() };
     inFlight.current = work;
@@ -68,14 +72,26 @@ export default function RideScreen() {
 
   useFocusEffect(useCallback(() => {
     let cancelled = false;
-    let identityVersion = 0;
+    let identityVersion = 0,readGeneration=0,started=false;
     const changeAccount = (id: string | null) => {
       if (cancelled) return;
-      if (account.current !== undefined && account.current !== id) {
+      const changed=account.current!==id;
+      if(started&&!changed)return;
+      started=true;
+      if (account.current !== undefined && changed) {
         invalidate(); setPickup(""); setDropoff(""); setHere(null); setDestination(null); setOptions([]); setError(null);
       }
       account.current = id;
-      setIdentityReady(true);
+      const generation=++readGeneration;
+      publishRecovery(false,null);setIdentityReady(true);
+      if(!id){publishRecovery(true,null);return;}
+      void loadNativeRecovery(id,"transport").then(marker=>{
+        if(cancelled||readGeneration!==generation||account.current!==id)return;
+        publishRecovery(true,marker?.quoteId??null);
+        if(marker)setError("A previous ride or parcel request needs checking before another confirmation.");
+      }).catch(()=>{
+        if(!cancelled&&readGeneration===generation&&account.current===id){publishRecovery(false,null);setError("Request recovery is unavailable. Retry the recovery check before continuing.");}
+      });
     };
     const subscription = supabase?.auth.onAuthStateChange((_event, session) => {
       identityVersion += 1;
@@ -91,9 +107,9 @@ export default function RideScreen() {
       cancelled = true;
       initialization.cancel(); initialization.dispose();
       subscription?.data.subscription.unsubscribe();
-      invalidate(); setOptions([]); setIdentityReady(false);
+      invalidate(); setOptions([]); setIdentityReady(false);publishRecovery(false,null);
     };
-  }, [invalidate]));
+  }, [invalidate,publishRecovery]));
 
   useEffect(() => {
     if (!quote) return;
@@ -197,14 +213,21 @@ export default function RideScreen() {
   }
 
   async function getQuote() {
-    if (!here || !destination) return;
+    const owner=account.current;
+    if(!owner){setError("Sign in before reviewing a fare.");return;}
+    if (!here||!destination||!recoveryRef.current.ready||recoveryRef.current.quoteId) return;
     const work = start("quote"); if (!work) return;
     setLoading(true);
     setError(null);
     setQuote(null);
     setApproved(false);
     try {
-      const priced = await quoteRide({ pickup: here, dropoff: destination, productId: product }, work.signal);
+      let marker;
+      try{marker=await awaitWithSignal(loadNativeRecovery(owner,"transport"),work.signal);}
+      catch(e){if(work.current())publishRecovery(false,null);throw e;}
+      if(!work.current())return;
+      if(marker){publishRecovery(true,marker.quoteId);setError("A previous request needs checking before another fare.");return;}
+      const priced = await quoteRide({ pickup: here, dropoff: destination, productId: product },owner,work.signal);
       if (!work.current()) return;
       setQuote(priced); setOptions(priced.options); setNow(Date.now());
     } catch (e) {
@@ -218,31 +241,63 @@ export default function RideScreen() {
   }
 
   async function book() {
-    if (!quote || !approved || quote.expiresAt <= Date.now() || !(quote.availableDrivers > 0)) return;
+    const owner=account.current;
+    if (!owner||!recoveryRef.current.ready||recoveryRef.current.quoteId||!quote || !approved || quote.expiresAt <= Date.now() || !(quote.availableDrivers > 0)) return;
     const work = start("confirm"); if (!work) return;
-    setConfirming(true);
-    setLoading(true);
-    setError(null);
+    setConfirming(true);setLoading(true);setError(null);
+    let reserved=false,confirmed=false;
     try {
-      // The price travels in the token, so what is charged is what was shown.
-      const { bookingId } = await confirmRide(quote.token, work.signal);
-      if (!work.current()) return;
-      setQuote(null);
-      // Straight to payment. A booked ride that is never paid for is a ride
-      // nobody is dispatched to, and leaving the customer on this screen with
-      // an alert was how that happened.
-      router.push({ pathname: "/checkout", params: { bookingId } });
-    } catch (e) {
-      if (!work.current()) return;
-      setError(e instanceof Error ? e.message : "Could not book that ride");
-    } finally {
-      work.finish();
-    }
+      const saved=await awaitWithSignal(reserveNativeRecovery(owner,"transport",quote.id,work.current),work.signal);
+      if(!work.current())return;
+      publishRecovery(true,saved.marker.quoteId);
+      if(!saved.acquired){setQuote(null);setApproved(false);setError("A previous request needs checking before another confirmation.");return;}
+      reserved=true;
+      const result=await confirmRide(quote.token,quote.id,owner,work.signal);
+      if(!work.current())return;
+      confirmed=true;
+      const persisted=await readNativeConfirmation(quote.id,owner,"transport",work.signal);
+      if(!work.current()||persisted.id!==result.bookingId)return;
+      await awaitWithSignal(clearNativeRecovery(owner,"transport",quote.id,work.current),work.signal);
+      if(!work.current())return;
+      publishRecovery(true,null);setQuote(null);setApproved(false);
+      router.push({ pathname:"/checkout",params:{bookingId:result.bookingId} });
+    } catch(e) {
+      if(!work.current())return;
+      setQuote(null);setApproved(false);
+      if(!reserved){publishRecovery(false,null);setError("The recovery reference could not be saved. No confirmation was sent. Retry recovery.");}
+      else if(!confirmed&&nativeInitialRejection(e)){
+        try{
+          await awaitWithSignal(clearNativeRecovery(owner,"transport",quote.id,work.current),work.signal);
+          if(work.current()){publishRecovery(true,null);setError(e instanceof Error?e.message:"Request rejected. Review a new fare.");}
+        }catch{if(work.current())setError("The original recovery reference could not be cleared. Check your request.");}
+      }else setError("We could not verify the original request. Check your request before confirming another. Payment is not confirmed here.");
+    } finally { work.finish(); }
+  }
+
+  async function checkOriginal(){
+    const owner=account.current;
+    if(!owner)return;
+    const work=start("recover");if(!work)return;
+    setLoading(true);setError(null);
+    try{
+      const marker=await awaitWithSignal(loadNativeRecovery(owner,"transport"),work.signal);
+      if(!work.current())return;
+      publishRecovery(true,marker?.quoteId??null);
+      if(!marker)return;
+      const booking=await readNativeConfirmation(marker.quoteId,owner,"transport",work.signal);
+      if(!work.current())return;
+      await awaitWithSignal(clearNativeRecovery(owner,"transport",marker.quoteId,work.current),work.signal);
+      if(!work.current())return;
+      publishRecovery(true,null);setQuote(null);setApproved(false);
+      router.push({pathname:"/track",params:{id:booking.id}});
+    }catch{
+      if(work.current())setError("The original request could not be verified yet. Check again or open Orders. No new request was sent.");
+    }finally{work.finish();}
   }
 
   const missingPoint: Field | null = !here ? "pickup" : !destination ? "dropoff" : null;
   const query = missingPoint === "pickup" ? pickup : dropoff;
-  const ready = identityReady && !loading && !locating && (!missingPoint || query.trim().length >= 3);
+  const ready = identityReady && recovery.ready && !recovery.quoteId && !loading && !locating && (!missingPoint || query.trim().length >= 3);
   const findLabel = missingPoint === "pickup" ? "Find pickup" : "Find destination";
   const expired = Boolean(quote && quote.expiresAt <= now);
   const canConfirm = Boolean(quote && !expired && quote.availableDrivers > 0);
@@ -251,6 +306,11 @@ export default function RideScreen() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.sub}>Safe rides with smart matching.</Text>
+      {identityReady&&(!recovery.ready||!!recovery.quoteId)?<View style={styles.fare}>
+        <Text style={styles.fareDetail}>{recovery.quoteId?"An original ride or parcel request needs checking before you can confirm another.":"Request recovery is unavailable."}</Text>
+        <Pressable accessibilityRole="button" disabled={loading} style={styles.change} onPress={()=>void checkOriginal()}><Text style={styles.changeText}>{recovery.quoteId?"Check original request":"Retry recovery check"}</Text></Pressable>
+        <Pressable accessibilityRole="button" style={styles.change} onPress={()=>router.push("/orders")}><Text style={styles.changeText}>View Orders</Text></Pressable>
+      </View>:null}
       <View style={styles.labelRow}>
         <Text style={styles.label}>Pickup</Text>
         <Pressable
@@ -313,6 +373,7 @@ export default function RideScreen() {
           {/* The server's number, for this route. Not an estimate, and not this
               app's opinion -- confirming charges exactly this. */}
           <Text style={styles.fareLabel}>Your fare</Text>
+          {quote.testMode?<Text style={styles.fareDetail}>Test fare · no real payment</Text>:null}
           <Text style={styles.fareValue}>R {(quote.totalCents / 100).toFixed(2)}</Text>
           <Text style={styles.fareDetail}>
             {quote.distanceKm.toFixed(1)} km · about {Math.round(quote.durationMin)} min

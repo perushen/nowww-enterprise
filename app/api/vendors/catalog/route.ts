@@ -13,22 +13,35 @@ export const dynamic = "force-dynamic";
 
 type Pickup = { lat?: unknown; lng?: unknown; city?: unknown };
 
-/** A pickup point usable for distance, or null when the merchant has none. */
-function pickupOf(address: unknown): { lat: number; lng: number } | null {
-  if (!address || typeof address !== "object") return null;
-  const { lat, lng } = address as Pickup;
-  return typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng)
-    ? { lat, lng }
-    : null;
+type Point = { lat: number; lng: number };
+
+function validPoint(lat: unknown, lng: unknown): Point | null {
+  if (typeof lat !== "number" || typeof lng !== "number" ||
+      !Number.isFinite(lat) || !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 || Math.abs(lng) > 180 ||
+      (lat === 0 && lng === 0)) return null;
+  return { lat, lng };
 }
 
-/** The shopper's position from the query, or null when absent or not a real coordinate. */
-function shopperOf(url: URL): { lat: number; lng: number } | null {
-  const lat = Number(url.searchParams.get("lat"));
-  const lng = Number(url.searchParams.get("lng"));
-  if (!url.searchParams.has("lat") || !url.searchParams.has("lng")) return null;
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-  return { lat, lng };
+/** A pickup point usable for a discovery estimate, not entrance verification. */
+function pickupOf(address: unknown): Point | null {
+  if (!address || typeof address !== "object" || Array.isArray(address)) return null;
+  const { lat, lng } = address as Pickup;
+  return validPoint(lat, lng);
+}
+
+/** Missing GPS is valid for broad browsing; a supplied but invalid or
+ * ambiguous location must not become a different coordinate or a broad search. */
+function shopperOf(url: URL): { kind: "absent" | "invalid" } | { kind: "located"; point: Point } {
+  const lat = url.searchParams.getAll("lat");
+  const lng = url.searchParams.getAll("lng");
+  if (!lat.length && !lng.length) return { kind: "absent" };
+  const decimal = /^-?\d+(?:\.\d+)?$/;
+  if (lat.length !== 1 || lng.length !== 1 || !decimal.test(lat[0]) || !decimal.test(lng[0])) {
+    return { kind: "invalid" };
+  }
+  const point = validPoint(Number(lat[0]), Number(lng[0]));
+  return point ? { kind: "located", point } : { kind: "invalid" };
 }
 
 /**
@@ -58,7 +71,9 @@ export async function GET(req: Request) {
   // Explore searches every shelf at once, so it asks for whole shelves too.
   // Bounded by the same per-merchant limit as a single storefront.
   const fullShelves = url.searchParams.get("shelf") === "full";
-  const shopper = shopperOf(url);
+  const location = shopperOf(url);
+  if (location.kind === "invalid") return jsonError("Invalid location. Set your location again or browse without it.", 400);
+  const shopper = location.kind === "located" ? location.point : null;
   const take = Math.min(60, Math.max(1, Number(url.searchParams.get("take") || 40)));
 
   try {

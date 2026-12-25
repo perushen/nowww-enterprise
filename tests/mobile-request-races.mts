@@ -19,7 +19,7 @@ const bundle = await build({
     }));
     builder.onResolve({ filter: /^\.\/(session|api-base)$/ }, args => ({ path: args.path, namespace: "synthetic" }));
     builder.onLoad({ filter: /.*/, namespace: "synthetic" }, args => ({ loader: "js", contents:
-      args.path === "./api-base" ? "export const API_BASE = fixture.base;" : "export const accessToken = () => fixture.token();",
+      args.path === "./api-base" ? "export const API_BASE = fixture.base;" : "export const accessToken = () => fixture.token(); export const supabase=null; export const currentSession=async()=>null;",
     }));
   } }],
 });

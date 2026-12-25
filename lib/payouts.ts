@@ -1,3 +1,5 @@
+import { classifyStoredPayment } from "@/lib/payment-provenance";
+import {paymentRefundProvenanceSelect,refundProvenance} from "@/lib/payment-refund-provenance";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 
@@ -33,6 +35,11 @@ export type Owed = {
   readyCents: number;
   paidCents: number;
   currency: string;
+  /** Recorded allocations whose provenance is missing or conflicting, not money cleared to pay. */
+  reviewAllocationCents: number;
+  reviewBookingCount: number;
+  sandboxAllocationCents: number;
+  requiresReconciliation: boolean;
 };
 
 /**
@@ -67,27 +74,12 @@ const NOT_YET_PAYABLE = ["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "CANCE
  * merchant or a General -- and the payout screen would offer to send real
  * money for it.
  *
- * Conservative in the other direction too: a booking with no mode recorded is
- * treated as live, so real money owed is never hidden for want of a flag. When
- * the provider's own record says a Paystack charge was live, that wins over the
- * quote's flag, because it describes the charge that actually happened.
+ * Conflicting mode evidence is not permission to treat the order as live.
+ * Use classifyStoredPayment for a positive clearance decision.
  */
-export function paidInTestMode(booking: {
-  paymentProvider?: string | null;
-  aiAgentLog?: unknown;
-  paystackAttempt?: { mode?: string | null } | null;
-} | null | undefined): boolean {
-  if (!booking) return false;
-  // Demo never moves money, whatever else the row says.
-  if (booking.paymentProvider === "demo") return true;
-  const attemptMode = booking.paystackAttempt?.mode;
-  if (attemptMode === "test") return true;
-  if (attemptMode === "live" && booking.paymentProvider === "paystack") return false;
-  const log = booking.aiAgentLog;
-  return Boolean(
-    log && typeof log === "object" && !Array.isArray(log) &&
-    (log as { testMode?: unknown }).testMode === true,
-  );
+export function paidInTestMode(booking:Parameters<typeof classifyStoredPayment>[0]):boolean {
+  const verdict=classifyStoredPayment(booking);
+  return verdict.kind==="SANDBOX"||verdict.reason==="TEST_AND_LIVE_MARKERS";
 }
 
 async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: string; driverId?: string }) {
@@ -101,26 +93,40 @@ async function allocated(where: { account: "MERCHANT" | "DRIVER"; vendorId?: str
       amountCents: true, currency: true,
       booking: {
         select: {
-          status: true, paymentProvider: true, aiAgentLog: true,
-          paystackAttempt: { select: { mode: true } },
+          ...paymentRefundProvenanceSelect,
         },
       },
     },
   });
 
-  let total = 0;
-  let unsettled = 0;
-  let currency = "zar";
-  for (const entry of entries) {
-    // Test money is not owed to anybody. Left out entirely rather than held as
-    // unsettled, because it will never become payable.
-    if (paidInTestMode(entry.booking)) continue;
-    total += entry.amountCents;
-    currency = entry.currency;
-    if ((NOT_YET_PAYABLE as readonly string[]).includes(entry.booking.status)) unsettled += entry.amountCents;
+  // Group reversals by booking/account so a refunded booking is not payable
+  // even when only part of its historical ledger was reversed.
+  const groups=new Map<string,{booking:typeof entries[number]["booking"];sum:number;badCurrency:boolean}>();
+  for(const [index,entry] of entries.entries()){
+    const key=entry.booking?.id||`unverified:${index}`;
+    const group=groups.get(key)??{booking:entry.booking,sum:0,badCurrency:false};
+    group.badCurrency ||= typeof entry.currency!=="string"||entry.currency.toLowerCase()!=="zar"||!Number.isSafeInteger(entry.amountCents);
+    if(Number.isSafeInteger(entry.amountCents))group.sum+=entry.amountCents;
+    group.badCurrency ||= !Number.isSafeInteger(group.sum);
+    groups.set(key,group);
   }
-  // Negated: owed out is negative in the ledger, and a balance is quoted positive.
-  return { totalCents: -total, unsettledCents: -unsettled, currency };
+  let total=0,unsettled=0,review=0,sandbox=0,reviewBookingCount=0;
+  for(const group of groups.values()){
+    const verdict=classifyStoredPayment(group.booking);
+    if(verdict.kind==="SANDBOX"&&!group.badCurrency){sandbox+=group.sum;continue;}
+    if(group.badCurrency||verdict.kind!=="LIVE_VERIFIED"||refundProvenance(group.booking)==="REVIEW_REQUIRED"||(group.booking?.paymentStatus==="REFUNDED"&&group.sum!==0)){
+      review+=group.sum;reviewBookingCount++;continue;
+    }
+    total+=group.sum;
+    if(group.booking?.paymentStatus!=="PAID"||(NOT_YET_PAYABLE as readonly string[]).includes(group.booking.status))unsettled+=group.sum;
+  }
+  // Observed review and test allocations are not declared either owed or paid.
+  // An unresolved group freezes this party's whole ready balance, including
+  // valid groups: old payouts/reversals cannot safely be attributed yet.
+  return {totalCents:-total,unsettledCents:-unsettled,currency:"zar",
+    reviewAllocationCents:-review||0,reviewBookingCount,sandboxAllocationCents:-sandbox||0,
+    requiresReconciliation:reviewBookingCount>0};
+
 }
 
 async function paid(where: { vendorId?: string; driverId?: string }) {
@@ -156,7 +162,7 @@ async function inFlight(where: { vendorId?: string; driverId?: string }) {
 }
 
 function balance(
-  alloc: { totalCents: number; unsettledCents: number; currency: string },
+  alloc: { totalCents: number; unsettledCents: number; currency: string;reviewAllocationCents:number;reviewBookingCount:number;sandboxAllocationCents:number;requiresReconciliation:boolean },
   paidCents: number,
   inFlightCents = 0,
 ): Owed {
@@ -169,7 +175,8 @@ function balance(
     owedCents,
     unsettledCents: alloc.unsettledCents,
     inFlightCents,
-    readyCents: owedCents - alloc.unsettledCents - inFlightCents,
+    readyCents: alloc.requiresReconciliation?Math.min(0,owedCents - alloc.unsettledCents - inFlightCents):owedCents - alloc.unsettledCents - inFlightCents,
+    reviewAllocationCents:alloc.reviewAllocationCents,reviewBookingCount:alloc.reviewBookingCount,sandboxAllocationCents:alloc.sandboxAllocationCents,requiresReconciliation:alloc.requiresReconciliation,
     paidCents,
     currency: alloc.currency,
   };

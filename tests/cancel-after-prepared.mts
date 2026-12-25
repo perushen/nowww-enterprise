@@ -77,7 +77,7 @@ test("the order pages offer no Cancel once the store has started", async () => {
   const { readFileSync } = await import("node:fs");
   for (const path of ["../app/track/[id]/page.tsx", "../mobile/app/track.tsx"]) {
     const page = readFileSync(new URL(path, import.meta.url), "utf8");
-    assert.match(page, /const canCancel = booking && \["PENDING", "ASSIGNED"\]\.includes\(booking\.status\) && !storeStarted;/, path);
+    assert.match(page, /const canCancel = booking && paymentReviewClear\(booking\) && \["PENDING", "ASSIGNED"\]\.includes\(booking\.status\) && !storeStarted;/, path);
   }
 });
 

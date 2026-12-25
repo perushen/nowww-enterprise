@@ -4,8 +4,8 @@ import { evaluatePilotHealth } from "../lib/pilot-preflight";
 import { paystackWebhookReceiptScope } from "../lib/paystack-webhook-evidence";
 
 const NOW = Date.parse("2026-10-05T12:04:00Z");
-const clean = () => ({ db: "up", enterprise: {
-  ready: true, blocking: [], adminLocked: true, emailSignInProven: true, emailSignInLastAt: "2026-10-05T12:00:00Z",
+const clean = () => ({ ok: true, service: "nowww-enterprise", db: "up", enterprise: {
+  ready: true, readinessStatus: "CONFIG_CLEAN_UNVERIFIED", blocking: [], adminLocked: true, emailSignInProven: true, emailSignInLastAt: "2026-10-05T12:00:00Z",
   paymentsConfigured: true, paymentProvider: "paystack", paymentMode: "live",
   paystackWebhookProven: true, paystackWebhookLastAt: "2026-10-05T12:00:00Z", paystackWebhookMode: "live",
 }, pilot: { recoverySweepConfigured: true, recoverySweep: { errorCount: 0, stalled: false, lastRanAt: "2026-10-05T12:00:00Z", minutesAgo: 4 } },
@@ -110,5 +110,20 @@ test("recent recovery requires a proven zero error count", () => {
     const value = clean();
     Object.assign(value.pilot.recoverySweep, { errorCount });
     assert.equal(evaluatePilotHealth(value, options).ok, false);
+  }
+});
+
+test("health must identify the NOWWW service and explicitly confirm database health", () => {
+  for (const overrides of [
+    { service: undefined }, { service: "another-app" }, { ok: false }, { ok: undefined }, { ok: "true" },
+  ]) {
+    assert.equal(evaluatePilotHealth({ ...clean(), ...overrides }, options).ok, false);
+  }
+});
+
+test("contradictory or missing configuration status cannot certify readiness", () => {
+  for (const readinessStatus of [undefined, "BLOCKED", "READY", ""]) {
+    const value = clean();
+    assert.equal(evaluatePilotHealth({ ...value, enterprise: { ...value.enterprise, readinessStatus } }, options).ok, false);
   }
 });

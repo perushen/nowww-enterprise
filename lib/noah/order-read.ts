@@ -22,7 +22,8 @@ function orderLine(value: unknown): string | null {
   const order = row(value);
   if (!order || typeof order.bookingId !== "string" || !reference.test(order.bookingId)) return null;
   const status = typeof order.status === "string" && ["PENDING", "ASSIGNED", "IN_PROGRESS", "ARRIVED", "COMPLETED", "CANCELLED"].includes(order.status) ? order.status.replaceAll("_", " ").toLowerCase() : "unknown";
-  const payment = typeof order.paymentStatus === "string" && ["UNPAID", "PENDING", "PAID", "FAILED", "REFUNDED"].includes(order.paymentStatus) ? order.paymentStatus.toLowerCase() : "unknown";
+  const payment = typeof order.paymentStatus === "string" && ["UNPAID", "PENDING", "PAID", "FAILED", "REFUNDED", "TEST_PAID", "TEST_REFUNDED"].includes(order.paymentStatus) ? order.paymentStatus.toLowerCase() : "unknown";
+  if(payment==="test_paid"||payment==="test_refunded")return `Order ${order.bookingId}: ${payment==="test_paid"?"test payment recorded; no real money or fulfilment":"test refund recorded; no real money was returned"}.`;
   // No merchant-supplied text, actor IDs, handover information or contact data.
   return `Order ${order.bookingId}: order status ${status}; payment status ${payment}.`;
 }

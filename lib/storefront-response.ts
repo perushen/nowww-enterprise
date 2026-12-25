@@ -8,7 +8,7 @@ export type StorefrontProduct = {
   description?: string | null;
   imageUrl?: string | null;
   servedHot?: boolean;
-  priceConfirmed?: boolean;
+  priceConfirmed: boolean;
 };
 export type StorefrontMerchant = {
   id: string;
@@ -17,7 +17,7 @@ export type StorefrontMerchant = {
   services: string[];
   products: StorefrontProduct[];
   productCount: number;
-  proposalOnly?: boolean;
+  proposalOnly: boolean;
   featured?: boolean;
   logoUrl?: string | null;
   logoOnDark?: boolean;
@@ -41,25 +41,43 @@ function isProduct(value: unknown): value is StorefrontProduct {
   return record(value) && identifier(value.id) && label(value.name) && label(value.category)
     && isDisplayPrice(value.price)
     && optionalText(value.aisle) && optionalText(value.description) && optionalText(value.imageUrl)
-    && optionalFlag(value.servedHot) && optionalFlag(value.priceConfirmed);
+    && optionalFlag(value.servedHot) && typeof value.priceConfirmed === "boolean";
 }
 
 function isMerchant(value: Row): value is Row & StorefrontMerchant {
   return identifier(value.id) && label(value.businessName) && optionalText(value.city) && optionalText(value.logoUrl)
-    && optionalFlag(value.proposalOnly) && optionalFlag(value.logoOnDark) && optionalFlag(value.featured)
+    && typeof value.proposalOnly === "boolean" && optionalFlag(value.logoOnDark) && optionalFlag(value.featured)
     && Array.isArray(value.services) && value.services.every((item: unknown) => typeof item === "string")
     && typeof value.productCount === "number" && Number.isSafeInteger(value.productCount) && value.productCount >= 0
-    && Array.isArray(value.products) && value.products.length <= value.productCount && value.products.every(isProduct)
+    && Array.isArray(value.products) && value.products.length <= value.productCount && (value.productCount === 0 || value.products.length > 0) && value.products.every(isProduct)
     && new Set(value.products.map(product => product.id)).size === value.products.length;
 }
 
 /** Never display competing prices for the same pack or silently discard an invalid shelf row. */
 export function readStorefrontMerchant(input: unknown, merchantId: string): StorefrontMerchant | null {
-  if (!record(input) || !Array.isArray(input.merchants)) throw new Error("Invalid storefront response");
-  const rows: unknown[] = input.merchants;
-  if (!rows.every((row): row is Row => record(row) && identifier(row.id))) throw new Error("Invalid storefront response");
-  const matching = rows.filter(row => row.id === merchantId);
-  if (matching.length === 0) return null;
-  if (matching.length !== 1 || !isMerchant(matching[0])) throw new Error("Invalid storefront response");
-  return matching[0];
+  if (!record(input) || !Array.isArray(input.merchants) ||
+      input.count !== input.merchants.length || input.merchants.length > 1) {
+    throw new Error("Invalid storefront response");
+  }
+  if (input.merchants.length === 0) return null;
+  const row: unknown = input.merchants[0];
+  if (!record(row) || row.id !== merchantId || !isMerchant(row)) throw new Error("Invalid storefront response");
+  return row;
+}
+
+/** Only a complete direct catalogue response can replace the current shelf. */
+export async function readStorefrontReceipt(response: Response, expectedUrl: string, merchantId: string) {
+  const mediaType = response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  if (response.status !== 200 || response.redirected || response.url !== expectedUrl || mediaType !== "application/json") {
+    throw new Error("Catalogue unavailable");
+  }
+  return readStorefrontMerchant(await response.json(), merchantId);
+}
+
+/** UI eligibility only. Server quote and confirmation remain authoritative. */
+export function storefrontCanAdd(merchant: StorefrontMerchant | null, product: StorefrontProduct): boolean {
+  return Boolean(merchant && merchant.proposalOnly === false && product.priceConfirmed === true &&
+    product.price >= 0.5 && isDisplayPrice(product.price) &&
+    merchant.products.some(row => row.id === product.id && row.name === product.name &&
+      row.category === product.category && row.price === product.price && row.priceConfirmed === true));
 }

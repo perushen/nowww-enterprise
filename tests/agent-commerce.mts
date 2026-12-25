@@ -17,9 +17,10 @@ Object.assign(globalThis, { prisma: {
   user: { findUnique: async ({where}: {where:{id:string}}) => where.id === "owner" ? {id:"owner",email:"owner@test.invalid",name:"Owner",phone:"1",role:"USER"} : null },
   booking: {
     findUnique: async ({where}: {where:{id:string}}) => saved.get(where.id) || null,
-    upsert: async ({where,create}: {where:{id:string};create:{id:string;userId:string}}) => { if (!saved.has(where.id)) { writes++; saved.set(where.id,{...create,status:"PENDING"}); } return saved.get(where.id); },
+    create: async ({data}: {data:{id:string;userId:string}}) => { if(saved.has(data.id))throw Object.assign(new Error("Unique booking conflict"),{code:"P2002"});writes++;const row={...data,status:"PENDING",paymentStatus:"UNPAID",dropoff:null};saved.set(data.id,row);return row; },
   },
   orderLine: {
+    findMany:async({where}:{where:{bookingId:string}})=>[...lines.values()].filter(line=>line.bookingId===where.bookingId),
     createMany: async ({data,skipDuplicates}: {data:Line[];skipDuplicates?:boolean}) => {
       let count=0;
       for (const row of data) { if (lines.has(row.id)) { if (skipDuplicates) continue; throw new Error("Unique constraint failed"); } lines.set(row.id,row); count++; }
@@ -44,7 +45,9 @@ testDb.orderLine.createMany = async args => {
   if (failLineWrite) throw new Error("Snapshot write failed");
   return originalLineWrite(args);
 };
+let transactionTail=Promise.resolve();
 testDb.$transaction = async (fn: (tx: typeof testDb) => Promise<unknown>) => {
+  const previous=transactionTail;let release!:()=>void;transactionTail=new Promise<void>(r=>{release=r;});await previous;
   const beforeBookings = new Map(saved);
   const beforeLines = new Map(lines);
   try { return await fn(testDb); }
@@ -52,7 +55,7 @@ testDb.$transaction = async (fn: (tx: typeof testDb) => Promise<unknown>) => {
     saved.clear(); for (const [key, row] of beforeBookings) saved.set(key,row);
     lines.clear(); for (const [key, row] of beforeLines) lines.set(key,row);
     throw error;
-  }
+  }finally{release();}
 };
 const commerce = await import("../lib/agent-commerce");
 const quoteRoute = await import("../app/api/agent/quote/route");

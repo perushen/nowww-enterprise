@@ -138,6 +138,7 @@ const db = {
       return row;
     },
   },
+  paymentEvent:{findMany:async()=>[]},
   bookingEvent: { create: async () => null, findFirst: async () => null },
   ledgerEntry: { createMany: async () => ({ count: 0 }), findMany: async () => [] },
   dispatchOffer: { findMany: async () => [], createMany: async () => ({ count: 0 }), updateMany: async () => ({ count: 0 }) },
@@ -202,6 +203,7 @@ test("a merchant cannot act on another merchant's order", async () => {
   assert.equal(foreign.status, 404);
   assert.equal(booking().merchantStatus, "PENDING");
 
+  Object.assign(booking(), { status: "PENDING", driverId: null, dispatchReady: false });
   const own = await vendorAck.POST(req("merchantA", { bookingId: "orderA" }));
   assert.equal(own.status, 200);
   assert.equal(booking().merchantStatus, "PREPARING");

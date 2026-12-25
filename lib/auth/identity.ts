@@ -82,6 +82,11 @@ async function identityFromBearer(req: Request): Promise<Identity | null> {
  *   X-Nowww-User-Id | X-Nowww-Email
  */
 export async function resolveIdentity(req: Request): Promise<Identity | null> {
+  // Native private operations explicitly require bearer authentication.
+  // Ambient browser cookies must never override the screen's account, and an
+  // invalid bearer must not fall back to a cookie or demo actor.
+  const authMode = req.headers.get("x-nowww-auth-mode");
+  if (authMode !== null) return authMode === "bearer" && hasSupabase() ? identityFromBearer(req) : null;
   if (hasSupabase()) {
     // 1) Browser session cookie.
     try {

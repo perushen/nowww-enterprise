@@ -34,7 +34,7 @@ test("PostgreSQL merchant acceptance observes committed-field shapes and every f
     // nor certifies that any document object exists in real Supabase storage.
     await tx.vendor.update({ where: { id: vendor.id }, data: { proposalOnly: false, pickupVerified: true } });
     await tx.product.updateMany({ where: { vendorId: vendor.id }, data: { priceConfirmed: true } });
-    await tx.onboardingDocument.updateMany({ where: { userId: user.id }, data: { reviewedAt: new Date(Date.now() + 1000) } });
+    await tx.onboardingDocument.updateMany({ where: { userId: user.id }, data: { reviewedAt: new Date() } });
     const checked = await read();
     assert.ok(checked.checks.every(c => c.ok));
     assert.equal(await tx.vendor.count(), before + 1);

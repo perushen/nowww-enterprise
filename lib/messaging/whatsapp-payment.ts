@@ -1,3 +1,4 @@
+import { isTestPaymentStatus, TEST_PAYMENT_MESSAGE } from "@/lib/test-payment";
 import { prisma } from "@/lib/prisma";
 import { createStripeCheckout, resolveProvider } from "@/lib/payments";
 import { createPaystackCheckout } from "@/lib/paystack-payments";
@@ -8,6 +9,7 @@ import { CommerceError } from "@/lib/agent-commerce";
 export async function whatsappPaymentLink(userId: string, bookingId: string) {
   const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { vendor: true } });
   if (!booking || booking.userId !== userId) throw new CommerceError("Order unavailable.");
+  if(isTestPaymentStatus(booking.paymentStatus))throw new CommerceError(TEST_PAYMENT_MESSAGE);
   if (booking.paymentStatus === "REFUNDED" || ["CANCELLED", "COMPLETED"].includes(booking.status)) throw new CommerceError("This order is closed. Check Orders before paying.");
   if (booking.paymentStatus === "PAID") return { paid: true as const };
   if (booking.vendor && (booking.vendor.proposalOnly || booking.vendor.approvalStatus !== "APPROVED")) throw new CommerceError("This merchant cannot accept payments yet.");

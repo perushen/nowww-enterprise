@@ -118,8 +118,9 @@ export async function createRecipient(input: {
 };
 
 function readTransfer(data: {
-  transfer_code?: string; reference?: string; status?: string; amount?: number; currency?: string;
+  transfer_code?: string; reference?: string; status?: string; amount?: number; currency?: string; domain?:string;
 }): TransferOutcome {
+  if(data.domain!==undefined&&data.domain!=="live")throw new TransfersUnavailable("Provider reported a non-live transfer; no commercial payout was settled.");
   return {
     transferCode: String(data.transfer_code ?? ""),
     reference: String(data.reference ?? ""),

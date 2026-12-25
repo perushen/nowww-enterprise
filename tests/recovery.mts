@@ -1,19 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { syntheticLivePayment } from "./support/verified-live-payment";
 
 // Isolated: no database, no provider. Proves that the scheduled sweep gives up
 // on a booking nobody will take, gives the money back, retries a refund that
 // failed, and does none of it twice.
 Object.assign(process.env, {
   NODE_ENV: "test",
-  STRIPE_SECRET_KEY: "sk_test_isolated",
+  STRIPE_SECRET_KEY: "sk_live_isolated",
   NOWWW_DISPATCH_MAX_SECONDS: "600",
   NOWWW_MERCHANT_RESPONSE_SECONDS: "600",
   NOWWW_OFFER_TTL_SECONDS: "45",
   // The transfer reconciliation is part of the sweep and was never exercised
   // here, because without these it returns before doing anything.
   PAYMENT_PROVIDER: "paystack",
-  PAYSTACK_SECRET_KEY: "sk_test_recovery",
+  PAYSTACK_SECRET_KEY: "sk_live_recovery",
+  PAYSTACK_LIVE_ENABLED: "true",
   PAYSTACK_TRANSFERS_ENABLED: "true",
 });
 
@@ -65,12 +67,12 @@ function pendingTransfer(overrides: Row = {}): Row {
 
 function stuckBooking(overrides: Row = {}): Row {
   return {
-    id: "stuck", userId: "customer", type: "GROCERY", status: "PENDING",
+    ...syntheticLivePayment(String(overrides.id??"stuck"),12000,"PENDING"),userId:"customer",type:"GROCERY",
     paymentStatus: "PAID", dispatchReady: true, driverId: null,
     fulfillment: "delivery", pickup: { lat: -29.85, lng: 31.02 },
     aiAgentLog: null, total: 120, totalCents: 12000,
     dispatchOpenedAt: HOUR_AGO(), dispatchWave: 3,
-    stripePaymentIntentId: "pi_stuck", paidAt: HOUR_AGO(),
+    paidAt: HOUR_AGO(),
     lifecycleUpdatedAt: HOUR_AGO(), vendorId: null, merchantStatus: "NOT_REQUIRED",
     ...overrides,
   };
@@ -306,7 +308,8 @@ test("an order with no payment reference fails closed rather than pretending", a
   await recovery.runRecoverySweep();
   assert.equal(refundCalls.length, 0);
   assert.equal(bookings[0].paymentStatus, "PAID");
-  assert.equal(eventNames("stuck").includes("REFUND_FAILED"), true);
+  assert.equal(bookings[0].status,"PENDING");
+  assert.equal(eventNames("stuck").length,0);
 });
 
 test("lapsed offers are expired so a failed wave stops looking live", async () => {

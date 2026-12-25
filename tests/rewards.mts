@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { syntheticLivePayment } from "./support/verified-live-payment";
 
 /**
  * Isolated: no database. What this suite is for is the arithmetic, because this is
@@ -64,6 +65,17 @@ function reset() {
 }
 reset();
 
+function markFixtureLive(bookingId:string){
+  const booking=bookings.find(row=>row.id===bookingId)!;
+  assert.ok(booking&&booking.paymentStatus==="PAID");
+  Object.assign(booking,syntheticLivePayment(bookingId,Number(booking.totalCents),String(booking.status)));
+}
+function markFixtureRefunded(bookingId:string){
+ markFixtureLive(bookingId);const booking=bookings.find(row=>row.id===bookingId)!;
+ booking.paymentStatus="REFUNDED";
+ (booking.paymentEvents as Row[]).push({bookingId,provider:"stripe",providerEventId:`evt_refund_${bookingId}`,type:"charge.refunded",
+   status:"PROCESSED",paymentIntentId:booking.stripePaymentIntentId,amountCents:booking.totalCents,currency:"zar",detail:"Verified full live refund."});
+}
 const id = (prefix: string) => `${prefix}${(seq += 1)}`;
 
 function matches(row: Row, where: Row): boolean {
@@ -107,6 +119,7 @@ function createEntry(data: Row): Row {
 
 const rewardEntryApi = {
   create: async ({ data }: { data: Row }) => createEntry(data),
+  createManyAndReturn:async({data}:{data:Row|Row[]})=>{const rows:Array<Row>=[];for(const item of Array.isArray(data)?data:[data]){try{rows.push(createEntry(item))}catch{/* skipDuplicates */}}return rows;},
   createMany: async ({ data }: { data: Row[] }) => {
     let count = 0;
     for (const row of data) {
@@ -179,8 +192,8 @@ Object.assign(globalThis, {
         hit.forEach((b) => Object.assign(b, data));
         return { count: hit.length };
       },
-      findMany: async ({ where, distinct }: { where: Row; distinct?: string[] }) => {
-        const rows = bookings.filter((b) => matches(b, where));
+      findMany: async ({ where, distinct, take }: { where: Row; distinct?: string[];take?:number }) => {
+        const rows = bookings.filter((b) => matches(b, where)).slice(0,take??bookings.length);
         if (!distinct?.length) return rows;
         const seen = new Set<unknown>();
         return rows.filter((row) => {
@@ -212,6 +225,7 @@ Object.assign(globalThis, {
         return take ? rows.slice(0, take) : rows;
       },
       count: async ({ where }: { where: Row }) => referrals.filter((r) => matches(r, where)).length,
+      updateMany: async ({where,data}:{where:Row;data:Row})=>{const hit=referrals.filter(r=>matches(r,where));hit.forEach(r=>Object.assign(r,data));return {count:hit.length};},
       update: async ({ where, data }: { where: Row; data: Row }) => {
         const row = referrals.find((r) => r.id === where.id)!;
         Object.assign(row, data);
@@ -247,7 +261,7 @@ const req = (actor: string | undefined, body?: Row, method = body ? "POST" : "GE
 const grant = (amountCents: number, reference: string, extra: Row = {}) =>
   ledger.grantReward({
     userId: "customer", amountCents, kind: "OPERATOR_GRANT",
-    reason: "Test credit", reference, ...extra,
+    reason: "Test credit", reference, authorization:{source:"OPERATOR_AUTHORIZED",actor:"operator@test.invalid"}, ...extra,
   });
 
 // --------------------------------------------------------------- the arithmetic
@@ -353,6 +367,7 @@ test("a refund returns spent credit to its own lot, keeping the date it had", as
   await ledger.reserveCredit({ userId: "customer", bookingId: "order", requestedCents: 1000, orderTotalCents: 20_000 });
   await ledger.commitReservation("order");
 
+  markFixtureRefunded("order");
   assert.equal(await ledger.refundRedeemedCredit("order"), 1000);
   const balance = await ledger.rewardBalance("customer");
   assert.equal(balance.availableCents, 1000);
@@ -371,6 +386,7 @@ test("a refund after the original reward expired grants fresh credit and says wh
   (entries.find((e) => e.reference === "lot") as Row).expiresAt = new Date(Date.now() - 1000);
   await ledger.expireLots();
 
+  markFixtureRefunded("order");
   assert.equal(await ledger.refundRedeemedCredit("order"), 1000);
   const balance = await ledger.rewardBalance("customer");
   assert.equal(balance.availableCents, 1000, "a platform refund must not cost the customer their credit");
@@ -380,7 +396,7 @@ test("a refund after the original reward expired grants fresh credit and says wh
 
 test("a refunded order's cashback is taken back", async () => {
   reset();
-  await earn.earnOnCompletion("order");
+  markFixtureLive("order");await earn.earnOnCompletion("order");
   // 5% of R200, plus the welcome credit and the missions this order completed.
   const cashback = entries.find((e) => e.kind === "ORDER_CASHBACK")!;
   assert.equal(cashback.amountCents, 1000);
@@ -393,7 +409,7 @@ test("a refunded order's cashback is taken back", async () => {
 
 test("cashback already spent is not chased into a debt, and the shortfall is recorded", async () => {
   reset();
-  await earn.earnOnCompletion("order");
+  markFixtureLive("order");await earn.earnOnCompletion("order");
   const before = (await ledger.rewardBalance("customer")).availableCents;
   assert.ok(before > 0);
 
@@ -427,30 +443,31 @@ test("nothing is earned until an order is genuinely completed and paid", async (
 test("cashback is capped per order so one large order is not a windfall", async () => {
   reset();
   bookings[0].totalCents = 200_000;
-  const result = await earn.earnOnCompletion("order");
+  markFixtureLive("order");const result = await earn.earnOnCompletion("order");
   assert.equal(result.cashbackCents, 2000, "5% of R2000 would be R100; the cap is R20");
 });
 
 test("earning the same order twice earns once", async () => {
   reset();
-  await earn.earnOnCompletion("order");
+  markFixtureLive("order");await earn.earnOnCompletion("order");
   const after = (await ledger.rewardBalance("customer")).availableCents;
-  await earn.earnOnCompletion("order");
+  markFixtureLive("order");await earn.earnOnCompletion("order");
   assert.equal((await ledger.rewardBalance("customer")).availableCents, after);
 });
 
 test("welcome credit is once per account, not once per order that looks like a first", async () => {
   reset();
-  await earn.earnOnCompletion("order");
+  markFixtureLive("order");await earn.earnOnCompletion("order");
   assert.equal(entries.filter((e) => e.kind === "WELCOME").length, 1);
 
   bookings.push({ ...structuredClone(bookings[0]), id: "order-2" });
-  await earn.earnOnCompletion("order-2");
+  markFixtureLive("order-2");await earn.earnOnCompletion("order-2");
   assert.equal(entries.filter((e) => e.kind === "WELCOME").length, 1);
 });
 
 test("a tier is counted in orders and states the window it was measured over", async () => {
   reset();
+  markFixtureLive("order");
   const snapshot = await earn.tierSnapshot("customer");
   assert.equal(snapshot.windowDays, config.TIER_WINDOW_DAYS);
   assert.equal(snapshot.ordersInWindow, 1);
@@ -458,11 +475,11 @@ test("a tier is counted in orders and states the window it was measured over", a
   assert.ok(snapshot.nextTier);
 
   // Spending more per order cannot climb the ladder faster: only the count moves it.
-  bookings[0].totalCents = 10_000_000;
+  bookings[0].totalCents = 10_000_000; markFixtureLive("order");
   assert.equal((await earn.tierSnapshot("customer")).tier, "bronze");
 
   for (let i = 0; i < 3; i++) {
-    bookings.push({ ...structuredClone(bookings[0]), id: `extra-${i}` });
+    bookings.push({ ...structuredClone(bookings[0]), id: `extra-${i}` });markFixtureLive(`extra-${i}`);
   }
   assert.equal((await earn.tierSnapshot("customer")).tier, "silver");
 });
@@ -494,7 +511,7 @@ test("a referral pays after the friend's first order, not after their signup", a
     type: "GROCERY", fulfillment: "delivery", total: 100, totalCents: 10_000,
     vendorId: null, vendor: null, createdAt: new Date(),
   });
-  await earn.earnOnCompletion("friend-order");
+  markFixtureLive("friend-order");await earn.earnOnCompletion("friend-order");
 
   const held = entries.filter((e) => e.status === "PENDING");
   assert.equal(held.length, 2);
@@ -503,11 +520,9 @@ test("a referral pays after the friend's first order, not after their signup", a
   assert.match(String(held[0].reason), /Available from/, "the customer is told when");
 
   // The hold runs out and the qualifying order is still good.
-  const referral = referrals[0];
-  referral.qualifiedAt = new Date(Date.now() - 8 * 86_400_000);
-  const released = await referralsLib.releaseMaturedReferrals();
+  const released = await referralsLib.releaseMaturedReferrals(new Date(Date.now()+8*86_400_000));
   assert.deepEqual(released, { released: 1, rejected: 0 });
-  assert.equal((await ledger.rewardBalance("customer")).availableCents, 2500);
+  assert.equal((await ledger.rewardBalance("customer",new Date(Date.now()+8*86_400_000))).availableCents, 2500);
   assert.equal(referrals[0].status, "REWARDED");
 });
 
@@ -520,14 +535,14 @@ test("a referral whose qualifying order was refunded pays nobody", async () => {
     type: "GROCERY", fulfillment: "delivery", total: 100, totalCents: 10_000,
     vendorId: null, vendor: null, createdAt: new Date(),
   });
-  await earn.earnOnCompletion("friend-order");
+  markFixtureLive("friend-order");await earn.earnOnCompletion("friend-order");
 
   // Refunded during the hold. This is what the hold is for.
   const order = bookings.find((b) => b.id === "friend-order")!;
   order.paymentStatus = "REFUNDED";
-  referrals[0].qualifiedAt = new Date(Date.now() - 8 * 86_400_000);
+  (order.paymentEvents as Row[]).push({bookingId:order.id,provider:"stripe",providerEventId:"evt_refund",type:"charge.refunded",status:"PROCESSED",paymentIntentId:order.stripePaymentIntentId,amountCents:10000,currency:"zar",detail:"Verified full live refund."});
 
-  assert.deepEqual(await referralsLib.releaseMaturedReferrals(), { released: 0, rejected: 1 });
+  assert.deepEqual(await referralsLib.releaseMaturedReferrals(new Date(Date.now()+8*86_400_000)), { released: 0, rejected: 1 });
   assert.equal(referrals[0].status, "REJECTED");
   assert.equal((await ledger.rewardBalance("customer")).availableCents, 0);
   assert.equal((await ledger.rewardBalance("customer")).pendingCents, 0);
@@ -575,7 +590,7 @@ test("a shared handset holds the referral for a person instead of paying it", as
     type: "GROCERY", fulfillment: "delivery", total: 100, totalCents: 10_000,
     vendorId: null, vendor: null, createdAt: new Date(),
   });
-  await earn.earnOnCompletion("friend-order");
+  markFixtureLive("friend-order");await earn.earnOnCompletion("friend-order");
   assert.equal(entries.filter((e) => String(e.kind).startsWith("REFERRAL")).length, 0, "nothing is promised");
   assert.equal(referrals[0].status, "QUALIFIED");
 });
@@ -596,7 +611,7 @@ test("a referrer over the velocity limit is held, not silently paid or silently 
     type: "GROCERY", fulfillment: "delivery", total: 100, totalCents: 10_000,
     vendorId: null, vendor: null, createdAt: new Date(),
   });
-  await earn.earnOnCompletion("friend-order");
+  markFixtureLive("friend-order");await earn.earnOnCompletion("friend-order");
 
   const referral = referrals.find((r) => r.refereeId === "friend")!;
   assert.equal(referral.heldForReview, true);
@@ -613,6 +628,8 @@ test("an operator decides a held referral, and always with a reason", async () =
   const noReason = await adminRoute.POST(req("operator", { action: "referral", referralId: referrals[0].id, approve: true, reason: "ok" }));
   assert.equal(noReason.status, 400, "a decision with no explanation is not a decision");
 
+  bookings.push({...syntheticLivePayment("friend-approve",10000),userId:"friend",type:"GROCERY",fulfillment:"delivery",createdAt:new Date(Date.now()-8*86_400_000)});
+  await referralsLib.qualifyReferral("friend","friend-approve",new Date(Date.now()-8*86_400_000));
   const res = await adminRoute.POST(req("operator", {
     action: "referral", referralId: referrals[0].id, approve: true,
     reason: "Spoke to both people; they are flatmates sharing one phone.",
@@ -647,7 +664,7 @@ test("a rejected referral voids the credit it was promised", async () => {
 
 test("the rewards screen shows the balance, the terms and the expiry dates", async () => {
   reset();
-  await earn.earnOnCompletion("order");
+  markFixtureLive("order");await earn.earnOnCompletion("order");
   const res = await rewardsRoute.GET(req("customer"));
   const data = await res.json();
 
@@ -673,7 +690,7 @@ test("rewards are read-only to the person who has them", async () => {
 
 test("one account cannot see another's rewards", async () => {
   reset();
-  await earn.earnOnCompletion("order");
+  markFixtureLive("order");await earn.earnOnCompletion("order");
   const data = await (await rewardsRoute.GET(req("other"))).json();
   assert.equal(data.balance.availableCents, 0);
   assert.equal(data.history.length, 0);
@@ -694,7 +711,7 @@ test("claiming a code needs a signed-in caller and is rate limited", async () =>
 
 test("an operator sees what the platform is giving away, with the window stated", async () => {
   reset();
-  await earn.earnOnCompletion("order");
+  markFixtureLive("order");await earn.earnOnCompletion("order");
   const res = await adminRoute.GET(req("operator"));
   const data = await res.json();
 
@@ -958,4 +975,126 @@ test("the redeem endpoint needs a signed-in caller", async () => {
     body: JSON.stringify({ bookingId: "order", creditCents: 1000 }),
   }));
   assert.equal(res.status, 401);
+});
+
+test("unproven historical PAID row cannot create a new reward liability",async()=>{
+ reset();const result=await earn.earnOnCompletion("order");assert.equal(result.cashbackCents,0);assert.equal(entries.length,0);
+});
+
+test("matured referral on a historical unverified PAID booking is neither granted nor voided",async()=>{
+ reset();const code=await referralsLib.referralCodeFor("customer");await referralsLib.claimReferral({refereeId:"friend",code:code!});
+ bookings.push({...syntheticLivePayment("friend-legacy",10000),userId:"friend",type:"GROCERY",vendorId:null,createdAt:new Date()});
+ await earn.earnOnCompletion("friend-legacy");
+ const referral=referrals[0];
+ bookings.find(b=>b.id==="friend-legacy")!.paymentEvents=[];
+ const before=structuredClone(entries);
+ assert.deepEqual(await referralsLib.releaseMaturedReferrals(new Date(Date.now()+8*86_400_000)),{released:0,rejected:0});
+ assert.equal(referral.status,"QUALIFIED");assert.deepEqual(entries,before);
+});
+
+test("historical PAID rows do not elevate verified tier, mission or badges",async()=>{
+ reset();markFixtureLive("order");
+ for(let i=0;i<12;i++)bookings.push({...bookings[0],id:`legacy-${i}`,paymentEvents:[],type:"RIDE",fulfillment:"collection"});
+ const tier=await earn.tierSnapshot("customer");
+ assert.equal(tier.ordersInWindow,1);assert.equal(tier.tier,"bronze");
+ assert.equal((await earn.missionSnapshot("customer")).find(m=>m.id==="try-collection")?.complete,false);
+ assert.equal((await earn.badgesFor("customer")).find(b=>b.id==="regular")?.earned,false);
+ const result=await earn.earnOnCompletion("order");assert.equal(result.cashbackCents,0,"unknown historic tier holds tier-dependent cashback");
+ assert.equal(result.missionsCompleted.includes("try-collection"),false);
+ assert.equal(result.welcomeCents,0,"unknown historic first order is not inferred");
+});
+
+test("referral cannot qualify on an unverified or foreign completed order",async()=>{
+ reset();const code=await referralsLib.referralCodeFor("customer");await referralsLib.claimReferral({refereeId:"friend",code:code!});
+ assert.equal(await referralsLib.qualifyReferral("friend","order"),null);
+ markFixtureLive("order");assert.equal(await referralsLib.qualifyReferral("friend","order"),null);
+ assert.equal(referrals[0].status,"PENDING");assert.equal(entries.length,0);
+});
+
+test("operator cannot approve a referral before the friend's verified completed order",async()=>{
+ reset();devices.push({id:"shared",userId:"friend",sharedFromUserId:"customer"});
+ const code=await referralsLib.referralCodeFor("customer");await referralsLib.claimReferral({refereeId:"friend",code:code!});
+ const r=await adminRoute.POST(req("operator",{action:"referral",referralId:referrals[0].id,approve:true,reason:"Synthetic decision to verify"}));
+ assert.equal(r.status,409);assert.equal(referrals[0].status,"PENDING");assert.equal(entries.length,0);
+});
+
+test("held approval and matured release preserve ambiguous or foreign qualifying records",async()=>{
+ reset();const code=await referralsLib.referralCodeFor("customer");await referralsLib.claimReferral({refereeId:"friend",code:code!});
+ markFixtureLive("order");
+ Object.assign(referrals[0],{status:"QUALIFIED",heldForReview:true,qualifiedBookingId:"order",qualifiedAt:new Date(Date.now()-8*86_400_000)});
+ const response=await adminRoute.POST(req("operator",{action:"referral",referralId:referrals[0].id,approve:true,reason:"Synthetic decision to verify"}));
+ assert.equal(response.status,409);assert.equal(entries.length,0);
+ referrals[0].heldForReview=false;
+ assert.deepEqual(await referralsLib.releaseMaturedReferrals(),{released:0,rejected:0});
+ assert.equal(referrals[0].status,"QUALIFIED");
+});
+
+test("a historical ledger refund flag alone does not prove a full refund", async()=>{
+ const {rewardPaymentVerdict,VERIFIED_FULL_LIVE_REFUND}=await import("../lib/rewards/payment-qualification");
+ const row=syntheticLivePayment("refund-example",10000);
+ assert.equal(rewardPaymentVerdict({...row,paymentStatus:"REFUNDED"}),"REVIEW");
+ const refund={bookingId:row.id,provider:"stripe",providerEventId:"evt_refund",type:"charge.refunded",status:"PROCESSED",paymentIntentId:row.stripePaymentIntentId,amountCents:10000,currency:"zar",detail:VERIFIED_FULL_LIVE_REFUND};
+ assert.equal(rewardPaymentVerdict({...row,paymentStatus:"REFUNDED",paymentEvents:[...row.paymentEvents,refund]}),"REFUNDED_VERIFIED");
+ assert.equal(rewardPaymentVerdict({...row,paymentEvents:[...row.paymentEvents,refund]}),"REVIEW");
+ for(const patch of [{amountCents:9999},{detail:"historical flag"},{paymentIntentId:"pi_other"},{provider:"paystack"},{bookingId:"foreign"}]){
+  assert.equal(rewardPaymentVerdict({...row,paymentStatus:"REFUNDED",paymentEvents:[...row.paymentEvents,{...refund,...patch}]}),"REVIEW");
+ }
+});
+
+test("exact Paystack refund evidence binds attempt, refund id and transaction",async()=>{
+ const {rewardPaymentVerdict,VERIFIED_FULL_LIVE_REFUND}=await import("../lib/rewards/payment-qualification");
+ const {canonicalPaystackReference}=await import("../lib/payment-provenance");
+ const id="ps-case",reference=canonicalPaystackReference(id,"live");
+ const attempt={bookingId:id,reference,mode:"live",transactionId:"123",amountCents:10000,currency:"ZAR",status:"PAID",refundId:"456",refundStatus:"processed"};
+ const charge={bookingId:id,provider:"paystack",providerEventId:`paystack:charge:${reference}`,type:"charge.success",status:"PROCESSED",amountCents:10000,currency:"zar",paymentIntentId:"123"};
+ const refund={bookingId:id,provider:"paystack",providerEventId:"paystack:refund:456",type:"refund.processed",status:"PROCESSED",amountCents:10000,currency:"zar",paymentIntentId:"123",detail:VERIFIED_FULL_LIVE_REFUND};
+ const row={id,status:"COMPLETED",paymentStatus:"REFUNDED",paymentProvider:"paystack",total:100,totalCents:10000,creditAppliedCents:0,currency:"zar",paystackAttempt:attempt,paymentEvents:[charge,refund]};
+ assert.equal(rewardPaymentVerdict(row),"REFUNDED_VERIFIED");
+ for(const patch of [{refundId:"457"},{refundStatus:"pending"},{mode:"test"}])assert.notEqual(rewardPaymentVerdict({...row,paystackAttempt:{...attempt,...patch}}),"REFUNDED_VERIFIED");
+ assert.equal(rewardPaymentVerdict({...row,paymentStatus:"PAID"}),"REVIEW");
+});
+
+test("a private reward response must match its owner and exact summary shape",async()=>{
+ const {matchesRewardSummary}=await import("../lib/rewards/receipt");
+ const valid={scope:"self",ownerId:"customer",authSubject:"subject-A",enabled:true,historyReviewRequired:false,
+  balance:{availableCents:100,pendingCents:0,reservedCents:0,reviewCents:0,reviewReservedCents:0,reviewLotCount:0},tier:{label:"Bronze",ordersInWindow:1,windowDays:90},
+  referral:{code:null,note:"Synthetic note"},terms:{version:"v1",enabled:true,lines:["Synthetic terms"]}};
+ assert.equal(matchesRewardSummary(valid,{ownerId:"customer",authSubject:"subject-A"}),true);
+ assert.equal(matchesRewardSummary(valid,{ownerId:"other"}),false);
+ assert.equal(matchesRewardSummary(valid,{authSubject:"subject-B"}),false);
+ assert.equal(matchesRewardSummary({...valid,balance:{...valid.balance,availableCents:NaN}},{ownerId:"customer"}),false);
+ assert.equal(matchesRewardSummary({...valid,terms:["wrong shape"]},{ownerId:"customer"}),false);
+ assert.equal(matchesRewardSummary({...valid,historyReviewRequired:undefined},{ownerId:"customer"}),false);
+ const res=await rewardsRoute.GET(req("customer"));
+ assert.equal(res.status,200);assert.match(res.headers.get("cache-control")??"",/private.*no-store/);
+ const payload=await res.json();assert.equal(payload.ownerId,"customer");assert.equal(payload.scope,"self");
+});
+
+test("historical posted order credit without provenance is visible but cannot fund another checkout",async()=>{
+ reset();
+ entries.push({id:"legacy-lot",userId:"customer",kind:"ORDER_CASHBACK",status:"POSTED",lotId:null,amountCents:2500,currency:"zar",reference:"cashback:order",bookingId:"order",ruleId:"legacy",createdAt:new Date(),expiresAt:null});
+ const b=await ledger.rewardBalance("customer");
+ assert.equal(b.availableCents,0);
+ assert.equal((b as unknown as {reviewCents:number}).reviewCents,2500);
+ const applied=await ledger.reserveCredit({userId:"customer",bookingId:"other-order",requestedCents:500,orderTotalCents:10000});
+ assert.equal(applied.ok,false);
+ assert.equal(entries.length,1);
+});
+test("historical posted referral from a foreign or unverified order cannot become spendable",async()=>{
+ reset();entries.push({id:"legacy-ref",userId:"customer",kind:"REFERRAL_REFERRER",status:"POSTED",lotId:null,amountCents:2500,currency:"zar",reference:"referral:unknown:referrer",referralId:"unknown",bookingId:"order",ruleId:"legacy",createdAt:new Date(),expiresAt:null});
+ assert.equal((await ledger.rewardBalance("customer")).availableCents,0);
+ assert.equal((await ledger.reserveCredit({userId:"customer",bookingId:"another",requestedCents:500,orderTotalCents:10000})).ok,false);
+});
+
+test("operator credit review is read-only, exact-owner and redacted",async()=>{
+ reset();
+ entries.push({id:"review-lot",userId:"customer",kind:"ORDER_CASHBACK",status:"POSTED",lotId:null,amountCents:1234,currency:"zar",reference:"secret-ref",bookingId:"order",referralId:null,ruleId:"legacy",createdAt:new Date(),expiresAt:null,detail:{privateData:"secret-provider-data"}});
+ const {GET}=await import("../app/api/admin/reward-credit-review/route");
+ const endpoint=(actor:string,owner:string)=>new Request("https://nowww.invalid/api/admin/reward-credit-review?ownerId="+owner,{headers:{"x-nowww-user-id":actor}});
+ assert.ok([401,403].includes((await GET(endpoint("customer","customer"))).status));
+ assert.equal((await GET(endpoint("operator","customer&ownerId=other"))).status,400);
+ const response=await GET(endpoint("operator","customer"));assert.equal(response.status,200);assert.match(response.headers.get("cache-control")??"",/private, no-store/);
+ const data=await response.json();assert.equal(data.readOnly,true);assert.equal(data.ownerId,"customer");
+ assert.equal(data.inventory[0].availableCents,0);assert.equal(data.inventory[0].reviewCents,1234);
+ assert.doesNotMatch(JSON.stringify(data),/secret-ref|secret-provider-data/);assert.equal(entries.length,1);
 });

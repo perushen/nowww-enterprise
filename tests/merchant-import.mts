@@ -156,3 +156,54 @@ test("an aisle outside the shared list is named by line, not invented", () => {
   assert.equal(problems[0].line, 2);
   assert.match(problems[0].reason, /aisle from the list/);
 });
+
+test("malformed money syntax is never silently converted to another price", () => {
+  const invalid = ["1 2.00", "1,2,3", "1,299", "0x20", "2e2", "1\t2", "R 1 23,45", "10.000", "1,234,56"];
+  for (const price of invalid) {
+    const result = planImport(csv("name,price,category", `Milk,"${price}",Grocery`), GROCER);
+    assert.equal(result.products.length, 0, price);
+    assert.equal(result.problems.length, 1, price);
+  }
+});
+
+test("explicit unknown availability never defaults to saleable", () => {
+  for (const value of ["maybe", "off", "flase", "2"]) {
+    const result = planImport(csv("name,price,category,available", `Milk,20.00,Grocery,${value}`), GROCER);
+    assert.equal(result.products.length, 0, value);
+    assert.equal(result.problems.length, 1, value);
+    assert.match(result.problems[0].reason, /availability/i);
+  }
+});
+
+test("duplicate recognized headers are refused rather than selecting the last price", () => {
+  assert.throws(() => planImport(csv("name,price,PRICE,category", "Milk,20,200,Grocery"), GROCER),
+    e => e instanceof ImportError && /duplicate.*price/i.test(e.message));
+});
+
+test("unclosed or misplaced quote syntax is refused with physical line number", () => {
+  for (const text of [
+    'name,price,category\nMilk,20,Grocery\n"Bread,30,Grocery',
+    'name,price,category\n"Milk"x,20,Grocery',
+    'name,price,category\nMil"k,20,Grocery',
+  ]) {
+    assert.throws(() => planImport(text, GROCER), e => e instanceof ImportError && /line [23]/i.test(e.message));
+  }
+});
+
+test("blank lines and embedded quoted newlines preserve the actual error location", () => {
+  const result = planImport('name,price,category,description\r\n\r\nMilk,20,Grocery,"fresh\r\nfull cream"\r\nBread,-10,Grocery,\r\n', GROCER);
+  assert.equal(result.products[0].description, "fresh\r\nfull cream");
+  assert.equal(result.problems[0].line, 5);
+});
+
+test("explicitly formatted whole and decimal prices remain supported", () => {
+  const cases: [string, number][] = [
+    ["20", 20], ["R 20,5", 20.5], ["1 299,00", 1299], ["1 299.50", 1299.5],
+    ["1,299.00", 1299], ["1 299,50", 1299.5], ["R0.50", 0.5],
+  ];
+  for (const [price, expected] of cases) {
+    const result = planImport(csv("name,price,category", `Milk,"${price}",Grocery`), GROCER);
+    assert.deepEqual(result.problems, [], price);
+    assert.equal(result.products[0].price, expected, price);
+  }
+});

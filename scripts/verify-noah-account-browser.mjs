@@ -60,7 +60,7 @@ async function reviewBasket(page) {
   await addBasket(page);
   await page.getByRole("button", { name: "Review order", exact: true }).click();
   await page.getByRole("heading", { name: "Review before checkout", exact: true }).waitFor();
-  const pay = page.getByRole("button", { name: /^Place order and pay/ });
+  const pay = page.getByRole("button", { name: /^Place order ·/ });
   assert.match(await pay.innerText(), /R\s*25[,.]00/, "The pay action names the reviewed amount");
   assert.equal(await pay.isDisabled(), true, "Explicit review consent is required");
   await page.getByRole("checkbox").check();
@@ -109,7 +109,7 @@ try {
       results.push({ test: "Mounted IntentHome clears drafts and ignores a prior account's late geolocation", passed: true });
     } finally { await context.close(); }
   }
-  for (const stage of ["quote", "confirm", "checkout"]) {
+  for (const stage of ["quote", "confirm"]) {
     const { context, page, errors } = await openFixture("basket");
     try {
       const calls = []; let release, started; const requested = new Promise(resolve => started = resolve);
@@ -121,15 +121,14 @@ try {
       await page.route("**/api/agent/confirm", async route => {
         calls.push({ path: "confirm", owner: route.request().headers()["x-nowww-user-id"], body: route.request().postDataJSON() });
         if (stage === "confirm") { started(); await new Promise(resolve => release = resolve); }
-        await json(route, { bookingId: "synthetic-booking", paymentStatus: stage === "confirm" ? "PAID" : "UNPAID" }).catch(() => {});
+        await json(route, { bookingId: "noah_synthetic-quote", paymentStatus: stage === "confirm" ? "PAID" : "UNPAID" }).catch(() => {});
       });
       await page.route("**/api/checkout", async route => {
         calls.push({ path: "checkout", owner: route.request().headers()["x-nowww-user-id"] });
-        if (stage === "checkout") { started(); await new Promise(resolve => release = resolve); }
         await json(route, { url: "https://checkout.stripe.com/synthetic-session", provider: "stripe" }).catch(() => {});
       });
       if (stage === "quote") { await addBasket(page); await page.getByRole("button", { name: "Review order", exact: true }).click(); }
-      else { await reviewBasket(page); await page.getByRole("button", { name: /^Place order and pay/ }).click(); }
+      else { await reviewBasket(page); await page.getByRole("button", { name: /^Place order ·/ }).click(); }
       await requested; await switchAccount(page);
       await page.waitForFunction(() => ![...document.querySelectorAll('h3')].some(el => el.textContent === 'Your basket'));
       release();
@@ -137,11 +136,27 @@ try {
       assert.equal(await page.getByRole("heading", { name: "Review before checkout", exact: true }).count(), 0);
       assert.equal(page.url(), new URL("/__noah-isolation-fixture", base).href, "A late prior-account response cannot navigate");
       assert.ok(calls.every(call => call.owner === "synthetic-a"));
-      assert.equal(calls.length, stage === "quote" ? 1 : stage === "confirm" ? 2 : 3, "No follow-on action can run in the new account");
+      assert.equal(calls.length, stage === "quote" ? 1 : 2, "No follow-on action can run in the new account");
       if (stage !== "quote") assert.deepEqual(calls.find(call => call.path === "confirm").body, { token: quote.token, confirmed: true });
       assert.deepEqual(errors, []);
       results.push({ test: `Account switch clears basket and blocks late ${stage} state/navigation/follow-on writes`, passed: true });
     } finally { await context.close(); }
+  }
+  {
+    const {context,page,errors}=await openFixture("basket");
+    try {
+      let confirms=0,payments=0;
+      await page.route("**/api/agent/quote",route=>json(route,quote));
+      await page.route("**/api/agent/confirm",route=>{confirms++;return json(route,{bookingId:"noah_synthetic-quote",paymentStatus:"UNPAID"});});
+      await page.route("**/api/checkout*",route=>{payments++;return json(route,{error:"No provider opening from basket"},400);});
+      await page.route("**/api/bookings/noah_synthetic-quote?scope=self",route=>json(route,{scope:"self",ownerId:"synthetic-a",authSubject:"synthetic-subject-a",booking:{id:"noah_synthetic-quote",userId:"synthetic-a",type:"GROCERY",status:"PENDING",paymentStatus:"UNPAID",total:25,createdAt:"2026-12-24T00:00:00Z"}}));
+      await page.route("**/track/noah_synthetic-quote",route=>route.fulfill({contentType:"text/html",body:"Verified internal payment review fixture"}));
+      await reviewBasket(page);
+      await page.getByRole("button",{name:/^Place order ·/}).click();
+      await page.waitForURL("**/track/noah_synthetic-quote");
+      assert.equal(confirms,1);assert.equal(payments,0);assert.deepEqual(errors,[]);
+      results.push({test:"Exact confirmation routes to the original internal payment review; no provider opens from basket",passed:true});
+    } finally {await context.close();}
   }
   {
     const { context, page, errors } = await openFixture("basket");
@@ -150,9 +165,9 @@ try {
       await page.route("**/api/agent/quote", route => json(route, quote));
       await page.route("**/api/agent/confirm", route => { confirmations++; return route.abort("internetdisconnected"); });
       await reviewBasket(page);
-      await page.getByRole("button", { name: /^Place order and pay/ }).click();
+      await page.getByRole("button", { name: /^Place order ·/ }).click();
       await page.getByRole("link", { name: "Check your orders", exact: true }).waitFor();
-      assert.equal(await page.getByRole("button", { name: /^Place order and pay/ }).isDisabled(), true);
+      assert.equal(await page.getByRole("button", { name: /^Place order ·/ }).isDisabled(), true);
       assert.equal(await page.getByRole("button", { name: "Clear basket", exact: true }).isDisabled(), true);
       assert.equal(await page.getByRole("heading", { name: "Review before checkout", exact: true }).count(), 1, "Keep the reviewed draft for recovery");
       assert.equal(confirmations, 1);
@@ -184,7 +199,7 @@ try {
       await page.route("**/api/agent/quote", route => json(route, quote));
       await page.route("**/api/agent/confirm", route => { confirmations++; return json(route, { error: "Synthetic quote expired; review current prices again.", code: "confirmation_rejected" }, 409); });
       await reviewBasket(page);
-      await page.getByRole("button", { name: /^Place order and pay/ }).click();
+      await page.getByRole("button", { name: /^Place order ·/ }).click();
       await page.getByText("Synthetic quote expired; review current prices again.", { exact: true }).waitFor();
       assert.equal(await page.getByRole("heading", { name: "Review before checkout", exact: true }).count(), 0);
       assert.equal(await page.getByRole("button", { name: "Review order", exact: true }).isEnabled(), true);
@@ -201,9 +216,9 @@ try {
       await page.route("**/api/agent/quote", route => json(route, quote));
       await page.route("**/api/agent/confirm", route => { confirmations++; return json(route, { error: "Legacy untyped conflict; outcome unverified" }, 409); });
       await reviewBasket(page);
-      await page.getByRole("button", { name: /^Place order and pay/ }).click();
+      await page.getByRole("button", { name: /^Place order ·/ }).click();
       await page.getByRole("link", { name: "Check your orders", exact: true }).waitFor();
-      assert.equal(await page.getByRole("button", { name: /^Place order and pay/ }).isDisabled(), true);
+      assert.equal(await page.getByRole("button", { name: /^Place order ·/ }).isDisabled(), true);
       assert.equal(await page.getByRole("button", { name: "Review order", exact: true }).isDisabled(), true);
       assert.equal(await page.getByRole("heading", { name: "Review before checkout", exact: true }).count(), 1);
       assert.equal(confirmations, 1);
@@ -223,14 +238,14 @@ try {
         return route.abort("internetdisconnected");
       });
       await page.route("**/api/checkout", route => { payments++; return json(route, { error: "No payment should be attempted" }, 400); });
-      await page.route("**/api/bookings/noah_synthetic-quote", route => {
+      await page.route("**/api/bookings/noah_synthetic-quote?scope=self", route => {
         checks++;
         if (checks === 1) return json(route, { error: "Not found yet" }, 404);
         if (checks === 2) return json(route, { booking: { id: "noah_wrong-id", userId: "synthetic-a", status: "PENDING" } });
-        return json(route, { booking: { id: "noah_synthetic-quote", userId: "synthetic-a", status: "PENDING", paymentStatus: "UNPAID" } });
+        return json(route, { scope:"self",ownerId:"synthetic-a",authSubject:"synthetic-subject-a",booking: { id:"noah_synthetic-quote",userId:"synthetic-a",status:"PENDING",paymentStatus:"UNPAID",type:"GROCERY",total:25,createdAt:"2026-12-24T00:00:00Z" } });
       });
       await reviewBasket(page);
-      await page.getByRole("button", { name: /^Place order and pay/ }).click();
+      await page.getByRole("button", { name: /^Place order ·/ }).click();
       await page.getByRole("button", { name: "Check original order", exact: true }).waitFor();
       await page.reload();
       await page.getByRole("button", { name: "Check original order", exact: true }).waitFor();
@@ -273,10 +288,10 @@ try {
       await page.route("**/api/agent/confirm", route => { confirmations++; return json(route, { bookingId: "unexpected-write" }); });
       await reviewBasket(page);
       await page.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function(key, value) { if (key.startsWith("noah-order-recovery:")) throw new DOMException("Synthetic storage failure", "QuotaExceededError"); return set.call(this, key, value); }; });
-      await page.getByRole("button", { name: /^Place order and pay/ }).click();
+      await page.getByRole("button", { name: /^Place order ·/ }).click();
       await page.getByText("Checkout has not started: this browser could not save a recovery reference. Enable browser storage and reload before trying again.", { exact: true }).waitFor();
       assert.equal(confirmations, 0);
-      assert.equal(await page.getByRole("button", { name: /^Place order and pay/ }).isDisabled(), true);
+      assert.equal(await page.getByRole("button", { name: /^Place order ·/ }).isDisabled(), true);
       assert.deepEqual(errors, []);
       results.push({ test: "Unavailable recovery storage fails closed before any confirmation request", passed: true });
     } finally { await context.close(); }
@@ -294,10 +309,10 @@ try {
         return json(route, { error: "Original quote rejected", code: "confirmation_rejected" }, 409);
       });
       await reviewBasket(page);
-      await page.getByRole("button", { name: /^Place order and pay/ }).click();
-      await page.getByText("Check Orders before trying again; the recovery reference could not be cleared.", { exact: true }).waitFor();
+      await page.getByRole("button", { name: /^Place order ·/ }).click();
+      await page.getByText("We couldn’t verify whether the order was created. Check Orders before trying again.", { exact: true }).waitFor();
       assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), { quoteId: "synthetic-replacement-quote" });
-      assert.equal(await page.getByRole("button", { name: /^Place order and pay/ }).isDisabled(), true);
+      assert.equal(await page.getByRole("button", { name: /^Place order ·/ }).isDisabled(), true);
       assert.equal(await page.getByRole("button", { name: "Review order", exact: true }).isDisabled(), true);
       assert.equal(confirmations, 1);
       assert.deepEqual(errors, []);

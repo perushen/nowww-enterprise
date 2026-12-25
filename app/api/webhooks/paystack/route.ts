@@ -30,7 +30,9 @@ const _post = async (request: Request) => {
   // An old test receipt must never be accepted as proof of live delivery.
   const receiptScope = paystackWebhookReceiptScope(paystackMode());
   if (receiptScope) await recordWebhookReceipt(receiptScope, String(event.event));
-  try { await handlePaystackWebhook(event); scheduleWhatsAppPaymentDelivery(); return NextResponse.json({received:true}); }
+  try { const outcome=await handlePaystackWebhook(event);
+    if(outcome&&typeof outcome==="object"&&"reviewRequired" in outcome&&outcome.reviewRequired===true)return NextResponse.json({received:true,reviewRequired:true});
+    if(paystackMode()==="live"&&!(outcome&&typeof outcome==="object"&&"testMode" in outcome&&outcome.testMode===true))scheduleWhatsAppPaymentDelivery(); return NextResponse.json({received:true}); }
   catch (error) {
     // Permanent mismatches are already in the operator review queue.
     if (error instanceof PaymentMismatchError) return NextResponse.json({received:true,reviewRequired:true});

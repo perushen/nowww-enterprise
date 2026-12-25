@@ -1,5 +1,6 @@
+import { knownTestPayment } from "@/lib/test-payment";
 import { prisma } from "@/lib/prisma";
-import type { LedgerAccount, LedgerEntryType } from "@prisma/client";
+import type { LedgerAccount, LedgerEntryType, Prisma } from "@prisma/client";
 import { logError } from "@/lib/observability";
 
 /**
@@ -52,21 +53,26 @@ type EntryInput = {
 };
 
 /** Split a booking into the amounts the ledger needs. */
-export async function resolveBookingMoney(bookingId: string): Promise<BookingMoney | null> {
-  const booking = await prisma.booking.findUnique({
+export async function resolveBookingMoney(bookingId: string, db: Pick<Prisma.TransactionClient,"booking">=prisma, strict=false): Promise<BookingMoney | null> {
+  const booking = await db.booking.findUnique({
     where: { id: bookingId },
     select: {
       id: true, total: true, totalCents: true, currency: true, vendorId: true,
-      creditAppliedCents: true,
+      creditAppliedCents: true,paymentStatus:true,aiAgentLog:true,stripeSessionId:true,
       orderLines: { select: { lineTotalCents: true } },
     },
   });
-  if (!booking) return null;
+  if (!booking||knownTestPayment(booking)) return null;
 
   // totalCents is authoritative; the float is only a fallback for rows written
   // before it existed.
   const totalCents = booking.totalCents ?? Math.round(booking.total * 100);
   const merchandiseCents = booking.orderLines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+  if(strict&&(!Number.isSafeInteger(booking.totalCents)||booking.totalCents!==totalCents||totalCents<=0||
+    booking.total!==totalCents/100||booking.currency!=="zar"||!Number.isSafeInteger(booking.creditAppliedCents)||
+    booking.creditAppliedCents<=0||booking.creditAppliedCents>=totalCents||
+    !Number.isSafeInteger(merchandiseCents)||merchandiseCents<0||merchandiseCents>totalCents||
+    booking.orderLines.some(line=>!Number.isSafeInteger(line.lineTotalCents)||line.lineTotalCents<=0)))return null;
   // Clamped to the order: a credit larger than the order would be a data fault,
   // and the ledger must not silently absorb one.
   const creditCents = Math.max(0, Math.min(booking.creditAppliedCents ?? 0, totalCents));
@@ -108,10 +114,10 @@ export function withDriverEarnings<T extends { total: number; totalCents?: numbe
 }
 
 /** Write entries, ignoring any that were already posted. */
-async function post(bookingId: string, currency: string, entries: EntryInput[]) {
+async function post(bookingId: string, currency: string, entries: EntryInput[],db:Pick<Prisma.TransactionClient,"ledgerEntry">=prisma,strict=false) {
   const usable = entries.filter((e) => e.amountCents !== 0);
   if (!usable.length) return 0;
-  const result = await prisma.ledgerEntry.createMany({
+  const result = await db.ledgerEntry.createMany({
     data: usable.map((e) => ({
       bookingId,
       currency,
@@ -123,7 +129,7 @@ async function post(bookingId: string, currency: string, entries: EntryInput[]) 
       driverId: e.driverId ?? null,
       detail: e.detail ?? null,
     })),
-    skipDuplicates: true,
+    skipDuplicates: !strict,
   });
   return result.count;
 }
@@ -143,7 +149,11 @@ export async function postSettlement(bookingId: string) {
   const money = await resolveBookingMoney(bookingId);
   if (!money || money.totalCents <= 0) return 0;
 
-  return post(money.bookingId, money.currency, [
+  return post(money.bookingId, money.currency, settlementEntries(money));
+}
+
+function settlementEntries(money:BookingMoney):EntryInput[]{
+ return [
     {
       entryType: "CHARGE",
       account: "CUSTOMER",
@@ -173,7 +183,47 @@ export async function postSettlement(bookingId: string) {
       reference: `${money.bookingId}:transport-hold`,
       detail: "Transport fee held until the trip completes",
     },
-  ]);
+  ];
+}
+
+type SettlementDb=Pick<Prisma.TransactionClient,"booking"|"ledgerEntry"|"bookingEvent">;
+const settlementRefs=(id:string)=>["charge","reward-credit","merchandise","transport-hold"].map(s=>`${id}:${s}`);
+
+/** Exact ledger and audit readback for the newly atomic credited lane.
+ * Never repair missing historical movements from a PAID flag. */
+export async function matchesAtomicSettlementLedger(db:SettlementDb,id:string,receipt:{provider:string;reference:string;paymentIntentId:string|null;amountCents:number}){
+ const money=await resolveBookingMoney(id,db,true);
+ if(!money||money.chargedCents!==receipt.amountCents)return false;
+ const expected=settlementEntries(money).filter(e=>e.amountCents!==0);
+ const entries=await db.ledgerEntry.findMany({where:{OR:[{reference:{in:settlementRefs(id)}},{bookingId:id,entryType:{in:["CHARGE","REWARD_CREDIT","MERCHANDISE"]}}]},take:expected.length+1});
+ if(entries.length!==expected.length||entries.reduce((sum,e)=>sum+e.amountCents,0)!==0||
+   !expected.every(e=>entries.some(a=>a.bookingId===id&&a.reference===e.reference&&a.entryType===e.entryType&&a.account===e.account&&
+     a.amountCents===e.amountCents&&a.currency===money.currency&&a.vendorId===(e.vendorId??null)&&a.driverId===(e.driverId??null))))return false;
+ const events=await db.bookingEvent.findMany({where:{bookingId:id,event:"PAYMENT_CONFIRMED"},take:2});
+ if(events.length!==1)return false;
+ const e=events[0],m=e.metadata as Record<string,unknown>|null;
+ return e.actorType==="PROVIDER"&&e.actorId===receipt.reference&&["UNPAID","PENDING","FAILED"].includes(e.previousState??"")&&
+   e.nextState==="PAID"&&m?.version==="atomic-credited-settlement-v1"&&m.provider===receipt.provider&&m.reference===receipt.reference&&
+   m.paymentIntentId===receipt.paymentIntentId&&m.amountCents===money.chargedCents&&m.grossCents===money.totalCents&&
+   m.creditCents===money.creditCents&&m.currency===money.currency;
+}
+
+/** New settlements require absence of conflicting prior postings. Strict
+ * insert plus exact readback are performed inside the caller's transaction. */
+export async function canPostAtomicSettlement(db:SettlementDb,id:string){
+ const money=await resolveBookingMoney(id,db,true);
+ return !!money&&!await db.ledgerEntry.findFirst({where:{OR:[{bookingId:id},{reference:{in:settlementRefs(id)}}]},select:{id:true}})&&
+   !await db.bookingEvent.findFirst({where:{bookingId:id,event:"PAYMENT_CONFIRMED"},select:{id:true}});
+}
+export async function postAtomicCreditedSettlement(db:SettlementDb,id:string,previousState:string,receipt:{provider:string;reference:string;paymentIntentId:string|null;amountCents:number}){
+ const money=await resolveBookingMoney(id,db,true);
+ if(!money||money.chargedCents!==receipt.amountCents)throw new Error("Settlement ledger amount mismatch");
+ const entries=settlementEntries(money).filter(e=>e.amountCents!==0);
+ if(await post(id,money.currency,entries,db,true)!==entries.length)throw new Error("Incomplete settlement ledger");
+ await db.bookingEvent.create({data:{bookingId:id,event:"PAYMENT_CONFIRMED",actorType:"PROVIDER",actorId:receipt.reference,
+   previousState,nextState:"PAID",metadata:{version:"atomic-credited-settlement-v1",provider:receipt.provider,reference:receipt.reference,
+     paymentIntentId:receipt.paymentIntentId,amountCents:money.chargedCents,grossCents:money.totalCents,creditCents:money.creditCents,currency:money.currency}}});
+ if(!await matchesAtomicSettlementLedger(db,id,receipt))throw new Error("Settlement ledger readback failed");
 }
 
 /**
@@ -226,6 +276,8 @@ export async function postCompletion(bookingId: string, driverId?: string | null
  * refund is a policy decision no one has made.
  */
 export async function postFullRefundReversal(bookingId: string, detail?: string) {
+  const booking=await prisma.booking.findUnique({where:{id:bookingId},select:{paymentStatus:true,aiAgentLog:true,stripeSessionId:true}});
+  if(booking&&knownTestPayment(booking))return 0;
   /**
    * Rewards follow the money, and they follow it from here.
    *

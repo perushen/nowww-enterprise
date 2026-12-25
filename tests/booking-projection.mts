@@ -90,6 +90,7 @@ Object.assign(globalThis, {
       findUnique: async ({ where }: { where: Row }) =>
         [customer, driverUser].find((u) => u.id === where.id) ?? null,
     },
+    paymentEvent:{findMany:async()=>[]},
     booking: {
       findUnique: async ({ where, include, select }: { where: Row; include?: Row; select?: Row }) => {
         if (where.id !== bookingRow.id) return null;

@@ -1,4 +1,5 @@
 "use client";
+import {isDirectOrderJson,matchesCustomerOrders} from "@/lib/customer-order-status";
 import { NoahCustomerProfile } from "./noah-customer-profile";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { NoahWelcomePortrait } from "./noah-welcome-portrait";
@@ -64,10 +65,11 @@ export function AgentOrder() {
     if (!userId) return;
     let active = true;
     const controller = new AbortController();
-    void apiFetch("/api/bookings?take=10", { cache: "no-store", signal: controller.signal })
-      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+    const path = "/api/bookings?take=10";
+    void apiFetch(path, { cache: "no-store", redirect:"error", signal: controller.signal })
+      .then((res) => res.json().then((data) => ({ ok:isDirectOrderJson(res,new URL(path,window.location.origin).href),data })))
       .then(({ ok, data }) => {
-        if (active && userId === useSession.getState().userId && ok && data.scope === "self" && Array.isArray(data.bookings)) setWelcomeBack(returningGreeting(data.bookings));
+        if (active && userId === useSession.getState().userId && ok && data.scope === "self" && matchesCustomerOrders(data,userId)) setWelcomeBack(returningGreeting(data.bookings));
       })
       .catch(() => { /* the time-of-day greeting still stands */ });
     return () => { active = false; controller.abort(); };

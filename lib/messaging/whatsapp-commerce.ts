@@ -1,3 +1,4 @@
+import { isTestPaymentStatus,TEST_PAYMENT_MESSAGE,TEST_REFUND_MESSAGE } from "@/lib/test-payment";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { commerceType, commerceSelection, prepareQuote, signQuote, verifyQuote, confirmQuote, CommerceError, type CommerceQuote } from "@/lib/agent-commerce";
@@ -54,6 +55,7 @@ export async function whatsappCommerceTurn(input: { message: InboundMessage; thr
     if (checkout?.bookingId && (text.match(/^(pay|payment status|paid)$/i) || yes.test(text))) {
       const booking = await deps.booking(checkout.bookingId);
       if (!booking || booking.userId !== userId) return reply("This order is unavailable for your linked account.");
+      if(isTestPaymentStatus(booking.paymentStatus)){await save(undefined);return reply(booking.paymentStatus==="TEST_REFUNDED"?TEST_REFUND_MESSAGE:TEST_PAYMENT_MESSAGE);}
       if (booking.status === "CANCELLED" || booking.paymentStatus === "REFUNDED") return reply(`This order is closed. Check ${site}/orders.`);
       if (booking.paymentStatus === "PAID") {
         await deps.activate(booking.id);

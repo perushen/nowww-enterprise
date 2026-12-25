@@ -10,7 +10,8 @@ let paymentCalls = 0;
 let failPayment = false;
 let configured = true;
 const bookings = new Map<string, { id: string; userId: string; status: string; paymentStatus: string; vendorId?: string } & Record<string, unknown>>();
-const lines = new Map<string, { id: string }>();
+const lines = new Map<string, { id: string; bookingId: string }>();
+const events = new Map<string, { id: string }>();
 let lastDestination: unknown;
 const product = () => ({ id: "bread", name: "Bread", price, priceConfirmed: true, available: true, category: "grocery", vendorId: "market", vendor: { id: "market", businessName: "Verified Market", approvalStatus: "APPROVED", services: ["GROCERY"], proposalOnly: false } });
 const db = {
@@ -18,17 +19,29 @@ const db = {
   product: { findMany: async () => [product()] },
   booking: {
     findUnique: async ({ where }: { where: { id: string } }) => bookings.get(where.id) ?? null,
-    upsert: async ({ where, create }: { where: { id: string }; create: { id: string; userId: string } & Record<string, unknown> }) => { if (!bookings.has(where.id)) bookings.set(where.id, { ...create, paymentStatus: "UNPAID", status: "PENDING" }); return bookings.get(where.id); },
+    create: async ({ data }: { data: { id: string; userId: string } & Record<string, unknown> }) => { if (bookings.has(data.id)) throw { code: "P2002" }; const row = { ...structuredClone(data), paymentStatus: "UNPAID", status: "PENDING" }; bookings.set(data.id, row); return structuredClone(row); },
   },
-  orderLine: { createMany: async ({ data }: { data: Array<{ id: string }> }) => { for (const line of data) lines.set(line.id, line); return { count: data.length }; } },
-  bookingEvent: { create: async () => null },
-  $transaction: async (callback: (tx: unknown) => Promise<unknown>) => callback(db),
+  orderLine: {
+    findMany: async ({ where }: { where: { bookingId: string } }) => [...lines.values()].filter(line => line.bookingId === where.bookingId).map(line => structuredClone(line)),
+    createMany: async ({ data }: { data: Array<{ id: string; bookingId: string }> }) => { for (const line of data) { if (lines.has(line.id)) throw { code: "P2002" }; lines.set(line.id, structuredClone(line)); } return { count: data.length }; },
+  },
+  bookingEvent: { create: async ({ data }: { data: { id: string } }) => { if (events.has(data.id)) throw { code: "P2002" }; events.set(data.id, structuredClone(data)); return data; } },
+  $transaction: async (callback: (tx: unknown) => Promise<unknown>) => {
+    const snapshots = [structuredClone(bookings), structuredClone(lines), structuredClone(events)] as const;
+    try { return await callback(db); }
+    catch (err) {
+      bookings.clear(); for (const [key, value] of snapshots[0]) bookings.set(key, value);
+      lines.clear(); for (const [key, value] of snapshots[1]) lines.set(key, value);
+      events.clear(); for (const [key, value] of snapshots[2]) events.set(key, value);
+      throw err;
+    }
+  },
 };
 Object.assign(globalThis, { prisma: db });
 const { whatsappCommerceTurn } = await import("../lib/messaging/whatsapp-commerce");
 const { prepareQuote } = await import("../lib/agent-commerce");
 function reset() {
-  bookings.clear(); lines.clear(); price = 20; paymentCalls = 0; failPayment = false; configured = true; lastDestination = undefined;
+  bookings.clear(); lines.clear(); events.clear(); price = 20; paymentCalls = 0; failPayment = false; configured = true; lastDestination = undefined;
   thread = { phone: "27820000000", userId: "customer", linkedAt: new Date(), flowAt: new Date(), flow: { kind: "noah", reviews: [{ hash: "review", expiresAt: Date.now() + 1800000, items: [{ productId: "bread", quantity: 0 }] }] } };
 }
 const deps = {
@@ -62,8 +75,8 @@ test("collection quotes actual catalogue prices; only fresh explicit confirmatio
   assert.equal(bookings.size, 0);
   const quote = await turn("COLLECTION"); assert.match(quote.text!, /Total: R\s*40/); assert.match(quote.text!, /CONFIRM ORDER/);
   assert.equal(bookings.size, 0);
-  const pay = await turn("CONFIRM ORDER"); assert.match(pay.text!, /TEST CHECKOUT/); assert.equal(bookings.size, 1); assert.equal(lines.size, 1);
-  await turn("CONFIRM ORDER"); await turn("PAY"); assert.equal(bookings.size, 1); assert.equal(lines.size, 1);
+  const pay = await turn("CONFIRM ORDER"); assert.match(pay.text!, /TEST CHECKOUT/); assert.equal(bookings.size, 1); assert.equal(lines.size, 1); assert.equal(events.size, 1);
+  await turn("CONFIRM ORDER"); await turn("PAY"); assert.equal(bookings.size, 1); assert.equal(lines.size, 1); assert.equal(events.size, 1);
 });
 test("a changed price, expired quote or rebound account cannot cross confirmation", async () => {
   for (const change of ["price", "expired", "account"]) {

@@ -21,7 +21,7 @@ test("each place a customer first meets the word explains it", async () => {
   }
 });
 
-test("the basket's pay button names the amount it is about to charge", async () => {
+test("the basket confirms the quoted amount; the actual pay button names the reviewed payable amount", async () => {
   // Directive §12: "Pay R___", not "Confirm & continue". Measured in Chromium
   // with a local store: the review showed "Total R 18.50" and the button now
   // reads "Place order and pay R 18.50". Credit is applied only by the
@@ -29,7 +29,10 @@ test("the basket's pay button names the amount it is about to charge", async () 
   // charge at this step.
   const { readFileSync } = await import("node:fs");
   const basket = readFileSync(new URL("../components/agent/commerce-basket.tsx", import.meta.url), "utf8");
-  assert.match(basket, /`Place order and pay \$\{money\(review\.quote\.totalCents\)\}`/);
+  assert.match(basket, /`Place order · \$\{money\(review\.quote\.totalCents\)\}`/);
+  const checkout=readFileSync(new URL("../components/pay/checkout-button.tsx",import.meta.url),"utf8");
+  assert.match(checkout,/Review payment · R /);
+  assert.match(checkout,/sameReviewedCheckout\(/);
   assert.doesNotMatch(basket, /Confirm & continue to payment/);
   // Still gated on the explicit "I have reviewed" tick.
   const payButton = basket.match(/<button[^>]*disabled=\{([^}]+)\} onClick=\{\(\)=>void checkout\(\)\}/);

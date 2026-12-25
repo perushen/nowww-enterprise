@@ -1,3 +1,4 @@
+import { isTestPaymentStatus } from "@/lib/test-payment";
 import { NextResponse } from "next/server";
 import { notifyOperators } from "@/lib/notifications";
 import { getErrorMessage } from "@/lib/api";
@@ -37,7 +38,7 @@ export async function GET(req: Request) {
 
   // Tenant ownership is the boundary. An existing order must remain visible
   // even if the merchant later changes services or it takes over a week to resolve.
-  const weekWhere = { vendorId: vendor.id, createdAt: { gte: new Date(Date.now() - 7 * 86400000) } };
+  const weekWhere = { vendorId: vendor.id,paymentStatus:{notIn:["TEST_PAID","TEST_REFUNDED"] as ("TEST_PAID"|"TEST_REFUNDED")[]}, createdAt: { gte: new Date(Date.now() - 7 * 86400000) } };
   const select = {
     id: true, type: true, status: true, total: true, paymentStatus: true,
     // No drop-off: where the customer lives is the General's to know, not the
@@ -47,7 +48,7 @@ export async function GET(req: Request) {
   } as const;
   const [activeDemand, recent, weekDemand, paid] = await Promise.all([
     prisma.booking.findMany({
-      where: { vendorId: vendor.id, status: { notIn: ["COMPLETED", "CANCELLED"] } },
+      where: { vendorId: vendor.id, status: { notIn: ["COMPLETED", "CANCELLED"] },paymentStatus:{notIn:["TEST_PAID","TEST_REFUNDED"]} },
       orderBy: { createdAt: "asc" }, take: 100, select,
     }),
     prisma.booking.findMany({ where: weekWhere, orderBy: { createdAt: "desc" }, take: 30, select }),
@@ -55,6 +56,7 @@ export async function GET(req: Request) {
     prisma.booking.aggregate({ where: { ...weekWhere, paymentStatus: "PAID" }, _sum: { total: true } }),
   ]);
   const recentDemand = [...new Map([...activeDemand, ...recent].map(order => [order.id, order])).values()]
+    .filter(order=>!isTestPaymentStatus(order.paymentStatus))
     .map(({ aiAgentLog, pickupCode, pickupVerified, ...order }) => {
       const log = aiAgentLog && typeof aiAgentLog === "object" && !Array.isArray(aiAgentLog) ? (aiAgentLog as { fulfillment?: unknown; items?: unknown }) : {};
       const items = Array.isArray(log.items)

@@ -4,13 +4,13 @@ import test from "node:test";
 /** Where a customer's order stands, and the home page line that shows it. */
 const { customerOrderLine, isOpenOrder } = await import("../lib/customer-order-status");
 
-const order = (over: Record<string, string>) => ({ id: "b1", type: "GROCERY", status: "PENDING", paymentStatus: "PAID", ...over });
+const order = (over: Record<string, string | boolean>) => ({ id: "b1", type: "GROCERY", status: "PENDING", paymentStatus: "PAID", ...over });
 
 test("each state says exactly what is true, never 'Done'", () => {
   assert.equal(customerOrderLine(order({ paymentStatus: "UNPAID" })), "Payment is waiting.");
   assert.equal(customerOrderLine(order({})), "Paid. Waiting for the store to accept.");
   assert.equal(customerOrderLine(order({ merchantStatus: "PREPARING" })), "The store is preparing your order.");
-  assert.equal(customerOrderLine(order({ merchantStatus: "READY", fulfillment: "collection" })), "Your order is ready to collect.");
+  assert.equal(customerOrderLine(order({ merchantStatus: "READY", fulfillment: "collection" })), "Paid. Waiting for the store to confirm readiness.");
   assert.equal(customerOrderLine(order({ merchantStatus: "READY", fulfillment: "delivery" })), "Your order is ready. Finding an Admiral to bring it.");
   assert.equal(customerOrderLine(order({ status: "ASSIGNED" })), "An Admiral is on the way to collect your order.");
   assert.equal(customerOrderLine(order({ status: "IN_PROGRESS" })), "Your order is on its way.");
@@ -27,11 +27,11 @@ test("a collection order describes the store, never an Admiral", () => {
   // The store's acknowledgement moves a collection order to IN_PROGRESS while
   // preparing and ARRIVED once ready. Read as a delivery, that told a customer
   // standing at home that a General was outside.
-  const collection = (over: Record<string, string>) => order({ fulfillment: "collection", ...over });
+  const collection = (over: Record<string, string | boolean>) => order({ fulfillment: "collection", ...over });
   assert.equal(customerOrderLine(collection({ status: "IN_PROGRESS", merchantStatus: "PREPARING" })), "The store is preparing your order.");
-  assert.equal(customerOrderLine(collection({ status: "ARRIVED", merchantStatus: "READY" })), "Your order is ready to collect.");
-  assert.equal(customerOrderLine(collection({ merchantStatus: "READY" })), "Your order is ready to collect.");
-  assert.equal(customerOrderLine(collection({})), "Paid. Waiting for the store to accept.");
+  assert.equal(customerOrderLine(collection({ status: "ARRIVED", merchantStatus: "READY", paymentReview:"CLEAR",canConfirmCollection: true })), "Your order is ready to collect.");
+  assert.equal(customerOrderLine(collection({ merchantStatus: "READY" })), "Paid. Waiting for the store to confirm readiness.");
+  assert.equal(customerOrderLine(collection({})), "Paid. Waiting for the store to confirm readiness.");
   assert.equal(customerOrderLine(collection({ status: "IN_PROGRESS", paymentStatus: "UNPAID" })), "Payment is waiting.");
   for (const s of ["PENDING", "IN_PROGRESS", "ARRIVED"]) {
     assert.doesNotMatch(customerOrderLine(collection({ status: s })), /Admiral/);
@@ -55,4 +55,22 @@ test("the home line shows only the customer's own orders, and never the handover
   assert.doesNotMatch(card, /otp|handoverCode|pickupCode/i, "the home line reads a handover code");
   const home = readFileSync(new URL("../components/home/intent-home.tsx", import.meta.url), "utf8");
   assert.ok(home.indexOf("<ActiveOrder />") < home.indexOf('aria-label="Plan with Noah"'), "the active order is no longer above the composer");
+});
+
+test("a closed order with payment or refund review remains actionable through support, not checkout",async()=>{
+ const {canReviewCustomerPayment,paymentReviewHeld,isOpenOrder,customerOrderLine}=await import("../lib/customer-order-status");
+ for(const state of ["HELD","REFUND_REVIEW"] as const){const order={id:"hold",type:"GROCERY",status:"CANCELLED",paymentStatus:"PAID",paymentReview:state};assert.equal(isOpenOrder(order),true);assert.equal(paymentReviewHeld(order),true);assert.equal(canReviewCustomerPayment(order),false);assert.match(customerOrderLine(order),/Do not pay again/);}
+});
+
+test("test receipt is history, never paid, collectable, payable or action-clear",async()=>{
+ const {canConfirmCollection,canReviewCustomerPayment,paymentReviewClear,matchesCustomerOrders}=await import("../lib/customer-order-status");
+ for(const paymentStatus of ["TEST_PAID","TEST_REFUNDED"]){
+  const row={...order({paymentStatus, status:"ARRIVED",merchantStatus:"READY",fulfillment:"collection",canConfirmCollection:true}),paymentReview:"CLEAR" as const};
+  assert.equal(isOpenOrder(row),false);
+  assert.equal(canConfirmCollection(row),false);
+  assert.equal(canReviewCustomerPayment(row),false);
+  assert.equal(paymentReviewClear(row),false);
+  assert.match(customerOrderLine(row),/No real money/);
+  assert.equal(matchesCustomerOrders({scope:"self",ownerId:"owner",bookings:[{...row,userId:"owner",total:12,createdAt:"2026-12-24T00:00:00Z"}]},"owner"),true);
+ }
 });

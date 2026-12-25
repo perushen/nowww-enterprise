@@ -1,3 +1,4 @@
+import {syntheticReservedRewardRows} from "./support/synthetic-reward-reservation";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -16,7 +17,7 @@ import test from "node:test";
  */
 Object.assign(process.env, {
   NODE_ENV: "test", ENTERPRISE_DEMO: "true", PAYMENT_PROVIDER: "paystack",
-  PAYSTACK_SECRET_KEY: "sk_test_isolated", PAYSTACK_LIVE_ENABLED: "false", NEXT_PUBLIC_APP_URL: "https://nowww.co.za",
+  PAYSTACK_SECRET_KEY: "sk_live_isolated", PAYSTACK_LIVE_ENABLED: "true", NEXT_PUBLIC_APP_URL: "https://nowww.co.za",
 });
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -48,9 +49,11 @@ function matches(row: Row, where: Row): boolean {
 }
 
 const db: Row = {
+  rewardEntry:{findMany:async({where}:{where:Row})=>syntheticReservedRewardRows(where,String(booking.userId),String(booking.id),5000)},
   booking: {
-    findUnique: async () => {
+    findUnique: async (args?:{select?:Row}) => {
       const copy = structuredClone(booking);
+      if(args?.select?.paymentEvents)Object.assign(copy,{paymentEvents:structuredClone(paymentEvents),paystackAttempt:structuredClone(attempt)});
       const hook = afterFirstRead;
       afterFirstRead = null;
       hook?.();
@@ -78,6 +81,7 @@ const db: Row = {
     },
   },
   paymentEvent: {
+    findFirst:async({where}:{where:Row})=>paymentEvents.find(e=>matches(e,where))??null,
     upsert: async ({ where, create, update }: { where: Row; create: Row; update: Row }) => {
       const old = paymentEvents.find((e) => e.providerEventId === where.providerEventId);
       if (old) Object.assign(old, update); else paymentEvents.push({ ...create });
@@ -97,13 +101,14 @@ Object.assign(globalThis, { prisma: db });
 
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = new URL(String(input));
+  assert.equal(url.origin,"https://api.paystack.co");
   const path = url.pathname + url.search;
   const body = init?.body ? JSON.parse(String(init.body)) : undefined;
   calls.push({ path, body });
   let data: unknown;
   if (path === "/transaction/initialize") data = { authorization_url: "https://checkout.paystack.com/isolated", reference: body.reference };
   else if (path.startsWith("/transaction/verify/")) data = transaction;
-  else if (path === "/refund") data = { id: 456, transaction: 123, status: "processed", amount: body.amount, currency: "ZAR", domain: "test" };
+  else if (path === "/refund") data = { id: 456, transaction: 123, status: "processed", amount: body.amount, currency: "ZAR", domain: "live" };
   else if (path.startsWith("/refund?")) data = [];
   else throw new Error(`Unexpected provider request ${path}`);
   return new Response(JSON.stringify({ status: true, data }), { status: 200, headers: { "content-type": "application/json" } });
@@ -124,8 +129,8 @@ function reset() {
   events = [];
   afterFirstRead = null;
   transaction = {
-    id: 123, reference: payments.paystackReference("booking", "test"), status: "success", amount: 20_000,
-    currency: "ZAR", domain: "test", metadata: { bookingId: "booking", userId: "customer" },
+    id: 123, reference: payments.paystackReference("booking", "live"), status: "success", amount: 20_000,
+    currency: "ZAR", domain: "live", metadata: { bookingId: "booking", userId: "customer" },
   };
 }
 

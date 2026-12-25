@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Banknote, FileText, Loader2, RefreshCw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ type Balance = {
   readyCents: number;
   paidCents: number;
   currency: string;
+  reviewAllocationCents?:number;reviewBookingCount?:number;sandboxAllocationCents?:number;requiresReconciliation:boolean;
 };
 
 type Account = {
@@ -299,7 +301,7 @@ function PartyCard({
 
   const { balance } = party;
   const cents = Math.round(Number(amount.replace(/[^\d.]/g, "")) * 100);
-  const payable = Number.isFinite(cents) && cents > 0 && cents <= balance.readyCents;
+  const payable = balance.requiresReconciliation===false&&Number.isFinite(cents) && cents > 0 && cents <= balance.readyCents;
 
   async function pay(rail: "MANUAL" | "TRANSFER") {
     setBusy(key + rail);
@@ -433,6 +435,8 @@ function PartyCard({
         <dd className="text-right">{rands(balance.paidCents)}</dd>
       </dl>
 
+      {balance.requiresReconciliation&&<div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-sm"><p className="font-semibold text-warning">Payout held for reconciliation</p><p>{balance.reviewBookingCount??0} recorded booking(s) need payment evidence. Observed unresolved allocation: {rands(balance.reviewAllocationCents??0)}. This is not cleared money.</p><Link className="underline" href="/admin/payment-provenance">Review payment provenance</Link></div>}
+      {!!balance.sandboxAllocationCents&&<p className="mt-2 text-xs text-muted">Observed test allocation {rands(balance.sandboxAllocationCents)}; excluded from payable funds.</p>}
       {balance.inFlightCents > 0 && (
         <p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

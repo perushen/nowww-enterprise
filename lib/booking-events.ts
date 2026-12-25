@@ -21,6 +21,7 @@ import { logError } from "@/lib/observability";
   | "QUOTED"
   | "PAYMENT_INITIATED"
   | "PAYMENT_CONFIRMED"
+  | "TEST_PAYMENT_CONFIRMED"
   | "PAYMENT_FAILED"
   | "MERCHANT_PREPARING"
   | "MERCHANT_READY"
@@ -67,10 +68,12 @@ import { logError } from "@/lib/observability";
 /**
  * Record what happened.
  *
- * A failure to write history must never undo the thing that actually happened,
+ * For existing lifecycle transitions, a failure to write history must never undo the thing that actually happened,
  * so this logs and continues. Reconciliation reports bookings that reached a
  * paid or completed state with no events, which is how a silent audit failure
- * becomes visible rather than invisible.
+ * becomes visible rather than invisible. New reviewed bookings instead create
+ * their CREATED event in the same transaction as the original booking and
+ * immutable snapshot; that transaction must roll back if creation history fails.
  */
 export async function recordBookingEvent(input: BookingEventInput) {
   try {

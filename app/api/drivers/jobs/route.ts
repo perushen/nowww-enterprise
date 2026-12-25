@@ -1,3 +1,5 @@
+import { operationalPaymentGuard } from "@/lib/payment-provenance-server";
+import { knownTestPayment } from "@/lib/test-payment";
 import { prisma } from "@/lib/prisma";
 import { assignedJobForDriver, openJobForDriver } from "@/lib/driver-view";
 import { resolveIdentity,requireRole } from "@/lib/auth/identity";
@@ -25,14 +27,15 @@ export async function GET(req:Request){
  // so it carries no way to contact the customer. The number is added by the
  // assignment, in /api/drivers/me, once this General is the one delivering it.
  const jobs=await prisma.booking.findMany({where:{driverId:null,status:"PENDING",paymentStatus:"PAID",dispatchReady:true,fulfillment:"delivery"},orderBy:{createdAt:"asc"},take:100,include:{orderLines:{select:{lineTotalCents:true}},vendor:{select:{businessName:true}}}});
- const visible=jobs.filter(b=>validPlace(b.pickup)&&haversineKm(b.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})<=config.dispatchMaxRadiusKm&&(b.type!=="RIDE"||(b.aiAgentLog as {productId?:string})?.productId===driver.rideProduct));
+ const visible=jobs.filter(b=>!knownTestPayment(b)&&validPlace(b.pickup)&&haversineKm(b.pickup,{lat:driver.currentLat!,lng:driver.currentLng!})<=config.dispatchMaxRadiusKm&&(b.type!=="RIDE"||(b.aiAgentLog as {productId?:string})?.productId===driver.rideProduct));
  // A job with a live wave is only claimable by the drivers holding an offer, so
  // the feed says which ones are actually this driver's to take, and until when.
- const withOffers=await Promise.all(visible.map(async b=>{
+ const withOffers=(await Promise.all(visible.map(async b=>{
+  if(!await operationalPaymentGuard(b))return null;
   const live=await liveOffers(b.id);
   const mine=live.find(o=>o.driverId===driver.id);
   return {...openJobForDriver(b),offer:mine?{expiresAt:mine.expiresAt,wave:mine.wave}:null,claimable:!live.length||Boolean(mine)};
- }));
+ }))).filter((job)=>job!==null);
  return jsonOk({jobs:withOffers,offerTtlSeconds:config.offerTtlSeconds});
 }
 export async function POST(req:Request){
@@ -47,8 +50,10 @@ export async function POST(req:Request){
  try{
   const driver=await prisma.driver.findUnique({where:{userId:actor.userId},include:{user:{select:{name:true}}}});
   const booking=await prisma.booking.findUnique({where:{id:body.bookingId}});
-  if(!driver||!booking||booking.fulfillment!=="delivery")return jsonError("Job not found",404);
+  if(!driver||!booking||knownTestPayment(booking)||booking.fulfillment!=="delivery")return jsonError("Job not found",404);
   const action=body.action;
+  const paymentGuard=await operationalPaymentGuard(booking);
+  if(!paymentGuard)return jsonError("Payment evidence needs reconciliation. Do not accept or fulfil this job.",409);
   if(action==="decline"){
     const declined=await rejectOffer(booking.id,driver.id);
     return declined?jsonOk({ok:true}):jsonError("You have no live offer for this job",409);
@@ -62,7 +67,7 @@ export async function POST(req:Request){
     const updated=await prisma.$transaction(async tx=>{
       const locked=await tx.driver.updateMany({where:{id:driver.id,approvalStatus:"APPROVED",status:"ONLINE",locationUpdatedAt:driver.locationUpdatedAt,currentLat:driver.currentLat,currentLng:driver.currentLng,locationAccuracy:driver.locationAccuracy,rideProduct:driver.rideProduct,bookings:{none:{status:{in:["ASSIGNED","IN_PROGRESS","ARRIVED"]}}}},data:{status:"BUSY"}});
       if(!locked.count)throw new Error("You already have an active job, or are offline");
-      const claimed=await tx.booking.updateMany({where:{id:booking.id,status:"PENDING",paymentStatus:"PAID",driverId:null,dispatchReady:true,fulfillment:"delivery"},data:{status:"ASSIGNED",driverId:driver.id,lifecycleUpdatedAt:new Date()}});
+      const claimed=await tx.booking.updateMany({where:{...paymentGuard,id:booking.id,status:"PENDING",paymentStatus:"PAID",driverId:null,dispatchReady:true,fulfillment:"delivery"},data:{status:"ASSIGNED",driverId:driver.id,lifecycleUpdatedAt:new Date()}});
       if(!claimed.count)throw new Error("Another Admiral accepted this job, or it is no longer available");
       // Recheck under the booking row lock: a sweep may have opened a wave
       // after the initial eligibility check. Roll back if its offer excludes us.
@@ -83,7 +88,7 @@ export async function POST(req:Request){
   if(action==="cancel"){
     if(booking.status!=="ASSIGNED")return jsonError("Contact support for a trip already in progress",409);
     await prisma.$transaction(async tx=>{
-      const changed=await tx.booking.updateMany({where:{id:booking.id,status:"ASSIGNED",driverId:driver.id},data:{status:"PENDING",driverId:null,lifecycleUpdatedAt:new Date(),dispatchOpenedAt:new Date()}});
+      const changed=await tx.booking.updateMany({where:{...paymentGuard,id:booking.id,status:"ASSIGNED",driverId:driver.id},data:{status:"PENDING",driverId:null,lifecycleUpdatedAt:new Date(),dispatchOpenedAt:new Date()}});
       if(!changed.count)throw new Error("Job status changed");
       await tx.driver.update({where:{id:driver.id},data:{status:"ONLINE"}});
     });
@@ -107,14 +112,14 @@ export async function POST(req:Request){
     if(booking.otpAttempts>=5)return jsonError("Too many code attempts. Ask the customer or merchant for a new code.",429);
     const expectedCode=action==="start"&&booking.type!=="RIDE"?booking.pickupCode:booking.otpCode;
     if(!otpMatches(expectedCode,String(body.otp||""))){
-      await prisma.booking.updateMany({where:{id:booking.id,driverId:driver.id,status:expected,otpAttempts:{lt:5}},data:{otpAttempts:{increment:1}}});
+      await prisma.booking.updateMany({where:{...paymentGuard,id:booking.id,driverId:driver.id,status:expected,otpAttempts:{lt:5}},data:{otpAttempts:{increment:1}}});
       await recordBookingEvent({bookingId:booking.id,event:"HANDOVER_CODE_REJECTED",actorType:"DRIVER",actorId:driver.id,previousState:booking.status,nextState:booking.status,metadata:{stage:action,attempts:booking.otpAttempts+1}});
       return jsonError("Incorrect handover code",400);
     }
   }
   const status=action==="start"?"IN_PROGRESS":action==="arrive"?"ARRIVED":"COMPLETED";
   const updated=await prisma.$transaction(async tx=>{
-    const result=await tx.booking.updateMany({where:{id:booking.id,driverId:driver.id,status:expected,paymentStatus:"PAID",...(requiresCode?{otpAttempts:{lt:5},...(action==="start"&&booking.type!=="RIDE"?{pickupCode:booking.pickupCode}:{otpCode:booking.otpCode})}:{})},data:{status,lifecycleUpdatedAt:new Date(),...(action==="start"?{pickupVerified:true,otpAttempts:0,...(booking.type==="RIDE"?{otpVerified:true}:{})}:{}),...(action==="complete"?{otpVerified:true}:{})}});
+    const result=await tx.booking.updateMany({where:{...paymentGuard,id:booking.id,driverId:driver.id,status:expected,paymentStatus:"PAID",...(requiresCode?{otpAttempts:{lt:5},...(action==="start"&&booking.type!=="RIDE"?{pickupCode:booking.pickupCode}:{otpCode:booking.otpCode})}:{})},data:{status,lifecycleUpdatedAt:new Date(),...(action==="start"?{pickupVerified:true,otpAttempts:0,...(booking.type==="RIDE"?{otpVerified:true}:{})}:{}),...(action==="complete"?{otpVerified:true}:{})}});
     if(!result.count)throw new Error("Job status changed. Refresh before continuing.");
     if(action==="complete")await tx.driver.update({where:{id:driver.id},data:{status:"ONLINE"}});
     return tx.booking.findUniqueOrThrow({where:{id:booking.id},include:{user:{select:{name:true,phone:true}},orderLines:{select:{lineTotalCents:true}},vendor:{select:{businessName:true}}}});

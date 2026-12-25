@@ -50,7 +50,7 @@ const _post = async (req: Request) => {
     // The event is recorded before it is acted on, so a replay is visible and a
     // failed handler is recoverable rather than lost.
     const result = await receiveStripeEvent(event);
-    scheduleWhatsAppPaymentDelivery();
+    if(event.livemode===true&&(event.data.object as {livemode?:unknown}).livemode===true&&result.status!=="NEEDS_REVIEW")scheduleWhatsAppPaymentDelivery();
     console.info("[stripe.webhook]", event.type, event.id, result.status);
     return NextResponse.json({ received: true, ...result });
   } catch (err) {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { syntheticLivePayment } from "./support/verified-live-payment";
 
 /**
  * Two payouts for the same party at the same instant, without a database.
@@ -19,7 +20,8 @@ Object.assign(process.env, {
   ENTERPRISE_DEMO: "true",
   ADMIN_REQUIRE_AUTH: "true",
   PAYMENT_PROVIDER: "paystack",
-  PAYSTACK_SECRET_KEY: "sk_test_conc_payout_lock",
+  PAYSTACK_SECRET_KEY: "sk_live_conc_payout_lock",
+  PAYSTACK_LIVE_ENABLED: "true",
   PAYSTACK_TRANSFERS_ENABLED: "true",
 });
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -43,8 +45,8 @@ function reset() {
   recipients = [];
   // R200 delivered and owed to the merchant; R200 owed to a General.
   ledger = [
-    { account: "MERCHANT", vendorId: "ven1", amountCents: -20_000, currency: "zar", booking: { status: "COMPLETED" } },
-    { account: "DRIVER", driverId: "drv1", amountCents: -20_000, currency: "zar", booking: { status: "COMPLETED" } },
+    { account: "MERCHANT", vendorId: "ven1", amountCents: -20_000, currency: "zar", booking: syntheticLivePayment("completed-merchant",20000) },
+    { account: "DRIVER", driverId: "drv1", amountCents: -20_000, currency: "zar", booking: syntheticLivePayment("completed-driver",20000) },
   ];
   trail = [];
   gate = null;
@@ -226,7 +228,7 @@ test("different parties do not wait on each other's lock", async () => {
 test("two payouts that both fit are both recorded, and every lock is released", async () => {
   reset();
   resetRateLimits();
-  ledger.push({ account: "MERCHANT", vendorId: "ven1", amountCents: -20_000, currency: "zar", booking: { status: "COMPLETED" } });
+  ledger.push({ account: "MERCHANT", vendorId: "ven1", amountCents: -20_000, currency: "zar", booking: syntheticLivePayment("additional-merchant",20000) });
   // R400 ready: two R200 payouts at once both fit, so both go.
   holdBalanceReadsUntil(2);
   const [a, b] = await Promise.all([manual("EFT-1"), manual("EFT-2")]);

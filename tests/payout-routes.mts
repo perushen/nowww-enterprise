@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { syntheticLivePayment } from "./support/verified-live-payment";
 
 /**
  * Paying a merchant or a General, through the routes an operator uses.
@@ -13,7 +14,8 @@ Object.assign(process.env, {
   ENTERPRISE_DEMO: "true",
   ADMIN_REQUIRE_AUTH: "true",
   PAYMENT_PROVIDER: "paystack",
-  PAYSTACK_SECRET_KEY: "sk_test_payout_routes",
+  PAYSTACK_SECRET_KEY: "sk_live_payout_routes",
+  PAYSTACK_LIVE_ENABLED: "true",
   PAYSTACK_TRANSFERS_ENABLED: "true",
 });
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -45,7 +47,7 @@ function reset() {
   payouts = [];
   recipients = [];
   // R500 delivered and allocated to the merchant. Negative: owed out.
-  ledger = [{ account: "MERCHANT", vendorId: "ven1", amountCents: -50_000, currency: "zar", booking: { status: "COMPLETED" } }];
+  ledger = [{ account: "MERCHANT", vendorId: "ven1", amountCents: -50_000, currency: "zar", booking: syntheticLivePayment("completed-merchant",50000) }];
   sent = [];
   providerReply = () => ({ payload: { status: true, data: {} } });
   resetRateLimits();
@@ -221,7 +223,7 @@ test("a manual EFT is recorded against its bank reference and needs one", async 
 test("more than is ready is refused, whatever the screen showed", async () => {
   reset();
   // An order still in progress is allocated but not deliverable money.
-  ledger.push({ account: "MERCHANT", vendorId: "ven1", amountCents: -20_000, currency: "zar", booking: { status: "PENDING" } });
+  ledger.push({ account: "MERCHANT", vendorId: "ven1", amountCents: -20_000, currency: "zar", booking: syntheticLivePayment("pending-merchant",20000,"PENDING") });
   const res = await route.POST(post("/api/admin/payouts", {
     actor: "MERCHANT", id: "ven1", amountCents: 70_000, rail: "MANUAL", reference: "FNB-1",
   }));
@@ -456,12 +458,17 @@ test("the queue names which variable is missing, not just that transfers are off
     assert.ok(config.missing.some((m) => /PAYSTACK_SECRET_KEY/.test(m)), config.missing.join("; "));
 
     process.env.PAYSTACK_SECRET_KEY = "sk_live_pretend";
+    delete process.env.PAYSTACK_LIVE_ENABLED;
     config = await configuration();
     assert.equal(config.mode, "live");
     assert.ok(config.missing.some((m) => /PAYSTACK_LIVE_ENABLED/.test(m)), config.missing.join("; "));
 
     process.env.PAYSTACK_SECRET_KEY = "sk_test_payout_routes";
     config = await configuration();
+    assert.equal(config.ready, false);
+    assert.ok(config.missing.some(m=>/live key/.test(m)));
+    process.env.PAYSTACK_SECRET_KEY="sk_live_payout_routes";process.env.PAYSTACK_LIVE_ENABLED="true";
+    config=await configuration();
     assert.equal(config.ready, true);
     assert.deepEqual(config.missing, []);
     assert.equal(config.hint, null);
@@ -473,7 +480,7 @@ test("the queue names which variable is missing, not just that transfers are off
 test("no variable's value is ever returned, only whether it is set", async () => {
   reset();
   const body = await (await route.GET(get("/api/admin/payouts"))).text();
-  assert.ok(!body.includes("sk_test_payout_routes"), "a key value reached the response");
+  assert.ok(!body.includes("sk_live_payout_routes")&&!body.includes("sk_test_payout_routes"), "a key value reached the response");
 });
 
 /** Release a held transfer the way the screen does. */
@@ -924,4 +931,20 @@ test("a store sees its own payout balance and payouts, and nobody else's", async
 
   assert.equal((await asStore("nosy")).status, 403, "a customer sees no store's money");
   assert.equal((await asStore()).status, 401);
+});
+
+test("one ambiguous historical allocation holds even an otherwise verified payout on both rails",async()=>{
+ reset();
+ ledger.push({account:"MERCHANT",vendorId:"ven1",amountCents:-7000,currency:"zar",booking:{id:"historical",status:"COMPLETED",paymentStatus:"PAID",paymentProvider:null}});
+ const body=await json(await route.GET(get("/api/admin/payouts")));
+ const merchant=(body.parties as unknown as Array<{id:string;balance:Row}>).find(p=>p.id==="ven1")!;
+ assert.equal(merchant.balance.owedCents,50000);
+ assert.equal(merchant.balance.reviewAllocationCents,7000);
+ assert.equal(merchant.balance.requiresReconciliation,true);
+ assert.equal(merchant.balance.readyCents,0);
+ for(const rail of ["MANUAL","TRANSFER"]){
+  const r=await route.POST(post("/api/admin/payouts",{actor:"MERCHANT",id:"ven1",amountCents:100,rail,reference:"synthetic-reference"}));
+  assert.equal(r.status,409);const result=await r.json();assert.equal(result.requiresReconciliation,true);assert.match(result.error,/reconciliation/i);
+ }
+ assert.equal(payouts.length,0);assert.deepEqual(sent,[]);
 });
